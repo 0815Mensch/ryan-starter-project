@@ -17,9 +17,10 @@ All documents: [wiki](docs/README.md).
 
        grep -rIl Starter . | xargs sed -i 's/Starter/MyProject/g'
        for f in $(find . -depth -name '*Starter*'); do mv "$f" "$(dirname "$f")/$(basename "$f" | sed 's/Starter/MyProject/')"; done
+       dotnet restore --force-evaluate   # the lock file names the projects
 
 3. Replace this README, `docs/wiki/overview.md` and `specs/greeting/` with your own. Keep the README's link to the wiki.
-4. Set up and check, then push:
+4. Set up and check, then push (run `./install.sh` before step 2 on a machine without .NET):
 
        ./install.sh
        sh .githooks/check
