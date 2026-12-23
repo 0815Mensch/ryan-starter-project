@@ -24,7 +24,7 @@ The coordinating session moves the issues.
 | Human Test | The user tests it |
 | Done | The user has approved. Never before |
 
-GitHub Issues: a status is a label; Done closes the issue.
+GitHub Issues: a status is a label, created on first use; Done closes the issue.
 
 ## Descriptions
 

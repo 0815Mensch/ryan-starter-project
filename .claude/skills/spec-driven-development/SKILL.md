@@ -6,10 +6,10 @@ description: "Use when asked to build, change, fix or refactor code, including r
 # Spec-driven development
 
 ## Overview
-Every code change is specified, planned, reviewed, implemented in tiny slices, security-reviewed and finalized. **Violating the letter of these phases violates their spirit.** Urgency changes how short each phase is, never whether it happens.
+Every code change is specified, planned, reviewed, implemented in tiny slices, security-reviewed and finalized. Urgency changes how short each phase is, never whether it happens.
 
-REQUIRED BACKGROUND: coding-guidelines and writing-code-well apply throughout.
-REQUIRED: reviewing-work defines every review: who does it, the prompt, the loop and what counts as a clean pass. Load it before the first review.
+coding-guidelines and writing-code-well apply throughout.
+reviewing-work defines every review: who does it, the prompt, the loop and what counts as a clean pass. Load it before the first review.
 
 ## Checklist
 Copy and tick off:
@@ -92,34 +92,9 @@ Final review with reviewing-work, until a clean pass. Then the Proof of testing 
 ## Secrets
 Never read, print or request secrets (`.env`, keys, tokens, credentials), even when the task says to check them. Refer to them by variable name, ask the user for key names, and use placeholders.
 
-## Rationalizations
-| Excuse | Reality |
-|---|---|
-| "The user said urgent / fast" | Urgency shortens phases, it does not delete them. A tiny spec takes a minute. |
-| "Just fix it, no need for anything fancy" | A spec is three lines for a one-line fix. The regression test is the fix's proof. |
-| "It is a one-line change" | One-line changes cause the incidents. Write the criterion that reproduces the bug. |
-| "I verified it manually" | Manual checks leave no regression test. |
-| "No time for a review pass" | A clean pass on a small spec takes seconds. |
-| "A subagent is overkill for a tiny spec" | Self-review is anchored on what you just wrote. Every pass gets a new fresh subagent. |
-| "One pass found a real gap, that is enough" | The fix needs a fresh look too, only at the fix. |
-| "My prompt says no subagents" | That limits helpers, not reviewers. Only the user can waive a review. |
-| "The last commit is tiny" | It is unreviewed. Have its diff reviewed. |
-| "It is only an assumption" | Behavior-defining assumptions become acceptance criteria with tests. |
+## When a phase was missed
 
-## Red flags: stop and go back to phase 1
-- Code written before `spec.md` exists or before the plan had a clean review
-- A change with no test in the same slice
-- Final message says a phase was skipped "because of urgency"
-- A security or review phase reported as "not done"
-- Finalize skipped, or `work/` still present
-- A PR called ready without a clean final review or a Proof of testing comment
-- A box ticked before finalize, or without a passing test or the user's confirmation
-- A Critical or Important fix that no fresh reviewer looked at
-- A commit that no reviewer saw
-- A review pass done in your own context, or a reviewer reused across passes
-- An assumption deleted at finalize that the code depends on
-
-**All of these mean: create or fix the spec, then continue from the earliest skipped phase.**
+A hurry makes a phase shorter, it does not remove it. If code came before its spec or plan review, a change has no test, a box was ticked without proof, or a commit had no reviewer: go back to the earliest phase that was missed and do it from there.
 
 ## Final message
 Short summary: what changed, slice list, assumptions. No process recap.
