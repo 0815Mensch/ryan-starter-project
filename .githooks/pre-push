@@ -17,7 +17,7 @@ trap 'exit 1' INT TERM
 
 check_commit() {
   git worktree add -q --detach "$tree" "$1" || refuse "cannot check out $2"
-  git -C "$tree" merge -q --no-edit origin/main >&2 || {
+  [ -z "$base" ] || git -C "$tree" merge -q --no-edit "$base" >&2 || {
     git -C "$tree" diff --name-only --diff-filter=U >&2
     refuse "$2 does not merge with origin/main"
   }
@@ -29,12 +29,22 @@ check_commit() {
   git worktree remove --force "$tree"
 }
 
+# A new, empty remote has no main to merge yet: ls-remote then exits with 2.
+find_base() {
+  git ls-remote --exit-code origin refs/heads/main >/dev/null
+  case $? in
+    2) base= ;;
+    0) git fetch -q origin +refs/heads/main:refs/remotes/origin/main || refuse 'cannot fetch origin/main'
+       base=origin/main ;;
+    *) refuse 'cannot fetch origin/main' ;;
+  esac
+}
+
 fetched=
 while read -r ref sha _ _; do
   case $sha in *[!0]*) ;; *) continue ;; esac
   git cat-file -e "$sha:global.json" 2>/dev/null || continue
-  [ -n "$fetched" ] || git fetch -q origin +refs/heads/main:refs/remotes/origin/main ||
-    refuse 'cannot fetch origin/main'
+  [ -n "$fetched" ] || find_base
   fetched=1
   check_commit "$sha" "$ref"
 done

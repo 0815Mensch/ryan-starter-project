@@ -17,11 +17,10 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 
 ## While writing
 
-- Write the failing test first, see it fail, then make it pass. See it fail locally: never push a commit that fails on purpose, each red CI run mails the user.
+- Write the failing test first, see it fail, then make it pass. See it fail locally: never push a commit that fails on purpose.
 - Keep logic apart from the UI and outside systems, so it can be tested without them.
-- All code is C# and .NET, throwaway scripts too, unless the project says otherwise.
+- All code is C# and .NET, throwaway scripts too, except git hooks and setup scripts.
 - A design that is on main is approved: never leave it marked draft or not approved.
-- Never hardcode keys or buttons the user can bind; react to their settings, and fail loudly if those cannot be read.
 - Push only through the pre-push hook, which builds and tests with `origin/main` merged in. `./install.sh` installs it; run it if `$(git rev-parse --git-path hooks)/pre-push` is missing. Never `--no-verify`: fix what it refuses.
 - A new document under `docs/` or `specs/` is linked in the wiki in the same pull request, docs-only ones too. Before it is ready, and always when CI is skipped, run the tests with `origin/main` merged in.
 - Fail loudly at the edge with a clear message. Never swallow an exception.
@@ -33,12 +32,12 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 For everything the user sees:
 
 - Follow WCAG 2.2 as far as it can apply, level AAA where possible: contrast, keyboard, visible focus, text size, names for screen readers, no flashing.
-- Never say something with colour alone, or with red against green: add text, a sign, a shape or a position. It must work with red colour weakness.
-- The app offers high contrast; every screen works in it and has an approved picture in it.
+- Never say something with colour alone, or with red against green: add text, a sign, a shape or a position. It must work for colour-blind users.
+- A project with a UI offers high contrast, and every screen works in it.
 
 ## Data
 
-- Times are whole ticks. Never sum them, or money, in floating point.
+- Never sum times or money in floating point.
 - Store values so that reading them returns exactly what was written.
 - Delete nothing of the user's unless they turned that on.
 

@@ -33,7 +33,7 @@ Under about 200 changed lines, tests not counted, one reviewer does code, securi
 ## The loop
 
 - **Before the first code, security, final or combined pass** the author has done the checklist in writing-code-well.
-- **Clean pass:** no Critical or Important findings. Minor ones are fixed or left, without a new pass.
+- **Clean pass:** no blockers. Notes are fixed or left, without a new pass.
 - **After a fix:** a new pass of kind `fix` gets the diff of the fix and, after it, the findings. It checks that they are solved, that nothing else broke, and the criteria the fix touches. No full round again.
 - **Later commits,** also from PR feedback: the same, only for the new diff. Collect feedback commits and review them together.
 - **At most 3 passes** of one kind. Then stop and tell the coordinating session what is still open. It decides: fix, split, simplify or accept. Without one, ask the user.
@@ -43,7 +43,7 @@ Under about 200 changed lines, tests not counted, one reviewer does code, securi
 
 The final or combined review is clean, and its table with one row per criterion is a comment on the PR. A design document without code needs a clean spec review instead, and no table.
 
-Every PR also needs a comment **Proof of testing** for its last commit. The user does not want untested PRs. The author runs it and posts a new comment, also when a coordinating session finishes the PR. It says:
+Every PR also needs a comment **Proof of testing** for its last commit. The author runs it and posts a new comment, also when a coordinating session finishes the PR. It says:
 
 - the commit, and for a branch behind main the result with main merged in locally, naming that main commit
 - what was run here (build, tests, scripts, the program itself, edge cases), each with its literal result. CI alone is not enough. A docs-only PR says how it was checked
@@ -53,13 +53,6 @@ Every PR also needs a comment **Proof of testing** for its last commit. The user
 
 Never claim a run that did not happen. Anything that could run here but was not run, or failed, means not ready. After a new commit the proof is run again; main moving on alone does not make it stale. A coordinator who passes "ready" on checks for the table and the proof first.
 
-## Excuses
+## Not reasons to skip
 
-| Excuse | Reality |
-|---|---|
-| "I can check this diff myself" | You are anchored on what you wrote. Start a reviewer. |
-| "The last commit is tiny" | Then its review is tiny too. |
-| "My prompt says no subagents" | That limits helpers, not reviewers. Only the user can waive a review. |
-| "All boxes are ticked" | The author ticked them. The final review proves them. |
-| "CI is green, that is the proof" | CI repeats the author's tests. Run it yourself, try the edges, write down what happened. |
-| "One more pass can't hurt" | It costs time and invites gold-plating. Stop at a clean pass. |
+A small commit gets a small review. A ban on subagents covers helpers, not reviewers; only the user waives a review. Ticked boxes and green CI are the author's word: the reviewer checks again. After a clean pass, stop.

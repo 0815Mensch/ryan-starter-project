@@ -107,6 +107,17 @@ git remote set-url origin "$tmp/nowhere"
 git remote set-url --push origin "$tmp/origin.git"
 check refuse 'origin/main cannot be fetched' offline
 
+git init -q --bare "$tmp/empty.git"
+git remote set-url origin "$tmp/empty.git"
+git remote set-url --push origin "$tmp/empty.git"
+git checkout -qf good
+check pass 'first push to an empty remote' good:main
+git push -q --delete origin main 2>/dev/null
+git -C "$tmp/empty.git" update-ref -d refs/heads/main
+branch first-bad good
+commit broken x broken
+check refuse 'failing first push' first-bad:main
+
 [ "$(git worktree list | wc -l)" = 1 ] || { echo 'FAIL: worktrees left'; failed=1; }
 [ "$failed" = 0 ] && echo "all pass"
 exit "$failed"

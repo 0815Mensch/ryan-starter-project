@@ -15,4 +15,4 @@ git -C ../pr-media rev-parse HEAD
 ```
 Embed with that commit's sha, so the link keeps working after the merge:
 `![what it shows](https://github.com/<owner>/<repo>/blob/<sha>/pr-<n>/shot.png?raw=true)`
-In a private repo only people with access see it. Not tried here yet: look at the PR page, or ask the user to, the first time.
+In a private repo only people with access see it. Look at the PR page the first time.

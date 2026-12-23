@@ -16,7 +16,7 @@ The master, the coordinating session, owns the plan, the issue tracker and the u
 ## Working together
 
 - PRs are squash-merged, by the user unless "Merging" says otherwise. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
-- Delete branches that are not needed anymore; the repos do it on merge.
+- Delete branches that are not needed anymore; GitHub can do it on merge.
 - A session's name starts with its PR number, as soon as it has one. Archive it after the PR is merged.
 - Work goes to sessions and subagents (small edits: see "Who does it"), at most 5 at a time, on Sonnet unless "Who does it" says otherwise. The coordinating session runs on the cheapest model that coordinates well.
 - Work that does not depend on other work runs in parallel.
