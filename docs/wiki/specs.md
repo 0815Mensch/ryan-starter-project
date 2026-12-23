@@ -1,0 +1,15 @@
+[Wiki home](../README.md) / Features and specs
+
+# Features and specs
+
+A spec holds a feature's description and acceptance criteria, in `specs/<feature>/spec.md`. A ticked box is fulfilled and tested.
+
+| Spec | Feature |
+|---|---|
+| [Greeting](../../specs/greeting/spec.md) | The sample feature |
+| [Build rules](../../specs/build-rules/spec.md) | Warnings and wrong format fail the build |
+| [Docs wiki](../../specs/docs-wiki/spec.md) | This wiki and its check |
+| [Pre-push hook](../../specs/pre-push-hook/spec.md) | A push that would fail in CI is refused locally |
+| [Install](../../specs/install/spec.md) | One script sets up a fresh Linux machine |
+
+[Back to wiki home](../README.md)

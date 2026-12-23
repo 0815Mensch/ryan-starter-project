@@ -1,0 +1,84 @@
+---
+name: writing-code-well
+description: Use before and while writing or changing code in this repo, so that it is right before a reviewer sees it.
+---
+
+# Writing code well
+
+A review should confirm the work, not finish it. coding-guidelines says how the code looks, this skill says how to get there.
+
+## Before writing
+
+1. Say in one sentence what the change does. If you need "and", split it.
+2. Read the code you will touch and one similar place in the repo. Use its patterns.
+3. Look up every outside API you use in its source or docs. Never guess a name, a version or a behavior.
+4. List what can go wrong: empty, missing, twice, wrong order, too large, interrupted. Handle what can really happen here, and leave the rest.
+5. Pick the simplest design that meets the criteria. Prefer what .NET or the repo already has over your own code.
+
+## While writing
+
+- Write the failing test first, see it fail, then make it pass. See it fail locally: never push a commit that fails on purpose, each red CI run mails the user.
+- Keep logic apart from the UI and outside systems, so it can be tested without them.
+- All code is C# and .NET, throwaway scripts too, unless the project says otherwise.
+- A design that is on main is approved: never leave it marked draft or not approved.
+- Never hardcode keys or buttons the user can bind; react to their settings, and fail loudly if those cannot be read.
+- Push only through the pre-push hook, which builds and tests with `origin/main` merged in. `./install.sh` installs it; run it if `$(git rev-parse --git-path hooks)/pre-push` is missing. Never `--no-verify`: fix what it refuses.
+- A new document under `docs/` or `specs/` is linked in the wiki in the same pull request, docs-only ones too. Before it is ready, and always when CI is skipped, run the tests with `origin/main` merged in.
+- Fail loudly at the edge with a clear message. Never swallow an exception.
+- In hot paths: no needless allocation, file access or waiting.
+- Build only what a criterion asks for. An idea for later goes into the final message, not into the code.
+
+## Accessibility
+
+For everything the user sees:
+
+- Follow WCAG 2.2 as far as it can apply, level AAA where possible: contrast, keyboard, visible focus, text size, names for screen readers, no flashing.
+- Never say something with colour alone, or with red against green: add text, a sign, a shape or a position. It must work with red colour weakness.
+- The app offers high contrast; every screen works in it and has an approved picture in it.
+
+## Data
+
+- Times are whole ticks. Never sum them, or money, in floating point.
+- Store values so that reading them returns exactly what was written.
+- Delete nothing of the user's unless they turned that on.
+
+## Useful tests
+
+A test is useful if it fails for a mistake someone could really make and that would hurt the user, such as wrong results or lost files.
+
+- No tests of getters, constants, the framework, or text repeated from the code. No tests for the count or for coverage. Remove a test that proves nothing.
+- Think through the edges: empty, first, last, exactly at a limit, twice, wrong order, interrupted halfway, broken or newer file, large values, rounding.
+- Every fixed bug gets a regression test that fails without the fix. If it can only be seen by hand, say so in the PR instead of faking a test.
+- Screens get visual regression tests where the UI framework can render headless: compared with an approved picture in the repo. A changed picture is shown in the PR and approved by the user.
+
+## Test layers
+
+A layer is due when the change touches what it covers. What a machine can check is never handed to a person. Edge cases of logic go into unit tests; a component test only proves the screen is wired to that logic, so one per action is usually enough.
+
+| Layer | Due |
+|---|---|
+| Unit tests: edges and regressions | Every change to logic |
+| Component: the real view in a headless window, driven by keys and clicks, asserting what it shows | Every change to how a screen reacts or updates |
+| Visual regression | Every screen added or changed |
+| End to end: the finished program, used as a user would | Every change to what the user does with it |
+| Precise manual steps (writing-pr-descriptions) | Only what no machine can check |
+
+## Before asking for a code, security, final or combined review
+
+Do all of this yourself and fix what you find:
+
+- [ ] Build has no warnings, all tests pass from a clean clone.
+- [ ] Every criterion proven once, by you, with the command or test that proves it, except those only the user can check: list them as waiting for the user.
+- [ ] Whole diff read line by line as if someone else wrote it.
+- [ ] Every line serves a criterion or a failure case from step 4. Delete the rest.
+- [ ] Each test fails when the code it covers is broken.
+- [ ] Failure cases from step 4 tried.
+- [ ] No needless overhead (coding-guidelines); visible changes hold "Accessibility".
+- [ ] Downloads and dependencies pinned, no secrets, CI permissions minimal.
+- [ ] README and other docs still true.
+
+## When a review finds something
+
+- Fix the cause, and look for the same mistake elsewhere in the diff.
+- Keep the fix as small as the finding. No new behavior. A criterion that describes behavior already needed is fine.
+- Two reviews in a row with Critical or Important findings mean the design may be wrong or the change too big. Report it to whoever coordinates, who decides.

@@ -1,0 +1,40 @@
+#!/bin/sh
+unset $(git rev-parse --local-env-vars)
+
+refuse() {
+  echo "pre-push: refused, $*" >&2
+  exit 1
+}
+
+tmp=$(mktemp -d) || refuse 'no temporary folder'
+tree="$tmp/tree"
+cleanup() {
+  git worktree remove --force "$tree" >/dev/null 2>&1
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
+
+check_commit() {
+  git worktree add -q --detach "$tree" "$1" || refuse "cannot check out $2"
+  git -C "$tree" merge -q --no-edit origin/main >&2 || {
+    git -C "$tree" diff --name-only --diff-filter=U >&2
+    refuse "$2 does not merge with origin/main"
+  }
+  if git -C "$tree" grep -nE '^(<{7}|\|{7}|>{7})( |$)' >&2; then
+    refuse "$2 has conflict markers"
+  fi
+  [ -f "$tree/.githooks/check" ] || refuse "$2 has no .githooks/check, also after merging origin/main"
+  (cd "$tree" && sh .githooks/check) </dev/null >&2 || refuse "$2 does not pass with origin/main merged"
+  git worktree remove --force "$tree"
+}
+
+fetched=
+while read -r ref sha _ _; do
+  case $sha in *[!0]*) ;; *) continue ;; esac
+  git cat-file -e "$sha:global.json" 2>/dev/null || continue
+  [ -n "$fetched" ] || git fetch -q origin +refs/heads/main:refs/remotes/origin/main ||
+    refuse 'cannot fetch origin/main'
+  fetched=1
+  check_commit "$sha" "$ref"
+done

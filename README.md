@@ -1,1 +1,41 @@
-# ryan-starter-project
+# Starter project
+
+A starting point for C#/.NET projects worked on with Claude Code: skills, hooks, a pre-push check, CI, a docs wiki, specs and a small sample solution.
+
+All documents: [wiki](docs/README.md).
+
+## Start a project from it
+
+1. Create an empty private repository, then copy this one into it without its history:
+
+       git clone <this repository's URL> myproject
+       cd myproject
+       rm -rf .git
+       git init -b main
+
+2. Rename the sample from `Starter` to your name (a C# identifier, here `MyProject`):
+
+       grep -rIl Starter . | xargs sed -i 's/Starter/MyProject/g'
+       for f in $(find . -depth -name '*Starter*'); do mv "$f" "$(dirname "$f")/$(basename "$f" | sed 's/Starter/MyProject/')"; done
+
+3. Replace this README, `docs/wiki/overview.md` and `specs/greeting/` with your own. Keep the README's link to the wiki.
+4. Set up and check, then push:
+
+       ./install.sh
+       sh .githooks/check
+       git add -A && git commit -m "Start from the starter project"
+       git remote add origin <your repository's URL>
+       git push -u origin main
+
+5. Optional, on GitHub and claude.ai:
+   - Require the `build` check on `main` and delete branches on merge.
+   - For cloud sessions, set the environment's setup script to run `install.sh`.
+   - To let one Claude session merge pull requests (see the coordinating-subagents skill), set `MERGE_COORDINATOR_SESSION` to its session ID. Without it, the hook refuses every merge.
+
+## Build
+
+Needs the .NET 10 SDK. On Ubuntu 24.04, `./install.sh` sets up the machine.
+It also installs a pre-push hook that builds and tests each pushed commit with `origin/main` merged in (`sh .githooks/install` alone elsewhere).
+
+    dotnet build
+    dotnet test

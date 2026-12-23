@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+command -v dotnet >/dev/null || { echo 'No dotnet: run ./install.sh' >&2; exit 1; }
+export DOTNET_CLI_TELEMETRY_OPTOUT=1
+dotnet restore --locked-mode
+# A locked restore alone misses a removed package.
+dotnet restore --force-evaluate
+git diff --exit-code -- '**/packages.lock.json'
+dotnet build -c Release --no-restore
+dotnet test -c Release --no-build

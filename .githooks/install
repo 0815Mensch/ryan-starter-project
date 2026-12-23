@@ -1,0 +1,7 @@
+#!/bin/sh
+# Copies the hook into git's own folder, so branches without it are checked too.
+set -e
+hooks=$(git rev-parse --git-path hooks)
+mkdir -p "$hooks"
+cp "$(dirname "$0")/pre-push" "$hooks/pre-push"
+chmod +x "$hooks/pre-push"
