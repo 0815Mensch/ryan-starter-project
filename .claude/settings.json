@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.githooks/install\"; [ \"$CLAUDE_CODE_REMOTE\" != true ] || [ ! -f \"$f\" ] || (cd \"$CLAUDE_PROJECT_DIR\" && sh \"$f\")" }] }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|.*[Mm]erge.*",
+        "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/block-merge.sh\"; [ ! -f \"$f\" ] || sh \"$f\"" }]
+      }
+    ]
+  }
+}
