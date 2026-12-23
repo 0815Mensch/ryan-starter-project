@@ -80,4 +80,4 @@ Do all of this yourself and fix what you find:
 
 - Fix the cause, and look for the same mistake elsewhere in the diff.
 - Keep the fix as small as the finding. No new behavior. A criterion that describes behavior already needed is fine.
-- Two reviews in a row with Critical or Important findings mean the design may be wrong or the change too big. Report it to whoever coordinates, who decides.
+- Two reviews in a row with blockers mean the design may be wrong or the change too big. Report it to whoever coordinates, who decides.
