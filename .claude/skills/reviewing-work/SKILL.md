@@ -52,7 +52,7 @@ Every PR also needs a comment **Proof of testing** for its last commit. The user
 - what could not be tested here, such as anything that needs a real device or account, and the steps for the user (writing-pr-descriptions, "How to test")
 - a verdict: **proven** (all of it was run), **partly** (everything that can run here passed, and only the named steps that cannot run here are left) or **failed**
 
-Never claim a run that did not happen. Anything that could run here but was not run, or failed, means not ready. After a new commit the proof is run again; main moving on alone does not make it stale, except while CI is skipped (coordinating-subagents, "Lead developer"). A coordinator who passes "ready" on checks for the table and the proof first.
+Never claim a run that did not happen. Anything that could run here but was not run, or failed, means not ready. After a new commit the proof is run again; main moving on alone does not make it stale; while CI is skipped, only the repo's check is run again with main merged in (coordinating-subagents, "Pull requests and branches"). A coordinator who passes "ready" on checks for the table and the proof first.
 
 ## Excuses
 

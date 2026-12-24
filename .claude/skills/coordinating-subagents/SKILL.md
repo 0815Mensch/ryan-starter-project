@@ -20,6 +20,7 @@ Never work around a refusal.
 ### Pull requests and branches
 
 - PRs are squash-merged, by the user unless "Merging" says otherwise. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
+- While CI is skipped (`[skip ci]`), before a PR is reported ready or listed for the user: merge current main into it locally and run the repo's check. After any merge in that repo, repeat it for every open ready PR. GitHub's "mergeable" only means no text conflict.
 - Delete branches that are not needed anymore; GitHub can do it on merge.
 - A session's name starts with its PR number, as soon as it has one. Archive it after the PR is merged.
 
@@ -58,7 +59,6 @@ Cost is calls times context.
 The user reviews only the spec files. The code is the coordinating session's responsibility, as lead developer.
 
 - Before a PR goes to the user: an independent review of its current diff, fixes made after a review included, and a description, spec and docs that are up to date (nothing "not approved" or "stacked on" that is merged by now).
-- While CI is skipped (`[skip ci]`), no CI run checks a PR against the current main. Before a PR is reported ready or listed for the user, the freshly fetched `origin/main` is merged into it locally and the check command runs; if it fails, the PR is not ready. After any merge, the coordinating session has this repeated for every open ready PR.
 - When it or a subagent thinks code needs it: more reviews, also of code already on main. Real defects are fixed in a PR.
 - New coding guidelines and rewrites are proposed to the user, not done without their OK.
 
