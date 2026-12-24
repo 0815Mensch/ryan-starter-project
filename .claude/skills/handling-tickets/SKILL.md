@@ -9,7 +9,7 @@ The tracker is GitHub Issues unless `CLAUDE.md` names another one.
 
 ## Structure
 
-- Epic = feature. Story = one pull request. Label = the repo of the ticket, on epics too.
+- Epic = feature. Label = the repo of the ticket, on epics too.
 - Every story has an epic as its parent. A story without one is a very rare exception, such as a testing-order ticket.
 - One slice is one PR is one story. What needs several PRs gets several stories: tell the coordinating session, which makes the tickets.
 - Every pull request has a story, also a skill, docs or CI one; one without gets one.

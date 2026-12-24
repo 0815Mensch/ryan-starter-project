@@ -17,8 +17,6 @@ Reviews are done by fresh subagents on Opus, never by the author. Everything nee
 | Security | Together with or after the code review | Spec, git range |
 | Final | The spec is finalized | Finalized spec, branch, PR link |
 
-A design document without code gets only the spec review.
-
 ## One pass
 
 1. Call the `review-pass` skill once: `/review-pass <kind> <spec or design path> <git range or PR, or the plan path>`. Quote an argument that has spaces. It runs forked, so the reviewer does not see your conversation. Do not add your own conclusions or say what you expect.
@@ -42,7 +40,7 @@ Under about 200 changed lines, tests not counted, one reviewer does code, securi
 
 ## Before calling a PR ready
 
-The final or combined review is clean, and its table with one row per criterion is a comment on the PR. A design document without code needs a clean spec review instead, and no table.
+The final or combined review is clean, and its table with one row per criterion is a comment on the PR. A design document without code gets only the spec review: it must be clean, and there is no table.
 
 Every PR also needs a comment **Proof of testing** for its last commit. The user does not want untested PRs. The author runs it and posts a new comment, also when a coordinating session finishes the PR. It says:
 
