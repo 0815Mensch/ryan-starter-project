@@ -37,7 +37,7 @@ For everything the user sees:
 
 ## Data
 
-- Times are whole ticks, money is whole cents or `decimal`. Never sum them in floating point.
+- Times are whole ticks. Never sum them, or money, in floating point.
 - Store values so that reading them returns exactly what was written.
 - Delete nothing of the user's unless they turned that on.
 
