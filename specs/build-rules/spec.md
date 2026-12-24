@@ -20,7 +20,7 @@ Checked by hand: no test repeats these.
 - [ ] 6. Given a private field that does not start with `_` and a small letter, or a constant or static readonly field that does not start with a capital letter, `dotnet build` fails (rule IDE1006).
 - [ ] 7. Given a method marked `async` without the suffix `Async` (event handlers too; `Main` and local functions are free), `dotnet build` fails under `src` and succeeds under `tests` (rule IDE1006).
 - [ ] 8. Given a method with a cyclomatic complexity of 16, `dotnet build` fails; with 15 it succeeds (rule CA1502).
-- [ ] 9. Given the coding-guidelines skill, it states each of these once, and no other skill repeats it: one word for one meaning, method names that say what they do, no bare true, false or null in a call, long parameter lists as a type, clear results, field names, braces, the complexity limit, file names, magic numbers, test names and shared test helpers, the Async suffix.
+- [ ] 9. Given the coding-guidelines skill, it states each of these once, and no other skill repeats it: one word for one meaning, method names that say what they do, no bare true, false or null in a call, long parameter lists as a type, named arguments for records with many fields, clear results, field names, braces, the complexity limit, splitting classes with several jobs, file names, magic numbers, test names and shared test helpers, the Async suffix.
 
 ## Design
 - `.editorconfig`: severities, `csharp_prefer_braces = true` and naming rules. IDE1006 needs its own `dotnet_diagnostic` line, or the build stays silent (tried).
@@ -41,4 +41,4 @@ Checked by hand: no test repeats these.
 > - **Tests:** (added) Test names are sentences with underscores, `The_file_is_logged`, in the first person where that helps debugging: `I_quit_and_the_file_is_logged`. Rename old ones when you touch their file. A helper that two test classes use gets its own file. *(S11)*
 
 ## Slices
-1. Skill text, build rules `WikiTests.cs` (braces, test names, one bare `true`) and the row in `docs/wiki/specs.md`, one PR as asked - tests: criteria 5 to 8 by hand with a throwaway file at and just over each limit, 9 by reading; all existing tests.
+1. Skill text; build rules; `WikiTests.cs` (braces, test names, one bare `true`, verbs for method names, names for the repeated `.git` and `README.md`); `Greeting.For` becomes `Greeting.Create`; the row in `docs/wiki/specs.md`. One PR, as asked - tests: criteria 5 to 8 by hand with a throwaway file at and just over each limit, 9 by reading; all existing tests.
