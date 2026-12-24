@@ -81,5 +81,5 @@ Do all of this yourself and fix what you find:
 ## When a review finds something
 
 - Fix the cause, and look for the same mistake elsewhere in the diff.
-- Keep the fix as small as the finding. No new behavior. A criterion that describes behavior already needed is fine.
+- Keep the fix as small as the finding: no new behavior; for the exception see reviewing-work, "The loop".
 - Two reviews in a row with Critical or Important findings mean the design may be wrong or the change too big. Report it to whoever coordinates, who decides.
