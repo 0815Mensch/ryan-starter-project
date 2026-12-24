@@ -78,21 +78,7 @@ public class WikiTests
         var links = new Dictionary<string, HashSet<string>>();
         foreach (var file in FindMarkdown(root, ""))
         {
-            var targets = links[file] = [];
-            foreach (var link in FindLinks(File.ReadAllText(Path.Combine(root, file))))
-            {
-                var path = Uri.UnescapeDataString(link.Split('#')[0]);
-                var from = path.StartsWith('/') ? root : Path.GetDirectoryName(Path.Combine(root, file))!;
-                var target = Path.GetRelativePath(root, Path.GetFullPath(Path.Combine(from, path.Trim('/')))).Replace('\\', '/');
-                if (ExistsWithThisCase(root, target))
-                {
-                    targets.Add(target);
-                }
-                else
-                {
-                    problems.Add($"{file}: broken link {link}");
-                }
-            }
+            links[file] = FindTargets(root, file, problems);
         }
 
         bool IsLinked(string from, string to) => links.TryGetValue(from, out var targets) && targets.Contains(to);
@@ -118,6 +104,27 @@ public class WikiTests
             .Select(file => $"{file} is not linked in the wiki"));
         problems.Sort(StringComparer.Ordinal);
         return problems;
+    }
+
+    private static HashSet<string> FindTargets(string root, string file, List<string> problems)
+    {
+        var targets = new HashSet<string>();
+        foreach (var link in FindLinks(File.ReadAllText(Path.Combine(root, file))))
+        {
+            var path = Uri.UnescapeDataString(link.Split('#')[0]);
+            var from = path.StartsWith('/') ? root : Path.GetDirectoryName(Path.Combine(root, file))!;
+            var target = Path.GetRelativePath(root, Path.GetFullPath(Path.Combine(from, path.Trim('/')))).Replace('\\', '/');
+            if (ExistsWithThisCase(root, target))
+            {
+                targets.Add(target);
+            }
+            else
+            {
+                problems.Add($"{file}: broken link {link}");
+            }
+        }
+
+        return targets;
     }
 
     private static IEnumerable<string> FindMarkdown(string root, string folder)
