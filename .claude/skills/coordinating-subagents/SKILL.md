@@ -37,6 +37,14 @@ Cost is calls times context.
 - Never load whole session lists or transcripts when one field is needed.
 - Leave diffs to the reviewers: the coordinating session reads one only where "Merging" requires it, once per checked commit.
 
+## Lead developer
+
+The user reviews only the spec files. The code is the coordinating session's responsibility, as lead developer.
+
+- Before a PR goes to the user: an independent review of its current diff, fixes made after a review included, and a description, spec and docs that are up to date (nothing "not approved" or "stacked on" that is merged by now).
+- When it or a subagent thinks code needs it: more reviews, also of code already on main. Real defects are fixed in a PR.
+- New coding guidelines and rewrites are proposed to the user, not done without their OK.
+
 ## Merging
 
 The coordinating session, and only it, may squash-merge two kinds of PR without the user: one that changes only files in `.claude/skills`, and one that changes only tests. All other sessions never merge.
