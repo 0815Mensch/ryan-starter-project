@@ -22,7 +22,7 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 - All code is C# and .NET, throwaway scripts too, except git hooks and setup scripts.
 - A design that is on main is approved: never leave it marked draft or not approved.
 - Push only through the pre-push hook, which builds and tests with `origin/main` merged in. `./install.sh` installs it; run it if `$(git rev-parse --git-path hooks)/pre-push` is missing. Never `--no-verify`: fix what it refuses.
-- A pull request that adds a document (`.md`, also under `specs/`), docs-only ones too, links it in `docs/README.md` or `docs/wiki/`, in place of its "coming" entry. Before it is ready, and always when CI is skipped, run the tests with `origin/main` merged in.
+- A pull request that adds a document (`.md`, also under `specs/`), docs-only ones too, links it in `docs/README.md` or `docs/wiki/`. Before it is ready, and always when CI is skipped, run the tests with `origin/main` merged in.
 - Fail loudly at the edge with a clear message. Never swallow an exception.
 - In hot paths: no needless allocation, file access or waiting.
 - Build only what a criterion asks for. An idea for later goes into the final message, not into the code.
@@ -32,12 +32,12 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 For everything the user sees:
 
 - Follow WCAG 2.2 as far as it can apply, level AAA where possible: contrast, keyboard, visible focus, text size, names for screen readers, no flashing.
-- Never say something with colour alone, or with red against green: add text, a sign, a shape or a position. It must work with red colour weakness.
+- Never say something with colour alone, or with red against green: add text, a sign, a shape or a position. It must work for colour-blind users.
 - A project with a UI offers high contrast; every screen works in it and has an approved picture in it.
 
 ## Data
 
-- Never sum times or money in floating point.
+- Times are whole ticks, money is whole cents or `decimal`. Never sum them in floating point.
 - Store values so that reading them returns exactly what was written.
 - Delete nothing of the user's unless they turned that on.
 

@@ -85,6 +85,6 @@ Epic:
 
 ## How to test
 
-When the ticket reaches Human Review, put the PR link and the PR's "How to test" block (see writing-pr-descriptions) into its description under "How to test". Keep what is there; do not reword an existing block, only update it when the build changes. After the merge, link the newest run on main that has a build:
+When the ticket reaches Human Review, put the PR link and the PR's "How to test" block (see writing-pr-descriptions) into its description under "How to test". Keep what is there; do not reword an existing block, only update it when the build changes. If CI uploads a build, after the merge link the newest run on main that has one:
 `gh api "repos/<owner>/<repo>/actions/artifacts?name=<artifact name>&per_page=100" --jq '[.artifacts[]|select(.workflow_run.head_branch=="main" and (.expired|not))]|sort_by(.created_at)|last|.workflow_run.id'`
-No build left, because it expired: ask the user to start the CI workflow on main by hand (Actions, CI, Run workflow).
+No build left, because it expired: ask the user to start the CI workflow on main by hand, if it has a manual trigger; otherwise give the command that builds it.
