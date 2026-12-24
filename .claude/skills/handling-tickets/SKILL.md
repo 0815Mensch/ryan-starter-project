@@ -9,26 +9,38 @@ The tracker is GitHub Issues unless `CLAUDE.md` names another one.
 
 ## Structure
 
-- Epic = feature. Story = one pull request.
-- What needs several PRs gets several stories: tell the coordinating session, which makes them.
+- Epic = feature. Story = one pull request. Label = the repo of the ticket, on epics too.
+- Every story has an epic as its parent. A story without one is a very rare exception, such as a testing-order ticket.
+- One slice is one PR is one story. What needs several PRs gets several stories: tell the coordinating session, which makes the tickets.
+- Every pull request has a story, also a skill, docs or CI one; one without gets one.
+- The ticket exists before work or a pull request starts, and its key is in the PR title.
+- If the project has a testing-order ticket, update it when a ticket becomes testable.
+- An epic is one feature, never a collection of unrelated work.
+- A replaced or split ticket stays, keeps its status and links its successors. Nothing is dropped.
+
+## Links
+
+- Every story links each of its pull requests with the full URL, `https://github.com/<owner>/<repo>/pull/<n>`, and says how to test it, also when there is nothing to test by hand, so that the second tester can review it. Without a pull request yet, it says so.
+- Open every link you write, and check the links of a ticket again when a branch is deleted.
 
 ## Statuses
 
-The coordinating session moves the issues.
+The coordinating session moves the tickets.
 
 | Status | Move it there when |
 |---|---|
-| To Do | It is created |
+| Preparation | It is created |
 | In Progress | Work starts |
 | Human Review | The pull request is ready: its final or combined review is clean and its Proof of testing is posted |
 | Human Test | The user tests it |
-| Done | The user has approved. Never before |
+| Second Human Test | The pull request is merged; a second tester tests it |
+| Done | The second tester has approved. Never before |
 
-GitHub Issues: a status is a label, created on first use; Done closes the issue.
+GitHub Issues: a status is a label, created on first use; Done closes the issue, so a PR must not close it (no closing keywords).
 
 ## Descriptions
 
-Every epic and story has acceptance criteria. Plain short English, no names of people.
+Every epic and story has a description with acceptance criteria, after Atlassian's guidelines ([user stories](https://www.atlassian.com/agile/project-management/user-stories), [epics](https://www.atlassian.com/agile/project-management/epics), [acceptance criteria](https://www.atlassian.com/work-management/project-management/acceptance-criteria), [scope](https://www.atlassian.com/work-management/project-management/scope-creep)). Plain short English, no names of people.
 
 Story:
 
@@ -42,7 +54,7 @@ As a <who>, I want <what>, so that <why>.
 ## Acceptance criteria
 - [ ] <a result that can be checked yes or no: what, not how>
 ## How to test
-<the block from writing-pr-descriptions>
+<see below>
 ## Links
 <pull request, spec>
 ```
@@ -55,11 +67,24 @@ Epic:
 ## In scope
 ## Out of scope
 ## Done when
-- [ ] <checkable yes or no>
+- [ ] <checkable yes or no; "all stories are done" is one line, not the only one>
 ## Open questions   (only if something is undecided)
 ## Links
+<spec, design>
 ```
 
 - The spec's criteria are binding. No spec yet: write "Draft until the spec is written".
 - Tick a criterion only when the spec has it ticked.
-- After the merge, switch links that point to the PR branch to main.
+
+## Writing to the tracker
+
+- Jira: send descriptions as HTML (`contentFormat: html`): a markdown `- [ ]` is stored as plain text. Checkboxes:
+  `<ul data-type="task-list"><li data-type="task-item"><input type="checkbox"> criterion</li></ul>`
+  A ticked one has `<input type="checkbox" checked>`.
+- After the merge, switch spec links that point to the PR branch to main.
+
+## How to test
+
+When the ticket reaches Human Review, put the PR link and the PR's "How to test" block (see writing-pr-descriptions) into its description under "How to test". Keep what is there; do not reword an existing block, only update it when the build changes. After the merge, link the newest run on main that has a build:
+`gh api "repos/<owner>/<repo>/actions/artifacts?name=<artifact name>&per_page=100" --jq '[.artifacts[]|select(.workflow_run.head_branch=="main" and (.expired|not))]|sort_by(.created_at)|last|.workflow_run.id'`
+No build left, because it expired: ask the user to start the CI workflow on main by hand (Actions, CI, Run workflow).
