@@ -32,7 +32,7 @@ All three repos hold the same skills, copied by hand. 9 of the 12 skill files al
 - `.claude/skills`, except `project-rules`; `.claude/hooks` and `.claude/settings.json`, which turns the hooks on
 - `.editorconfig`, `.gitattributes`, `CodeMetricsConfig.txt` (new in SFGR-211) and a new `Shared.props` with the common build settings
 - `.githooks`, except `check`
-- a new wiki page that lists the shared skills
+- a new wiki page that lists the shared skills; each project's `how-we-work.md` links it instead of listing them
 
 **Own: each project keeps its version**
 - A new skill `project-rules`: tracker, word list, product rules such as hotkeys, extra test layers. If it says something else than a shared skill, `project-rules` wins, except on merging.
@@ -65,7 +65,7 @@ Each step is one or more small pull requests with their own story.
 
 ## Rules for whoever builds it
 - **Copying:** the command also deletes shared files that the starter deleted or renamed. If it cannot reach the starter, it stops and changes nothing.
-- **Test:** it needs no network. It also fails for a missing file and for an extra file in a shared folder, except `project-rules`. Line endings do not count, because Windows may change them.
+- **Test:** it needs no network. It also fails for a missing file and for an extra file in a shared folder, except the project's own `project-rules` and `.githooks/check`. Line endings do not count, because Windows may change them. Without a `shared-files.lock` it fails too; only the starter has none and leaves the test out.
 - **Reading `project-rules`:** every shared skill that has project parts names it. `review-pass` and `writing-code-well` always load it, so that reviewers check these rules too.
 - **Starter:** its own `project-rules` is a short template: GitHub Issues, no product rules.
 - **New project:** it starts with the starter's files, and the copy command writes its first `shared-files.lock`. Shared files never contain the name `Starter`, because the README's rename would change them.
