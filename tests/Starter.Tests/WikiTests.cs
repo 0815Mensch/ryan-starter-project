@@ -78,7 +78,7 @@ public class WikiTests
         var links = new Dictionary<string, HashSet<string>>();
         foreach (var file in FindMarkdown(root, ""))
         {
-            links[file] = FindTargets(root, file, problems);
+            links[file] = FindTargetsAndAddProblems(root, file, problems);
         }
 
         bool IsLinked(string from, string to) => links.TryGetValue(from, out var targets) && targets.Contains(to);
@@ -106,7 +106,7 @@ public class WikiTests
         return problems;
     }
 
-    private static HashSet<string> FindTargets(string root, string file, List<string> problems)
+    private static HashSet<string> FindTargetsAndAddProblems(string root, string file, List<string> problems)
     {
         var targets = new HashSet<string>();
         foreach (var link in FindLinks(File.ReadAllText(Path.Combine(root, file))))
