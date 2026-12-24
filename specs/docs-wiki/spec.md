@@ -1,7 +1,7 @@
 # Docs wiki
 
 ## Description
-`docs/README.md` is the home of a wiki with topic pages in `docs/wiki/`. It links the documents with a short summary each, without copying them. The spec-driven-development skill says to add new documents to it.
+`docs/README.md` is the home of a wiki with topic pages in `docs/wiki/`. It links the documents with a short summary each, without copying them. The writing-code-well skill says to add new documents to it.
 
 ## Acceptance criteria
 - [x] 1. Given the root README, then it links `docs/README.md`, and that page links every page in `docs/wiki/`; otherwise `dotnet test` fails.

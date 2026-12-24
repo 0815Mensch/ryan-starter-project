@@ -7,6 +7,7 @@ Claude does the coding. Who accepts a pull request is written in the coordinatin
 | Skill | What it says |
 |---|---|
 | [Coordinating subagents](../../.claude/skills/coordinating-subagents/SKILL.md) | How the master session splits work and reports |
+| [Merging](../../.claude/skills/coordinating-subagents/merging.md) | What the master session may merge, and how |
 | [Spec-driven development](../../.claude/skills/spec-driven-development/SKILL.md) | The phases of every code change |
 | [Coding guidelines](../../.claude/skills/coding-guidelines/SKILL.md) | How code looks and how work is split into pull requests |
 | [Writing code well](../../.claude/skills/writing-code-well/SKILL.md) | Test first, accessibility, test layers, checklist before review |
@@ -15,6 +16,7 @@ Claude does the coding. Who accepts a pull request is written in the coordinatin
 | [Handling PR feedback](../../.claude/skills/handling-pr-feedback/SKILL.md) | How review comments are answered |
 | [Handling tickets](../../.claude/skills/handling-tickets/SKILL.md) | Epics, stories and statuses |
 | [Writing PR descriptions](../../.claude/skills/writing-pr-descriptions/SKILL.md) | PR template, test steps and proof |
+| [How to test](../../.claude/skills/writing-pr-descriptions/how-to-test.md) | Test steps for a person |
 | [Pictures](../../.claude/skills/writing-pr-descriptions/pictures.md) | Screenshots and GIFs for a pull request |
 
 [CLAUDE.md](../../CLAUDE.md) is what Claude reads first: it points to these skills.
