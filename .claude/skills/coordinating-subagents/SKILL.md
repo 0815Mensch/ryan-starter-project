@@ -58,7 +58,7 @@ Cost is calls times context.
 The user reviews only the spec files. The code is the coordinating session's responsibility, as lead developer.
 
 - Before a PR goes to the user: an independent review of its current diff, fixes made after a review included, and a description, spec and docs that are up to date (nothing "not approved" or "stacked on" that is merged by now).
-- While CI is skipped (`[skip ci]`), nothing checks a PR against the current main. Before a PR is reported ready or listed for the user, the current main is merged into it locally and the check command runs; if it fails, the PR is not ready. After any merge, this is repeated for every open ready PR.
+- While CI is skipped (`[skip ci]`), no CI run checks a PR against the current main. Before a PR is reported ready or listed for the user, the freshly fetched `origin/main` is merged into it locally and the check command runs; if it fails, the PR is not ready. After any merge, the coordinating session has this repeated for every open ready PR.
 - When it or a subagent thinks code needs it: more reviews, also of code already on main. Real defects are fixed in a PR.
 - New coding guidelines and rewrites are proposed to the user, not done without their OK.
 
