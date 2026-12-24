@@ -20,6 +20,7 @@ Never work around a refusal.
 ### Pull requests and branches
 
 - PRs are squash-merged, by the user unless "Merging" says otherwise. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
+- While CI is skipped (`[skip ci]`), before a PR is reported ready or listed for the user: merge current main into it locally and run the repo's check. After any merge in that repo, repeat it for every open ready PR. GitHub's "mergeable" only means no text conflict.
 - Delete branches that are not needed anymore; GitHub can do it on merge.
 - A session's name starts with its PR number, as soon as it has one. Archive it after the PR is merged.
 
