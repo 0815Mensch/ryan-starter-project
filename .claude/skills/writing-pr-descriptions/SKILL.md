@@ -57,4 +57,4 @@ If a person has something to test by hand, read [how-to-test.md](how-to-test.md)
 
 ## Pictures
 
-A screenshot for anything visible, a GIF only when movement or a sequence matters. To take or embed one, read [pictures.md](pictures.md).
+For when a screenshot or GIF is needed, and how to take and embed one, read [pictures.md](pictures.md).

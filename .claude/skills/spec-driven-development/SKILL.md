@@ -53,7 +53,7 @@ This first spec is what you build from. Write before any code:
 1. <smallest reviewable change, about 10 lines> - tests: <criteria covered>
 ```
 
-One slice is one PR is one story. What needs several PRs gets several stories: tell the coordinating session, which makes the tickets.
+One slice is one PR is one story; for work that needs several PRs, see handling-tickets, "Structure".
 
 Every criterion is testable and covered by a slice. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default and list it under Scope as an assumption.
 
@@ -67,7 +67,7 @@ The first step of implementation: the detailed plan in `specs/<feature>/work/pla
 Plan review with reviewing-work, until a clean pass. Write no code before it.
 
 ## 5. Implement slices
-- One slice is one PR, test first, smallest diff. Run the tests after each slice.
+- Test first, smallest diff. Run the tests after each slice.
 - If the directory is a git repo whose baseline is committed, put each slice on its own branch stacked on the previous slice's branch, one commit each.
 - Open PRs without asking. Never merge them: the user does. Only the coordinating session may merge some, as [merging.md](../coordinating-subagents/merging.md) says.
 - Write and update each description with writing-pr-descriptions.
