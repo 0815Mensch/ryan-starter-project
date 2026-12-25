@@ -5,7 +5,7 @@ description: Use when creating, splitting, describing, updating or moving an iss
 
 # Handling tickets
 
-The tracker is GitHub Issues unless `CLAUDE.md` names another one.
+The tracker is GitHub Issues unless `AGENTS.md` names another one.
 
 ## Structure
 

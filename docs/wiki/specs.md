@@ -11,5 +11,6 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | [Docs wiki](../../specs/docs-wiki/spec.md) | This wiki and its check |
 | [Pre-push hook](../../specs/pre-push-hook/spec.md) | A push that would fail in CI is refused locally |
 | [Install](../../specs/install/spec.md) | One script sets up a fresh Linux machine |
+| [Agent instructions](../../specs/agent-instructions/spec.md) | Instructions for any coding assistant live in `AGENTS.md` |
 
 [Back to wiki home](../README.md)
