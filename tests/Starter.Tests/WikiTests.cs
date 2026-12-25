@@ -15,13 +15,7 @@ public class WikiTests
     [Fact]
     public void Assert_the_repo_wiki_is_complete()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!Path.Exists(Path.Combine(root.FullName, GitEntry)))
-        {
-            root = root.Parent!;
-        }
-
-        var problems = FindProblems(root.FullName);
+        var problems = FindProblems(FindRepoRoot());
 
         // Assert.Equal would shorten the list and the names.
         Assert.True(problems.Count == 0, string.Join("\n", problems));
@@ -32,29 +26,7 @@ public class WikiTests
     {
         var temp = Directory.CreateTempSubdirectory().FullName;
         var root = Path.Combine(temp, "work", "repo");
-        void Write(string file, string text)
-        {
-            var path = Path.Combine(root, file);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, text);
-        }
-
-        Write("README.md", "no link to the wiki");
-        Write("docs/README.md", "[a](wiki/a.md) [r](../README.md) [s](../a%20b.md)");
-        Write("docs/wiki/a.md", """
-            [home](../README.md) [part](/a%20b.md#x) [same](#x) [web](https://example.com/no.md)
-            `[code](no.md)` ``[code](no.md)``
-            ```
-            [code](no.md)
-            ```
-            [gone](gone.md#x) [case](/A%20b.md)
-            """);
-        Write("docs/wiki/lost.md", "no way back");
-        Write("a b.md", "");
-        Write("unlinked.md", "");
-        Write("bin/skipped.md", "[gone](gone.md)");
-        Write("copy/.git", "another checkout");
-        Write("copy/skipped.md", "");
+        WriteWikiWithProblems(root);
 
         var problems = FindProblems(root);
         Directory.Delete(temp, recursive: true);
@@ -72,6 +44,45 @@ public class WikiTests
             problems);
     }
 
+    private static string FindRepoRoot()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!Path.Exists(Path.Combine(folder.FullName, GitEntry)))
+        {
+            folder = folder.Parent
+                ?? throw new InvalidOperationException("The tests do not run inside the repository.");
+        }
+
+        return folder.FullName;
+    }
+
+    private static void WriteWikiWithProblems(string root)
+    {
+        Write("README.md", "no link to the wiki");
+        Write("docs/README.md", "[a](wiki/a.md) [r](../README.md) [s](../a%20b.md)");
+        Write("docs/wiki/a.md", """
+            [home](../README.md) [part](/a%20b.md#x) [same](#x) [web](https://example.com/no.md)
+            `[code](no.md)` ``[code](no.md)``
+            ```
+            [code](no.md)
+            ```
+            [gone](gone.md#x) [case](/A%20b.md)
+            """);
+        Write("docs/wiki/lost.md", "no way back");
+        Write("a b.md", "");
+        Write("unlinked.md", "");
+        Write("bin/skipped.md", "[gone](gone.md)");
+        Write("copy/.git", "another checkout");
+        Write("copy/skipped.md", "");
+
+        void Write(string file, string text)
+        {
+            var path = Path.Combine(root, file);
+            Directory.CreateDirectory(Path.Combine(path, ".."));
+            File.WriteAllText(path, text);
+        }
+    }
+
     private static List<string> FindProblems(string root)
     {
         var problems = new List<string>();
@@ -81,29 +92,28 @@ public class WikiTests
             links[file] = FindTargetsAndAddProblems(root, file, problems);
         }
 
-        bool IsLinked(string from, string to) => links.TryGetValue(from, out var targets) && targets.Contains(to);
-        var wiki = links.Keys.Where(f => f == Home || f.StartsWith("docs/wiki/", StringComparison.Ordinal)).ToList();
-        if (!IsLinked(Readme, Home))
-        {
-            problems.Add($"{Readme} does not link {Home}");
-        }
-        foreach (var page in wiki.Where(p => p != Home))
-        {
-            if (!IsLinked(Home, page))
-            {
-                problems.Add($"{Home} does not link {page}");
-            }
-            if (!IsLinked(page, Home))
-            {
-                problems.Add($"{page} does not link {Home}");
-            }
-        }
-
-        problems.AddRange(links.Keys
-            .Where(file => file != Home && !wiki.Any(page => page != file && IsLinked(page, file)))
-            .Select(file => $"{file} is not linked in the wiki"));
+        problems.AddRange(FindMissingLinks(links));
         problems.Sort(StringComparer.Ordinal);
         return problems;
+    }
+
+    private static IEnumerable<string> FindMissingLinks(Dictionary<string, HashSet<string>> links)
+    {
+        var wiki = links.Keys
+            .Where(file => file == Home || file.StartsWith("docs/wiki/", StringComparison.Ordinal))
+            .ToList();
+        var pages = wiki.Where(page => page != Home).ToList();
+        var unlinked = links.Keys
+            .Where(file => file != Home && !wiki.Exists(page => page != file && IsLinked(page, file)))
+            .Select(file => $"{file} is not linked in the wiki");
+        return pages.Select(page => (From: Home, To: page))
+            .Concat(pages.Select(page => (From: page, To: Home)))
+            .Prepend((From: Readme, To: Home))
+            .Where(link => !IsLinked(link.From, link.To))
+            .Select(link => $"{link.From} does not link {link.To}")
+            .Concat(unlinked);
+
+        bool IsLinked(string from, string to) => links.TryGetValue(from, out var targets) && targets.Contains(to);
     }
 
     private static HashSet<string> FindTargetsAndAddProblems(string root, string file, List<string> problems)
@@ -112,8 +122,9 @@ public class WikiTests
         foreach (var link in FindLinks(File.ReadAllText(Path.Combine(root, file))))
         {
             var path = Uri.UnescapeDataString(link.Split('#')[0]);
-            var from = path.StartsWith('/') ? root : Path.GetDirectoryName(Path.Combine(root, file))!;
-            var target = Path.GetRelativePath(root, Path.GetFullPath(Path.Combine(from, path.Trim('/')))).Replace('\\', '/');
+            var start = path.StartsWith('/') ? root : Path.Combine(root, file, "..");
+            var fullPath = Path.GetFullPath(Path.Combine(start, path.Trim('/')));
+            var target = Path.GetRelativePath(root, fullPath).Replace('\\', '/');
             if (ExistsWithThisCase(root, target))
             {
                 targets.Add(target);
@@ -150,12 +161,19 @@ public class WikiTests
 
     private static IEnumerable<string> FindLinks(string markdown)
     {
-        var text = Regex.Replace(markdown, @"^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1", "", RegexOptions.Multiline | RegexOptions.Singleline);
+        var text = Regex.Replace(
+            markdown,
+            @"^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1",
+            "",
+            RegexOptions.Multiline | RegexOptions.Singleline);
         text = Regex.Replace(text, @"(`+)[^\n]*?\1", "");
         return Regex.Matches(text, @"\]\(([^)\s]+)")
             .Select(match => match.Groups[1].Value)
-            .Where(link => !link.StartsWith('#') && !Regex.IsMatch(link, "^[a-z][a-z0-9+.-]*:", RegexOptions.IgnoreCase));
+            .Where(link => !link.StartsWith('#') && !IsWebAddress(link));
     }
+
+    private static bool IsWebAddress(string link) =>
+        Regex.IsMatch(link, "^[a-z][a-z0-9+.-]*:", RegexOptions.IgnoreCase);
 
     // Windows finds a file in any case, GitHub does not.
     private static bool ExistsWithThisCase(string root, string target)
@@ -163,7 +181,8 @@ public class WikiTests
         var folder = root;
         foreach (var name in target.Split('/').Where(name => name != "."))
         {
-            if (!Directory.Exists(folder) || !Directory.EnumerateFileSystemEntries(folder).Any(entry => Path.GetFileName(entry) == name))
+            if (!Directory.Exists(folder)
+                || !Directory.EnumerateFileSystemEntries(folder).Any(entry => Path.GetFileName(entry) == name))
             {
                 return false;
             }
