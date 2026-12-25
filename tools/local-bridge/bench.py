@@ -1,5 +1,5 @@
-"""Tests the local model hard: run on the PC with Ollama. Writes bench-report.md next to this file."""
-import pathlib, re, shutil, subprocess, tempfile, time, httpx, server
+"""Tests the local model hard: run on the PC with Ollama. Writes bench-report-<model>.md next to this file."""
+import pathlib, re, shutil, subprocess, sys, tempfile, time, httpx, server
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RUNS = 3
@@ -42,12 +42,13 @@ SEARCHES = [  # query, a file that must be in the first 3 hits
     ("install the .NET SDK on a new machine", "install"),
 ]
 
-def main():
+def main(model, thinking):
+    server.DEFAULT_MODEL = model
     sdks = subprocess.run(["dotnet", "--list-sdks"], capture_output=True, text=True).stdout if shutil.which("dotnet") else ""
     if not any(line.startswith("10.") for line in sdks.splitlines()):
         raise SystemExit("The code tasks need the .NET 10 SDK: winget install Microsoft.DotNet.SDK.10, then open a new terminal.")
     out = [f"# Local model test, {time.strftime('%Y-%m-%d %H:%M')}", f"Model {server.DEFAULT_MODEL}, context {server.NUM_CTX}", ""]
-    for think in (False, True):
+    for think in (False, True) if thinking else (False,):
         out += [f"## Thinking {'on' if think else 'off'}", "", "| Kind | Task | Passed | Seconds | Tokens/s |", "|---|---|---|---|---|"]
         wrong = []
         for kind, name, prompt, check in TASKS:
@@ -77,10 +78,12 @@ def main():
         hits = server.search_codebase(str(ROOT), query, limit=3, paths_only=True)
         out.append(f"- {'PASS' if expected in hits else 'FAIL'}: {query} -> {hits.replace(chr(10), ', ')}")
     out += ["", "A kind of work is delegated only if all its tasks pass 3/3."]
-    report = pathlib.Path(__file__).with_name("bench-report.md")
+    report = pathlib.Path(__file__).with_name(f"bench-report-{re.sub(r'[^\w.]+', '-', model)}.md")
     report.write_text("\n".join(out), encoding="utf-8")
     server.unload_local_llm()
     print(f"\nDone: {report}")
 
 if __name__ == "__main__":
-    main()
+    # bench.py [--think] [model ...]; the thinking pass is slow, so it runs only on request.
+    for name in [a for a in sys.argv[1:] if a != "--think"] or [server.DEFAULT_MODEL]:
+        main(name, "--think" in sys.argv)
