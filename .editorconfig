@@ -15,8 +15,71 @@ trim_trailing_whitespace = false
 
 [*.cs]
 dotnet_diagnostic.IDE0055.severity = warning
+dotnet_diagnostic.IDE0011.severity = warning
+csharp_prefer_braces = true
+dotnet_diagnostic.CA1502.severity = warning
+dotnet_diagnostic.IDE1006.severity = warning
+
+dotnet_diagnostic.MA0003.severity = warning
+dotnet_diagnostic.MA0048.severity = warning
+dotnet_diagnostic.MA0051.severity = warning
+dotnet_diagnostic.MA0100.severity = warning
+dotnet_diagnostic.S103.severity = warning
+dotnet_diagnostic.S104.severity = warning
+dotnet_diagnostic.S107.severity = warning
+dotnet_diagnostic.S108.severity = warning
+dotnet_diagnostic.S125.severity = warning
+dotnet_diagnostic.S134.severity = warning
+dotnet_diagnostic.S1067.severity = warning
+dotnet_diagnostic.S1121.severity = warning
+dotnet_diagnostic.S1128.severity = warning
+dotnet_diagnostic.S1135.severity = warning
+dotnet_diagnostic.S1144.severity = warning
+dotnet_diagnostic.S1172.severity = warning
+dotnet_diagnostic.S1481.severity = warning
+dotnet_diagnostic.S2437.severity = warning
+dotnet_diagnostic.S2486.severity = warning
+dotnet_diagnostic.S3358.severity = warning
+MA0048.only_validate_first_type = true
+# Counts one line more than stands between the braces: this allows 30.
+MA0051.maximum_lines_per_method = 31
+MA0051.maximum_statements_per_method = -1
+# Both ask for a slower or a needlessly changed shape: LINQ instead of a loop, static instead of instance.
+dotnet_diagnostic.S3267.severity = none
+dotnet_diagnostic.S2325.severity = none
+
+dotnet_naming_style.pascal.capitalization = pascal_case
+dotnet_naming_style.underscore.capitalization = camel_case
+dotnet_naming_style.underscore.required_prefix = _
+dotnet_naming_style.async.capitalization = pascal_case
+dotnet_naming_style.async.required_suffix = Async
+
+dotnet_naming_symbols.constants.applicable_kinds = field
+dotnet_naming_symbols.constants.required_modifiers = const
+dotnet_naming_rule.constants.symbols = constants
+dotnet_naming_rule.constants.style = pascal
+dotnet_naming_rule.constants.severity = warning
+
+dotnet_naming_symbols.static_readonly.applicable_kinds = field
+dotnet_naming_symbols.static_readonly.required_modifiers = static, readonly
+dotnet_naming_rule.static_readonly.symbols = static_readonly
+dotnet_naming_rule.static_readonly.style = pascal
+dotnet_naming_rule.static_readonly.severity = warning
+
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_rule.private_fields.symbols = private_fields
+dotnet_naming_rule.private_fields.style = underscore
+dotnet_naming_rule.private_fields.severity = warning
+
+dotnet_naming_symbols.async_methods.applicable_kinds = method
+dotnet_naming_symbols.async_methods.required_modifiers = async
+dotnet_naming_rule.async_methods.symbols = async_methods
+dotnet_naming_rule.async_methods.style = async
+dotnet_naming_rule.async_methods.severity = warning
 
 [tests/**.cs]
+dotnet_naming_rule.async_methods.severity = none
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.IDE0055.severity = none
 dotnet_diagnostic.CA1861.severity = none

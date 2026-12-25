@@ -7,6 +7,9 @@ updates:
     groups:
       nuget:
         patterns: ["*"]
+    ignore:
+      # From version 10 on, its licence forbids using it together with AI.
+      - dependency-name: SonarAnalyzer.CSharp
   - package-ecosystem: github-actions
     directory: /
     schedule:

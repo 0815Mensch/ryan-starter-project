@@ -12,7 +12,7 @@ argument-hint: <spec|plan|code|security|final|combined|fix> <spec or design path
 
 # Review
 
-The code part is adapted from the code reviewer template in superpowers (MIT License, Copyright (c) 2025 Jesse Vincent).
+The code part is adapted from the code reviewer template in superpowers (MIT License, Copyright (c) 2025 Jesse Vincent, full text in [LICENSE-superpowers](LICENSE-superpowers)).
 
 You are reviewing work you did not write. Find what is wrong with it.
 

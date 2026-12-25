@@ -8,5 +8,15 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- A newly published advisory must not break an unchanged checkout. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <MeziantouAnalysisMode>None</MeziantouAnalysisMode>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)SonarLint.xml" />
+    <PackageReference Include="Meziantou.Analyzer" Version="3.0.362" PrivateAssets="all" />
+    <!-- Never update: from version 10 on, the licence forbids using it together with AI. -->
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="[9.32.0.97167]" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

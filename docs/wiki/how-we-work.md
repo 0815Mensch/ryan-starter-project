@@ -10,6 +10,7 @@ Claude does the coding. Who accepts a pull request is written in the coordinatin
 | [Merging](../../.claude/skills/coordinating-subagents/merging.md) | What the master session may merge, and how |
 | [Spec-driven development](../../.claude/skills/spec-driven-development/SKILL.md) | The phases of every code change |
 | [Coding guidelines](../../.claude/skills/coding-guidelines/SKILL.md) | How code looks and how work is split into pull requests |
+| [Clean C#](../../.claude/skills/coding-guidelines/clean-csharp.md) | The strict C# standards, each with a bad and a good example |
 | [Writing code well](../../.claude/skills/writing-code-well/SKILL.md) | Test first, accessibility, test layers, checklist before review |
 | [Reviewing work](../../.claude/skills/reviewing-work/SKILL.md) | Who reviews what, and when a review is clean |
 | [Review pass](../../.claude/skills/review-pass/SKILL.md) | The instructions one reviewer gets |
