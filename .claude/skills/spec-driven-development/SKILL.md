@@ -35,7 +35,7 @@ A one-line bug fix gets a three-line spec (Description, one acceptance criterion
 A design document without code gets phase 2 only.
 
 ## 1. Create spec
-First find the test command and the existing conventions (project `CLAUDE.md`, neighbouring code, test layout) and follow them. A bug fix or change to an existing feature edits that feature's existing spec instead of creating a new one.
+First find the test command and the existing conventions (project `AGENTS.md`, neighbouring code, test layout) and follow them. A bug fix or change to an existing feature edits that feature's existing spec instead of creating a new one.
 
 This first spec is what you build from. Write before any code:
 
