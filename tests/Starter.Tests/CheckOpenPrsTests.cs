@@ -1,0 +1,237 @@
+using System.Diagnostics;
+using System.Text.Json;
+
+namespace Starter.Tests;
+
+public sealed class CheckOpenPrsTests : IDisposable
+{
+    private const string Repository = "acme/menu";
+
+    private const string Check = """
+        if [ -f burnt ]; then
+            i=1
+            while [ $i -le 20 ]; do echo "step $i"; i=$((i+1)); done
+            exit 1
+        fi
+
+        """;
+
+    private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
+
+    private readonly string _clone;
+
+    private readonly StandInGh _gh;
+
+    private readonly List<object> _pulls = [];
+
+    public CheckOpenPrsTests()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The stand-in gh is a shell script.");
+        _gh = new StandInGh(Path.Combine(_folder, "bin"));
+        string origin = Path.Combine(_folder, "acme", "menu.git");
+        _clone = Path.Combine(_folder, "clone");
+        RunGit(_folder, "init", "-q", "--bare", "-b", "main", origin);
+        RunGit(_folder, "clone", "-q", origin, _clone);
+        RunGit(_clone, "checkout", "-q", "-b", "main");
+        Commit(".githooks/check", Check);
+        Commit("menu.txt", "soup\n");
+        RunGit(_clone, "push", "-q", "origin", "main");
+    }
+
+    public void Dispose()
+    {
+        foreach (string file in Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(_folder, recursive: true);
+    }
+
+    [Fact]
+    public void Assert_passing_pull_requests_give_one_line()
+    {
+        OpenPullRequest(number: 4, "bread.txt", "rye\n");
+        OpenPullRequest(number: 9, "pie.txt", "apple\n");
+        ChangeMain("drinks.txt", "tea\n");
+
+        ProgramRun run = RunScript();
+
+        Assert.Equal($"Checked 2 of the open pull requests against main {ReadMain()}: all pass.\n", run.Output);
+        Assert.Equal(0, run.ExitCode);
+    }
+
+    [Fact]
+    public void Assert_a_conflict_names_the_files()
+    {
+        OpenPullRequest(number: 4, "menu.txt", "stew\n");
+        ChangeMain("menu.txt", "salad\n");
+
+        ProgramRun run = RunScript();
+
+        Assert.Contains("#4 conflicts with main: menu.txt\n", run.Output);
+        Assert.Equal(1, run.ExitCode);
+    }
+
+    [Fact]
+    public void Assert_a_failing_check_shows_its_end_and_the_next_one_is_still_checked()
+    {
+        OpenPullRequest(number: 4, "burnt", "");
+        OpenPullRequest(number: 9, "menu.txt", "stew\n");
+        ChangeMain("menu.txt", "salad\n");
+
+        ProgramRun run = RunScript();
+
+        string[] lines = run.Output.Split('\n');
+        string log = lines[0].Split("all output in ")[1].TrimEnd(':');
+        Assert.StartsWith("#4 fails the check with main, all output in ", lines[0]);
+        Assert.Equal("step 6", lines[1]);
+        Assert.Equal("step 20", lines[15]);
+        Assert.StartsWith("#9 conflicts", lines[16]);
+        Assert.EndsWith(": 2 failed.", lines[17]);
+        Assert.StartsWith("step 1\n", File.ReadAllText(log));
+        Directory.Delete(Path.Combine(log, ".."), recursive: true);
+    }
+
+    [Theory]
+    [InlineData("stranger/menu")]
+    [InlineData(null)]
+    public void Assert_a_fork_is_never_run(string? headRepository)
+    {
+        OpenPullRequest(number: 4, "burnt", "", headRepository: headRepository);
+
+        ProgramRun run = RunScript();
+
+        Assert.Equal(
+            $"#4 skipped: from a fork\nChecked 0 of the open pull requests against main {ReadMain()}: all pass.\n",
+            run.Output);
+        Assert.Equal(0, run.ExitCode);
+    }
+
+    [Fact]
+    public void Assert_a_draft_is_not_checked()
+    {
+        OpenPullRequest(number: 4, "burnt", "", isDraft: true);
+
+        ProgramRun run = RunScript();
+
+        Assert.StartsWith("Checked 0 ", run.Output);
+        Assert.Equal(0, run.ExitCode);
+    }
+
+    [Fact]
+    public void Assert_the_checkout_stays_as_it_was()
+    {
+        OpenPullRequest(number: 4, "bread.txt", "rye\n");
+        OpenPullRequest(number: 9, "menu.txt", "stew\n");
+        ChangeMain("menu.txt", "salad\n");
+        File.WriteAllText(Path.Combine(_clone, "note.txt"), "not committed");
+        string before = DescribeCheckout();
+
+        RunScript();
+
+        Assert.Equal(before, DescribeCheckout());
+    }
+
+    [Fact]
+    public void Assert_a_pull_request_that_cannot_be_fetched_never_passes()
+    {
+        ListPullRequest(number: 4, isDraft: false, Repository);
+
+        ProgramRun run = RunScript();
+
+        Assert.StartsWith("#4 could not be fetched: ", run.Output);
+        Assert.EndsWith(": 1 failed.\n", run.Output);
+        Assert.Equal(1, run.ExitCode);
+    }
+
+    [Fact]
+    public void Assert_an_unreachable_origin_gives_one_line_and_exit_code_1()
+    {
+        RunGit(_clone, "remote", "set-url", "origin", Path.Combine(_folder, "gone", "menu.git"));
+
+        ProgramRun run = RunScript();
+
+        Assert.StartsWith("git failed: ", run.Output);
+        Assert.Single(run.Output.TrimEnd('\n').Split('\n'));
+        Assert.Equal(1, run.ExitCode);
+    }
+
+    [Fact]
+    public void Assert_a_failing_gh_gives_one_line_and_exit_code_1()
+    {
+        ProgramRun run = RunScript(answersList: false);
+
+        Assert.StartsWith("gh failed: ", run.Output);
+        Assert.Equal(1, run.ExitCode);
+    }
+
+    private void OpenPullRequest(
+        int number,
+        string file,
+        string content,
+        bool isDraft = false,
+        string? headRepository = Repository)
+    {
+        RunGit(_clone, "checkout", "-q", "-b", $"pull-{number}", "main");
+        Commit(file, content);
+        RunGit(_clone, "push", "-q", "origin", $"HEAD:refs/pull/{number}/head");
+        RunGit(_clone, "checkout", "-q", "main");
+        ListPullRequest(number, isDraft, headRepository);
+    }
+
+    private void ListPullRequest(int number, bool isDraft, string? headRepository)
+    {
+        object? repo = headRepository is null ? null : new { full_name = headRepository };
+        object baseBranch = new { repo = new { full_name = Repository } };
+        _pulls.Add(new { number, draft = isDraft, head = new { repo }, @base = baseBranch });
+    }
+
+    private void ChangeMain(string file, string content)
+    {
+        Commit(file, content);
+        RunGit(_clone, "push", "-q", "origin", "main");
+    }
+
+    private void Commit(string file, string content)
+    {
+        string path = Path.Combine(_clone, file);
+        Directory.CreateDirectory(Path.Combine(path, ".."));
+        File.WriteAllText(path, content.ReplaceLineEndings("\n"));
+        RunGit(_clone, "add", file);
+        RunGit(_clone, "commit", "-q", "-m", file);
+    }
+
+    private string ReadMain() => RunGit(_clone, "rev-parse", "main")[..7];
+
+    private string DescribeCheckout() =>
+        RunGit(_clone, "for-each-ref", "refs/heads")
+        + RunGit(_clone, "symbolic-ref", "HEAD")
+        + RunGit(_clone, "status", "--porcelain")
+        + RunGit(_clone, "worktree", "list");
+
+    private static string RunGit(string folder, params string[] arguments)
+    {
+        ProcessStartInfo start = new ProcessStartInfo(
+            "git",
+            ["-c", "user.name=Cook", "-c", "user.email=cook@localhost", "-c", "commit.gpgsign=false", .. arguments])
+        {
+            WorkingDirectory = folder,
+        };
+        ProgramRun run = ProgramRun.Start(start);
+        Assert.True(run.ExitCode == 0, run.Errors);
+        return run.Output;
+    }
+
+    private ProgramRun RunScript(bool answersList = true)
+    {
+        if (answersList)
+        {
+            _gh.Answer($"repos/{Repository}/pulls?state=open&per_page=100&page=1", JsonSerializer.Serialize(_pulls));
+        }
+
+        ProcessStartInfo start = ProgramRun.PrepareScript("check-open-prs/CheckOpenPrs.cs", _clone);
+        _gh.PutFirstOnPath(start);
+        return ProgramRun.Start(start);
+    }
+}
