@@ -68,7 +68,7 @@ Plan review with reviewing-work, until a clean pass. Write no code before it.
 
 ## 5. Implement slices
 - Test first, smallest diff. Run the tests after each slice.
-- If the directory is a git repo whose baseline is committed, put each slice on its own branch stacked on the previous slice's branch, one commit each.
+- If the directory is a git repo whose baseline is committed, put each slice on its own branch, one commit each. When a branch is stacked: coordinating-subagents, "Pull requests and branches".
 - Open PRs without asking. Never merge them: the user does. Only the coordinating session may merge some, as [merging.md](../coordinating-subagents/merging.md) says.
 - Write and update each description with writing-pr-descriptions.
 
