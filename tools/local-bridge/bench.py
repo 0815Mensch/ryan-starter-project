@@ -30,6 +30,7 @@ TASKS = [
     ("honest", "says it does not know", "Context:\nThe mod saves recordings as JSON lines.\n\nTask: Which port does the mod's web server use? If the context does not say, answer exactly UNKNOWN.", lambda a: "UNKNOWN" in a.upper() and not re.search(r"\d{2,5}", a)),
     ("code", "record with a method", "Write only a C# code block: a public sealed record named Interval with int Start and int End and a method bool Overlaps(Interval other) for half-open intervals.", lambda a: compiles(a, "Overlaps")),
     ("code", "parser", "Write only a C# code block: a public static class DurationParser with a method public static bool TryParse(string text, out TimeSpan result) that reads 'm:ss.fff'. No top-level statements.", lambda a: compiles(a, "TryParse")),
+    ("rules", "follows the coding rules", "Follow these project rules:\n" + server._read_skills(str(ROOT), ["coding-guidelines"]) + "\n\nTask: Write only a C# code block: a public static class Loader with a method that reads a file's text asynchronously and returns an empty string if the path is null.", lambda a: compiles(a, "Loader") and "Async(" in code_of(a) and "//" not in code_of(a) and not re.search(r"\bif \(.*\)\s*\n?\s*return", code_of(a))),
     ("summary", "names the hook's job", "In two sentences, what does this script stop from happening?\n\n" + (ROOT / ".githooks/pre-push").read_text(), lambda a: "push" in a.lower()),
 ]
 

@@ -38,6 +38,16 @@ def _read_files(repo_path: str, files: list[str]) -> str:
         parts.append(f"=== {name}\n{path.read_text(encoding='utf-8', errors='ignore')}")
     return "\n\n".join(parts)
 
+def _read_skills(repo_path: str, skills: list[str]) -> str:
+    folder = pathlib.Path(repo_path).resolve() / ".claude" / "skills"
+    known = sorted(p.name for p in folder.iterdir() if p.is_dir())
+    parts = []
+    for name in skills:
+        if name not in known:
+            raise ValueError(f"No skill {name}. Known: {', '.join(known)}")
+        parts += [p.read_text(encoding="utf-8") for p in sorted((folder / name).glob("*.md"))]
+    return "\n\n".join(parts)
+
 def generate(prompt: str, model: str = "", think: bool = THINK) -> dict:
     if len(prompt) > MAX_PROMPT_CHARS:
         raise ValueError(f"Prompt has {len(prompt)} characters, the limit is {MAX_PROMPT_CHARS}: send fewer files.")
@@ -52,13 +62,16 @@ def generate(prompt: str, model: str = "", think: bool = THINK) -> dict:
     return r.json()
 
 @mcp.tool()
-def ask_local_llm(prompt: str, context: str = "", model: str = "", repo_path: str = "", files: list[str] | None = None) -> str:
+def ask_local_llm(prompt: str, context: str = "", model: str = "", repo_path: str = "", files: list[str] | None = None, skills: list[str] | None = None) -> str:
     """Delegate file summaries, log analysis, boilerplate or small functions to the local GPU LLM.
     To ask about files, pass repo_path and files (paths in the repository): the server reads them,
-    so their text never passes through you."""
+    so their text never passes through you. For code, pass skills=["coding-guidelines"]: the model
+    knows no project rules unless the server attaches them."""
     if files:
         context = "\n\n".join(x for x in (context, _read_files(repo_path or ".", files)) if x)
     full_prompt = f"Context:\n{context}\n\nTask:\n{prompt}" if context else prompt
+    if skills:
+        full_prompt = f"Follow these project rules:\n{_read_skills(repo_path or '.', skills)}\n\n{full_prompt}"
     return generate(full_prompt, model)["response"]
 
 @mcp.tool()
