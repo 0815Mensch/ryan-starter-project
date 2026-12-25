@@ -133,7 +133,7 @@ Assert_only_folders_of_the_runner_are_emptied()                 // Empty(<outsid
 ```
 
 - [ ] **Step 2: Run** `dotnet test --project tools/model-bench/ModelBench.Tests`. Expected: build fails, `Workspace` missing.
-- [ ] **Step 3: Implement.** Copy by content, turning CRLF into LF. `Git` removes every `GIT_*` variable and uses `BenchEnvironment`. `Create` walks up from the temp root and refuses `.git`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `.editorconfig`, `global.json`, `NuGet.config`. `Empty` clears read-only attributes without entering reparse points, then deletes.
+- [ ] **Step 3: Implement.** Copy by content, turning CRLF into LF, without any `bin`, `obj` or `.git` (assert it in `WorkspaceTests`). `Git` removes every `GIT_*` variable and uses `BenchEnvironment`. `Create` walks up from the temp root and refuses `.git`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `.editorconfig`, `global.json`, `NuGet.config`. `Empty` clears read-only attributes without entering reparse points, then deletes.
 - [ ] **Step 4: Run the tests** (all pass), then `sh .githooks/check` (passes).
 - [ ] **Step 5: Commit** `<KEY> Model benchmark: build the copy a model works in`.
 
@@ -310,7 +310,7 @@ Assert_a_grade_over_its_time_is_a_failed_run()            // BuildTimeLimit
 - Produces:
   - `ShellRules.Judge(string command, ShellScope scope) : ShellDecision` with `record ShellScope(string Copy, string WorkFolder, SkillSet Skills, string StartTree)` = `Allowed` or `Refused(string Why)`.
   - `modelbench --guard <scope file> <log file>` (the scope file holds `ShellScope` as JSON): reads the hook JSON on stdin, appends one JSON line (`tool_use_id`, tool, input) to the log, so that `OutsidePaths` sees every call, subagents' too, also when the transcript does not, prints the deny JSON of the docs for a refused command; any exception exits 2.
-  - `GuardHook.WriteSettings(string folder /* a temporary folder beside, never inside, the work folder */, ShellScope scope) : GuardFiles(string SettingsFile, string LogFile)`; matcher `Bash`, `"onFailure": "block"`.
+  - `GuardHook.WriteSettings(string folder /* a new temporary folder for each run, beside and never inside the work folder */, ShellScope scope) : GuardFiles(string SettingsFile, string LogFile)`; matcher `Bash`, `"onFailure": "block"`.
   - A call counts as unguarded only if it has a tool result that is not an input validation error and its id is not in the log.
   - `GuardHook.FindUnguarded(Transcript, string logFile) : IReadOnlyList<string>`.
 
