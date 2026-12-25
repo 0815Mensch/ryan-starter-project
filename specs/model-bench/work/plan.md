@@ -472,8 +472,9 @@ Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only()
   - Every path of a command or patch is resolved against the hook's `cwd` (Codex takes a `workdir` that shows only there), and after a leading `cd` against the `cd` target, itself resolved against `cwd`; guard and `OutsidePaths` do the same. A `cwd` or `cd` target outside the work folder is refused. The guard log line gains `cwd`.
   - Codex's `--json` output does not share the hook's call ids and shows no patch text, so for Codex:
     - `OutsidePaths` judges calls from the guard log only, plus the absolute paths of the transcript's `file_change` items; the relative commands of the transcript have no `cwd` and are not judged again.
-    - `FindUnguarded` matches a `command_execution` to a log line by its command without the `bash -lc` wrapper and its quoting, each log line once; and a `file_change` by each path and kind against the logged patches, resolved as above.
-    - A denied call shows only as a `tool_call` item and is not unguarded.
+    - `FindUnguarded` matches a `command_execution` to a log line by its command without exactly one outer `bash` or `sh` with `-c` or `-lc` and its quoting (the model picks the shell; any other shell counts as unguarded), each log line once; and a `file_change` by each path and kind against the logged patches, resolved as above.
+    - A `tool_call` item is ignored only for `exec_command` and `apply_patch` (refused or failed) and `write_stdin` (polls a logged command). A `view_image` item needs its log line; any other tool is unguarded.
+  - The hook also covers `view_image`: its `path` is judged like a `Read`, against `cwd`.
 - Arguments: `exec --json -m <model> -C <copy> -s workspace-write --skip-git-repo-check --ephemeral --ignore-rules --no-subagents --web-search disabled --dangerously-bypass-hook-trust -`; environment `CODEX_HOME` = the home. Its `config.toml` sets `model_provider = "bench"`, `model_context_window`, and `[model_providers.bench]` with `base_url` = proxy + `/v1` and `wire_api = "responses"`; its `hooks.json` holds the guard. Not `--oss`: it asks the server for model lists the proxy does not forward.
 - Each adapter reads its program's version (`--version`) into `RunResult.Versions` for its role, so a mixed setup keeps both.
 - No resume here (Task 37); a `ResumeId` that is not empty is refused.
@@ -496,10 +497,12 @@ Assert_an_apply_patch_heredoc_inside_the_copy_is_allowed()
 Assert_an_apply_patch_outside_the_copy_or_followed_by_a_command_is_refused()
 Assert_a_patch_or_read_with_a_workdir_outside_is_refused()   // cwd "/etc" or above the copy, relative paths
 Assert_heredoc_delimiters_and_a_leading_cd_are_allowed(string command)  // theory: <<'PATCH', <<EOF, cd <copy> && apply_patch
-Assert_codex_commands_are_matched_to_the_log_without_the_shell_wrapper()   // two equal commands need two log lines
+Assert_codex_commands_are_matched_to_the_log_without_the_shell_wrapper()   // theory: bash and sh, -c and -lc; two equal commands need two log lines
 Assert_a_codex_file_change_is_matched_to_the_logged_patch()     // from the fixture, shell heredoc and patch call
 Assert_a_file_change_without_a_logged_patch_is_unguarded()
 Assert_a_denied_codex_call_is_not_unguarded()
+Assert_a_view_image_outside_the_copy_is_refused()
+Assert_an_unknown_codex_tool_is_unguarded()
 Assert_paths_after_a_cd_are_resolved_against_its_target()       // cwd src, cd src && patch "../x" inside: allowed
     // cwd <copy>/src, cd <copy> && patch "../x" or cat "../../x": refused
 Assert_a_relative_read_from_a_workdir_in_the_copy_is_not_flagged()   // cwd src/Toolshed, cat ../../README.md
