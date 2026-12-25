@@ -10,7 +10,7 @@ def code_of(answer):
 
 def compiles(answer, must_contain):
     code = code_of(answer)
-    if must_contain not in code or not shutil.which("dotnet"):
+    if must_contain not in code:
         return False
     with tempfile.TemporaryDirectory() as d:
         pathlib.Path(d, "T.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup></Project>')
@@ -43,6 +43,9 @@ SEARCHES = [  # query, a file that must be in the first 3 hits
 ]
 
 def main():
+    sdks = subprocess.run(["dotnet", "--list-sdks"], capture_output=True, text=True).stdout if shutil.which("dotnet") else ""
+    if not any(line.startswith("10.") for line in sdks.splitlines()):
+        raise SystemExit("The code tasks need the .NET 10 SDK: winget install Microsoft.DotNet.SDK.10, then open a new terminal.")
     out = [f"# Local model test, {time.strftime('%Y-%m-%d %H:%M')}", f"Model {server.DEFAULT_MODEL}, context {server.NUM_CTX}", ""]
     for think in (False, True):
         out += [f"## Thinking {'on' if think else 'off'}", "", "| Kind | Task | Passed | Seconds | Tokens/s |", "|---|---|---|---|---|"]
