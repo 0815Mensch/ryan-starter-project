@@ -48,4 +48,4 @@ Optional: [hand routine work to a model on your own GPU](docs/wiki/local-model.m
 
 ## Licence
 
-[Do what you want, and buy me an iced tea if we meet](LICENSE). Borrowed parts keep their own licence: part of the review-pass skill comes from superpowers ([MIT](.claude/skills/review-pass/LICENSE-superpowers)).
+[Do what you want, and buy me an iced tea if we meet](LICENSE). Borrowed parts keep their own licence: the writing-plans skill and part of the review-pass skill come from superpowers ([MIT](.claude/skills/review-pass/LICENSE-superpowers)).
