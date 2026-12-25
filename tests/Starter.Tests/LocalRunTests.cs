@@ -162,6 +162,43 @@ public sealed class LocalRunTests : IDisposable
     }
 
     [Theory]
+    [InlineData("http://nosuchhost.invalid:11434")]
+    public void Assert_a_host_that_does_not_exist_counts_as_unreachable(string url)
+    {
+        Write(_jobs, "a-starter.txt", "Name a starter");
+        Write(_jobs, "b-dessert.txt", "Name a dessert");
+
+        ProgramRun run = RunScriptAt(url);
+
+        Assert.StartsWith($"Cannot reach Ollama at {url}: ", run.Output);
+        Assert.Single(run.Output.TrimEnd('\n').Split('\n'));
+        Assert.Equal(1, run.ExitCode);
+    }
+
+    [Theory]
+    [InlineData("localhost:11434")]
+    [InlineData("127.0.0.1:11434")]
+    public void Assert_an_address_that_is_none_is_said_in_one_line(string url)
+    {
+        Write(_jobs, "starter.txt", "Name a starter");
+
+        ProgramRun run = RunScriptAt(url);
+
+        Assert.Equal($"OLLAMA_URL is not an http address: {url}\n", run.Output);
+        Assert.Equal(1, run.ExitCode);
+    }
+
+    [Fact]
+    public void Assert_a_path_in_the_address_is_kept()
+    {
+        Write(_jobs, "starter.txt", "Name a starter");
+
+        RunScriptAt($"{_ollama.Url}/kitchen");
+
+        Assert.All(_ollama.Paths, path => Assert.Equal("/kitchen/api/generate", path));
+    }
+
+    [Theory]
     [InlineData("missing", "No folder ")]
     [InlineData("jobs", "No jobs (*.txt) in ")]
     public void Assert_a_folder_without_jobs_is_said_in_one_line(string folder, string expected)
@@ -204,11 +241,23 @@ public sealed class LocalRunTests : IDisposable
     private ProgramRun RunScript(string modelFromEnvironment, string[] options) =>
         RunScript(modelFromEnvironment, options, _jobs);
 
-    private ProgramRun RunScript(string modelFromEnvironment, string[] options, string jobs)
+    private ProgramRun RunScript(string modelFromEnvironment, string[] options, string jobs) =>
+        ProgramRun.Start(PrepareRun(modelFromEnvironment, options, jobs));
+
+    private ProgramRun RunScriptAt(string url)
+    {
+        ProcessStartInfo start = PrepareRun("", [], _jobs);
+        start.Environment["OLLAMA_URL"] = url;
+        start.Environment["HTTP_PROXY"] = "";
+        start.Environment["http_proxy"] = "";
+        return ProgramRun.Start(start);
+    }
+
+    private ProcessStartInfo PrepareRun(string modelFromEnvironment, string[] options, string jobs)
     {
         ProcessStartInfo start = ProgramRun.PrepareScript("local-run/LocalRun.cs", _clone, [jobs, .. options]);
         start.Environment["OLLAMA_URL"] = _ollama.Url;
         start.Environment["LOCAL_CODER_MODEL"] = modelFromEnvironment;
-        return ProgramRun.Start(start);
+        return start;
     }
 }

@@ -13,12 +13,16 @@ internal static class LocalRun
     private const string DefaultModel = "qwen3.5:9b";
     private const int DefaultPort = 11434;
     private const int ContextTokens = 32768;
-    private const double Temperature = 0.2;
+    private const double AnswerTemperature = 0.2;
 
-    // About 3 characters per token, with room left for the answer. Ollama cuts longer prompts silently.
-    private const int MaxPromptCharacters = ContextTokens * 3 * 3 / 4;
+    private const int CharactersPerToken = 3;
+    private const int PromptSharePercent = 75;
+    private const int MaxPromptCharacters = ContextTokens * CharactersPerToken * PromptSharePercent / 100;
 
     private static readonly TimeSpan JobLimit = TimeSpan.FromMinutes(10);
+
+    private static readonly JsonSerializerOptions OllamaNames =
+        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     public static async Task<int> Main(string[] arguments)
     {
@@ -31,7 +35,8 @@ internal static class LocalRun
                 _ => Fail("Usage: LocalRun <job folder> [--model <name>]"),
             };
         }
-        catch (Exception failure) when (IsFileFailure(failure) || failure is Win32Exception)
+        catch (Exception failure) when (
+            IsFileFailure(failure) || failure is InvalidOperationException or Win32Exception)
         {
             return Fail(failure.Message);
         }
@@ -69,8 +74,8 @@ internal static class LocalRun
     private static async Task<int> RunAndUnloadAsync(List<string> jobs, string model, string jobFolder)
     {
         Repository repository = Repository.Read();
-        string url = ReadUrl();
-        using HttpClient client = new HttpClient { BaseAddress = new Uri(url), Timeout = JobLimit };
+        Uri url = ReadUrl();
+        using HttpClient client = new HttpClient { BaseAddress = url, Timeout = JobLimit };
         int done = 0;
         foreach (string job in jobs)
         {
@@ -80,7 +85,7 @@ internal static class LocalRun
                     done++;
                     break;
                 case Unreachable unreachable:
-                    return Fail($"Cannot reach Ollama at {url}: {unreachable.Reason}");
+                    return Fail($"Cannot reach Ollama at {url.ToString().TrimEnd('/')}: {unreachable.Reason}");
             }
         }
 
@@ -89,8 +94,22 @@ internal static class LocalRun
         return done == jobs.Count ? 0 : 1;
     }
 
-    private static string ReadUrl() => Environment.GetEnvironmentVariable("OLLAMA_URL")
-        ?? new UriBuilder("http", "127.0.0.1", DefaultPort).Uri.ToString().TrimEnd('/');
+    private static Uri ReadUrl()
+    {
+        string? given = Environment.GetEnvironmentVariable("OLLAMA_URL");
+        if (string.IsNullOrEmpty(given))
+        {
+            return new UriBuilder("http", "127.0.0.1", DefaultPort).Uri;
+        }
+
+        if (Uri.TryCreate($"{given.TrimEnd('/')}/", UriKind.Absolute, out Uri? url)
+            && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps))
+        {
+            return url;
+        }
+
+        throw new InvalidOperationException($"OLLAMA_URL is not an http address: {given}");
+    }
 
     private static async Task<IJobResult> RunAndReportAsync(
         HttpClient client,
@@ -124,21 +143,15 @@ internal static class LocalRun
         try
         {
             File.Delete(answer);
-            string prompt = repository.PutFilesIn(await File.ReadAllTextAsync(job));
-            if (prompt.Length > MaxPromptCharacters)
+            return repository.PutFilesIn(await File.ReadAllTextAsync(job)) switch
             {
-                return new Failed($"the prompt has {prompt.Length} characters, the limit is {MaxPromptCharacters}");
-            }
-
-            object request = new
-            {
-                model,
-                prompt,
-                stream = false,
-                think = false,
-                options = new { num_ctx = ContextTokens, temperature = Temperature },
+                FileRefused refused => new Failed(
+                    $"{refused.Name}: not a file of this repository, or ignored by git"),
+                PromptBuilt { Text.Length: > MaxPromptCharacters } built => new Failed(
+                    $"the prompt has {built.Text.Length} characters, the limit is {MaxPromptCharacters}"),
+                PromptBuilt built => await AskAsync(client, NewRequest(model, built.Text), answer),
+                _ => throw new UnreachableException(),
             };
-            return await AskAsync(client, request, answer);
         }
         catch (Exception failure) when (IsJobFailure(failure))
         {
@@ -146,13 +159,20 @@ internal static class LocalRun
         }
     }
 
+    private static GenerateRequest NewRequest(string model, string prompt) => new GenerateRequest(
+        model,
+        prompt,
+        Stream: false,
+        Think: false,
+        new ModelOptions(ContextTokens, AnswerTemperature));
+
     private static bool IsJobFailure(Exception failure) =>
-        IsFileFailure(failure) || failure is JsonException or TaskCanceledException or KeyNotFoundException;
+        IsFileFailure(failure) || failure is JsonException or TaskCanceledException;
 
     private static bool IsFileFailure(Exception failure) =>
-        failure is InvalidOperationException or IOException or UnauthorizedAccessException;
+        failure is IOException or UnauthorizedAccessException;
 
-    private static async Task<IJobResult> AskAsync(HttpClient client, object request, string answer)
+    private static async Task<IJobResult> AskAsync(HttpClient client, GenerateRequest request, string answer)
     {
         try
         {
@@ -163,11 +183,16 @@ internal static class LocalRun
                 return new Failed(ReadError(response, body));
             }
 
-            using JsonDocument document = JsonDocument.Parse(body);
-            await File.WriteAllTextAsync(answer, document.RootElement.GetProperty("response").GetString());
+            GenerateAnswer? generated = JsonSerializer.Deserialize<GenerateAnswer>(body, OllamaNames);
+            if (generated?.Response is not string text)
+            {
+                return new Failed("Ollama answered without a response");
+            }
+
+            await File.WriteAllTextAsync(answer, text);
             return new Answered();
         }
-        catch (HttpRequestException failure) when (failure.HttpRequestError == HttpRequestError.ConnectionError)
+        catch (HttpRequestException failure) when (IsNoConnection(failure))
         {
             return new Unreachable(failure.Message);
         }
@@ -177,13 +202,18 @@ internal static class LocalRun
         }
     }
 
-    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, object request)
+    private static bool IsNoConnection(HttpRequestException failure) => failure.HttpRequestError
+        is HttpRequestError.ConnectionError
+        or HttpRequestError.NameResolutionError
+        or HttpRequestError.SecureConnectionError;
+
+    private static async Task<HttpResponseMessage> PostAsync<TRequest>(HttpClient client, TRequest request)
     {
         using StringContent content = new StringContent(
-            JsonSerializer.Serialize(request),
+            JsonSerializer.Serialize(request, OllamaNames),
             Encoding.UTF8,
             "application/json");
-        return await client.PostAsync(new Uri("/api/generate", UriKind.Relative), content);
+        return await client.PostAsync(new Uri("api/generate", UriKind.Relative), content);
     }
 
     private static string ReadError(HttpResponseMessage response, string body)
@@ -196,7 +226,7 @@ internal static class LocalRun
     {
         try
         {
-            using HttpResponseMessage response = await PostAsync(client, new { model, keep_alive = 0 });
+            using HttpResponseMessage response = await PostAsync(client, new UnloadRequest(model, KeepAlive: 0));
             response.EnsureSuccessStatusCode();
         }
         catch (Exception failure) when (failure is HttpRequestException or TaskCanceledException)
@@ -223,24 +253,34 @@ internal static class LocalRun
             return new Repository(root, list.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet());
         }
 
-        public string PutFilesIn(string job)
+        public IPromptResult PutFilesIn(string job)
         {
-            IEnumerable<string> lines = job.ReplaceLineEndings("\n").Split('\n')
-                .Select(line => line.StartsWith('@') ? ReadFile(line[1..].Trim()) : line);
-            return string.Join('\n', lines);
-        }
-
-        // Git lists neither ignored files nor anything outside; a link could still lead out.
-        private string ReadFile(string name)
-        {
-            string path = Path.GetFullPath(Path.Combine(_root, name));
-            string listed = Path.GetRelativePath(_root, path).Replace('\\', '/');
-            if (!_files.Contains(listed) || !File.Exists(path) || LeadsThroughLink(listed))
+            List<string> lines = [];
+            foreach (string line in job.ReplaceLineEndings("\n").Split('\n'))
             {
-                throw new InvalidOperationException($"{name}: not a file of this repository, or ignored by git");
+                if (!line.StartsWith('@'))
+                {
+                    lines.Add(line);
+                    continue;
+                }
+
+                string name = line[1..].Trim();
+                string path = Path.GetFullPath(Path.Combine(_root, name));
+                if (!IsListedFile(path))
+                {
+                    return new FileRefused(name);
+                }
+
+                lines.Add(File.ReadAllText(path));
             }
 
-            return File.ReadAllText(path);
+            return new PromptBuilt(string.Join('\n', lines));
+        }
+
+        private bool IsListedFile(string path)
+        {
+            string listed = Path.GetRelativePath(_root, path).Replace('\\', '/');
+            return _files.Contains(listed) && File.Exists(path) && !LeadsThroughLink(listed);
         }
 
         private bool LeadsThroughLink(string listed)
@@ -277,6 +317,25 @@ internal static class LocalRun
                     $"git failed: {errors.GetAwaiter().GetResult().Trim().Split('\n')[0]}");
         }
     }
+
+    private sealed record ModelOptions(int NumCtx, double Temperature);
+
+    private sealed record GenerateRequest(
+        string Model,
+        string Prompt,
+        bool Stream,
+        bool Think,
+        ModelOptions Options);
+
+    private sealed record UnloadRequest(string Model, int KeepAlive);
+
+    private sealed record GenerateAnswer(string? Response);
+
+    private interface IPromptResult;
+
+    private sealed record PromptBuilt(string Text) : IPromptResult;
+
+    private sealed record FileRefused(string Name) : IPromptResult;
 
     private interface IJobResult;
 

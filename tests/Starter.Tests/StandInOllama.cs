@@ -11,6 +11,8 @@ internal sealed class StandInOllama : IDisposable
 
     private readonly List<JsonElement> _requests = [];
 
+    private readonly List<string> _paths = [];
+
     public StandInOllama()
     {
         using (TcpListener probe = new TcpListener(IPAddress.Loopback, port: 0))
@@ -27,6 +29,8 @@ internal sealed class StandInOllama : IDisposable
     public string Url { get; }
 
     public IReadOnlyList<JsonElement> Requests => _requests;
+
+    public IReadOnlyList<string> Paths => _paths;
 
     public string? ReadPrompt(int index) => _requests[index].GetProperty("prompt").GetString();
 
@@ -52,6 +56,7 @@ internal sealed class StandInOllama : IDisposable
         using JsonDocument body = JsonDocument.Parse(context.Request.InputStream);
         JsonElement request = body.RootElement.Clone();
         _requests.Add(request);
+        _paths.Add(context.Request.Url?.AbsolutePath ?? "");
         string prompt = request.TryGetProperty("prompt", out JsonElement value) ? value.GetString() ?? "" : "";
         bool fails = prompt.Contains("please fail", StringComparison.Ordinal);
         context.Response.StatusCode = fails ? 404 : 200;

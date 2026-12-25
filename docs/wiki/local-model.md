@@ -25,6 +25,8 @@ The server in `tools/local-bridge` speaks [MCP](https://modelcontextprotocol.io)
 
 Set it up as in [Setup](setup.md#local-model-optional). `.mcp.json` registers it for assistants that read that file; in others, add the same command. To have it in every repository on your PC, register it once for your user account.
 
+Jobs that need no watching: `dotnet run tools/local-run/LocalRun.cs -- <job folder>` runs each `*.txt` file as one prompt and writes the answers next to them ([spec](../../specs/local-run/spec.md)).
+
 ## Level 2: whole jobs for the local model
 
 Not tried yet. The coordinator gives a job to the worker, the worker runs it on the local model in a separate copy of the repository, checks the result and sends the coordinator one line. You pass nothing on.
