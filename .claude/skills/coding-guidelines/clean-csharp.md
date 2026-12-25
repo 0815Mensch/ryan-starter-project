@@ -219,7 +219,7 @@ Test data says what it stands for and fits the theme of the project, such as mou
 ```csharp
 play.All("b c flag:2 cassette");                                       // bad: what is this?
 
-play.EnterRoom("Base camp");                                            // good
+play.EnterRoom("Base camp");                                           // good
 play.EnterRoom("Summit");
 play.TouchFlag(number: 2);
 play.CollectCassette();
