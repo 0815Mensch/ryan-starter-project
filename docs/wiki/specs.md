@@ -7,7 +7,7 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | Spec | Feature |
 |---|---|
 | [Greeting](../../specs/greeting/spec.md) | The sample feature |
-| [Build rules](../../specs/build-rules/spec.md) | Warnings, wrong format, wrongly formed names, missing braces and complicated methods fail the build |
+| [Build rules](../../specs/build-rules/spec.md) | Warnings, wrong format, wrongly formed names, missing braces, and long, complicated or leftover code fail the build |
 | [Docs wiki](../../specs/docs-wiki/spec.md) | This wiki and its check |
 | [Pre-push hook](../../specs/pre-push-hook/spec.md) | A push that would fail in CI is refused locally |
 | [Install](../../specs/install/spec.md) | One script sets up a fresh Linux machine |
