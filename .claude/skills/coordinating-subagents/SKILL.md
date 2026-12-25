@@ -33,8 +33,8 @@ Never work around a refusal.
 
 ### Messages and reports
 
-- Subsessions ask the coordinating session, not the user.
-- A session reports only "ready" (once per PR, again after a later change), "blocked" or a question, at most 3 lines: no progress, no "nothing to do". Pure information gets no answer.
+- A session sends the coordinating session one line, and only when it is ready (once per PR, again after a later change) or blocked. A question it cannot go on without counts as blocked; it goes to the coordinating session, not to the user. No messages about progress or subagents, no acknowledgements.
+- The coordinating session answers only when an answer is needed, and collects follow-ups into one message.
 - Check on a session with `get_session` (`status_bucket`), not its transcript: before a dispatch, and when its report is overdue.
 
 ### Usage limits
@@ -96,7 +96,7 @@ Commit: "<KEY>: <summary>"
 Reply, max 6 lines: branch, commit, files changed, literal check result, open issues
 ```
 
-A session is started with model `sonnet`, gets the coordinating session's ID for questions and reports, and pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is as in "Working together". Once its PR is ready and subscribed, it schedules no `send_later` check: the subscription delivers the comments.
+A session is started with model `sonnet`, gets the coordinating session's ID for questions and reports, and pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is "one line to the coordinating session, only when ready or blocked, nothing else". Once its PR is ready and subscribed, it schedules no `send_later` check: the subscription delivers the comments.
 
 Research agents drop `Edit only` and `Commit`, and reply with the answer plus its source (path:line or URL).
 
