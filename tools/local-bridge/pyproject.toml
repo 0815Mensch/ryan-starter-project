@@ -1,0 +1,20 @@
+[project]
+name = "local-bridge"
+version = "0.1.0"
+description = "Add your description here"
+authors = [
+    { name = "0815Mensch", email = "72652019+0815Mensch@users.noreply.github.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.29.0",
+    "lancedb>=0.42.1",
+    "mcp[cli]>=2.4.1",
+]
+
+[project.scripts]
+local-bridge = "local_bridge:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
