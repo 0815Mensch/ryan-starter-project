@@ -10,7 +10,7 @@ description: "Use when writing, changing or reviewing code in any language, or d
 - **Comments:** the default is delete, for `///` and XML summaries too. A comment stays only if deleting it would likely cause a wrong future change (a change a test would catch does not count), or if it marks a key that an outside program hardcodes. It never says what the code or a test does, or what a name already says: rename or extract instead.
 - **Clean code:** small single-purpose functions, no dead code, no speculative abstraction. The build refuses a method with a complexity above 12: split it, also an old one, and never exempt it. Split a class that has several jobs.
 - **Names:**
-  - One word for one meaning, in code, tests and simulators: `LevelLoaded` and `SavestateLoaded`, not `Loaded` and `Load`.
+  - One word for one meaning, in code and tests: `OrderLoaded` and `MenuLoaded`, not `Loaded` and `Load`.
   - A method name is a verb that says what the method does, also that it changes, creates or deletes something: `CreateAndCheck`, not `Resolve`.
   - Private fields are `_camelCase`, constants and static readonly fields `PascalCase` (build).
   - Async methods end in `Async`, except tests (build, if marked `async`).

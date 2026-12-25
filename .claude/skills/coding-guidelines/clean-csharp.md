@@ -100,11 +100,11 @@ var label = state switch                                               // good
 
 ### 10. A long condition gets names (build: more than 3 `&&`, `||` or `? :`)
 ```csharp
-if (v is null || !v.IsNumber || v < 1 || v > 9 || v % 1 != 0)          // bad
+if (seat is null || seat.IsTaken || seat.IsBroken || seat.Row < FirstRow || seat.Row > LastRow)   // bad
 
-var isWholeNumber = v is { IsNumber: true } && v % 1 == 0;             // good
-var isKnownVersion = v is >= 1 and <= 9;
-if (!isWholeNumber || !isKnownVersion)
+var isFree = seat is { IsTaken: false, IsBroken: false };                                         // good
+var isInHall = seat is { Row: >= FirstRow and <= LastRow };
+if (!isFree || !isInHall)
 ```
 
 ### 11. A chain computes a value, `foreach` does something * (review)
