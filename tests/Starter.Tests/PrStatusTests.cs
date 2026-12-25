@@ -39,8 +39,11 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_every_open_pull_request_gets_one_line_with_all_columns()
     {
         ListPullRequests(Pull(number: 4, "Add soup"), Pull(number: 9, "Add pie", isDraft: true));
-        AnswerPullRequest(number: 4, mergeable: true,
-            $"Combined review on {Short}\n{Table}", $"Proof of testing, {Short}");
+        AnswerPullRequest(
+            number: 4,
+            mergeable: true,
+            $"Combined review on {Short}\n{Table}",
+            $"Proof of testing, {Short}");
         AnswerPullRequest(number: 9, mergeable: false);
 
         ProgramRun run = RunScript();
@@ -194,9 +197,11 @@ public sealed class PrStatusTests : IDisposable
     [Fact]
     public void Assert_a_failing_git_gives_one_line_and_exit_code_1()
     {
-        RunGit("remote", "remove", "origin");
+        ProcessStartInfo start = ProgramRun.PrepareScript("pr-status/PrStatus.cs", _folder);
+        _gh.PutFirstOnPath(start);
+        start.Environment["GIT_DIR"] = Path.Combine(_folder, "no\nrepository");
 
-        ProgramRun run = RunScript();
+        ProgramRun run = ProgramRun.Start(start);
 
         Assert.StartsWith("git failed: ", run.Output);
         Assert.Single(run.Output.TrimEnd('\n').Split('\n'));
