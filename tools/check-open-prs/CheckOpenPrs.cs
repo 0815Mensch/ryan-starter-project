@@ -35,7 +35,7 @@ internal static class CheckOpenPrs
         int failedCount = 0;
         foreach (PullRequest pullRequest in pullRequests.Where(pullRequest => !pullRequest.IsDraft))
         {
-            if (pullRequest.IsFromFork)
+            if (pullRequest.IsFork)
             {
                 Console.WriteLine($"#{pullRequest.Number} skipped: from a fork");
                 continue;
@@ -92,7 +92,7 @@ internal static class CheckOpenPrs
     private static PullRequest ReadPullRequest(JsonElement pullRequest) => new PullRequest(
         Number: pullRequest.GetProperty("number").GetInt32(),
         IsDraft: pullRequest.GetProperty("draft").GetBoolean(),
-        IsFromFork: IsFromFork(pullRequest));
+        IsFork: IsFromFork(pullRequest));
 
     private static bool IsFromFork(JsonElement pullRequest)
     {
@@ -105,7 +105,7 @@ internal static class CheckOpenPrs
                 StringComparison.OrdinalIgnoreCase);
     }
 
-    private static CheckResult FetchAndCheck(int number, string mainCommit, string folder)
+    private static ICheckResult FetchAndCheck(int number, string mainCommit, string folder)
     {
         Outcome fetch = Start("git", "fetch", "-q", "origin", $"refs/pull/{number}/head");
         if (fetch.ExitCode != 0)
@@ -117,7 +117,7 @@ internal static class CheckOpenPrs
         Run("git", "worktree", "add", "-q", "--detach", tree, "FETCH_HEAD");
         try
         {
-            CheckResult taken = TakeMain(tree, mainCommit);
+            ICheckResult taken = TakeMain(tree, mainCommit);
             return taken is Passed ? RunCheck(tree, Path.Combine(folder, $"{number}.log")) : taken;
         }
         finally
@@ -126,7 +126,7 @@ internal static class CheckOpenPrs
         }
     }
 
-    private static CheckResult TakeMain(string tree, string mainCommit)
+    private static ICheckResult TakeMain(string tree, string mainCommit)
     {
         // Git asks for a name even here, where nothing gets committed.
         Outcome merge = Start(
@@ -147,14 +147,14 @@ internal static class CheckOpenPrs
             return new Passed();
         }
 
-        string[] conflicts = Run("git", "-C", tree, "-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=U")
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        string names = Run("git", "-C", tree, "-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=U");
+        string[] conflicts = names.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         return conflicts.Length > 0
             ? new Failed($"conflicts with main: {string.Join(", ", conflicts)}")
             : new Failed($"cannot take main: {FirstLine(merge.Errors)}");
     }
 
-    private static CheckResult RunCheck(string tree, string log)
+    private static ICheckResult RunCheck(string tree, string log)
     {
         ProcessStartInfo start = new ProcessStartInfo("sh", ["-c", "exec sh .githooks/check 2>&1"])
         {
@@ -209,11 +209,11 @@ internal static class CheckOpenPrs
 
     private sealed record Outcome(int ExitCode, string Output, string Errors);
 
-    private sealed record PullRequest(int Number, bool IsDraft, bool IsFromFork);
+    private sealed record PullRequest(int Number, bool IsDraft, bool IsFork);
 
-    private abstract record CheckResult;
+    private interface ICheckResult;
 
-    private sealed record Passed : CheckResult;
+    private sealed class Passed : ICheckResult;
 
-    private sealed record Failed(string Report) : CheckResult;
+    private sealed record Failed(string Report) : ICheckResult;
 }
