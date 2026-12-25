@@ -2,7 +2,7 @@
 
 # How we work
 
-Claude does the coding. Who accepts a pull request is written in the coordinating skill. The rules are skills in `.claude/skills`.
+A coding assistant does the coding. Who accepts a pull request is written in the coordinating skill. The rules are skills in `.claude/skills`.
 
 | Skill | What it says |
 |---|---|
