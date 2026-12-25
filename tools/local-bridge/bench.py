@@ -78,7 +78,8 @@ def main(model, thinking):
         hits = server.search_codebase(str(ROOT), query, limit=3, paths_only=True)
         out.append(f"- {'PASS' if expected in hits else 'FAIL'}: {query} -> {hits.replace(chr(10), ', ')}")
     out += ["", "A kind of work is delegated only if all its tasks pass 3/3."]
-    report = pathlib.Path(__file__).with_name(f"bench-report-{re.sub(r'[^\w.]+', '-', model)}.md")
+    slug = re.sub(r"[^\w.]+", "-", model)
+    report = pathlib.Path(__file__).with_name(f"bench-report-{slug}.md")
     report.write_text("\n".join(out), encoding="utf-8")
     server.unload_local_llm()
     print(f"\nDone: {report}")
