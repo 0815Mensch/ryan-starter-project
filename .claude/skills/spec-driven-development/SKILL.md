@@ -17,7 +17,7 @@ Copy and tick off:
 ```
 - [ ] 1. Create spec
 - [ ] 2. Review spec (loop until clean pass)
-- [ ] 3. Write the implementation plan
+- [ ] 3. Write the implementation plan with superpowers:writing-plans
 - [ ] 4. Review the plan (loop until clean pass)
 - [ ] 5. Implement slices
 - [ ] 6. Review code against spec (loop until clean pass)
@@ -29,7 +29,7 @@ Copy and tick off:
 **Files:** spec at `specs/<feature>/spec.md`. Temporary material (implementation plan, findings, task lists) in `specs/<feature>/work/`.
 
 ## Scale to the task, never skip
-A one-line bug fix gets a three-line spec (Description, one acceptance criterion that reproduces the bug, one slice) and a plan of a few lines, and still gets every phase. For small changes, reviewing-work does phases 6, 7 and 9 in one pass after finalize.
+A one-line bug fix gets a three-line spec (Description, one acceptance criterion that reproduces the bug, one slice) and a plan of one short task, and still gets every phase. For small changes, reviewing-work does phases 6, 7 and 9 in one pass after finalize.
 
 ## Design documents
 A design document without code gets phase 2 only.
@@ -61,7 +61,12 @@ Every criterion is testable and covered by a slice. Its box stays `[ ]` until fi
 Spec review with reviewing-work, until a clean pass. Apply the findings to the spec before planning.
 
 ## 3. Write the implementation plan
-The first step of implementation: the detailed plan in `specs/<feature>/work/plan.md`, with each slice's files, tests and steps. It is deleted at finalize.
+The first step of implementation. REQUIRED SUB-SKILL: superpowers:writing-plans. Load it and write the plan in its full format, for a small change too. Without that skill, write no plan: report it as blocked.
+
+Where it differs from this repo, this repo wins:
+- The plan is `specs/<feature>/work/plan.md`, not the skill's folder. It is deleted at finalize.
+- One task of the plan is one slice of the spec.
+- Phases 4 and 5 take the place of its "Execution Handoff".
 
 ## 4. Review the plan
 Plan review with reviewing-work, until a clean pass. Write no code before it.
