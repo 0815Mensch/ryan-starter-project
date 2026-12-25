@@ -28,6 +28,7 @@ A session on a PC with the `local-coder` server (`.mcp.json`, `tools/local-bridg
 - The model knows nothing of this project. For code, pass `skills=["coding-guidelines"]`, so the server attaches the rules.
 - Delegate: finding something in a log or a long file, summaries, a first look for simple bugs, plain records and other boilerplate.
 - Do not delegate: working out what code does when run, parsers and other logic, code that has to follow the project rules. The model failed these in `tools/local-bridge/bench.py` (qwen3.5:9b, 2026-12-25). Run it again after changing the model.
+- Jobs that need no watching: put each prompt in a `*.txt` file (a line `@path` puts in that file) and run `dotnet run tools/local-run/LocalRun.cs -- <folder>` in the background.
 - Leave thinking off: with it on, answers took up to 20 times longer.
 - Its output is a draft from a small model. Check it against the code before using it; it never replaces a review, a test or a decision.
 - Never put secrets into a prompt.
