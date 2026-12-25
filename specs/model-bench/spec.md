@@ -8,13 +8,14 @@ In:
 - An invented C# project (a neighbourhood tool library, "Toolshed") and 15 example tickets in 5 tiers, all in this repository as files.
 - Claude models on the normal login, local models through Ollama.
 - Setups: one session, one session with self-review (a fresh session of the same model), and writer plus a different reviewer.
-- With skills: the full way of working, for writer and reviewer alike: the repository's `CLAUDE.md`, its `.claude` folder, superpowers and subagents. Without skills: bare.
+- With skills: the full way of working, for writer and reviewer alike: the repository's `CLAUDE.md`, its `.claude` folder (with its own `writing-plans` skill), superpowers and subagents. Without skills: bare.
 
 Stand-ins with skills: the ticket file is the tracker, a throwaway bare repository on disk replaces GitHub, nobody answers questions, and steps that need GitHub or a tracker are skipped. So a result differs from real work: no user accepts a spec or a plan, no pull request, review comment or CI, and a local model also runs the subagents a skill would give to Opus.
 
 Out: a real tracker, a real remote, pull requests, publishing results.
 
 Assumptions:
+- Writing a ticket's reference solution (`--reference`) is not a benchmark run: it happens before the whole feature is merged.
 - A setup passes a tier with at least 8 of its 9 runs (3 tickets, 3 repeats).
 - The runner is C#, like all code here (`writing-code-well`).
 - Everything is public, hidden tests and reference solutions included. Future models may be trained on them; that is accepted.

@@ -1,6 +1,6 @@
 # Model Benchmark Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** Implement as spec-driven-development phases 5 to 9 say. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A repeatable benchmark that runs Claude Code headless on 15 tickets of an invented project and reports which setup passes which tier and what it costs.
 
@@ -25,7 +25,7 @@
 - The check command for every task is `sh .githooks/check`; all runner tests run with `dotnet test --project tools/model-bench/ModelBench.Tests`.
 - Each code step follows test first: the test is seen failing before the code.
 
-**Needs the user's OK:** `--reference` while writing a ticket (Tasks 18 to 35) starts real sessions before the whole feature is merged; this plan does not count it as a benchmark run.
+**Decided by the user:** `--reference` while writing a ticket (Tasks 18 to 35) may start real sessions before the whole feature is merged.
 
 **Task order:** Task 10 (with skills) is the spec's slice 4; the pilot is last (Task 36).
 
@@ -37,6 +37,7 @@
 - Ollama already runs; the runner neither starts nor stops it.
 - A ladder stops with a message at a tier that does not have 3 tickets with a `reference.diff`.
 - `tools/model-bench/writer.md` and `writer-skills.md` hold the writer prompts, without and with skills.
+- Plans are written with the repo's own `writing-plans` skill, part of the copied `.claude`; no plugin is required by the repo. A with-skills session still loads superpowers, as the spec says.
 - `tools/model-bench/superpowers.txt` holds the pinned superpowers commit; the runner keeps one checkout of it under `<temp>/modelbench/` and loads it with `--plugin-dir`.
 
 ## Review Focus
