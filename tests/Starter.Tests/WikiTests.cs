@@ -4,9 +4,7 @@ namespace Starter.Tests;
 
 public class WikiTests
 {
-    private static readonly string[] Skipped = [GitEntry, "bin", "obj", "work"];
-
-    private const string GitEntry = ".git";
+    private static readonly string[] Skipped = [Repository.GitEntry, "bin", "obj", "work"];
 
     private const string Readme = "README.md";
 
@@ -15,7 +13,7 @@ public class WikiTests
     [Fact]
     public void Assert_the_repo_wiki_is_complete()
     {
-        List<string> problems = FindProblems(RepoRoot.Find());
+        List<string> problems = FindProblems(Repository.FindRoot());
 
         // Assert.Equal would shorten the list and the names.
         Assert.True(problems.Count == 0, string.Join("\n", problems));
@@ -137,7 +135,8 @@ public class WikiTests
 
         foreach (string subfolder in Directory.EnumerateDirectories(path))
         {
-            if (Skipped.Contains(Path.GetFileName(subfolder)) || Path.Exists(Path.Combine(subfolder, GitEntry)))
+            if (Skipped.Contains(Path.GetFileName(subfolder))
+                || Path.Exists(Path.Combine(subfolder, Repository.GitEntry)))
             {
                 continue;
             }

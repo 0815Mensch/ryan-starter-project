@@ -6,7 +6,7 @@ internal sealed record ProgramRun(int ExitCode, string Output, string Errors)
 {
     public static ProcessStartInfo PrepareScript(string script, string folder, params string[] arguments)
     {
-        string path = Path.Combine(RepoRoot.Find(), "tools", script);
+        string path = Path.Combine(Repository.FindRoot(), "tools", script);
         return new ProcessStartInfo("dotnet", ["run", path, "--", .. arguments]) { WorkingDirectory = folder };
     }
 

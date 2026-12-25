@@ -2,7 +2,7 @@
 
 # How we work
 
-Claude does the coding. Who accepts a pull request is written in the coordinating skill. The rules are skills in `.claude/skills`.
+A coding assistant does the coding. Who accepts a pull request is written in the coordinating skill. The rules are skills in `.claude/skills`.
 
 | Skill | What it says |
 |---|---|
@@ -20,6 +20,6 @@ Claude does the coding. Who accepts a pull request is written in the coordinatin
 | [How to test](../../.claude/skills/writing-pr-descriptions/how-to-test.md) | Test steps for a person |
 | [Pictures](../../.claude/skills/writing-pr-descriptions/pictures.md) | Screenshots and GIFs for a pull request |
 
-[CLAUDE.md](../../CLAUDE.md) is what Claude reads first: it points to these skills.
+[AGENTS.md](../../AGENTS.md) is what a coding assistant reads first: it points to these skills. [CLAUDE.md](../../CLAUDE.md) only imports it, for Claude Code.
 
 [Back to wiki home](../README.md)
