@@ -6,3 +6,6 @@ obj/
 .venv/
 __pycache__/
 tools/local-bridge/bench-report*.md
+
+# Benchmark runs: transcripts hold local paths.
+bench-results/

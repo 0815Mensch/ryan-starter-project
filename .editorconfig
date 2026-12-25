@@ -78,7 +78,7 @@ dotnet_naming_rule.async_methods.symbols = async_methods
 dotnet_naming_rule.async_methods.style = async
 dotnet_naming_rule.async_methods.severity = warning
 
-[tests/**.cs]
+[{tests,tools/model-bench/ModelBench.Tests}/**.cs]
 dotnet_naming_rule.async_methods.severity = none
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.IDE0055.severity = none
