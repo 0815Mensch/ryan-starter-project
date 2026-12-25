@@ -13,7 +13,7 @@ public class WikiTests
     private const string Home = "docs/README.md";
 
     [Fact]
-    public void The_repo_wiki_is_complete()
+    public void Assert_the_repo_wiki_is_complete()
     {
         var problems = FindProblems(FindRepoRoot());
 
@@ -22,7 +22,7 @@ public class WikiTests
     }
 
     [Fact]
-    public void Every_kind_of_problem_is_found()
+    public void Assert_every_kind_of_problem_is_found()
     {
         var temp = Directory.CreateTempSubdirectory().FullName;
         var root = Path.Combine(temp, "work", "repo");
