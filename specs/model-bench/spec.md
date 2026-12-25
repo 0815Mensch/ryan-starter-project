@@ -1,22 +1,29 @@
 # model-bench
 
 ## Description
-Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? A repeatable benchmark that runs Claude Code headless on tickets of an invented project and compares the results with an Opus reference.
+Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? A repeatable benchmark that runs a coding tool headless on tickets of an invented project and compares the results with an Opus reference. The tool is Claude Code; for local models a first stage picks the tool (the "wrapper").
 
 ## Scope
 In:
 - An invented C# project (a neighbourhood tool library, "Toolshed") and 15 example tickets in 5 tiers, all in this repository as files.
-- Claude models on the normal login, local models through Ollama.
+- Claude models in Claude Code on the normal login, local models through Ollama.
+- First stage: a comparison of wrappers for the local models: Claude Code, Codex CLI and Pi, and Qwen Code when named. The winner is used for every later setup with a local model.
 - Setups: one session, one session with self-review (a fresh session of the same model), and writer plus a different reviewer.
 - With skills: the full way of working, for writer and reviewer alike: the repository's `CLAUDE.md`, its `.claude` folder (with its own `writing-plans` skill), superpowers and subagents. Without skills: bare.
 
 Stand-ins with skills: the ticket file is the tracker, a throwaway bare repository on disk replaces GitHub, nobody answers questions, and steps that need GitHub or a tracker are skipped. So a result differs from real work: no user accepts a spec or a plan, no pull request, review comment or CI, and a local model also runs the subagents a skill would give to Opus.
 
-Out: a real tracker, a real remote, pull requests, publishing results.
+Out: a real tracker, a real remote, pull requests, publishing results, Claude models in another wrapper, comparing wrappers with skills or with a reviewer.
+
+Open:
+- OpenCode: its docs were not reachable, so it is not yet checked. It is neither a candidate nor ruled out.
+- A winner other than Claude Code does not read `.claude` skills the way Claude Code does. How it gets them, subagents and superpowers is added to this spec before any with-skills setup with a local model is built or run.
 
 Assumptions:
 - Writing a ticket's reference solution (`--reference`) is not a benchmark run: it may happen before the whole feature is merged.
 - A setup passes a tier with at least 8 of its 9 runs (3 tickets, 3 repeats).
+- First stage: the models `gpt-oss:20b`, `gemma4:12b` and `qwen3.5:9b` (the command takes others), the tier 1 tickets and `3-3-loan-limit`, a context of at least 64000 tokens, one repeat.
+- Pi has no hooks. To guard it, the runner writes a short extension file that only passes each tool call to the guard: the one piece of code that is not C#. Without it Pi is left out.
 - The runner is C#, like all code here (`writing-code-well`).
 - Everything is public, hidden tests and reference solutions included. Future models may be trained on them; that is accepted.
 - `dotnet test` runs code a model wrote, with the user's rights, and can get around the shell list and the path flag. The README says so.
@@ -27,16 +34,16 @@ Assumptions:
 - [ ] 1. Given a ticket, then `ticket.md` has Story, In scope, Out of scope and Acceptance criteria as in `handling-tickets` (no How to test, no Links), and everything its hidden tests check follows from that text and the project. A tier 5 ticket describes only the symptom. A fresh reviewer given ticket, project and hidden tests confirms this before the ticket is used.
 - [ ] 2. Given the self-test, then every ticket's start passes the project's check (so no visible test gives the bug away); its hidden tests fail on that start, naming whether by assertion or by missing member; and on the reference solution hidden tests and check pass 5 times in a row.
 - [ ] 3. Given a run, then the model works in a new copy outside any repository, with one commit that holds the ticket's start, the repository's build rules and, only for a setup with skills, `CLAUDE.md`, `.claude` and `.githooks`. The copy lies in a work folder outside any repository, with a temporary folder for the session beside it. With skills the work folder also holds the copy's one remote, `origin`, a bare repository with that commit. No ticket folder, hidden test, reference solution or history.
-- [ ] 4. Given a session, then it works only in its work folder, with no user settings, user plugins, memory, MCP or web. Without skills it has the listed file and shell tools: no `CLAUDE.md`, skills or subagents. With skills it also has the copy's `CLAUDE.md`, skills and hooks, superpowers at a pinned version that the runner loads, and subagents. What Claude Code always adds (the account email, built-in plugins and skills) is accepted.
+- [ ] 4. Given a session in Claude Code, then it works only in its work folder, with no user settings, user plugins, memory, MCP or web. Without skills it has the listed file and shell tools: no `CLAUDE.md`, skills or subagents. With skills it also has the copy's `CLAUDE.md`, skills and hooks, superpowers at a pinned version that the runner loads, and subagents. What Claude Code always adds (the account email, built-in plugins and skills) is accepted.
 
 ### Running
 - [ ] 5. Given a setup, then its tiers run in order from 1 and stop after the first tier it does not pass.
 - [ ] 6. Given a run, then its result is the files in the copy when the session ends, committed or not and without build output (`bin/`, `obj/`), and it passes only if the hidden tests pass on the model's `src/` and the project's check passes on the whole change with the build rules, check script, `CLAUDE.md`, `.claude` and `.githooks` restored from the start and added `Directory.Build.*`, `.editorconfig` and `.globalconfig` files removed. Any addition that weakens warnings or analyzers fails the check, such as `NoWarn`, `WarningsNotAsErrors`, `TreatWarningsAsErrors`, `RunAnalyzers`, `EnforceCodeStyleInBuild`, `#pragma warning disable` or `SuppressMessage`. Both results are recorded, and whether the model touched any of this.
 - [ ] 7. Given a reviewer, then a fresh session, with skills or without as the setup says, gets the bench review prompt, the ticket, the diff and the check result the runner measured, works in its own work folder with a duplicate of the copy and of `origin`, and the writer fixes Critical or Important findings at most 3 times. A review without a readable verdict ends the rounds and is recorded as unreadable.
-- [ ] 8. Given a local model, then Claude Code is told the server's context size, and thinking is on or off as the setup says, for writer and reviewer each. Their subagents run on that local model. For a Claude setup, subagents run on the model the skill names, or else the session's; the report names the models used beside the setup.
+- [ ] 8. Given a local model, then its wrapper is told the server's context size, and thinking is on or off as the setup says (a model that cannot switch it off thinks at its lowest level), for writer and reviewer each. Subagents of a local role run on that local model. For a Claude setup, subagents run on the model the skill names, or else the session's; the report names the models used beside the setup.
 - [ ] 9. Given a usage limit, then the runner waits and repeats the run. Given a failed login or connection, or a session that cannot start, then it stops with the reason. Neither is stored as a result.
 - [ ] 10. Given a model that reaches the turn cap (the session's own turns), the session time cap (its subagents included) or its context limit, or work whose build or tests exceed their time limit, then the run is stored as failed with that reason. Tokens of a call that was cut off are counted from the messages it did send; its weighted figure is unknown, so the report marks a mean that holds such a run as too low.
-- [ ] 11. Given a finished run, then it is not run again, unless the ticket, its start, hidden tests, build rules, skills, writer or review prompt, limits, context size or exact model ID have changed, or the shell list or grading rules, or with skills `CLAUDE.md`, `.claude`, `.githooks`, the superpowers version or the exact ID behind a model name that the skills give subagents (the models a run really used are stored for the report only). Runs that differ in any of these are never added up. The Claude Code version is also stored with each run; the report names differing versions but counts their runs together. An unfinished run's result folder and work folders, the reviewer's too, are emptied before it is repeated.
+- [ ] 11. Given a finished run, then it is not run again, unless the ticket, its start, hidden tests, build rules, skills, writer or review prompt, limits, context size or exact model ID have changed, or the shell list or grading rules, for a local role the runner's proxy rules and the wrapper's start arguments and settings, or with skills `CLAUDE.md`, `.claude`, `.githooks`, the superpowers version or the exact ID behind a model name that the skills give subagents (the models a run really used are stored for the report only). Runs that differ in any of these are never added up. The version of the wrapper (for Claude setups, Claude Code) is also stored with each run; the report names differing versions but counts their runs together. Another wrapper is another setup. An unfinished run's result folder and work folders, the reviewer's too, are emptied before it is repeated.
 - [ ] 12. Given any run, then a shell command is refused unless it is on a list, for the session and its subagents alike. In both modes `cd` into the copy, `2>&1`, the null device and cutting output with `head` or `tail` are allowed. Scripts of the copy may run only unchanged since the start commit, the check script among them. Without skills the list otherwise only builds, tests or checks the copy. With skills it also has local git work, clone, fetch and push within the work folder, `cd`, build, test and check anywhere in it (temporary clones included), reading and changing files there, and running superpowers scripts. Network tools, package installs and other remotes are never on it. A run in which a file tool or command was given a path outside its work folder (its temporary folder is inside), other than the null device, Claude Code's own output files of that session and reading the superpowers files, is stored as failed and shown as flagged.
 
 ### Reference, judging, report
@@ -44,6 +51,13 @@ Assumptions:
 - [ ] 14. Given `--judge`, then Opus scores passing diffs in groups of at most 4 that always include the reference, under random letters, by the rubric below. It sees only the changes under `src/` and `tests/`, so that specs and notes do not show the setup. Each score is stored with its judge session, judge model, diff, ticket, reference and rubric, and is scored again only when one of these changed.
 - [ ] 15. Given the report, then it shows per setup and tier: passes out of 9, flagged runs, check failures and the number of runs per failure reason, mean blind score beside the reference's score, and per role (a subagent counts to the session that started it) and model the input, output, cache-write and cache-read tokens per run, and their weighted figure: Claude Code's cost at API prices, as a stand-in for usage (none for local models). The README says how to relate it to the limits: read them before and after one large batch with nothing else using the account.
 - [ ] 16. Given resumed sessions, then their running totals are counted once, and turns are summed over all calls.
+
+### First stage: the wrapper for local models
+- [ ] 17. Given `--wrappers` with a list of wrappers and local models, then each wrapper runs each model once on each first-stage ticket, without skills and without reviewer, with the same writer prompt, thinking off, context size, limits and grading, and against the same model server. A Claude model is refused.
+- [ ] 18. Given a run in a wrapper other than Claude Code, then criteria 3, 6, 10, 11 and 12 hold for it too: it has no user settings, instruction files, memory, skills, subagents, MCP or web; a shell command off the list is refused before it runs; a path outside the work folder is flagged. Each wrapper can read, list, search and change files of the copy and build and test it; one that reads and searches through the shell may also run `ls`, `cat`, `head`, `tail`, `sed -n`, `grep`, `rg` and `find` without actions, on the copy. A wrapper whose calls the runner cannot guard stops the stage with its name, before that run is stored.
+- [ ] 19. Given a local model, then only a server that cannot be reached, stops or cannot load the model stops the runner (criterion 9). An error the model's output causes (the server rejects a malformed tool call, or the wrapper ends with an error although the server answered) stores the run as failed (model or wrapper error). A prompt the server refuses as too long is the context limit. A wrapper may compact its own conversation, as Claude Code does; a prompt the server cut without saying so is noticed and stored as the context limit, in every wrapper alike.
+- [ ] 20. Given the first stage's results, then the report shows per wrapper and model the passed runs out of the tickets run, failures per reason, flagged runs, turns and tokens. Turns and tokens are counted alike for every wrapper, from the requests to the model server and its answers. A wrapper is complete when it has a current result for every first-stage ticket with every model that any wrapper has one for; an incomplete or missing candidate is shown as such and cannot win.
+- [ ] 21. Given the report has complete wrappers, then it names and records as winner the one with the most passed runs over all models and tickets; in a tie Claude Code if it is among them, else the fewest input and output tokens. With no passed run it names none. A later setup with a local model that names no wrapper uses the recorded winner, or Claude Code while there is none.
 
 ## Design
 
@@ -63,7 +77,10 @@ tools/model-bench/
 - Start of a ticket = `project/` + the repository's `Directory.Build.props`, `.editorconfig`, `.gitignore`, `.gitattributes`, `CodeMetricsConfig.txt`, `SonarLint.xml`, `global.json`, `.githooks/check` + `start.diff`. One copy of the build rules, so the benchmark follows the starter.
 - Grading copy = the same start without its test classes (project file, lock file and shared helpers stay) + the model's `src/` + `hidden/`, so that a rightly changed test or signature fails nothing.
 - The base project has members, loans, fees, a tool catalogue, simple reservations held in memory and file storage. Bugs are planted by `start.diff`; feature tickets extend what is there.
-- Setup = `writer[@level]`, optional `reviewer[@level]`, `skills` yes or no. A level is an effort (`low` to `max`), or for a model that only switches thinking `think` or `nothink`. A missing level means `low` or `nothink`.
+- Setup = `writer[@level]`, optional `reviewer[@level]`, `skills` yes or no, and the wrapper of its local roles (if none is named, the recorded winner, else `claude`; Claude roles always use Claude Code). A level is an effort (`low` to `max`), or for a model that only switches thinking `think` or `nothink`. A missing level means `low` or `nothink`.
+- Local models are reached through a small proxy of the runner, for all three APIs a wrapper may use (Anthropic messages, OpenAI chat and responses). It sets thinking and counts requests, tokens and the largest prompt. Ollama's context size is set on the server, the same for all.
+- Wrappers are held by their own means, all calling the runner's one guard: Claude Code, Codex CLI and Qwen Code by a pre-tool hook, Pi by the extension above; Codex also runs in its workspace sandbox. Each gets an empty settings folder of its own per run, beside the work folder; its own output files of the session go there or into the session's temporary folder and may be read without a flag. Whether this works for each, on Windows too, is probed before its adapter is accepted.
+- A wrapper without a turn cap is stopped by the runner at the cap.
 - Limits, all changeable: 200 turns and 60 minutes a session, 10 minutes a build or test run. The named ticket option runs tickets outside the ladder.
 - The prompt without skills says there is no remote, pull request or tracker, and not to clone, install or push. With skills it names the stand-ins: the ticket is the tracker entry, `origin` is all there is of GitHub, nobody answers, so decide and go on; put temporary clones in the temporary folder; leave the finished work, merged, checked out in the copy.
 - Bench review prompt (`review.md`): the code review of `review-pass` with the ticket as the spec, no clone, edits or CI. It names no skill file and states the few rules it needs itself, so the text is the same with and without skills.
@@ -83,12 +100,15 @@ tools/model-bench/
 2. Shell rules and outside-path flag (12).
 3. Reviewer loop and bench review prompt (7).
 4. With skills: the copy, its `origin`, superpowers, subagents and the wider shell list (3, 4, 12).
-5. Local server, context size and thinking switch (8).
+5. Local server, proxy, context size and thinking switch (8).
+5a. Other wrappers, one PR each: Codex CLI, Pi, Qwen Code (18, 19).
 6. Project skeleton, one PR per module.
 7. Self-test (2).
 8. `--reference` (13).
 9. Tier 1 tickets and one tier 3 ticket, one PR each with its hidden tests and reference (1).
 10. Ladder and report without scores (5, 15).
+10a. First stage command, its report and the recorded winner (17, 20, 21).
 11. `--judge` and the score column (14, 15).
 12. The other tickets, one PR each.
-13. Pilot, after everything else is merged: tier 1 and the tier 3 ticket with `haiku@low`, without and with skills; report what it used of the limits.
+13. Pilot, after everything else is merged: tier 1 and the tier 3 ticket with `haiku@low`, without and with skills; report what it used of the limits. Then the first stage, before any other run with a local model.
+14. After the first stage, only for a winner other than Claude Code: resumed sessions, so that it can write with a reviewer and review (7).
