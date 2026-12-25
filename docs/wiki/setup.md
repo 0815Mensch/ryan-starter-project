@@ -4,7 +4,6 @@
 
 - [README](../../README.md): start a project, build and test.
 - [Install spec](../../specs/install/spec.md): what `install.sh` sets up.
-- Claude Code needs the [superpowers](https://github.com/obra/superpowers) plugin: plans are written with its `writing-plans` skill.
 
 [Back to wiki home](../README.md)
 
