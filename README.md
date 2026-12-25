@@ -34,7 +34,7 @@ The commands are for Linux or Git Bash.
    - For cloud sessions, set the environment's setup script to run `install.sh`.
    - To let one Claude session merge pull requests (see the coordinating-subagents skill), set `MERGE_COORDINATOR_SESSION` to its session ID. Without it, the hook refuses every merge.
 
-5. Replace the sample with your own work: `src/*/Greeting.cs`, `tests/*/GreetingTests.cs`, `specs/greeting/` and its row in `docs/wiki/specs.md`, `docs/wiki/overview.md`, and this README (keep its link to the wiki; `docs/wiki/setup.md` points here).
+5. Replace the sample with your own work: `src/*/Greeting.cs`, `tests/*/GreetingTests.cs`, `specs/greeting/` and its row in `docs/wiki/specs.md`, `docs/wiki/overview.md`, `LICENSE`, and this README (keep its link to the wiki; `docs/wiki/setup.md` points here).
 
 ## Build
 
@@ -43,3 +43,7 @@ It also installs a pre-push hook that builds and tests each pushed commit with `
 
     dotnet build
     dotnet test
+
+## Licence
+
+[Do what you want, and buy me an iced tea if we meet](LICENSE). Borrowed parts keep their own licence: part of the review-pass skill comes from superpowers ([MIT](.claude/skills/review-pass/LICENSE-superpowers)).
