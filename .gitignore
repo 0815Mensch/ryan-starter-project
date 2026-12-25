@@ -4,3 +4,4 @@ obj/
 .rag/
 
 .venv/
+__pycache__/
