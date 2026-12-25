@@ -10,7 +10,9 @@ A session on a PC with the `local-coder` server (`.mcp.json`, `tools/local-bridg
 - Search with `paths_only` when the place is enough.
 - Hand routine work to `ask_local_llm`: file summaries, log reading, boilerplate, small isolated functions. Name files in `files` (with `repo_path`); pasting their text costs what delegating should save.
 - The model knows nothing of this project. For code, pass `skills=["coding-guidelines"]`, so the server attaches the rules.
-- Delegate only kinds of work that `tools/local-bridge/bench.py` shows the model does well.
+- Delegate: finding something in a log or a long file, summaries, a first look for simple bugs, plain records and other boilerplate.
+- Do not delegate: working out what code does when run, parsers and other logic, code that has to follow the project rules. The model failed these in `tools/local-bridge/bench.py` (qwen3.5:9b, 2026-12-25). Run it again after changing the model.
+- Leave thinking off: with it on, answers took up to 20 times longer.
 - Its output is a draft from a small model. Check it against the code before using it; it never replaces a review, a test or a decision.
 - Never put secrets into a prompt.
 - At the end of a coding session, or when asked to free video memory, call `unload_local_llm`.

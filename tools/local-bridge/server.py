@@ -7,7 +7,7 @@ DEFAULT_MODEL = os.getenv("LOCAL_CODER_MODEL", "qwen3.5:9b")
 EMBED_MODEL = os.getenv("LOCAL_EMBED_MODEL", "nomic-embed-text")
 # Thinking makes answers much slower; bench.py measures whether it pays off.
 THINK = os.getenv("LOCAL_CODER_THINK", "0") == "1"
-CODE_EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".cs", ".go", ".rs", ".java", ".sql", ".md", ".json", ".yaml", ".yml", ".toml", ".html", ".css"}
+CODE_EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".cs", ".go", ".rs", ".java", ".sql", ".md", ".json", ".yaml", ".yml", ".toml", ".html", ".css", ".sh", ".ps1"}
 NUM_CTX = 32768
 # About 3 characters per token, with room left for the answer. Ollama cuts longer prompts silently.
 MAX_PROMPT_CHARS = NUM_CTX * 3 * 3 // 4
@@ -18,7 +18,7 @@ def _project_files(root: pathlib.Path):
                          cwd=root, capture_output=True, check=True).stdout
     for name in out.decode("utf-8").split("\0"):
         p = root / name
-        if name and p.suffix.lower() in CODE_EXTS and not p.name.endswith(".lock.json") and p.is_file():
+        if name and (p.suffix.lower() in CODE_EXTS or p.parent.name == ".githooks") and not p.name.endswith(".lock.json") and p.is_file():
             yield p
 
 def _embed(text: str, kind: str = "search_document") -> list[float]:
