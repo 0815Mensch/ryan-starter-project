@@ -211,3 +211,16 @@ var client = new Client(                                               // good
     retries: 3,
     timeoutSeconds: 60); // The first answer after a restart takes 50 seconds.
 ```
+
+## Tests
+
+### 22. A test reads like a story (review)
+Test data says what it stands for: no `"b"` or `"c"`. No small language inside a text that the reader has to learn first: each step is a call with a name.
+```csharp
+play.All("b c flag:2 cassette");                                       // bad: what is this?
+
+play.EnterRoom(SecondRoom);                                            // good
+play.EnterRoom(ThirdRoom);
+play.TouchFlag(number: 2);
+play.CollectCassette();
+```
