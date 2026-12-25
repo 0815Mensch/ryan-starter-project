@@ -77,6 +77,17 @@ public sealed class CheckOpenPrsTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_conflict_in_a_file_with_accents_stays_readable()
+    {
+        OpenPullRequest(number: 4, "cr\u00e8me br\u00fbl\u00e9e.txt", "vanilla\n");
+        ChangeMain("cr\u00e8me br\u00fbl\u00e9e.txt", "coffee\n");
+
+        ProgramRun run = RunScript();
+
+        Assert.Contains("#4 conflicts with main: cr\u00e8me br\u00fbl\u00e9e.txt\n", run.Output);
+    }
+
+    [Fact]
     public void Assert_a_failing_check_shows_its_end_and_the_next_one_is_still_checked()
     {
         OpenPullRequest(number: 4, "burnt", "");
