@@ -40,6 +40,8 @@ Under about 200 changed lines, tests not counted, one reviewer does code, securi
 
 ## Before calling a PR ready
 
+The state of all open pull requests in one call: `dotnet run tools/pr-status/PrStatus.cs`. It reads the review result by the commit it names: after a clean fix pass, post the review table comment again with the new commit.
+
 The final or combined review is clean, and its table with one row per criterion is a comment on the PR. A design document without code gets only the spec review: it must be clean, and there is no table.
 
 Every PR also needs a comment **Proof of testing** for its last commit. The user does not want untested PRs. The author runs it and posts a new comment, also when a coordinating session finishes the PR. It says:

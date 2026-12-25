@@ -15,7 +15,7 @@ public class WikiTests
     [Fact]
     public void Assert_the_repo_wiki_is_complete()
     {
-        List<string> problems = FindProblems(FindRepoRoot());
+        List<string> problems = FindProblems(RepoRoot.Find());
 
         // Assert.Equal would shorten the list and the names.
         Assert.True(problems.Count == 0, string.Join("\n", problems));
@@ -42,18 +42,6 @@ public class WikiTests
                 "unlinked.md is not linked in the wiki",
             ],
             problems);
-    }
-
-    private static string FindRepoRoot()
-    {
-        DirectoryInfo folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!Path.Exists(Path.Combine(folder.FullName, GitEntry)))
-        {
-            folder = folder.Parent
-                ?? throw new InvalidOperationException("The tests do not run inside the repository.");
-        }
-
-        return folder.FullName;
     }
 
     private static void WriteWikiWithProblems(string root)
