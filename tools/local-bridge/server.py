@@ -2,7 +2,8 @@ import os, pathlib, subprocess, httpx, lancedb
 from mcp.server.mcpserver import MCPServer
 
 mcp = MCPServer("local-coder-bridge")
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434"  # not "localhost": on Windows that costs about 2 s per request)
+# Not "localhost": on Windows that costs about 2 s per request.
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
 DEFAULT_MODEL = os.getenv("LOCAL_CODER_MODEL", "qwen3.5:9b")
 EMBED_MODEL = os.getenv("LOCAL_EMBED_MODEL", "nomic-embed-text")
 # Thinking makes answers much slower; bench.py measures whether it pays off.
