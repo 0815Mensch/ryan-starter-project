@@ -12,7 +12,7 @@ description: "Use when writing, changing or reviewing code in any language, or d
 - **Names:**
   - One word for one meaning, in code and tests: `OrderLoaded` and `MenuLoaded`, not `Loaded` and `Load`.
   - A method name is a verb that says what the method does, also that it changes, creates or deletes something: `CreateAndCheck`, not `Resolve`.
-  - Types, methods (local functions too), constant fields, static readonly fields and enum values are `PascalCase`; everything local, parameters and local constants too, is `camelCase`; other private fields are `_camelCase` (build; enum values: review).
+  - Types, methods (local functions too), constant fields, static readonly fields and enum values are `PascalCase`; everything local, parameters and local constants too, is `camelCase`; other private fields are `_camelCase` (build; enum values and LINQ range variables: review). A record's positional parameters are properties: not part of this rule.
   - Async methods end in `Async`, except tests (build, if marked `async`).
   - A file is named after its one main type, which comes first (build); small helper types may stay next to it. No `Values.cs`.
 - **Calls:** no bare `true`, `false` or `null` as an argument: name the argument or pass a small type (build). Group more than 5 parameters into a type (build). Create a record with many fields with named arguments.
