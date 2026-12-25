@@ -13,8 +13,8 @@ Partly based on the [Dextinity](https://github.com/vivid-planet/dextinity) codin
 ### 1. A name tells what you get, without opening the method * (review)
 It names the job, not how it is done or what it looks like: `SaveQueue`, not `ThreadHelper`. One vague word is not enough: no `Is`, `Same`, `Values`, `Check`, `Handle`, `Process`.
 ```csharp
-if (CelesteFolder.Is(path) && Same(first, second))                     // bad
-if (IsCelesteFolder(path) && HaveSameContent(first, second))           // good
+if (Library.Is(path) && Same(first, second))                           // bad
+if (IsLibraryFolder(path) && HaveSameContent(first, second))           // good
 ```
 
 ### 2. A bool reads as a yes or no question, never as a negative * (review)
@@ -27,8 +27,8 @@ private bool _wasSetByUs;  private bool _isReady;                      // good
 ### 3. No abbreviations, not even in a lambda * (review)
 Free: `i` for an index, `x` and `y`, `id`, and names everyone knows, such as `Json`.
 ```csharp
-chapters.Where(c => c.Cps.Count > 0)                                   // bad
-chapters.Where(chapter => chapter.Checkpoints.Count > 0)               // good
+orders.Where(o => o.Itms.Count > 0)                                    // bad
+orders.Where(order => order.Items.Count > 0)                           // good
 ```
 
 ### 4. A number says its unit (review)
@@ -48,17 +48,17 @@ void Import(string path)                                               // good
 {
     var rows = ReadRows(path);
     ThrowIfInvalid(rows);
-    Save(ConvertToRoutes(rows));
+    Save(ConvertToOrders(rows));
 }
 ```
 
 ### 6. A list that does not fit on one line has one item per line (review)
 ```csharp
-Save(route, folder,                                                    // bad
+Save(order, folder,                                                    // bad
     overwrite: true, log);
 
 Save(                                                                  // good
-    route,
+    order,
     folder,
     overwrite: true,
     log);
@@ -68,9 +68,9 @@ Save(                                                                  // good
 Fields, constructor, public members, then private ones. A helper stands below the method that uses it.
 ```csharp
 private static string Trim(string text) => ...;                        // bad: the detail comes first
-public static Route Read(string path) => ...;
+public static Order Read(string path) => ...;
 
-public static Route Read(string path) => ...;                          // good
+public static Order Read(string path) => ...;                          // good
 private static string Trim(string text) => ...;
 ```
 
@@ -131,24 +131,24 @@ record FolderMissing(string Problem) : FolderResult;
 ### 13. Text from outside becomes a type once, where it comes in (review)
 After that, no code looks inside the text again.
 ```csharp
-if (point.StartsWith("flag:")) number = int.Parse(point[5..]);         // bad, in five places
+if (text.StartsWith("table:")) number = int.Parse(text[6..]);          // bad, in five places
 
-SplitPoint point = SplitPoint.Parse(text);                             // good, in one place
-if (point is Flag flag) { number = flag.Number; }
+Seat seat = Seat.Parse(text);                                          // good, in one place
+if (seat is TableSeat table) { number = table.Number; }
 ```
 
 ### 14. One state is one enum, not several bools (review)
 ```csharp
 bool isRunning;  bool hasFailed;  bool isClosed;                       // bad: running and closed at once?
-enum RecorderState { Waiting, Running, Failed, Closed }                // good
+enum PrinterState { Waiting, Running, Failed, Closed }                 // good
 ```
 
 ### 15. Never `!` to silence a null warning * (review)
 Handle the null, or make it impossible.
 ```csharp
-recorder!.Start();                                                     // bad: crashes without a reason
+printer!.Start();                                                      // bad: crashes without a reason
 
-var recorder = _recorder                                               // good
+var printer = _printer                                                 // good
     ?? throw new InvalidOperationException("Load runs before Start.");
 ```
 
@@ -183,11 +183,11 @@ catch (IOException)                                                    // good
 
 ### 19. The same lines a second time get one home (review)
 ```csharp
-void OnDie()   { try { game.Die(); }   catch (Exception e) { Stop(e); } }   // bad: the same try seven times
-void OnSpawn() { try { game.Spawn(); } catch (Exception e) { Stop(e); } }
+void OnOpen()  { try { shop.Open(); }  catch (Exception e) { Stop(e); } }   // bad: the same try seven times
+void OnClose() { try { shop.Close(); } catch (Exception e) { Stop(e); } }
 
-void OnDie()   => RunOrStop(game.Die);                                 // good
-void OnSpawn() => RunOrStop(game.Spawn);
+void OnOpen()  => RunOrStop(shop.Open);                                // good
+void OnClose() => RunOrStop(shop.Close);
 ```
 
 ### 20. No leftovers * (build)
@@ -195,9 +195,9 @@ No unused `using`, private method, its parameter, or local variable, no commente
 ```csharp
 // TODO: faster                                                        // bad
 // var old = Load(path);
-var route = Read(path);
+var order = Read(path);
 
-var route = Read(path);                                                // good
+var order = Read(path);                                                // good
 ```
 
 ### 21. A comment stands on the line it explains and never names a ticket or pull request * (review)
@@ -215,14 +215,14 @@ var client = new Client(                                               // good
 ## Tests
 
 ### 22. A test reads like a story (review)
-Test data says what it stands for and fits the theme of the project, such as mountain names for a climbing game: no `"b"` or `"c"`. No small language inside a text that the reader has to learn first: each step is a call with a name. Free: the input in a test of the code that reads that text.
+Test data says what it stands for and fits the theme of the project, such as dishes for a restaurant: no `"b"` or `"c"`. No small language inside a text that the reader has to learn first: each step is a call with a name. Free: the input in a test of the code that reads that text.
 ```csharp
-play.All("b c flag:2 cassette");                                       // bad: what is this?
+visit.Run("b c table:2 pay");                                          // bad: what is this?
 
-play.EnterRoom("Base camp");                                           // good
-play.EnterRoom("Summit");
-play.TouchFlag(number: 2);
-play.CollectCassette();
+visit.Order("Soup");                                                   // good
+visit.Order("Apple pie");
+visit.MoveToTable(number: 2);
+visit.Pay();
 ```
 
 ## Loose types and waiting
@@ -232,8 +232,8 @@ The compiler then finds a wrong value, not the user. Free: where .NET asks for i
 ```csharp
 record Change(string Name, object Value);                              // bad: anything fits in
 
-record AssistModeChanged(bool IsOn) : Change;                          // good: one type per kind
-record GrabModeChanged(GrabMode Mode) : Change;
+record DarkModeChanged(bool IsOn) : Change;                            // good: one type per kind
+record LanguageChanged(Language Language) : Change;
 ```
 
 ### 24. Inside `using` or `try`, wait for the result before you return it * (build: `using`; review: `try`)
