@@ -154,7 +154,13 @@ internal static partial class PrStatus
     private static string CleanTitle(string title)
     {
         string printable = new string(title.Where(IsPrintable).ToArray());
-        return printable.Length > TitleLength ? printable[..TitleLength] : printable;
+        if (printable.Length <= TitleLength)
+        {
+            return printable;
+        }
+
+        bool splitsPair = char.IsHighSurrogate(printable[TitleLength - 1]);
+        return printable[..(splitsPair ? TitleLength - 1 : TitleLength)];
     }
 
     private static bool IsPrintable(char character) => char.GetUnicodeCategory(character) is not

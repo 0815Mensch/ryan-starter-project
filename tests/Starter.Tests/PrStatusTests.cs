@@ -39,8 +39,9 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_every_open_pull_request_gets_one_line_with_all_columns()
     {
         ListPullRequests(Pull(number: 4, "Add soup"), Pull(number: 9, "Add pie", isDraft: true));
-        Describe(number: 4, mergeable: true, $"Combined review on {Short}\n{Table}", $"Proof of testing, {Short}");
-        Describe(number: 9, mergeable: false);
+        AnswerPullRequest(number: 4, mergeable: true,
+            $"Combined review on {Short}\n{Table}", $"Proof of testing, {Short}");
+        AnswerPullRequest(number: 9, mergeable: false);
 
         ProgramRun run = RunScript();
 
@@ -60,7 +61,7 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_a_check_run_is_summed_up(string status, string? conclusion, string expected)
     {
         ListPullRequests(Pull(number: 4, "Add soup"));
-        Describe(number: 4, mergeable: null);
+        AnswerPullRequest(number: 4, mergeable: null);
         AnswerChecks(new { check_runs = new[] { new { status, conclusion } } }, statuses: []);
 
         ProgramRun run = RunScript();
@@ -75,7 +76,7 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_a_commit_status_counts_as_a_check(string state, string expected)
     {
         ListPullRequests(Pull(number: 4, "Add soup"));
-        Describe(number: 4, mergeable: true);
+        AnswerPullRequest(number: 4, mergeable: true);
         AnswerChecks(new { check_runs = Array.Empty<object>() }, statuses: [new { state }]);
 
         ProgramRun run = RunScript();
@@ -87,7 +88,7 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_the_worst_of_several_checks_is_named()
     {
         ListPullRequests(Pull(number: 4, "Add soup"));
-        Describe(number: 4, mergeable: true);
+        AnswerPullRequest(number: 4, mergeable: true);
         object[] runs =
         [
             new { status = "completed", conclusion = "success" },
@@ -110,7 +111,7 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_review_and_proof_are_read_from_the_comments(string body, string review, string proof)
     {
         ListPullRequests(Pull(number: 4, "Add soup"));
-        Describe(number: 4, mergeable: true, body);
+        AnswerPullRequest(number: 4, mergeable: true, body);
 
         ProgramRun run = RunScript();
 
@@ -121,7 +122,7 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_a_comment_on_the_second_page_counts()
     {
         ListPullRequests(Pull(number: 4, "Add soup"));
-        Describe(number: 4, mergeable: true, [.. Enumerable.Repeat("Nice soup", 100)]);
+        AnswerPullRequest(number: 4, mergeable: true, [.. Enumerable.Repeat("Nice soup", 100)]);
         AnswerComments(number: 4, page: 2, "OWNER", $"Proof of testing {Short}");
 
         ProgramRun run = RunScript();
@@ -137,7 +138,7 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_only_comments_of_trusted_authors_count(string author, string expected)
     {
         ListPullRequests(Pull(number: 4, "Add soup"));
-        Describe(number: 4, mergeable: true);
+        AnswerPullRequest(number: 4, mergeable: true);
         AnswerComments(number: 4, page: 1, author, $"Proof of testing {Short}");
 
         ProgramRun run = RunScript();
@@ -149,7 +150,7 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_a_title_is_cut_and_holds_no_control_characters()
     {
         ListPullRequests(Pull(number: 4, "Soup\u001b[2J\r\n\u202e" + new string('a', 100)));
-        Describe(number: 4, mergeable: true);
+        AnswerPullRequest(number: 4, mergeable: true);
 
         ProgramRun run = RunScript();
 
@@ -171,12 +172,46 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_a_failing_gh_gives_one_line_and_exit_code_1()
     {
         ListPullRequests(Pull(number: 4, "Add soup"), Pull(number: 9, "Add pie"));
-        Describe(number: 4, mergeable: true);
+        AnswerPullRequest(number: 4, mergeable: true);
 
         ProgramRun run = RunScript();
 
         Assert.Equal($"gh failed: gh: Not Found: {Repository}/issues/9/comments?per_page=100&page=1\n", run.Output);
         Assert.Equal(1, run.ExitCode);
+    }
+
+    [Fact]
+    public void Assert_an_https_origin_names_the_repository_too()
+    {
+        RunGit("remote", "set-url", "origin", "https://github.com/acme/menu");
+        ListPullRequests();
+
+        ProgramRun run = RunScript();
+
+        Assert.Equal("No open pull request in acme/menu.\n", run.Output);
+    }
+
+    [Fact]
+    public void Assert_a_failing_git_gives_one_line_and_exit_code_1()
+    {
+        RunGit("remote", "remove", "origin");
+
+        ProgramRun run = RunScript();
+
+        Assert.StartsWith("git failed: ", run.Output);
+        Assert.Single(run.Output.TrimEnd('\n').Split('\n'));
+        Assert.Equal(1, run.ExitCode);
+    }
+
+    [Fact]
+    public void Assert_the_cut_of_a_title_keeps_an_emoji_whole()
+    {
+        ListPullRequests(Pull(number: 4, new string('a', 79) + "\U0001F372 soup"));
+        AnswerPullRequest(number: 4, mergeable: true);
+
+        ProgramRun run = RunScript();
+
+        Assert.EndsWith(" proof:no " + new string('a', 79) + "\n", run.Output);
     }
 
     private static object Pull(int number, string title, bool isDraft = false) =>
@@ -185,7 +220,7 @@ public sealed class PrStatusTests : IDisposable
     private void ListPullRequests(params object[] pulls) =>
         _gh.Answer($"{Repository}/pulls?state=open&per_page=100&page=1", JsonSerializer.Serialize(pulls));
 
-    private void Describe(int number, bool? mergeable, params string[] comments)
+    private void AnswerPullRequest(int number, bool? mergeable, params string[] comments)
     {
         _gh.Answer($"{Repository}/pulls/{number}", JsonSerializer.Serialize(new { mergeable }));
         AnswerChecks(new { check_runs = Array.Empty<object>() }, statuses: []);
