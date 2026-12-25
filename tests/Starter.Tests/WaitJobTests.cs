@@ -94,6 +94,26 @@ public sealed class WaitJobTests : IDisposable
     }
 
     [Fact]
+    public void Assert_an_error_in_the_middle_of_a_line_does_not_cut_it()
+    {
+        RunScript("sh", "-c", "printf 'baking... '; sleep 1; echo 'oven hot' >&2; sleep 1; echo done");
+
+        Assert.Equal(["oven hot", "baking... done"], File.ReadAllLines(_log));
+    }
+
+    [Fact]
+    public void Assert_every_step_of_a_progress_display_counts_as_a_line()
+    {
+        ProgramRun run = RunScript(
+            "sh",
+            "-c",
+            "for i in 1 2 3 4 5 6 7 8 9 10 11 12; do printf \"step $i\\r\"; done; exit 1");
+
+        string[] lines = run.Output.TrimEnd('\n').Split('\n');
+        Assert.Equal(Enumerable.Range(3, 10).Select(step => $"step {step}"), lines[1..]);
+    }
+
+    [Fact]
     public void Assert_a_job_that_asks_for_input_gets_none()
     {
         ProgramRun run = RunScript("--timeout", "0.5", "cat");

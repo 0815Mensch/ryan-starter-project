@@ -3,16 +3,23 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Tools;
 
-internal static class WaitJob
+internal static partial class WaitJob
 {
     private const double DefaultMinutes = 25;
     private const int TimedOutExitCode = 124;
     private const int CannotRunExitCode = 2;
 
     private static readonly TimeSpan LeftBehindOutputGrace = TimeSpan.FromMilliseconds(500);
+
+    private enum OutputStream
+    {
+        Output,
+        Error,
+    }
 
     public static int Main(string[] arguments) => arguments switch
     {
@@ -67,7 +74,11 @@ internal static class WaitJob
         process.StandardInput.Close();
         string path = Path.Combine(Directory.CreateTempSubdirectory("wait-job-").FullName, "job.log");
         using JobLog log = new JobLog(path);
-        Task[] readers = [CopyAsync(process.StandardOutput, log), CopyAsync(process.StandardError, log)];
+        Task[] readers =
+        [
+            CopyAsync(process.StandardOutput, OutputStream.Output, log),
+            CopyAsync(process.StandardError, OutputStream.Error, log),
+        ];
         bool hasEnded = process.WaitForExit(limit);
         if (!hasEnded)
         {
@@ -76,6 +87,7 @@ internal static class WaitJob
         }
 
         Task.WaitAll(readers, LeftBehindOutputGrace);
+        log.Close();
         long seconds = (long)watch.Elapsed.TotalSeconds;
         if (hasEnded && process.ExitCode == 0)
         {
@@ -84,38 +96,49 @@ internal static class WaitJob
         }
 
         string result = hasEnded ? $"failed with exit code {process.ExitCode}" : "stopped at the time limit";
-        Console.WriteLine($"{result} after {seconds} s, all output in {path}:");
+        PrintWithLastLines($"{result} after {seconds} s, all output in {path}:", log);
+        return hasEnded ? process.ExitCode : TimedOutExitCode;
+    }
+
+    private static void PrintWithLastLines(string headline, JobLog log)
+    {
+        Console.WriteLine(headline);
         foreach (string line in log.ReadLastLines())
         {
             Console.WriteLine(line);
         }
-
-        return hasEnded ? process.ExitCode : TimedOutExitCode;
     }
 
-    private static async Task CopyAsync(StreamReader output, JobLog log)
+    private static async Task CopyAsync(StreamReader output, OutputStream stream, JobLog log)
     {
         char[] buffer = new char[4096];
         int count = await output.ReadAsync(buffer);
         while (count > 0)
         {
-            log.Add(new string(buffer, 0, count));
+            log.Add(stream, new string(buffer, 0, count));
             count = await output.ReadAsync(buffer);
         }
     }
 
+    // A carriage return at the very end may be the first half of a line break, so it stays open.
+    [GeneratedRegex(@"(?<=\n|\r(?=[^\n]))")]
+    private static partial Regex AfterLineBreak();
+
     private sealed class JobLog(string path) : IDisposable
     {
         private const int KeptLines = 10;
-        private const int KeptCharactersOfOpenLine = 4000;
+        private const int LongestOpenLine = 4000;
+
+        private static readonly char[] LineBreaks = ['\r', '\n'];
 
         private readonly StreamWriter _file = new StreamWriter(path) { AutoFlush = true };
         private readonly Queue<string> _lastLines = new Queue<string>();
         private readonly Lock _lock = new Lock();
-        private string _openLine = "";
+        private readonly string[] _openLines = ["", ""];
+        private bool _isMidLine;
         private bool _isClosed;
 
-        public void Add(string text)
+        public void Add(OutputStream stream, string text)
         {
             lock (_lock)
             {
@@ -124,24 +147,43 @@ internal static class WaitJob
                     return;
                 }
 
-                _file.Write(text);
-                string[] parts = (_openLine + text).Split('\n');
-                foreach (string line in parts[..^1])
+                string[] pieces = AfterLineBreak().Split(_openLines[(int)stream] + text);
+                foreach (string line in pieces[..^1])
                 {
-                    Keep(line.TrimEnd('\r'));
+                    Write(line);
                 }
 
-                string open = parts[^1];
-                _openLine = open.Length > KeptCharactersOfOpenLine ? open[^KeptCharactersOfOpenLine..] : open;
+                string open = pieces[^1];
+                bool isFinished = open.EndsWith('\n') || open.Length > LongestOpenLine;
+                if (isFinished)
+                {
+                    Write(open);
+                }
+
+                _openLines[(int)stream] = isFinished ? "" : open;
             }
         }
 
-        private void Keep(string line)
+        public void Close()
         {
-            _lastLines.Enqueue(line);
-            if (_lastLines.Count > KeptLines)
+            lock (_lock)
             {
-                _lastLines.Dequeue();
+                if (_isClosed)
+                {
+                    return;
+                }
+
+                foreach (string rest in _openLines.Where(line => line.Length > 0))
+                {
+                    if (_isMidLine)
+                    {
+                        _file.WriteLine();
+                    }
+
+                    Write(rest);
+                }
+
+                _isClosed = true;
             }
         }
 
@@ -149,17 +191,24 @@ internal static class WaitJob
         {
             lock (_lock)
             {
-                IEnumerable<string> open = _openLine.Length > 0 ? [_openLine] : [];
-                return _lastLines.Concat(open).TakeLast(KeptLines).ToList();
+                return _lastLines.ToList();
             }
         }
 
         public void Dispose()
         {
-            lock (_lock)
+            Close();
+            _file.Dispose();
+        }
+
+        private void Write(string line)
+        {
+            _file.Write(line);
+            _isMidLine = line.IndexOfAny(LineBreaks, line.Length - 1) < 0;
+            _lastLines.Enqueue(line.TrimEnd(LineBreaks));
+            if (_lastLines.Count > KeptLines)
             {
-                _isClosed = true;
-                _file.Dispose();
+                _lastLines.Dequeue();
             }
         }
     }
