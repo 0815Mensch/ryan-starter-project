@@ -135,7 +135,8 @@ public class WikiTests
 
         foreach (string subfolder in Directory.EnumerateDirectories(path))
         {
-            if (Skipped.Contains(Path.GetFileName(subfolder)) || Path.Exists(Path.Combine(subfolder, Repository.GitEntry)))
+            if (Skipped.Contains(Path.GetFileName(subfolder))
+                || Path.Exists(Path.Combine(subfolder, Repository.GitEntry)))
             {
                 continue;
             }
