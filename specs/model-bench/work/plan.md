@@ -25,7 +25,7 @@
 - The check command for every task is `sh .githooks/check`; all runner tests run with `dotnet test --project tools/model-bench/ModelBench.Tests`.
 - Each code step follows test first: the test is seen failing before the code.
 
-**Decided by the user:** `--reference` while writing a ticket (Tasks 18 to 35) may start real sessions before the whole feature is merged.
+**Decided by the user:** `--reference` while writing a ticket (Tasks 18 to 35) may start real sessions before the whole feature is merged. SFGR-276 (the repo's `writing-plans` skill) has to be merged before the first of them.
 
 **Task order:** Task 10 (with skills) is the spec's slice 4; the pilot is last (Task 36).
 

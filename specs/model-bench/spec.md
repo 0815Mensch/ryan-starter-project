@@ -15,7 +15,7 @@ Stand-ins with skills: the ticket file is the tracker, a throwaway bare reposito
 Out: a real tracker, a real remote, pull requests, publishing results.
 
 Assumptions:
-- Writing a ticket's reference solution (`--reference`) is not a benchmark run: it happens before the whole feature is merged.
+- Writing a ticket's reference solution (`--reference`) is not a benchmark run: it may happen before the whole feature is merged.
 - A setup passes a tier with at least 8 of its 9 runs (3 tickets, 3 repeats).
 - The runner is C#, like all code here (`writing-code-well`).
 - Everything is public, hidden tests and reference solutions included. Future models may be trained on them; that is accepted.
