@@ -16,6 +16,7 @@ The rules of this project are skills, one folder each in `.claude/skills`. Your 
 - [reviewing-work](.claude/skills/reviewing-work/SKILL.md): anything needs a review, or before calling a pull request ready.
 - [spec-driven-development](.claude/skills/spec-driven-development/SKILL.md): building, changing or fixing code, urgent requests too.
 - [writing-code-well](.claude/skills/writing-code-well/SKILL.md): before and while writing code.
+- [writing-plans](.claude/skills/writing-plans/SKILL.md): writing the implementation plan for a spec, before code.
 - [writing-pr-descriptions](.claude/skills/writing-pr-descriptions/SKILL.md): opening or updating a pull request, or writing test steps.
 
 ## Local model (only where its tools exist)
