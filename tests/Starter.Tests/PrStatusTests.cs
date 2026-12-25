@@ -197,8 +197,7 @@ public sealed class PrStatusTests : IDisposable
     [Fact]
     public void Assert_a_failing_git_gives_one_line_and_exit_code_1()
     {
-        ProcessStartInfo start = ProgramRun.PrepareScript("pr-status/PrStatus.cs", _folder);
-        _gh.PutFirstOnPath(start);
+        ProcessStartInfo start = PrepareRun();
         start.Environment["GIT_DIR"] = Path.Combine(_folder, "no\nrepository");
 
         ProgramRun run = ProgramRun.Start(start);
@@ -250,10 +249,12 @@ public sealed class PrStatusTests : IDisposable
         Assert.True(run.ExitCode == 0, run.Errors);
     }
 
-    private ProgramRun RunScript()
+    private ProgramRun RunScript() => ProgramRun.Start(PrepareRun());
+
+    private ProcessStartInfo PrepareRun()
     {
         ProcessStartInfo start = ProgramRun.PrepareScript("pr-status/PrStatus.cs", _folder);
         _gh.PutFirstOnPath(start);
-        return ProgramRun.Start(start);
+        return start;
     }
 }
