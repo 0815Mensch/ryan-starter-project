@@ -83,6 +83,24 @@ public sealed class PrStatusTests : IDisposable
         Assert.Contains($"checks:{expected} ", run.Output);
     }
 
+    [Fact]
+    public void Assert_the_worst_of_several_checks_is_named()
+    {
+        ListPullRequests(Pull(number: 4, "Add soup"));
+        Describe(number: 4, mergeable: true);
+        object[] runs =
+        [
+            new { status = "completed", conclusion = "success" },
+            new { status = "completed", conclusion = "failure" },
+            new { status = "queued", conclusion = (string?)null },
+        ];
+        AnswerChecks(new { check_runs = runs }, statuses: [new { state = "pending" }]);
+
+        ProgramRun run = RunScript();
+
+        Assert.Contains("checks:failed ", run.Output);
+    }
+
     [Theory]
     [InlineData("**Review** on 1a2b3c4\n| # | Result |\n|---|---|\n| 1 | ok |\n**Proof of testing**", "yes", "yes")]
     [InlineData("review of 1a2b3c4\n| Number | Result |\n| :-- | --- |\n| 1 | ok |", "yes", "no")]
