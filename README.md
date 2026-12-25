@@ -44,6 +44,8 @@ It also installs a pre-push hook that builds and tests each pushed commit with `
     dotnet build
     dotnet test
 
+Optional: [hand routine work to a model on your own GPU](docs/wiki/local-model.md).
+
 ## Licence
 
 [Do what you want, and buy me an iced tea if we meet](LICENSE). Borrowed parts keep their own licence: part of the review-pass skill comes from superpowers ([MIT](.claude/skills/review-pass/LICENSE-superpowers)).
