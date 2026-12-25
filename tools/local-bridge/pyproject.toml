@@ -2,9 +2,6 @@
 name = "local-bridge"
 version = "0.1.0"
 description = "MCP server that hands routine work to a local Ollama model"
-authors = [
-    { name = "0815Mensch", email = "72652019+0815Mensch@users.noreply.github.com" }
-]
 requires-python = ">=3.11"
 dependencies = [
     "httpx>=0.29.0",

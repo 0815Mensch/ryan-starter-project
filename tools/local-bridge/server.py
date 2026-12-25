@@ -1,6 +1,7 @@
 import os, pathlib, subprocess, httpx, lancedb
 from mcp.server.mcpserver import MCPServer
 
+REPO = pathlib.Path(__file__).resolve().parents[2]
 mcp = MCPServer("local-coder-bridge")
 # Not "localhost": on Windows that costs about 2 s per request.
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
@@ -19,7 +20,7 @@ def _project_files(root: pathlib.Path):
                          cwd=root, capture_output=True, check=True).stdout
     for name in out.decode("utf-8").split("\0"):
         p = root / name
-        if name and (p.suffix.lower() in CODE_EXTS or p.parent.name == ".githooks") and not p.name.endswith(".lock.json") and p.is_file():
+        if name and (p.suffix.lower() in CODE_EXTS or p.parent.name == ".githooks") and not p.name.endswith(".lock.json") and p.is_file() and p.resolve().is_relative_to(root.resolve()):
             yield p
 
 def _embed(text: str, kind: str = "search_document") -> list[float]:
@@ -69,10 +70,10 @@ def ask_local_llm(prompt: str, context: str = "", model: str = "", repo_path: st
     so their text never passes through you. For code, pass skills=["coding-guidelines"]: the model
     knows no project rules unless the server attaches them."""
     if files:
-        context = "\n\n".join(x for x in (context, _read_files(repo_path or ".", files)) if x)
+        context = "\n\n".join(x for x in (context, _read_files(repo_path or str(REPO), files)) if x)
     full_prompt = f"Context:\n{context}\n\nTask:\n{prompt}" if context else prompt
     if skills:
-        full_prompt = f"Follow these project rules:\n{_read_skills(repo_path or '.', skills)}\n\n{full_prompt}"
+        full_prompt = f"Follow these project rules:\n{_read_skills(repo_path or str(REPO), skills)}\n\n{full_prompt}"
     return generate(full_prompt, model)["response"]
 
 @mcp.tool()
@@ -109,8 +110,9 @@ def search_codebase(repo_path: str, query: str, limit: int = 5, paths_only: bool
 def unload_local_llm(model: str = "") -> str:
     """Immediately flush the local LLM from GPU VRAM."""
     target = model or DEFAULT_MODEL
-    httpx.post(f"{OLLAMA_URL}/api/generate", json={"model": target, "keep_alive": 0}, timeout=30)
-    return f"Unloaded {target} from VRAM."
+    for url, body in (("generate", {"model": target}), ("embed", {"model": EMBED_MODEL, "input": ""})):
+        httpx.post(f"{OLLAMA_URL}/api/{url}", json={**body, "keep_alive": 0}, timeout=30).raise_for_status()
+    return f"Unloaded {target} and {EMBED_MODEL} from VRAM."
 
 if __name__ == "__main__":
     mcp.run()
