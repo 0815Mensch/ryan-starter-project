@@ -1,6 +1,6 @@
 # Starter project
 
-A starting point for C#/.NET projects worked on with Claude Code: skills, hooks, a pre-push check, CI, a docs wiki, specs and a small sample solution.
+A starting point for C#/.NET projects worked on with a coding assistant: instructions in [AGENTS.md](AGENTS.md), skills, hooks, a pre-push check, CI, a docs wiki, specs and a small sample solution. The hooks are for Claude Code.
 
 All documents: [wiki](docs/README.md).
 
@@ -48,4 +48,4 @@ Optional: [hand routine work to a model on your own GPU](docs/wiki/local-model.m
 
 ## Licence
 
-[Do what you want, and buy me an iced tea if we meet](LICENSE). Borrowed parts keep their own licence: part of the review-pass skill comes from superpowers ([MIT](.claude/skills/review-pass/LICENSE-superpowers)).
+[Do what you want, and buy me an iced tea if we meet](LICENSE). Borrowed parts keep their own licence: the writing-plans skill and part of the review-pass skill come from superpowers ([MIT](.claude/skills/review-pass/LICENSE-superpowers)).

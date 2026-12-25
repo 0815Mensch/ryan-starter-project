@@ -2,7 +2,7 @@
 
 # How we work
 
-Claude does the coding. Who accepts a pull request is written in the coordinating skill. The rules are skills in `.claude/skills`.
+A coding assistant does the coding. Who accepts a pull request is written in the coordinating skill. The rules are skills in `.claude/skills`.
 
 | Skill | What it says |
 |---|---|
@@ -11,6 +11,7 @@ Claude does the coding. Who accepts a pull request is written in the coordinatin
 | [Spec-driven development](../../.claude/skills/spec-driven-development/SKILL.md) | The phases of every code change |
 | [Coding guidelines](../../.claude/skills/coding-guidelines/SKILL.md) | How code looks and how work is split into pull requests |
 | [Clean C#](../../.claude/skills/coding-guidelines/clean-csharp.md) | The strict C# standards, each with a bad and a good example |
+| [Writing plans](../../.claude/skills/writing-plans/SKILL.md) | The format of an implementation plan |
 | [Writing code well](../../.claude/skills/writing-code-well/SKILL.md) | Test first, accessibility, test layers, checklist before review |
 | [Reviewing work](../../.claude/skills/reviewing-work/SKILL.md) | Who reviews what, and when a review is clean |
 | [Review pass](../../.claude/skills/review-pass/SKILL.md) | The instructions one reviewer gets |
@@ -20,6 +21,6 @@ Claude does the coding. Who accepts a pull request is written in the coordinatin
 | [How to test](../../.claude/skills/writing-pr-descriptions/how-to-test.md) | Test steps for a person |
 | [Pictures](../../.claude/skills/writing-pr-descriptions/pictures.md) | Screenshots and GIFs for a pull request |
 
-[CLAUDE.md](../../CLAUDE.md) is what Claude reads first: it points to these skills.
+[AGENTS.md](../../AGENTS.md) is what a coding assistant reads first: it points to these skills. [CLAUDE.md](../../CLAUDE.md) only imports it, for Claude Code.
 
 [Back to wiki home](../README.md)

@@ -4,9 +4,7 @@ namespace Starter.Tests;
 
 public class WikiTests
 {
-    private static readonly string[] Skipped = [GitEntry, "bin", "obj", "work"];
-
-    private const string GitEntry = ".git";
+    private static readonly string[] Skipped = [Repository.GitEntry, "bin", "obj", "work"];
 
     private const string Readme = "README.md";
 
@@ -15,7 +13,7 @@ public class WikiTests
     [Fact]
     public void Assert_the_repo_wiki_is_complete()
     {
-        var problems = FindProblems(FindRepoRoot());
+        List<string> problems = FindProblems(Repository.FindRoot());
 
         // Assert.Equal would shorten the list and the names.
         Assert.True(problems.Count == 0, string.Join("\n", problems));
@@ -24,12 +22,12 @@ public class WikiTests
     [Fact]
     public void Assert_every_kind_of_problem_is_found()
     {
-        var temp = Directory.CreateTempSubdirectory().FullName;
-        var root = Path.Combine(temp, "work", "repo");
+        string tempFolder = Directory.CreateTempSubdirectory().FullName;
+        string root = Path.Combine(tempFolder, "work", "repo");
         WriteWikiWithProblems(root);
 
-        var problems = FindProblems(root);
-        Directory.Delete(temp, recursive: true);
+        List<string> problems = FindProblems(root);
+        Directory.Delete(tempFolder, recursive: true);
 
         Assert.Equal(
             [
@@ -42,18 +40,6 @@ public class WikiTests
                 "unlinked.md is not linked in the wiki",
             ],
             problems);
-    }
-
-    private static string FindRepoRoot()
-    {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!Path.Exists(Path.Combine(folder.FullName, GitEntry)))
-        {
-            folder = folder.Parent
-                ?? throw new InvalidOperationException("The tests do not run inside the repository.");
-        }
-
-        return folder.FullName;
     }
 
     private static void WriteWikiWithProblems(string root)
@@ -77,7 +63,7 @@ public class WikiTests
 
         void Write(string file, string text)
         {
-            var path = Path.Combine(root, file);
+            string path = Path.Combine(root, file);
             Directory.CreateDirectory(Path.Combine(path, ".."));
             File.WriteAllText(path, text);
         }
@@ -85,9 +71,9 @@ public class WikiTests
 
     private static List<string> FindProblems(string root)
     {
-        var problems = new List<string>();
-        var links = new Dictionary<string, HashSet<string>>();
-        foreach (var file in FindMarkdown(root, ""))
+        List<string> problems = new List<string>();
+        Dictionary<string, HashSet<string>> links = new Dictionary<string, HashSet<string>>();
+        foreach (string file in FindMarkdown(root, ""))
         {
             links[file] = FindTargetsAndAddProblems(root, file, problems);
         }
@@ -99,11 +85,11 @@ public class WikiTests
 
     private static IEnumerable<string> FindMissingLinks(Dictionary<string, HashSet<string>> links)
     {
-        var wiki = links.Keys
+        List<string> wiki = links.Keys
             .Where(file => file == Home || file.StartsWith("docs/wiki/", StringComparison.Ordinal))
             .ToList();
-        var pages = wiki.Where(page => page != Home).ToList();
-        var unlinked = links.Keys
+        List<string> pages = wiki.Where(page => page != Home).ToList();
+        IEnumerable<string> unlinked = links.Keys
             .Where(file => file != Home && !wiki.Exists(page => page != file && IsLinked(page, file)))
             .Select(file => $"{file} is not linked in the wiki");
         return pages.Select(page => (From: Home, To: page))
@@ -113,18 +99,19 @@ public class WikiTests
             .Select(link => $"{link.From} does not link {link.To}")
             .Concat(unlinked);
 
-        bool IsLinked(string from, string to) => links.TryGetValue(from, out var targets) && targets.Contains(to);
+        bool IsLinked(string from, string to) =>
+            links.TryGetValue(from, out HashSet<string>? targets) && targets.Contains(to);
     }
 
     private static HashSet<string> FindTargetsAndAddProblems(string root, string file, List<string> problems)
     {
-        var targets = new HashSet<string>();
-        foreach (var link in FindLinks(File.ReadAllText(Path.Combine(root, file))))
+        HashSet<string> targets = new HashSet<string>();
+        foreach (string link in FindLinks(File.ReadAllText(Path.Combine(root, file))))
         {
-            var path = Uri.UnescapeDataString(link.Split('#')[0]);
-            var start = path.StartsWith('/') ? root : Path.Combine(root, file, "..");
-            var fullPath = Path.GetFullPath(Path.Combine(start, path.Trim('/')));
-            var target = Path.GetRelativePath(root, fullPath).Replace('\\', '/');
+            string path = Uri.UnescapeDataString(link.Split('#')[0]);
+            string start = path.StartsWith('/') ? root : Path.Combine(root, file, "..");
+            string fullPath = Path.GetFullPath(Path.Combine(start, path.Trim('/')));
+            string target = Path.GetRelativePath(root, fullPath).Replace('\\', '/');
             if (ExistsWithThisCase(root, target))
             {
                 targets.Add(target);
@@ -140,19 +127,20 @@ public class WikiTests
 
     private static IEnumerable<string> FindMarkdown(string root, string folder)
     {
-        var path = Path.Combine(root, folder);
-        foreach (var file in Directory.EnumerateFiles(path, "*.md"))
+        string path = Path.Combine(root, folder);
+        foreach (string file in Directory.EnumerateFiles(path, "*.md"))
         {
             yield return folder + Path.GetFileName(file);
         }
 
-        foreach (var sub in Directory.EnumerateDirectories(path))
+        foreach (string subfolder in Directory.EnumerateDirectories(path))
         {
-            if (Skipped.Contains(Path.GetFileName(sub)) || Path.Exists(Path.Combine(sub, GitEntry)))
+            if (Skipped.Contains(Path.GetFileName(subfolder))
+                || Path.Exists(Path.Combine(subfolder, Repository.GitEntry)))
             {
                 continue;
             }
-            foreach (var file in FindMarkdown(root, $"{folder}{Path.GetFileName(sub)}/"))
+            foreach (string file in FindMarkdown(root, $"{folder}{Path.GetFileName(subfolder)}/"))
             {
                 yield return file;
             }
@@ -161,7 +149,7 @@ public class WikiTests
 
     private static IEnumerable<string> FindLinks(string markdown)
     {
-        var text = Regex.Replace(
+        string text = Regex.Replace(
             markdown,
             @"^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1",
             "",
@@ -178,8 +166,8 @@ public class WikiTests
     // Windows finds a file in any case, GitHub does not.
     private static bool ExistsWithThisCase(string root, string target)
     {
-        var folder = root;
-        foreach (var name in target.Split('/').Where(name => name != "."))
+        string folder = root;
+        foreach (string name in target.Split('/').Where(name => name != "."))
         {
             if (!Directory.Exists(folder)
                 || !Directory.EnumerateFileSystemEntries(folder).Any(entry => Path.GetFileName(entry) == name))
