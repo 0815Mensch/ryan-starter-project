@@ -22,7 +22,7 @@ Checked by hand: no test repeats these.
 ### Strict C# standards
 All of these hold under `src` and `tests`.
 
-- [x] 10. Given a method of more than 30 lines between its braces, a file of more than 300 lines, a line of more than 120 characters, or a fourth `if`, loop or `try` inside three others, `dotnet build` fails (rules MA0051, S104, S103, S134); exactly at each limit it succeeds.
+- [x] 10. Given a method of more than 30 lines between its braces, a file of more than 300 lines of code (empty and comment lines do not count), a line of more than 120 characters, or a fourth `if`, loop or `try` inside three others, `dotnet build` fails (rules MA0051, S104, S103, S134); exactly at each limit it succeeds.
 - [x] 11. Given a file whose first type has another name than the file, `dotnet build` fails; a second type may have any name (rule MA0048).
 - [x] 12. Given a method with 6 parameters, or a bare `true`, `false` or `null` as an argument, `dotnet build` fails (rules S107, MA0003). Free: a record with more fields, and calls where the rule knows the meaning, such as `ConfigureAwait(false)` or adding to a list.
 - [x] 13. Given a `? :` inside another one, a condition with 4 `&&`, `||` or `? :`, or an assignment inside an argument or a calculation, `dotnet build` fails (rules S3358, S1067, S1121). `while ((line = Read()) != null)` is free.

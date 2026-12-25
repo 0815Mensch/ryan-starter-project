@@ -40,7 +40,7 @@ private int _framesUntilRetry;  long elapsedTicks;                     // good
 ## Size and order
 
 ### 5. Small methods, files and lines (build)
-A method has at most 30 lines between its braces, a file 300, a line 120 characters. At most 3 `if`, loops or `try` inside each other. Split by meaning, into parts with a clear name, not in the middle.
+A method has at most 30 lines between its braces, a file 300 lines of code (empty and comment lines do not count), a line 120 characters. At most 3 `if`, loops or `try` inside each other. Split by meaning, into parts with a clear name, not in the middle.
 ```csharp
 void Import() { /* 80 lines: read, check, convert, save */ }           // bad
 
@@ -123,8 +123,9 @@ foreach (var path in old.Append(target))                               // good
 ```csharp
 (string, string?) Resolve(string entered)                              // bad: which text is what?
 
-FolderResult FindFolder(string entered)                                // good
-record FolderResult(string Path, string? Problem);
+FolderResult FindFolder(string entered)                                // good: one type per outcome
+record FolderFound(string Path) : FolderResult;
+record FolderMissing(string Problem) : FolderResult;
 ```
 
 ### 13. Text from outside becomes a type once, where it comes in (review)
@@ -133,7 +134,7 @@ After that, no code looks inside the text again.
 if (point.StartsWith("flag:")) number = int.Parse(point[5..]);         // bad, in five places
 
 SplitPoint point = SplitPoint.Parse(text);                             // good, in one place
-if (point is Flag flag) number = flag.Number;
+if (point is Flag flag) { number = flag.Number; }
 ```
 
 ### 14. One state is one enum, not several bools (review)
@@ -190,7 +191,7 @@ void OnSpawn() => RunOrStop(game.Spawn);
 ```
 
 ### 20. No leftovers * (build)
-No unused `using`, private method, its parameter, or local variable, no commented-out code, no `TODO`: an idea for later becomes a ticket.
+No unused `using`, private method, its parameter, or local variable, no commented-out code, no `TODO`: writing-code-well says where an idea for later goes.
 ```csharp
 // TODO: faster                                                        // bad
 // var old = Load(path);
