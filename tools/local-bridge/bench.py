@@ -49,13 +49,17 @@ def main():
     out = [f"# Local model test, {time.strftime('%Y-%m-%d %H:%M')}", f"Model {server.DEFAULT_MODEL}, context {server.NUM_CTX}", ""]
     for think in (False, True):
         out += [f"## Thinking {'on' if think else 'off'}", "", "| Kind | Task | Passed | Seconds | Tokens/s |", "|---|---|---|---|---|"]
+        wrong = []
         for kind, name, prompt, check in TASKS:
             passed, seconds, speed = 0, 0.0, 0.0
             for _ in range(RUNS):
                 started = time.time()
                 try:
                     r = server.generate(prompt, think=think)
-                    passed += bool(check(r["response"]))
+                    ok = bool(check(r["response"]))
+                    passed += ok
+                    if not ok and not any(w.startswith(f"- {name}:") for w in wrong):
+                        wrong.append(f"- {name}: {r['response'][:300]!r}")
                     speed += r.get("eval_count", 0) / max(r.get("eval_duration", 1) / 1e9, 1e-9)
                 except Exception as e:
                     print(f"{name}: {e}")
@@ -63,6 +67,8 @@ def main():
             out.append(f"| {kind} | {name} | {passed}/{RUNS} | {seconds / RUNS:.1f} | {speed / RUNS:.0f} |")
             print(out[-1], flush=True)
         out.append("")
+        if wrong:
+            out += ["First wrong answer of each task:", "", *wrong, ""]
     for m in httpx.get(f"{server.OLLAMA_URL}/api/ps", timeout=30).json().get("models", []):
         out.append(f"Loaded: {m['name']}, {m.get('size_vram', 0) / max(m.get('size', 1), 1):.0%} of it on the GPU")
     print(server.index_codebase(str(ROOT)))
