@@ -8,10 +8,11 @@ A session that watches a long job pays for every look and for all its output. `d
 ### Results
 - [x] 1. Given a job that succeeds, then it prints one line with the seconds and the log file that holds all output, and exits with 0.
 - [x] 2. Given a job that fails, then it prints the exit code, the seconds, the log file and the last 10 lines, and exits with the job's exit code.
-- [x] 3. Given a job over the time limit (25 minutes unless `--timeout` says otherwise), then it and the processes it started are stopped, it says so with the last 10 lines, and exits with 124.
+- [x] 3. Given a job over the time limit (25 minutes unless `--timeout` says otherwise), then it and the processes under it are stopped (one whose parent had already ended may run on), it says so with the last 10 lines, and exits with 124.
 
 ### The job
 - [x] 4. Arguments reach the job unchanged, without a shell in between.
+- [x] 8. The job gets no input: one that asks for some reads the end of it at once.
 - [x] 7. The result counts from the end of the job itself: a process it leaves behind, still holding its output, does not delay it.
 
 ### Problems and use

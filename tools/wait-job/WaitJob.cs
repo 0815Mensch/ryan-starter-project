@@ -12,11 +12,11 @@ internal static class WaitJob
     private const int TimedOutExitCode = 124;
     private const int CannotRunExitCode = 2;
 
-    private static readonly TimeSpan OutputGrace = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan LeftBehindOutputGrace = TimeSpan.FromMilliseconds(500);
 
     public static int Main(string[] arguments) => arguments switch
     {
-        ["--timeout", var minutes, .. var job] => RunWithLimit(minutes, job),
+        ["--timeout", string minutes, .. string[] job] => RunWithLimit(minutes, job),
         _ => Run(arguments, TimeSpan.FromMinutes(DefaultMinutes)),
     };
 
@@ -75,8 +75,7 @@ internal static class WaitJob
             process.WaitForExit();
         }
 
-        // A process the job left behind can hold the output open for as long as it lives.
-        Task.WaitAll(readers, OutputGrace);
+        Task.WaitAll(readers, LeftBehindOutputGrace);
         long seconds = (long)watch.Elapsed.TotalSeconds;
         if (hasEnded && process.ExitCode == 0)
         {
@@ -96,22 +95,27 @@ internal static class WaitJob
 
     private static async Task CopyAsync(StreamReader output, JobLog log)
     {
-        while (await output.ReadLineAsync() is string line)
+        char[] buffer = new char[4096];
+        int count = await output.ReadAsync(buffer);
+        while (count > 0)
         {
-            log.Add(line);
+            log.Add(new string(buffer, 0, count));
+            count = await output.ReadAsync(buffer);
         }
     }
 
     private sealed class JobLog(string path) : IDisposable
     {
         private const int KeptLines = 10;
+        private const int KeptCharactersOfOpenLine = 4000;
 
         private readonly StreamWriter _file = new StreamWriter(path) { AutoFlush = true };
         private readonly Queue<string> _lastLines = new Queue<string>();
         private readonly Lock _lock = new Lock();
+        private string _openLine = "";
         private bool _isClosed;
 
-        public void Add(string line)
+        public void Add(string text)
         {
             lock (_lock)
             {
@@ -120,12 +124,24 @@ internal static class WaitJob
                     return;
                 }
 
-                _file.WriteLine(line);
-                _lastLines.Enqueue(line);
-                if (_lastLines.Count > KeptLines)
+                _file.Write(text);
+                string[] parts = (_openLine + text).Split('\n');
+                foreach (string line in parts[..^1])
                 {
-                    _lastLines.Dequeue();
+                    Keep(line.TrimEnd('\r'));
                 }
+
+                string open = parts[^1];
+                _openLine = open.Length > KeptCharactersOfOpenLine ? open[^KeptCharactersOfOpenLine..] : open;
+            }
+        }
+
+        private void Keep(string line)
+        {
+            _lastLines.Enqueue(line);
+            if (_lastLines.Count > KeptLines)
+            {
+                _lastLines.Dequeue();
             }
         }
 
@@ -133,7 +149,8 @@ internal static class WaitJob
         {
             lock (_lock)
             {
-                return _lastLines.ToList();
+                IEnumerable<string> open = _openLine.Length > 0 ? [_openLine] : [];
+                return _lastLines.Concat(open).TakeLast(KeptLines).ToList();
             }
         }
 

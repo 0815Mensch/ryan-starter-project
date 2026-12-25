@@ -7,15 +7,15 @@ public sealed class WaitJobTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
 
-    private string? _log;
+    private string _log = "";
 
     public WaitJobTests() => Assert.SkipWhen(OperatingSystem.IsWindows(), "The jobs are shell commands.");
 
     public void Dispose()
     {
-        if (_log is not null)
+        if (_log.Length > 0)
         {
-            Directory.Delete(Path.GetDirectoryName(_log) ?? _log, recursive: true);
+            Directory.Delete(Path.Combine(_log, ".."), recursive: true);
         }
 
         Directory.Delete(_folder, recursive: true);
@@ -27,7 +27,7 @@ public sealed class WaitJobTests : IDisposable
         ProgramRun run = RunScript("sh", "-c", "echo soup; echo burnt >&2");
 
         Assert.Matches(@"^ok after \d+ s, all output in \S+\n$", run.Output);
-        string[] logged = File.ReadAllLines(ReadLogPath(run));
+        string[] logged = File.ReadAllLines(_log);
         Assert.Contains("soup", logged);
         Assert.Contains("burnt", logged);
         Assert.Equal(0, run.ExitCode);
@@ -41,7 +41,7 @@ public sealed class WaitJobTests : IDisposable
         string[] lines = run.Output.TrimEnd('\n').Split('\n');
         Assert.Matches(@"^failed with exit code 3 after \d+ s, all output in \S+:$", lines[0]);
         Assert.Equal(Enumerable.Range(3, 10).Select(step => $"step {step}"), lines[1..]);
-        Assert.Equal(12, File.ReadAllLines(ReadLogPath(run)).Length);
+        Assert.Equal(12, File.ReadAllLines(_log).Length);
         Assert.Equal(3, run.ExitCode);
     }
 
@@ -59,7 +59,6 @@ public sealed class WaitJobTests : IDisposable
             late);
 
         Assert.Matches(@"^stopped at the time limit after \d+ s, all output in \S+:\nstarted\n$", run.Output);
-        ReadLogPath(run);
         Assert.Equal(124, run.ExitCode);
         await Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.False(File.Exists(late));
@@ -68,9 +67,9 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_arguments_reach_the_job_unchanged()
     {
-        ProgramRun run = RunScript("printf", "%s\\n", "apple pie", "\"soup\"", "$HOME", "*");
+        RunScript("printf", "%s\\n", "apple pie", "\"soup\"", "$HOME", "*");
 
-        Assert.Equal(["apple pie", "\"soup\"", "$HOME", "*"], File.ReadAllLines(ReadLogPath(run)));
+        Assert.Equal(["apple pie", "\"soup\"", "$HOME", "*"], File.ReadAllLines(_log));
     }
 
     [Fact]
@@ -81,8 +80,25 @@ public sealed class WaitJobTests : IDisposable
         ProgramRun run = RunScript("sh", "-c", "sleep 40 & echo served");
 
         Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30));
-        Assert.Contains("served", File.ReadAllLines(ReadLogPath(run)));
+        Assert.Contains("served", File.ReadAllLines(_log));
         Assert.Equal(0, run.ExitCode);
+    }
+
+    [Fact]
+    public void Assert_a_last_line_without_a_break_is_kept_beside_a_process_left_behind()
+    {
+        ProgramRun run = RunScript("sh", "-c", "sleep 5 & echo building; printf 'error: no soup'; exit 1");
+
+        Assert.EndsWith(":\nbuilding\nerror: no soup\n", run.Output);
+        Assert.Equal("building\nerror: no soup", File.ReadAllText(_log));
+    }
+
+    [Fact]
+    public void Assert_a_job_that_asks_for_input_gets_none()
+    {
+        ProgramRun run = RunScript("--timeout", "0.5", "cat");
+
+        Assert.StartsWith("ok after ", run.Output);
     }
 
     [Theory]
@@ -103,12 +119,10 @@ public sealed class WaitJobTests : IDisposable
         Assert.Equal(2, run.ExitCode);
     }
 
-    private string ReadLogPath(ProgramRun run)
+    private ProgramRun RunScript(params string[] arguments)
     {
+        ProgramRun run = ProgramRun.Start(ProgramRun.PrepareScript("wait-job/WaitJob.cs", _folder, arguments));
         _log = Regex.Match(run.Output, "all output in (.+?):?\n").Groups[1].Value;
-        return _log;
+        return run;
     }
-
-    private ProgramRun RunScript(params string[] arguments) =>
-        ProgramRun.Start(ProgramRun.PrepareScript("wait-job/WaitJob.cs", _folder, arguments));
 }
