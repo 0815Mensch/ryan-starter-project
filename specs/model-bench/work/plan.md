@@ -110,7 +110,7 @@ tools/model-bench/
   - `enum Role { Writer, Reviewer }` (a subagent counts to the role that started it)
   - `Workspace.Create(RepositoryFiles files, Ticket ticket, TemporaryFolder workFolder) : Workspace` with `WorkFolder`, `Root` (`<work>/copy`), `TempFolder` (`<work>/tmp`), `StartTree` (git tree hash of the one commit), `ModelFiles()` (relative paths with `/`, without any `bin`, `obj`, `.git`), `DiffFromStart() : string`.
   - `TemporaryFolder.Create(string label) : TemporaryFolder` under `<temp>/modelbench/`, `IDisposable`, `Path`, `static Empty(string path)`.
-  - `Git.Run(string folder, params string[] arguments) : string`, throws with git's message.
+  - `Git.Run(string folder, IReadOnlyDictionary<string,string> environment, params string[] arguments) : string`, throws with git's message.
   - `Git.BenchEnvironment(TemporaryFolder work) : IReadOnlyDictionary<string,string>`: `GIT_CONFIG_GLOBAL` = a file in the work folder (identity `bench <bench@example.invalid>`, no signing, `core.autocrlf=input`, `init.defaultBranch=main`), `GIT_CONFIG_NOSYSTEM=1`. Used by `Git.Run`, every session and every check.
   - The skill-related parts of the copy come in Task 10.
 
@@ -235,7 +235,7 @@ Until Task 4 a completed run stores `IsPassed: false` with `HasPassedHidden` and
 - Consumes: `Workspace.ModelFiles()`, `Workspace.Create`, `ProcessRunner`, `Ticket.HiddenFolder`.
 - Produces:
   - `Weakening.Find(string startFolder, string modelFolder, IReadOnlyList<string> modelFiles) : IReadOnlyList<string>` (one line each: file and what).
-  - `record Grade(bool HasPassedHidden, bool HasPassedCheck, bool HasTouchedRules, bool IsTimedOut, string Log)` (`Log` is saved as the run's `check.log`); `Grader.GradeAsync(Ticket ticket, Workspace model, TimeSpan buildLimit) : Task<Grade>`; `Grader.CheckAsync(Workspace model, TimeSpan buildLimit) : Task<CheckGrade(bool HasPassed, string Log)>` (for the reviewer).
+  - `record Grade(bool HasPassedHidden, bool HasPassedCheck, bool HasTouchedRules, bool IsTimedOut, string Log)` (`Log` is saved as the run's `check.log`); `Grader.GradeAsync(Ticket ticket, Workspace model, TimeSpan buildLimit) : Task<Grade>`; `Grader.CheckAsync(Ticket ticket, Workspace model, TimeSpan buildLimit) : Task<CheckGrade(bool HasPassed, string Log)>` (for the reviewer).
 
 - [ ] **Step 1: Write the failing tests** (the fake repository gets a real 2-file C# project whose `check` is `dotnet build` and `dotnet test`; one test method per case):
 
@@ -268,12 +268,12 @@ Assert_a_hanging_test_ends_as_timed_out()                  // limit 20 s -> IsTi
 
 **Files:**
 - Create: `Running/{RunKey,RepeatedRuns}.cs`; tests `RunKeyTests.cs`, `RepeatedRunsTests.cs`
-- Modify: `Running/{TicketRun,ResultStore,RunResult}.cs`, `CommandLine.cs`
+- Modify: `Running/{TicketRun,ResultStore,RunResult}.cs`, `CommandLine.cs`, `ModelBench.csproj` (embeds `Grading/*.cs` and `Guard/*.cs`)
 
 **Interfaces:**
 - Produces:
   - `record Limits(int Turns, int SessionMinutes, int BuildMinutes)`
-  - `record RunKey(string Ticket, string Shared)`: SHA-256 hex, the same for a ticket with and without skills in `Ticket` = `project/` + `start.diff` + `ticket.md` + `hidden/`. `Shared` = build rules, the writer prompt used, `review.md` (only with a reviewer), limits, context size, exact model IDs with roles and levels, the sources of `ShellRules`, `OutsidePaths`, `Grader` and `Weakening` (embedded resources), and with skills `CLAUDE.md`, `.claude`, `.githooks`, the superpowers commit and the exact IDs behind `opus`, `sonnet` and `haiku`. The embedded sources are all files under `Grading/` and, as Tasks 6 and 7 add them, `Guard/` (a wildcard in the project file).
+  - `record RunKey(string Ticket, string Shared)`: SHA-256 hex, the same for a ticket with and without skills in `Ticket` = the files of `project/` as `Workspace` copies them (no `bin/`, `obj/`, `.git`) + `start.diff` + `ticket.md` + `hidden/`. `Shared` = build rules, the writer prompt used, `review.md` (only with a reviewer), limits, context size, exact model IDs with roles and levels, the sources of `ShellRules`, `OutsidePaths`, `Grader` and `Weakening` (embedded resources), and with skills `CLAUDE.md`, `.claude`, `.githooks`, the superpowers commit and the exact IDs behind `opus`, `sonnet` and `haiku`. The embedded sources are all files under `Grading/` and, as Tasks 6 and 7 add them, `Guard/` (a wildcard in the project file).
   - `RunKey.Of(RunInputs inputs)`; `RepeatedRuns.RunAsync(Ticket, Setup, int repeats) : Task<IReadOnlyList<RunResult>>` using `TimeProvider`.
 
 - [ ] **Step 1: Write the failing tests:**
@@ -283,6 +283,7 @@ Assert_each_listed_change_gives_a_new_key(Change change)  // theory: ticket.md, 
     // CLAUDE.md, superpowers commit, each of the opus, sonnet and haiku ids, grading rules, writer prompt, review prompt, each limit, context size, model id
 Assert_a_skill_change_keeps_the_key_without_skills()
 Assert_the_ticket_key_is_the_same_with_and_without_skills()
+Assert_build_output_in_the_project_keeps_the_key()
 Assert_a_new_claude_version_keeps_the_key()
 Assert_a_finished_run_is_not_repeated()                   // fake sessions called once over two starts
 Assert_an_outdated_run_is_emptied_and_repeated()
@@ -309,7 +310,7 @@ Assert_a_grade_over_its_time_is_a_failed_run()            // BuildTimeLimit
 - Produces:
   - `ShellRules.Judge(string command, ShellScope scope) : ShellDecision` with `record ShellScope(string Copy, string WorkFolder, SkillSet Skills, string StartTree)` = `Allowed` or `Refused(string Why)`.
   - `modelbench --guard <scope file> <log file>` (the scope file holds `ShellScope` as JSON): reads the hook JSON on stdin, appends one JSON line (`tool_use_id`, tool, input) to the log, so that `OutsidePaths` sees every call, subagents' too, also when the transcript does not, prints the deny JSON of the docs for a refused command; any exception exits 2.
-  - `GuardHook.WriteSettings(string folder, ShellScope scope) : GuardFiles(string SettingsFile, string LogFile)`; matcher `Bash`, `"onFailure": "block"`.
+  - `GuardHook.WriteSettings(string folder /* a temporary folder beside, never inside, the work folder */, ShellScope scope) : GuardFiles(string SettingsFile, string LogFile)`; matcher `Bash`, `"onFailure": "block"`.
   - A call counts as unguarded only if it has a tool result that is not an input validation error and its id is not in the log.
   - `GuardHook.FindUnguarded(Transcript, string logFile) : IReadOnlyList<string>`.
 
@@ -324,6 +325,8 @@ Assert_refused_commands(string command)  // theory: rm, ls, cat, git status, dot
     // > out.txt, | sh, cd .. && dotnet build, sh ../check, env assignments before a command
 Assert_a_changed_check_script_is_refused()   // .githooks/check differs from the start
 Assert_the_refusal_says_what_is_allowed()
+Assert_a_changed_shell_list_gives_a_new_key()   // ShellRules.cs is among the embedded sources of RunKey
+Assert_the_scope_and_log_lie_outside_the_work_folder()
 Assert_a_crashing_guard_exits_2()        // input "not json"
 Assert_a_shell_call_missing_in_the_log_stops_the_run()   // TicketRun -> Stopped, nothing stored
 Assert_a_malformed_call_or_one_without_result_does_not_stop()  // wrong parameter name; killed at the time cap
@@ -356,6 +359,7 @@ Assert_the_null_device_passes()                  // /dev/null, NUL
 Assert_only_this_sessions_output_files_pass()    // another session id is found
 Assert_a_refused_command_with_an_outside_path_is_found()
 Assert_a_link_out_of_the_copy_is_found()
+Assert_changed_path_rules_give_a_new_key()      // OutsidePaths.cs is among the embedded sources of RunKey
 Assert_a_flagged_run_is_stored_as_failed()       // Reason OutsidePath, Flags name tool and path, grade still recorded
 ```
 
