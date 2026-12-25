@@ -16,13 +16,16 @@ public sealed class CheckOpenPrsTests : IDisposable
 
         """;
 
+    private static readonly JsonSerializerOptions GitHubNames =
+        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
 
     private readonly string _clone;
 
     private readonly StandInGh _gh;
 
-    private readonly List<object> _pulls = [];
+    private readonly List<ListedPull> _pulls = [];
 
     public CheckOpenPrsTests()
     {
@@ -146,6 +149,19 @@ public sealed class CheckOpenPrsTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_pull_request_on_the_second_page_is_checked()
+    {
+        ListPullRequest(number: 101, isDraft: false, Repository);
+        AnswerList(page: 2, _pulls);
+        ListedPull draft = _pulls[0] with { Number = 4, Draft = true };
+        AnswerList(page: 1, Enumerable.Repeat(draft, 100));
+
+        ProgramRun run = RunScript(answersList: false);
+
+        Assert.StartsWith("#101 could not be fetched: ", run.Output);
+    }
+
+    [Fact]
     public void Assert_an_unreachable_origin_gives_one_line_and_exit_code_1()
     {
         RunGit(_clone, "remote", "set-url", "origin", Path.Combine(_folder, "gone", "menu.git"));
@@ -182,10 +198,18 @@ public sealed class CheckOpenPrsTests : IDisposable
 
     private void ListPullRequest(int number, bool isDraft, string? headRepository)
     {
-        object? repo = headRepository is null ? null : new { full_name = headRepository };
-        object baseBranch = new { repo = new { full_name = Repository } };
-        _pulls.Add(new { number, draft = isDraft, head = new { repo }, @base = baseBranch });
+        ListedRepository? head = headRepository is null ? null : new ListedRepository(headRepository);
+        _pulls.Add(new ListedPull(
+            number,
+            isDraft,
+            new ListedBranch(head),
+            new ListedBranch(new ListedRepository(Repository))));
     }
+
+    private void AnswerList(int page, IEnumerable<ListedPull> pulls) =>
+        _gh.Answer(
+            $"repos/{Repository}/pulls?state=open&per_page=100&page={page}",
+            JsonSerializer.Serialize(pulls, GitHubNames));
 
     private void ChangeMain(string file, string content)
     {
@@ -227,11 +251,17 @@ public sealed class CheckOpenPrsTests : IDisposable
     {
         if (answersList)
         {
-            _gh.Answer($"repos/{Repository}/pulls?state=open&per_page=100&page=1", JsonSerializer.Serialize(_pulls));
+            AnswerList(page: 1, _pulls);
         }
 
         ProcessStartInfo start = ProgramRun.PrepareScript("check-open-prs/CheckOpenPrs.cs", _clone);
         _gh.PutFirstOnPath(start);
         return ProgramRun.Start(start);
     }
+
+    private sealed record ListedRepository(string FullName);
+
+    private sealed record ListedBranch(ListedRepository? Repo);
+
+    private sealed record ListedPull(int Number, bool Draft, ListedBranch Head, ListedBranch Base);
 }

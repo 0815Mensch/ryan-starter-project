@@ -29,24 +29,23 @@ internal static class CheckOpenPrs
     {
         Run("git", "fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main");
         string mainCommit = Run("git", "rev-parse", "refs/remotes/origin/main").Trim();
-        List<JsonElement> pullRequests = ReadOpenPullRequests(FindRepository());
+        List<PullRequest> pullRequests = ReadOpenPullRequests(FindRepository());
         string folder = Directory.CreateTempSubdirectory("check-open-prs-").FullName;
         int checkedCount = 0;
         int failedCount = 0;
-        foreach (JsonElement pullRequest in pullRequests.Where(pullRequest => !IsDraft(pullRequest)))
+        foreach (PullRequest pullRequest in pullRequests.Where(pullRequest => !pullRequest.IsDraft))
         {
-            int number = pullRequest.GetProperty("number").GetInt32();
-            if (IsFromFork(pullRequest))
+            if (pullRequest.IsFromFork)
             {
-                Console.WriteLine($"#{number} skipped: from a fork");
+                Console.WriteLine($"#{pullRequest.Number} skipped: from a fork");
                 continue;
             }
 
             checkedCount++;
-            if (Check(number, mainCommit, folder) is Problem problem)
+            if (FetchAndCheck(pullRequest.Number, mainCommit, folder) is Failed failure)
             {
                 failedCount++;
-                Console.WriteLine($"#{number} {problem.Report}");
+                Console.WriteLine($"#{pullRequest.Number} {failure.Report}");
             }
         }
 
@@ -71,16 +70,16 @@ internal static class CheckOpenPrs
         return $"{parts[^2]}/{name}";
     }
 
-    private static List<JsonElement> ReadOpenPullRequests(string repository)
+    private static List<PullRequest> ReadOpenPullRequests(string repository)
     {
-        List<JsonElement> all = [];
+        List<PullRequest> all = [];
         int count;
         int page = 1;
         do
         {
             string json = Run("gh", "api", $"repos/{repository}/pulls?state=open&per_page={PageSize}&page={page}");
             using JsonDocument document = JsonDocument.Parse(json);
-            List<JsonElement> items = document.RootElement.Clone().EnumerateArray().ToList();
+            List<PullRequest> items = document.RootElement.EnumerateArray().Select(ReadPullRequest).ToList();
             all.AddRange(items);
             count = items.Count;
             page++;
@@ -90,9 +89,11 @@ internal static class CheckOpenPrs
         return all;
     }
 
-    private static bool IsDraft(JsonElement pullRequest) => pullRequest.GetProperty("draft").GetBoolean();
+    private static PullRequest ReadPullRequest(JsonElement pullRequest) => new PullRequest(
+        Number: pullRequest.GetProperty("number").GetInt32(),
+        IsDraft: pullRequest.GetProperty("draft").GetBoolean(),
+        IsFromFork: IsFromFork(pullRequest));
 
-    // A fork's code is a stranger's code: its check must never run here.
     private static bool IsFromFork(JsonElement pullRequest)
     {
         JsonElement head = pullRequest.GetProperty("head").GetProperty("repo");
@@ -104,19 +105,20 @@ internal static class CheckOpenPrs
                 StringComparison.OrdinalIgnoreCase);
     }
 
-    private static Problem? Check(int number, string mainCommit, string folder)
+    private static CheckResult FetchAndCheck(int number, string mainCommit, string folder)
     {
         Outcome fetch = Start("git", "fetch", "-q", "origin", $"refs/pull/{number}/head");
         if (fetch.ExitCode != 0)
         {
-            return new Problem($"could not be fetched: {FirstLine(fetch.Errors)}");
+            return new Failed($"could not be fetched: {FirstLine(fetch.Errors)}");
         }
 
         string tree = Path.Combine(folder, "tree");
         Run("git", "worktree", "add", "-q", "--detach", tree, "FETCH_HEAD");
         try
         {
-            return TakeMain(tree, mainCommit) ?? RunCheck(tree, Path.Combine(folder, $"{number}.log"));
+            CheckResult taken = TakeMain(tree, mainCommit);
+            return taken is Passed ? RunCheck(tree, Path.Combine(folder, $"{number}.log")) : taken;
         }
         finally
         {
@@ -124,7 +126,7 @@ internal static class CheckOpenPrs
         }
     }
 
-    private static Problem? TakeMain(string tree, string mainCommit)
+    private static CheckResult TakeMain(string tree, string mainCommit)
     {
         // Git asks for a name even here, where nothing gets committed.
         Outcome merge = Start(
@@ -142,17 +144,17 @@ internal static class CheckOpenPrs
             mainCommit);
         if (merge.ExitCode == 0)
         {
-            return null;
+            return new Passed();
         }
 
-        string[] conflicts = Run("git", "-C", tree, "diff", "--name-only", "--diff-filter=U")
+        string[] conflicts = Run("git", "-C", tree, "-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=U")
             .Split('\n', StringSplitOptions.RemoveEmptyEntries);
         return conflicts.Length > 0
-            ? new Problem($"conflicts with main: {string.Join(", ", conflicts)}")
-            : new Problem($"cannot take main: {FirstLine(merge.Errors)}");
+            ? new Failed($"conflicts with main: {string.Join(", ", conflicts)}")
+            : new Failed($"cannot take main: {FirstLine(merge.Errors)}");
     }
 
-    private static Problem? RunCheck(string tree, string log)
+    private static CheckResult RunCheck(string tree, string log)
     {
         ProcessStartInfo start = new ProcessStartInfo("sh", ["-c", "exec sh .githooks/check 2>&1"])
         {
@@ -161,13 +163,13 @@ internal static class CheckOpenPrs
         Outcome check = Start(start);
         if (check.ExitCode == 0)
         {
-            return null;
+            return new Passed();
         }
 
         File.WriteAllText(log, check.Output);
         IEnumerable<string> lastLines = check.Output.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n')
             .TakeLast(ShownLines);
-        return new Problem($"fails the check with main, all output in {log}:\n{string.Join("\n", lastLines)}");
+        return new Failed($"fails the check with main, all output in {log}:\n{string.Join("\n", lastLines)}");
     }
 
     private static void DeleteUnlessItHoldsLogs(string folder)
@@ -207,5 +209,11 @@ internal static class CheckOpenPrs
 
     private sealed record Outcome(int ExitCode, string Output, string Errors);
 
-    private sealed record Problem(string Report);
+    private sealed record PullRequest(int Number, bool IsDraft, bool IsFromFork);
+
+    private abstract record CheckResult;
+
+    private sealed record Passed : CheckResult;
+
+    private sealed record Failed(string Report) : CheckResult;
 }
