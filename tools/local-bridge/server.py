@@ -80,6 +80,9 @@ def ask_local_llm(prompt: str, context: str = "", model: str = "", repo_path: st
 def index_codebase(repo_path: str) -> str:
     """Index or refresh local RAG embeddings for a repository folder."""
     root = pathlib.Path(repo_path).resolve()
+    # Ignores itself, so an indexed repository needs no .gitignore entry.
+    (root / ".rag").mkdir(exist_ok=True)
+    (root / ".rag" / ".gitignore").write_text("*\n", encoding="utf-8")
     db = lancedb.connect(str(root / ".rag"))
     rows = []
     for p in _project_files(root):
