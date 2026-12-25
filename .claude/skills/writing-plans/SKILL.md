@@ -114,7 +114,7 @@ out.]
 [Fact]
 public void Assert_two_items_are_added_up()
 {
-    Assert.Equal(300, OrderTotal.Cents(itemCents: [100, 200]));
+    Assert.Equal(300, OrderTotal.AddUpCents(itemCents: [100, 200]));
 }
 ```
 
@@ -123,7 +123,7 @@ public void Assert_two_items_are_added_up()
 Run: `dotnet test`
 Expected: the build fails, `OrderTotal` does not exist
 
-- [ ] **Step 3: Implement `static int OrderTotal.Cents(IReadOnlyList<int> itemCents)` in `src/Project/OrderTotal.cs`**
+- [ ] **Step 3: Implement `static int OrderTotal.AddUpCents(IReadOnlyList<int> itemCents)` in `src/Project/OrderTotal.cs`**
 
 One line on the approach when the signature and the test leave a choice
 (which library call, which data structure); a code block only for an
@@ -159,8 +159,8 @@ of step carries what makes it unambiguous and nothing more:
 - **A reference to another task:** that task's Interfaces block says what
   to use; the plan does not repeat that task's code.
 
-A plan is the set of decisions the implementer cannot make alone. A plan
-longer than the code it describes has written the code instead. Lines that
+A plan is the set of decisions the implementer cannot make alone. A plan whose
+code blocks hold the program has written the code instead. Lines that
 decide nothing ("TBD", "handle edge cases", "add appropriate validation",
 "write tests for the above", a type or function no task defines) are the
 opposite failure, and the self-review catches both.
@@ -177,7 +177,7 @@ After writing the complete plan, look at the spec with fresh eyes and check the 
 
 **4. Review Focus:** For each input class or failure mode the spec implies, is there a task whose tests exercise it? The five uncovered ones most likely to bite a person go in the Review Focus section, and each line there gets its test added to the owning task. An empty section means you checked and found none, not that you skipped the check.
 
-**5. Proportion:** Compare the plan's length to the code it describes. A plan longer than that code is a transcript of the program, not a plan. If code blocks are most of the document, replace bodies with signatures, test names and assertions, and check that each step is still unambiguous.
+**5. Proportion:** Compare the code blocks in the steps with the code they describe. A plan that holds the program is a transcript, not a plan. If code blocks are most of the document, replace bodies with signatures, test names and assertions, and check that each step is still unambiguous.
 
 If you find issues, fix them inline. No need to re-review — just fix and move on. If you find a spec requirement with no task, add the task.
 
