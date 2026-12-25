@@ -469,8 +469,11 @@ Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only()
   - `WrapperHome.Create(string label) : TemporaryFolder` under `<local application data>/modelbench/homes/`, one for each run; `TemporaryFolder.Empty` allows that root.
   - `ShellScope` gains `bool HasShellFileTools` (true for Codex): `ls`, `cat`, `head`, `tail`, `sed -n`, `grep`, `rg`, `find` without `-exec`, `-delete`, `-fprint`, inside the copy; and one patch: an `apply_patch` call or heredoc with any delimiter, alone or after one `cd` into the copy, with nothing after it, whose patch paths all lie in the copy. The guard judges the inner command of a `bash -c` or `bash -lc` that the wrapper itself wraps around it.
   - `PathScope.SessionOutputFolder` is the wrapper home for these wrappers: read only.
-  - Every path of a command or patch is resolved against the hook's `cwd` (Codex takes a `workdir` that shows only there). A `cwd` outside the work folder is refused. The guard log line gains `cwd`, and `OutsidePaths` resolves against it.
-  - Codex names calls `item_N` in `--json` but gives the hook another call id, so `FindUnguarded` matches a Codex call to a log line by its command or patch text, each log line once.
+  - Every path of a command or patch is resolved against the hook's `cwd` (Codex takes a `workdir` that shows only there), and after a leading `cd` against the `cd` target, itself resolved against `cwd`; guard and `OutsidePaths` do the same. A `cwd` or `cd` target outside the work folder is refused. The guard log line gains `cwd`.
+  - Codex's `--json` output does not share the hook's call ids and shows no patch text, so for Codex:
+    - `OutsidePaths` judges calls from the guard log only, plus the absolute paths of the transcript's `file_change` items; the relative commands of the transcript have no `cwd` and are not judged again.
+    - `FindUnguarded` matches a `command_execution` to a log line by its command without the `bash -lc` wrapper and its quoting, each log line once; and a `file_change` by each path and kind against the logged patches, resolved as above.
+    - A denied call shows only as a `tool_call` item and is not unguarded.
 - Arguments: `exec --json -m <model> -C <copy> -s workspace-write --skip-git-repo-check --ephemeral --ignore-rules --no-subagents --web-search disabled --dangerously-bypass-hook-trust -`; environment `CODEX_HOME` = the home. Its `config.toml` sets `model_provider = "bench"`, `model_context_window`, and `[model_providers.bench]` with `base_url` = proxy + `/v1` and `wire_api = "responses"`; its `hooks.json` holds the guard. Not `--oss`: it asks the server for model lists the proxy does not forward.
 - Each adapter reads its program's version (`--version`) into `RunResult.Versions` for its role, so a mixed setup keeps both.
 - No resume here (Task 37); a `ResumeId` that is not empty is refused.
@@ -493,7 +496,13 @@ Assert_an_apply_patch_heredoc_inside_the_copy_is_allowed()
 Assert_an_apply_patch_outside_the_copy_or_followed_by_a_command_is_refused()
 Assert_a_patch_or_read_with_a_workdir_outside_is_refused()   // cwd "/etc" or above the copy, relative paths
 Assert_heredoc_delimiters_and_a_leading_cd_are_allowed(string command)  // theory: <<'PATCH', <<EOF, cd <copy> && apply_patch
-Assert_codex_calls_are_matched_to_the_log_by_their_text()    // two equal commands need two log lines
+Assert_codex_commands_are_matched_to_the_log_without_the_shell_wrapper()   // two equal commands need two log lines
+Assert_a_codex_file_change_is_matched_to_the_logged_patch()     // from the fixture, shell heredoc and patch call
+Assert_a_file_change_without_a_logged_patch_is_unguarded()
+Assert_a_denied_codex_call_is_not_unguarded()
+Assert_paths_after_a_cd_are_resolved_against_its_target()       // cwd src, cd src && patch "../x" inside: allowed
+    // cwd <copy>/src, cd <copy> && patch "../x" or cat "../../x": refused
+Assert_a_relative_read_from_a_workdir_in_the_copy_is_not_flagged()   // cwd src/Toolshed, cat ../../README.md
 Assert_the_codex_config_names_the_proxy_as_responses_provider()
 Assert_each_adapter_stores_its_program_version()
 Assert_a_mixed_setup_stores_both_versions()
@@ -518,7 +527,7 @@ Assert_another_adapters_change_keeps_the_key()
 
 **Interfaces:**
 - Consumes: `WrapperHome`, `GuardHook`, `SessionRequest`.
-- Produces: `GuardExtension.Write(string homeFolder, GuardFiles guard) : string` (the file path). The extension holds no rules: on each `tool_call` it starts `modelbench --guard` with `{tool_use_id, tool_name, tool_input}` on stdin, blocks when the answer denies, and throws when the guard cannot be run.
+- Produces: `GuardExtension.Write(string homeFolder, GuardFiles guard) : string` (the file path). The extension holds no rules: on each `tool_call` it starts `modelbench --guard` with `{tool_use_id, tool_name, tool_input, cwd}` on stdin, blocks when the answer denies, and throws when the guard cannot be run.
 - Arguments: `--print --mode json --provider bench --model <model> --tools read,bash,edit,write,grep,find,ls --no-extensions --extension <file> --no-skills --no-context-files --no-mcp --no-prompt-templates --no-themes --no-session`, prompt on stdin; environment `PI_CODING_AGENT_DIR` = the home, `PI_OFFLINE=1`; the home's `models.json` defines provider `bench` with `baseUrl` = proxy, `api: "anthropic-messages"`, `apiKey: "ollama"`, the model with `contextWindow` = the server's size.
 
 - [ ] **Step 1: Probe** against `FakeModelServer`: the extension sees and blocks `bash`, `read` and `write` with these arguments; the field names of each tool's input; where Pi saves long output (it must be the session's temporary folder or the home); a planted user `AGENTS.md` and skill are not loaded; which `bash` is used.
