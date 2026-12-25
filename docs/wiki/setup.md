@@ -17,3 +17,7 @@ For Claude Code on your own PC, to hand routine work to a model on your GPU.
 4. Start Claude Code in the repository and approve the `local-coder` server.
 
 Other models: set `LOCAL_CODER_MODEL` or `LOCAL_EMBED_MODEL`. The search index lies in `.rag/`, which Git ignores.
+
+Test the model on your PC, about 10 minutes, in the repository folder:
+
+    uv run --directory tools/local-bridge --locked bench.py

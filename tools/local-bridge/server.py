@@ -5,6 +5,8 @@ mcp = MCPServer("local-coder-bridge")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 DEFAULT_MODEL = os.getenv("LOCAL_CODER_MODEL", "qwen3.5:9b")
 EMBED_MODEL = os.getenv("LOCAL_EMBED_MODEL", "nomic-embed-text")
+# Thinking makes answers much slower; bench.py measures whether it pays off.
+THINK = os.getenv("LOCAL_CODER_THINK", "0") == "1"
 CODE_EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".cs", ".go", ".rs", ".java", ".sql", ".md", ".json", ".yaml", ".yml", ".toml", ".html", ".css"}
 NUM_CTX = 32768
 # About 3 characters per token, with room left for the answer. Ollama cuts longer prompts silently.
@@ -19,26 +21,45 @@ def _project_files(root: pathlib.Path):
         if name and p.suffix.lower() in CODE_EXTS and not p.name.endswith(".lock.json") and p.is_file():
             yield p
 
-def _embed(text: str) -> list[float]:
-    r = httpx.post(f"{OLLAMA_URL}/api/embeddings", json={"model": EMBED_MODEL, "prompt": text[:6000]}, timeout=60)
+def _embed(text: str, kind: str = "search_document") -> list[float]:
+    # nomic-embed-text expects to be told whether a text is stored or searched for.
+    r = httpx.post(f"{OLLAMA_URL}/api/embeddings", json={"model": EMBED_MODEL, "prompt": f"{kind}: {text[:6000]}"}, timeout=60)
     r.raise_for_status()
     return r.json()["embedding"]
 
-@mcp.tool()
-def ask_local_llm(prompt: str, context: str = "", model: str = "") -> str:
-    """Delegate coding sub-tasks, file summaries, log analysis, or boilerplate to the local GPU LLM."""
-    target = model or DEFAULT_MODEL
-    full_prompt = f"Context:\n{context}\n\nTask:\n{prompt}" if context else prompt
-    if len(full_prompt) > MAX_PROMPT_CHARS:
-        raise ValueError(f"Prompt has {len(full_prompt)} characters, the limit is {MAX_PROMPT_CHARS}: send less context.")
+def _read_files(repo_path: str, files: list[str]) -> str:
+    root = pathlib.Path(repo_path).resolve()
+    allowed = {p.resolve() for p in _project_files(root)}
+    parts = []
+    for name in files:
+        path = (root / name).resolve()
+        if path not in allowed:
+            raise ValueError(f"{name}: not a text file of this repository (ignored files are never read).")
+        parts.append(f"=== {name}\n{path.read_text(encoding='utf-8', errors='ignore')}")
+    return "\n\n".join(parts)
+
+def generate(prompt: str, model: str = "", think: bool = THINK) -> dict:
+    if len(prompt) > MAX_PROMPT_CHARS:
+        raise ValueError(f"Prompt has {len(prompt)} characters, the limit is {MAX_PROMPT_CHARS}: send fewer files.")
     r = httpx.post(f"{OLLAMA_URL}/api/generate", json={
-        "model": target,
-        "prompt": full_prompt,
+        "model": model or DEFAULT_MODEL,
+        "prompt": prompt,
         "stream": False,
-        "options": {"num_ctx": NUM_CTX}
-    }, timeout=300)
+        "think": think,
+        "options": {"num_ctx": NUM_CTX, "temperature": 0.2}
+    }, timeout=600)
     r.raise_for_status()
-    return r.json()["response"]
+    return r.json()
+
+@mcp.tool()
+def ask_local_llm(prompt: str, context: str = "", model: str = "", repo_path: str = "", files: list[str] | None = None) -> str:
+    """Delegate file summaries, log analysis, boilerplate or small functions to the local GPU LLM.
+    To ask about files, pass repo_path and files (paths in the repository): the server reads them,
+    so their text never passes through you."""
+    if files:
+        context = "\n\n".join(x for x in (context, _read_files(repo_path or ".", files)) if x)
+    full_prompt = f"Context:\n{context}\n\nTask:\n{prompt}" if context else prompt
+    return generate(full_prompt, model)["response"]
 
 @mcp.tool()
 def index_codebase(repo_path: str) -> str:
@@ -51,21 +72,24 @@ def index_codebase(repo_path: str) -> str:
         for i in range(0, len(text), 2000):
             chunk = text[i:i+2200]
             if chunk.strip():
-                rows.append({"path": p.relative_to(root).as_posix(), "chunk": chunk, "vector": _embed(chunk)})
+                name = p.relative_to(root).as_posix()
+                rows.append({"path": name, "line": text.count("\n", 0, i) + 1, "chunk": chunk, "vector": _embed(f"{name}\n{chunk}")})
     if not rows:
         return "No indexable files found."
     db.create_table("code", data=rows, mode="overwrite")
     return f"Indexed {len(rows)} chunks across {root}."
 
 @mcp.tool()
-def search_codebase(repo_path: str, query: str, limit: int = 5) -> str:
+def search_codebase(repo_path: str, query: str, limit: int = 5, paths_only: bool = False) -> str:
     """Semantic RAG search across the indexed repository."""
     root = pathlib.Path(repo_path).resolve()
     db = lancedb.connect(str(root / ".rag"))
     if "code" not in db.table_names():
         return "Index not found. Call index_codebase first."
-    hits = db.open_table("code").search(_embed(query)).limit(limit).to_list()
-    return "\n\n---\n\n".join(f"File: {h['path']}\n{h['chunk']}" for h in hits)
+    hits = db.open_table("code").search(_embed(query, "search_query")).limit(limit).to_list()
+    if paths_only:
+        return "\n".join(f"{h['path']}:{h['line']}" for h in hits)
+    return "\n\n---\n\n".join(f"File: {h['path']}:{h['line']}\n{h['chunk']}" for h in hits)
 
 @mcp.tool()
 def unload_local_llm(model: str = "") -> str:
