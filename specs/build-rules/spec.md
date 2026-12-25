@@ -37,3 +37,18 @@ All of these hold under `src` and `tests`.
 ### Capitals in names
 - [x] 21. Given a type, type parameter, method or local function that starts with a small letter, or a parameter, local variable or local constant that starts with a capital letter or `_`, `dotnet build` fails under `src` and `tests`, for `async` methods too (rule IDE1006). A test name in words with underscores succeeds; a record's positional parameters are not checked.
 - [x] 22. Given the coding-guidelines skill, it states once which names are `PascalCase` and which `camelCase`: types, methods, constant fields, static readonly fields and enum values are `PascalCase`; everything local, local constants too, is `camelCase`; a local function counts as a method; other private fields stay `_camelCase`. Properties and events are not part of this rule. The skill says that review, not the build, checks the first letter of enum values.
+
+### Explicit types
+- [ ] 23. Given `var` under `src` or `tests` where the type has a name (a local variable, also in `for`, `foreach`, `using`, `out` or a deconstruction), `dotnet build` fails (rule IDE0008); with the type written out, or with `var` for an anonymous type, it succeeds.
+- [ ] 24. Given `clean-csharp.md`, it states once that a variable is declared with its type and `var` only stands where no type name can take its place: an anonymous type, or a pattern that must also match null (`{ Name: var name }`). The build checks this, except in patterns (`is var x`, `case var x`), which review checks. No other example in the file breaks the rule.
+
+## Scope (until finalize)
+In: the rule in `clean-csharp.md`, its examples, the build setting, the existing C#.
+Out: types of lambda parameters and target-typed `new()` (no `var` involved); code outside C#.
+Assumption: "as specific as possible" means the type is written out; the type is the one `var` gave, with `?` only where the variable can hold null.
+
+## Design (until finalize)
+`.editorconfig`, `[*.cs]`: the three `csharp_style_var_*` options `false` and `dotnet_diagnostic.IDE0008.severity = warning`; `EnforceCodeStyleInBuild` and `TreatWarningsAsErrors` make it a build error. `[tests/**.cs]` does not switch it off. No run-time effect.
+
+## Slices (until finalize)
+1. Rule, build setting and existing code, in one PR: the setting alone does not build. Tests: none added (this spec is checked by hand); 23 with a probe file, 24 by reading.
