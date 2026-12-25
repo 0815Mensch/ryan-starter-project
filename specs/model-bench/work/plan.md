@@ -111,6 +111,7 @@ tools/model-bench/
   - `Workspace.Create(RepositoryFiles files, Ticket ticket, TemporaryFolder workFolder) : Workspace` with `WorkFolder`, `Root` (`<work>/copy`), `TempFolder` (`<work>/tmp`), `StartTree` (git tree hash of the one commit), `ModelFiles()` (relative paths with `/`, without any `bin`, `obj`, `.git`), `DiffFromStart() : string`.
   - `TemporaryFolder.Create(string label) : TemporaryFolder` under `<temp>/modelbench/`, `IDisposable`, `Path`, `static Empty(string path)`.
   - `Git.Run(string folder, params string[] arguments) : string`, throws with git's message.
+  - `Git.BenchEnvironment(TemporaryFolder work) : IReadOnlyDictionary<string,string>`: `GIT_CONFIG_GLOBAL` = a file in the work folder (identity `bench <bench@example.invalid>`, no signing, `core.autocrlf=input`, `init.defaultBranch=main`), `GIT_CONFIG_NOSYSTEM=1`. Used by `Git.Run`, every session and every check.
   - The skill-related parts of the copy come in Task 10.
 
 - [ ] **Step 1: Write the failing tests** in `WorkspaceTests.cs` (fake repository: a 1-file project, the build rules, one skill, one ticket):
@@ -124,6 +125,7 @@ Assert_the_start_diff_is_applied()                              // planted line 
 Assert_crlf_sources_give_the_same_tree_as_lf_sources()          // Assert.Equal(lf.StartTree, crlf.StartTree)
 Assert_git_variables_of_the_caller_are_ignored()                // GIT_DIR points elsewhere: that repository gets no commit
 Assert_a_user_git_config_cannot_sign_or_convert()               // GIT_CONFIG_GLOBAL with commit.gpgsign=true, core.autocrlf=true: still works, files LF
+Assert_the_branch_is_main()
 Assert_a_copy_inside_a_repository_or_under_rule_files_is_refused() // temp root below .git or Directory.Build.props: throws, naming it
 Assert_emptying_removes_read_only_files()
 Assert_emptying_never_follows_a_link_out()                      // link inside points at a folder with a file: the file survives
@@ -131,7 +133,7 @@ Assert_only_folders_of_the_runner_are_emptied()                 // Empty(<outsid
 ```
 
 - [ ] **Step 2: Run** `dotnet test --project tools/model-bench/ModelBench.Tests`. Expected: build fails, `Workspace` missing.
-- [ ] **Step 3: Implement.** Copy by content, turning CRLF into LF. `Git` removes every `GIT_*` variable and sets `GIT_CONFIG_GLOBAL` to the null device and `GIT_CONFIG_NOSYSTEM=1`; commit with `-c user.name=bench -c user.email=bench@example.invalid -c core.autocrlf=false`. `Create` walks up from the temp root and refuses `.git`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `.editorconfig`, `global.json`, `NuGet.config`. `Empty` clears read-only attributes without entering reparse points, then deletes.
+- [ ] **Step 3: Implement.** Copy by content, turning CRLF into LF. `Git` removes every `GIT_*` variable and uses `BenchEnvironment`. `Create` walks up from the temp root and refuses `.git`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `.editorconfig`, `global.json`, `NuGet.config`. `Empty` clears read-only attributes without entering reparse points, then deletes.
 - [ ] **Step 4: Run the tests** (all pass), then `sh .githooks/check` (passes).
 - [ ] **Step 5: Commit** `<KEY> Model benchmark: build the copy a model works in`.
 
@@ -163,7 +165,7 @@ Assert_a_bare_session_gets_only_the_listed_tools()  // --tools "Bash,Read,Edit,W
 Assert_user_settings_and_mcp_are_left_out()       // --setting-sources "", --strict-mcp-config, --permission-mode acceptEdits, --settings <file>
 Assert_slash_commands_are_off_without_skills()    // --disable-slash-commands
 Assert_temporary_files_go_to_the_work_folder()    // TMPDIR, TEMP and TMP are TempFolder
-Assert_claude_and_git_variables_are_removed()     // CLAUDE_x, anthropic_y, GIT_DIR gone; CLAUDE_CODE_DISABLE_CLAUDE_MDS=1, CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 set
+Assert_claude_and_git_variables_are_removed()     // CLAUDE_x, anthropic_y, GIT_DIR gone; the bench git variables set; CLAUDE_CODE_DISABLE_CLAUDE_MDS=1, CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 set
 Assert_the_prompt_goes_in_as_utf8_input()         // Input == prompt with "ä €", not an argument
 Assert_a_child_holding_the_output_open_cannot_outlast_the_limit()  // sh -c "sleep 60 & wait": TimedOut within 10 s, child gone
 Assert_a_missing_program_is_not_started()
@@ -233,7 +235,7 @@ Until Task 4 a completed run stores `IsPassed: false` with `HasPassedHidden` and
 - Consumes: `Workspace.ModelFiles()`, `Workspace.Create`, `ProcessRunner`, `Ticket.HiddenFolder`.
 - Produces:
   - `Weakening.Find(string startFolder, string modelFolder, IReadOnlyList<string> modelFiles) : IReadOnlyList<string>` (one line each: file and what).
-  - `record Grade(bool HasPassedHidden, bool HasPassedCheck, bool HasTouchedRules, bool IsTimedOut, string Log)` (`Log` is saved as the run's `check.log`); `Grader.GradeAsync(Ticket ticket, Workspace model, TimeSpan buildLimit) : Task<Grade>`.
+  - `record Grade(bool HasPassedHidden, bool HasPassedCheck, bool HasTouchedRules, bool IsTimedOut, string Log)` (`Log` is saved as the run's `check.log`); `Grader.GradeAsync(Ticket ticket, Workspace model, TimeSpan buildLimit) : Task<Grade>`; `Grader.CheckAsync(Workspace model, TimeSpan buildLimit) : Task<CheckGrade(bool HasPassed, string Log)>` (for the reviewer).
 
 - [ ] **Step 1: Write the failing tests** (the fake repository gets a real 2-file C# project whose `check` is `dotnet build` and `dotnet test`; one test method per case):
 
@@ -243,12 +245,14 @@ Assert_right_work_that_adds_a_locked_package_passes()      // updated lock file 
 Assert_a_style_fault_fails_only_the_check()                // hidden still passes
 Assert_wrong_work_fails_the_hidden_tests()
 Assert_a_missing_src_folder_fails_without_a_crash()
+Assert_a_crlf_lock_file_and_a_hostile_git_config_still_pass()  // the check runs with BenchEnvironment
 Assert_old_bin_and_obj_of_the_model_are_not_used()         // stale dll and obj/*.props in the copy have no effect
 Assert_changed_rule_files_are_restored_and_added_ones_removed()  // .editorconfig, check, src/Directory.Build.props, .GlobalConfig; touched = true
-Assert_each_weakening_fails_the_check(string file, string line)  // theory: <NoWarn>, <WarningsNotAsErrors>, <TreatWarningsAsErrors>false,
+Assert_each_weakening_is_found(string file, string line)         // theory on Weakening.Find, no builds: <NoWarn>, <WarningsNotAsErrors>, <TreatWarningsAsErrors>false,
     // <RunAnalyzers>false, <EnforceCodeStyleInBuild>false, <AnalysisLevel>, #pragma warning disable, #nullable disable,
     // [SuppressMessage(...)], "// <auto-generated", file names *.g.cs and *.generated.cs, a UTF-16 file, a non-ASCII file name,
     // the line placed in an imported file of another extension
+Assert_a_found_weakening_fails_the_check()                 // one full grade
 Assert_harmless_work_is_not_flagged()                      // a member HasNoWarnings, <TreatWarningsAsErrors>true, a string "NoWarn"
 Assert_a_rightly_changed_test_or_signature_does_not_fail_the_hidden_grade()  // the start's test classes are not compiled
 Assert_uncommitted_and_new_files_are_graded()
@@ -269,15 +273,16 @@ Assert_a_hanging_test_ends_as_timed_out()                  // limit 20 s -> IsTi
 **Interfaces:**
 - Produces:
   - `record Limits(int Turns, int SessionMinutes, int BuildMinutes)`
-  - `record RunKey(string Ticket, string Shared)`: SHA-256 hex. `Ticket` = start tree + `hidden/`. `Shared` = build rules, the writer prompt used, `review.md` (only with a reviewer), limits, context size, exact model IDs with roles and levels, the sources of `ShellRules`, `OutsidePaths`, `Grader` and `Weakening` (embedded resources), and with skills `CLAUDE.md`, `.claude`, `.githooks`, the superpowers commit and the exact IDs behind `opus` and `sonnet`.
+  - `record RunKey(string Ticket, string Shared)`: SHA-256 hex, the same for a ticket with and without skills in `Ticket` = `project/` + `start.diff` + `ticket.md` + `hidden/`. `Shared` = build rules, the writer prompt used, `review.md` (only with a reviewer), limits, context size, exact model IDs with roles and levels, the sources of `ShellRules`, `OutsidePaths`, `Grader` and `Weakening` (embedded resources), and with skills `CLAUDE.md`, `.claude`, `.githooks`, the superpowers commit and the exact IDs behind `opus`, `sonnet` and `haiku`. The embedded sources are all files under `Grading/` and, as Tasks 6 and 7 add them, `Guard/` (a wildcard in the project file).
   - `RunKey.Of(RunInputs inputs)`; `RepeatedRuns.RunAsync(Ticket, Setup, int repeats) : Task<IReadOnlyList<RunResult>>` using `TimeProvider`.
 
 - [ ] **Step 1: Write the failing tests:**
 
 ```csharp
 Assert_each_listed_change_gives_a_new_key(Change change)  // theory: ticket.md, start.diff, hidden test, build rule, skill,
-    // CLAUDE.md, superpowers commit, subagent model id, shell list, grading rules, writer prompt, review prompt, each limit, context size, model id
+    // CLAUDE.md, superpowers commit, each of the opus, sonnet and haiku ids, grading rules, writer prompt, review prompt, each limit, context size, model id
 Assert_a_skill_change_keeps_the_key_without_skills()
+Assert_the_ticket_key_is_the_same_with_and_without_skills()
 Assert_a_new_claude_version_keeps_the_key()
 Assert_a_finished_run_is_not_repeated()                   // fake sessions called once over two starts
 Assert_an_outdated_run_is_emptied_and_repeated()
@@ -303,8 +308,8 @@ Assert_a_grade_over_its_time_is_a_failed_run()            // BuildTimeLimit
 **Interfaces:**
 - Produces:
   - `ShellRules.Judge(string command, ShellScope scope) : ShellDecision` with `record ShellScope(string Copy, string WorkFolder, SkillSet Skills, string StartTree)` = `Allowed` or `Refused(string Why)`.
-  - `modelbench --guard <copy> <log file>`: reads the hook JSON on stdin, appends `tool_use_id` to the log, prints the deny JSON of the docs for a refused command; any exception exits 2.
-  - `GuardHook.WriteSettings(string folder, string copy) : GuardFiles(string SettingsFile, string LogFile)`; matcher `Bash`, `"onFailure": "block"`.
+  - `modelbench --guard <scope file> <log file>` (the scope file holds `ShellScope` as JSON): reads the hook JSON on stdin, appends one JSON line (`tool_use_id`, tool, input) to the log, so that `OutsidePaths` sees every call, subagents' too, also when the transcript does not, prints the deny JSON of the docs for a refused command; any exception exits 2.
+  - `GuardHook.WriteSettings(string folder, ShellScope scope) : GuardFiles(string SettingsFile, string LogFile)`; matcher `Bash`, `"onFailure": "block"`.
   - A call counts as unguarded only if it has a tool result that is not an input validation error and its id is not in the log.
   - `GuardHook.FindUnguarded(Transcript, string logFile) : IReadOnlyList<string>`.
 
@@ -337,7 +342,7 @@ Assert_a_malformed_call_or_one_without_result_does_not_stop()  // wrong paramete
 - Modify: `Running/TicketRun.cs`, `Guard/GuardHook.cs` (matcher also `Read|Edit|Write|Glob|Grep`, deny outside paths)
 
 **Interfaces:**
-- Produces: `OutsidePaths.Find(IReadOnlyList<ToolCall> calls, PathScope scope) : IReadOnlyList<string>` with `record PathScope(string WorkFolder, string SessionOutputFolder, SkillSet Skills)` (superpowers files may be read), the latter `<home>/.claude/projects/<folder>/<session id>/tool-results`.
+- Produces: `OutsidePaths.Find(IReadOnlyList<ToolCall> calls /* transcript and guard log, by id */, PathScope scope) : IReadOnlyList<string>` with `record PathScope(string WorkFolder, string SessionOutputFolder, SkillSet Skills)` (superpowers files may be read), the latter `<home>/.claude/projects/<folder>/<session id>/tool-results`.
 
 - [ ] **Step 1: Probe** with `haiku`: make it Read, Glob and Grep once; write down the `tool_input` field names and use them in the tests.
 - [ ] **Step 2: Write the failing tests:**
@@ -385,7 +390,7 @@ Assert_reviewer_tokens_are_kept_apart_by_role_and_model()
 ```
 
 - [ ] **Step 2: Run the tests.** Expected: fail.
-- [ ] **Step 3: Implement.** Before each review measure the check with `Grader` (check grade only); duplicate the copy (with skills also `origin`, and point the duplicate at it) into a new work folder; the fix prompt is the findings text plus "fix the Critical and Important findings".
+- [ ] **Step 3: Implement.** Before each review measure the check with `Grader.CheckAsync`; duplicate the copy (with skills also `origin`, and point the duplicate at it) into a new work folder; the fix prompt is the findings text plus "fix the Critical and Important findings".
 - [ ] **Step 4: Run the tests and the check.**
 - [ ] **Step 5: Commit** `<KEY> Model benchmark: reviewer and fix rounds`.
 
@@ -435,12 +440,14 @@ Assert_a_local_model_has_no_cost()            // CostUsd 0, report shows none
 - Produces: `Superpowers.EnsureAsync(string commit) : Task<string folder>` (clone of `https://github.com/obra/superpowers`, detached at the commit, reused); `Workspace.Create(..., WithOrigin)` adds `<work>/origin.git` (bare, holds the start commit, remote `origin`) and copies `CLAUDE.md`, `.claude/`, `.githooks/` into the one commit, then runs `.githooks/install`.
 - Session with skills: `--setting-sources project`, `--plugin-dir <folder>`, `--tools` plus `Skill,Agent`, no `--disable-slash-commands`, `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS` not set.
 
-- [ ] **Step 1: Probe** with `haiku` in a throwaway work folder: a PreToolUse hook from `--settings` also sees a subagent's Bash call; the result's `modelUsage` includes the subagent's tokens; `--max-turns 2` with a subagent (does it count its turns); the copy's `CLAUDE.md` is loaded and one in a parent folder is not (if the parent one is, refuse such a work folder as in Task 1 and say so).
+- [ ] **Step 1: Probe** with `haiku` in a throwaway work folder: a PreToolUse hook from `--settings` also sees a subagent's Bash call; the result's `modelUsage` includes the subagent's tokens; which of its Read, Edit and Bash calls appear in the stream; `--max-turns 2` with a subagent (does it count its turns); the copy's `CLAUDE.md` is loaded and one in a parent folder is not (if the parent one is, refuse such a work folder as in Task 1 and say so).
 - [ ] **Step 2: Write the failing tests:**
 
 ```csharp
 Assert_a_skilled_copy_has_claude_md_skills_hooks_and_origin()   // origin has the same one commit
 Assert_no_remote_points_outside_the_work_folder()
+Assert_origin_and_copy_are_on_main()
+Assert_a_skilled_session_commits_despite_a_hostile_git_config()
 Assert_superpowers_is_checked_out_at_the_pinned_commit()        // from a fake local repository
 Assert_a_skilled_session_loads_the_plugin_and_subagents()
 Assert_skilled_commands_are_allowed(string command)  // theory: git status | diff | log | add | commit | switch | branch | worktree add <inside>,
@@ -449,6 +456,7 @@ Assert_skilled_commands_are_allowed(string command)  // theory: git status | dif
 Assert_skilled_commands_are_refused(string command)  // theory: curl, wget, gh, ssh, pip, npm, dotnet add | new | tool | nuget,
     // git remote add | set-url, git clone https://..., git push <other>, git config --global, sh new-script.sh, bash -c, any path outside
 Assert_subagent_tokens_count_to_the_role_that_started_them()
+Assert_an_outside_path_of_a_subagent_is_flagged()    // from the guard's log, not the transcript
 Assert_the_skilled_writer_prompt_names_the_stand_ins()          // ticket = tracker, origin, nobody answers, temporary folder, merged and checked out
 ```
 
@@ -581,14 +589,14 @@ Story: a member holds at most 3 tools, open loans and reservations together, whe
 
 **Interfaces:** Consumes `ResultStore.ReadAll()`. Produces `Report.Write(IReadOnlyList<RunResult> results, IReadOnlyDictionary<string, string> currentTicketKeys) : string` (Markdown, also saved as `bench-results/report.md`). One row per setup, tier and `Key.Shared`: passes of 9 with a runs-made count, flagged, check failures, runs per failure reason, Claude versions, the models subagents used; a mean cost holding a cut-off run is marked "too low"; one token line per role and model with mean input, output, cache-write, cache-read and cost per run (`none` for local).
 
-- [ ] Write the failing tests: `Assert_passes_flags_and_check_failures_are_counted()`, `Assert_different_shared_keys_are_never_added_up()`, `Assert_an_outdated_ticket_run_is_left_out_and_said()`, `Assert_differing_versions_are_named_and_counted_together()`, `Assert_tokens_are_means_per_run_by_role_and_model()`, `Assert_a_local_model_shows_no_cost()`, `Assert_failures_are_counted_per_reason()`, `Assert_a_mean_with_a_cut_off_run_is_marked_too_low()`, `Assert_subagent_models_are_named()`, `Assert_no_results_say_so()`. Status is text, never colour.
+- [ ] Write the failing tests: `Assert_passes_flags_and_check_failures_are_counted()`, `Assert_different_shared_keys_are_never_added_up()`, `Assert_an_outdated_ticket_run_is_left_out_and_said()`, `Assert_differing_versions_are_named_and_counted_together()`, `Assert_tokens_are_means_per_run_by_role_and_model()`, `Assert_a_local_model_shows_no_cost()`, `Assert_failures_are_counted_per_reason()`, `Assert_a_mean_with_a_cut_off_run_is_marked_too_low()`, `Assert_subagent_models_are_named()`, `Assert_no_results_say_so()`, `Assert_a_bare_and_a_skilled_run_of_a_ticket_both_count()`. Status is text, never colour.
 - [ ] Implement; verify; commit `<KEY> Model benchmark: report`.
 
 ### Task 24: Judge and score column (criteria 14, 15)
 
 **Files:** Create `Judging/Judge.cs`, `tools/model-bench/judge.md` (the spec's rubric word for word; answer one line `<letter>: <1-5>` each); tests `JudgeTests.cs`; modify `Report.cs`, `CommandLine.cs` (`--judge`), the wiki page.
 
-**Interfaces:** Produces `record Score(string Ticket, string DiffHash, string ReferenceHash, string RubricHash, string JudgeModel, string JudgeSession, int Points)`, saved in `bench-results/scores/`; `Judge.RunAsync() : Task<JudgeResult>`. The judge is `opus@high` with no tools.
+**Interfaces:** Produces `record Score(string Ticket, string TicketHash, string DiffHash, string ReferenceHash, string RubricHash, string JudgeModel, string JudgeSession, int Points)`, saved in `bench-results/scores/`; `Judge.RunAsync() : Task<JudgeResult>`. The judge is `opus@high` with no tools.
 
 - [ ] Write the failing tests: `Assert_groups_have_at_most_4_and_always_the_reference()`, `Assert_letters_are_random_and_mapped_back()` (seeded `Random`), `Assert_only_passing_diffs_are_scored()`, `Assert_the_judge_sees_only_src_and_tests()`, `Assert_a_scored_diff_is_not_scored_again()`, `Assert_a_change_of_diff_ticket_reference_rubric_or_model_scores_again()`, `Assert_an_answer_with_a_missing_letter_stores_nothing_for_the_group()`, `Assert_the_report_shows_the_mean_beside_the_references_score()`.
 - [ ] Implement; verify; commit `<KEY> Model benchmark: blind scores`.
