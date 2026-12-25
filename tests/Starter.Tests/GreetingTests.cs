@@ -8,5 +8,5 @@ public class GreetingTests
     [InlineData(null, "Hello!")]
     [InlineData("  ", "Hello!")]
     [InlineData(" Ada ", "Hello, Ada!")]
-    public void Greets(string? name, string expected) => Assert.Equal(expected, Greeting.For(name));
+    public void Assert_the_greeting_holds_the_trimmed_name_if_there_is_one(string? name, string expected) => Assert.Equal(expected, Greeting.Create(name));
 }
