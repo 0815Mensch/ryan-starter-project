@@ -481,14 +481,14 @@ Assert_a_claude_reviewer_of_local_work_cannot_build()
   - Session environment for a local role in Claude Code: `ANTHROPIC_BASE_URL=http://host.docker.internal:11500`, `ANTHROPIC_AUTH_TOKEN=ollama`, `ANTHROPIC_DEFAULT_HAIKU_MODEL=<model>`, `CLAUDE_CODE_MAX_CONTEXT_TOKENS=<size>`, `ANTHROPIC_DEFAULT_OPUS_MODEL=<model>`, `ANTHROPIC_DEFAULT_SONNET_MODEL=<model>`, `CLAUDE_CODE_SUBAGENT_MODEL=<model>`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`; `--effort` only for an effort level.
 - The stored tokens of a local role come from the proxy, not from the wrapper; cost 0.
 
-- [ ] **Step 1: Check the Ollama API** in its docs (`/v1/messages`, `/v1/responses`, their `usage` fields, `thinking`, `reasoning`, `truncation`, `/api/ps` context field, `/api/tags` digest). If a name differs, this task's values give way.
+- [ ] **Step 1: Check the Ollama API** in its docs (`/v1/messages`, `/v1/responses`, their `usage` fields, `thinking`, `output_config`, `reasoning`, `truncation`, `/api/ps` context field, `/api/tags` digest). If a name differs, this task's values give way.
 - [ ] **Step 2: Write the failing tests:**
 
 ```csharp
 Assert_nothink_sends_thinking_disabled()      // messages: thinking.type disabled, also when the request had none
 Assert_nothink_sends_reasoning_none()         // responses: reasoning.effort "none"
 Assert_think_sends_thinking_enabled()         // both APIs
-Assert_an_effort_level_is_written_into_the_request()   // messages: output_config.effort; responses: reasoning.effort; so every wrapper runs at the level of the setup
+Assert_an_effort_level_is_written_into_the_request()   // messages: output_config.effort; responses: reasoning.effort; the request's own thinking field is removed, also "disabled", so every wrapper runs at the level of the setup
 Assert_every_responses_call_has_truncation_disabled()   // also when it asked for "auto"
 Assert_only_the_two_model_calls_are_forwarded()   // /v1/chat/completions, /api/pull, /api/push, /api/delete -> 404
 Assert_the_proxy_answers_its_own_health_path()
@@ -546,8 +546,8 @@ Assert_a_time_limit_ends_the_sandbox_as_time_cap()
 Assert_a_local_writers_work_is_taken_over_before_diff_and_grading()
 Assert_a_local_reviewers_verdict_is_read()
 Assert_a_local_claude_code_writer_resumes_in_a_new_sandbox()
-Assert_skills_with_a_local_role_outside_claude_code_are_refused()      // "x~codex+skills"
-Assert_a_reviewer_for_a_local_writer_outside_claude_code_is_refused()  // "x~pi/opus", until Task 37
+Assert_skills_with_a_local_role_outside_claude_code_are_refused()      // "x+skills~codex"; the message names the reason
+Assert_a_reviewer_for_a_local_writer_outside_claude_code_is_refused()  // "x/opus~pi", until Task 37; the message names the reason
 Assert_a_mixed_setup_stores_both_versions()
 Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 ```
@@ -615,14 +615,14 @@ Assert_skilled_commands_are_allowed(string command)  // theory: git status | dif
     // git fetch origin, git push origin x, git clone <origin> <temp>, cd <temp clone> && dotnet test, ls, cat, grep, mkdir, rm, mv, cp inside,
     // a superpowers script, sh .githooks/check unchanged
 Assert_skilled_commands_are_refused(string command)  // theory: curl, wget, gh, ssh, pip, npm, dotnet add | new | tool | nuget,
-    // git remote add | set-url, git clone https://..., git push <other>, git config --global, sh new-script.sh, bash -c, any path outside
+    // rm, mv or cp into <work>/superpowers, git remote add | set-url, git clone https://..., git push <other>, git config --global, sh new-script.sh, bash -c, any path outside
 Assert_subagent_tokens_count_to_the_role_that_started_them()
 Assert_an_outside_path_of_a_subagent_is_flagged()    // from the guard's log, not the transcript
 Assert_the_skilled_writer_prompt_names_the_stand_ins()          // ticket = tracker, origin, nobody answers, temporary folder, merged and checked out
 ```
 
 - [ ] **Step 3: Run the tests.** Expected: fail.
-- [ ] **Step 4: Implement.** The guard stays an allow list over tokens; `rm`, `mv`, `cp`, `mkdir` need every path inside the work folder. Matcher gains `Agent` only if the probe shows subagents bypass the hook (then stop and report: the spec cannot be met).
+- [ ] **Step 4: Implement.** The guard stays an allow list over tokens; `rm`, `mv`, `cp`, `mkdir` need every path inside the work folder and, for anything they write or remove, outside `<work>/superpowers`. Matcher gains `Agent` only if the probe shows subagents bypass the hook (then stop and report: the spec cannot be met).
 - [ ] **Step 5: Run the tests and the check.**
 - [ ] **Step 6: Commit** `<KEY> Model benchmark: run with the full skills`.
 
