@@ -23,7 +23,7 @@ Open:
 Assumptions:
 - Writing a ticket's reference solution (`--reference`) is not a benchmark run: it may happen before the whole feature is merged.
 - A setup passes a tier with at least 8 of its 9 runs (3 tickets, 3 repeats).
-- First stage: the models `gpt-oss:20b`, `gemma4:12b` and `qwen3.5:9b` (the command takes others), the tier 1 tickets and `3-3-loan-limit`, a context of at least 64000 tokens, one repeat.
+- First stage: the models `gpt-oss:20b` and `gemma4:12b` (the command takes others), the tier 1 tickets and `3-3-loan-limit`, a context of at least 64000 tokens, one repeat.
 - The user installs `sbx` once and signs in with a free Docker account. Its deny-all preset and rules are global, so other work with `sbx` on that computer is affected; the README says so.
 - Commands that need a sandbox run only on a computer with `sbx`, not in CI or cloud sessions; tests use a fake, and criteria 22 to 24 and 26 wait for the user to confirm them.
 - With skills, the runner puts the pinned superpowers version into the session's work folder, outside the copy.
