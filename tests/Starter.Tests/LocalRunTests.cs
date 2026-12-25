@@ -191,11 +191,33 @@ public sealed class LocalRunTests : IDisposable
     [Fact]
     public void Assert_an_empty_address_means_the_usual_one()
     {
-        Write(_jobs, "leak.txt", "@missing.txt");
+        Write(_jobs, "starter.txt", "Name a starter");
+        ProcessStartInfo start = PrepareRun("", [], _jobs);
+        start.Environment["OLLAMA_URL"] = "";
+        _ollama.Dispose();
+        // A closed port as proxy: the run shows the address it wants and never reaches a real Ollama.
+        start.Environment["HTTP_PROXY"] = _ollama.Url;
+        start.Environment["http_proxy"] = _ollama.Url;
+        start.Environment["NO_PROXY"] = "";
+        start.Environment["no_proxy"] = "";
 
-        ProgramRun run = RunScriptAt("");
+        ProgramRun run = ProgramRun.Start(start);
 
-        Assert.StartsWith("leak failed ", run.Output);
+        Assert.StartsWith("Cannot reach Ollama at http://127.0.0.1:11434: ", run.Output);
+    }
+
+    [Fact]
+    public void Assert_a_folder_outside_a_clone_is_said_in_one_line()
+    {
+        Write(_jobs, "starter.txt", "Name a starter");
+        ProcessStartInfo start = PrepareRun("", [], _jobs);
+        start.WorkingDirectory = _folder;
+
+        ProgramRun run = ProgramRun.Start(start);
+
+        Assert.StartsWith("git failed: ", run.Output);
+        Assert.Single(run.Output.TrimEnd('\n').Split('\n'));
+        Assert.Equal(1, run.ExitCode);
     }
 
     [Fact]

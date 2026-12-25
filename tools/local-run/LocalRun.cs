@@ -13,6 +13,7 @@ internal static class LocalRun
 {
     private const string DefaultModel = "qwen3.5:9b";
     private const int DefaultPort = 11434;
+    private const string UrlVariable = "OLLAMA_URL";
     private const int ContextTokens = 32768;
     private const double AnswerTemperature = 0.2;
 
@@ -74,9 +75,10 @@ internal static class LocalRun
 
     private static async Task<int> RunAndUnloadAsync(List<string> jobs, string model, string jobFolder)
     {
-        if (!TryReadUrl(out Uri? url))
+        string? address = Environment.GetEnvironmentVariable(UrlVariable);
+        if (!TryReadUrl(address, out Uri? url))
         {
-            return Fail($"OLLAMA_URL is not an http address: {Environment.GetEnvironmentVariable("OLLAMA_URL")}");
+            return Fail($"{UrlVariable} is not an http address: {address}");
         }
 
         Repository repository = Repository.Read();
@@ -99,9 +101,8 @@ internal static class LocalRun
         return done == jobs.Count ? 0 : 1;
     }
 
-    private static bool TryReadUrl([NotNullWhen(true)] out Uri? url)
+    private static bool TryReadUrl(string? given, [NotNullWhen(true)] out Uri? url)
     {
-        string? given = Environment.GetEnvironmentVariable("OLLAMA_URL");
         if (string.IsNullOrEmpty(given))
         {
             url = new UriBuilder("http", "127.0.0.1", DefaultPort).Uri;
