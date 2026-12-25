@@ -11,7 +11,7 @@ Partly based on the [Dextinity](https://github.com/vivid-planet/dextinity) codin
 ## Names
 
 ### 1. A name tells what you get, without opening the method * (review)
-One vague word is not enough: no `Is`, `Same`, `Values`, `Check`, `Handle`, `Process`.
+It names the job, not how it is done or what it looks like: `SaveQueue`, not `ThreadHelper`. One vague word is not enough: no `Is`, `Same`, `Values`, `Check`, `Handle`, `Process`.
 ```csharp
 if (CelesteFolder.Is(path) && Same(first, second))                     // bad
 if (IsCelesteFolder(path) && HaveSameContent(first, second))           // good
@@ -201,7 +201,7 @@ var route = Read(path);                                                // good
 ```
 
 ### 21. A comment stands on the line it explains and never names a ticket or pull request * (review)
-If one may stay at all, see "Comments" in [SKILL.md](SKILL.md).
+If one may stay at all, see "Comments" in [SKILL.md](SKILL.md). Whoever changes the code changes its comment too.
 ```csharp
 // ABC-12: the timeout is needed                                       // bad
 var client = new Client(address, retries: 3, timeoutSeconds: 60);
@@ -223,4 +223,25 @@ play.EnterRoom("Base camp");                                           // good
 play.EnterRoom("Summit");
 play.TouchFlag(number: 2);
 play.CollectCassette();
+```
+
+## Loose types and waiting
+
+### 23. Never `object` or `dynamic` where the type is known * (review)
+The compiler then finds a wrong value, not the user. Free: where .NET asks for it, such as `Equals(object? other)`.
+```csharp
+record Change(string Name, object Value);                              // bad: anything fits in
+
+record AssistModeChanged(bool IsOn) : Change;                          // good: one type per kind
+record GrabModeChanged(GrabMode Mode) : Change;
+```
+
+### 24. Inside `using` or `try`, wait for the result before you return it * (build: `using`; review: `try`)
+Otherwise the file is closed too early, or the `catch` never sees the error.
+```csharp
+using var reader = new StreamReader(path);
+return reader.ReadToEndAsync();                                        // bad: closed while still reading
+
+using var reader = new StreamReader(path);
+return await reader.ReadToEndAsync();                                  // good
 ```

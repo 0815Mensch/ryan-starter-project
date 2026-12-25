@@ -23,6 +23,7 @@ dotnet_diagnostic.IDE1006.severity = warning
 dotnet_diagnostic.MA0003.severity = warning
 dotnet_diagnostic.MA0048.severity = warning
 dotnet_diagnostic.MA0051.severity = warning
+dotnet_diagnostic.MA0100.severity = warning
 dotnet_diagnostic.S103.severity = warning
 dotnet_diagnostic.S104.severity = warning
 dotnet_diagnostic.S107.severity = warning
