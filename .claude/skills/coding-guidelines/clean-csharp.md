@@ -46,7 +46,7 @@ void Import() { /* 80 lines: read, check, convert, save */ }           // bad
 
 void Import(string path)                                               // good
 {
-    var rows = ReadRows(path);
+    List<Row> rows = ReadRows(path);
     ThrowIfInvalid(rows);
     Save(ConvertToOrders(rows));
 }
@@ -79,18 +79,18 @@ private static string Trim(string text) => ...;
 ### 8. An expression does not change anything on the side (build: assignments; review: the rest)
 ```csharp
 Open(header = CreateHeader());                                         // bad (build)
-var error = seen.Add(key) ? null : "listed twice";                     // bad (review): the question also adds
+string? error = seen.Add(key) ? null : "listed twice";                 // bad (review): the question also adds
 
-var header = CreateHeader();                                           // good
+Header header = CreateHeader();                                        // good
 Open(header);
-var isListedTwice = !seen.Add(key);
+bool isListedTwice = !seen.Add(key);
 ```
 
 ### 9. No `? :` inside another `? :` (build)
 ```csharp
-var label = isOpen ? "open" : isLocked ? "locked" : "closed";          // bad
+string label = isOpen ? "open" : isLocked ? "locked" : "closed";       // bad
 
-var label = state switch                                               // good
+string label = state switch                                            // good
 {
     DoorState.Open => "open",
     DoorState.Locked => "locked",
@@ -102,8 +102,8 @@ var label = state switch                                               // good
 ```csharp
 if (seat is null || seat.IsTaken || seat.IsBroken || seat.Row < FirstRow || seat.Row > LastRow)   // bad
 
-var isFree = seat is { IsTaken: false, IsBroken: false };                                         // good
-var isInHall = seat is { Row: >= FirstRow and <= LastRow };
+bool isFree = seat is { IsTaken: false, IsBroken: false };                                        // good
+bool isInHall = seat is { Row: >= FirstRow and <= LastRow };
 if (!isFree || !isInHall)
 ```
 
@@ -111,7 +111,7 @@ if (!isFree || !isInHall)
 ```csharp
 old.Append(target).ToList().ForEach(Delete);                           // bad
 
-foreach (var path in old.Append(target))                               // good
+foreach (string path in old.Append(target))                            // good
 {
     Delete(path);
 }
@@ -148,7 +148,7 @@ Handle the null, or make it impossible.
 ```csharp
 printer!.Start();                                                      // bad: crashes without a reason
 
-var printer = _printer                                                 // good
+Printer printer = _printer                                             // good
     ?? throw new InvalidOperationException("Load runs before Start.");
 ```
 
@@ -165,7 +165,7 @@ new Area(left: 16, top: 24, width: 320, height: 180)                   // good
 try { number = int.Parse(text); }                                      // bad
 catch (FormatException) { number = 0; }
 
-if (!int.TryParse(text, out var number)) { return NoNumber; }          // good
+if (!int.TryParse(text, out int number)) { return NoNumber; }          // good
 ```
 
 ### 18. No empty `catch` (build)
@@ -194,19 +194,19 @@ void OnClose() => RunOrStop(shop.Close);
 No unused `using`, private method, its parameter, or local variable, no commented-out code, no `TODO`: writing-code-well says where an idea for later goes.
 ```csharp
 // TODO: faster                                                        // bad
-// var old = Load(path);
-var order = Read(path);
+// Order old = Load(path);
+Order order = Read(path);
 
-var order = Read(path);                                                // good
+Order order = Read(path);                                              // good
 ```
 
 ### 21. A comment stands on the line it explains and never names a ticket or pull request * (review)
 If one may stay at all, see "Comments" in [SKILL.md](SKILL.md). Whoever changes the code changes its comment too.
 ```csharp
 // ABC-12: the timeout is needed                                       // bad
-var client = new Client(address, retries: 3, timeoutSeconds: 60);
+Client client = new Client(address, retries: 3, timeoutSeconds: 60);
 
-var client = new Client(                                               // good
+Client client = new Client(                                            // good
     address,
     retries: 3,
     timeoutSeconds: 60); // The first answer after a restart takes 50 seconds.
@@ -239,9 +239,19 @@ record LanguageChanged(Language Language) : Change;
 ### 24. Inside `using` or `try`, wait for the result before you return it * (build: `using`; review: `try`)
 Otherwise the file is closed too early, or the `catch` never sees the error.
 ```csharp
-using var reader = new StreamReader(path);
+using StreamReader reader = new StreamReader(path);
 return reader.ReadToEndAsync();                                        // bad: closed while still reading
 
-using var reader = new StreamReader(path);
+using StreamReader reader = new StreamReader(path);
 return await reader.ReadToEndAsync();                                  // good
+```
+
+### 25. A variable is declared with its type (build; patterns: review)
+`var` stands only where no type name can take its place: an anonymous type, or a pattern that must also match null.
+```csharp
+var order = Read(path);                                                // bad: what comes back?
+Order order = Read(path);                                              // good
+
+var prices = menu.Select(dish => new { dish.Name, dish.Price });       // good: this type has no name
+if (order is { Note: var note })                                       // good: the note may be null
 ```
