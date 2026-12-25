@@ -71,7 +71,7 @@ The runner is used on Windows; CI and cloud sessions are Linux. Each PR lists it
 - A PreToolUse hook that answers `permissionDecision: "deny"` blocks under `acceptEdits`. Its stdin has `tool_name`, `tool_input`, `cwd`, `tool_use_id`. Per the docs, only exit 2 blocks on a crash; `"onFailure": "block"` on the hook makes other failures block (2.1.295+).
 - `--plugin-dir <superpowers checkout>` loads its 15 skills and its SessionStart hook with `--setting-sources project`. Declaring the plugin in project settings loads nothing in a fresh home.
 - Long tool output is saved under `~/.claude/projects/<folder>/<session id>/tool-results/`.
-- **Not checked:** the effect of `CLAUDE_CODE_DISABLE_CLAUDE_MDS`, the `tool_input` names of Read, Glob and Grep, hooks and usage of subagents, whether `--max-turns` counts subagent turns, everything about Ollama (each has a probe step). The error shape of a used-up limit is unknown until one is seen; of a full context until Task 3 or 9 provokes one.
+- **Not checked:** the effect of `CLAUDE_CODE_DISABLE_CLAUDE_MDS`, the `tool_input` names of Read, Glob and Grep, hooks and usage of subagents, everything about Ollama (each has a probe step). The error shape of a used-up limit is unknown until one is seen; of a full context until Task 3 or 9 provokes one.
 
 **Wrappers, read from the npm packages and docs.ollama.com (2026-12-25; nothing run against a model):**
 
@@ -129,7 +129,7 @@ tools/model-bench/
 ```csharp
 Assert_the_copy_holds_one_commit_with_start_and_build_rules()   // "rev-list --count HEAD" == "1"; all 8 rule files exist
 Assert_the_copy_has_no_ticket_hidden_tests_or_reference()       // no file under Root is named ticket.md, reference.diff or from hidden/
-Assert_a_bare_copy_has_no_claude_md_claude_folder_or_origin()
+Assert_a_bare_copy_has_no_claude_md_agents_md_claude_folder_or_origin()
 Assert_the_work_folder_has_a_temporary_folder_beside_the_copy()
 Assert_the_start_diff_is_applied()                              // planted line is in the file, and part of the one commit
 Assert_crlf_sources_give_the_same_tree_as_lf_sources()          // Assert.Equal(lf.StartTree, crlf.StartTree)
@@ -200,7 +200,7 @@ Assert_unknown_events_are_skipped_and_half_lines_noted()
   - `enum FailReason { None, TurnCap, TimeCap, ContextLimit, BuildTimeLimit, HiddenTestsFailed, CheckFailed, OutsidePath }`
   - `SessionOutcome.Of(SessionRun) : SessionOutcome` = `Completed(string Text)`, `ModelFailed(FailReason)`, `UsageLimited(DateTimeOffset ResetsAt)`, `Broken(string Reason)`.
   - `record TokenCount(long Input, long Output, long CacheWrite, long CacheRead, decimal CostUsd, bool IsCostComplete)`; `class SessionTotals { void Add(Role role, Transcript transcript); IReadOnlyList<RoleUsage(Role, string Model, TokenCount Tokens)> Usage; int Turns; }`
-  - `record RunResult(string Ticket, int Tier, string Setup, int Repeat, RunKey Key, string WrapperVersion, bool IsPassed, FailReason Reason, bool HasPassedHidden, bool HasPassedCheck, bool HasTouchedRules, IReadOnlyList<string> Flags, int ReviewRounds, string ReviewVerdict, int Turns, IReadOnlyList<RoleUsage> Usage)`. `RunKey` is an empty record here, filled by Task 5.
+  - `record RunResult(string Ticket, int Tier, string Setup, int Repeat, RunKey Key, IReadOnlyList<WrapperVersion(Role Role, string Version)> Versions, bool IsPassed, FailReason Reason, bool HasPassedHidden, bool HasPassedCheck, bool HasTouchedRules, IReadOnlyList<string> Flags, int ReviewRounds, string ReviewVerdict, int Turns, IReadOnlyList<RoleUsage> Usage)`. `RunKey` is an empty record here, filled by Task 5.
   - `ResultStore(string resultsFolder)`: `RunFolder(string ticket, Setup, int repeat)`, `Save(RunResult)`, `TryRead(folder, out RunResult)`, `ReadAll()`.
   - `TicketRun.RunAsync(Ticket, Setup, int repeat) : Task<TicketRunOutcome>` = `Stored(RunResult)`, `Waiting(DateTimeOffset)`, `Stopped(string Reason)`.
   - Command line: `modelbench <setup>... [--ticket <name>] [--repeats n] [--max-turns n] [--session-minutes n] [--build-minutes n] [--results folder]` (`--ticket` is required until Task 22).
@@ -257,7 +257,7 @@ Assert_wrong_work_fails_the_hidden_tests()
 Assert_a_missing_src_folder_fails_without_a_crash()
 Assert_a_crlf_lock_file_and_a_hostile_git_config_still_pass()  // the check runs with BenchEnvironment
 Assert_old_bin_and_obj_of_the_model_are_not_used()         // stale dll and obj/*.props in the copy have no effect
-Assert_changed_rule_files_are_restored_and_added_ones_removed()  // .editorconfig, check, src/Directory.Build.props, .GlobalConfig; touched = true
+Assert_changed_rule_files_are_restored_and_added_ones_removed()  // .editorconfig, check, CLAUDE.md, AGENTS.md, src/Directory.Build.props, .GlobalConfig; touched = true
 Assert_each_weakening_is_found(string file, string line)         // theory on Weakening.Find, no builds: <NoWarn>, <WarningsNotAsErrors>, <TreatWarningsAsErrors>false,
     // <RunAnalyzers>false, <EnforceCodeStyleInBuild>false, <AnalysisLevel>, #pragma warning disable, #nullable disable,
     // [SuppressMessage(...)], "// <auto-generated", file names *.g.cs and *.generated.cs, a UTF-16 file, a non-ASCII file name,
@@ -412,7 +412,7 @@ Assert_reviewer_tokens_are_kept_apart_by_role_and_model()
 
 **Files:**
 - Create: `Local/{OllamaServer,ModelProxy,LocalOutcome}.cs`; tests `OllamaServerTests.cs`, `ModelProxyTests.cs`, `LocalOutcomeTests.cs` (a fake HTTP server, `Fakes/FakeModelServer.cs`, that can answer with text, tool calls and errors on both APIs)
-- Modify: `ModelBench.csproj` (`<FrameworkReference Include="Microsoft.AspNetCore.App" />`, embeds `Local/*.cs` and `Sessions/ClaudeCommand.cs`; both go into the key of local roles only), `Running/{TicketRun,RunKey,RunResult}.cs`, `tools/model-bench/README.md`
+- Modify: `ModelBench.csproj` (`<FrameworkReference Include="Microsoft.AspNetCore.App" />`, embeds `Local/*.cs` and `Sessions/ClaudeCommand.cs`; the first goes into the key of every local role, the second only of local roles in Claude Code), `Running/{TicketRun,RunKey,RunResult}.cs`, `tools/model-bench/README.md`
 
 **Interfaces:**
 - Produces:
@@ -459,7 +459,7 @@ Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only()
 
 **Files:**
 - Create: `Sessions/Wrappers/{Wrapper,WrapperSessions,WrapperHome,CodexSessions,CodexTranscript}.cs`; tests `WrapperSetupTests.cs`, `CodexSessionsTests.cs`, `Fixtures/codex.jsonl`
-- Modify: `Sessions/{Setup,ClaudeCommand}.cs`, `Guard/{ShellRules,GuardHook,OutsidePaths}.cs`, `Copies/{Workspace,TemporaryFolder}.cs`, `Running/{TicketRun,RunKey}.cs`, `ModelBench.csproj` (embeds `Sessions/Wrappers/*.cs`; a run's key takes the shared wrapper files and its own adapter), README
+- Modify: `Sessions/{Setup,ClaudeCommand}.cs`, `Guard/{ShellRules,GuardHook,OutsidePaths}.cs`, `Copies/{Workspace,TemporaryFolder}.cs`, `Running/{TicketRun,RunKey}.cs`, `ModelBench.csproj` (embeds `Sessions/Wrappers/*.cs`; a run's key takes the shared wrapper files and its own adapter; `GuardExtension.cs` is part of Pi's), README
 
 **Interfaces:**
 - Consumes: `ProcessRunner`, `Transcript`, `ModelProxy`, `GuardHook`.
@@ -467,10 +467,12 @@ Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only()
   - `enum Wrapper { ClaudeCode, Codex, Pi, Qwen }`; `Setup` gains `WrapperChoice Wrapper` = `NotNamed` | `Named(Wrapper Value)`; `Setup.Resolve(Wrapper recorded) : Setup`; `FolderName` ends in the wrapper when it is not Claude Code.
   - `SessionRequest` gains `Wrapper Wrapper` and `Uri ModelAddress`; `WrapperSessions : ISessionRunner` picks the adapter; each adapter fills the same `Transcript`, with tool calls named `Bash`, `Read`, `Edit`, `Write`, `Glob`, `Grep`.
   - `WrapperHome.Create(string label) : TemporaryFolder` under `<local application data>/modelbench/homes/`, one for each run; `TemporaryFolder.Empty` allows that root.
-  - `ShellScope` gains `bool HasShellFileTools` (true for Codex): `ls`, `cat`, `head`, `tail`, `sed -n`, `grep`, `rg`, `find` without `-exec`, `-delete`, `-fprint`, inside the copy; and exactly one `apply_patch <<'EOF'` heredoc, or an `apply_patch` call, whose patch paths all lie in the copy, with nothing after it. The guard judges the inner command of a `bash -c` or `bash -lc` that the wrapper itself wraps around it.
+  - `ShellScope` gains `bool HasShellFileTools` (true for Codex): `ls`, `cat`, `head`, `tail`, `sed -n`, `grep`, `rg`, `find` without `-exec`, `-delete`, `-fprint`, inside the copy; and one patch: an `apply_patch` call or heredoc with any delimiter, alone or after one `cd` into the copy, with nothing after it, whose patch paths all lie in the copy. The guard judges the inner command of a `bash -c` or `bash -lc` that the wrapper itself wraps around it.
   - `PathScope.SessionOutputFolder` is the wrapper home for these wrappers: read only.
+  - Every path of a command or patch is resolved against the hook's `cwd` (Codex takes a `workdir` that shows only there). A `cwd` outside the work folder is refused. The guard log line gains `cwd`, and `OutsidePaths` resolves against it.
+  - Codex names calls `item_N` in `--json` but gives the hook another call id, so `FindUnguarded` matches a Codex call to a log line by its command or patch text, each log line once.
 - Arguments: `exec --json -m <model> -C <copy> -s workspace-write --skip-git-repo-check --ephemeral --ignore-rules --no-subagents --web-search disabled --dangerously-bypass-hook-trust -`; environment `CODEX_HOME` = the home. Its `config.toml` sets `model_provider = "bench"`, `model_context_window`, and `[model_providers.bench]` with `base_url` = proxy + `/v1` and `wire_api = "responses"`; its `hooks.json` holds the guard. Not `--oss`: it asks the server for model lists the proxy does not forward.
-- Each adapter reads its program's version (`--version`) into `RunResult.WrapperVersion`.
+- Each adapter reads its program's version (`--version`) into `RunResult.Versions` for its role, so a mixed setup keeps both.
 - No resume here (Task 37); a `ResumeId` that is not empty is refused.
 
 - [ ] **Step 1: Probe** through `ModelProxy` in front of `FakeModelServer`, which asks for tool calls: does Codex start and call only `/v1/responses`; does the hook see shell and `apply_patch` calls and can it deny them; which shell and wrapping; does `dotnet test` run inside the sandbox; is an `AGENTS.md` or skill planted in the user's home loaded; do hooks run with these arguments. Save a short transcript as the fixture. If the hook cannot deny shell commands and patches, or the only shell is PowerShell, stop and report.
@@ -489,8 +491,12 @@ Assert_read_commands_are_allowed_only_without_a_read_tool(string command)  // th
 Assert_find_actions_are_refused()
 Assert_an_apply_patch_heredoc_inside_the_copy_is_allowed()
 Assert_an_apply_patch_outside_the_copy_or_followed_by_a_command_is_refused()
+Assert_a_patch_or_read_with_a_workdir_outside_is_refused()   // cwd "/etc" or above the copy, relative paths
+Assert_heredoc_delimiters_and_a_leading_cd_are_allowed(string command)  // theory: <<'PATCH', <<EOF, cd <copy> && apply_patch
+Assert_codex_calls_are_matched_to_the_log_by_their_text()    // two equal commands need two log lines
 Assert_the_codex_config_names_the_proxy_as_responses_provider()
 Assert_each_adapter_stores_its_program_version()
+Assert_a_mixed_setup_stores_both_versions()
 Assert_a_patch_outside_the_copy_is_refused()
 Assert_reading_the_wrapper_home_passes_writing_it_is_found()
 Assert_an_unguarded_codex_call_stops_the_run()
