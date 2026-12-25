@@ -19,7 +19,7 @@ One task of the plan is one slice of the spec.
 
 ## Scope Check
 
-If the spec covers multiple independent subsystems, it should have been broken into sub-project specs during brainstorming. If it wasn't, suggest breaking this into separate plans — one per subsystem. Each plan should produce working, testable software on its own.
+If the spec covers multiple independent subsystems, suggest splitting it into one spec per feature and tell the coordinating session. Each plan should produce working, testable software on its own.
 
 ## File Structure
 
@@ -85,7 +85,9 @@ document: it says what the software must do, not everything it will
 meet, and its silence on an input is not permission for that input to
 break the program. Write the list here, once, with the spec in front of
 you. Then, for each line, add the test that pins it to the task that
-owns the code, in that task's own step style.]
+owns the code, in that task's own step style. A line that needs behavior no
+acceptance criterion covers first becomes a criterion in the spec, or is left
+out.]
 
 ---
 ```
@@ -96,30 +98,32 @@ owns the code, in that task's own step style.]
 ### Task N: [Component Name]
 
 **Files:**
-- Create: `exact/path/to/file.py`
-- Modify: `exact/path/to/existing.py`
-- Test: `tests/exact/path/to/test.py`
+- Create: `src/Project/OrderTotal.cs`
+- Modify: `src/Project/Order.cs`
+- Test: `tests/Project.Tests/OrderTotalTests.cs`
 
 **Interfaces:**
 - Consumes: [what this task uses from earlier tasks — exact signatures]
-- Produces: [what later tasks rely on — exact function names, parameter
+- Produces: [what later tasks rely on — exact type and method names, parameter
   and return types. A task's implementer sees only their own task; this
   block is how they learn the names and types neighboring tasks use.]
 
 - [ ] **Step 1: Write the failing test**
 
-```python
-def test_specific_behavior():
-    result = function(input)
-    assert result == expected
+```csharp
+[Fact]
+public void Assert_two_items_are_added_up()
+{
+    Assert.Equal(300, OrderTotal.Cents(itemCents: [100, 200]));
+}
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `pytest tests/path/test.py::test_name -v`
-Expected: FAIL with "function not defined"
+Run: `dotnet test`
+Expected: the build fails, `OrderTotal` does not exist
 
-- [ ] **Step 3: Implement `function(input: InputType) -> ResultType` in `exact/path/to/file.py`**
+- [ ] **Step 3: Implement `static int OrderTotal.Cents(IReadOnlyList<int> itemCents)` in `src/Project/OrderTotal.cs`**
 
 One line on the approach when the signature and the test leave a choice
 (which library call, which data structure); a code block only for an
@@ -127,14 +131,14 @@ algorithm they do not determine.
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `pytest tests/path/test.py::test_name -v`
+Run: `dotnet test`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add tests/path/test.py src/path/file.py
-git commit -m "add specific feature"
+git add src/Project/OrderTotal.cs tests/Project.Tests/OrderTotalTests.cs
+git commit -m "<KEY>: add the order total"
 ```
 ````
 
@@ -173,7 +177,7 @@ After writing the complete plan, look at the spec with fresh eyes and check the 
 
 **4. Review Focus:** For each input class or failure mode the spec implies, is there a task whose tests exercise it? The five uncovered ones most likely to bite a person go in the Review Focus section, and each line there gets its test added to the owning task. An empty section means you checked and found none, not that you skipped the check.
 
-**5. Proportion:** Compare the plan's length to the spec's. A plan several times longer than the spec it implements is a transcript of the program, not a plan. If code blocks are most of the document, replace bodies with signatures, test names and assertions, and check that each step is still unambiguous.
+**5. Proportion:** Compare the plan's length to the code it describes. A plan longer than that code is a transcript of the program, not a plan. If code blocks are most of the document, replace bodies with signatures, test names and assertions, and check that each step is still unambiguous.
 
 If you find issues, fix them inline. No need to re-review — just fix and move on. If you find a spec requirement with no task, add the task.
 
