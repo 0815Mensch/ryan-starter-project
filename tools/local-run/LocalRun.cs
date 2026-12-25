@@ -2,6 +2,7 @@
 #:property RestoreLockedMode=true
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -36,7 +37,7 @@ internal static class LocalRun
             };
         }
         catch (Exception failure) when (
-            IsFileFailure(failure) || failure is InvalidOperationException or Win32Exception)
+            IsFileFailure(failure) || failure is GitFailedException or Win32Exception)
         {
             return Fail(failure.Message);
         }
@@ -73,8 +74,12 @@ internal static class LocalRun
 
     private static async Task<int> RunAndUnloadAsync(List<string> jobs, string model, string jobFolder)
     {
+        if (!TryReadUrl(out Uri? url))
+        {
+            return Fail($"OLLAMA_URL is not an http address: {Environment.GetEnvironmentVariable("OLLAMA_URL")}");
+        }
+
         Repository repository = Repository.Read();
-        Uri url = ReadUrl();
         using HttpClient client = new HttpClient { BaseAddress = url, Timeout = JobLimit };
         int done = 0;
         foreach (string job in jobs)
@@ -94,21 +99,17 @@ internal static class LocalRun
         return done == jobs.Count ? 0 : 1;
     }
 
-    private static Uri ReadUrl()
+    private static bool TryReadUrl([NotNullWhen(true)] out Uri? url)
     {
         string? given = Environment.GetEnvironmentVariable("OLLAMA_URL");
         if (string.IsNullOrEmpty(given))
         {
-            return new UriBuilder("http", "127.0.0.1", DefaultPort).Uri;
+            url = new UriBuilder("http", "127.0.0.1", DefaultPort).Uri;
+            return true;
         }
 
-        if (Uri.TryCreate($"{given.TrimEnd('/')}/", UriKind.Absolute, out Uri? url)
-            && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps))
-        {
-            return url;
-        }
-
-        throw new InvalidOperationException($"OLLAMA_URL is not an http address: {given}");
+        return Uri.TryCreate($"{given.TrimEnd('/')}/", UriKind.Absolute, out url)
+            && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps);
     }
 
     private static async Task<IJobResult> RunAndReportAsync(
@@ -149,7 +150,7 @@ internal static class LocalRun
                     $"{refused.Name}: not a file of this repository, or ignored by git"),
                 PromptBuilt { Text.Length: > MaxPromptCharacters } built => new Failed(
                     $"the prompt has {built.Text.Length} characters, the limit is {MaxPromptCharacters}"),
-                PromptBuilt built => await AskAsync(client, NewRequest(model, built.Text), answer),
+                PromptBuilt built => await AskAsync(client, CreateRequest(model, built.Text), answer),
                 _ => throw new UnreachableException(),
             };
         }
@@ -159,7 +160,7 @@ internal static class LocalRun
         }
     }
 
-    private static GenerateRequest NewRequest(string model, string prompt) => new GenerateRequest(
+    private static GenerateRequest CreateRequest(string model, string prompt) => new GenerateRequest(
         model,
         prompt,
         Stream: false,
@@ -307,13 +308,13 @@ internal static class LocalRun
                 StandardOutputEncoding = Encoding.UTF8,
             };
             using Process process = Process.Start(start)
-                ?? throw new InvalidOperationException("git did not start.");
+                ?? throw new GitFailedException("git did not start.");
             Task<string> errors = process.StandardError.ReadToEndAsync();
             string output = process.StandardOutput.ReadToEnd();
             process.WaitForExit();
             return process.ExitCode == 0
                 ? output
-                : throw new InvalidOperationException(
+                : throw new GitFailedException(
                     $"git failed: {errors.GetAwaiter().GetResult().Trim().Split('\n')[0]}");
         }
     }
@@ -345,3 +346,5 @@ internal static class LocalRun
 
     private sealed record Unreachable(string Reason) : IJobResult;
 }
+
+public sealed class GitFailedException(string message) : Exception(message);

@@ -189,12 +189,23 @@ public sealed class LocalRunTests : IDisposable
     }
 
     [Fact]
+    public void Assert_an_empty_address_means_the_usual_one()
+    {
+        Write(_jobs, "leak.txt", "@missing.txt");
+
+        ProgramRun run = RunScriptAt("");
+
+        Assert.StartsWith("leak failed ", run.Output);
+    }
+
+    [Fact]
     public void Assert_a_path_in_the_address_is_kept()
     {
         Write(_jobs, "starter.txt", "Name a starter");
 
         RunScriptAt($"{_ollama.Url}/kitchen");
 
+        Assert.NotEmpty(_ollama.Paths);
         Assert.All(_ollama.Paths, path => Assert.Equal("/kitchen/api/generate", path));
     }
 
