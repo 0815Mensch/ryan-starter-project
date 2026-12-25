@@ -6,7 +6,7 @@ internal static class Repository
 
     public static string FindRoot()
     {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        DirectoryInfo folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (!Path.Exists(Path.Combine(folder.FullName, GitEntry)))
         {
             folder = folder.Parent
