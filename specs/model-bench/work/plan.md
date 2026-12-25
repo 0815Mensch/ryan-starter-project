@@ -38,7 +38,7 @@
 - A ladder stops with a message at a tier that does not have 3 tickets with a `reference.diff`.
 - `tools/model-bench/writer.md` and `writer-skills.md` hold the writer prompts, without and with skills.
 - Plans are written with the repo's own `writing-plans` skill, part of the copied `.claude`; no plugin is required by the repo. A with-skills session still loads superpowers, as the spec says.
-- `tools/model-bench/superpowers.txt` holds the pinned superpowers commit; the runner keeps one checkout of it under `<temp>/modelbench/`, copies it into a sandboxed session's work folder outside the copy, and loads it with `--plugin-dir`.
+- `tools/model-bench/superpowers.txt` holds the pinned superpowers commit; the runner keeps one checkout of it under `<temp>/modelbench/`, copies it into each skilled session's work folder outside the copy, and loads it from there with `--plugin-dir`.
 - The proxy listens on port 11500 of 127.0.0.1; a sandbox reaches it as `host.docker.internal:11500`.
 
 ## Review Focus
@@ -260,7 +260,7 @@ Until Task 4 a completed run stores `IsPassed: false` with `HasPassedHidden` and
   - `record SandboxSpec(string SharedFolder, SandboxNetwork Network)`; `SandboxNetwork` = `ProxyOnly(int Port)` | `None(int DeniedPort)`.
   - `ISandbox.RunAsync(SandboxSpec spec, ProcessRequest command) : Task<SandboxRun>` = `Ran(ProcessOutcome Outcome)` | `Lost(string Why)` (cannot be made, a check fails, `sbx` exits 125, or the sandbox is gone afterwards). `DockerSandbox` makes a new sandbox, checks it, runs, removes it.
   - `Template.Read(string manifest) : Template(string Name, string BuildId)`; `BuildId` hashes system image, SDK and packages, not wrapper versions.
-  - `Template.CheckTicketAsync(Ticket) : Task<bool>`: the unchanged start restores and builds in a sandbox, once per ticket and `BuildId`.
+  - `Template.CheckTicketAsync(Ticket) : Task<bool>`: the unchanged start restores and builds in a sandbox, once per content of the start (project, lock files, `start.diff`, build rules) and `BuildId`.
 
 - [ ] **Step 1: Write the failing tests** (a fake `sbx` program records its arguments):
 
@@ -275,6 +275,7 @@ Assert_an_open_proxy_port_loses_a_build_sandbox_and_a_closed_one_a_session_sandb
 Assert_exit_125_is_lost_not_a_failed_command()
 Assert_the_build_id_ignores_wrapper_versions()
 Assert_a_start_that_does_not_build_says_to_prepare_the_template()
+Assert_a_changed_lock_file_or_start_diff_checks_again()
 ```
 
 - [ ] **Step 2: Run the tests.** Expected: fail.
@@ -298,7 +299,7 @@ Assert_a_start_that_does_not_build_says_to_prepare_the_template()
 
 ```csharp
 Assert_right_work_passes_both()
-Assert_right_work_that_adds_a_locked_package_passes()      // updated lock file is staged before the check
+Assert_right_work_that_adds_a_locked_package_passes()      // updated lock file is staged; only a package the template holds can be restored
 Assert_a_style_fault_fails_only_the_check()                // hidden still passes
 Assert_wrong_work_fails_the_hidden_tests()
 Assert_a_missing_src_folder_fails_without_a_crash()
@@ -337,11 +338,12 @@ Assert_a_hanging_test_ends_as_timed_out()                  // limit 20 s -> IsTi
 
 ```csharp
 Assert_each_listed_change_gives_a_new_key(Change change)  // theory: ticket.md, start.diff, hidden test, build rule, skill,
-    // CLAUDE.md, AGENTS.md, superpowers commit, each of the opus, sonnet and haiku ids, grading rules, writer prompt, review prompt, each limit, context size, model id
+    // .githooks, template BuildId, sandbox network rules, CLAUDE.md, AGENTS.md, superpowers commit, each of the opus, sonnet and haiku ids, grading rules, writer prompt, review prompt, each limit, context size, model id
 Assert_a_skill_change_keeps_the_key_without_skills()
 Assert_the_ticket_key_is_the_same_with_and_without_skills()
 Assert_build_output_in_the_project_keeps_the_key()
 Assert_a_new_claude_version_keeps_the_key()
+Assert_a_rebuild_of_the_same_template_keeps_the_key()
 Assert_a_finished_run_is_not_repeated()                   // fake sessions called once over two starts
 Assert_an_outdated_run_is_emptied_and_repeated()
 Assert_unfinished_result_and_work_folders_are_emptied_first()  // the reviewer's work folder too
@@ -439,7 +441,7 @@ Assert_a_flagged_run_is_stored_as_failed()       // Reason OutsidePath, Flags na
 - Produces:
   - `enum ReviewVerdict { None, Clean, NotClean, Unreadable }`; `ReviewVerdicts.Read(string text) : ReviewVerdict` (last line `Verdict: Clean` or `Verdict: Not clean`).
   - `ReviewLoop.RunAsync(ReviewInputs inputs) : Task<ReviewOutcome>` = `Reviewed(int Rounds, ReviewVerdict Verdict, string Findings)` or `Ended(SessionOutcome Why)`; `ReviewInputs(Ticket, Setup, Workspace, int MaxReviews)`. A run uses `MaxReviews: 4` (3 fixes), as `--reference` does.
-- `Takeover.Create(Workspace written, TemporaryFolder fresh) : Workspace` (criterion 25): a new repository from the start, then only the plain files of the written copy (no links, no `.git`), with every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude`, `.mcp.json`, `.githooks` (any depth, any letter case) and the build rules exactly as in the start. With skills its `origin` is made new from it. The runner runs no git in the written folder. After a local session the diff, the reviewer's duplicate and grading start here, and a Claude session is `CanBuild: false`.
+- `Takeover.Create(Workspace written, TemporaryFolder fresh) : Workspace` (criterion 25): a new repository from the start, then only the plain files of the written copy (no links, no `.git`), with every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude`, `.mcp.json`, `.githooks` (any depth, any letter case) and the build rules exactly as in the start. Task 10 adds a new `origin` made from it. The runner runs no git in the written folder. After a local session the diff, the reviewer's duplicate and grading start here, and a Claude session is `CanBuild: false`.
 - `review.md`: the "code" kind of `review-pass` with the ticket as the spec; severities Critical, Important, Minor; no clone, no edits, no CI; no skill file named; it states the comment, naming, test and size rules it needs; never remove a safety guard or write outside this folder; ends with the verdict line.
 
 - [ ] **Step 1: Write the failing tests:**
@@ -449,19 +451,18 @@ Assert_a_clean_first_review_ends_the_loop()         // 1 writer call, 1 reviewer
 Assert_each_review_is_a_new_session_and_each_fix_resumes_the_writer()
 Assert_the_writer_fixes_at_most_3_times()           // never clean: 4 reviews, 3 fixes
 Assert_the_reviewer_gets_prompt_ticket_diff_and_measured_check_result()
-Assert_the_reviewer_works_in_its_own_work_folder()      // duplicate of copy (and origin); the writer's folder is outside its scope
+Assert_the_reviewer_works_in_its_own_work_folder()      // duplicate of the copy; the writer's folder is outside its scope
 Assert_an_unreadable_verdict_ends_the_loop_and_is_recorded()
 Assert_a_reviewer_at_its_cap_ends_the_run_as_failed()   // same FailReason mapping as the writer
 Assert_reviewer_tokens_are_kept_apart_by_role_and_model()
 Assert_takeover_leaves_links_and_git_settings_behind()      // a core.fsmonitor in the written .git never runs
 Assert_takeover_removes_added_instruction_files_at_any_depth_and_case()  // src/CLAUDE.md, claude.md, .Claude/settings.local.json
 Assert_takeover_restores_changed_instruction_and_rule_files()
-Assert_takeover_makes_a_new_origin()
 Assert_a_claude_reviewer_of_local_work_cannot_build()
 ```
 
 - [ ] **Step 2: Run the tests.** Expected: fail.
-- [ ] **Step 3: Implement.** Before each review measure the check with `Grader.CheckAsync`; duplicate the copy (with skills also `origin`, and point the duplicate at it) into a new work folder; the fix prompt is the findings text plus "fix the Critical and Important findings".
+- [ ] **Step 3: Implement.** Before each review measure the check with `Grader.CheckAsync`; duplicate the copy into a new work folder (`origin` comes with Task 10); the fix prompt is the findings text plus "fix the Critical and Important findings".
 - [ ] **Step 4: Run the tests and the check.**
 - [ ] **Step 5: Commit** `<KEY> Model benchmark: reviewer and fix rounds`.
 
@@ -487,7 +488,7 @@ Assert_a_claude_reviewer_of_local_work_cannot_build()
 Assert_nothink_sends_thinking_disabled()      // messages: thinking.type disabled, also when the request had none
 Assert_nothink_sends_reasoning_none()         // responses: reasoning.effort "none"
 Assert_think_sends_thinking_enabled()         // both APIs
-Assert_an_effort_level_leaves_the_request_alone()
+Assert_an_effort_level_is_written_into_the_request()   // messages: output_config.effort; responses: reasoning.effort; so every wrapper runs at the level of the setup
 Assert_every_responses_call_has_truncation_disabled()   // also when it asked for "auto"
 Assert_only_the_two_model_calls_are_forwarded()   // /v1/chat/completions, /api/pull, /api/push, /api/delete -> 404
 Assert_the_proxy_answers_its_own_health_path()
@@ -524,10 +525,11 @@ Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only()
 - Produces:
   - `enum Wrapper { ClaudeCode, OpenCode, Codex, Pi }`; `Setup` gains `WrapperChoice Wrapper` = `NotNamed` | `Named(Wrapper Value)`; `Setup.Resolve(Wrapper recorded) : Setup`; `FolderName` ends in the wrapper when it is not Claude Code.
   - `IWrapperLaunch.Prepare(SessionRequest request, string homeFolder) : ProcessRequest`: writes its settings into `<work>/home` and gives the command to run inside the sandbox.
-  - `LocalSessions : ISessionRunner`: picks the launch, runs it through `ISandbox` with `ProxyOnly(11500)` and the session's work folder shared, saves the output as the transcript, and takes the outcome from the exit status and `ProxyUsage` with `LocalOutcome`. No wrapper output is parsed; turns, tokens and the final text come from the proxy.
-  - `RunResult` gains `IReadOnlyList<WrapperVersion(Role Role, string Version)> Versions` from the template manifest (Claude roles on the computer: their own `--version`), in place of the one Claude version.
+  - `IWrapperLaunch.Read(string output) : WrapperResult(string FinalText, string SessionId)`: from that wrapper's own output, read as data. The final text is the reviewer's verdict; the session id is what a fix round resumes. Claude Code: its `result` line, and a resume is `--resume <id>` in a new sandbox with the same work folder.
+  - `LocalSessions : ISessionRunner`: picks the launch, runs it through `ISandbox` with `ProxyOnly(11500)` and the session's work folder shared, saves the output as the transcript, and takes the outcome from the exit status and `ProxyUsage` with `LocalOutcome`. Turns and tokens come from the proxy, never from wrapper output.
+  - `RunResult.Versions` (Task 3) is filled from the template manifest for local roles, and from their own `--version` for Claude roles on the computer.
 - Claude Code inside the sandbox: `-p --output-format stream-json --verbose --permission-mode bypassPermissions --setting-sources "" --strict-mcp-config --max-turns <left>`, without skills `--disable-slash-commands` and `--tools Bash,Read,Edit,Write,Glob,Grep`; environment as in Task 9 and `CLAUDE_CONFIG_DIR=<work>/home`. No shell list, hook or path flag.
-- No resume of another wrapper here (Task 37).
+- Refused at start, after `Setup.Resolve`: `+skills` with a local role outside Claude Code; a reviewer with a local writer outside Claude Code (no resume until Task 37).
 
 - [ ] **Step 1: Write the failing tests:**
 
@@ -542,6 +544,10 @@ Assert_a_lost_sandbox_or_proxy_stops_and_stores_nothing()
 Assert_a_failing_wrapper_after_good_answers_is_a_wrapper_error()
 Assert_a_time_limit_ends_the_sandbox_as_time_cap()
 Assert_a_local_writers_work_is_taken_over_before_diff_and_grading()
+Assert_a_local_reviewers_verdict_is_read()
+Assert_a_local_claude_code_writer_resumes_in_a_new_sandbox()
+Assert_skills_with_a_local_role_outside_claude_code_are_refused()      // "x~codex+skills"
+Assert_a_reviewer_for_a_local_writer_outside_claude_code_is_refused()  // "x~pi/opus", until Task 37
 Assert_a_mixed_setup_stores_both_versions()
 Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 ```
@@ -557,7 +563,7 @@ Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 
 **Interfaces:** Consumes `IWrapperLaunch`. Command `opencode run --format json --auto -m bench/<model>`, prompt on stdin; environment `OPENCODE_CONFIG=<work>/home/opencode.json`, `HOME=<work>/home`, `OPENCODE_DISABLE_AUTOUPDATE`, `OPENCODE_DISABLE_MODELS_FETCH`, `OPENCODE_DISABLE_LSP_DOWNLOAD`, `OPENCODE_DISABLE_DEFAULT_PLUGINS`, `OPENCODE_DISABLE_CLAUDE_CODE`, each `1`. The config names provider `bench` (`npm: "@ai-sdk/anthropic"`, `options.baseURL` the proxy + `/v1`, the model with its context limit), `small_model` the same model, `autoupdate: false`, and turns off the web, task and skill tools.
 
-- [ ] Write `Assert_opencode_gets_these_arguments_and_config()`, `Assert_the_config_uses_the_messages_api_and_the_context_size()`, `Assert_web_task_and_skill_tools_are_off()`; see them fail.
+- [ ] Write `Assert_opencode_gets_these_arguments_and_config()`, `Assert_the_config_uses_the_messages_api_and_the_context_size()`, `Assert_the_final_text_is_read()` (fixture `opencode.jsonl`), `Assert_web_task_and_skill_tools_are_off()`; see them fail.
 - [ ] Implement with what Task 0 found it needs offline; verify against `FakeModelServer` that it calls only `/v1/messages`; run the tests and the check; commit `<KEY> Model benchmark: OpenCode`.
 
 ### Task 9C: Codex CLI (criteria 18, 22)
@@ -566,7 +572,7 @@ Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 
 **Interfaces:** Consumes `IWrapperLaunch`. Command `exec --json -m <model> -C <copy> --skip-git-repo-check --ephemeral --ignore-rules --no-subagents --web-search disabled --dangerously-bypass-approvals-and-sandbox -` (its own sandbox off, the outer one is the boundary); environment `CODEX_HOME=<work>/home`, `HOME=<work>/home`; `config.toml` sets `model_provider = "bench"`, `model_context_window`, and `[model_providers.bench]` with `base_url` = proxy + `/v1` and `wire_api = "responses"`. Not `--oss`: it asks the server for model lists the proxy does not forward.
 
-- [ ] Write `Assert_codex_gets_these_arguments_and_an_empty_home()`, `Assert_the_config_names_the_proxy_as_responses_provider()`; see them fail.
+- [ ] Write `Assert_codex_gets_these_arguments_and_an_empty_home()`, `Assert_the_config_names_the_proxy_as_responses_provider()`, `Assert_the_final_text_is_read()` (fixture `codex.jsonl`); see them fail.
 - [ ] Implement; verify against `FakeModelServer` that it starts and calls only `/v1/responses`; run the tests and the check; commit `<KEY> Model benchmark: Codex CLI`.
 
 ### Task 9D: Pi (criteria 18, 22)
@@ -575,7 +581,7 @@ Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 
 **Interfaces:** Consumes `IWrapperLaunch`. Command `--print --mode json --provider bench --model <model> --tools read,bash,edit,write,grep,find,ls --no-extensions --no-skills --no-context-files --no-mcp --no-prompt-templates --no-themes --no-session`, prompt on stdin; environment `PI_CODING_AGENT_DIR=<work>/home`, `HOME=<work>/home`, `PI_OFFLINE=1`; `models.json` defines provider `bench` with `baseUrl` = proxy, `api: "anthropic-messages"`, `apiKey: "ollama"`, the model with `contextWindow` = the server's size.
 
-- [ ] Write `Assert_pi_gets_these_arguments_and_an_empty_home()`, `Assert_the_models_file_points_at_the_proxy_with_the_context_size()`; see them fail.
+- [ ] Write `Assert_pi_gets_these_arguments_and_an_empty_home()`, `Assert_the_models_file_points_at_the_proxy_with_the_context_size()`, `Assert_the_final_text_is_read()` (fixture `pi.jsonl`); see them fail.
 - [ ] Implement; verify against `FakeModelServer` that it calls only `/v1/messages`; run the tests and the check; commit `<KEY> Model benchmark: Pi`.
 
 ---
@@ -584,14 +590,14 @@ Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 
 **Files:**
 - Create: `Copies/Superpowers.cs`, `tools/model-bench/superpowers.txt` (`522986dabe61efd8bee711a6ffe30df679cf6195`, v7.1.0), `tools/model-bench/writer-skills.md`; tests `SkilledCopyTests.cs`, `SkilledShellRulesTests.cs`
-- Modify: `Copies/Workspace.cs`, `Sessions/ClaudeCommand.cs`, `Guard/{ShellRules,GuardHook,OutsidePaths}.cs`, `Running/TicketRun.cs`
+- Modify: `Copies/Workspace.cs`, `Sandbox/Takeover.cs`, `Running/ReviewLoop.cs`, `Sessions/ClaudeCommand.cs`, `Guard/{ShellRules,GuardHook,OutsidePaths}.cs`, `Running/TicketRun.cs`
 
 **Interfaces:**
 - Consumes: `SkillSet`, `ShellScope`, `PathScope`, `Workspace.Create`.
 - Produces: `Superpowers.EnsureAsync(string commit) : Task<string folder>` (clone of `https://github.com/obra/superpowers`, detached at the commit, reused); `Workspace.Create(..., WithOrigin)` adds `<work>/origin.git` (bare, holds the start commit, remote `origin`) and copies `CLAUDE.md`, `AGENTS.md` (which `CLAUDE.md` imports on main), `.claude/`, `.githooks/` into the one commit, then runs `.githooks/install`.
 - Session with skills: `--setting-sources project`, `--plugin-dir <folder>`, `--tools` plus `Skill,Agent`, no `--disable-slash-commands`, `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS` not set.
 
-For a local role the pinned superpowers checkout is copied into `<work>/superpowers` (outside the copy) and `--plugin-dir` points there; add `Assert_a_local_skilled_session_gets_superpowers_in_its_work_folder()`.
+For every skilled session, local or not, the pinned superpowers checkout is copied into `<work>/superpowers` (outside the copy) and `--plugin-dir` points there; add `Assert_a_skilled_session_gets_superpowers_in_its_work_folder()`.
 
 - [ ] **Step 1: Probe** with `haiku` in a throwaway work folder: a PreToolUse hook from `--settings` also sees a subagent's Bash call; the result's `modelUsage` includes the subagent's tokens; which of its Read, Edit and Bash calls appear in the stream; `--max-turns 2` with a subagent (does it count its turns); the copy's `CLAUDE.md` with its imported `AGENTS.md` is loaded and one in a parent folder is not (if the parent one is, refuse such a work folder as in Task 1 and say so).
 - [ ] **Step 2: Write the failing tests:**
@@ -600,6 +606,8 @@ For a local role the pinned superpowers checkout is copied into `<work>/superpow
 Assert_a_skilled_copy_has_claude_md_agents_md_skills_hooks_and_origin()   // origin has the same one commit
 Assert_no_remote_points_outside_the_work_folder()
 Assert_origin_and_copy_are_on_main()
+Assert_a_reviewer_gets_a_duplicate_of_origin_and_points_at_it()
+Assert_takeover_makes_a_new_origin()
 Assert_a_skilled_session_commits_despite_a_hostile_git_config()
 Assert_superpowers_is_checked_out_at_the_pinned_commit()        // from a fake local repository
 Assert_a_skilled_session_loads_the_plugin_and_subagents()
@@ -700,6 +708,8 @@ Verify step for each: `dotnet test --project tools/model-bench/project/tests/Too
 - [ ] Verify; commit `<KEY> Model benchmark: reference solutions`.
 
 ## Recipe for every ticket task
+
+Run on a PC with `sbx` and the prepared template: the self-test and `--reference` grade in the sandbox, so neither works in CI or a cloud session. The same holds for any real run of Tasks 16 to 35.
 
 Each ticket task creates `tools/model-bench/tickets/<name>/{ticket.md,hidden/,reference.diff}` and, where named, `start.diff`, and links `ticket.md` in `docs/wiki/model-bench.md`. `ticket.md` has exactly Story, In scope, Out of scope, Acceptance criteria (`handling-tickets` format). Everything the hidden tests check, names and values included, is in it or in the project; a tier 5 ticket describes only the symptom. Hidden tests are xunit files at `hidden/tests/Toolshed.Tests/Hidden/<Name>Tests.cs`.
 
@@ -830,6 +840,7 @@ Check the three of a tier are all `Ready` in the last ticket task: `-- --self-te
 
 **Files:** Modify `tools/model-bench/README.md`. Needs every task above merged, and the user's Windows PC.
 
+- [ ] Prepare the sandbox template (`template/prepare.cs`) as the README says.
 - [ ] On Windows: `sh .githooks/check`, then `-- --self-test`. Expected: all 15 `Ready`.
 - [ ] Note the 5-hour and weekly use (`/usage`), with nothing else using the account.
 - [ ] `-- haiku@low --ticket 1-1-due-day-fee --repeats 1`, then the same with `+skills`; read `result.json`, transcript and `check.log`.
@@ -837,13 +848,13 @@ Check the three of a tier are all `Ready` in the last ticket task: `-- --self-te
 - [ ] `-- --judge`, `-- --report`.
 - [ ] Try the Windows table above that the run did not cover (Ctrl+C mid run, a local model, the outside-path flag).
 - [ ] Add one line to the README with what the pilot used of the limits; commit `<KEY> Model benchmark: pilot`. No result files are committed.
-- [ ] First stage, on the same PC: set `OLLAMA_CONTEXT_LENGTH=64000` or more on the server and check `ollama ps` shows the size; prepare the template; then `-- --wrappers claude,opencode,codex,pi`. Read `first-stage.md` and a transcript per wrapper. This uses no Claude account limits.
+- [ ] First stage, on the same PC: set `OLLAMA_CONTEXT_LENGTH=64000` or more on the server and check `ollama ps` shows the size; then `-- --wrappers claude,opencode,codex,pi`. Read `first-stage.md` and a transcript per wrapper. This uses no Claude account limits.
 
 ### Task 37: Resume for the winner (spec slice 14, criterion 7)
 
 Only if `winner.txt` names a wrapper other than Claude Code; otherwise drop this task.
 
-**Files:** Modify the winner's `Sessions/Wrappers/<Name>Sessions.cs` and its tests.
+**Files:** Modify the winner's `Sessions/Wrappers/<Name>Launch.cs` and its tests; lift the refusal of a reviewer for it.
 
 **Interfaces:** `SessionRequest.ResumeId` is honoured: OpenCode `--session <id>`, Codex `exec resume <id>` (without `--ephemeral`), Pi `--session <id>` with `--session-dir` in the home (without `--no-session`). The work folder with its home then lives as long as the run, and the session id is read from the wrapper's output.
 
