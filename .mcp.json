@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "local-coder": {
+      "command": "uv",
+      "args": ["run", "--directory", "tools/local-bridge", "--locked", "server.py"]
+    }
+  }
+}

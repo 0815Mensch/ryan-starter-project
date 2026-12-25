@@ -1,2 +1,8 @@
 bin/
 obj/
+
+.rag/
+
+.venv/
+__pycache__/
+tools/local-bridge/bench-report*.md
