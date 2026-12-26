@@ -178,7 +178,6 @@ public sealed class WaitJobTests : IDisposable
         Assert.Equal(2, run.ExitCode);
     }
 
-    // The shell's printf takes real line breaks between the quotes, so no text needs escaping.
     private static string Print(string text) => $"printf '{text}'";
 
     private static string PrintError(string text) => $"{Print(text)} >&2";
