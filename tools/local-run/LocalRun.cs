@@ -131,7 +131,8 @@ internal static class LocalRun
         {
             Answered => $"{name} ok {seconds} s\n",
             Failed failed => $"{name} failed {seconds} s: {failed.Reason}\n",
-            _ => "",
+            Unreachable => "",
+            _ => throw new UnreachableException(),
         });
 
         return result;
