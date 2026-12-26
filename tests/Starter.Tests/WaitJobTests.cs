@@ -9,7 +9,7 @@ public sealed class WaitJobTests : IDisposable
 
     private static readonly string[] ShellCommand = ["sh", "-c"];
 
-    private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
+    private readonly List<string> _folders = [];
 
     private string _log = "";
 
@@ -17,12 +17,10 @@ public sealed class WaitJobTests : IDisposable
 
     public void Dispose()
     {
-        if (_log.Length > 0)
+        foreach (string folder in _folders)
         {
-            Directory.Delete(Path.Combine(_log, ".."), recursive: true);
+            Directory.Delete(folder, recursive: true);
         }
-
-        Directory.Delete(_folder, recursive: true);
     }
 
     [Fact]
@@ -52,7 +50,7 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public async Task Assert_a_job_over_the_limit_is_stopped_with_the_processes_it_started()
     {
-        string late = Path.Combine(_folder, "late");
+        string late = Path.Combine(CreateFolder(), "late");
 
         ProgramRun run = RunScript([
             TimeoutOption,
@@ -175,8 +173,20 @@ public sealed class WaitJobTests : IDisposable
 
     private ProgramRun RunScript(params string[] arguments)
     {
-        ProgramRun run = ProgramRun.Start(ProgramRun.PrepareScript("wait-job/WaitJob.cs", _folder, arguments));
+        ProgramRun run = ProgramRun.Start(ProgramRun.PrepareScript("wait-job/WaitJob.cs", CreateFolder(), arguments));
         _log = Regex.Match(run.Output, "all output in (.+?):?\n").Groups[1].Value;
+        if (_log.Length > 0)
+        {
+            _folders.Add(Path.Combine(_log, ".."));
+        }
+
         return run;
+    }
+
+    private string CreateFolder()
+    {
+        string folder = Directory.CreateTempSubdirectory().FullName;
+        _folders.Add(folder);
+        return folder;
     }
 }
