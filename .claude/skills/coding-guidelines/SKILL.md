@@ -11,6 +11,7 @@ description: "Use when writing, changing or reviewing code in any language, or d
 - **Clean code:** small single-purpose functions, no dead code, no speculative abstraction. The build refuses a method with a complexity above 12: split it, also an old one, and never exempt it. Split a class that has several jobs.
 - **Names:**
   - One word for one meaning, in code and tests: `OrderLoaded` and `MenuLoaded`, not `Loaded` and `Load`.
+  - A test double is a "mock", in code, tests and text: no other word, such as "stand-in" or "fake".
   - A method name is a verb that says what the method does, also that it changes, creates or deletes something: `CreateAndCheck`, not `Resolve`.
   - Types, methods (local functions too), constant fields, static readonly fields and enum values are `PascalCase`; everything local, parameters and local constants too, is `camelCase`; other private fields are `_camelCase` (build; enum values and LINQ range variables: review). A record's positional parameters are properties: not part of this rule.
   - Async methods end in `Async`, except tests (build, if marked `async`).
