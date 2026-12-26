@@ -120,7 +120,7 @@ foreach (string path in old.Append(target))                            // good
 ## Types
 
 ### 12. A named type crosses a method's border, not a tuple (review)
-As a result, a parameter, a property or a field. Free: a tuple that stays inside one method body.
+This holds for a return value, a parameter, a property and a field. Free: a tuple that stays inside one method body.
 ```csharp
 (string, string?) Resolve(string entered)                              // bad: which text is what?
 void Serve(params (string, int)[] dishes)                              // bad: what is the number?
@@ -141,7 +141,7 @@ if (seat is TableSeat table) { number = table.Number; }
 ```
 
 ### 14. One state is one enum, not several bools or a text (review)
-A text that code compares with fixed values is a state too. It turns into text only where it is written out.
+A text that stands for a state and is compared with fixed values is a state too. It is compared only where it comes in (rule 13) and turns into text only where it is written out.
 ```csharp
 bool isRunning;  bool hasFailed;  bool isClosed;                       // bad: running and closed at once?
 if (size == "large")                                                   // bad: "big" builds too
@@ -286,7 +286,7 @@ OrderStore store = new OrderStore(folder);                             // the co
 ```
 
 ### 28. A parameter keeps the value it came with (review)
-A changed value gets its own local with its own name.
+A changed value gets its own local with its own name. Free: `ref` and `out`, which are there to be changed.
 ```csharp
 guest = guest.Trim();                                                  // bad: the parameter guest now means two things
 
