@@ -7,10 +7,10 @@ internal sealed class MockGh
 {
     private const string ProgramName = "gh";
 
-    private const string Script = """
+    private const string Script = $"""
         #!/bin/sh
         answer="$(dirname "$0")/$(printf %s "$2" | tr -c 'A-Za-z0-9' _)"
-        if [ -f "$answer" ]; then cat "$answer"; else echo "gh: Not Found: $2" >&2; exit 1; fi
+        if [ -f "$answer" ]; then cat "$answer"; else echo "{ProgramName}: Not Found: $2" >&2; exit 1; fi
 
         """;
 
