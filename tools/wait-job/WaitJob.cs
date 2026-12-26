@@ -71,7 +71,7 @@ internal static class WaitJob
         Stopwatch watch = Stopwatch.StartNew();
         process.StandardInput.Close();
         string path = Path.Combine(Directory.CreateTempSubdirectory(LogFolderPrefix).FullName, LogFileName);
-        using JobLog log = new JobLog(path);
+        using JobLog log = new JobLog(new StreamWriter(path));
         Task[] readers =
         [
             CopyAsync(process.StandardOutput, log.Output, log),
@@ -119,11 +119,11 @@ internal static class WaitJob
         }
     }
 
-    private sealed class JobLog(string path) : IDisposable
+    private sealed class JobLog(StreamWriter file) : IDisposable
     {
         private const int KeptLines = 10;
 
-        private readonly StreamWriter _file = new StreamWriter(path);
+        private readonly StreamWriter _file = file;
         private readonly Queue<string> _lastLines = new Queue<string>();
         private readonly Lock _lock = new Lock();
         private bool _isClosed;
