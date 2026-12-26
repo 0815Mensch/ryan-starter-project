@@ -25,6 +25,7 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 - Push only through the pre-push hook, which builds and tests with `origin/main` merged in. `./install.sh` installs it; run it if `$(git rev-parse --git-path hooks)/pre-push` is missing. Never `--no-verify`: fix what it refuses.
 - A pull request that adds a document (`.md`, also under `specs/`), docs-only ones too, links it in `docs/README.md` or `docs/wiki/`. Before it is ready, and always when CI is skipped, run the tests with `origin/main` merged in.
 - Wait for a long job with `dotnet run tools/wait-job/WaitJob.cs -- <program> [arguments]`, started in the background, and read its short result when it ends. For a `--timeout` above 25 minutes give the background command a longer limit than that, at most 120 minutes.
+- Run the repo's check through the `check-runner` agent ([check-runner.md](../../agents/check-runner.md)), which returns only what failed. Without a subagent tool, run `sh .githooks/check` with its output in a file and read only the failing lines.
 - Fail loudly at the edge with a clear message. Never swallow an exception.
 - In hot paths: no needless allocation, file access or waiting.
 - Build only what a criterion asks for. An idea for later goes into the final message, not into the code.
