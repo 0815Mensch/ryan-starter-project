@@ -69,7 +69,7 @@ A layer is due when the change touches what it covers. What a machine can check 
 
 Do all of this yourself and fix what you find:
 
-- [ ] Build has no warnings, all tests pass from a clean clone.
+- [ ] The repo's check (`sh .githooks/check`) passes from a clean clone: no build warnings, all tests pass.
 - [ ] Every criterion proven once, by you, with the command or test that proves it, except those only the user can check: list them as waiting for the user.
 - [ ] Whole diff read line by line as if someone else wrote it.
 - [ ] Every line serves a criterion or a failure case from step 4. Delete the rest.

@@ -117,7 +117,7 @@ Research agents drop `Edit only`, `Commit` and `Reviews`, and reply with the ans
 
 ## On report
 
-A session's PR: check CI, its review table comment and its Proof of testing comment for the last commit (reviewing-work, "Before calling a PR ready"), compare that table and the description with `Done when`, without reading the diff; if something is missing or unclear, send a fresh reviewer. Then step 4. Do not run its reviews again.
+A session's PR: check CI, its review table comment and its Proof of testing comment for the last commit (reviewing-work, "Before calling a PR ready"), compare that table and the description with `Done when`, without reading the diff; if something is missing or unclear, send a fresh reviewer. Then step 4 of the list below. Do not run its reviews again.
 
 A subagent's work:
 
