@@ -57,7 +57,7 @@ A small console project, `tools/jira/`: the build allows 300 code lines a file, 
 | move | `GET` the issue and its `/transitions`, then `POST` the transition whose `to.name` matches |
 | comment | `POST /rest/api/3/issue/{key}/comment` |
 
-- Version 3 takes text as Atlassian Document Format (ADF), not Markdown. A small converter writes the elements of criterion 4; another reads ADF back for `get` (unknown elements: their text).
+- Version 3 takes text as Atlassian Document Format (ADF), not Markdown. A small converter writes the elements of criterion 4; another reads ADF back for `get` (unknown elements: their text, without text their kind in brackets).
 - Jira can answer a wrong token with 200 and an empty result; the header `X-Seraph-LoginReason: AUTHENTICATED_FAILED` then tells. Without any login, `search` finds nothing, `get` says 404, and a write may name a field or a permission. So on an empty search or any answer from 400 to 499 the script also asks `GET /rest/api/3/myself`. Only its 401 or that header counts as a login problem; otherwise the first answer is reported.
 - One request per command (`move` three), one more only in the case above.
 - Tests run the program against a mock Jira on this computer.
