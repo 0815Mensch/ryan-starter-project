@@ -25,7 +25,7 @@ Read what they pointed at and the code the change touches. Never ask what the pr
 2. Show the design: what the user will see and do, the rules that matter, what is left out. Sketch screens or flows in text.
 3. Get their yes. It covers only what you showed. Build nothing before it.
 
-In a dispatched session, send questions and the design to the coordinating session, as coordinating-subagents says, to put to the user: only the user's yes counts. With no way to ask, stop and say what is open.
+In a dispatched session, write the questions and the design in full in your own session, then report blocked as coordinating-subagents says, so that the user is sent there to read them. Only the user's yes counts, not the coordinating session's. With no way to reach the user, stop and say what is open.
 
 ## Then
 Go on with spec-driven-development: the agreed design goes into its spec (Description, Scope, Design), with the approaches and why one won under Design, and in the PR description, since finalize cuts Design. No extra design file for one feature; a design covering more than one goes in `docs/designs`, as the wiki says.
