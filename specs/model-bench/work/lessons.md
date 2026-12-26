@@ -7,11 +7,15 @@
 - 3 tickets per tier, 3 repeats. User proposed 10 tiers, accepted 5.
 - Everything invented, public, in the starter project; example Jira-style tickets as files, not in Jira. Training on them is accepted.
 - Comparison per ticket: an Opus solution reviewed by fresh Opus until good; blind quality judging.
-- Setups: one model, self-review, writer plus reviewer (chains only with the best); with and without skills. Local models too.
+- Setups: one model, self-review, writer plus reviewer; with and without skills. Local models too.
+- A chain is picked as a combination, not from the overall best: the writer must be strong at writing and the reviewer strong at reviewing, and they should be good at different things. Two strong writers that review badly make a bad chain.
 - Every step reviewed by an Opus reviewer, re-reviewed after fixes. Short answers and short artifact.
 - The earlier one-off benchmark and its results: deleted on the user's order.
 - Relayed by the master: nothing is benchmarked until merged; ticket key in commit and PR titles, no tracker links in the starter.
 - My assumptions, not the user's: a tier passes at 8 of 9; runner in C# (starter rule); tickets independent on one base project.
+
+## Open
+- The spec measures no reviewing skill on its own (solo writing shows writing only, self-review mixes both), so current results cannot pick a reviewer. Settle this with the user before chains are run.
 
 ## Probe runs and observed behaviour
 Claude Code 2.1.356, two Haiku probes with the normal login:
