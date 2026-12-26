@@ -18,15 +18,14 @@ Read what they pointed at and the code the change touches. Never ask what the pr
 - Start with what you understood (what, for whom, why) and what you found that bears on it, in their words. Mark your own reading as "I think".
 - Ask only what changes what gets built, one question at a time. Ask why openly; give choices, with trade-offs and your pick, only after that.
 - Otherwise state your call and the reason, so they can correct it.
-- Offer a throwaway spike when trying is cheaper than asking. With the user's yes it is the one code allowed before the design and the spec: keep it off the branch and delete it. Keeping its code is a new request that starts here again.
 - If it is several independent projects, agree an order and take one at a time.
 
 ## Agree
 1. Show two or three real approaches, what each costs, and your recommendation. If only one makes sense, say why.
 2. Show the design: what the user will see and do, the rules that matter, what is left out. Sketch screens or flows in text.
-3. Get their yes. It covers only what you showed. Build nothing but a spike before it.
+3. Get their yes. It covers only what you showed. Build nothing before it.
 
-In a dispatched session, ask and agree with the coordinating session, as coordinating-subagents says, not the user. With nobody to ask, take your recommendation for what is easy to change later and list it as an assumption; what is hard to undo waits.
+In a dispatched session, write the questions and the design in full in your own session, then report blocked as coordinating-subagents says, so that the user is sent there to read them. Only the user's yes counts, not the coordinating session's. With no way to reach the user, stop and say what is open.
 
 ## Then
 Go on with spec-driven-development: the agreed design goes into its spec (Description, Scope, Design), with the approaches and why one won under Design, and in the PR description, since finalize cuts Design. No extra design file for one feature; a design covering more than one goes in `docs/designs`, as the wiki says.
