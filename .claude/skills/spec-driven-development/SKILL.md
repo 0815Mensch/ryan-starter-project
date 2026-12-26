@@ -87,7 +87,7 @@ After implementation. The finalized spec is documentation, mainly for people.
 2. Delete `specs/<feature>/work/`.
 3. Rewrite `spec.md` to only Description and Acceptance criteria, one spec per feature. Make it quick to read: plain words, a clear order, related criteria grouped under short headings. No longer than needed, and no added sections such as "how it works". Criteria keep their numbers and are never weakened or changed in meaning.
 4. Run the full test suite; verify each criterion maps to a passing test and the spec states nothing the code does not do.
-5. Tick `[x]` for every criterion that is fulfilled and tested. A criterion only the user can check, such as behaviour on real hardware, stays `[ ]` until they confirm it. Name every open box in the final message.
+5. Tick `[x]` for every criterion that is fulfilled and tested. A criterion only the user can check, such as behaviour on real hardware, stays `[ ]` until they confirm it.
 
 ## 9. Final review
 Final review with reviewing-work, until a clean pass. Then the Proof of testing comment (reviewing-work). Only then call the PR ready.
