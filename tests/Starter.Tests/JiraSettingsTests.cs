@@ -1,15 +1,7 @@
-using System.Text;
-
 namespace Starter.Tests;
 
 public sealed class JiraSettingsTests : IDisposable
 {
-    private const string Email = "cook@menu.example";
-
-    private const string Token = "secret-recipe";
-
-    private const string SearchPath = "/rest/api/3/search/jql?jql=soup&maxResults=50&fields=summary,status";
-
     private const string OneIssue =
         """{"issues":[{"key":"ABC-1","fields":{"summary":"Add soup","status":{"name":"Done"}}}]}""";
 
@@ -27,19 +19,19 @@ public sealed class JiraSettingsTests : IDisposable
     [InlineData("ftp://127.0.0.1", "JIRA_SITE_URL is not an https address.")]
     public void Assert_a_missing_or_unsafe_address_is_refused(string? site, string expected)
     {
-        ProgramRun run = JiraScript.Run(new JiraSettings(site), "search", "soup");
+        ProgramRun run = JiraScript.SearchForSoup(new JiraSettings(site));
 
         Assert.Equal($"{expected}\n", run.Output);
         Assert.Equal(2, run.ExitCode);
     }
 
     [Theory]
-    [InlineData(Email, null, "JIRA_API_TOKEN is missing.")]
-    [InlineData(null, Token, "JIRA_EMAIL is missing.")]
-    [InlineData("", Token, "JIRA_EMAIL is missing.")]
+    [InlineData(JiraScript.Email, null, "JIRA_API_TOKEN is missing.")]
+    [InlineData(null, JiraScript.Token, "JIRA_EMAIL is missing.")]
+    [InlineData("", JiraScript.Token, "JIRA_EMAIL is missing.")]
     public void Assert_half_a_login_is_refused_before_anything_is_sent(string? email, string? token, string expected)
     {
-        ProgramRun run = JiraScript.Run(new JiraSettings(_jira.Address, email, token), "search", "soup");
+        ProgramRun run = JiraScript.SearchForSoup(new JiraSettings(_jira.Address, Email: email, Token: token));
 
         Assert.Equal($"{expected}\n", run.Output);
         Assert.Equal(2, run.ExitCode);
@@ -49,21 +41,21 @@ public sealed class JiraSettingsTests : IDisposable
     [Fact]
     public void Assert_every_request_carries_the_login()
     {
-        _jira.Answer($"GET {SearchPath}", status: 200, """{"issues":[]}""");
+        _jira.Answer(JiraScript.SoupSearch, status: 200, """{"issues":[]}""");
 
-        JiraScript.Run(new JiraSettings(_jira.Address, Email, Token), "search", "soup");
+        JiraScript.SearchForSoup(
+            new JiraSettings(_jira.Address, Email: JiraScript.Email, Token: JiraScript.Token));
 
-        string login = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Email}:{Token}"));
         Assert.Equal(2, _jira.Requests.Count);
-        Assert.All(_jira.Requests, request => Assert.Equal($"Basic {login}", request.Authorization));
+        Assert.All(_jira.Requests, request => Assert.Equal($"Basic {JiraScript.EncodedLogin}", request.Authorization));
     }
 
     [Fact]
     public void Assert_no_login_is_sent_without_one()
     {
-        _jira.Answer($"GET {SearchPath}", status: 200, OneIssue);
+        _jira.Answer(JiraScript.SoupSearch, status: 200, OneIssue);
 
-        ProgramRun run = JiraScript.Run(new JiraSettings(_jira.Address), "search", "soup");
+        ProgramRun run = JiraScript.SearchForSoup(new JiraSettings(_jira.Address));
 
         Assert.Null(Assert.Single(_jira.Requests).Authorization);
         Assert.Equal(0, run.ExitCode);
@@ -74,9 +66,9 @@ public sealed class JiraSettingsTests : IDisposable
     [InlineData("/ex/jira/kitchen/")]
     public void Assert_requests_go_below_the_path_of_the_address(string path)
     {
-        _jira.Answer($"GET /ex/jira/kitchen{SearchPath}", status: 200, OneIssue);
+        _jira.Answer($"GET /ex/jira/kitchen{JiraScript.SoupSearchPath}", status: 200, OneIssue);
 
-        ProgramRun run = JiraScript.Run(new JiraSettings(_jira.Address + path), "search", "soup");
+        ProgramRun run = JiraScript.SearchForSoup(new JiraSettings(_jira.Address + path));
 
         Assert.Equal("ABC-1 [Done] Add soup\n", run.Output);
     }
@@ -86,9 +78,13 @@ public sealed class JiraSettingsTests : IDisposable
     {
         using MockServer proxy = new MockServer();
         proxy.Start();
-        _jira.Answer($"GET {SearchPath}", status: 200, OneIssue);
+        _jira.Answer(JiraScript.SoupSearch, status: 200, OneIssue);
 
-        JiraScript.Run(new JiraSettings(_jira.Address, Email, Token, proxy.Address), "search", "soup");
+        JiraScript.SearchForSoup(new JiraSettings(
+            _jira.Address,
+            Email: JiraScript.Email,
+            Token: JiraScript.Token,
+            Proxy: proxy.Address));
 
         Assert.Single(_jira.Requests);
         Assert.Empty(proxy.Requests);

@@ -32,7 +32,7 @@ internal sealed class MockServer : IDisposable
     }
 
     public void Answer(string request, int status, string body, string? location = null) =>
-        _answers[request] = new MockAnswer(status, body, location);
+        _answers[request] = new MockAnswer(status, Body: body, Location: location);
 
     public void KeepSilentOn(string request) => _silentRequests[request] = true;
 
@@ -89,7 +89,7 @@ internal sealed class MockServer : IDisposable
 
         string line = head[0][..head[0].LastIndexOf(' ')];
         string body = Encoding.UTF8.GetString([.. received[bodyStart..]]);
-        return new ReceivedRequest(line, FindHeader(head, "Authorization"), body);
+        return new ReceivedRequest(line, Authorization: FindHeader(head, "Authorization"), Body: body);
     }
 
     private static async Task<int> ReadSomeAsync(NetworkStream stream, byte[] buffer, CancellationToken stop)

@@ -79,6 +79,19 @@ public sealed class JiraMoveTests : IDisposable
         Assert.Equal(1, run.ExitCode);
     }
 
+    [Theory]
+    [InlineData("""{"fields":{"status":{"name":"Done"}}}""")]
+    [InlineData("""{"fields":{"status":{"name":"Done"}},"transitions":[null]}""")]
+    public void Assert_an_answer_without_usable_transitions_is_a_problem(string body)
+    {
+        _jira.Answer(Read, status: 200, body);
+
+        ProgramRun run = RunMove("ABC-12", "Eaten");
+
+        Assert.Equal("Jira's answer cannot be understood.\n", run.Output);
+        Assert.Equal(1, run.ExitCode);
+    }
+
     [Fact]
     public void Assert_a_move_that_jira_refuses_shows_its_message()
     {
@@ -98,11 +111,11 @@ public sealed class JiraMoveTests : IDisposable
     {
         _jira.Answer(Read, status: 200, Issue);
         _jira.Answer(refusedRequest, status: 404, """{"errorMessages":["Issue does not exist."]}""");
-        _jira.Answer("GET /rest/api/3/myself", status: 401, "");
+        _jira.Answer(JiraScript.Myself, status: 401, "");
 
         ProgramRun run = RunMove("ABC-12", "Done");
 
-        Assert.Equal("The login for 127.0.0.1 is missing or refused.\n", run.Output);
+        Assert.Equal(JiraScript.LoginProblem, run.Output);
         Assert.Equal(1, run.ExitCode);
     }
 
