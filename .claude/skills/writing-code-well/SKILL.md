@@ -17,6 +17,7 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 
 ## While writing
 
+- Before a large diff or other long output, check its size (`git diff --stat`, a line count) and read only what you need.
 - Always write the failing test first, except for code no test can reach; see it fail, then make it pass. See it fail locally: never push a commit that fails on purpose, each red CI run mails the user.
 - Keep logic apart from the UI and outside systems, so it can be tested without them.
 - All code is C# and .NET, throwaway scripts too, except git hooks and setup scripts.
