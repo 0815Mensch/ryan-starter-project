@@ -13,3 +13,12 @@ A push that does not build fails in CI and costs minutes. A git pre-push hook fi
 - [x] 6. Uncommitted files and the checkout are neither tested nor changed.
 - [x] 7. After `./install.sh`, and at the start of a Claude cloud session in this repo, the hook is in git's hooks folder, so it also checks pushes of branches that do not have it yet.
 - [x] 8. The skills say that a push goes through the hook and `--no-verify` is not used.
+
+### The check
+
+- [x] 10. Given a checkout that passes and has no NuGet advisory, when the check runs, then it prints at most 200 bytes.
+- [x] 11. Given a build error, when the check runs, then it fails and prints the error once, with file and line.
+- [x] 12. Given a failing test, when the check runs, then it fails and prints the test's name and message.
+- [x] 13. Given a package missing from or left over in a `packages.lock.json`, when the check runs, then it fails with a message.
+- [x] 14. Given a broken git hook or merge guard, when the check runs, also in CI, then it fails.
+
