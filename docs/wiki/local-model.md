@@ -52,11 +52,11 @@ From the [Ollama context length docs](https://docs.ollama.com/context-length), n
 - Below 24 GiB of video memory Ollama defaults to a 4k context. Set `OLLAMA_CONTEXT_LENGTH` to at least 64000 for agent work.
 - Check with `ollama ps` that the model shows 100% GPU.
 - `OLLAMA_KV_CACHE_TYPE=q8_0` roughly halves the memory for the context cache.
-- `gpt-oss:20b` needs about 14 GB and has a 128k context. Its thinking levels are low, medium (default) and high.
+- `gpt-oss:20b` has a 128k context and thinking levels low, medium (default) and high. Its size and these settings are not measured here.
 
 ## Haiku and Sonnet
 
-Price, from the [Anthropic pricing page](https://platform.claude.com/docs/en/about-claude/pricing), not measured here: Haiku 5.5 costs $0.10 per million input tokens and $0.50 per million output tokens for prompts up to 100k tokens, and five times that above 100k. Keep Haiku prompts under 100k.
+Price, from the [Anthropic pricing page](https://platform.claude.com/docs/en/about-claude/pricing), not measured here: Haiku 5.5 costs $0.10 per million input tokens and $0.50 per million output tokens for prompts up to 100k tokens, and five times that above 100k.
 
 Vendor figure, from the [Haiku page](https://www.anthropic.com/claude/haiku), not measured here: on Terminal-Bench 4.0, Haiku 5.5 scores 39.2% and Sonnet 5.5 70.6%.
 
@@ -67,6 +67,7 @@ Not yet measured, so not written as fact here:
 - The limit of Haiku: which jobs it fails, on real tasks of rising difficulty.
 - The limit of Sonnet before a stronger model is needed.
 - Which effort or reasoning level to use for each job, tested at more than one level.
+- Whether the limits above hold: the settings, prices and the 2-second figure in the first table are not yet checked on the worker.
 - The full setup used on the worker: the exact Ollama settings, run script and page file on an SSD.
 - Level 2 (whole jobs) and its cost, retries included.
 
@@ -75,4 +76,3 @@ Not yet measured, so not written as fact here:
 - Use `127.0.0.1`, not `localhost`: on Windows the latter cost about 2 seconds per request.
 - A model knows nothing of the project. Name files and skills, so that the server attaches them.
 - Ollama cuts long prompts silently; the server refuses them instead.
-- Do not switch the main model in the middle of a session: the prompt cache is lost.
