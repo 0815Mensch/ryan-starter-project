@@ -9,7 +9,9 @@ internal sealed class MockOllama : IDisposable
 {
     public const string FailingPrompt = "please fail";
 
-    private readonly HttpListener _listener = new HttpListener();
+    private const int StartAttempts = 5;
+
+    private HttpListener _listener = new HttpListener();
 
     private readonly List<JsonElement> _requests = [];
 
@@ -17,14 +19,7 @@ internal sealed class MockOllama : IDisposable
 
     public MockOllama()
     {
-        using (TcpListener probe = new TcpListener(IPAddress.Loopback, port: 0))
-        {
-            probe.Start();
-            Url = $"http://127.0.0.1:{((IPEndPoint)probe.LocalEndpoint).Port}";
-        }
-
-        _listener.Prefixes.Add($"{Url}/");
-        _listener.Start();
+        Url = StartOnFreePort();
         _ = ServeAsync();
     }
 
@@ -37,6 +32,34 @@ internal sealed class MockOllama : IDisposable
     public string? ReadPrompt(int index) => _requests[index].GetProperty("prompt").GetString();
 
     public void Dispose() => _listener.Close();
+
+    // Another process can take the port between finding it and listening on it.
+    private string StartOnFreePort()
+    {
+        int attempt = 0;
+        while (true)
+        {
+            attempt++;
+            string url = $"http://127.0.0.1:{FindFreePort()}";
+            try
+            {
+                _listener.Prefixes.Add($"{url}/");
+                _listener.Start();
+                return url;
+            }
+            catch (HttpListenerException) when (attempt < StartAttempts)
+            {
+                _listener = new HttpListener();
+            }
+        }
+    }
+
+    private static int FindFreePort()
+    {
+        using TcpListener probe = new TcpListener(IPAddress.Loopback, port: 0);
+        probe.Start();
+        return ((IPEndPoint)probe.LocalEndpoint).Port;
+    }
 
     private async Task ServeAsync()
     {
