@@ -32,7 +32,7 @@ public sealed class JiraMoveTests : IDisposable
         _jira.Answer(Read, status: 200, Issue);
         _jira.Answer(Move, status: 204, "");
 
-        ProgramRun run = RunMove("ABC-12", status);
+        ProgramRun run = RunMove(status);
 
         Assert.Equal("ABC-12 In Progress -> Done\n", run.Output);
         Assert.Equal(0, run.ExitCode);
@@ -44,7 +44,7 @@ public sealed class JiraMoveTests : IDisposable
     {
         _jira.Answer(Read, status: 200, Issue);
 
-        ProgramRun run = RunMove("ABC-12", "in progress");
+        ProgramRun run = RunMove("in progress");
 
         Assert.Equal("ABC-12 is already In Progress.\n", run.Output);
         Assert.Equal(0, run.ExitCode);
@@ -59,7 +59,7 @@ public sealed class JiraMoveTests : IDisposable
     {
         _jira.Answer(Read, status: 200, Issue);
 
-        ProgramRun run = RunMove("ABC-12", status);
+        ProgramRun run = RunMove(status);
 
         Assert.Equal(
             $"ABC-12 cannot go from In Progress to \"{status}\". It can go to: Human Review, Done\n",
@@ -73,7 +73,7 @@ public sealed class JiraMoveTests : IDisposable
     {
         _jira.Answer(Read, status: 200, """{"fields":{"status":{"name":"Done"}},"transitions":[]}""");
 
-        ProgramRun run = RunMove("ABC-12", "Eaten");
+        ProgramRun run = RunMove("Eaten");
 
         Assert.Equal("ABC-12 cannot go from Done to \"Eaten\". It can go to: nothing\n", run.Output);
         Assert.Equal(1, run.ExitCode);
@@ -82,11 +82,12 @@ public sealed class JiraMoveTests : IDisposable
     [Theory]
     [InlineData("""{"fields":{"status":{"name":"Done"}}}""")]
     [InlineData("""{"fields":{"status":{"name":"Done"}},"transitions":[null]}""")]
+    [InlineData("""{"fields":{"status":{"name":"Done"}},"transitions":[{}]}""")]
     public void Assert_an_answer_without_usable_transitions_is_a_problem(string body)
     {
         _jira.Answer(Read, status: 200, body);
 
-        ProgramRun run = RunMove("ABC-12", "Eaten");
+        ProgramRun run = RunMove("Eaten");
 
         Assert.Equal("Jira's answer cannot be understood.\n", run.Output);
         Assert.Equal(1, run.ExitCode);
@@ -98,7 +99,7 @@ public sealed class JiraMoveTests : IDisposable
         _jira.Answer(Read, status: 200, Issue);
         _jira.Answer(Move, status: 400, """{"errors":{"resolution":"Resolution is required."}}""");
 
-        ProgramRun run = RunMove("ABC-12", "Done");
+        ProgramRun run = RunMove("Done");
 
         Assert.Equal("Jira answered 400: Resolution is required.\n", run.Output);
         Assert.Equal(1, run.ExitCode);
@@ -113,7 +114,7 @@ public sealed class JiraMoveTests : IDisposable
         _jira.Answer(refusedRequest, status: 404, """{"errorMessages":["Issue does not exist."]}""");
         _jira.Answer(JiraScript.Myself, status: 401, "");
 
-        ProgramRun run = RunMove("ABC-12", "Done");
+        ProgramRun run = RunMove("Done");
 
         Assert.Equal(JiraScript.LoginProblem, run.Output);
         Assert.Equal(1, run.ExitCode);
@@ -128,7 +129,7 @@ public sealed class JiraMoveTests : IDisposable
     [InlineData("")]
     public void Assert_a_wrong_key_is_refused_before_anything_is_sent(string key)
     {
-        ProgramRun run = RunMove(key, "Done");
+        ProgramRun run = RunMove("Done", key: key);
 
         Assert.EndsWith("is not an issue key like ABC-12.\n", run.Output);
         Assert.Equal(1, run.Output.Count(character => character == '\n'));
@@ -148,7 +149,7 @@ public sealed class JiraMoveTests : IDisposable
         Assert.Empty(_jira.Requests);
     }
 
-    private ProgramRun RunMove(string key, string status) =>
+    private ProgramRun RunMove(string status, string key = "ABC-12") =>
         JiraScript.Run(new JiraSettings(_jira.Address), "move", key, status);
 
     private static bool IsMove(ReceivedRequest request) => request.Line == Move;
