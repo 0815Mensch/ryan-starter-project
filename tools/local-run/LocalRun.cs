@@ -127,14 +127,12 @@ internal static class LocalRun
         Stopwatch watch = Stopwatch.StartNew();
         IJobResult result = await RunJobAsync(client, repository, job, model);
         string seconds = ((long)watch.Elapsed.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-        if (result is Answered)
+        Console.Write(result switch
         {
-            Console.WriteLine($"{name} ok {seconds} s");
-        }
-        else if (result is Failed failed)
-        {
-            Console.WriteLine($"{name} failed {seconds} s: {failed.Reason}");
-        }
+            Answered => $"{name} ok {seconds} s\n",
+            Failed failed => $"{name} failed {seconds} s: {failed.Reason}\n",
+            _ => "",
+        });
 
         return result;
     }
