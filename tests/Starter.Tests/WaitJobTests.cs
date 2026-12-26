@@ -90,7 +90,7 @@ public sealed class WaitJobTests : IDisposable
         ProgramRun run = RunScript("sh", "-c", "sleep 5 & echo building; printf 'error: no soup'; exit 1");
 
         Assert.EndsWith(":\nbuilding\nerror: no soup\n", run.Output);
-        Assert.Equal("building\nerror: no soup", File.ReadAllText(_log));
+        Assert.Equal("building\nerror: no soup\n", File.ReadAllText(_log));
     }
 
     [Fact]
@@ -111,6 +111,37 @@ public sealed class WaitJobTests : IDisposable
 
         string[] lines = run.Output.TrimEnd('\n').Split('\n');
         Assert.Equal(Enumerable.Range(3, 10).Select(step => $"step {step}"), lines[1..]);
+    }
+
+    [Fact]
+    public void Assert_a_windows_line_break_split_between_two_reads_ends_one_line()
+    {
+        RunScript("sh", "-c", "printf 'soup\\r'; sleep 1; printf '\\n\\nbread\\r\\n'");
+
+        Assert.Equal(["soup", "", "bread"], File.ReadAllLines(_log));
+    }
+
+    [Fact]
+    public void Assert_two_unfinished_lines_stay_apart()
+    {
+        RunScript("sh", "-c", "printf soup; printf burnt >&2");
+
+        Assert.Equal(["burnt", "soup"], File.ReadAllLines(_log).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Assert_a_long_line_stays_whole()
+    {
+        string dough = new string('a', 5000);
+
+        ProgramRun run = RunScript(
+            "sh",
+            "-c",
+            "printf %s \"$0\"; sleep 1; echo burnt >&2; sleep 1; echo done; exit 1",
+            dough);
+
+        Assert.EndsWith($":\nburnt\n{dough}done\n", run.Output);
+        Assert.Equal(["burnt", $"{dough}done"], File.ReadAllLines(_log));
     }
 
     [Fact]

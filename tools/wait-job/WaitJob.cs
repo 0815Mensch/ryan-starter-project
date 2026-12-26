@@ -3,23 +3,17 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
-using System.Text.RegularExpressions;
+using System.Text;
 
 namespace Tools;
 
-internal static partial class WaitJob
+internal static class WaitJob
 {
     private const double DefaultMinutes = 25;
     private const int TimedOutExitCode = 124;
     private const int CannotRunExitCode = 2;
 
     private static readonly TimeSpan LeftBehindOutputGrace = TimeSpan.FromMilliseconds(500);
-
-    private enum OutputStream
-    {
-        Output,
-        Error,
-    }
 
     public static int Main(string[] arguments) => arguments switch
     {
@@ -76,8 +70,8 @@ internal static partial class WaitJob
         using JobLog log = new JobLog(path);
         Task[] readers =
         [
-            CopyAsync(process.StandardOutput, OutputStream.Output, log),
-            CopyAsync(process.StandardError, OutputStream.Error, log),
+            CopyAsync(process.StandardOutput, log.Output, log),
+            CopyAsync(process.StandardError, log.Error, log),
         ];
         bool hasEnded = process.WaitForExit(limit);
         if (!hasEnded)
@@ -109,36 +103,31 @@ internal static partial class WaitJob
         }
     }
 
-    private static async Task CopyAsync(StreamReader output, OutputStream stream, JobLog log)
+    private static async Task CopyAsync(StreamReader output, OpenLine stream, JobLog log)
     {
         char[] buffer = new char[4096];
         int count = await output.ReadAsync(buffer);
         while (count > 0)
         {
-            log.Add(stream, new string(buffer, 0, count));
+            log.Add(stream, buffer.AsSpan(0, count));
             count = await output.ReadAsync(buffer);
         }
     }
 
-    // A carriage return at the very end may be the first half of a line break, so it stays open.
-    [GeneratedRegex(@"(?<=\n|\r(?=[^\n]))")]
-    private static partial Regex AfterLineBreak();
-
     private sealed class JobLog(string path) : IDisposable
     {
         private const int KeptLines = 10;
-        private const int LongestOpenLine = 4000;
 
-        private static readonly char[] LineBreaks = ['\r', '\n'];
-
-        private readonly StreamWriter _file = new StreamWriter(path) { AutoFlush = true };
+        private readonly StreamWriter _file = new StreamWriter(path);
         private readonly Queue<string> _lastLines = new Queue<string>();
         private readonly Lock _lock = new Lock();
-        private readonly string[] _openLines = ["", ""];
-        private bool _isMidLine;
         private bool _isClosed;
 
-        public void Add(OutputStream stream, string text)
+        public OpenLine Output { get; } = new OpenLine();
+
+        public OpenLine Error { get; } = new OpenLine();
+
+        public void Add(OpenLine stream, ReadOnlySpan<char> text)
         {
             lock (_lock)
             {
@@ -147,20 +136,15 @@ internal static partial class WaitJob
                     return;
                 }
 
-                string[] pieces = AfterLineBreak().Split(_openLines[(int)stream] + text);
-                foreach (string line in pieces[..^1])
+                foreach (char next in text)
                 {
-                    Write(line);
+                    if (stream.Add(next) is string line)
+                    {
+                        Write(line);
+                    }
                 }
 
-                string open = pieces[^1];
-                bool isFinished = open.EndsWith('\n') || open.Length > LongestOpenLine;
-                if (isFinished)
-                {
-                    Write(open);
-                }
-
-                _openLines[(int)stream] = isFinished ? "" : open;
+                _file.Flush();
             }
         }
 
@@ -173,16 +157,12 @@ internal static partial class WaitJob
                     return;
                 }
 
-                foreach (string rest in _openLines.Where(line => line.Length > 0))
+                foreach (string rest in new[] { Output.TakeRest(), Error.TakeRest() }.Where(rest => rest.Length > 0))
                 {
-                    if (_isMidLine)
-                    {
-                        _file.WriteLine();
-                    }
-
                     Write(rest);
                 }
 
+                _file.Flush();
                 _isClosed = true;
             }
         }
@@ -203,13 +183,43 @@ internal static partial class WaitJob
 
         private void Write(string line)
         {
-            _file.Write(line);
-            _isMidLine = line.IndexOfAny(LineBreaks, line.Length - 1) < 0;
-            _lastLines.Enqueue(line.TrimEnd(LineBreaks));
+            _file.WriteLine(line);
+            _lastLines.Enqueue(line);
             if (_lastLines.Count > KeptLines)
             {
                 _lastLines.Dequeue();
             }
+        }
+    }
+
+    private sealed class OpenLine
+    {
+        private readonly StringBuilder _text = new StringBuilder();
+        private bool _isAfterCarriageReturn;
+
+        public string? Add(char next)
+        {
+            bool completesWindowsBreak = _isAfterCarriageReturn && next == '\n';
+            _isAfterCarriageReturn = next == '\r';
+            if (completesWindowsBreak)
+            {
+                return null;
+            }
+
+            if (next is '\r' or '\n')
+            {
+                return TakeRest();
+            }
+
+            _text.Append(next);
+            return null;
+        }
+
+        public string TakeRest()
+        {
+            string rest = _text.ToString();
+            _text.Clear();
+            return rest;
         }
     }
 }
