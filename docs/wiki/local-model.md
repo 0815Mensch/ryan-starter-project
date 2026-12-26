@@ -23,7 +23,7 @@ The server in `tools/local-bridge` speaks [MCP](https://modelcontextprotocol.io)
 | `ask_local_llm` | Ask about named files, logs or a small piece of code |
 | `unload_local_llm` | Free the video memory |
 
-Set it up as in [Setup](setup.md#local-model-optional). `.mcp.json` registers it for assistants that read that file; in others, add the same command. To have it in every repository on your PC, register it once for your user account.
+Set it up as in [Setup](setup.md#local-model-optional), including `LOCAL_CODER_MODEL`: the server has no default model. `.mcp.json` registers it for assistants that read that file; in others, add the same command. To have it in every repository on your PC, register it once for your user account.
 
 ## Level 2: whole jobs for the local model
 
@@ -35,15 +35,11 @@ Not tried yet. The coordinator gives a job to the worker, the worker runs it on 
 
 ## What to hand over
 
-Test before you trust a model: `bench.py` in `tools/local-bridge` takes model names and writes one report per model. A kind of work is handed over only if all its tasks pass.
+No model is recommended until it passes the benchmark. Test each model before you trust it: `bench.py` in `tools/local-bridge` takes model names and writes one report per model, `bench-report-<model>.md`. A kind of work is handed over only if all its tasks pass.
 
-With `qwen3.5:9b` on a 16 GB card (2026-12-25), about 2 seconds an answer:
+    uv run --directory tools/local-bridge --locked bench.py <model>
 
-| Passed | Failed |
-|---|---|
-| Finding things in logs and long files, simple bugs, summaries, plain records | Working out what code does, a parser, following the coding rules |
-
-Thinking fixed the code tracing but took up to 200 seconds.
+The kinds of work are in [AGENTS.md](../../AGENTS.md#local-model-only-where-its-tools-exist).
 
 ## Traps
 
