@@ -7,6 +7,8 @@ public sealed class WaitJobTests : IDisposable
 {
     private const string TimeoutOption = "--timeout";
 
+    private static readonly string[] ShellCommand = ["sh", "-c"];
+
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
 
     private string _log = "";
@@ -26,7 +28,7 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_a_successful_job_gives_one_line_and_a_log_with_all_output()
     {
-        ProgramRun run = RunScript("sh", "-c", "echo soup; echo burnt >&2");
+        ProgramRun run = RunShell("echo soup; echo burnt >&2");
 
         Assert.Matches(@"^ok after \d+ s, all output in \S+\n$", run.Output);
         string[] logged = File.ReadAllLines(_log);
@@ -38,7 +40,7 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_a_failed_job_shows_its_last_10_lines_and_keeps_its_exit_code()
     {
-        ProgramRun run = RunScript("sh", "-c", "for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo step $i; done; exit 3");
+        ProgramRun run = RunShell("for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo step $i; done; exit 3");
 
         string[] lines = run.Output.TrimEnd('\n').Split('\n');
         Assert.Matches(@"^failed with exit code 3 after \d+ s, all output in \S+:$", lines[0]);
@@ -52,13 +54,12 @@ public sealed class WaitJobTests : IDisposable
     {
         string late = Path.Combine(_folder, "late");
 
-        ProgramRun run = RunScript(
+        ProgramRun run = RunScript([
             TimeoutOption,
             "0.02",
-            "sh",
-            "-c",
+            .. ShellCommand,
             "echo started; (sleep 4; touch \"$0\") & sleep 60",
-            late);
+            late]);
 
         Assert.Matches(@"^stopped at the time limit after \d+ s, all output in \S+:\nstarted\n$", run.Output);
         Assert.Equal(124, run.ExitCode);
@@ -79,7 +80,7 @@ public sealed class WaitJobTests : IDisposable
     {
         Stopwatch watch = Stopwatch.StartNew();
 
-        ProgramRun run = RunScript("sh", "-c", "sleep 40 & echo served");
+        ProgramRun run = RunShell("sleep 40 & echo served");
 
         Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30));
         Assert.Contains("served", File.ReadAllLines(_log));
@@ -89,7 +90,7 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_a_last_line_without_a_break_is_kept_beside_a_process_left_behind()
     {
-        ProgramRun run = RunScript("sh", "-c", "sleep 5 & echo building; printf 'error: no soup'; exit 1");
+        ProgramRun run = RunShell("sleep 5 & echo building; printf 'error: no soup'; exit 1");
 
         Assert.EndsWith(":\nbuilding\nerror: no soup\n", run.Output);
         Assert.Equal("building\nerror: no soup\n", File.ReadAllText(_log));
@@ -98,7 +99,7 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_an_error_in_the_middle_of_a_line_does_not_cut_it()
     {
-        RunScript("sh", "-c", "printf 'baking... '; sleep 1; echo 'oven hot' >&2; sleep 1; echo done");
+        RunShell("printf 'baking... '; sleep 1; echo 'oven hot' >&2; sleep 1; echo done");
 
         Assert.Equal(["oven hot", "baking... done"], File.ReadAllLines(_log));
     }
@@ -106,9 +107,7 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_every_step_of_a_progress_display_counts_as_a_line()
     {
-        ProgramRun run = RunScript(
-            "sh",
-            "-c",
+        ProgramRun run = RunShell(
             "for i in 1 2 3 4 5 6 7 8 9 10 11 12; do printf \"step $i\\r\"; done; exit 1");
 
         string[] lines = run.Output.TrimEnd('\n').Split('\n');
@@ -118,7 +117,7 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_a_windows_line_break_split_between_two_reads_ends_one_line()
     {
-        RunScript("sh", "-c", "printf 'soup\\r'; sleep 1; printf '\\n\\nbread\\r\\n'");
+        RunShell("printf 'soup\\r'; sleep 1; printf '\\n\\nbread\\r\\n'");
 
         Assert.Equal(["soup", "", "bread"], File.ReadAllLines(_log));
     }
@@ -126,7 +125,7 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_two_unfinished_lines_stay_apart()
     {
-        RunScript("sh", "-c", "printf soup; printf burnt >&2");
+        RunShell("printf soup; printf burnt >&2");
 
         Assert.Equal(["burnt", "soup"], File.ReadAllLines(_log).Order(StringComparer.Ordinal));
     }
@@ -136,9 +135,7 @@ public sealed class WaitJobTests : IDisposable
     {
         string dough = new string('a', 5000);
 
-        ProgramRun run = RunScript(
-            "sh",
-            "-c",
+        ProgramRun run = RunShell(
             "printf %s \"$0\"; sleep 1; echo burnt >&2; sleep 1; echo done; exit 1",
             dough);
 
@@ -172,6 +169,9 @@ public sealed class WaitJobTests : IDisposable
         Assert.Single(run.Output.TrimEnd('\n').Split('\n'));
         Assert.Equal(2, run.ExitCode);
     }
+
+    private ProgramRun RunShell(string command, params string[] arguments) =>
+        RunScript([.. ShellCommand, command, .. arguments]);
 
     private ProgramRun RunScript(params string[] arguments)
     {

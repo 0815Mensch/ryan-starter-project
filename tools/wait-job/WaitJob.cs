@@ -13,6 +13,8 @@ internal static class WaitJob
     private const int TimedOutExitCode = 124;
     private const int CannotRunExitCode = 2;
     private const string TimeoutOption = "--timeout";
+    private const string LogFolderPrefix = "wait-job-";
+    private const string LogFileName = "job.log";
 
     private static readonly TimeSpan LeftBehindOutputGrace = TimeSpan.FromMilliseconds(500);
 
@@ -67,7 +69,7 @@ internal static class WaitJob
     {
         Stopwatch watch = Stopwatch.StartNew();
         process.StandardInput.Close();
-        string path = Path.Combine(Directory.CreateTempSubdirectory("wait-job-").FullName, "job.log");
+        string path = Path.Combine(Directory.CreateTempSubdirectory(LogFolderPrefix).FullName, LogFileName);
         using JobLog log = new JobLog(path);
         Task[] readers =
         [
