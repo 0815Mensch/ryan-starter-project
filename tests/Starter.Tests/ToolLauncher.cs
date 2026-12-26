@@ -20,7 +20,7 @@ internal static class ToolLauncher
         string workingFolder,
         params string[] arguments)
     {
-        ProcessStartInfo toolStart = PrepareStart(toolFile, workingFolder, arguments);
+        ProcessStartInfo toolStart = PrepareStart(toolFile: toolFile, workingFolder: workingFolder, arguments);
         return new ProcessStartInfo("sh", ["-c", PipeTypedLine, "sh", toolStart.FileName, .. toolStart.ArgumentList])
         {
             WorkingDirectory = workingFolder,

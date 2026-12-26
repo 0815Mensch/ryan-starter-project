@@ -48,7 +48,9 @@ internal static partial class PrStatus
     {
         string repository = GitHub.FindRepository();
         List<JsonElement> pullRequests =
-            GitHub.ReadList(GitHub.BuildApiPath(repository, "pulls?state=open"), findItems: page => page);
+            GitHub.ReadList(
+                GitHub.BuildApiPath(repository: repository, resource: "pulls?state=open"),
+                findItems: page => page);
         IEnumerable<string> lines = pullRequests.Count == 0
             ? [$"No open pull request in {repository}."]
             : pullRequests.Select(pullRequest => Describe(repository, pullRequest)).ToList();
@@ -73,7 +75,7 @@ internal static partial class PrStatus
 
     private static string ReadMergeable(string repository, int number)
     {
-        JsonElement pullRequest = GitHub.Read(GitHub.BuildApiPath(repository, $"pulls/{number}"));
+        JsonElement pullRequest = GitHub.Read(GitHub.BuildApiPath(repository: repository, resource: $"pulls/{number}"));
         return pullRequest.GetProperty("mergeable").ValueKind switch
         {
             JsonValueKind.True => "yes",
@@ -84,7 +86,7 @@ internal static partial class PrStatus
 
     private static string SummarizeChecks(string repository, string commit)
     {
-        string path = GitHub.BuildApiPath(repository, $"commits/{commit}");
+        string path = GitHub.BuildApiPath(repository: repository, resource: $"commits/{commit}");
         List<CheckState> states =
         [
             .. GitHub.ReadList($"{path}/check-runs", findItems: page => page.GetProperty("check_runs"))
@@ -121,7 +123,9 @@ internal static partial class PrStatus
     };
 
     private static List<string> ReadTrustedComments(string repository, int number) =>
-        GitHub.ReadList(GitHub.BuildApiPath(repository, $"issues/{number}/comments"), findItems: page => page)
+        GitHub.ReadList(
+                GitHub.BuildApiPath(repository: repository, resource: $"issues/{number}/comments"),
+                findItems: page => page)
             .Where(comment => TrustedAuthors.Contains(ReadText(comment, "author_association")))
             .Select(comment => ReadText(comment, "body"))
             .ToList();

@@ -60,7 +60,9 @@ internal static class CheckOpenPrs
     }
 
     private static List<PullRequest> ReadOpenPullRequests(string repository) =>
-        GitHub.ReadList(GitHub.BuildApiPath(repository, "pulls?state=open"), findItems: page => page)
+        GitHub.ReadList(
+                GitHub.BuildApiPath(repository: repository, resource: "pulls?state=open"),
+                findItems: page => page)
             .Select(ReadPullRequest)
             .ToList();
 
