@@ -200,7 +200,11 @@ public sealed class WaitJobTests : IDisposable
 
     private ProgramRun RunScript(params string[] arguments)
     {
-        ProgramRun run = ProgramRun.Start(ToolScript.Prepare("wait-job/WaitJob.cs", CreateFolder(), arguments));
+        ProcessStartInfo start = ToolLauncher.PrepareStart(
+            toolFile: "wait-job/WaitJob.cs",
+            workingFolder: CreateFolder(),
+            arguments);
+        ProgramRun run = ProgramRun.Start(start);
         _log = Regex.Match(run.Output, "all output in (.+?):?\n").Groups[1].Value;
         if (_log.Length > 0)
         {
