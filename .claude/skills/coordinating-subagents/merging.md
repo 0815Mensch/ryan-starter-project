@@ -22,7 +22,7 @@ Right before merging, read all waiting messages. A pull request that the coordin
 The user merges everything else, also:
 
 - anything mixed
-- a PR without a CI run, as with `[skip ci]`, unless the workflow ignores its changed paths ("Checks before merging")
+- a PR without a CI run, as with `[skip ci]`, unless the only reason is that the workflow ignores every changed path ("Checks before merging")
 - a fix in the product code that came with a test
 - a deleted or weakened test
 - a new or changed approved picture

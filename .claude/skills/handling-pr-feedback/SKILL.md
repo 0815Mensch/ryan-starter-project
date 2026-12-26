@@ -24,11 +24,11 @@ A general PR comment has no thread. It also gets one commit, and the answer is a
 
 ## A red check
 
-Never read a job log whole: it costs far more than the few lines that matter. Print only the failing lines, with 3 lines around each:
+Never read a job log whole: it costs far more than the few lines that matter. Print only the failing lines, with a few lines around each:
 
 ```bash
 gh api repos/<owner>/<repo>/actions/jobs/<job-id>/logs | sed 's/\x1b\[[0-9;]*m//g' |
-  grep -n -C3 -E '##\[error\]|error [A-Z]+[0-9]+|Z failed |FAIL' | head -n 60
+  grep -n -B3 -A6 -E '##\[error\]|error [A-Z]+[0-9]+|Z failed |FAIL' | head -n 60
 ```
 
 `<job-id>` is the number after `/job/` in the failed check's link.
