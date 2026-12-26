@@ -11,6 +11,9 @@ internal static class CheckOpenPrs
     private const int PageSize = 100;
     private const int ShortCommitLength = 7;
     private const int ShownLines = 15;
+    private const string Remote = "origin";
+    private const string MainRef = $"refs/remotes/{Remote}/main";
+    private const string LogExtension = ".log";
 
     public static int Main()
     {
@@ -27,8 +30,8 @@ internal static class CheckOpenPrs
 
     private static int CheckAll()
     {
-        Run("git", "fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main");
-        string mainCommit = Run("git", "rev-parse", "refs/remotes/origin/main").Trim();
+        Run("git", "fetch", "-q", Remote, $"+refs/heads/main:{MainRef}");
+        string mainCommit = Run("git", "rev-parse", MainRef).Trim();
         List<PullRequest> pullRequests = ReadOpenPullRequests(FindRepository());
         string folder = Directory.CreateTempSubdirectory("check-open-prs-").FullName;
         int checkedCount = 0;
@@ -59,7 +62,7 @@ internal static class CheckOpenPrs
 
     private static string FindRepository()
     {
-        string url = Run("git", "remote", "get-url", "origin").Trim().TrimEnd('/');
+        string url = Run("git", "remote", "get-url", Remote).Trim().TrimEnd('/');
         string[] parts = url.Replace(':', '/').Split('/');
         if (parts.Length < 2)
         {
@@ -107,7 +110,7 @@ internal static class CheckOpenPrs
 
     private static ICheckResult FetchAndCheck(int number, string mainCommit, string folder)
     {
-        Outcome fetch = Start("git", "fetch", "-q", "origin", $"refs/pull/{number}/head");
+        Outcome fetch = Start("git", "fetch", "-q", Remote, $"refs/pull/{number}/head");
         if (fetch.ExitCode != 0)
         {
             return new Failed($"could not be fetched: {FirstLine(fetch.Errors)}");
@@ -118,7 +121,7 @@ internal static class CheckOpenPrs
         try
         {
             ICheckResult taken = TakeMain(tree, mainCommit);
-            return taken is Passed ? RunCheck(tree, Path.Combine(folder, $"{number}.log")) : taken;
+            return taken is Passed ? RunCheck(tree, Path.Combine(folder, $"{number}{LogExtension}")) : taken;
         }
         finally
         {
@@ -174,7 +177,7 @@ internal static class CheckOpenPrs
 
     private static void DeleteUnlessItHoldsLogs(string folder)
     {
-        if (!Directory.EnumerateFiles(folder, "*.log").Any())
+        if (!Directory.EnumerateFiles(folder, $"*{LogExtension}").Any())
         {
             Directory.Delete(folder, recursive: true);
         }
