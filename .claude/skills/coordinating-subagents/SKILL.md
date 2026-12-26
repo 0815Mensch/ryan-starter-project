@@ -49,7 +49,7 @@ Never work around a refusal.
 Cost is calls times context.
 
 - One session per story; the next story gets a fresh one.
-- Over 150k tokens of context, a session, the coordinating one too, hands over to a fresh one by itself: "Handing over".
+- Over 150k tokens of context, a session hands over to a fresh one by itself: "Handing over". The coordinating session does not: it relies on automatic compaction.
 - Before giving a worker new work, the coordinating session reads `external_metadata.context_usage.used_tokens` with `get_session`; over 150k, it starts a fresh session instead.
 - Combine independent commands in one call and trim output at the source (`--jq`, `tail`, `git diff --stat` before the diff).
 - Never load whole session lists or transcripts when one field is needed.
@@ -58,7 +58,7 @@ Cost is calls times context.
 
 ## Handing over
 
-A session, never a subagent (`get_session` shows it its parent), checks its own size at each task boundary (a PR opened, a review or a comment handled and pushed), before the next step and with no subagent running: `get_session` without `session_id`, `external_metadata.context_usage.used_tokens`. The value is from the end of its last turn. When it reads 0, or the turn has run long, add up `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` in `message.usage` of its newest own event instead (`list_events`, own ID, `kinds: ["assistant"]`, `limit` 10; skip events with a `parent_tool_use_id`). Over 150k, it hands over:
+A session, never the coordinating one or a subagent (`get_session` shows it its parent), checks its own size at each task boundary (a PR opened, a review or a comment handled and pushed), before the next step and with no subagent running: `get_session` without `session_id`, `external_metadata.context_usage.used_tokens`. The value is from the end of its last turn. When it reads 0, or the turn has run long, add up `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` in `message.usage` of its newest own event instead (`list_events`, own ID, `kinds: ["assistant"]`, `limit` 10; skip events with a `parent_tool_use_id`). Over 150k, it hands over:
 
 1. Commit and push. Name its scheduled tasks that are still needed in the prompt: they cannot move to another session.
 2. `unsubscribe_pr_activity` for every PR it holds: a PR's events go to one session.
@@ -80,8 +80,6 @@ Leave to master: the tracker, merge. Over 150k tokens: coordinating-subagents, "
 ```
 
 **When it cannot create a session** (no such tool, refused, failed, or `get_session` shows `lineage.depth` at its `limit`): it sends the coordinating session the prompt above as its "blocked" message, unsubscribed, so that the successor can subscribe. Once the answer names that session, it does step 6. With no coordinating session, or when that one cannot either, it subscribes again, tells the user in one line and carries on.
-
-The coordinating session hands over the same way, without a PR: the prompt is "Start as master session like the project says", the running sessions, the open PRs, the scheduled tasks to create again and what the user decided. It tells the user instead, with the new ID (to set as `MERGE_COORDINATOR_SESSION` where that is used), and sends each running session that ID.
 
 ## Lead developer
 
