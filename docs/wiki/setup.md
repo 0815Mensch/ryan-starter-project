@@ -22,3 +22,20 @@ For Claude Code on your own PC, to hand routine work to a model on your GPU.
 Test the model on your PC before you hand it work, in the repository folder, with its name:
 
     uv run --directory tools/local-bridge --locked bench.py <model>
+
+## Jira script (optional)
+
+For a project whose tickets are in Jira Cloud: [the script](../../specs/jira/spec.md) searches, moves and comments them. It needs the address of your site and a login: the e-mail address of your Atlassian account and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). Create it without scopes: a token with scopes does not work on the site's own address.
+
+Type the token only where the steps below say so, never into a chat, a command or a file of the repository.
+
+**Cloud session**, once per environment:
+
+1. In the environment's settings, set the variable `JIRA_SITE_URL` to `https://<site>.atlassian.net`. Leave `JIRA_EMAIL` and `JIRA_API_TOKEN` unset. It reaches a session at its next start.
+2. Let a session ask you for the network secret, or add it in the environment's settings under Network secrets: host `<site>.atlassian.net`, type basic, the e-mail address as user name, the token as password.
+
+The network then adds the login to each request to that host, and no session sees the token. Every session of the environment can use it, other people's too if the environment is shared.
+
+**PC:** set `JIRA_SITE_URL`, `JIRA_EMAIL` and `JIRA_API_TOKEN` as environment variables of your user, then start Claude Code again.
+
+Try it: `dotnet run tools/jira/Jira.cs -- search 'assignee = currentUser()'`.
