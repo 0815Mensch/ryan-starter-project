@@ -26,10 +26,12 @@ Copy and tick off:
 - [ ] 9. Final review (loop until clean pass)
 ```
 
+Small change: phases 6, 7 and 9 are one pass after phase 8 (reviewing-work, "Small changes").
+
 **Files:** spec at `specs/<feature>/spec.md`. Temporary material (implementation plan, findings, task lists) in `specs/<feature>/work/`.
 
 ## Scale to the task, never skip
-A one-line bug fix gets a three-line spec (Description, one acceptance criterion that reproduces the bug, one slice) and a plan of one short task, and still gets every phase. For small changes, reviewing-work does phases 6, 7 and 9 in one pass after finalize.
+A one-line bug fix gets a three-line spec (Description, one acceptance criterion that reproduces the bug, one slice) and a plan of one short task, and still gets every phase.
 
 ## Design documents
 A design document without code gets phase 2 only.
@@ -85,7 +87,7 @@ After implementation. The finalized spec is documentation, mainly for people.
 2. Delete `specs/<feature>/work/`.
 3. Rewrite `spec.md` to only Description and Acceptance criteria, one spec per feature. Make it quick to read: plain words, a clear order, related criteria grouped under short headings. No longer than needed, and no added sections such as "how it works". Criteria keep their numbers and are never weakened or changed in meaning.
 4. Run the full test suite; verify each criterion maps to a passing test and the spec states nothing the code does not do.
-5. Tick `[x]` for every criterion that is fulfilled and tested. A criterion only the user can check, such as behaviour on real hardware, stays `[ ]` until they confirm it. Name every open box in the final message.
+5. Tick `[x]` for every criterion that is fulfilled and tested. A criterion only the user can check, such as behaviour on real hardware, stays `[ ]` until they confirm it.
 
 ## 9. Final review
 Final review with reviewing-work, until a clean pass. Then the Proof of testing comment (reviewing-work). Only then call the PR ready.
@@ -118,4 +120,4 @@ Final review with reviewing-work, until a clean pass. Then the Proof of testing 
 **All of these mean: create or fix the spec, then continue from the earliest skipped phase.**
 
 ## Final message
-Short summary: what changed, slice list, assumptions. No process recap.
+Short summary: what changed, slice list, assumptions, every open box (phase 8) and ideas for later (writing-code-well). No process recap.
