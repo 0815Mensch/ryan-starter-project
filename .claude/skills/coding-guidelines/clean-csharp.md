@@ -119,13 +119,16 @@ foreach (string path in old.Append(target))                            // good
 
 ## Types
 
-### 12. A method returns a named type, not a tuple (review)
+### 12. A named type crosses a method's border, not a tuple (review)
+This holds for a return value, a parameter, a property and a field. Free: a tuple that stays inside one method body.
 ```csharp
 (string, string?) Resolve(string entered)                              // bad: which text is what?
+void Serve(params (string, int)[] dishes)                              // bad: what is the number?
 
 FolderResult FindFolder(string entered)                                // good: one type per outcome
 record FolderFound(string Path) : FolderResult;
 record FolderMissing(string Problem) : FolderResult;
+void Serve(params Portion[] portions)                                  // good: record Portion(string Dish, int Grams)
 ```
 
 ### 13. Text from outside becomes a type once, where it comes in (review)
@@ -137,10 +140,13 @@ Seat seat = Seat.Parse(text);                                          // good, 
 if (seat is TableSeat table) { number = table.Number; }
 ```
 
-### 14. One state is one enum, not several bools (review)
+### 14. One state is one enum, not several bools or a text (review)
+A text that stands for a state and is compared with fixed values is a state too. It is compared only where it comes in (rule 13) and turns into text only where it is written out.
 ```csharp
 bool isRunning;  bool hasFailed;  bool isClosed;                       // bad: running and closed at once?
+if (size == "large")                                                   // bad: "big" builds too
 enum PrinterState { Waiting, Running, Failed, Closed }                 // good
+if (size == Size.Large)                                                // good
 ```
 
 ### 15. Never `!` to silence a null warning * (review)
@@ -256,7 +262,7 @@ var prices = menu.Select(dish => new { dish.Name, dish.Price });       // good: 
 if (order is { Note: var note })                                       // good: the note may be null
 ```
 
-## Test values and constructors
+## Test values, constructors and parameters
 
 ### 26. A test value has a name, never a bare row of `true` and `false` (review)
 Attribute rows such as `[InlineData]` too.
@@ -267,7 +273,7 @@ Attribute rows such as `[InlineData]` too.
 ```
 
 ### 27. A constructor does no side work, the caller does it (review)
-It only takes what it gets. Creating a folder or writing a file happens before, where the reader sees it.
+It only takes what it gets. Creating a folder or writing a file happens before, where the reader sees it. Free: the constructor of a test class, which is the test's setup.
 ```csharp
 public OrderStore(string folder)                                       // bad: `new` writes to the disk
 {
@@ -277,4 +283,12 @@ public OrderStore(string folder)                                       // bad: `
 
 Directory.CreateDirectory(folder);                                     // good: the caller does it,
 OrderStore store = new OrderStore(folder);                             // the constructor only keeps the path
+```
+
+### 28. A parameter keeps the value it came with (review)
+A changed value gets its own local with its own name. Free: `ref` and `out`, which are there to be changed.
+```csharp
+guest = guest.Trim();                                                  // bad: the parameter guest now means two things
+
+string trimmedGuest = guest.Trim();                                    // good
 ```
