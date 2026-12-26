@@ -5,6 +5,8 @@ namespace Starter.Tests;
 
 internal sealed class MockGh
 {
+    private const string ProgramName = "gh";
+
     private const string Script = """
         #!/bin/sh
         answer="$(dirname "$0")/$(printf %s "$2" | tr -c 'A-Za-z0-9' _)"
@@ -17,7 +19,7 @@ internal sealed class MockGh
     public MockGh(string folder)
     {
         _folder = Directory.CreateDirectory(folder).FullName;
-        string path = Path.Combine(_folder, "gh");
+        string path = Path.Combine(_folder, ProgramName);
         File.WriteAllText(path, Script.ReplaceLineEndings("\n"));
         if (!OperatingSystem.IsWindows())
         {
