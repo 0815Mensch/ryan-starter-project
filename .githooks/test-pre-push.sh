@@ -35,6 +35,7 @@ says() {
   grep --quiet "$pattern" "$tmp/out" || report_failure "output lacks: $pattern"
 }
 install_hook() { sh .githooks/install >"$tmp/out" 2>&1; }
+install_hook_and_capture_stdout_only() { sh .githooks/install >"$tmp/out"; }
 expect_file() {
   file=$1 content=$2 file_case=$3
   [ "$(cat "$file")" = "$content" ] || report_failure "$file_case: want '$content' in $file, got '$(cat "$file")'"
@@ -60,7 +61,7 @@ git add .githooks && git commit -qm hooks
 git push -q origin main
 export CHECK_LOG="$tmp/checks"
 printf '%s\n' "$lint_hook" >"$hook"
-sh .githooks/install >"$tmp/out" || report_failure 'another hook: want the install to pass'
+install_hook_and_capture_stdout_only || report_failure 'another hook: want the install to pass'
 says 'pre-push.old and no longer runs'
 expect_file "$hook.old" "$lint_hook" 'another hook is kept'
 expect_our_hook 'another hook'
