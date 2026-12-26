@@ -22,6 +22,17 @@ gh api repos/<owner>/<repo>/pulls/<number>/comments/<comment-id>/replies \
 
 A general PR comment has no thread. It also gets one commit, and the answer is a normal PR comment with the link.
 
+## A red check
+
+Never read a job log whole: it costs far more than the few lines that matter. Print only the failing lines, with a few lines around each:
+
+```bash
+gh api repos/<owner>/<repo>/actions/jobs/<job-id>/logs | sed 's/\x1b\[[0-9;]*m//g' |
+  grep -n -B3 -A6 -E '##\[error\]|error [A-Z]+[0-9]+|Z failed |FAIL' | head -n 60
+```
+
+`<job-id>` is the number after `/job/` in the failed check's link.
+
 ## Other cases
 
 | Thread | Do |

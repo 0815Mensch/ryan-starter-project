@@ -12,4 +12,14 @@ A push that does not build fails in CI and costs minutes. A git pre-push hook fi
 - [x] 5. Deleting a branch, or pushing a commit without `global.json` (pictures only), builds nothing and goes through.
 - [x] 6. Uncommitted files and the checkout are neither tested nor changed.
 - [x] 7. After `./install.sh`, and at the start of a Claude cloud session in this repo, the hook is in git's hooks folder, so it also checks pushes of branches that do not have it yet.
+- [x] 15. Given another pre-push hook is already in git's hooks folder, when ours is installed, then the other one is kept as `pre-push.old` and a message says so, and that it no longer runs. If `pre-push.old` exists too, nothing is changed and the install fails with a message.
+- [x] 16. Given our hook, also an older version of it, is already in git's hooks folder, when ours is installed, then it is replaced and no copy is kept, and an existing `pre-push.old` stays unchanged. A hook is ours if it has the refusal line of `.githooks/pre-push`, so later versions keep that line.
 - [x] 8. The skills say that a push goes through the hook and `--no-verify` is not used.
+
+### The check
+
+- [x] 10. Given a checkout that passes and has no NuGet advisory, when the check runs, then it prints at most 200 bytes.
+- [x] 11. Given a build error, when the check runs, then it fails and prints the error once, with file and line.
+- [x] 12. Given a failing test, when the check runs, then it fails and prints the test's name and message.
+- [x] 13. Given a package missing from or left over in a `packages.lock.json`, when the check runs, then it fails with a message.
+- [x] 14. Given a broken git hook or merge guard, when the check runs, also in CI, then it fails.

@@ -15,6 +15,7 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | [Wait job](../../specs/wait-job/spec.md) | A long job runs without a session watching all its output |
 | [Install](../../specs/install/spec.md) | One script sets up a fresh Linux machine |
 | [Jira script](../../specs/jira/spec.md) | Five Jira jobs that print a few lines |
+| [Upstream skills](../../specs/upstream-skills/spec.md) | A monthly check says when superpowers changed a copied skill |
 | [Agent instructions](../../specs/agent-instructions/spec.md) | Instructions for any coding assistant live in `AGENTS.md` |
 
 [Back to wiki home](../README.md)

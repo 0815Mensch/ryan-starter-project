@@ -7,11 +7,13 @@ description: "Use when writing, changing or reviewing code in any language, or d
 
 **C#:** before writing or reviewing C#, also read [clean-csharp.md](clean-csharp.md). It is just as binding.
 
+**Shell:** before writing or reviewing a shell script or a hook, also read [clean-shell.md](clean-shell.md). It is just as binding.
+
 - **Comments:** the default is delete, for `///` and XML summaries too. A comment stays only if deleting it would likely cause a wrong future change (a change a test would catch does not count), or if it marks a key that an outside program hardcodes. It never says what the code or a test does, or what a name already says: rename or extract instead.
 - **Clean code:** small single-purpose functions, no dead code, no speculative abstraction. The build refuses a method with a complexity above 12: split it, also an old one, and never exempt it. Split a class that has several jobs.
 - **Names:**
   - One word for one meaning, in code and tests: `OrderLoaded` and `MenuLoaded`, not `Loaded` and `Load`.
-  - A test double is a "mock", in code, tests and text: no other word, such as "stand-in" or "fake".
+  - A test double is a "mock", in code, tests and text: no other word, such as "fake", "stub", "dummy" or "stand-in". These four are refused in the names of types in a test project and of files under `tests` (build: dotnet test); review checks the rest: other words for a mock, all other names, text and folder names.
   - A method name is a verb that says what the method does, also that it changes, creates or deletes something: `CreateAndCheck`, not `Resolve`.
   - Types, methods (local functions too), constant fields, static readonly fields and enum values are `PascalCase`; everything local, parameters and local constants too, is `camelCase`; other private fields are `_camelCase` (build; enum values and LINQ range variables: review). A record's positional parameters are properties: not part of this rule.
   - Async methods end in `Async`, except tests (build, if marked `async`).
@@ -23,5 +25,5 @@ description: "Use when writing, changing or reviewing code in any language, or d
 - **Few conditionals:** prefer guard clauses, lookup tables, polymorphism and pattern matching; make invalid states unrepresentable.
 - **Performance:** as little overhead as possible: it should run well on a weak PC next to other programs. No needless work: events rather than polling, no redraw without a change. Choose data structures and complexity up front; avoid needless allocation, copying and repeated work; back hot-path claims with a benchmark.
 - **Small PRs:** one concern per PR, as small as reasonable. The user prefers eight PRs of 10 lines over one of 80. Tests ship in the same PR as the code.
-- **Tests:** new behavior, bug fixes and edge cases have useful tests (see writing-code-well). Always write the test first, except for code no test can reach. Keep tests fast, deterministic and independent. A test name is a sentence with underscores that says what is checked, starting with `Assert`: `Assert_the_file_is_logged`, not `The_file_is_logged`. Only end-to-end tests speak in the first person: `I_quit_and_the_file_is_logged`. Rename old ones when you touch their file. A helper that two test classes use gets its own file.
+- **Tests:** new behavior, bug fixes and edge cases have useful tests, written first where a test can reach the code: writing-code-well, "While writing" and "Useful tests". Keep tests fast, deterministic and independent. A test name is a sentence with underscores that says what is checked, starting with `Assert_`: `Assert_the_file_is_logged`, not `The_file_is_logged`. Only end-to-end tests speak in the first person and start with `I_`: `I_quit_and_the_file_is_logged`. Another start is refused (build: dotnet test); review checks that the name is a sentence and that only end-to-end tests use `I_`. A helper that two test classes use gets its own file.
 - **Secrets:** never read, print or request secrets (`.env`, keys, tokens, credentials), even when the task says to check them. Refer to them by variable name, ask the user for key names, and use placeholders.
