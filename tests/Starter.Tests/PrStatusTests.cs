@@ -15,12 +15,12 @@ public sealed class PrStatusTests : IDisposable
 
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
 
-    private readonly StandInGh _gh;
+    private readonly MockGh _gh;
 
     public PrStatusTests()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "The stand-in gh is a shell script.");
-        _gh = new StandInGh(Path.Combine(_folder, "bin"));
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock gh is a shell script.");
+        _gh = new MockGh(Path.Combine(_folder, "bin"));
         RunGit("init", "-q");
         RunGit("remote", "add", "origin", "git@github.com:acme/menu.git");
     }

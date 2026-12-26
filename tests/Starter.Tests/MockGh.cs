@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Starter.Tests;
 
-internal sealed class StandInGh
+internal sealed class MockGh
 {
     private const string Script = """
         #!/bin/sh
@@ -14,7 +14,7 @@ internal sealed class StandInGh
 
     private readonly string _folder;
 
-    public StandInGh(string folder)
+    public MockGh(string folder)
     {
         _folder = Directory.CreateDirectory(folder).FullName;
         string path = Path.Combine(_folder, "gh");
