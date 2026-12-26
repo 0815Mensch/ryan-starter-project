@@ -203,7 +203,7 @@ public sealed class CheckOpenPrsTests : IDisposable
     [Fact]
     public void Assert_a_check_that_asks_for_input_gets_none()
     {
-        Commit(".githooks/check", "if read -r typed; then exit 1; fi\n");
+        Commit(".githooks/check", "typed=$(timeout 10 cat) && [ -z \"$typed\" ]\n");
         RunGit(_clone, "push", "-q", "origin", "main");
         OpenPullRequest(number: 4, Dessert, "cake\n");
         AnswerList(page: 1, _pulls);

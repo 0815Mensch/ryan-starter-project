@@ -20,7 +20,7 @@ public sealed class SharedToolCodeTests : IDisposable
         string expected = $"#:property SharedHash={ComputeHash(Path.Combine(tools, "shared"))}";
 
         string[] users = Directory.GetFiles(tools, "*.cs", SearchOption.AllDirectories)
-            .Where(file => File.ReadAllLines(file).Contains(UsesSharedCode))
+            .Where(file => File.ReadAllLines(file).Contains(UsesSharedCode, StringComparer.OrdinalIgnoreCase))
             .ToArray();
 
         Assert.NotEmpty(users);
