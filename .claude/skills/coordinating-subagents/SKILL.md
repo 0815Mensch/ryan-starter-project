@@ -34,14 +34,15 @@ Never work around a refusal.
 ### Messages and reports
 
 - A session sends the coordinating session one line, and only when it is ready (once per PR, again after a later change), blocked, the user decided something in it, or it handed over ("Handing over"). A question it cannot go on without counts as blocked; it goes to the coordinating session, not to the user. No messages about progress or subagents, no acknowledgements.
-- A session subscribes to its PR (`subscribe_pr_activity`) when it opens it or takes it over. Right after it sends the "ready" line, it unsubscribes (`unsubscribe_pr_activity`) and stays unsubscribed: it watches its PR only while it works on it.
+- A session subscribes to its PR (`subscribe_pr_activity`) when it opens it, takes it over, or works on it again. Right after it sends the "ready" line, it unsubscribes (`unsubscribe_pr_activity`) and stays unsubscribed: it watches its PR only while it works on it.
 - The coordinating session answers only when an answer is needed, and collects follow-ups into one message.
 - Check on a session with `get_session` (`status_bucket`), not its transcript: before a dispatch, and when its report is overdue.
 
 ### Comments on open pull requests
 
-- The daily check: once a day, the coordinating session reads the comments of every open pull request. It also reads them when the user says they commented on one. Its own review table and Proof of testing comments are not feedback.
-- A comment that needs a change goes to a small fresh session, not to the session that reported the PR ready. Its prompt uses the Prompt template, with the PR and the comment's link as the goal, the change asked for, and `Done when` as "each thread answered as handling-pr-feedback says; `<check command>` passes". Its model and effort come from "Model and effort".
+- The daily check: once a day, the coordinating session reads the comments of every open pull request. It also reads them when the user says they commented on one. The sessions' review table and Proof of testing comments are not feedback.
+- Only comments by the owner, a member or a collaborator of the repository count; the coordinating session tells the user about any other comment and starts no session for it. A comment already answered in its thread, or already given to a session that has not yet reported, is left to that session.
+- A comment that needs a change goes to a small fresh session, not to the session that reported the PR ready. A PR with a session still working on it goes to that session, not to a new one. The fresh session's start names the PR's branch as `source_revision` and `outcome_branch`, and the repo as `source_url`; its prompt uses the Prompt template, with the PR and the comment's link as the goal, the change asked for, and `Done when` as "each thread answered as handling-pr-feedback says; `<check command>` passes". Its model and effort come from "Model and effort".
 - That session subscribes to the PR while it works, and unsubscribes when it reports the PR ready again. Its one commit per thread and its reply in the thread follow handling-pr-feedback.
 - A question-only comment goes to a small fresh session too, which answers it in the thread with no commit (handling-pr-feedback). A comment that needs no reply at all is left as it is.
 
