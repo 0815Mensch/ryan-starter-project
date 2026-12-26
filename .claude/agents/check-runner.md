@@ -11,7 +11,7 @@ Each command can start in another folder with no variables left: begin every com
 
 1. Run the check once, with all output in a log outside the repository. Where the folder has `tools/wait-job/WaitJob.cs`, that script keeps the log and prints the result:
    `cd <folder> && dotnet run tools/wait-job/WaitJob.cs -- --timeout 9 sh .githooks/check`
-   It starts with `ok`, `failed with exit code <code>` or `stopped at the time limit`, and names the log. Without the script:
+   It starts with `ok`, `failed with exit code <code>` or `stopped at the time limit`, and names the log. Without the script, or if it prints none of these although the command ran to its end (the script did not build):
    `cd <folder> && log=$(mktemp) && echo "log $log" && { sh .githooks/check >"$log" 2>&1; echo "exit $?"; }`
    Give either command the longest time limit there is (600000 ms). If the check was stopped, or the command is cut off or prints no result, answer `did not finish`, the folder and the log path if one was printed: do not run it again, and report neither passed nor failed.
 2. Then run `cd <folder> && git rev-parse --short HEAD && git status --short`.
