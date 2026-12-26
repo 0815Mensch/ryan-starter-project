@@ -1,11 +1,12 @@
 import os, pathlib, subprocess, httpx, lancedb
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 mcp = MCPServer("local-coder-bridge")
 # Not "localhost": on Windows that costs about 2 s per request.
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
-DEFAULT_MODEL = os.getenv("LOCAL_CODER_MODEL", "qwen3.5:9b")
+DEFAULT_MODEL = os.getenv("LOCAL_CODER_MODEL", "")
 EMBED_MODEL = os.getenv("LOCAL_EMBED_MODEL", "nomic-embed-text")
 # Thinking makes answers much slower; bench.py measures whether it pays off.
 THINK = os.getenv("LOCAL_CODER_THINK", "0") == "1"
@@ -50,11 +51,18 @@ def _read_skills(repo_path: str, skills: list[str]) -> str:
         parts += [p.read_text(encoding="utf-8") for p in sorted((folder / name).glob("*.md"))]
     return "\n\n".join(parts)
 
+def _require_model(model: str) -> str:
+    chosen = model or DEFAULT_MODEL
+    if not chosen:
+        raise ToolError("No local model is set: set the environment variable LOCAL_CODER_MODEL to an Ollama model name, or pass model. See docs/wiki/setup.md.")
+    return chosen
+
 def generate(prompt: str, model: str = "", think: bool = THINK) -> dict:
+    chosen = _require_model(model)
     if len(prompt) > MAX_PROMPT_CHARS:
         raise ValueError(f"Prompt has {len(prompt)} characters, the limit is {MAX_PROMPT_CHARS}: send fewer files.")
     r = httpx.post(f"{OLLAMA_URL}/api/generate", json={
-        "model": model or DEFAULT_MODEL,
+        "model": chosen,
         "prompt": prompt,
         "stream": False,
         "think": think,
@@ -112,10 +120,15 @@ def search_codebase(repo_path: str, query: str, limit: int = 5, paths_only: bool
 @mcp.tool()
 def unload_local_llm(model: str = "") -> str:
     """Immediately flush the local LLM from GPU VRAM."""
-    target = model or DEFAULT_MODEL
-    for url, body in (("generate", {"model": target}), ("embed", {"model": EMBED_MODEL, "input": ""})):
+    chat = model or DEFAULT_MODEL
+    calls = [("embed", {"model": EMBED_MODEL, "input": ""})]
+    if chat:
+        calls.insert(0, ("generate", {"model": chat}))
+    for url, body in calls:
         httpx.post(f"{OLLAMA_URL}/api/{url}", json={**body, "keep_alive": 0}, timeout=30).raise_for_status()
-    return f"Unloaded {target} and {EMBED_MODEL} from VRAM."
+    if not chat:
+        return f"Unloaded {EMBED_MODEL} from VRAM. No chat model is set: set the environment variable LOCAL_CODER_MODEL, or pass model, to unload one."
+    return f"Unloaded {chat} and {EMBED_MODEL} from VRAM."
 
 if __name__ == "__main__":
     mcp.run()
