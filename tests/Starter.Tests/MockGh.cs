@@ -16,9 +16,11 @@ internal sealed class MockGh
 
     private readonly string _folder;
 
-    public MockGh(string folder)
+    public MockGh(string folder) => _folder = folder;
+
+    public void CreateFolderAndWriteScript()
     {
-        _folder = Directory.CreateDirectory(folder).FullName;
+        Directory.CreateDirectory(_folder);
         string path = Path.Combine(_folder, ProgramName);
         File.WriteAllText(path, Script.ReplaceLineEndings("\n"));
         if (!OperatingSystem.IsWindows())

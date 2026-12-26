@@ -37,6 +37,7 @@ public sealed class CheckOpenPrsTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock gh is a shell script.");
         _gh = new MockGh(Path.Combine(_folder, "bin"));
+        _gh.CreateFolderAndWriteScript();
         string origin = Path.Combine(_folder, "acme", "menu.git");
         _clone = Path.Combine(_folder, "clone");
         RunGit(_folder, "init", "-q", "--bare", "-b", "main", origin);
