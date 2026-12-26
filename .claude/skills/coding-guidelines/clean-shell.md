@@ -185,7 +185,8 @@ rm -rf "${folder:?}/${name:?}"                                         # good
 
 ### 18. Text from outside is checked once, where it comes in
 Arguments, input, file content and names of files and branches. Check them at the top, never run them as code (`eval`,
-`sh -c "$text"`), and put `--` before a name from outside.
+`sh -c "$text"`). Put `--` before a file name from outside. Git reads what follows `--` as a file, so check a branch
+name with `git check-ref-format --branch "$branch"` instead.
 ```sh
 sh -c "rm $draft"                                                      # bad: the name can be a command
 
@@ -224,7 +225,7 @@ if ! command -v dotnet >/dev/null; then                                # good
 
 ### 23. A refusal says why, on stderr, with a failing exit status
 Where the caller defines the status, use that one: a Claude Code hook refuses with `exit 2`, and `exit 1` lets the
-call through.
+call through. A guard hook also turns an unexpected failure into `exit 2`.
 ```sh
 [ -d "$tree" ] || exit                                                 # bad: nothing said
 
