@@ -7,17 +7,21 @@ namespace Starter.Tests;
 
 public class NamingTests
 {
+    private const string WordPattern = "[A-Z]+(?![a-z])|[A-Z]?[a-z]+";
+
+    private const string OtherWordForMockPattern = @"\b(fakes?|stubs?|dumm(y|ies)|stand ?ins?)\b";
+
     private static readonly string[] TestNameStarts = ["Assert_", "I_"];
 
     private static readonly string[] BuildFolders = ["bin", "obj"];
 
     [Fact]
-    public void Assert_every_test_and_test_double_has_an_agreed_name()
+    public void Assert_every_test_and_mock_has_an_agreed_name()
     {
         List<MethodInfo> tests = FindTests();
         List<string> typeNames = FindTypeNames();
         List<string> fileNames = FindFileNames();
-        Assert.Contains(tests, test => test.Name == nameof(Assert_every_test_and_test_double_has_an_agreed_name));
+        Assert.Contains(tests, test => test.Name == nameof(Assert_every_test_and_mock_has_an_agreed_name));
         Assert.Contains(nameof(NamingTests), typeNames);
         Assert.Contains($"{nameof(NamingTests)}.cs", fileNames);
 
@@ -25,10 +29,10 @@ public class NamingTests
             .Where(test => !HasAgreedStart(test.Name))
             .Select(test => $"{test.DeclaringType?.Name}.{test.Name}: a test name starts with "
                 + string.Join(" or ", TestNameStarts));
-        IEnumerable<string> wrongDoubles = typeNames.Concat(fileNames)
+        IEnumerable<string> wrongMocks = typeNames.Concat(fileNames)
             .Where(CallsAMockByAnotherWord)
-            .Select(name => $"{name}: a test double is a mock, by no other word");
-        List<string> problems = wrongTests.Concat(wrongDoubles).ToList();
+            .Select(name => $"{name}: a mock is called mock, by no other word");
+        List<string> problems = wrongTests.Concat(wrongMocks).ToList();
 
         // Assert.Empty would shorten the list and the names.
         Assert.True(problems.Count == 0, string.Join("\n", problems));
@@ -101,8 +105,7 @@ public class NamingTests
 
     private static bool CallsAMockByAnotherWord(string name)
     {
-        IEnumerable<string> words = Regex.Matches(name, "[A-Z]+(?![a-z])|[A-Z]?[a-z]+").Select(match => match.Value);
-        return Regex.IsMatch(
-            string.Join(' ', words), @"\b(fakes?|stubs?|dumm(y|ies)|stand ?ins?)\b", RegexOptions.IgnoreCase);
+        IEnumerable<string> words = Regex.Matches(name, WordPattern).Select(match => match.Value);
+        return Regex.IsMatch(string.Join(' ', words), OtherWordForMockPattern, RegexOptions.IgnoreCase);
     }
 }
