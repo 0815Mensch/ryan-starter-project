@@ -57,9 +57,9 @@ public sealed class WaitJobTests : IDisposable
         ProgramRun run = RunScript([
             TimeoutOption,
             "0.02",
-            .. Shell(
+            .. BuildShellCommand(
                 Print("started\n"),
-                InBackground(Sleep(seconds: 4), CreateFile(late)),
+                StartInBackground(Sleep(seconds: 4), CreateFile(late)),
                 Sleep(seconds: 60))]);
 
         Assert.Matches(@"^stopped at the time limit after \d+ s, all output in \S+:\nstarted\n$", run.Output);
@@ -81,7 +81,7 @@ public sealed class WaitJobTests : IDisposable
     {
         Stopwatch watch = Stopwatch.StartNew();
 
-        ProgramRun run = RunShell(InBackground(Sleep(seconds: 40)), Print("served\n"));
+        ProgramRun run = RunShell(StartInBackground(Sleep(seconds: 40)), Print("served\n"));
 
         Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30));
         Assert.Contains("served", File.ReadAllLines(_log));
@@ -92,7 +92,7 @@ public sealed class WaitJobTests : IDisposable
     public void Assert_a_last_line_without_a_break_is_kept_beside_a_process_left_behind()
     {
         ProgramRun run = RunShell(
-            InBackground(Sleep(seconds: 5)),
+            StartInBackground(Sleep(seconds: 5)),
             Print("building\nerror: no soup"),
             "exit 1");
 
@@ -192,12 +192,11 @@ public sealed class WaitJobTests : IDisposable
 
     private static string CreateFile(string path) => $"touch '{path}'";
 
-    // The braces keep the "&" valid before the ";" that Shell puts between commands.
-    private static string InBackground(params string[] commands) => $"{{ ({string.Join("; ", commands)}) & }}";
+    private static string StartInBackground(params string[] commands) => $"{{ ({string.Join("; ", commands)}) & }}";
 
-    private static string[] Shell(params string[] commands) => ["sh", "-c", string.Join("; ", commands)];
+    private static string[] BuildShellCommand(params string[] commands) => ["sh", "-c", string.Join("; ", commands)];
 
-    private ProgramRun RunShell(params string[] commands) => RunScript(Shell(commands));
+    private ProgramRun RunShell(params string[] commands) => RunScript(BuildShellCommand(commands));
 
     private ProgramRun RunScript(params string[] arguments)
     {
