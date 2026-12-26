@@ -10,18 +10,39 @@ git config --global user.email test@localhost
 git config --global init.defaultBranch main
 failed=0
 cd "$tmp"
+hook=.git/hooks/pre-push
+older_hook='echo "pre-push: refused, $*" >&2'
+lint_hook='echo "pre-push: refused: lint failed" >&2'
 
 commit() {
   printf '%s\n' "$2" > "$1" && git add "$1" && git commit -qm "$3"
 }
 branch() { git checkout -q -B "$1" "${2:-origin/main}"; }
+report_failure() {
+  message=$1
+  echo "FAIL $message"
+  cat "$tmp/out"
+  failed=1
+}
 check() {
   want=$1 name=$2
   shift 2
   if git push -qf origin "$@" >"$tmp/out" 2>&1; then got=pass; else got=refuse; fi
-  [ "$got" = "$want" ] || { echo "FAIL $name: want $want, got $got"; cat "$tmp/out"; failed=1; }
+  [ "$got" = "$want" ] || report_failure "$name: want $want, got $got"
 }
-says() { grep -q "$1" "$tmp/out" || { echo "FAIL output lacks: $1"; cat "$tmp/out"; failed=1; }; }
+says() {
+  pattern=$1
+  grep --quiet "$pattern" "$tmp/out" || report_failure "output lacks: $pattern"
+}
+install_hook() { sh .githooks/install >"$tmp/out" 2>&1; }
+expect_file() {
+  file=$1 content=$2 file_case=$3
+  [ "$(cat "$file")" = "$content" ] || report_failure "$file_case: want '$content' in $file, got '$(cat "$file")'"
+}
+expect_our_hook() {
+  hook_case=$1
+  cmp --silent .githooks/pre-push "$hook" || report_failure "$hook_case: want our hook installed"
+}
 
 git init -q --bare origin.git
 git clone -q origin.git work 2>/dev/null
@@ -38,27 +59,8 @@ commit .githooks/check 'echo >>"$CHECK_LOG"; test ! -e broken' hooks
 git add .githooks && git commit -qm hooks
 git push -q origin main
 export CHECK_LOG="$tmp/checks"
-hook=.git/hooks/pre-push
-install_hook() { sh .githooks/install >"$tmp/out" 2>&1; }
-report_failure() {
-  message=$1
-  echo "FAIL $message"
-  cat "$tmp/out"
-  failed=1
-}
-expect_file() {
-  file=$1 content=$2 case_name=$3
-  [ "$(cat "$file")" = "$content" ] || report_failure "$case_name: want '$content' in $file, got '$(cat "$file")'"
-}
-expect_our_hook() {
-  case_name=$1
-  cmp --silent .githooks/pre-push "$hook" || report_failure "$case_name: want our hook installed"
-}
-older_hook='echo "pre-push: refused, $*" >&2'
-lint_hook='echo "pre-push: refused: lint failed" >&2'
-
 printf '%s\n' "$lint_hook" >"$hook"
-install_hook || report_failure 'another hook: want the install to pass'
+sh .githooks/install >"$tmp/out" || report_failure 'another hook: want the install to pass'
 says 'pre-push.old and no longer runs'
 expect_file "$hook.old" "$lint_hook" 'another hook is kept'
 expect_our_hook 'another hook'
