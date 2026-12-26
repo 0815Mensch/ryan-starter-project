@@ -147,7 +147,7 @@ tools/model-bench/
 - [ ] **Step 1: Write the failing tests** in `WorkspaceTests.cs` (mock repository: a 1-file project, the build rules, one skill, one ticket):
 
 ```csharp
-Assert_the_copy_holds_one_commit_with_start_and_build_rules()   // "rev-list --count HEAD" == "1"; all 8 rule files exist
+Assert_the_copy_holds_one_commit_with_start_and_build_rules()   // "rev-list --count HEAD" == "1"; all 7 rule files exist
 Assert_the_copy_has_no_ticket_hidden_tests_or_reference()       // no file under Root is named ticket.md, reference.diff or from hidden/
 Assert_a_bare_copy_has_no_claude_md_agents_md_claude_folder_or_origin()
 Assert_the_work_folder_has_a_temporary_folder_beside_the_copy()
@@ -178,7 +178,7 @@ Assert_only_folders_of_the_runner_are_emptied()                 // Empty(<outsid
 - Consumes: `Workspace.Root`, `Role`.
 - Produces:
   - `record ModelChoice(string Name, string Level)` with `bool IsLocal`; `record Setup(ModelChoice Writer, ReviewerChoice Reviewer, bool UsesSkills)` where `ReviewerChoice` is `NoReviewer` or `WithReviewer(ModelChoice Model)`; `Setup.Parse(string) : Setup` (throws `FormatException` naming the text); `Setup.FolderName`.
-  - `record SessionRequest(string Folder, string TempFolder, ModelChoice Model, string ExactModel, Role Role, string Prompt, string ResumeId, int TurnsLeft, TimeSpan TimeLeft, IReadOnlyDictionary<string,string> ExtraEnvironment, string SettingsFile, SkillSet Skills)` with `SkillSet` = `NoSkills` | `FullSkills(string SuperpowersFolder)`; `ResumeId` is `""` for a new session.
+  - `record SessionRequest(string Folder, string TempFolder, ModelChoice Model, string ExactModel, Role Role, string Prompt, string ResumeId, int TurnsLeft, TimeSpan TimeLeft, IReadOnlyDictionary<string,string> ExtraEnvironment, string SettingsFile, SkillSet Skills)` with `enum SkillSet { None, Full }`; `ResumeId` is `""` for a new session.
   - `ClaudeCommand.Build(SessionRequest request, IReadOnlyDictionary<string,string> environment) : ProcessRequest`
   - `record ProcessRequest(string FileName, IReadOnlyList<string> Arguments, IReadOnlyDictionary<string,string> Environment, string Folder, string Input, TimeSpan TimeLimit)`
   - `ProcessRunner.RunAsync(ProcessRequest) : Task<ProcessOutcome>` = `Finished(int ExitCode, string Output, string Errors)`, `TimedOut(string Output, string Errors)`, `NotStarted(string Reason)`.
@@ -267,7 +267,7 @@ Until Task 4 a completed run stores `IsPassed: false` with `HasPassedHidden` and
 - Consumes: `ProcessRunner`, `ProcessRequest`, `ProcessOutcome`.
 - Produces:
   - `record SandboxSpec(string SharedFolder, SandboxNetwork Network)`; `SandboxNetwork` = `ProxyOnly(int Port)` | `None(int DeniedPort)`.
-  - `ISandbox.RunAsync(SandboxSpec spec, ProcessRequest command) : Task<SandboxRun>` = `Ran(ProcessOutcome Outcome)` | `Lost(string Why)` (cannot be made, a check fails, `sbx` exits 125, or the sandbox is gone afterwards). `DockerSandbox` makes a new sandbox, removes the instruction files (those `Takeover` names, Task 8) from every folder above the shared folder (with `sudo` if Task 0 found that needed), checks it, runs, removes it. When nothing listens on the proxy's port, as during most builds, the check opens a listener there for its duration.
+  - `ISandbox.RunAsync(SandboxSpec spec, ProcessRequest command) : Task<SandboxRun>` = `Ran(ProcessOutcome Outcome)` | `Lost(string Why)` (cannot be made, a check fails, `sbx` exits 125, or the sandbox is gone afterwards). `DockerSandbox` makes a new sandbox, removes the instruction files (`InstructionFiles.Names`, the list of spec criterion 25, created here; `Takeover`, Task 8, uses the same list) from every folder above the shared folder (with `sudo` if Task 0 found that needed), checks it, runs, removes it. When nothing listens on the proxy's port, as during most builds, the check opens a listener there for its duration.
   - `Template.Read(string manifest) : Template(string Name, string BuildId)`; `BuildId` hashes system image, SDK and packages, not wrapper versions.
   - `Template.CheckTicketAsync(Ticket) : Task<bool>`: the unchanged start restores and builds in a sandbox, once per content of the start (project, lock files, `start.diff`, build rules) and `BuildId`.
 
@@ -644,7 +644,7 @@ Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 - Produces: `Workspace.Create(..., WithOrigin)` adds `<work>/origin.git` (bare, holds the start commit, remote `origin`) and copies `CLAUDE.md`, `AGENTS.md` (which `CLAUDE.md` imports on main), `.claude/`, `.githooks/install`, `.githooks/pre-push`, `tools/wait-job/` and `tools/pr-status/` (with their lock files) into the one commit, then runs `.githooks/install`, except where the copy holds a local model's code (`CanBuild: false`): the pre-push hook would build and run that code on the computer.
 - Session with skills: `--setting-sources project`, `--tools` plus `Skill,Agent`, no `--disable-slash-commands`, `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS` not set.
 
-Not copied: `skills/` and `.agents/skills` (the skill copy change's originals and second copy), `install.sh`, `tools/check-open-prs` (the coordinating session's), `tools/local-bridge` (needs MCP) and `tools/skill-copy`; the copy's check script is `project/.githooks/check` and calls none of them. `tools/pr-status` needs GitHub, so a session skips it. Before Step 2, search the skills for scripts they run; one not listed here is added to the copy or named above.
+Not copied: `skills/` and `.agents/skills` (the skill copy change's originals and second copy), `install.sh`, `tools/check-open-prs` (the coordinating session's), `tools/local-bridge` (needs MCP) and `tools/skill-copy`; the copy's check script is `project/.githooks/check` and calls none of them. `tools/pr-status` is copied, so that the skills' files are complete, but it calls GitHub with the user's login: the shell list refuses it, directly and through `wait-job`, so a session skips it. Before Step 2, search the skills for scripts they run; one not listed here is added to the copy or named above.
 
 `writer-skills.md` names what replaces real work (the ticket is the tracker entry, `origin` is all there is of GitHub, nobody answers, temporary clones in the temporary folder, finished work merged and checked out) and, for the review and reporting skills: there is no coordinating session, so review model and effort come from `coordinating-subagents`, "Model and effort"; the last reply has at most 6 lines.
 
@@ -669,7 +669,8 @@ Assert_takeover_makes_a_new_origin()
 Assert_a_skilled_session_commits_despite_a_hostile_git_config()
 Assert_a_skilled_session_loads_the_skills_and_subagents_and_no_plugin()
 Assert_a_skilled_copy_has_no_skills_or_agents_skills_folder()
-Assert_wait_job_runs_only_a_command_on_the_list()     // wait-job sh .githooks/check allowed; wait-job curl refused
+Assert_wait_job_runs_only_a_command_on_the_list()     // wait-job [--timeout 9] sh .githooks/check allowed; wait-job curl refused
+Assert_pr_status_is_refused()                        // directly and through wait-job
 Assert_skilled_commands_are_allowed(string command)  // theory: git status | diff | log | add | commit | switch | branch | worktree add <inside>,
     // git fetch origin, git push origin x, git clone <origin> <temp>, cd <temp clone> && dotnet test, ls, cat, grep, mkdir, rm, mv, cp inside,
     // dotnet run tools/wait-job/WaitJob.cs -- sh .githooks/check, sh .githooks/check, both scripts unchanged
