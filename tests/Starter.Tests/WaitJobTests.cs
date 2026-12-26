@@ -155,6 +155,7 @@ public sealed class WaitJobTests : IDisposable
     [Theory]
     [InlineData(new string[0], "No program given")]
     [InlineData(new[] { "--timeout", "5" }, "No program given")]
+    [InlineData(new[] { "" }, "No program given")]
     [InlineData(new[] { "no-such-program" }, "Cannot start no-such-program: ")]
     [InlineData(new[] { "--timeout", "0", "true" }, "Not a time limit in minutes: 0")]
     [InlineData(new[] { "--timeout", "-1", "true" }, "Not a time limit in minutes: -1")]

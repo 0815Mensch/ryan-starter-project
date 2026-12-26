@@ -39,7 +39,7 @@ internal static class WaitJob
 
     private static int Run(string[] job, TimeSpan limit)
     {
-        if (job.Length == 0)
+        if (job is [] or ["", ..])
         {
             return Refuse("No program given");
         }
@@ -138,7 +138,8 @@ internal static class WaitJob
 
                 foreach (char next in text)
                 {
-                    if (stream.Add(next) is string line)
+                    string? line = stream.AddAndTakeIfFinished(next);
+                    if (line is not null)
                     {
                         Write(line);
                     }
@@ -197,7 +198,7 @@ internal static class WaitJob
         private readonly StringBuilder _text = new StringBuilder();
         private bool _isAfterCarriageReturn;
 
-        public string? Add(char next)
+        public string? AddAndTakeIfFinished(char next)
         {
             bool completesWindowsBreak = _isAfterCarriageReturn && next == '\n';
             _isAfterCarriageReturn = next == '\r';
