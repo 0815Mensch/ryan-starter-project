@@ -21,6 +21,7 @@ public sealed class PrStatusTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock gh is a shell script.");
         _gh = new MockGh(Path.Combine(_folder, "bin"));
+        _gh.CreateFolderAndWriteScript();
         RunGit("init", "-q");
         RunGit("remote", "add", "origin", "git@github.com:acme/menu.git");
     }
