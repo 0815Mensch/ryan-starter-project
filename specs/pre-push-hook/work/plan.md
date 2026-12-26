@@ -37,7 +37,8 @@ None found beyond the tests below.
 - [ ] **Step 2: Run** `sh .githooks/test-check.sh`. Expected: FAIL (the green case prints noise, among others).
 - [ ] **Step 3: Implement** the commands of the spec's Design in `check`: `export DOTNET_NOLOGO=1`; both restores with `-v q`; `git diff --name-only --exit-code -- '**/packages.lock.json'` or the message; `dotnet msbuild ...`; `output=$(dotnet test -c Release --no-build --no-progress --no-ansi 2>&1) || { printf '%s\n' "$output"; exit 1; }`.
 - [ ] **Step 4: Run** `sh .githooks/test-check.sh` (Expected: `all pass`) and `sh .githooks/check` (Expected: exit 0, no output).
-- [ ] **Step 5: Commit** `SFGR-306: Print only what is wrong in the check`
+- [ ] **Step 5: See the real `dotnet` by hand.** Plant one fault at a time, run `sh .githooks/check`, record exit code and output, revert: a build error (once, with file and line), a failing test (name and message), a package added to a project file and a `PackageReference` removed from one (both fail with a message).
+- [ ] **Step 6: Commit** `SFGR-306: Print only what is wrong in the check`
 
 ### Task 2: Run the hook tests
 
