@@ -15,5 +15,6 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | [Wait job](../../specs/wait-job/spec.md) | A long job runs without a session watching all its output |
 | [Install](../../specs/install/spec.md) | One script sets up a fresh Linux machine |
 | [Agent instructions](../../specs/agent-instructions/spec.md) | Instructions for any coding assistant live in `AGENTS.md` |
+| [Skill copy](../../specs/skill-copy/spec.md) | Not built yet: the shared skills get one original here and are copied into the projects |
 
 [Back to wiki home](../README.md)
