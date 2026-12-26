@@ -6,7 +6,7 @@ import server
 from mcp.server.mcpserver.exceptions import ToolError
 
 
-class Reply:
+class MockReply:
     def raise_for_status(self):
         pass
 
@@ -21,7 +21,7 @@ class LocalModelTests(unittest.TestCase):
 
     def record(self, url, json=None, timeout=None):
         self.sent.append((url, json))
-        return Reply()
+        return MockReply()
 
     def test_ask_refuses_without_a_model(self):
         self.enterContext(mock.patch.object(server, "DEFAULT_MODEL", ""))
@@ -44,6 +44,12 @@ class LocalModelTests(unittest.TestCase):
         message = server.unload_local_llm()
         self.assertEqual([url.rsplit("/", 1)[1] for url, _ in self.sent], ["embed"])
         self.assertIn("LOCAL_CODER_MODEL", message)
+
+    def test_unload_with_a_model_frees_the_chat_model_then_the_embedding_model(self):
+        self.enterContext(mock.patch.object(server, "DEFAULT_MODEL", "m2"))
+        server.unload_local_llm()
+        self.assertEqual([url.rsplit("/", 1)[1] for url, _ in self.sent], ["generate", "embed"])
+        self.assertEqual(self.sent[0][1]["model"], "m2")
 
 
 if __name__ == "__main__":

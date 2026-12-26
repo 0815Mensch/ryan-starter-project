@@ -85,8 +85,7 @@ def main(model, thinking):
     print(f"\nDone: {report}")
 
 if __name__ == "__main__":
-    # bench.py [--think] model [model ...]; the thinking pass is slow, so it runs only on request.
-    names = [a for a in sys.argv[1:] if a != "--think"] or [m for m in [server.DEFAULT_MODEL] if m]
+    names =[a for a in sys.argv[1:] if a != "--think"] or [m for m in [server.DEFAULT_MODEL] if m]
     if not names:
         raise SystemExit("bench.py needs the model argument: bench.py [--think] <model> [model ...], or set LOCAL_CODER_MODEL.")
     for name in names:
