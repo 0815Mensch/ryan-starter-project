@@ -10,6 +10,7 @@ The rules of this project are skills, one folder each in `.claude/skills`. Your 
 
 - [coding-guidelines](.claude/skills/coding-guidelines/SKILL.md): writing, changing or reviewing code, or splitting work into pull requests.
 - [coordinating-subagents](.claude/skills/coordinating-subagents/SKILL.md): acting as, or asked to start as, the coordinating (master) session.
+- [debugging](.claude/skills/debugging/SKILL.md) (this one, not a plugin's): anything fails or behaves unexpectedly, before a fix.
 - [handling-pr-feedback](.claude/skills/handling-pr-feedback/SKILL.md): answering review comments or watching a pull request.
 - [handling-tickets](.claude/skills/handling-tickets/SKILL.md): creating, updating or moving an issue.
 - [review-pass](.claude/skills/review-pass/SKILL.md): running one review pass, as reviewing-work says.

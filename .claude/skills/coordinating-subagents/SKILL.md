@@ -27,7 +27,7 @@ Never work around a refusal.
 
 ### Dispatching
 
-- Work goes to sessions and subagents (small edits: see "Who does it"), at most 5 at a time, on Sonnet unless "Who does it" says otherwise. The coordinating session runs on the cheapest model that coordinates well.
+- Work goes to sessions and subagents (small edits: see "Who does it"), at most 5 at a time, each with a model and effort ("Model and effort"). The coordinating session runs on the cheapest model that coordinates well.
 - Work that ends in a PR goes to a session, which owns it including review and comments, not to the coordinating session or its own subagents.
 - Work that does not depend on other work runs in parallel.
 
@@ -76,11 +76,24 @@ The user merges, except for two kinds of PR that the coordinating session, and o
 | Small edit or new file following an existing pattern, without a PR; lookup of a few commands | Master |
 | Sweep over many files or long logs, only the answer needed | Agent, haiku |
 | Unclear cause, or sonnet failed twice | Agent, opus |
-| Any review | Fresh subagent, opus (reviewing-work) |
+| Any review | Fresh subagent (reviewing-work) |
 
 - Stories sharing a file go to one worker, in sequence.
 - Every agent that writes gets a worktree.
 - Follow-ups on the same story go to the same agent via SendMessage, with only the failing output.
+
+## Model and effort
+
+The coordinating session chooses both for every dispatch: session, agent or review. The first row that fits, by what the work touches:
+
+| Work | Model, effort |
+|---|---|
+| Sweep over many files or long logs, only the answer needed | haiku, low |
+| Parsers, hooks into another program (such as in a game), security, unclear cause, or sonnet failed twice | opus, high |
+| Docs or skills only | sonnet, low or medium |
+| Anything else, ordinary code too | sonnet, high |
+
+A session's brief carries the model and effort for its reviews. A session without them, or without a coordinating session, picks them from this table.
 
 ## Prompt
 
@@ -94,12 +107,13 @@ Done when: <observable behaviour>; `<check command>` passes
 Stop and report if: the design is ambiguous or another file must change
 Leave to master: the tracker, push, merge
 Commit: "<KEY>: <summary>"
+Reviews: <model, effort>
 Reply, max 6 lines: branch, commit, files changed, literal check result, open issues
 ```
 
-A session is started with model `sonnet`, gets the coordinating session's ID for questions and reports, and pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is "one line to the coordinating session, only when ready, blocked or the user decided something, nothing else". Once its PR is ready and subscribed, it schedules no `send_later` check: the subscription delivers the comments.
+A session is started with the chosen model and effort, gets the coordinating session's ID for questions and reports, and pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is "one line to the coordinating session, only when ready, blocked or the user decided something, nothing else". Once its PR is ready and subscribed, it schedules no `send_later` check: the subscription delivers the comments.
 
-Research agents drop `Edit only` and `Commit`, and reply with the answer plus its source (path:line or URL).
+Research agents drop `Edit only`, `Commit` and `Reviews`, and reply with the answer plus its source (path:line or URL).
 
 ## On report
 
@@ -109,7 +123,7 @@ A subagent's work:
 
 1. Compare `git status --short` and `git diff --stat` with `Edit only`; revert anything outside it.
 2. Run the check command yourself, output trimmed with `tail`.
-3. One fresh opus reviewer gets `Done when` and the git range.
+3. One fresh reviewer (reviewing-work) gets `Done when` and the git range.
 4. Comment commit and result on the story. Statuses: see handling-tickets.
 
 ## To the user
