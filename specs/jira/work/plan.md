@@ -111,7 +111,7 @@ Branch `claude/sfgr-282-jira-comment`, stacked on task 2, because both change th
 
 **Texts:** `ABC-12 comment added.`; `Cannot read <file>: <reason>`, `<file> holds no text.`, both exit 2.
 
-- [ ] **Step 1: Write the failing tests**: the posted body as whole JSON for a text with an empty line, a line of spaces, leading spaces, umlauts, an emoji and Windows line ends; the address theory below; missing file, folder, empty file, only white space, not UTF-8: exit 2, no request; 404 with `myself` 401: login line; 200 with HTML: not understood; missing and extra argument: exit 2.
+- [ ] **Step 1: Write the failing tests**: the posted body as whole JSON for a text with an empty line, a line of spaces, leading spaces, umlauts, an emoji and Windows line ends; the address theory below; a byte order mark at the start is not posted; missing file, folder, empty file, only a byte order mark, only white space, not UTF-8: exit 2, no request; 404 with `myself` 401: login line; 200 with HTML: not understood; missing and extra argument: exit 2.
 
 | Text | Link |
 |---|---|
@@ -124,7 +124,7 @@ Branch `claude/sfgr-282-jira-comment`, stacked on task 2, because both change th
 | `https://...` | none |
 
 - [ ] **Step 2: Run `dotnet test`**: they fail with the usage line.
-- [ ] **Step 3: Implement.** Pattern `https?://[^\s<>"]+`, then cut from the end while the last character is one of `.,;:!?'` or a `)`, `]`, `}` that occurs more often than its opening one. What `Uri.TryCreate` refuses stays text. The file is read with a UTF-8 decoder that throws on wrong bytes. The answer must hold the comment's `id`.
+- [ ] **Step 3: Implement.** Pattern `https?://[^\s<>"]+`, then cut from the end while the last character is one of `.,;:!?'` or a `)`, `]`, `}` that occurs more often than its opening one. What `Uri.TryCreate` refuses stays text. The file is read with `File.ReadAllLines` and a UTF-8 decoder that throws on wrong bytes; it drops the byte order mark. The answer must hold the comment's `id`.
 - [ ] **Step 4: Run `sh .githooks/check`**: passes.
 - [ ] **Step 5: Tick criteria 3, 6 and 8, commit** `SFGR-282: Comment a ticket with the script`.
 
@@ -139,3 +139,13 @@ Branch `claude/sfgr-282-jira-docs`, stacked on task 3: it describes the three co
 - [ ] **Step 3: Wiki**, section "Jira script (optional)" in setup.md: cloud session and PC as criterion 12 says, no site name, the token only in the form or the PC's environment, a link to the spec.
 - [ ] **Step 4: Run `sh .githooks/check`**: passes, no broken link.
 - [ ] **Step 5: Finalize the spec** (phase 8): Description and Acceptance criteria only, 11 and 12 ticked, 13 and 14 open. Commit `SFGR-282: Say when to use the Jira script and how to log in`.
+
+### Task 5: Real site (not in this session)
+
+The coordinating session starts it after task 4, when the owner gives a login. No code. Criteria 13 and 14 stay open until then, and the pull request of task 4 says so and repeats these steps.
+
+- [ ] **Step 1: Cloud session:** ask for the network secret with `request_credential` (host of the site, type `basic`), set `JIRA_SITE_URL`.
+- [ ] **Step 2: Run search, move and comment** on a test ticket. Put the size of each output next to the size of the connector's answer for the same job into the pull request.
+- [ ] **Step 3: Try a token with scopes** (`read:jira-work`, `write:jira-work`, `read:jira-user`) with `JIRA_SITE_URL=https://api.atlassian.com/ex/jira/<cloud id>`. Only if it works, the wiki recommends it.
+- [ ] **Step 4: PC:** the owner sets the three variables and runs the three commands.
+- [ ] **Step 5: Tick 13 and 14** on that evidence only.
