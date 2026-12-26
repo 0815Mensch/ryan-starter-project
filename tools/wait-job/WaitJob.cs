@@ -12,6 +12,7 @@ internal static class WaitJob
     private const double DefaultMinutes = 25;
     private const int TimedOutExitCode = 124;
     private const int CannotRunExitCode = 2;
+    private const int ReadBufferChars = 4096;
     private const string TimeoutOption = "--timeout";
     private const string LogFolderPrefix = "wait-job-";
     private const string LogFileName = "job.log";
@@ -109,7 +110,7 @@ internal static class WaitJob
 
     private static async Task CopyAsync(StreamReader output, OpenLine stream, JobLog log)
     {
-        char[] buffer = new char[4096];
+        char[] buffer = new char[ReadBufferChars];
         int count = await output.ReadAsync(buffer);
         while (count > 0)
         {
