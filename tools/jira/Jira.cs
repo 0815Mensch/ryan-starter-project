@@ -15,8 +15,16 @@ internal static partial class Jira
     private const string SiteVariable = "JIRA_SITE_URL";
     private const string EmailVariable = "JIRA_EMAIL";
     private const string TokenVariable = "JIRA_API_TOKEN";
-    private const string Usage = "Wrong command or arguments. Usage: search <jql> | move <key> <status>";
+    private const string Usage =
+        "Wrong command or arguments. Usage: search <jql> | move <key> <status> | comment <key> <file>";
+    private const string SentenceMarks = ".,;:!?'";
     private const int MostIssues = 50;
+
+    private static readonly UTF8Encoding StrictUtf8 =
+        new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
+
+    private static readonly Dictionary<char, char> OpeningBrackets =
+        new Dictionary<char, char> { [')'] = '(', [']'] = '[', ['}'] = '{' };
 
     public static async Task<int> Main(string[] arguments)
     {
@@ -49,6 +57,7 @@ internal static partial class Jira
     {
         ["search", string query] => SearchAsync(query),
         ["move", string key, string status] => MoveAsync(ReadKey(key), status),
+        ["comment", string key, string file] => CommentAsync(ReadKey(key), ReadLines(file)),
         _ => throw new ProblemException(ExitCode.WrongUsage, Usage),
     };
 
@@ -103,6 +112,69 @@ internal static partial class Jira
         return [$"{key} {oldStatus} -> {transitions[0].To.Name}"];
     }
 
+    private static List<string> ReadLines(string file)
+    {
+        try
+        {
+            List<string> lines = File.ReadAllLines(file, StrictUtf8)
+                .Where(line => !string.IsNullOrWhiteSpace(line))
+                .ToList();
+            return lines.Count > 0
+                ? lines
+                : throw new ProblemException(ExitCode.WrongUsage, $"{file} holds no text.");
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            throw new ProblemException(ExitCode.WrongUsage, $"Cannot read {file}: {failure.Message}");
+        }
+    }
+
+    private static async Task<IReadOnlyList<string>> CommentAsync(string key, List<string> lines)
+    {
+        using JiraSite site = Connect();
+        Document body = new Document(lines.Select(line => new Paragraph(FindLinks(line))).ToList());
+        JiraSite.Read<AddedComment>(await site.PostAsync($"issue/{key}/comment", new { body }));
+        return [$"{key} comment added."];
+    }
+
+    private static List<TextPart> FindLinks(string line)
+    {
+        List<TextPart> parts = [];
+        int partStart = 0;
+        foreach (Match match in Address().Matches(line))
+        {
+            string address = CutEnd(match.Value);
+            if (Uri.TryCreate(address, UriKind.Absolute, out _))
+            {
+                parts.Add(new TextPart(line[partStart..match.Index]));
+                parts.Add(new TextPart(address, [new LinkMark(new LinkTarget(address))]));
+                partStart = match.Index + address.Length;
+            }
+        }
+
+        parts.Add(new TextPart(line[partStart..]));
+        return parts.Where(part => part.Text.Length > 0).ToList();
+    }
+
+    private static string CutEnd(string address)
+    {
+        int length = address.Length;
+        while (EndsOutsideAddress(address.AsSpan(0, length)))
+        {
+            length--;
+        }
+
+        return address[..length];
+    }
+
+    private static bool EndsOutsideAddress(ReadOnlySpan<char> text)
+    {
+        char end = text[^1];
+        return OpeningBrackets.TryGetValue(end, out char opening)
+            ? text.Count(opening) < text.Count(end)
+            : SentenceMarks.Contains(end);
+    }
+
     private static JiraSite Connect()
     {
         string site = ReadVariable(SiteVariable);
@@ -149,6 +221,21 @@ internal static partial class Jira
     [method: JsonConstructor]
     private readonly record struct Transition(string Id, Status To);
 
+    private sealed record Document(IReadOnlyList<Paragraph> Content, string Type = "doc", int Version = 1);
+
+    private sealed record Paragraph(IReadOnlyList<TextPart> Content, string Type = "paragraph");
+
+    private sealed record TextPart(string Text, IReadOnlyList<LinkMark>? Marks = null, string Type = "text");
+
+    private sealed record LinkMark(LinkTarget Attrs, string Type = "link");
+
+    private sealed record LinkTarget(string Href);
+
+    private sealed record AddedComment(string Id);
+
+    [GeneratedRegex("""https?://[^\s<>"]+""")]
+    private static partial Regex Address();
+
     [GeneratedRegex(@"^[A-Z][A-Z0-9_]*-[0-9]+\z")]
     private static partial Regex IssueKey();
 }
@@ -159,6 +246,7 @@ internal sealed class JiraSite : IDisposable
 
     private static readonly JsonSerializerOptions Shape = new JsonSerializerOptions(JsonSerializerDefaults.Web)
     {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
     };
@@ -180,8 +268,10 @@ internal sealed class JiraSite : IDisposable
 
     public void Dispose() => _client.Dispose();
 
-    public async Task<T> GetAsync<T>(string path) => Parse<T>(await SendAsync(HttpMethod.Get, path))
+    public static T Read<T>(byte[] answer) => Parse<T>(answer)
         ?? throw new ProblemException(ExitCode.Refused, "Jira's answer cannot be understood.");
+
+    public async Task<T> GetAsync<T>(string path) => Read<T>(await SendAsync(HttpMethod.Get, path));
 
     public Task<byte[]> PostAsync<T>(string path, T body) => SendAsync(
         HttpMethod.Post,
