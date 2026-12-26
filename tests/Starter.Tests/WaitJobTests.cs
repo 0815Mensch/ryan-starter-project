@@ -28,7 +28,7 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_a_successful_job_gives_one_line_and_a_log_with_all_output()
     {
-        ProgramRun run = RunShell("echo soup; echo burnt >&2");
+        ProgramRun run = RunShell($"{Print("soup\n")}; {PrintError("burnt\n")}");
 
         Assert.Matches(@"^ok after \d+ s, all output in \S+\n$", run.Output);
         string[] logged = File.ReadAllLines(_log);
@@ -40,10 +40,9 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_a_failed_job_shows_its_last_10_lines_and_keeps_its_exit_code()
     {
-        string stepNumbers = string.Join(' ', Enumerable.Range(1, TwelveSteps.Length));
-        string printSteps = $"for i in {stepNumbers}; do echo step $i; done";
+        string printed = string.Concat(TwelveSteps.Select(step => $"{step}\n"));
 
-        ProgramRun run = RunShell($"{printSteps}; exit 3");
+        ProgramRun run = RunShell($"{Print(printed)}; exit 3");
 
         string[] lines = run.Output.TrimEnd('\n').Split('\n');
         Assert.Matches(@"^failed with exit code 3 after \d+ s, all output in \S+:$", lines[0]);
@@ -61,7 +60,7 @@ public sealed class WaitJobTests : IDisposable
             TimeoutOption,
             "0.02",
             .. ShellCommand,
-            "echo started; (sleep 4; touch \"$0\") & sleep 60",
+            "printf 'started\n'; (sleep 4; touch \"$0\") & sleep 60",
             late]);
 
         Assert.Matches(@"^stopped at the time limit after \d+ s, all output in \S+:\nstarted\n$", run.Output);
@@ -83,7 +82,7 @@ public sealed class WaitJobTests : IDisposable
     {
         Stopwatch watch = Stopwatch.StartNew();
 
-        ProgramRun run = RunShell("sleep 40 & echo served");
+        ProgramRun run = RunShell($"sleep 40 & {Print("served\n")}");
 
         Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30));
         Assert.Contains("served", File.ReadAllLines(_log));
@@ -93,7 +92,7 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_a_last_line_without_a_break_is_kept_beside_a_process_left_behind()
     {
-        ProgramRun run = RunShell("sleep 5 & echo building; printf 'error: no soup'; exit 1");
+        ProgramRun run = RunShell($"sleep 5 & {Print("building\nerror: no soup")}; exit 1");
 
         Assert.EndsWith(":\nbuilding\nerror: no soup\n", run.Output);
         Assert.Equal("building\nerror: no soup\n", File.ReadAllText(_log));
@@ -102,7 +101,7 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_an_error_in_the_middle_of_a_line_does_not_cut_it()
     {
-        RunShell("printf 'baking... '; sleep 1; echo 'oven hot' >&2; sleep 1; echo done");
+        RunShell($"{Print("baking... ")}; sleep 1; {PrintError("oven hot\n")}; sleep 1; {Print("done\n")}");
 
         Assert.Equal(["oven hot", "baking... done"], File.ReadAllLines(_log));
     }
@@ -110,10 +109,9 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_every_step_of_a_progress_display_counts_as_a_line()
     {
-        string stepNumbers = string.Join(' ', Enumerable.Range(1, TwelveSteps.Length));
-        string showProgress = $"for i in {stepNumbers}; do printf \"step $i\\r\"; done";
+        string progress = string.Concat(TwelveSteps.Select(step => $"{step}\r"));
 
-        ProgramRun run = RunShell($"{showProgress}; exit 1");
+        ProgramRun run = RunShell($"{Print(progress)}; exit 1");
 
         string[] lines = run.Output.TrimEnd('\n').Split('\n');
         Assert.Equal(TwelveSteps[^10..], lines[1..]);
@@ -122,7 +120,7 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_a_windows_line_break_split_between_two_reads_ends_one_line()
     {
-        RunShell("printf 'soup\\r'; sleep 1; printf '\\n\\nbread\\r\\n'");
+        RunShell($"{Print("soup\r")}; sleep 1; {Print("\n\nbread\r\n")}");
 
         Assert.Equal(["soup", "", "bread"], File.ReadAllLines(_log));
     }
@@ -130,7 +128,7 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_two_unfinished_lines_stay_apart()
     {
-        RunShell("printf soup; printf burnt >&2");
+        RunShell($"{Print("soup")}; {PrintError("burnt")}");
 
         Assert.Equal(["burnt", "soup"], File.ReadAllLines(_log).Order(StringComparer.Ordinal));
     }
@@ -141,8 +139,7 @@ public sealed class WaitJobTests : IDisposable
         string dough = new string('a', 5000);
 
         ProgramRun run = RunShell(
-            "printf %s \"$0\"; sleep 1; echo burnt >&2; sleep 1; echo done; exit 1",
-            dough);
+            $"{Print(dough)}; sleep 1; {PrintError("burnt\n")}; sleep 1; {Print("done\n")}; exit 1");
 
         Assert.EndsWith($":\nburnt\n{dough}done\n", run.Output);
         Assert.Equal(["burnt", $"{dough}done"], File.ReadAllLines(_log));
@@ -174,6 +171,11 @@ public sealed class WaitJobTests : IDisposable
         Assert.Single(run.Output.TrimEnd('\n').Split('\n'));
         Assert.Equal(2, run.ExitCode);
     }
+
+    // The shell's printf takes real line breaks between the quotes, so no text needs escaping.
+    private static string Print(string text) => $"printf '{text}'";
+
+    private static string PrintError(string text) => $"{Print(text)} >&2";
 
     private ProgramRun RunShell(string command, params string[] arguments) =>
         RunScript([.. ShellCommand, command, .. arguments]);
