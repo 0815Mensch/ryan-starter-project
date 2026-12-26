@@ -28,6 +28,7 @@ Assumptions:
 - First stage: the models `gpt-oss:20b` and `gemma4:12b` (the command takes others), the tier 1 tickets and `3-3-loan-limit`, a context of at least 64000 tokens, one repeat.
 - The user installs `sbx` once and signs in with a free Docker account. Its deny-all preset and rules are global, so other work with `sbx` on that computer is affected; the README says so.
 - Commands that need a sandbox run only on a computer with `sbx`, not in CI or cloud sessions; tests use a mock, and criteria 2, 22 to 24, 26 and 27 wait for the user to confirm them.
+- Decided by the user: Fable writes the comparison of the benchmark's results and is its reviewer. The reports the runner builds, the reference and the scores stay as described here.
 - The runner is C#, like all code here (`writing-code-well`).
 - Everything is public, hidden tests and reference solutions included. Future models may be trained on them; that is accepted.
 - A Claude model's own session runs `dotnet test` on the computer, on code it wrote, with the user's rights, and can so get around the shell list and the path flag. The README says so.

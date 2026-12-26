@@ -39,6 +39,7 @@
 - `tools/model-bench/writer.md` and `writer-skills.md` hold the writer prompts, without and with skills.
 - Plans are written with the repo's own `writing-plans` skill, part of the copied `.claude`. No session loads a plugin.
 - The user decided (2026-12-26): superpowers is not part of the with-skills setup.
+- The user decided (2026-12-26): Fable writes the comparison of the benchmark's results and is its reviewer.
 - The starter's skill copy change puts the skill originals in `skills/` and committed copies in `.claude/skills` and `.agents/skills`. The with-skills copy takes `.claude` only; the runner builds `.agents/skills` itself where a wrapper needs it (Task 37).
 - The proxy listens on port 11500 of 127.0.0.1; a sandbox reaches it as `host.docker.internal:11500`.
 
@@ -1020,6 +1021,7 @@ Check the three of a tier are all `Ready` in the last ticket task: `-- --self-te
 - [ ] Try the Windows table above that the run did not cover (Ctrl+C mid run, the outside-path flag; a local model is tried by the first stage below).
 - [ ] Add one line to the README with what the pilot used of the limits; commit `<KEY> Model benchmark: pilot`. No result files are committed.
 - [ ] First stage, on the same PC: set `OLLAMA_CONTEXT_LENGTH=64000` or more on the server and check `ollama ps` shows the size; then `-- --wrappers claude,opencode,codex,pi,qwen,goose`. Read `first-stage.md` and a transcript per wrapper. This uses no Claude account limits.
+- [ ] The comparison of the results: Fable writes it from the reports, and Fable reviews it in a fresh session.
 
 ### Task 37: Resume for the winner (spec slice 14, criterion 7)
 
