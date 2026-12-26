@@ -11,6 +11,7 @@ A coding assistant does the coding. Who accepts a pull request is written in the
 | [Spec-driven development](../../.claude/skills/spec-driven-development/SKILL.md) | The phases of every code change |
 | [Coding guidelines](../../.claude/skills/coding-guidelines/SKILL.md) | How code looks and how work is split into pull requests |
 | [Clean C#](../../.claude/skills/coding-guidelines/clean-csharp.md) | The strict C# standards, each with a bad and a good example |
+| [Debugging](../../.claude/skills/debugging/SKILL.md) | Find and prove the root cause before fixing |
 | [Writing plans](../../.claude/skills/writing-plans/SKILL.md) | The format of an implementation plan |
 | [Writing code well](../../.claude/skills/writing-code-well/SKILL.md) | Test first, accessibility, test layers, checklist before review |
 | [Reviewing work](../../.claude/skills/reviewing-work/SKILL.md) | Who reviews what, and when a review is clean |
