@@ -155,11 +155,6 @@ internal static class WaitJob
         {
             lock (_lock)
             {
-                if (_isClosed)
-                {
-                    return;
-                }
-
                 foreach (string rest in new[] { Output.TakeRest(), Error.TakeRest() }.Where(rest => rest.Length > 0))
                 {
                     Write(rest);
