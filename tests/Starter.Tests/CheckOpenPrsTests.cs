@@ -23,14 +23,14 @@ public sealed class CheckOpenPrsTests : IDisposable
 
     private readonly string _clone;
 
-    private readonly StandInGh _gh;
+    private readonly MockGh _gh;
 
     private readonly List<ListedPull> _pulls = [];
 
     public CheckOpenPrsTests()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "The stand-in gh is a shell script.");
-        _gh = new StandInGh(Path.Combine(_folder, "bin"));
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock gh is a shell script.");
+        _gh = new MockGh(Path.Combine(_folder, "bin"));
         string origin = Path.Combine(_folder, "acme", "menu.git");
         _clone = Path.Combine(_folder, "clone");
         RunGit(_folder, "init", "-q", "--bare", "-b", "main", origin);
