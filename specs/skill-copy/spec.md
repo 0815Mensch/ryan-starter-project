@@ -58,7 +58,7 @@ The commands are run in the tool's folder, and work on the repository that folde
 - [ ] 6. Given the starter, then `sh .githooks/check` runs `check`, so the pre-push hook and CI refuse a commit that fails it.
 
 ### The tool runs in any of the repositories
-- [ ] 7. Given a repository whose root `global.json` asks for another SDK, such as .NET 8, or whose root `Directory.Build.props`, `Directory.Build.targets` or `Directory.Packages.props` sets other packages, rules or targets, on a machine that has the .NET 10 SDK, when a command is run in the tool's folder, then it builds and runs as in the starter. Nothing in the tool's folder has to differ between the repositories.
+- [ ] 7. Given a repository whose root `global.json` asks for another SDK, such as .NET 8, or whose root `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` or `.editorconfig` sets other packages, rules or targets, on a machine that has the .NET 10 SDK, when a command is run in the tool's folder, then it builds and runs as in the starter. Nothing in the tool's folder has to differ between the repositories.
 - [ ] 8. Given the starter, then the tool's code holds the starter's build rules: a test builds it with them and fails otherwise.
 
 ### What only one repository has
@@ -218,9 +218,11 @@ tools/skill-copy/Directory.Build.targets   the same
 tools/skill-copy/Directory.Packages.props  the same
 ```
 
+A root `.editorconfig` with stricter rules reaches the tool too. The tool's own build therefore runs no analyzers; the test of criterion 8 turns them on.
+
 The starter's build rules still hold for the tool's code, through a test that builds it with them (criterion 8); how is for the plan. The tool uses no package.
 
-`tools/pr-status`, `tools/wait-job` and `tools/check-open-prs` are not copied and not changed here. A project that lacks them lists them under "Not here yet". A project does not keep a tool it cannot run, such as one of these under a pinned .NET 8 SDK: an entry for a file that is there fails `check` (criterion 30). If they are copied later, they get the same four files and the same way of starting.
+`tools/pr-status`, `tools/wait-job` and `tools/check-open-prs` are not copied and not changed here. A project that lacks them lists them under "Not here yet". A project does not keep a tool it cannot run, such as one of these under a pinned .NET 8 SDK: an entry for a file that is there fails `check` (criterion 30). If they are copied later, they get the same build files and the same way of starting.
 
 ### Commands
 - `copy`: for each skill under `skills/`, makes both copy folders of that skill equal to it. Offline.
@@ -264,8 +266,8 @@ One pull request and one story each; the coordinating session makes the stories.
 2. Originals move to `skills/`, copies in both folders, `check` in `.githooks/check`, wiki and links - tests: 6, 34, 35, 38
 3. `project-rules`, the pointer line and their checks - tests: 9, 11, 12, and 10 without a lock file
 4. The `changing-skills` skill - tests: 36, 37
-5. `check` with a lock file - tests: 14, 16, 17, and 4, 5 and 10 with a lock file
-6. `update` up to the commit on its branch - tests: 13, 15, 22, 23, 24, 25, 26, 27, 32, and 19 up to the commit
+5. `check` with a lock file - tests: 14, 16, and 4, 5, 10 and 17 with a lock file, without `update`
+6. `update` up to the commit on its branch - tests: 13, 15, 22, 23, 24, 25, 26, 27, 32, 19 up to the commit, and 4 and 17 for `update`
 7. `update` adds and removes lines in `AGENTS.md` - tests: 21
 8. `update` checks, pushes and opens the pull request - tests: 18, 20, 28, 33, and 19 after the push
 9. Needs - tests: 29, 30, 31
