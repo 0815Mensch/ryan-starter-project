@@ -496,7 +496,7 @@ Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  /
 - Produces:
   - `OllamaServer(HttpClient)`: `LoadAsync(string model) : Task<LoadedModel(string ExactId, int ContextSize)>`, `ExactId` = `name@digest`. Base address `http://127.0.0.1:11434`.
   - `ModelProxy.StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) : Task<ModelProxy>` with `Address`, `Usage`, `IAsyncDisposable`; `record RequestCap` = `NoCap` | `AtMost(int Requests)`. A cap is set for every wrapper but Claude Code (OpenCode, Codex and Pi have no turn flag; how Qwen Code and Goose end at theirs is not checked, so they get the runner's cap too): Claude Code keeps `--max-turns`, which leaves subagents out.
-  - `SessionTotals` gains `int ServerRequests`.
+  - `SessionTotals` gains `int ServerRequests` and `IReadOnlyList<WrapperVersion> Versions`.
   - `record ProxyUsage(int Requests, long Input, long Output, long CacheRead, long LargestPromptTokens, ProxyStop Stop, bool HasServerError)`; `enum ProxyStop { None, TurnCap, ContextLimit, Unreachable }`. `RunResult` gains `int ServerRequests` (0 for a Claude setup).
   - `LocalOutcome.Of(SessionOutcome session, ProxyUsage usage, bool isServerUp) : SessionOutcome`; `FailReason` gains `ModelError` and `WrapperError`.
   - Session environment for a local role in Claude Code: `ANTHROPIC_BASE_URL=http://host.docker.internal:11500`, `ANTHROPIC_AUTH_TOKEN=ollama`, `ANTHROPIC_DEFAULT_HAIKU_MODEL=<model>`, `CLAUDE_CODE_MAX_CONTEXT_TOKENS=<size>`, `ANTHROPIC_DEFAULT_OPUS_MODEL=<model>`, `ANTHROPIC_DEFAULT_SONNET_MODEL=<model>`, `CLAUDE_CODE_SUBAGENT_MODEL=<model>`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`; `--effort` only for an effort level.
@@ -652,9 +652,9 @@ Assert_a_skilled_copy_has_claude_md_agents_md_skills_hooks_and_origin()   // ori
 Assert_no_remote_points_outside_the_work_folder()
 Assert_a_push_in_a_copy_with_local_work_builds_nothing()   // no hook in the copy or the reviewer's duplicate; a marker the check would write is absent
 Assert_local_work_can_only_be_read(string command)          // theory, refused: git clone, init, push, commit, config, -c, diff --output,
-    // cp, mv, rm, mkdir, sh .githooks/install, sh .githooks/pre-push; allowed: git status | diff | log | show, ls, cat, grep
+    // cp, mv, rm, mkdir, sh .githooks/install, sh .githooks/pre-push, git -C <temp> status, cd <temp> && git status; allowed: git status | diff | log | show, ls, cat, grep
 Assert_file_tools_write_only_in_the_temporary_folder_with_local_work()
-Assert_git_takes_no_settings_from_a_command(string command)  // theory, refused: git config, git -c, git clone -c | --config | --template, git init --template
+Assert_git_takes_no_settings_from_a_command(string command)  // theory, refused: git config, git -c, git clone -c | --config | --conf | --template | --templ, git init --template, git -ccore.x=y; allowed git commands take listed options only
 Assert_nothing_is_written_under_git_claude_or_githooks()     // Write, Edit, cp, mv, rm, mkdir; .claude/settings.json, .git/hooks/pre-push
 Assert_a_push_with_a_changed_check_script_is_refused()
 Assert_origin_and_copy_are_on_main()
@@ -674,7 +674,7 @@ Assert_the_skilled_writer_prompt_names_the_stand_ins()          // ticket = trac
 ```
 
 - [ ] **Step 3: Run the tests.** Expected: fail.
-- [ ] **Step 4: Implement.** The guard stays an allow list over tokens; `rm`, `mv`, `cp`, `mkdir` need every path inside the work folder and, for anything they write or remove, outside `<work>/superpowers`. In every Claude session the guard refuses writes under `.git`, `.claude` and `.githooks`, `git config`, `git -c`, the `-c`, `--config` and `--template` options of `git clone` and `git init`, and a push while `.githooks/check` differs from the start. With `CanBuild: false` the list holds only reading commands and `git status`, `diff`, `log`, `show` (without `--output`), and the file tools write only in the temporary folder. Matcher gains `Agent` only if the probe shows subagents bypass the hook (then stop and report: the spec cannot be met).
+- [ ] **Step 4: Implement.** The guard stays an allow list over tokens; `rm`, `mv`, `cp`, `mkdir` need every path inside the work folder and, for anything they write or remove, outside `<work>/superpowers`. In every Claude session the guard refuses writes under `.git`, `.claude` and `.githooks`, `git config`, `git -c`, the `-c`, `--config` and `--template` options of `git clone` and `git init`, and a push while `.githooks/check` differs from the start. With `CanBuild: false` the list holds only reading commands and `git status`, `diff`, `log`, `show` (without `--output`), and the file tools write only in the temporary folder. Git runs only in the copy then (no `cd` or `git -C` elsewhere: a repository written as plain files can run a program on `git status`). Every allowed git command takes listed options only, so an unknown or shortened one is refused. Matcher gains `Agent` only if the probe shows subagents bypass the hook (then stop and report: the spec cannot be met).
 - [ ] **Step 5: Run the tests and the check.**
 - [ ] **Step 6: Commit** `<KEY> Model benchmark: run with the full skills`.
 
