@@ -36,10 +36,10 @@ public sealed class SharedCodeHashTests : IDisposable
     [Fact]
     public void Assert_the_hash_is_the_same_with_windows_line_endings()
     {
-        WriteSharedFile(SoupFile, Recipe);
+        WriteSharedFile(name: SoupFile, content: Recipe);
         string hashWithUnixEndings = ComputeHash(_sharedFolder);
 
-        WriteSharedFile(SoupFile, Recipe.ReplaceLineEndings("\r\n"));
+        WriteSharedFile(name: SoupFile, content: Recipe.ReplaceLineEndings("\r\n"));
 
         Assert.Equal(hashWithUnixEndings, ComputeHash(_sharedFolder));
     }
@@ -47,7 +47,7 @@ public sealed class SharedCodeHashTests : IDisposable
     [Fact]
     public void Assert_a_renamed_file_changes_the_hash()
     {
-        WriteSharedFile(SoupFile, Recipe);
+        WriteSharedFile(name: SoupFile, content: Recipe);
         string hashBefore = ComputeHash(_sharedFolder);
 
         File.Move(Path.Combine(_sharedFolder, SoupFile), Path.Combine(_sharedFolder, "stew.cs"));
@@ -58,10 +58,10 @@ public sealed class SharedCodeHashTests : IDisposable
     [Fact]
     public void Assert_an_added_empty_file_changes_the_hash()
     {
-        WriteSharedFile(SoupFile, Recipe);
+        WriteSharedFile(name: SoupFile, content: Recipe);
         string hashBefore = ComputeHash(_sharedFolder);
 
-        WriteSharedFile("bread.cs", "");
+        WriteSharedFile(name: "bread.cs", content: "");
 
         Assert.NotEqual(hashBefore, ComputeHash(_sharedFolder));
     }
