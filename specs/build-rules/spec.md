@@ -1,10 +1,10 @@
 # Build rules
 
 ## Description
-The build refuses code with warnings, wrong format or a broken coding standard that a machine can check, so reviews do not have to look for them.
+The build or its tests refuse code with warnings, wrong format or a broken coding standard that a machine can check, so reviews do not have to look for them.
 
 ## Acceptance criteria
-Checked by hand: no test repeats these.
+Criteria 1 to 24 and 27 are checked by hand: no test repeats these.
 
 ### Warnings and format
 - [x] 1. Given a compiler or .NET analyzer warning in any project, `dotnet build` fails.
@@ -41,3 +41,8 @@ All of these hold under `src` and `tests`.
 ### Explicit types
 - [x] 23. Given `var` under `src` or `tests` where the type has a name (a local variable, also in `for`, `foreach`, `using`, `out` or a deconstruction), `dotnet build` fails (rule IDE0008); with the type written out, or with `var` for an anonymous type, it succeeds.
 - [x] 24. Given `clean-csharp.md`, it states once that a variable is declared with its type and `var` only stands where no type name can take its place: an anonymous type, or a pattern that must also match null (`{ Name: var name }`). The build checks this, except in patterns (`is var x`, `case var x`), which review checks. No other example in the file breaks the rule.
+
+### Test names and test doubles
+- [x] 25. Given a test method (marked as a test for xunit) in the test project whose name starts with neither `Assert_` nor `I_`, `dotnet test` fails and names it.
+- [x] 26. Given a type in the test project, or a file under `tests` outside `bin` and `obj`, whose name has the word fake, stub, dummy or stand-in (also in the plural, written in lower case, PascalCase or capitals; `standin`, `stand_in`, `StandIn` and `Stub2` too), `dotnet test` fails and names it. A word that only holds one of them, such as `Stubborn`, is free.
+- [x] 27. Given the coding-guidelines skill, it marks both rules `(build: dotnet test)` and says what stays with review: whether a test name is a sentence, whether `I_` is used only by end-to-end tests, and other words for a mock in every other name, in text and in folder names.
