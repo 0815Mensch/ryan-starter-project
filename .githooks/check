@@ -12,7 +12,6 @@ git diff --name-only --exit-code -- '**/packages.lock.json' || {
   echo 'Lock file out of date: commit the restored file' >&2
   exit 1
 }
-# Not dotnet build: it adds a summary of its own.
 dotnet msbuild -p:Configuration=Release -v:q -nologo -clp:ErrorsOnly
 output=$(dotnet test -c Release --no-build --no-progress --no-ansi 2>&1) || {
   printf '%s\n' "$output"

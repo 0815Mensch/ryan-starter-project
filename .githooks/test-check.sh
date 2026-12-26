@@ -58,6 +58,7 @@ ran() { grep -q -- "$1" "$DOTNET_LOG" || fail "dotnet did not get: $1"; }
 run green
 [ "$got" = 0 ] || fail 'green: want a pass'
 [ "$(wc -c <"$tmp/out")" -le 200 ] || fail 'green: more than 200 bytes'
+! grep -q noise "$tmp/out" || fail 'green: dotnet output shown'
 ran '^msbuild .*-p:Configuration=Release'
 ran '^test -c Release --no-build'
 
