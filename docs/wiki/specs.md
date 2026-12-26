@@ -14,6 +14,7 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | [Pre-push hook](../../specs/pre-push-hook/spec.md) | A push that would fail in CI is refused locally |
 | [Wait job](../../specs/wait-job/spec.md) | A long job runs without a session watching all its output |
 | [Install](../../specs/install/spec.md) | One script sets up a fresh Linux machine |
+| [Jira script](../../specs/jira/spec.md) | Five Jira jobs that print a few lines |
 | [Agent instructions](../../specs/agent-instructions/spec.md) | Instructions for any coding assistant live in `AGENTS.md` |
 
 [Back to wiki home](../README.md)
