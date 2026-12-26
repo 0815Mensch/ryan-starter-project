@@ -25,7 +25,7 @@ Test the model on your PC before you hand it work, in the repository folder, wit
 
 ## Jira script (optional)
 
-For a project whose tickets are in Jira Cloud: [the script](../../specs/jira/spec.md) searches, moves and comments them. It needs the address of your site and a login: the e-mail address of your Atlassian account and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). Create it without scopes: a token with scopes does not work on the site's own address. It can do all that your account can, so give it a short life.
+For a project whose tickets are in Jira Cloud: [the script](../../specs/jira/spec.md) searches, moves and comments them. It needs the address of your site and a login: the e-mail address of your Atlassian account and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). Create it without scopes: a token with scopes does not work on the site's own address. Yours can do all that your account can, so let it expire soon.
 
 Type the token only where the steps below say so, never into a chat, a command or a file of the repository.
 
