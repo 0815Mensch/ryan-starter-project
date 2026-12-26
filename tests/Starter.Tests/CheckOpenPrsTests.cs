@@ -49,7 +49,7 @@ public sealed class CheckOpenPrsTests : IDisposable
         RunGit(_folder, "init", "-q", "--bare", "-b", "main", origin);
         RunGit(_folder, "clone", "-q", origin, _clone);
         RunGit(_clone, "checkout", "-q", "-b", "main");
-        Commit(CheckFile, Check);
+        Commit(file: CheckFile, content: Check);
         Commit(Menu, "soup\n");
         RunGit(_clone, "push", "-q", "origin", "main");
     }
@@ -209,8 +209,8 @@ public sealed class CheckOpenPrsTests : IDisposable
     [Fact]
     public void Assert_a_check_that_asks_for_input_gets_none()
     {
-        ChangeMain(CheckFile, CheckThatRefusesInput);
-        OpenPullRequest(number: 4, "bread.txt", "rye\n");
+        ChangeMain(file: CheckFile, content: CheckThatRefusesInput);
+        OpenPullRequest(number: 4, file: "bread.txt", content: "rye\n");
         AnswerList(page: 1, _pulls);
         ProcessStartInfo start = ToolLauncher.PrepareStartWithTypedInput(toolFile: ToolFile, workingFolder: _clone);
         _gh.PutFirstOnPath(start);
