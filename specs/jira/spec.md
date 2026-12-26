@@ -25,20 +25,20 @@ Assumptions:
 ## Acceptance criteria
 
 ### Commands
-- [ ] 1. Given a search that finds issues, then each is one line with key, status in square brackets and summary, in Jira's order. At most 50 are printed; when Jira has more, one more line says so. A search that finds nothing says so and exits with 0.
+- [x] 1. Given a search that finds issues, then each is one line with key, status in square brackets and summary, in Jira's order. At most 50 are printed; when Jira has more, one more line says so. A search that finds nothing says so and exits with 0.
 - [ ] 2. Given `move` with the name of a status the issue can go to (upper or lower case does not matter), then the issue moves there, and one line gives key, old and new status. An issue already in that status is left alone, and the line says so (exit 0). Given any other name, then it prints the statuses the issue can go to, changes nothing and exits with 1.
 - [ ] 3. Given `comment`, then the issue gets one comment with the file's text, read as UTF-8. Every line that is not only white space is a paragraph of its own. An `http` or `https` address in it is a link. It ends before white space, `<`, `>` or `"`. A `.`, `,`, `;`, `:`, `!`, `?`, `'` or a closing bracket without its opening one in the address, standing at its end, is not part of it. Every other character of such a line arrives as written. One line says that the comment was added.
 
 ### Login and safety
-- [ ] 4. Given `JIRA_SITE_URL`, then every request goes below that address, a path in it included. If it is missing, or not `https` (`http` only for this computer), the script says so, sends nothing and exits with 2. A redirect is not followed: it is an error as in criterion 9.
-- [ ] 5. Given `JIRA_EMAIL` and `JIRA_API_TOKEN`, then every request logs in with them. Given neither, then no login is sent, so that the network of a cloud session can add it. Given only one, then the script says which is missing, sends nothing and exits with 2.
+- [x] 4. Given `JIRA_SITE_URL`, then every request goes below that address, a path in it included. If it is missing, or not `https` (`http` only for this computer), the script says so, sends nothing and exits with 2. A redirect is not followed: it is an error as in criterion 9.
+- [x] 5. Given `JIRA_EMAIL` and `JIRA_API_TOKEN`, then every request logs in with them. Given neither, then no login is sent, so that the network of a cloud session can add it. Given only one, then the script says which is missing, sends nothing and exits with 2.
 - [ ] 6. Given a login that Jira refuses, or a request that reaches Jira without one, then every command says that the login is missing or refused, and exits with 1. It never gives another reason instead, such as that nothing was found or that the issue does not exist.
-- [ ] 7. The token and the login are never printed. Control characters in text from Jira are not printed.
+- [x] 7. The token and the login are never printed. Control characters in text from Jira are not printed.
 
 ### Problems
 - [ ] 8. Given wrong usage (unknown command, missing or extra argument, a key that is not like `ABC-12`, a file that cannot be read or holds only white space), then it prints one line with the reason, sends nothing and exits with 2.
-- [ ] 9. Given an answer from Jira that is an error or cannot be understood, or no answer within 30 seconds, then it prints one line with the reason, with Jira's own message where it has one, and exits with 1. Success exits with 0.
-- [ ] 10. Given a host that the network of a cloud session does not allow, so that its proxy answers the connection with 403, then the one line names the host and says to save a network secret for it, and the exit code is 1. Any other failure of a proxy is a problem as in criterion 9.
+- [x] 9. Given an answer from Jira that is an error or cannot be understood, or no answer within 30 seconds, then it prints one line with the reason, with Jira's own message where it has one, and exits with 1. Success exits with 0.
+- [x] 10. Given a host that the network of a cloud session does not allow, so that its proxy answers the connection with 403, then the one line names the host and says to save a network secret for it, and the exit code is 1. Any other failure of a proxy is a problem as in criterion 9.
 
 ### Use
 - [ ] 11. The handling-tickets skill says: where `JIRA_SITE_URL` is set, a session searches, moves and comments with the script, several commands in one shell call, and these do not count as tracker calls. No other skill or agent file says otherwise.

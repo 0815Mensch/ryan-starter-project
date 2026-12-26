@@ -111,7 +111,7 @@ Branch `claude/sfgr-282-jira-comment`, stacked on task 2, because both change th
 
 **Texts:** `ABC-12 comment added.`; `Cannot read <file>: <reason>`, `<file> holds no text.`, both exit 2.
 
-- [ ] **Step 1: Write the failing tests**: the posted body as whole JSON for a text with an empty line, a line of spaces, leading spaces, umlauts, an emoji and Windows line ends; the address theory below; a byte order mark at the start is not posted; missing file, folder, empty file, only a byte order mark, only white space, not UTF-8: exit 2, no request; 404 with `myself` 401: login line; 200 with HTML: not understood; missing and extra argument: exit 2.
+- [ ] **Step 1: Write the failing tests**: the posted body as whole JSON for a text with an empty line, a line of spaces, leading spaces, umlauts, an emoji and Windows line ends; the address theory below; a byte order mark at the start is not posted; missing file, folder, empty file, only a byte order mark, only white space, not UTF-8, a byte order mark and then a wrong byte: exit 2, no request; 404 with `myself` 401: login line; 200 with HTML: not understood; missing and extra argument: exit 2.
 
 | Text | Link |
 |---|---|
@@ -124,7 +124,7 @@ Branch `claude/sfgr-282-jira-comment`, stacked on task 2, because both change th
 | `https://...` | none |
 
 - [ ] **Step 2: Run `dotnet test`**: they fail with the usage line.
-- [ ] **Step 3: Implement.** Pattern `https?://[^\s<>"]+`, then cut from the end while the last character is one of `.,;:!?'` or a `)`, `]`, `}` that occurs more often than its opening one. What `Uri.TryCreate` refuses stays text. The file is read with `File.ReadAllLines` and a UTF-8 decoder that throws on wrong bytes; it drops the byte order mark. The answer must hold the comment's `id`.
+- [ ] **Step 3: Implement.** Pattern `https?://[^\s<>"]+`, then cut from the end while the last character is one of `.,;:!?'` or a `)`, `]`, `}` that occurs more often than its opening one. What `Uri.TryCreate` refuses stays text. The file is read with `File.ReadAllLines` and `new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true)`: it drops the byte order mark, and throws on wrong bytes also after one (with `false` first it would not). The answer must hold the comment's `id`.
 - [ ] **Step 4: Run `sh .githooks/check`**: passes.
 - [ ] **Step 5: Tick criteria 3, 6 and 8, commit** `SFGR-282: Comment a ticket with the script`.
 
