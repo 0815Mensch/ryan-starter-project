@@ -116,9 +116,13 @@ The coordinating session chooses both for every dispatch: session, agent or revi
 | Work | Model, effort |
 |---|---|
 | Sweep over many files or long logs, only the answer needed | haiku, low |
-| Parsers, hooks into another program (such as in a game), security, unclear cause, or sonnet failed twice | opus, high |
-| Docs or skills only | sonnet, low or medium |
+| Docs or skills only | haiku, low |
+| Parsers, hooks into another program (such as in a game) | opus, medium |
+| Security, unclear cause, or sonnet failed twice | opus, high |
+| Small code change: clear criteria, existing pattern (trial) | haiku, high |
 | Anything else, ordinary code too | sonnet, high |
+
+The small code change row is a trial. Its reviews are sonnet, medium. After a few dispatches, the coordinating session proposes the outcome to the user.
 
 `check-runner` and `ticket-keeper` run on the model in their own file: pass none. A session's brief carries the model and effort for its reviews. A session without them, or without a coordinating session, picks them from this table.
 
