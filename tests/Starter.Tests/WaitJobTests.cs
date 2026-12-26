@@ -5,6 +5,8 @@ namespace Starter.Tests;
 
 public sealed class WaitJobTests : IDisposable
 {
+    private const string TimeoutOption = "--timeout";
+
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
 
     private string _log = "";
@@ -51,7 +53,7 @@ public sealed class WaitJobTests : IDisposable
         string late = Path.Combine(_folder, "late");
 
         ProgramRun run = RunScript(
-            "--timeout",
+            TimeoutOption,
             "0.02",
             "sh",
             "-c",
@@ -147,21 +149,21 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_a_job_that_asks_for_input_gets_none()
     {
-        ProgramRun run = RunScript("--timeout", "0.5", "cat");
+        ProgramRun run = RunScript(TimeoutOption, "0.5", "cat");
 
         Assert.StartsWith("ok after ", run.Output);
     }
 
     [Theory]
     [InlineData(new string[0], "No program given")]
-    [InlineData(new[] { "--timeout", "5" }, "No program given")]
+    [InlineData(new[] { TimeoutOption, "5" }, "No program given")]
     [InlineData(new[] { "" }, "No program given")]
     [InlineData(new[] { "no-such-program" }, "Cannot start no-such-program: ")]
-    [InlineData(new[] { "--timeout", "0", "true" }, "Not a time limit in minutes: 0")]
-    [InlineData(new[] { "--timeout", "-1", "true" }, "Not a time limit in minutes: -1")]
-    [InlineData(new[] { "--timeout", "soon", "true" }, "Not a time limit in minutes: soon")]
-    [InlineData(new[] { "--timeout", "NaN", "true" }, "Not a time limit in minutes: NaN")]
-    [InlineData(new[] { "--timeout", "1e9", "true" }, "Not a time limit in minutes: 1e9")]
+    [InlineData(new[] { TimeoutOption, "0", "true" }, "Not a time limit in minutes: 0")]
+    [InlineData(new[] { TimeoutOption, "-1", "true" }, "Not a time limit in minutes: -1")]
+    [InlineData(new[] { TimeoutOption, "soon", "true" }, "Not a time limit in minutes: soon")]
+    [InlineData(new[] { TimeoutOption, "NaN", "true" }, "Not a time limit in minutes: NaN")]
+    [InlineData(new[] { TimeoutOption, "1e9", "true" }, "Not a time limit in minutes: 1e9")]
     public void Assert_a_job_that_cannot_run_gives_one_line_and_exit_code_2(string[] arguments, string expected)
     {
         ProgramRun run = RunScript(arguments);

@@ -12,12 +12,13 @@ internal static class WaitJob
     private const double DefaultMinutes = 25;
     private const int TimedOutExitCode = 124;
     private const int CannotRunExitCode = 2;
+    private const string TimeoutOption = "--timeout";
 
     private static readonly TimeSpan LeftBehindOutputGrace = TimeSpan.FromMilliseconds(500);
 
     public static int Main(string[] arguments) => arguments switch
     {
-        ["--timeout", string minutes, .. string[] job] => RunWithLimit(minutes, job),
+        [TimeoutOption, string minutes, .. string[] job] => RunWithLimit(minutes, job),
         _ => Run(arguments, TimeSpan.FromMinutes(DefaultMinutes)),
     };
 
@@ -83,14 +84,15 @@ internal static class WaitJob
         Task.WaitAll(readers, LeftBehindOutputGrace);
         log.Close();
         long seconds = (long)watch.Elapsed.TotalSeconds;
+        string ending = $"after {seconds} s, all output in {path}";
         if (hasEnded && process.ExitCode == 0)
         {
-            Console.WriteLine($"ok after {seconds} s, all output in {path}");
+            Console.WriteLine($"ok {ending}");
             return 0;
         }
 
         string result = hasEnded ? $"failed with exit code {process.ExitCode}" : "stopped at the time limit";
-        PrintWithLastLines($"{result} after {seconds} s, all output in {path}:", log);
+        PrintWithLastLines($"{result} {ending}:", log);
         return hasEnded ? process.ExitCode : TimedOutExitCode;
     }
 
