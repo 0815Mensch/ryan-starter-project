@@ -186,7 +186,7 @@ rm -rf "${folder:?}/${name:?}"                                         # good
 ### 18. Text from outside is checked once, where it comes in
 Arguments, input, file content and names of files and branches. Check them at the top, never run them as code (`eval`,
 `sh -c "$text"`). Put `--` before a file name from outside. Git reads what follows `--` as a file, so check a branch
-name with `git check-ref-format --branch "$branch"` instead.
+name with `git check-ref-format --branch "$branch" >/dev/null` instead.
 ```sh
 sh -c "rm $draft"                                                      # bad: the name can be a command
 
