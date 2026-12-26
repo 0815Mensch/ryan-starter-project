@@ -4,9 +4,9 @@
 
 **Goal:** A repeatable benchmark that runs a coding tool headless on 15 tickets of an invented project and reports which setup passes which tier and what it costs, after a first stage that picks the wrapper for local models.
 
-**Architecture:** A C# console runner builds a fresh work folder outside any repository (copy of the ticket's start, temporary folder, with skills a bare `origin`), runs the sessions on it (Claude models in isolated `claude -p` sessions, local models in one of four wrappers inside a Docker Sandbox), grades the result in further fresh copies and stores one `result.json` per run. The ladder, the report and the judge work from those files and the ticket folders alone. A sandboxed local session reaches only the runner's proxy; every build and test the runner starts runs in a sandbox too.
+**Architecture:** A C# console runner builds a fresh work folder outside any repository (copy of the ticket's start, temporary folder, with skills a bare `origin`), runs the sessions on it (Claude models in isolated `claude -p` sessions, local models in one of six wrappers inside a Docker Sandbox), grades the result in further fresh copies and stores one `result.json` per run. The ladder, the report and the judge work from those files and the ticket folders alone. A sandboxed local session reaches only the runner's proxy; every build and test the runner starts runs in a sandbox too.
 
-**Tech Stack:** .NET 10, xunit.v3 4.0.4, System.Text.Json, ASP.NET Core (framework reference, local proxy only), git, Claude Code CLI, Ollama, Docker Sandboxes (`sbx`), and inside the sandbox template Claude Code, OpenCode 1.19.6, Codex CLI 0.180.0 and Pi 1.12.0 (not repo packages).
+**Tech Stack:** .NET 10, xunit.v3 4.0.4, System.Text.Json, ASP.NET Core (framework reference, local proxy only), git, Claude Code CLI, Ollama, Docker Sandboxes (`sbx`), and inside the sandbox template Claude Code, OpenCode 1.19.6, Codex CLI 0.180.0, Pi 1.12.0, Qwen Code 0.32.0 (needs Node 22 or newer) and Goose 1.64.0 (not repo packages).
 
 **Spec:** [../spec.md](../spec.md). Read it and [lessons.md](lessons.md) with this plan.
 
@@ -27,11 +27,11 @@
 
 **Decided by the user:** `--reference` while writing a ticket (Tasks 18 to 35) may start real sessions before the whole feature is merged. The repo's `writing-plans` skill, which the with-skills copy needs, is merged on main.
 
-**Task order:** Task 0 is the spec's slice 0 and comes before any code; Task 3A (sandbox) comes before grading. Task 10 (with skills) is slice 4; Tasks 9A to 9D are slice 5a, Task 23A is slice 10a. The pilot and the first stage run are Task 36; Task 37 follows its result.
+**Task order:** Task 0 is the spec's slice 0 and comes before any code; Task 3A (sandbox) comes before grading. Task 10 (with skills) is slice 4; Tasks 9A to 9F are slice 5a, Task 23A is slice 10a. The pilot and the first stage run are Task 36; Task 37 follows its result.
 
 **Assumptions added by this plan** (move into the spec at finalize where they define behavior):
 
-- Setup text is `writer[@level][/reviewer[@level]][+skills][~wrapper]`, for example `haiku@low/opus@high+skills` or `gpt-oss:20b~pi`; wrappers are `claude`, `opencode`, `codex`, `pi`.
+- Setup text is `writer[@level][/reviewer[@level]][+skills][~wrapper]`, for example `haiku@low/opus@high+skills` or `gpt-oss:20b~pi`; wrappers are `claude`, `opencode`, `codex`, `pi`, `qwen`, `goose`.
 - A Claude model is `haiku`, `sonnet`, `opus`, `fable` or `claude-*` and takes efforts only; its missing level is `low`. Every other name is an Ollama model; its missing level is `nothink`.
 - For `--reference` an unreadable verdict counts as not clean.
 - Ollama already runs; the runner neither starts nor stops it.
@@ -61,7 +61,7 @@ The runner is used on Windows; CI and cloud sessions are Linux. Each PR lists it
 | Emptying folders with read-only and briefly locked files; long paths; `:` in model names | 1, 5 |
 | The hook command starts from Claude Code's shell; drive letters, `/c/...`, `\\` and case in the path check; `NUL` | 6, 7 |
 | Ollama: context size read, thinking switch obeyed, context overflow noticed | 9 |
-| Everything with `sbx`: shared folder and its path inside, deny rules, closed port, offline build, killing a sandbox at a time limit, each wrapper inside | 0, 3A, 9A to 9D |
+| Everything with `sbx`: shared folder and its path inside, deny rules, closed port, offline build, killing a sandbox at a time limit, each wrapper inside | 0, 3A, 9A to 9F |
 
 ## Facts checked (Claude Code 2.1.358, Linux, 2026-12-25)
 
@@ -80,6 +80,8 @@ The runner is used on Windows; CI and cloud sessions are Linux. Each PR lists it
 - OpenCode 1.19.6: `opencode run --format json --auto -m <provider>/<model>`; `OPENCODE_CONFIG`, `OPENCODE_DISABLE_AUTOUPDATE`, `OPENCODE_DISABLE_MODELS_FETCH`, `OPENCODE_DISABLE_LSP_DOWNLOAD`, `OPENCODE_DISABLE_DEFAULT_PLUGINS`, `OPENCODE_DISABLE_CLAUDE_CODE`; a custom provider names an AI SDK package and `options.baseURL` (`@ai-sdk/anthropic` for the messages API; `@ai-sdk/openai-compatible` uses the chat API, which the proxy refuses).
 - Codex 0.180.0 `exec` has `--json`, `-C`, `--skip-git-repo-check`, `--ephemeral`, `--ignore-rules`, `--no-subagents`, `--web-search disabled`, `--dangerously-bypass-approvals-and-sandbox`; a provider from `config.toml` with `wire_api = "responses"` calls only `/v1/responses`.
 - Pi 1.12.0: `--print --mode json`, `models.json` with `api: "anthropic-messages"` and `contextWindow`, `PI_CODING_AGENT_DIR`, `PI_OFFLINE`.
+- Qwen Code 0.32.0 (`@qwen-code/qwen-code`; run on Linux, outside a sandbox, against a fake server, 2026-12-26): reads the prompt from stdin; `--auth-type openai-responses --openai-base-url <url>/v1` calls only `/v1/responses`; `-o json` prints an array whose last element has `result` and `session_id`; `--resume <id>` continues it; `--exclude-tools` takes `agent`, `skill`, `web_fetch`. With `QWEN_CODE_MODELS_DEV=off` and `QWEN_USAGE_STATISTICS_ENABLED=false` it asked no outside host (without them it asks models.dev and an Aliyun host). With the settings of Task 9E one prompt made one request; without them it also asked `/v1/models` and `/props` and made a second request to extract memories. It reads `QWEN.md`, `AGENTS.md`, `.qwen/skills` and `.agents/skills` (of the folder and of `HOME`), not `CLAUDE.md` or `.claude`. `--safe-mode` and `--bare` also drop `AGENTS.md`.
+- Goose 1.64.0 (npm `@aaif/goose-binary-linux-x64`, published by the Goose project; run the same way): `run -i -` reads stdin; provider `openai` with `OPENAI_HOST` and `OPENAI_BASE_PATH=v1/responses` calls `/v1/responses` (and `GET /v1/models`, which may fail); `-q --output-format json` prints `messages` and `metadata`; `-n <name>` names the session and `--resume -n <name>` continues it. It asks models.dev at start and goes on when that is refused; no setting for it was found. `--no-profile --with-builtin developer` leaves shell, file and `load_skill` tools, without subagents; two built-in skills (`web-search`, `goose-doc-guide`) stay. It reads `AGENTS.md`, `.goosehints`, `.claude/skills` and `.agents/skills`. Without `-n` it makes an extra request to name the session.
 - Ollama: `/v1/messages` and `/v1/responses` refuse a too long prompt, `/v1/chat/completions` cuts it silently; `thinking.type: "disabled"` and `reasoning.effort: "none"` switch thinking off, gpt-oss to `low`.
 
 ## File Structure
@@ -95,7 +97,7 @@ tools/model-bench/
     Running/   RunKey.cs, ResultStore.cs, RunResult.cs, TicketRun.cs, ReviewLoop.cs, Ladder.cs, FirstStage.cs
     Guard/     ShellRules.cs, OutsidePaths.cs, GuardHook.cs
     Sandbox/   ISandbox.cs, DockerSandbox.cs, SandboxChecks.cs, Template.cs, Takeover.cs
-    Sessions/Wrappers/ Wrapper.cs, LocalSessions.cs, {ClaudeCode,OpenCode,Codex,Pi}Launch.cs
+    Sessions/Wrappers/ Wrapper.cs, LocalSessions.cs, {ClaudeCode,OpenCode,Codex,Pi,Qwen,Goose}Launch.cs
     Local/        OllamaServer.cs, ModelProxy.cs, LocalOutcome.cs
     Authoring/ SelfTest.cs, Reference.cs
     Judging/   Judge.cs, Report.cs, StageReport.cs
@@ -114,8 +116,9 @@ tools/model-bench/
 
 - [ ] Share a folder into a `shell` sandbox; note its path inside; check that a Windows file outside it is not there.
 - [ ] `sbx policy init deny-all`, `sbx policy allow network localhost:11500`; from inside, a web request fails and a server on the PC at port 11500 answers as `host.docker.internal:11500`; a second sandbox made with `--deny-network localhost:11500` does not reach it.
-- [ ] Put the .NET SDK, the packages and the four wrappers in at the pinned versions (temporary allow rules, removed again), save a template, and from a new sandbox build and test the starter with no network; note the time.
-- [ ] Start each wrapper once against a small fake server with the arguments of Tasks 9A to 9D; note what each needs to start offline and whether it loads anything of its own from outside the work folder.
+- [ ] Put the .NET SDK, the packages and the six wrappers in at the pinned versions (temporary allow rules, removed again), check that each answers `--version` (on the PC an OpenCode 2 package once held a placeholder because its install step had not run), save a template, and from a new sandbox build and test the starter with no network; note the time.
+- [ ] Start each wrapper once against a small fake server with the arguments of Tasks 9A to 9F; note what each needs to start offline and whether it loads anything of its own from outside the work folder.
+- [ ] In each, let the fake server ask for one file to be written and one command to be run: both must happen without a question, and the answer with their results must reach the server. For Qwen Code and Goose also note the requests it makes beside these and, for Goose, that a refused models.dev does not slow or stop it.
 - [ ] A wrapper that fails is left out and noted. If sharing, the network rules or the offline build fail: stop and report, the spec is revisited.
 
 ### Task 1: The copy a model works in (criterion 3)
@@ -441,7 +444,7 @@ Assert_a_flagged_run_is_stored_as_failed()       // Reason OutsidePath, Flags na
 - Produces:
   - `enum ReviewVerdict { None, Clean, NotClean, Unreadable }`; `ReviewVerdicts.Read(string text) : ReviewVerdict` (last line `Verdict: Clean` or `Verdict: Not clean`).
   - `ReviewLoop.RunAsync(ReviewInputs inputs) : Task<ReviewOutcome>` = `Reviewed(int Rounds, ReviewVerdict Verdict, string Findings)` or `Ended(SessionOutcome Why)`; `ReviewInputs(Ticket, Setup, Workspace, int MaxReviews)`. A run uses `MaxReviews: 4` (3 fixes), as `--reference` does.
-- `Takeover.Create(Workspace written, TemporaryFolder fresh) : Workspace` (criterion 25): a new repository from the start, then only the plain files of the written copy (no links, no `.git`), with every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude`, `.mcp.json`, `.githooks` (any depth, any letter case) and the build rules exactly as in the start. Task 10 adds a new `origin` made from it. The runner runs no git in the written folder. After a local session the diff, the reviewer's duplicate and grading start here, and a Claude session is `CanBuild: false`.
+- `Takeover.Create(Workspace written, TemporaryFolder fresh) : Workspace` (criterion 25): a new repository from the start, then only the plain files of the written copy (no links, no `.git`), with every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude`, `.mcp.json`, `.githooks`, `QWEN.md`, `.goosehints`, `.agents`, `.codex`, `.pi`, `.opencode`, `opencode.json`, `opencode.jsonc`, `.qwen`, `.goose` (any depth, any letter case) and the build rules exactly as in the start. Task 10 adds a new `origin` made from it. The runner runs no git in the written folder. After a local session the diff, the reviewer's duplicate and grading start here, and a Claude session is `CanBuild: false`.
 - `review.md`: the "code" kind of `review-pass` with the ticket as the spec; severities Critical, Important, Minor; no clone, no edits, no CI; no skill file named; it states the comment, naming, test and size rules it needs; never remove a safety guard or write outside this folder; ends with the verdict line.
 
 - [ ] **Step 1: Write the failing tests:**
@@ -458,6 +461,7 @@ Assert_reviewer_tokens_are_kept_apart_by_role_and_model()
 Assert_takeover_leaves_links_and_git_settings_behind()      // a core.fsmonitor in the written .git never runs
 Assert_takeover_removes_added_instruction_files_at_any_depth_and_case()  // src/CLAUDE.md, claude.md, .Claude/settings.local.json
 Assert_takeover_restores_changed_instruction_and_rule_files()
+Assert_takeover_removes_every_wrappers_instruction_and_settings_files()  // QWEN.md, .goosehints, .qwen/settings.json, opencode.json
 Assert_a_claude_reviewer_of_local_work_cannot_build()
 ```
 
@@ -475,7 +479,7 @@ Assert_a_claude_reviewer_of_local_work_cannot_build()
 **Interfaces:**
 - Produces:
   - `OllamaServer(HttpClient)`: `LoadAsync(string model) : Task<LoadedModel(string ExactId, int ContextSize)>`, `ExactId` = `name@digest`. Base address `http://127.0.0.1:11434`.
-  - `ModelProxy.StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) : Task<ModelProxy>` with `Address`, `Usage`, `IAsyncDisposable`; `record RequestCap` = `NoCap` | `AtMost(int Requests)`. A cap is set only for a wrapper without its own (OpenCode, Codex, Pi): Claude Code keeps `--max-turns`, which leaves subagents out.
+  - `ModelProxy.StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) : Task<ModelProxy>` with `Address`, `Usage`, `IAsyncDisposable`; `record RequestCap` = `NoCap` | `AtMost(int Requests)`. A cap is set for every wrapper but Claude Code (OpenCode, Codex and Pi have no turn flag; how Qwen Code and Goose end at theirs is not checked, so they get the runner's cap too): Claude Code keeps `--max-turns`, which leaves subagents out.
   - `record ProxyUsage(int Requests, long Input, long Output, long CacheRead, long LargestPromptTokens, ProxyStop Stop, bool HasServerError)`; `enum ProxyStop { None, TurnCap, ContextLimit, Unreachable }`. `RunResult` gains `int ServerRequests` (0 for a Claude setup).
   - `LocalOutcome.Of(SessionOutcome session, ProxyUsage usage, bool isServerUp) : SessionOutcome`; `FailReason` gains `ModelError` and `WrapperError`.
   - Session environment for a local role in Claude Code: `ANTHROPIC_BASE_URL=http://host.docker.internal:11500`, `ANTHROPIC_AUTH_TOKEN=ollama`, `ANTHROPIC_DEFAULT_HAIKU_MODEL=<model>`, `CLAUDE_CODE_MAX_CONTEXT_TOKENS=<size>`, `ANTHROPIC_DEFAULT_OPUS_MODEL=<model>`, `ANTHROPIC_DEFAULT_SONNET_MODEL=<model>`, `CLAUDE_CODE_SUBAGENT_MODEL=<model>`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`; `--effort` only for an effort level.
@@ -523,7 +527,7 @@ Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only()
 **Interfaces:**
 - Consumes: `ISandbox`, `ModelProxy`, `LocalOutcome`, `Takeover`.
 - Produces:
-  - `enum Wrapper { ClaudeCode, OpenCode, Codex, Pi }`; `Setup` gains `WrapperChoice Wrapper` = `NotNamed` | `Named(Wrapper Value)`; `Setup.Resolve(Wrapper recorded) : Setup`; `FolderName` ends in the wrapper when it is not Claude Code.
+  - `enum Wrapper { ClaudeCode, OpenCode, Codex, Pi, Qwen, Goose }`; `Setup` gains `WrapperChoice Wrapper` = `NotNamed` | `Named(Wrapper Value)`; `Setup.Resolve(Wrapper recorded) : Setup`; `FolderName` ends in the wrapper when it is not Claude Code.
   - `IWrapperLaunch.Prepare(SessionRequest request, string homeFolder) : ProcessRequest`: writes its settings into `<work>/home` and gives the command to run inside the sandbox.
   - `IWrapperLaunch.Read(string output) : WrapperResult(string FinalText, string SessionId)`: from that wrapper's own output, read as data. The final text is the reviewer's verdict; the session id is what a fix round resumes. Claude Code: its `result` line, and a resume is `--resume <id>` in a new sandbox with the same work folder.
   - `LocalSessions : ISessionRunner`: picks the launch, runs it through `ISandbox` with `ProxyOnly(11500)` and the session's work folder shared, saves the output as the transcript, and takes the outcome from the exit status and `ProxyUsage` with `LocalOutcome`. Turns and tokens come from the proxy, never from wrapper output.
@@ -534,7 +538,7 @@ Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only()
 - [ ] **Step 1: Write the failing tests:**
 
 ```csharp
-Assert_a_wrapper_suffix_is_read()                  // "gpt-oss:20b~codex"; "gpt-oss:20b" -> NotNamed; "x~qwen" throws
+Assert_a_wrapper_suffix_is_read()                  // "gpt-oss:20b~codex"; "gpt-oss:20b" -> NotNamed; "x~aider" throws
 Assert_a_claude_only_setup_takes_no_wrapper()      // "haiku~codex" throws
 Assert_claude_roles_always_run_on_the_computer()   // "haiku/gpt-oss:20b~codex": writer on the host, reviewer sandboxed
 Assert_two_wrappers_are_two_result_folders()
@@ -583,6 +587,24 @@ Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 
 - [ ] Write `Assert_pi_gets_these_arguments_and_an_empty_home()`, `Assert_the_models_file_points_at_the_proxy_with_the_context_size()`, `Assert_the_final_text_is_read()` (fixture `pi.jsonl`); see them fail.
 - [ ] Implement; verify against `FakeModelServer` that it calls only `/v1/messages`; run the tests and the check; commit `<KEY> Model benchmark: Pi`.
+
+### Task 9E: Qwen Code (criteria 18, 22)
+
+**Files:** Create `Sessions/Wrappers/QwenLaunch.cs`; test `QwenLaunchTests.cs`; modify `LocalSessions.cs`, README.
+
+**Interfaces:** Consumes `IWrapperLaunch`. Command `qwen --auth-type openai-responses --openai-base-url <proxy>/v1 -m <model> --approval-mode yolo -o json --exclude-tools agent,skill,web_fetch`, prompt on stdin; environment `HOME=<work>/home`, `QWEN_HOME=<work>/home/.qwen`, `OPENAI_API_KEY=ollama`, `QWEN_CODE_MODELS_DEV=off`, `QWEN_USAGE_STATISTICS_ENABLED=false`, `QWEN_CODE_SUPPRESS_YOLO_WARNING=1`; `settings.json` sets `memory.enableManagedAutoMemory`, `memory.enableManagedAutoDream`, `memory.enableAutoSkill` and `general.enableAutoUpdate` to `false` and `model.generationConfig.contextWindowSize` to the server's size. No `--max-session-turns`: the proxy caps. `FinalText` and `SessionId` are `result` and `session_id` of the last array element.
+
+- [ ] Write `Assert_qwen_gets_these_arguments_and_an_empty_home()`, `Assert_the_settings_turn_memory_and_updates_off_and_give_the_context_size()`, `Assert_the_final_text_is_read()` (fixture `qwen.json`), `Assert_output_without_a_result_element_is_a_wrapper_error()`; see them fail.
+- [ ] Implement; verify against `FakeModelServer` that one prompt makes one request, to `/v1/responses`; run the tests and the check; commit `<KEY> Model benchmark: Qwen Code`.
+
+### Task 9F: Goose (criteria 18, 22)
+
+**Files:** Create `Sessions/Wrappers/GooseLaunch.cs`; test `GooseLaunchTests.cs`; modify `LocalSessions.cs`, README.
+
+**Interfaces:** Consumes `IWrapperLaunch`. Command `goose run -q -n bench --no-profile --with-builtin developer --provider openai --model <model> --output-format json -i -`, prompt on stdin; environment `HOME=<work>/home`, `GOOSE_PATH_ROOT=<work>/home/goose`, `OPENAI_HOST=<proxy>`, `OPENAI_BASE_PATH=v1/responses`, `OPENAI_API_KEY=ollama`, `GOOSE_MODE=auto`, `GOOSE_DISABLE_KEYRING=1`, `GOOSE_TELEMETRY_ENABLED=false`, `GOOSE_DISABLE_SESSION_NAMING=true`, `GOOSE_CONTEXT_LIMIT=<server's size>`. No `--max-turns`: the proxy caps (its own default, 1000, is above the run's). `FinalText` is the text of the last assistant message in `messages`; `SessionId` is `bench`.
+
+- [ ] Write `Assert_goose_gets_these_arguments_and_an_empty_home()`, `Assert_the_environment_names_the_proxy_the_responses_path_and_the_context_size()`, `Assert_the_final_text_is_read()` (fixture `goose.json`), `Assert_output_without_an_answer_is_a_wrapper_error()`; see them fail.
+- [ ] Implement; verify against `FakeModelServer` that it calls no other model path than `/v1/responses`; run the tests and the check; commit `<KEY> Model benchmark: Goose`.
 
 ---
 
@@ -757,7 +779,7 @@ Story: a member holds at most 3 tools, open loans and reservations together, whe
 
 ### Task 23A: First stage, its report and the winner (criteria 17, 20, 21)
 
-**Files:** Create `Running/FirstStage.cs`, `Judging/StageReport.cs`; tests `FirstStageTests.cs`, `StageReportTests.cs`; modify `CommandLine.cs` (`--wrappers <list of claude, opencode, codex, pi> [--models <list>]`), `Running/TicketRun.cs` (resolve a setup without a wrapper), README, the wiki page.
+**Files:** Create `Running/FirstStage.cs`, `Judging/StageReport.cs`; tests `FirstStageTests.cs`, `StageReportTests.cs`; modify `CommandLine.cs` (`--wrappers <list of claude, opencode, codex, pi, qwen, goose> [--models <list>]`), `Running/TicketRun.cs` (resolve a setup without a wrapper), README, the wiki page.
 
 **Interfaces:**
 - Consumes: `RepeatedRuns`, `Ticket.ReadAll`, `ResultStore`, `Setup`, `Wrapper`.
@@ -848,7 +870,7 @@ Check the three of a tier are all `Ready` in the last ticket task: `-- --self-te
 - [ ] `-- --judge`, `-- --report`.
 - [ ] Try the Windows table above that the run did not cover (Ctrl+C mid run, a local model, the outside-path flag).
 - [ ] Add one line to the README with what the pilot used of the limits; commit `<KEY> Model benchmark: pilot`. No result files are committed.
-- [ ] First stage, on the same PC: set `OLLAMA_CONTEXT_LENGTH=64000` or more on the server and check `ollama ps` shows the size; then `-- --wrappers claude,opencode,codex,pi`. Read `first-stage.md` and a transcript per wrapper. This uses no Claude account limits.
+- [ ] First stage, on the same PC: set `OLLAMA_CONTEXT_LENGTH=64000` or more on the server and check `ollama ps` shows the size; then `-- --wrappers claude,opencode,codex,pi,qwen,goose`. Read `first-stage.md` and a transcript per wrapper. This uses no Claude account limits.
 
 ### Task 37: Resume for the winner (spec slice 14, criterion 7)
 
@@ -856,11 +878,11 @@ Only if `winner.txt` names a wrapper other than Claude Code; otherwise drop this
 
 **Files:** Modify the winner's `Sessions/Wrappers/<Name>Launch.cs` and its tests; lift the refusal of a reviewer for it.
 
-**Interfaces:** `SessionRequest.ResumeId` is honoured: OpenCode `--session <id>`, Codex `exec resume <id>` (without `--ephemeral`), Pi `--session <id>` with `--session-dir` in the home (without `--no-session`). The work folder with its home then lives as long as the run, and the session id is read from the wrapper's output.
+**Interfaces:** `SessionRequest.ResumeId` is honoured: OpenCode `--session <id>`, Codex `exec resume <id>` (without `--ephemeral`), Pi `--session <id>` with `--session-dir` in the home (without `--no-session`), Qwen Code `--resume <id>` with the same other arguments, Goose `--resume -n bench`. The work folder with its home then lives as long as the run, and the session id is read from the wrapper's output.
 
 - [ ] Write `Assert_a_fix_resumes_the_writers_session()`, `Assert_a_review_is_a_new_session()`, `Assert_the_turn_and_time_left_apply_to_the_resumed_call()`; see them fail.
 - [ ] Probe the resume against `FakeModelServer` (the second request holds the first answer), implement, verify; commit `<KEY> Model benchmark: resume for the winner`.
-- [ ] With-skills setups with a local model wait for the spec change named under "Open".
+- [ ] With-skills setups with a local model wait for the spec change named under "Open" (subagents and superpowers). That change also builds the skills copy of the spec's Design: for Codex CLI, Pi and Qwen Code, `<work>/home/.agents/skills` from the copy's `.claude/skills`.
 
 ## After the last task
 
