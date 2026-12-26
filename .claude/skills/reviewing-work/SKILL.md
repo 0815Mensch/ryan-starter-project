@@ -5,7 +5,7 @@ description: Use when a spec, implementation plan, design document, code change 
 
 # Reviewing work
 
-Reviews are done by fresh subagents on Opus, never by the author. Everything needed is in this folder, no plugin required.
+Reviews are done by fresh subagents, never by the author. Everything needed is in this folder, no plugin required.
 
 ## Kinds of review
 
@@ -19,9 +19,9 @@ Reviews are done by fresh subagents on Opus, never by the author. Everything nee
 
 ## One pass
 
-1. Call the `review-pass` skill once: `/review-pass <kind> <spec or design path> <git range or PR, or the plan path>`. Quote an argument that has spaces. It runs forked, so the reviewer does not see your conversation. Do not add your own conclusions or say what you expect.
-2. If forked skills are not available, start a new general-purpose subagent, model `opus`, with the text of [review-pass/SKILL.md](../review-pass/SKILL.md), the arguments filled in.
-3. If there is no subagent tool either, do not review your own work and do not call it ready. Commit what you have, and report which reviews are missing to whoever gave you the task, who runs them. Write no code against a spec, plan or design that had no clean review and was not accepted or waived.
+1. Take model and effort from your brief; without them, pick them from coordinating-subagents, "Model and effort".
+2. Start one new general-purpose subagent (not a fork) with that `model` and `effort`, and wait for it. The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `fix`, add `Findings: <the findings>`. Do not add your own conclusions or say what you expect.
+3. If there is no subagent tool, do not review your own work and do not call it ready. Commit what you have, and report which reviews are missing to whoever gave you the task, who runs them. Write no code against a spec, plan or design that had no clean review and was not accepted or waived.
 4. Apply the findings. If one is wrong, answer it with proof in the PR instead of dropping it silently. If one changes something the user decided, ask the user first.
 5. In the PR description, the result is one line: see writing-pr-descriptions.
 
