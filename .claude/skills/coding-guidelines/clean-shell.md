@@ -7,6 +7,7 @@ the script.
 - No build step checks shell: check your own diff against each rule before a review; a reviewer reports a break as
   Important.
 - Old code you touch follows them too.
+- Where [SKILL.md](SKILL.md) differs, such as in how names are written, this file wins for shell.
 - Where shell may be used at all: writing-code-well, "While writing".
 
 ## Setup
@@ -23,8 +24,11 @@ if [ "$answer" = yes ]; then                                           # good
 
 ### 2. A script stops at the first failure
 `set -eu`, in bash `set -euo pipefail`. A script that goes on after a failure on purpose, such as a test runner,
-uses `set -u` and checks each result. `set -e` does nothing inside a function called by `if`, `&&` or `||`: check
-there by hand.
+uses `set -u` and checks each result.
+
+- `set -e` does nothing inside a function called by `if`, `&&` or `||`: check there by hand.
+- `sh` has no `pipefail`, so a failure left of a pipe goes unseen: write to a file or a variable first.
+- Where a failing status is a normal answer, ask for it, and end a function with `if`, not with `[ ... ] && command`.
 ```sh
 #!/bin/sh
 cd "$folder"                                                           # bad: a failed cd deletes in the wrong place
@@ -34,6 +38,13 @@ rm -rf build
 set -eu                                                                # good
 cd "$folder"
 rm -rf build
+```
+```sh
+matches=$(grep 'TODO' "$document")                                     # bad: no match ends the script
+
+status=0                                                               # good: 0 found, 1 not found
+matches=$(grep 'TODO' "$document") || status=$?
+[ "$status" -le 1 ] || die "cannot read $document"
 ```
 
 ## Names
@@ -82,10 +93,12 @@ outgrows this is work for C#.
 
 ### 9. A list that does not fit on one line has one item per line
 ```sh
-git diff --name-only "$reviewed" "$latest" -- skills/debugging \      # bad
+# bad
+git diff --name-only "$reviewed" "$latest" -- skills/debugging \
     skills/writing-plans
 
-git diff --name-only "$reviewed" "$latest" -- \                        # good
+# good
+git diff --name-only "$reviewed" "$latest" -- \
     skills/debugging \
     skills/writing-plans
 ```
@@ -96,12 +109,13 @@ here a helper stands above the function that uses it.
 
 ## One thing at a time
 
-### 11. A check does not change anything on the side
-Nor does a line that reads a value.
+### 11. A question does not change anything on the side
+A condition may ask whether an action worked, such as `if ! git merge ...`. It does not hide a change inside a
+question about something else.
 ```sh
-if [ -z "$(git stash)" ]; then                                         # bad: the question stashes
+if [ -z "$(git stash pop)$(git status --porcelain)" ]; then            # bad: the question restores files
 
-git stash                                                              # good
+git stash pop                                                          # good
 if [ -z "$(git status --porcelain)" ]; then
 ```
 
@@ -124,7 +138,8 @@ if is_in_the_hall "$seat" && is_free "$seat"; then                     # good
 ```
 
 ### 14. A pipe computes text, a loop does something
-`while read` behind a pipe runs in a subshell: its variables are gone after it. Feed it with a redirection.
+`while read` behind a pipe runs in a subshell: its variables are gone after it. Feed it with a redirection. A command
+in the loop that reads input eats the lines: give it `</dev/null`.
 ```sh
 list_drafts | xargs rm                                                 # bad: what about a name with a space?
 
@@ -137,16 +152,18 @@ done <"$tmp/drafts"
 ## Values
 
 ### 15. A function answers in one way
-It prints one value, or its exit status says yes or no. Messages go to stderr.
+It prints one value, or its exit status says yes or no. Messages go to stderr. A value is printed with `printf`: the
+`echo` of `sh` changes backslashes.
 ```sh
-find_folder() { echo "searching"; echo "$folder"; }                    # bad: the caller gets both
+find_folder() { echo 'searching'; echo "$folder"; }                    # bad: the caller gets both
 
-find_folder() { echo 'searching' >&2; echo "$folder"; }                # good
+find_folder() { echo 'searching' >&2; printf '%s\n' "$folder"; }       # good
 ```
 
 ### 16. Arguments get names at the top, once
 `$1` and friends appear only in the first lines of a script or function. In bash every variable of a function is
-`local`; declare it and assign it from `$( )` in two lines, or the exit status is lost.
+`local`; declare it and assign it from `$( )` in two lines, or the exit status is lost. In `sh` every variable is
+global: give each its own name, or write a function that only prints with `( )` for its body.
 ```sh
 copy_menu() { cp "$1/$3" "$2/$3"; }                                    # bad: what is $3?
 
@@ -157,20 +174,31 @@ copy_menu() {                                                          # good
 ```
 
 ### 17. Every expansion is quoted
-`"$name"`, `"$(command)"`, `"$@"`.
+`"$name"`, `"$(command)"`, `"$@"`. Free: a plain assignment (`log=$1`), the word after `case`, and a list split on
+purpose, with the reason in a comment. A path to delete is never empty: `set -u` lets an empty variable through.
 ```sh
 rm -rf $folder/$name                                                   # bad: a space splits it
+rm -rf "$folder/$name"                                                 # bad: both empty is `rm -rf /`
 
-rm -rf "$folder/$name"                                                 # good
+rm -rf "${folder:?}/${name:?}"                                         # good
 ```
 
-### 18. One state is one variable, not several flags
+### 18. Text from outside is checked once, where it comes in
+Arguments, input, file content and names of files and branches. Check them at the top, never run them as code (`eval`,
+`sh -c "$text"`), and put `--` before a name from outside.
+```sh
+sh -c "rm $draft"                                                      # bad: the name can be a command
+
+rm -- "$draft"                                                         # good
+```
+
+### 19. One state is one variable, not several flags
 ```sh
 is_running=yes; has_failed=; is_closed=                                # bad
 printer_state=running                                                  # good: waiting, running, failed or closed
 ```
 
-### 19. A flag of a command that a reader cannot guess is written long
+### 20. A flag of a command that a reader cannot guess is written long
 ```sh
 git merge -q --no-edit "$base"                                         # bad
 git merge --quiet --no-edit "$base"                                    # good
@@ -178,7 +206,7 @@ git merge --quiet --no-edit "$base"                                    # good
 
 ## Errors
 
-### 20. A failure is never silenced without its reason
+### 21. A failure is never silenced without its reason
 `|| true` and `2>/dev/null` hide every error, not only the expected one.
 ```sh
 git worktree remove --force "$tree" 2>/dev/null || true                # bad
@@ -187,14 +215,16 @@ git worktree remove --force "$tree" 2>/dev/null || true                # bad
 git worktree remove --force "$tree" 2>/dev/null || true                # good
 ```
 
-### 21. Ask the command itself
+### 22. Ask the command itself
 ```sh
 command -v dotnet; if [ $? -ne 0 ]; then                               # bad
 
 if ! command -v dotnet >/dev/null; then                                # good
 ```
 
-### 22. A refusal says why, on stderr, with a failing exit status
+### 23. A refusal says why, on stderr, with a failing exit status
+Where the caller defines the status, use that one: a Claude Code hook refuses with `exit 2`, and `exit 1` lets the
+call through.
 ```sh
 [ -d "$tree" ] || exit                                                 # bad: nothing said
 
@@ -202,31 +232,32 @@ die() { echo "install.sh: $*" >&2; exit 1; }                           # good
 [ -d "$tree" ] || die "no folder $tree"
 ```
 
-### 23. Temporary files come from `mktemp` and go with a `trap`
+### 24. Temporary files come from `mktemp` and go with a `trap`
 ```sh
 log=/tmp/check.log                                                     # bad: two runs share it
 
 log=$(mktemp)                                                          # good
 trap 'rm -f "$log"' EXIT
+trap 'exit 1' INT TERM                                                 # sh skips the EXIT trap on these without it
 ```
 
 ## Nothing double, nothing left over
 
-### 24. The same lines a second time get one home
+### 25. The same lines a second time get one home
 A function, or a loop over what differs.
 
-### 25. No leftovers
+### 26. No leftovers
 No unused variable or function, no commented-out code, no `TODO`, no `set -x`.
 
-### 26. A comment stands on the line it explains and never names a ticket or pull request
+### 27. A comment stands on or directly above the line it explains and never names a ticket or pull request
 If one may stay at all, see "Comments" in [SKILL.md](SKILL.md).
 
 ## Tests
 
-### 27. A test reads like a story
+### 28. A test reads like a story
 Each case is one call with a sentence that says what is checked. A failure prints the case, what was expected and
 what came. Test data says what it stands for.
 ```sh
 t 1 a b                                                                # bad
-check refuse 'a commit with a failing test' broken-test                # good
+expect_push refuse 'a commit with a failing test' broken-test          # good
 ```
