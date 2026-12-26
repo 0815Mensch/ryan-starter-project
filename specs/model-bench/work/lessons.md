@@ -12,6 +12,7 @@
 - Reviewing is benchmarked on its own (review test: fixed changes, clean and with planted defects), since self-review gain says little about a strong writer.
 - Every step reviewed by an Opus reviewer, re-reviewed after fixes. Short answers and short artifact.
 - The earlier one-off benchmark and its results: deleted on the user's order.
+- 2026-12-26: superpowers is not part of the with-skills setup; the repository's own skills replace it.
 - Relayed by the master: nothing is benchmarked until merged; ticket key in commit and PR titles, no tracker links in the starter.
 - My assumptions, not the user's: a tier passes at 8 of 9; runner in C# (starter rule); tickets independent on one base project.
 
