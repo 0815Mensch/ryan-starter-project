@@ -6,6 +6,7 @@ namespace Starter.Tests;
 public sealed class WaitJobTests : IDisposable
 {
     private const string TimeoutOption = "--timeout";
+    private const string ToolFile = "wait-job/WaitJob.cs";
 
     private static readonly string[] TwelveSteps = [.. Enumerable.Range(1, 12).Select(step => $"step {step}")];
 
@@ -160,9 +161,17 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_a_job_that_asks_for_input_gets_none()
     {
-        ProgramRun run = RunScript(TimeoutOption, "0.5", "cat");
+        ProcessStartInfo start = ToolLauncher.PrepareStartWithTypedInput(
+            toolFile: ToolFile,
+            workingFolder: CreateFolder(),
+            TimeoutOption,
+            "0.5",
+            "cat");
+
+        ProgramRun run = StartAndKeepLog(start);
 
         Assert.StartsWith("ok after ", run.Output);
+        Assert.Empty(File.ReadAllText(_log));
     }
 
     [Theory]
@@ -201,9 +210,14 @@ public sealed class WaitJobTests : IDisposable
     private ProgramRun RunScript(params string[] arguments)
     {
         ProcessStartInfo start = ToolLauncher.PrepareStart(
-            toolFile: "wait-job/WaitJob.cs",
+            toolFile: ToolFile,
             workingFolder: CreateFolder(),
             arguments);
+        return StartAndKeepLog(start);
+    }
+
+    private ProgramRun StartAndKeepLog(ProcessStartInfo start)
+    {
         ProgramRun run = ProgramRun.Start(start);
         _log = Regex.Match(run.Output, "all output in (.+?):?\n").Groups[1].Value;
         if (_log.Length > 0)

@@ -8,15 +8,12 @@ internal sealed record ProgramRun(int ExitCode, string Output, string Errors)
 
     public static ProgramRun Start(ProcessStartInfo start)
     {
+        start.RedirectStandardInput = true;
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
         using Process process = Process.Start(start)
             ?? throw new InvalidOperationException($"{start.FileName} did not start.");
-        if (start.RedirectStandardInput)
-        {
-            process.StandardInput.Close();
-        }
-
+        process.StandardInput.Close();
         Task<string> errors = process.StandardError.ReadToEndAsync();
         string output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
@@ -24,7 +21,7 @@ internal sealed record ProgramRun(int ExitCode, string Output, string Errors)
     }
 
     public static ProgramRun Start(string program, params string[] arguments) =>
-        Start(new ProcessStartInfo(program, arguments) { RedirectStandardInput = true });
+        Start(new ProcessStartInfo(program, arguments));
 
     public static string ReadOutput(string program, params string[] arguments)
     {

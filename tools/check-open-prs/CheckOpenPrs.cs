@@ -1,7 +1,7 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
 #:property UsesSharedTools=true
-#:property SharedHash=3218d66414ad
+#:property SharedHash=da2ad68f6429
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
@@ -145,7 +145,6 @@ internal static class CheckOpenPrs
         ProcessStartInfo start = new ProcessStartInfo("sh", ["-c", "exec sh .githooks/check 2>&1"])
         {
             WorkingDirectory = tree,
-            RedirectStandardInput = true,
         };
         ProgramRun check = ProgramRun.Start(start);
         if (check.ExitCode == 0)
