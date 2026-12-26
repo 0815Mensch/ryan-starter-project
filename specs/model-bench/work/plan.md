@@ -27,7 +27,7 @@
 
 **Decided by the user:** `--reference` while writing a ticket (Tasks 18 to 35) may start real sessions before the whole feature is merged. The repo's `writing-plans` skill, which the with-skills copy needs, is merged on main.
 
-**Task order:** Task 0 is the spec's slice 0 and comes before any code; Task 3A (sandbox) comes before grading. Task 10 (with skills) is slice 4; Tasks 9A to 9F are slice 5a, Task 23A is slice 10a. The pilot and the first stage run are Task 36; Task 37 follows its result.
+**Task order:** Task 0 is the spec's slice 0 and comes before any code; Task 3A (sandbox) comes before grading. Task 10 (with skills) is slice 4; Tasks 9A to 9F are slice 5a, Task 23A is slice 10a, Task 24A slice 11a. The pilot and the first stage run are Task 36; Task 37 follows its result.
 
 **Assumptions added by this plan** (move into the spec at finalize where they define behavior):
 
@@ -88,22 +88,22 @@ The runner is used on Windows; CI and cloud sessions are Linux. Each PR lists it
 
 ```
 tools/model-bench/
-  README.md  review.md  writer.md  writer-skills.md  judge.md  superpowers.txt
+  README.md  review.md  writer.md  writer-skills.md  judge.md  judge-findings.md  superpowers.txt
   ModelBench/
     Program.cs, CommandLine.cs        arguments to a command
     Copies/    RepositoryFiles.cs, Ticket.cs, Workspace.cs, TemporaryFolder.cs, Git.cs, Superpowers.cs
     Sessions/  Setup.cs, ClaudeCommand.cs, ProcessRunner.cs, Transcript.cs, SessionOutcome.cs, Usage.cs
     Grading/   Grader.cs, Weakening.cs
-    Running/   RunKey.cs, ResultStore.cs, RunResult.cs, TicketRun.cs, ReviewLoop.cs, Ladder.cs, FirstStage.cs
+    Running/   RunKey.cs, ResultStore.cs, RunResult.cs, TicketRun.cs, ReviewLoop.cs, Ladder.cs, FirstStage.cs, ReviewTest.cs
     Guard/     ShellRules.cs, OutsidePaths.cs, GuardHook.cs
     Sandbox/   ISandbox.cs, DockerSandbox.cs, SandboxChecks.cs, Template.cs, Takeover.cs
     Sessions/Wrappers/ Wrapper.cs, LocalSessions.cs, {ClaudeCode,OpenCode,Codex,Pi,Qwen,Goose}Launch.cs
     Local/        OllamaServer.cs, ModelProxy.cs, LocalOutcome.cs
     Authoring/ SelfTest.cs, Reference.cs
-    Judging/   Judge.cs, Report.cs, StageReport.cs
+    Judging/   Judge.cs, Report.cs, StageReport.cs, FindingMatches.cs
   ModelBench.Tests/                   one test file per class above, Fakes/ for shared fakes
   project/                            Toolshed.slnx, src/Toolshed/, tests/Toolshed.Tests/
-  tickets/<tier>-<n>-<name>/          ticket.md, start.diff, hidden/, reference.diff
+  tickets/<tier>-<n>-<name>/          ticket.md, start.diff, hidden/, reference.diff, planted-<n>.diff and .md
 ```
 
 ---
@@ -825,6 +825,36 @@ Assert_a_setup_without_a_wrapper_uses_the_recorded_one_else_claude_code()
 - [ ] Write the failing tests: `Assert_groups_have_at_most_4_and_always_the_reference()`, `Assert_letters_are_random_and_mapped_back()` (seeded `Random`), `Assert_only_passing_diffs_are_scored()`, `Assert_the_judge_sees_only_src_and_tests()`, `Assert_a_scored_diff_is_not_scored_again()`, `Assert_a_change_of_diff_ticket_reference_rubric_or_model_scores_again()`, `Assert_an_answer_with_a_missing_letter_stores_nothing_for_the_group()`, `Assert_the_report_shows_the_mean_beside_the_references_score()`.
 - [ ] Implement; verify; commit `<KEY> Model benchmark: blind scores`.
 
+### Task 24A: Review test (criteria 27, 28, 29; spec slice 11a)
+
+Needs Tasks 18 to 21 (their references). Writing the cases needs the PC with `sbx`, as for tickets.
+
+**Files:** Create `Running/ReviewTest.cs`, `Judging/FindingMatches.cs`, `tools/model-bench/judge-findings.md`, and `planted-1.diff`, `planted-1.md`, `planted-2.diff`, `planted-2.md` in the folders of the four first-stage tickets; tests `ReviewTestTests.cs`, `FindingMatchesTests.cs`; modify `Copies/Ticket.cs`, `Authoring/SelfTest.cs`, `Judging/{Judge,Report}.cs`, `CommandLine.cs` (`--review-test <list of model[@level]>`), README, the wiki page.
+
+**Interfaces:**
+- Consumes: `Workspace`, `Grader`, `ReviewLoop.RunAsync` with `MaxReviews: 1` (one review, no fix, the writer is never called), `RunKey`, `Judge`.
+- Produces:
+  - `Ticket.ReviewCases : IReadOnlyList<ReviewCase(string Name, IReadOnlyList<string> Diffs, Planted Defect)>`, `Planted` = `None` | `Defect(string Line)`: `clean` = `reference.diff`; `planted-<n>` = `reference.diff` then `planted-<n>.diff`.
+  - `ReviewTest.RunAsync(IReadOnlyList<ModelChoice>) : Task<ReviewTestResult>`: per model, case and repeat (3) a work folder from the start plus the case's diffs, one review, stored as `bench-results/reviews/<ticket>/<case>/<setup>/<repeat>/result.json`; a stored, current result is not run again. The key is the run key plus the case's diffs and defect line. The refusals of Task 9A concern ticket runs, not this.
+  - `FindingMatches.RunAsync() : Task<MatchResult>` (part of `--judge`): `opus@high`, no tools; gets the findings and the defect line, answers per Critical or Important finding `<number>: yes|no`; stored in `bench-results/scores/` with finding, defect line and judge model. On a clean case every such finding is `no` without a call.
+  - `Report` adds one table per criterion 29.
+
+- [ ] Write the failing tests:
+
+```csharp
+Assert_each_first_stage_ticket_has_a_clean_and_two_planted_cases()
+Assert_the_self_test_rejects_a_planted_case_that_passes_the_hidden_tests()
+Assert_the_self_test_rejects_a_case_that_fails_the_check()
+Assert_each_model_reviews_each_case_3_times_without_a_writer_call()
+Assert_the_reviewer_sees_neither_hidden_tests_nor_the_defect_line()
+Assert_a_changed_case_gives_a_new_key()
+Assert_a_finding_is_matched_once_until_it_changes()
+Assert_findings_on_a_clean_case_count_as_false_without_a_judge_call()
+Assert_the_report_shows_found_unmatched_wrongly_not_clean_failed_and_unjudged_per_model_and_level()
+```
+
+- [ ] See them fail, implement, verify. Write the planted diffs, check them with `--self-test`, and let a fresh reviewer confirm that each defect line says what its diff breaks. Commit `<KEY> Model benchmark: review test`.
+
 ---
 
 # Part 5: the other tickets and the pilot
@@ -875,6 +905,7 @@ Check the three of a tier are all `Ready` in the last ticket task: `-- --self-te
 - [ ] Note the 5-hour and weekly use (`/usage`), with nothing else using the account.
 - [ ] `-- haiku@low --ticket 1-1-due-day-fee --repeats 1`, then the same with `+skills`; read `result.json`, transcript and `check.log`.
 - [ ] Run tier 1 and `3-3-loan-limit` with `haiku@low` and `haiku@low+skills`, 3 repeats; note the use again.
+- [ ] `-- --review-test haiku@low`; read one review of each case.
 - [ ] `-- --judge`, `-- --report`.
 - [ ] Try the Windows table above that the run did not cover (Ctrl+C mid run, the outside-path flag; a local model is tried by the first stage below).
 - [ ] Add one line to the README with what the pilot used of the limits; commit `<KEY> Model benchmark: pilot`. No result files are committed.

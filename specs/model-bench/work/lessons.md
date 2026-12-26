@@ -9,13 +9,11 @@
 - Comparison per ticket: an Opus solution reviewed by fresh Opus until good; blind quality judging.
 - Setups: one model, self-review, writer plus reviewer; with and without skills. Local models too.
 - A chain is picked as a combination, not from the overall best: the writer must be strong at writing and the reviewer strong at reviewing, and they should be good at different things. Two strong writers that review badly make a bad chain.
+- Reviewing is benchmarked on its own (review test: fixed changes, clean and with planted defects), since self-review gain says little about a strong writer.
 - Every step reviewed by an Opus reviewer, re-reviewed after fixes. Short answers and short artifact.
 - The earlier one-off benchmark and its results: deleted on the user's order.
 - Relayed by the master: nothing is benchmarked until merged; ticket key in commit and PR titles, no tracker links in the starter.
 - My assumptions, not the user's: a tier passes at 8 of 9; runner in C# (starter rule); tickets independent on one base project.
-
-## Open
-- The spec measures no reviewing skill on its own (solo writing shows writing only, self-review mixes both), so current results cannot pick a reviewer. Settle this with the user before chains are run.
 
 ## Probe runs and observed behaviour
 Claude Code 2.1.356, two Haiku probes with the normal login:

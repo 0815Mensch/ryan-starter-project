@@ -1,7 +1,7 @@
 # model-bench
 
 ## Description
-Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? A repeatable benchmark that runs a coding tool headless on tickets of an invented project and compares the results with an Opus reference. Claude models run in Claude Code; local models run in one of six tools (the "wrappers") inside a sandbox, and a first stage picks which.
+Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? A repeatable benchmark that runs a coding tool headless on tickets of an invented project and compares the results with an Opus reference. Claude models run in Claude Code; local models run in one of six tools (the "wrappers") inside a sandbox, and a first stage picks which. A review test shows how well each model reviews.
 
 ## Scope
 In:
@@ -10,6 +10,7 @@ In:
 - A sandbox (Docker Sandboxes, `sbx`) around every session of a local model and around every build and test the runner starts.
 - First stage: a comparison of six wrappers for the local models: Claude Code, OpenCode 1.19.6, Codex CLI, Pi, Qwen Code and Goose. The winner is used for every later setup with a local model that names no wrapper.
 - Setups: one session, one session with self-review (a fresh session of the same model), and writer plus a different reviewer.
+- A review test: every model reviews the same fixed changes, some clean and some with a planted defect.
 - With skills: the full way of working, for writer and reviewer alike: the repository's `CLAUDE.md` and the `AGENTS.md` it imports, its `.claude` folder (with its own `writing-plans` skill), superpowers and subagents. Without skills: bare.
 
 Stand-ins with skills: the ticket file is the tracker, a throwaway bare repository on disk replaces GitHub, nobody answers questions, and steps that need GitHub or a tracker are skipped. So a result differs from real work: no user accepts a spec or a plan, no pull request, review comment or CI, and a local model also runs the subagents a skill would give to Opus.
@@ -25,7 +26,7 @@ Assumptions:
 - A setup passes a tier with at least 8 of its 9 runs (3 tickets, 3 repeats).
 - First stage: the models `gpt-oss:20b` and `gemma4:12b` (the command takes others), the tier 1 tickets and `3-3-loan-limit`, a context of at least 64000 tokens, one repeat.
 - The user installs `sbx` once and signs in with a free Docker account. Its deny-all preset and rules are global, so other work with `sbx` on that computer is affected; the README says so.
-- Commands that need a sandbox run only on a computer with `sbx`, not in CI or cloud sessions; tests use a fake, and criteria 2, 22 to 24 and 26 wait for the user to confirm them.
+- Commands that need a sandbox run only on a computer with `sbx`, not in CI or cloud sessions; tests use a fake, and criteria 2, 22 to 24, 26 and 27 wait for the user to confirm them.
 - With skills, the runner puts the pinned superpowers version into the session's work folder, outside the copy.
 - The runner is C#, like all code here (`writing-code-well`).
 - Everything is public, hidden tests and reference solutions included. Future models may be trained on them; that is accepted.
@@ -69,6 +70,11 @@ Assumptions:
 - [ ] 25. Given a session of a local model has ended, then the runner trusts nothing in any folder a sandbox could write, by that session or by code it wrote: it takes only the plain files of the copy (no links, no `.git`) into a fresh repository it made from the start, outside those folders, and the diff, a reviewer's duplicate and its `origin`, and grading begin there. Builds and tests get a throwaway duplicate, of which only the exit status and output are read, as data. Before a reviewer or a Claude session sees such work, everything Claude Code or a wrapper reads as instructions, settings or ignore rules of its own (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, `CONTEXT.md`, `QWEN.local.md`, `.env`, `.claude`, `.mcp.json`, `.githooks`, `QWEN.md`, `.goosehints`, `.agents`, `.codex`, `.pi`, `.opencode`, `opencode.json`, `opencode.jsonc`, `.qwen`, `.goose`, `.qwenignore`, `.agentignore`, `.aiignore`, `.gooseignore`, `.ignore`, `.rgignore`), at any depth and in any letter case, ends up exactly as in the start: what was added, inside them too, is removed and what was changed is restored, as are the build rules; what the session had added, changed or removed there is recorded for criterion 6 first. This list is checked against each wrapper's version when its support is built and when the version changes. The runner never runs git or anything else on the computer in a folder a sandbox could write.
 - [ ] 26. Given a ticket's first run with a template, then the ticket's unchanged start must restore and build in the sandbox; else the runner stops, says to prepare the template again, and stores nothing.
 
+### Review test
+- [ ] 27. Given the review cases, then each of the four first-stage tickets has three fixed changes to its start: the reference (clean) and the reference with one of two planted defects, each described in one line. Every case passes the project's check; a clean one passes the hidden tests and a planted one fails at least one of them, and the self-test verifies this. So only defects that a test can show are measured.
+- [ ] 28. Given `--review-test` with a list of `model[@level]`, then each reviews each of the 12 cases 3 times, each time in a fresh session without skills that gets what a reviewer gets in a run (criterion 7: bench review prompt, ticket, diff, measured check result, its own work folder), and nobody fixes anything. Criteria 8 to 11 hold, a changed case counting like a changed ticket; so do criteria 22 to 24 for a local model. A local model runs in the recorded winner's wrapper, or else Claude Code. A review that fails or has no readable verdict is stored as such and finds nothing.
+- [ ] 29. Given `--judge`, then Opus says for every Critical or Important finding of a stored review whether it names that case's planted defect, once, until the finding, the defect's line or the judge model changes. Given the report, then it shows per model and level: planted defects found (of 24), findings that name no planted defect, clean cases answered with "Not clean" (of 12), failed or unreadable reviews and tokens as in criterion 15; reviews not yet judged are shown as such. The user picks the reviewer of a chain from these figures.
+
 ## Design
 
 ```
@@ -82,6 +88,8 @@ tools/model-bench/
       start.diff           optional: what this ticket changes in the project (plants a bug)
       hidden/              tests, copied in for grading
       reference.diff       accepted Opus solution, src/ and tests/ only
+      planted-<n>.diff     first-stage tickets: a defect put on top of the reference
+      planted-<n>.md       one line saying what that defect is
 ```
 
 - Start of a ticket = `project/` + the repository's `Directory.Build.props`, `.editorconfig`, `.gitignore`, `.gitattributes`, `CodeMetricsConfig.txt`, `SonarLint.xml`, `global.json`, `.githooks/check` + `start.diff`. One copy of the build rules, so the benchmark follows the starter.
@@ -122,6 +130,7 @@ tools/model-bench/
 10. Ladder and report without scores (5, 15).
 10a. First stage command, its report and the recorded winner (17, 20, 21).
 11. `--judge` and the score column (14, 15).
+11a. Review test: the planted changes, the command, the judging of findings and the report figures (27, 28, 29).
 12. The other tickets, one PR each.
-13. Pilot, after everything else is merged: tier 1 and the tier 3 ticket with `haiku@low`, without and with skills; report what it used of the limits. Then the first stage, before any other run with a local model.
+13. Pilot, after everything else is merged: tier 1 and the tier 3 ticket with `haiku@low`, without and with skills, and the review test with `haiku@low`; report what it used of the limits. Then the first stage, before any other run with a local model.
 14. After the first stage, only for a winner other than Claude Code: resumed sessions, so that it can write with a reviewer and review (7).
