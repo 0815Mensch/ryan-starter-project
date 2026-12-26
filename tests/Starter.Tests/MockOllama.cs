@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace Starter.Tests;
 
-internal sealed class StandInOllama : IDisposable
+internal sealed class MockOllama : IDisposable
 {
     private readonly HttpListener _listener = new HttpListener();
 
@@ -13,7 +13,7 @@ internal sealed class StandInOllama : IDisposable
 
     private readonly List<string> _paths = [];
 
-    public StandInOllama()
+    public MockOllama()
     {
         using (TcpListener probe = new TcpListener(IPAddress.Loopback, port: 0))
         {

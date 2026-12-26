@@ -11,7 +11,7 @@ public sealed class LocalRunTests : IDisposable
 
     private readonly string _jobs;
 
-    private readonly StandInOllama _ollama = new StandInOllama();
+    private readonly MockOllama _ollama = new MockOllama();
 
     public LocalRunTests()
     {
