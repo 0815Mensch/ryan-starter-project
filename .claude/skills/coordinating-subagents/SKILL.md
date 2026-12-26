@@ -28,14 +28,22 @@ Never work around a refusal.
 ### Dispatching
 
 - Work goes to sessions and subagents (small edits: see "Who does it"), at most 5 at a time, each with a model and effort ("Model and effort"). The coordinating session runs on the cheapest model that coordinates well.
-- Work that ends in a PR goes to a session, which owns it including review and comments, not to the coordinating session or its own subagents.
+- Work that ends in a PR goes to a session, which owns it including its review until it reports the PR ready, not to the coordinating session or its own subagents. Comments after that go to a small fresh session ("Comments on open pull requests").
 - Work that does not depend on other work runs in parallel.
 
 ### Messages and reports
 
 - A session sends the coordinating session one line, and only when it is ready (once per PR, again after a later change), blocked, the user decided something in it, or it handed over ("Handing over"). A question it cannot go on without counts as blocked; it goes to the coordinating session, not to the user. No messages about progress or subagents, no acknowledgements.
+- A session subscribes to its PR (`subscribe_pr_activity`) when it opens it or takes it over. Right after it sends the "ready" line, it unsubscribes (`unsubscribe_pr_activity`) and stays unsubscribed: it watches its PR only while it works on it.
 - The coordinating session answers only when an answer is needed, and collects follow-ups into one message.
 - Check on a session with `get_session` (`status_bucket`), not its transcript: before a dispatch, and when its report is overdue.
+
+### Comments on open pull requests
+
+- The daily check: once a day, the coordinating session reads the comments of every open pull request. It also reads them when the user says they commented on one. Its own review table and Proof of testing comments are not feedback.
+- A comment that needs a change goes to a small fresh session, not to the session that reported the PR ready. Its prompt uses the Prompt template, with the PR and the comment's link as the goal, the change asked for, and `Done when` as "each thread answered as handling-pr-feedback says; `<check command>` passes". Its model and effort come from "Model and effort".
+- That session subscribes to the PR while it works, and unsubscribes when it reports the PR ready again. Its one commit per thread and its reply in the thread follow handling-pr-feedback.
+- A question-only comment goes to a small fresh session too, which answers it in the thread with no commit (handling-pr-feedback). A comment that needs no reply at all is left as it is.
 
 ### Usage limits
 
@@ -143,7 +151,7 @@ Over 150k tokens: hand over (coordinating-subagents, "Handing over"; sessions on
 Reply, max 6 lines: branch, commit, files changed, literal check result, open issues
 ```
 
-A session is started with the chosen model and effort, gets the coordinating session's ID for questions and reports, and pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is "one line to the coordinating session, only when ready, blocked, handed over or the user decided something, nothing else". Once its PR is ready and subscribed, it schedules no `send_later` check: the subscription delivers the comments.
+A session is started with the chosen model and effort, gets the coordinating session's ID for questions and reports, and pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is "one line to the coordinating session, only when ready, blocked, handed over or the user decided something, nothing else". Once it reports its PR ready, it is unsubscribed and schedules no `send_later` check: the comments are read at the daily check ("Comments on open pull requests").
 
 Research agents drop `Edit only`, `Commit` and `Reviews`, and reply with the answer plus its source (path:line or URL).
 
