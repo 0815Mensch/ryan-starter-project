@@ -37,7 +37,7 @@ A design document without code gets phase 2 only.
 ## 1. Create spec
 First find the test command and the existing conventions (project `AGENTS.md`, neighbouring code, test layout) and follow them. A bug fix or change to an existing feature edits that feature's existing spec instead of creating a new one.
 
-This first spec is what you build from. Debugging probes undone before the fix may come before it, and an open design goes through brainstorming first. Write before any code:
+This first spec is what you build from. Debugging probes and trial changes that are all undone before the fix may come before the spec and the plan review, and an open design goes through brainstorming first. Write before any code:
 
 ```markdown
 # <feature>
