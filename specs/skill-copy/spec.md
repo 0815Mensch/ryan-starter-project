@@ -34,6 +34,7 @@ Three repositories use the same skills: this starter and two projects started fr
 - A project that has the wiki test and the test that `AGENTS.md` links every skill has them as the starter gave them.
 - Who merges does not change: [merging.md](../../.claude/skills/coordinating-subagents/merging.md) only names the new folders. An update that changes `AGENTS.md` or the tool's own files is not skills only, so the user merges it.
 - The newest version is the newest commit on the starter's `main`. There are no releases or tags.
+- The starter's tracker fact stays what its skills say today, GitHub Issues, the default for a project started from it. Whether the starter's own work should name another tracker in a public file is the user's to say, and not part of this spec.
 - A skill's files are text. Line endings do not count as a difference, so a checkout on Windows passes.
 
 ### Open questions for the user
@@ -57,14 +58,14 @@ The commands are run in the tool's folder, and work on the repository that folde
 - [ ] 6. Given the starter, then `sh .githooks/check` runs `check`, so the pre-push hook and CI refuse a commit that fails it.
 
 ### The tool runs in any of the repositories
-- [ ] 7. Given a repository whose root `global.json` asks for another SDK, such as .NET 8, or whose root `Directory.Build.props` sets other packages or rules, on a machine that has the .NET 10 SDK, when a command is run in the tool's folder, then it builds and runs as in the starter. Nothing in the tool's folder has to differ between the repositories.
+- [ ] 7. Given a repository whose root `global.json` asks for another SDK, such as .NET 8, or whose root `Directory.Build.props`, `Directory.Build.targets` or `Directory.Packages.props` sets other packages, rules or targets, on a machine that has the .NET 10 SDK, when a command is run in the tool's folder, then it builds and runs as in the starter. Nothing in the tool's folder has to differ between the repositories.
 - [ ] 8. Given the starter, then the tool's code holds the starter's build rules: a test builds it with them and fails otherwise.
 
 ### What only one repository has
 - [ ] 9. Given a repository without `skills/project-rules/SKILL.md`, when `check` runs, then it fails and says so.
 - [ ] 10. Given `skills/project-rules/SKILL.md` with a `##` heading that is not "Facts", "Not here yet", "To the starter" or the name of a shared skill, when `check` runs, then it fails and names the heading. Shared skills are the ones in the lock file, or in the starter all other skills under `skills/`.
 - [ ] 11. Given the starter, when a `skills/<skill>/SKILL.md` other than the one of `project-rules` lacks the pointer line (Design, "Project rules"), then `check` fails and names the file.
-- [ ] 12. Given the starter's own `project-rules`, then it names the tracker the handling-tickets skill names today, GitHub Issues, and nothing private; "Not here yet" and "To the starter" are empty; and the handling-tickets skill takes the tracker from it instead of from `AGENTS.md`.
+- [ ] 12. Given the starter's own `project-rules`, then it names the tracker the handling-tickets skill names today, GitHub Issues, as the default for a project started from it, and nothing private; "Not here yet" and "To the starter" are empty; and the handling-tickets skill takes the tracker from it instead of from `AGENTS.md`.
 - [ ] 13. Given any `update`, then it never copies or lists the starter's `project-rules`, and never writes or deletes the project's.
 - [ ] 14. Given a project whose `skills/` holds a skill with the name of a shared skill, when `check` runs, then it fails and names it: a project adds to a shared skill in `project-rules`, it does not replace it.
 
@@ -211,13 +212,15 @@ So the tool's folder is complete in itself and is started from inside:
 ```
 tools/skill-copy/SkillCopy.cs
 tools/skill-copy/packages.lock.json
-tools/skill-copy/global.json             asks for the .NET 10 SDK; the nearest one wins when started here
-tools/skill-copy/Directory.Build.props   the nearest one wins, so the root's does not reach the tool
+tools/skill-copy/global.json               asks for the .NET 10 SDK; the nearest one wins when started here
+tools/skill-copy/Directory.Build.props     the nearest one wins, so the root's does not reach the tool
+tools/skill-copy/Directory.Build.targets   the same
+tools/skill-copy/Directory.Packages.props  the same
 ```
 
 The starter's build rules still hold for the tool's code, through a test that builds it with them (criterion 8); how is for the plan. The tool uses no package.
 
-`tools/pr-status`, `tools/wait-job` and `tools/check-open-prs` are not copied and not changed here. A project that lacks them, or pins an SDK they cannot run with, lists them under "Not here yet". If they are copied later, they get the same two files and the same way of starting.
+`tools/pr-status`, `tools/wait-job` and `tools/check-open-prs` are not copied and not changed here. A project that lacks them lists them under "Not here yet". A project does not keep a tool it cannot run, such as one of these under a pinned .NET 8 SDK: an entry for a file that is there fails `check` (criterion 30). If they are copied later, they get the same four files and the same way of starting.
 
 ### Commands
 - `copy`: for each skill under `skills/`, makes both copy folders of that skill equal to it. Offline.
@@ -257,14 +260,14 @@ In `tests/Starter.Tests`, as for the other tools: the program is run on temporar
 ## Slices
 One pull request and one story each; the coordinating session makes the stories.
 
-1. `copy` and `check` for originals and their copies, in a folder that is complete in itself - tests: 1, 2, 3, 4, 5, 7, 8
+1. `copy` and `check` for originals and their copies, in a folder that is complete in itself - tests: 1, 2, 3, 7, 8, and 4 and 5 without a lock file
 2. Originals move to `skills/`, copies in both folders, `check` in `.githooks/check`, wiki and links - tests: 6, 34, 35, 38
-3. `project-rules`, the pointer line and their checks - tests: 9, 10, 11, 12
+3. `project-rules`, the pointer line and their checks - tests: 9, 11, 12, and 10 without a lock file
 4. The `changing-skills` skill - tests: 36, 37
-5. `check` with a lock file - tests: 14, 16, 17
-6. `update` up to the commit on its branch - tests: 13, 15, 19, 22, 23, 24, 25, 26, 27, 32
+5. `check` with a lock file - tests: 14, 16, 17, and 4, 5 and 10 with a lock file
+6. `update` up to the commit on its branch - tests: 13, 15, 22, 23, 24, 25, 26, 27, 32, and 19 up to the commit
 7. `update` adds and removes lines in `AGENTS.md` - tests: 21
-8. `update` checks, pushes and opens the pull request - tests: 18, 20, 28, 33
+8. `update` checks, pushes and opens the pull request - tests: 18, 20, 28, 33, and 19 after the push
 9. Needs - tests: 29, 30, 31
 10. README and wiki - tests: 39
 11. First copy into the first project, two pull requests there - tests: 40, 41
