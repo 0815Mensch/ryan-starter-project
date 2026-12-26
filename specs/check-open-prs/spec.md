@@ -15,6 +15,7 @@ While CI is skipped, every open pull request is checked against current main aft
 - [x] 4. A pull request from a fork, or whose source repository is deleted, is never checked out or run: a line names it as skipped. That alone does not change the exit code.
 - [x] 5. The checkout, its branches and uncommitted files stay unchanged, and the temporary worktree is removed.
 - [x] 8. Draft pull requests are not checked.
+- [ ] 9. A check gets an empty standard input: reading from it ends at once.
 
 ### Use
 - [x] 7. The coordinating-subagents skill says to use it.

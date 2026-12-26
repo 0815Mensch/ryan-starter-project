@@ -254,7 +254,7 @@ public sealed class PrStatusTests : IDisposable
 
     private ProcessStartInfo PrepareRun()
     {
-        ProcessStartInfo start = ProgramRun.PrepareScript("pr-status/PrStatus.cs", _folder);
+        ProcessStartInfo start = ToolScript.Prepare("pr-status/PrStatus.cs", _folder);
         _gh.PutFirstOnPath(start);
         return start;
     }

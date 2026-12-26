@@ -207,7 +207,7 @@ public sealed class CheckOpenPrsTests : IDisposable
         RunGit(_clone, "push", "-q", "origin", "main");
         OpenPullRequest(number: 4, Dessert, "cake\n");
         AnswerList(page: 1, _pulls);
-        ProcessStartInfo tool = ProgramRun.PrepareScript("check-open-prs/CheckOpenPrs.cs", _clone);
+        ProcessStartInfo tool = ToolScript.Prepare("check-open-prs/CheckOpenPrs.cs", _clone);
         ProcessStartInfo start = new ProcessStartInfo(
             "sh",
             ["-c", "echo typed | \"$@\"", "sh", tool.FileName, .. tool.ArgumentList])
@@ -294,7 +294,7 @@ public sealed class CheckOpenPrsTests : IDisposable
             AnswerList(page: 1, _pulls);
         }
 
-        ProcessStartInfo start = ProgramRun.PrepareScript("check-open-prs/CheckOpenPrs.cs", _clone);
+        ProcessStartInfo start = ToolScript.Prepare("check-open-prs/CheckOpenPrs.cs", _clone);
         _gh.PutFirstOnPath(start);
         return ProgramRun.Start(start);
     }
