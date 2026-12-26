@@ -147,12 +147,7 @@ internal static class WaitJob
         {
             lock (_lock)
             {
-                foreach (string rest in new[] { Output.TakeRest(), Error.TakeRest() }.Where(rest => rest.Length > 0))
-                {
-                    Write(rest);
-                }
-
-                _file.Flush();
+                WriteUnfinishedLines();
                 _isClosed = true;
             }
         }
@@ -180,6 +175,17 @@ internal static class WaitJob
                 {
                     Write(line);
                 }
+            }
+
+            _file.Flush();
+        }
+
+        private void WriteUnfinishedLines()
+        {
+            string[] rests = [Output.TakeRest(), Error.TakeRest()];
+            foreach (string rest in rests.Where(rest => rest.Length > 0))
+            {
+                Write(rest);
             }
 
             _file.Flush();
