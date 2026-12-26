@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Tools;
 
@@ -34,9 +35,10 @@ internal static class Jira
         }
     }
 
-    private static void Print(string line) => Console.Write(string.Concat(line.Where(IsPrintable)) + "\n");
+    private static void Print(string line) =>
+        Console.Write(string.Concat(line.ReplaceLineEndings(" ").EnumerateRunes().Where(IsPrintable)) + "\n");
 
-    private static bool IsPrintable(char character) => char.GetUnicodeCategory(character) is not
+    private static bool IsPrintable(Rune character) => Rune.GetUnicodeCategory(character) is not
         (UnicodeCategory.Control
         or UnicodeCategory.Format
         or UnicodeCategory.LineSeparator
@@ -72,15 +74,11 @@ internal static class Jira
     private static JiraSite Connect()
     {
         string site = ReadVariable(SiteVariable);
-        if (site.Length == 0)
-        {
-            throw new ProblemException(ExitCode.WrongUsage, $"{SiteVariable} is missing.");
-        }
-
         bool isAddress = Uri.TryCreate(site, UriKind.Absolute, out Uri? address);
         if (!isAddress || address is not ({ Scheme: "https" } or { Scheme: "http", IsLoopback: true }))
         {
-            throw new ProblemException(ExitCode.WrongUsage, $"{SiteVariable} is not an https address.");
+            string problem = site.Length == 0 ? "missing" : "not an https address";
+            throw new ProblemException(ExitCode.WrongUsage, $"{SiteVariable} is {problem}.");
         }
 
         return new JiraSite(address, ReadLogin());
@@ -105,7 +103,8 @@ internal static class Jira
 
     private sealed record SearchPage(IReadOnlyList<Issue> Issues, string? NextPageToken = null);
 
-    private sealed record Issue(string Key, IssueFields Fields);
+    [method: JsonConstructor]
+    private readonly record struct Issue(string Key, IssueFields Fields);
 
     private sealed record IssueFields(string Summary, Status Status);
 
@@ -116,7 +115,7 @@ internal sealed class JiraSite : IDisposable
 {
     private const int SecondsToAnswer = 30;
 
-    private static readonly JsonSerializerOptions Strict = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions Shape = new JsonSerializerOptions(JsonSerializerDefaults.Web)
     {
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
@@ -128,12 +127,8 @@ internal sealed class JiraSite : IDisposable
     public JiraSite(Uri address, AuthenticationHeaderValue? login)
     {
         _host = address.Host;
-        SocketsHttpHandler handler = new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseProxy = !address.IsLoopback,
-        };
-        _client = new HttpClient(handler)
+        _client = new HttpClient(
+            new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = !address.IsLoopback })
         {
             BaseAddress = new Uri($"{address.GetLeftPart(UriPartial.Path).TrimEnd('/')}/rest/api/3/"),
             Timeout = TimeSpan.FromSeconds(SecondsToAnswer),
@@ -143,81 +138,60 @@ internal sealed class JiraSite : IDisposable
 
     public void Dispose() => _client.Dispose();
 
-    public async Task<T> GetAsync<T>(string path)
-    {
-        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, path);
-        return Parse<T>(await SendAsync(request))
-            ?? throw new ProblemException(ExitCode.Refused, "Jira's answer cannot be understood.");
-    }
+    public async Task<T> GetAsync<T>(string path) => Parse<T>(await SendAsync(path))
+        ?? throw new ProblemException(ExitCode.Refused, "Jira's answer cannot be understood.");
 
-    public async Task ThrowIfLoginIsRefusedAsync()
-    {
-        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "myself");
-        using HttpResponseMessage answer = await ReceiveAsync(request);
-        ThrowIfUnauthorized(answer);
-    }
+    public async Task ThrowIfLoginIsRefusedAsync() => (await ReceiveAsync("myself")).Dispose();
 
-    private async Task<byte[]> SendAsync(HttpRequestMessage request)
+    private async Task<byte[]> SendAsync(string path)
     {
-        using HttpResponseMessage answer = await ReceiveAsync(request);
+        using HttpResponseMessage answer = await ReceiveAsync(path);
         byte[] body = await answer.Content.ReadAsByteArrayAsync();
         if (answer.IsSuccessStatusCode)
         {
             return body;
         }
 
-        ThrowIfUnauthorized(answer);
         if ((int)answer.StatusCode is >= 400 and < 500)
         {
             await ThrowIfLoginIsRefusedAsync();
         }
 
-        string message = string.Join(' ', Parse<ErrorAnswer>(body)?.ListMessages() ?? []);
+        string message = Parse<ErrorAnswer>(body)?.JoinMessages() ?? "";
         string end = message.Length == 0 ? "." : $": {message}";
         throw new ProblemException(ExitCode.Refused, $"Jira answered {(int)answer.StatusCode}{end}");
     }
 
-    private async Task<HttpResponseMessage> ReceiveAsync(HttpRequestMessage request)
+    private async Task<HttpResponseMessage> ReceiveAsync(string path)
     {
         try
         {
-            return await _client.SendAsync(request);
+            HttpResponseMessage answer = await _client.GetAsync(path);
+            return answer.StatusCode != HttpStatusCode.Unauthorized
+                ? answer
+                : throw new ProblemException(ExitCode.Refused, $"The login for {_host} is missing or refused.");
         }
-        catch (HttpRequestException failure)
+        catch (Exception failure) when (failure is HttpRequestException or TaskCanceledException)
         {
             throw new ProblemException(ExitCode.Refused, Describe(failure));
         }
-        catch (TaskCanceledException)
-        {
-            throw new ProblemException(
-                ExitCode.Refused,
-                $"No answer from {_host} within {SecondsToAnswer} seconds.");
-        }
     }
 
-    private string Describe(HttpRequestException failure) => failure switch
+    private string Describe(Exception failure) => failure switch
     {
-        { HttpRequestError: HttpRequestError.ProxyTunnelError, StatusCode: HttpStatusCode.Forbidden } =>
-            $"The network does not allow {_host}: save a network secret for it.",
-        { HttpRequestError: HttpRequestError.ProxyTunnelError, StatusCode: HttpStatusCode status } =>
-            $"The proxy did not connect to {_host}. It answered {(int)status}.",
-        { HttpRequestError: HttpRequestError.ProxyTunnelError } => $"The proxy did not connect to {_host}.",
+        TaskCanceledException => $"No answer from {_host} within {SecondsToAnswer} seconds.",
+        HttpRequestException { HttpRequestError: HttpRequestError.ProxyTunnelError, StatusCode: var status } =>
+            status == HttpStatusCode.Forbidden
+                ? $"The network does not allow {_host}: save a network secret for it."
+                : $"The proxy did not connect to {_host}: it answered {status:D}.",
         _ => $"Cannot reach {_host}: {failure.GetBaseException().Message}",
     };
-
-    private void ThrowIfUnauthorized(HttpResponseMessage answer)
-    {
-        if (answer.StatusCode == HttpStatusCode.Unauthorized)
-        {
-            throw new ProblemException(ExitCode.Refused, $"The login for {_host} is missing or refused.");
-        }
-    }
 
     private static T? Parse<T>(byte[] body)
     {
         try
         {
-            return JsonSerializer.Deserialize<T>(body, Strict);
+            return JsonSerializer.Deserialize<T>(body, Shape);
         }
         catch (JsonException)
         {
@@ -230,8 +204,8 @@ internal sealed class JiraSite : IDisposable
         IReadOnlyDictionary<string, string>? Errors = null,
         string? Message = null)
     {
-        public IEnumerable<string> ListMessages() =>
-            [.. ErrorMessages ?? [], .. Errors?.Values ?? [], .. Message is null ? [] : new[] { Message }];
+        public string JoinMessages() =>
+            string.Join(' ', [.. ErrorMessages ?? [], .. Errors?.Values ?? [], Message ?? ""]).Trim();
     }
 }
 

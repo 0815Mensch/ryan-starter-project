@@ -11,9 +11,9 @@ public sealed class JiraTimeoutTests : IDisposable
     [Fact]
     public void Assert_a_silent_jira_is_a_problem_after_30_seconds()
     {
-        _jira.KeepSilentOn("GET /rest/api/3/search/jql?jql=soup&maxResults=50&fields=summary,status");
+        _jira.KeepSilentOn(JiraScript.SoupSearch);
 
-        ProgramRun run = JiraScript.Run(new JiraSettings(_jira.Address), "search", "soup");
+        ProgramRun run = JiraScript.SearchForSoup(new JiraSettings(_jira.Address));
 
         Assert.Equal("No answer from 127.0.0.1 within 30 seconds.\n", run.Output);
         Assert.Equal(1, run.ExitCode);

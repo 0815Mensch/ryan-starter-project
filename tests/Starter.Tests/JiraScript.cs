@@ -1,15 +1,33 @@
 using System.Diagnostics;
+using System.Text;
 
 namespace Starter.Tests;
 
 internal static class JiraScript
 {
+    public const string SoupSearchPath =
+        "/rest/api/3/search/jql?jql=soup&maxResults=50&fields=summary,status";
+
+    public const string SoupSearch = $"GET {SoupSearchPath}";
+
+    public const string Myself = "GET /rest/api/3/myself";
+
+    public const string LoginProblem = "The login for 127.0.0.1 is missing or refused.\n";
+
+    public const string Email = "cook@menu.example";
+
+    public const string Token = "secret-recipe";
+
+    public static readonly string EncodedLogin = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Email}:{Token}"));
+
     private static readonly string ScriptPath = Path.Combine(Repository.FindRoot(), "tools", "jira", "Jira.cs");
 
     private static readonly string[] ProxyVariables = ["http_proxy", "https_proxy", "all_proxy", "no_proxy"];
 
     private static readonly Lazy<ProgramRun> Build =
         new Lazy<ProgramRun>(() => ProgramRun.Start(new ProcessStartInfo("dotnet", ["build", ScriptPath])));
+
+    public static ProgramRun SearchForSoup(JiraSettings settings) => Run(settings, "search", "soup");
 
     public static ProgramRun Run(JiraSettings settings, params string[] arguments)
     {
