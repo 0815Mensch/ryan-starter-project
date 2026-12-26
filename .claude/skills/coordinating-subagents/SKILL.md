@@ -87,9 +87,9 @@ The coordinating session chooses both for every dispatch: session, agent or revi
 
 | Work | Model, effort |
 |---|---|
+| Sweep over many files or long logs, only the answer needed | haiku, low |
 | Parsers, hooks into another program (such as in a game), security, unclear cause, or sonnet failed twice | opus, high |
 | Docs or skills only | sonnet, low or medium |
-| Sweep over many files or long logs, only the answer needed | haiku, low |
 | Anything else, ordinary code too | sonnet, high |
 
 A session's brief carries the model and effort for its reviews. A session without them, or without a coordinating session, picks them from this table.
