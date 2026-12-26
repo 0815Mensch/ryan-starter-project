@@ -17,10 +17,11 @@ Three repositories use the same skills: this starter and two projects started fr
 - Moving the starter's skills to `skills/`, with copies in `.claude/skills` and `.agents/skills`.
 - `skills/project-rules/`, the one place for what only one repository has, and the line in every shared skill that sends the reader there.
 - A shared skill `changing-skills` that says where a rule goes and how it gets back to the starter.
+- The "Cost" section in the starter's spec template.
 - The first copy into each of the two projects, as stories in those repositories.
 
 ### Out of scope
-- Hooks, `.claude/settings.json`, `.claude/agents`, CI and the tools other than this one: they stay where they are and are not copied. A project that lacks one a skill names says so (criteria 29 to 31).
+- Hooks, `.claude/settings.json`, `.claude/agents`, CI and the tools other than this one: they stay where they are and are not copied. A project that lacks one a skill names says so (criteria 29 to 31). Bringing a missing tool or analyzer into a project is a story of that project.
 - `AGENTS.md`, apart from the line of a shared skill that is new or gone (criterion 21). Each repository keeps its own.
 - A new project that wants to follow the starter. One started from a copy of the starter owns all its skills, as the starter does. How it starts to follow comes with the first such project.
 - A job that notices by itself that a project is behind: `update` is run by hand.
@@ -29,7 +30,7 @@ Three repositories use the same skills: this starter and two projects started fr
 - Submodules, plugins, a second shared repository: decided against by the user.
 
 ### Assumptions
-- Every machine that runs the tool has the .NET 10 SDK, which a program in one file needs: the PC, the cloud session and the CI of each project. One project pins the .NET 8 SDK; it keeps that for its own build and gets the .NET 10 SDK beside it.
+- Every machine that runs the tool has the .NET 10 SDK, which a program in one file needs: the PC, the cloud session and the CI of each project. One project pins the .NET 8 SDK, which the program it extends needs; it keeps that for its own build and gets the .NET 10 SDK beside it.
 - The projects reach the starter with `git` over https. The starter is public.
 - A project that has the wiki test and the test that `AGENTS.md` links every skill has them as the starter gave them.
 - Who merges does not change: [merging.md](../../.claude/skills/coordinating-subagents/merging.md) only names the new folders. An update that changes `AGENTS.md` or the tool's own files is not skills only, so the user merges it.
@@ -37,13 +38,11 @@ Three repositories use the same skills: this starter and two projects started fr
 - The starter's tracker fact stays what its skills say today, GitHub Issues, the default for a project started from it. Whether the starter's own work should name another tracker in a public file is the user's to say, and not part of this spec.
 - A skill's files are text. Line endings do not count as a difference, so a checkout on Windows passes.
 
-### Open questions for the user
-Each has the default this spec uses until answered.
-
-1. Is one file per repository, `skills/project-rules/SKILL.md`, the right home for everything only that project has, and may it win over the shared text? Default: yes.
-2. The project that pins the .NET 8 SDK: may it get the .NET 10 SDK installed beside it, on the PC and in CI, only to run this tool? Default: yes. The other way is a tool built as a .NET 8 project, which then depends on that project's build settings.
-3. The spec template's "Cost" section, the colour-vision and high-contrast wording, and "never listen for fixed keys": shared by all three, or only in the project that has them? Default: Cost and the wording become shared through the starter, the key rule stays with the game project.
-4. When a project lacks a tool or the analyzers a shared skill names, is it enough to list that under "Not here yet" with what to do instead, or should the tools be copied as well? Default: listing is enough, and the list is meant to become empty.
+### Decided by the user
+- What only one project has lives in `skills/project-rules/SKILL.md`, and it wins over the shared text.
+- The project that pins .NET 8 gets the .NET 10 SDK installed beside it, on the PC and in CI, to run this tool.
+- The "Cost" section and the colour-vision and high-contrast wording are shared by all three, through the starter; for the wording that is the starter's. "Never listen for fixed keys" is not shared: it stays with the game project, and a project that has the lines today keeps them in its own `project-rules`.
+- A tool or the analyzers a project lacks are listed under "Not here yet", not copied by this tool. The list is meant to become empty, so that the shared skills just work: every entry has a story in the project's tracker that brings the thing and removes the entry.
 
 ## Acceptance criteria
 
@@ -89,7 +88,7 @@ The commands are run in the tool's folder, and work on the repository that folde
 
 ### Needs
 - [ ] 29. Given a file the starter has under `tools/`, `.claude/agents/`, `.claude/hooks/` or `.githooks/` whose path from the repository root stands in a shared skill's file, then it is a need, and `update` records the needs in the lock file. The tool's own files are not needs. A need that is new or gone counts as a change for criterion 22.
-- [ ] 30. Given a project where a need is neither a file nor named at the start of an entry under "Not here yet" in `project-rules`, when `check` runs, then it fails and says to add the file or the entry. Given an entry that names a file the project has, then it fails and says to remove the entry.
+- [ ] 30. Given a project where a need is neither a file nor named at the start of an entry under "Not here yet" in `project-rules`, when `check` runs, then it fails and says to add the file or the entry. Given an entry that names a file the project has, then it fails and says to remove the entry. Given any entry under "Not here yet" without a ticket key (such as `ABC-12`) or an issue number (such as `#12`), then it fails and names the entry.
 - [ ] 31. Given a newer starter with a need the project neither has nor lists, then `update` names it, changes nothing and exits with 1.
 
 ### Safety
@@ -103,6 +102,7 @@ The commands are run in the tool's folder, and work on the repository that folde
 - [ ] 37. Given a rule that every project should have and only a project has today, then `changing-skills` says how it gets back: the project writes it under "To the starter" in its `project-rules`, where it holds for that project, and reports it to the coordinating session; a pull request in the starter adds it to the shared skill; after the update that brings it, the project deletes the entry.
 - [ ] 38. Given merging.md, then where it names the skills folder it names `skills`, `.claude/skills`, `.agents/skills` and `skills.lock.json`, and nothing else in it changes.
 - [ ] 39. Given the root README and the wiki, then they say what `skills/`, the copy folders, `project-rules` and the lock file are, and that a project started from a copy of the starter owns its skills.
+- [ ] 42. Given the shared spec-driven-development skill, then its spec template has a "Cost" section (time, memory and disk: the limit for each and how it is measured), a new feature's spec states them, or "none" and why, and finalize keeps them as criteria.
 
 ### First copy into each project
 Checked in that project's pull requests, once per project.
@@ -154,8 +154,8 @@ description: Use with every other skill of this project - the facts and the rule
 | Build artifact | <name, or none> |
 
 ## Not here yet
-- `<path of a tool>`: <what to do instead>
-- <something that is not one file, such as the analyzers>: <what to do instead>
+- `<path of a tool>` (<ticket>): <what to do instead>
+- <something that is not one file, such as the analyzers> (<ticket>): <what to do instead>
 
 ## To the starter
 - <a rule every project should have, in full, until the starter has it>
@@ -179,12 +179,12 @@ The file always exists, so the link works in all three copy places and the reade
 | Kind | Examples | What happens |
 |---|---|---|
 | A name or value | tracker and project key, repository names, names of build artifacts | The shared text says it in general words; the value is a row under "Facts" |
-| A rule only this project needs | the mod framework, game hooks only read and pass through, cost per frame; component and visual tests of one UI framework | The section of `project-rules` named like the skill it adds to. A whole topic of its own becomes an own skill in the project's `skills/` |
+| A rule only this project needs | the mod framework, game hooks only read and pass through, never listen for fixed keys, cost per frame; component and visual tests of one UI framework | The section of `project-rules` named like the skill it adds to. A whole topic of its own becomes an own skill in the project's `skills/` |
 | A project switches a shared rule off or replaces it | one tool assumed off | The same section, starting with "Instead of". It loosens a rule, so the user merges it |
-| A rule every project should have, only in a project today | a "Cost" section in the spec template | "To the starter" in that project until the starter has it, then deleted there (criterion 37) |
+| A rule every project should have, only in a project today | a "Cost" section in the spec template (criterion 42 brings this one before the first copy) | "To the starter" in that project until the starter has it, then deleted there (criterion 37) |
 | The same rule in other words | colour-vision and high-contrast wording | One wording for all: the starter's, or the project's goes back to the starter as the row above. Never both |
 | The starter is ahead | the "Model and effort" table, the brainstorming and debugging skills | Arrives with the copy. Nothing to do |
-| The starter is ahead and the rule needs something the project lacks | the reviewer agent type, `tools/pr-status`, `tools/wait-job`, rules marked "(build)" that need the analyzers | The text arrives unchanged. The project names what it lacks under "Not here yet" with what to do instead, such as "review checks every rule marked (build)". A missing file is found by the tool (criteria 29 to 31); the entry goes when the project has it |
+| The starter is ahead and the rule needs something the project lacks | the reviewer agent type, `tools/pr-status`, `tools/wait-job`, rules marked "(build)" that need the analyzers | The text arrives unchanged. The project names what it lacks under "Not here yet" with what to do instead, such as "review checks every rule marked (build)". A missing file is found by the tool (criteria 29 to 31). Each entry has its story in the project's tracker; the entry goes when the project has the thing |
 
 Which kind a difference is gets decided once, in the first copy (criterion 41), and by `changing-skills` for every later change.
 
@@ -222,7 +222,7 @@ A root `.editorconfig` with stricter rules reaches the tool too. The tool's own 
 
 The starter's build rules still hold for the tool's code, through a test that builds it with them (criterion 8); how is for the plan. The tool uses no package.
 
-`tools/pr-status`, `tools/wait-job` and `tools/check-open-prs` are not copied and not changed here. A project that lacks them lists them under "Not here yet". A project does not keep a tool it cannot run, such as one of these under a pinned .NET 8 SDK: an entry for a file that is there fails `check` (criterion 30). If they are copied later, they get the same build files and the same way of starting.
+`tools/pr-status`, `tools/wait-job` and `tools/check-open-prs` are not copied and not changed here. A project that lacks them lists them under "Not here yet". A project does not keep a tool it cannot run, such as one of these under a pinned .NET 8 SDK: an entry for a file that is there fails `check` (criterion 30). The story that brings one into such a project gives it the same build files and the same way of starting.
 
 ### Commands
 - `copy`: for each skill under `skills/`, makes both copy folders of that skill equal to it. Offline.
@@ -271,6 +271,7 @@ One pull request and one story each; the coordinating session makes the stories.
 7. `update` adds and removes lines in `AGENTS.md` - tests: 21
 8. `update` checks, pushes and opens the pull request - tests: 18, 20, 28, 33, and 19 after the push
 9. Needs - tests: 29, 30, 31
-10. README and wiki - tests: 39
-11. First copy into the first project, two pull requests there - tests: 40, 41
-12. First copy into the second project, two pull requests there - tests: 40, 41
+10. "Cost" in the starter's spec template - tests: 42
+11. README and wiki - tests: 39
+12. First copy into the first project, two pull requests there - tests: 40, 41
+13. First copy into the second project, two pull requests there - tests: 40, 41
