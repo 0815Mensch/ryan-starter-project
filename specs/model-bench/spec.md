@@ -1,7 +1,7 @@
 # model-bench
 
 ## Description
-Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? A repeatable benchmark that runs a coding tool headless on tickets of an invented project and compares the results with an Opus reference. The tool is Claude Code; for local models a first stage picks the tool (the "wrapper").
+Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? A repeatable benchmark that runs a coding tool headless on tickets of an invented project and compares the results with an Opus reference. Claude models run in Claude Code; local models run in one of four tools (the "wrappers") inside a sandbox, and a first stage picks which.
 
 ## Scope
 In:

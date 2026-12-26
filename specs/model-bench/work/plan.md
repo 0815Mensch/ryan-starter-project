@@ -4,7 +4,7 @@
 
 **Goal:** A repeatable benchmark that runs a coding tool headless on 15 tickets of an invented project and reports which setup passes which tier and what it costs, after a first stage that picks the wrapper for local models.
 
-**Architecture:** A C# console runner builds a fresh work folder outside any repository (copy of the ticket's start, temporary folder, with skills a bare `origin`), runs isolated `claude -p` sessions in it, grades the result in further fresh copies and stores one `result.json` per run. The ladder, the report and the judge work from those files and the ticket folders alone. A local model runs in a Docker Sandbox, in one of four wrappers, and reaches only the runner's proxy; every build and test the runner starts runs in a sandbox too.
+**Architecture:** A C# console runner builds a fresh work folder outside any repository (copy of the ticket's start, temporary folder, with skills a bare `origin`), runs the sessions on it (Claude models in isolated `claude -p` sessions, local models in one of four wrappers inside a Docker Sandbox), grades the result in further fresh copies and stores one `result.json` per run. The ladder, the report and the judge work from those files and the ticket folders alone. A sandboxed local session reaches only the runner's proxy; every build and test the runner starts runs in a sandbox too.
 
 **Tech Stack:** .NET 10, xunit.v3 4.0.4, System.Text.Json, ASP.NET Core (framework reference, local proxy only), git, Claude Code CLI, Ollama, Docker Sandboxes (`sbx`), and inside the sandbox template Claude Code, OpenCode 1.19.6, Codex CLI 0.180.0 and Pi 1.12.0 (not repo packages).
 
