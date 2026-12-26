@@ -1,19 +1,21 @@
 # skill-copy
 
 ## Description
-Three repositories use the same skills: this starter and two projects started from it. Today each has its own adapted copy, so a rule improved in one is missing in the others, and nobody can see how far they are apart. The shared skills get one original, here in `skills/`. The tool `tools/skill-copy/SkillCopy.cs` copies them, as normal committed files, into `.claude/skills` and `.agents/skills` of all three repositories, records the starter commit they came from, fails when a copy was changed by hand, and brings a project to a newer version with one command that opens a small pull request. What only one project has lives in one file of its own, which a copy never touches.
+Three repositories use the same skills: this starter and two projects started from it. Today each has its own adapted copy, so a rule improved in one is missing in the others, and nobody can see how far apart they are. The shared skills get one original, in the starter's `skills/`. The tool `tools/skill-copy/SkillCopy.cs` copies them, as normal committed files, into `.claude/skills` and `.agents/skills` of all three repositories, records the starter commit they came from, fails when a copy was changed by hand, and brings a project to a newer version with one command that ends in a small pull request. What only one project has lives in one file of its own, which a copy never touches. The tool and the three helper tools that the skills name run in each of the repositories, whatever .NET SDK its root pins.
 
 ## Scope
 
 ### Words
 - **Starter:** this repository. **Project:** a repository that takes its shared skills from the starter; it is one because it has a lock file.
 - **Original:** a file under `skills/<skill>/`. **Copy:** the same file under `.claude/skills/<skill>/` and `.agents/skills/<skill>/`. Both copy folders are meant together unless one is named.
-- **Shared skill:** a skill whose original is in the starter and that the projects get. **Own skill:** a skill whose original is in this repository's `skills/`. In the starter every skill is its own; in a project only `project-rules` and skills that only this project has.
+- **Shared skill:** a skill under the starter's `skills/`, except `project-rules`. **Own skill:** a skill under this repository's `skills/`. In the starter every skill is its own; in a project only `project-rules` and skills that only this project has.
 - **Lock file:** `skills.lock.json` in the root of a project.
-- **Need:** a file outside the skills that a shared skill names, such as a tool.
+- **Tool folder:** `tools/skill-copy`, `tools/pr-status`, `tools/wait-job` or `tools/check-open-prs`. The last three are the **helpers**.
+- **Need:** something outside the skills that a shared skill names: a tool folder, or a file under `.claude/agents/`, `.claude/hooks/` or `.githooks/`.
 
 ### In scope
-- The tool with its three commands `copy`, `check` and `update`, and its tests. It runs in a repository whatever .NET SDK that one pins.
+- The tool with its three commands `copy`, `check` and `update`, and its tests.
+- The four tool folders run under any root, and the shared skills start a helper from its folder.
 - Moving the starter's skills to `skills/`, with copies in `.claude/skills` and `.agents/skills`.
 - `skills/project-rules/`, the one place for what only one repository has, and the line in every shared skill that sends the reader there.
 - A shared skill `changing-skills` that says where a rule goes and how it gets back to the starter.
@@ -21,94 +23,95 @@ Three repositories use the same skills: this starter and two projects started fr
 - The first copy into each of the two projects, as stories in those repositories.
 
 ### Out of scope
-- Hooks, `.claude/settings.json`, `.claude/agents`, CI and the tools other than this one: they stay where they are and are not copied. A project that lacks one a skill names says so (criteria 29 to 31). Bringing a missing tool or analyzer into a project is a story of that project.
-- `AGENTS.md`, apart from the line of a shared skill that is new or gone (criterion 21). Each repository keeps its own.
+- Copying anything but skills. Tools, hooks, `.claude/settings.json`, `.claude/agents`, CI and the analyzers stay where they are. A project that lacks one a skill names lists it (criteria 27 and 28) and brings it with a story of its own. That holds for this tool's folder too: a project copies it from the starter by hand, the first time and when it changed (open point 3).
+- `AGENTS.md`, apart from the line of a shared skill that is new or gone (criterion 22). Each repository keeps its own.
 - A new project that wants to follow the starter. One started from a copy of the starter owns all its skills, as the starter does. How it starts to follow comes with the first such project.
 - A job that notices by itself that a project is behind: `update` is run by hand.
-- Checking a project's copies against the starter over the network. `check` works offline, from the lock file. Someone who changes a copy and its entry in the lock file passes it: it guards against mistakes, not intent.
+- Checking a project's copies against the starter over the network. `check` works offline, from the lock file. Someone who changes a copy and its hash in the lock file passes it: it guards against mistakes, not intent.
 - A newer format of the lock file.
 - Submodules, plugins, a second shared repository: decided against by the user.
 
 ### Assumptions
-- Every machine that runs the tool has the .NET 10 SDK, which a program in one file needs: the PC, the cloud session and the CI of each project. One project pins the .NET 8 SDK, which the program it extends needs; it keeps that for its own build and gets the .NET 10 SDK beside it.
+- Every machine that runs a tool has the .NET 10 SDK, which a program in one file needs: the PC, the cloud session and the CI of each project.
 - The projects reach the starter with `git` over https. The starter is public.
-- A project that has the wiki test and the test that `AGENTS.md` links every skill has them as the starter gave them.
-- Who merges does not change: [merging.md](../../.claude/skills/coordinating-subagents/merging.md) only names the new folders. An update that changes `AGENTS.md` or the tool's own files is not skills only, so the user merges it.
 - The newest version is the newest commit on the starter's `main`. There are no releases or tags.
-- The starter's tracker fact stays what its skills say today, GitHub Issues, the default for a project started from it. Whether the starter's own work should name another tracker in a public file is the user's to say, and not part of this spec.
+- `update` is run on a branch made for it, as for any other change.
 - A skill's files are text. Line endings do not count as a difference, so a checkout on Windows passes.
+- A project that has the wiki test and the test that `AGENTS.md` links every skill has them as the starter gave them.
+- Who merges does not change: [merging.md](../../.claude/skills/coordinating-subagents/merging.md) only names the new folders. An update that changes `AGENTS.md` is not skills only, so the user merges it.
+- The starter's tracker fact stays what its skills say today, GitHub Issues, the default for a project started from it. Whether the starter's own work should name another tracker in a public file is the user's to say, and not part of this spec.
 
 ### Decided by the user
+- Copies, not a submodule or a plugin. The originals are in a top-level `skills/` folder in the starter. One command updates a project, as a small pull request.
 - What only one project has lives in `skills/project-rules/SKILL.md`, and it wins over the shared text.
-- The project that pins .NET 8 gets the .NET 10 SDK installed beside it, on the PC and in CI, to run this tool.
+- One project pins the .NET 8 SDK, which the program it extends needs. It keeps that for its own build and gets the .NET 10 SDK beside it, on the PC and in CI, for all shared scripts: this tool and the three helpers. Each is a program in one file in all three repositories, started from its own folder (`cd tools/<name> && dotnet run <Name>.cs`), so that the command in a shared skill is the same text everywhere. Each tool folder holds what it takes to run under another root pin. (26 Dec, the newest)
 - The "Cost" section and the colour-vision and high-contrast wording are shared by all three, through the starter; for the wording that is the starter's. "Never listen for fixed keys" is not shared: it stays with the game project, and a project that has the lines today keeps them in its own `project-rules`.
 - A tool or the analyzers a project lacks are listed under "Not here yet", not copied by this tool. The list is meant to become empty, so that the shared skills just work: every entry has a story and its own pull request in the project, which bring the thing and remove the entry.
 
+### Open points for the user
+The spec follows the decisions above. Where I would decide otherwise:
+
+1. **The plain `cd`.** A Claude Code session keeps its folder between commands, so after `cd tools/<name> && dotnet run <Name>.cs` its next commands run in the tool folder. Recommendation: the skills write the command in parentheses, `(cd tools/<name> && dotnet run <Name>.cs)`. It is still started from the folder and the same text everywhere, and the session stays where it was.
+2. **`update` opens the pull request itself** (criteria 20, 21 and 25, slices 22 to 24). For that the tool has to know the title rule and the description template, which are skills that change, and its tests need a mocked `gh` and a push. Recommendation: `update` stops after it wrote the files and printed the summary; the session commits, pushes and opens the pull request as for every other change. That costs three more calls per update and saves three slices.
+3. **Tools are not copied.** That was decided when a helper could not run in the project that pins .NET 8. Now every tool folder is the same in all three repositories and complete in itself, but nothing keeps a project's folder equal to the starter's after the day it was copied by hand: a fix to wait-job reaches no project by itself. Recommendation: keep the decision for the first copies; then one story lets `update` bring the tool folders too, listed in the lock file like the skills.
+
 ## Acceptance criteria
 
-The commands are run in the tool's folder, and work on the repository that folder is in: `cd tools/skill-copy && dotnet run SkillCopy.cs -- <command>`.
+The commands of this tool are run in its folder, and work on the repository that folder is in: `cd tools/skill-copy && dotnet run SkillCopy.cs -- <command>`.
+
+### The tool folders (every repository)
+- [ ] 1. Given a repository whose root `global.json` pins another SDK, such as .NET 8, or whose root `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` or `.editorconfig` sets other packages, targets or rules, on a machine that has the .NET 10 SDK, when one of the four tools is started from its folder (`cd tools/<name> && dotnet run <Name>.cs`), then it builds and runs as in the starter. No file of a tool folder has to differ between the repositories.
+- [ ] 2. Given the starter, then the code of the four tools keeps the starter's build rules, which no longer reach a tool folder: a test builds each tool's file with them, and fails when one is broken.
+- [ ] 3. Given wait-job, then the job runs in the root of the repository that the tool's folder is in (the folder that holds `tools/`), not in the tool's folder, so that it finds the repository's files and builds with the SDK that root pins.
+- [ ] 4. Given the shared skills, `.claude/agents/check-runner.md` and the specs of the three helpers, then every command in them that starts a helper starts it from its folder, as in criterion 1.
 
 ### Copies of the originals (every repository)
-- [ ] 1. Given originals under `skills/<skill>/`, when `copy` runs, then `.claude/skills/<skill>/` and `.agents/skills/<skill>/` hold the same files with the same content, and no other file. Folders of skills that have no original here are left as they are.
-- [ ] 2. Given copies that are all as they should be, when `check` runs, then it prints one line with the number of skills and exits with 0.
-- [ ] 3. Given a copy of an original that differs from it or is missing, when `check` runs, then it names the file, says to change the original and run `copy`, and exits with 1. All problems are named, not only the first.
-- [ ] 4. Given a file under a copy folder that is neither the copy of an original nor listed in the lock file, when `check` runs, then it names the file, says to move it to `skills/` or delete it, and exits with 1. `copy` and `update` never delete such a file outside the skill folders they write.
-- [ ] 5. Given two files that differ only in their line endings (CRLF or LF), then they count as the same, in `check`, `copy` and the lock file.
-- [ ] 6. Given the starter, then `sh .githooks/check` runs `check`, so the pre-push hook and CI refuse a commit that fails it.
-
-### The tool runs in any of the repositories
-- [ ] 7. Given a repository whose root `global.json` asks for another SDK, such as .NET 8, or whose root `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` or `.editorconfig` sets other packages, rules or targets, on a machine that has the .NET 10 SDK, when a command is run in the tool's folder, then it builds and runs as in the starter. Nothing in the tool's folder has to differ between the repositories.
-- [ ] 8. Given the starter, then the tool's code holds the starter's build rules: a test builds it with them and fails otherwise.
+- [ ] 5. Given originals under `skills/<skill>/`, when `copy` runs, then `.claude/skills/<skill>/` and `.agents/skills/<skill>/` hold the same files with the same content, and no other file. Folders of skills that have no original here are left as they are.
+- [ ] 6. Given copies that are all as they should be, when `check` runs, then it prints one line with the number of skills and exits with 0.
+- [ ] 7. Given a copy of an original that differs from it or is missing, when `check` runs, then it names the file, says to change the original and run `copy`, and exits with 1. `check` names all problems it finds, not only the first.
+- [ ] 8. Given a file under a copy folder that is neither the copy of an original nor listed in the lock file, when `check` runs, then it names the file, says to move it to `skills/` or delete it, and exits with 1.
+- [ ] 9. Given two files that differ only in their line endings (CRLF or LF), then they count as the same, in `check`, in `copy` and in the hashes of the lock file.
+- [ ] 10. Given the starter, then the original of every skill is under `skills/`, both copy folders hold its copies, and `sh .githooks/check` runs `check`, so the pre-push hook and CI refuse a commit that fails it.
 
 ### What only one repository has
-- [ ] 9. Given a repository without `skills/project-rules/SKILL.md`, when `check` runs, then it fails and says so.
-- [ ] 10. Given `skills/project-rules/SKILL.md` with a `##` heading that is not "Facts", "Not here yet", "To the starter" or the name of a shared skill, when `check` runs, then it fails and names the heading. Shared skills are the ones in the lock file, or in the starter all other skills under `skills/`.
-- [ ] 11. Given the starter, when a `skills/<skill>/SKILL.md` other than the one of `project-rules` lacks the pointer line (Design, "Project rules"), then `check` fails and names the file.
-- [ ] 12. Given the starter's own `project-rules`, then it names the tracker the handling-tickets skill names today, GitHub Issues, as the default for a project started from it, and nothing private; "Not here yet" and "To the starter" are empty; and the handling-tickets skill takes the tracker from it instead of from `AGENTS.md`.
-- [ ] 13. Given any `update`, then it never copies or lists the starter's `project-rules`, and never writes or deletes the project's.
-- [ ] 14. Given a project whose `skills/` holds a skill with the name of a shared skill, when `check` runs, then it fails and names it: a project adds to a shared skill in `project-rules`, it does not replace it.
+- [ ] 11. Given a repository without `skills/project-rules/SKILL.md`, when `check` runs, then it says so and exits with 1.
+- [ ] 12. Given the starter, when a `skills/<skill>/SKILL.md` other than the one of `project-rules` lacks the pointer line (Design, "Project rules") directly under its first heading, then `dotnet test` fails and names the file.
+- [ ] 13. Given the starter's own `project-rules`, then its "Facts" name the tracker that the handling-tickets skill names today, GitHub Issues, and nothing private; "Not here yet" and "To the starter" are empty; and the handling-tickets skill takes the tracker from `project-rules` instead of from `AGENTS.md`.
 
 ### The lock file (a project)
-- [ ] 15. Given a project after an `update`, then `skills.lock.json` holds the starter's address, the full id of the starter commit the copies came from, and the SHA-256 of every shared file by its path in the starter.
-- [ ] 16. Given a copy of a shared file that is missing or does not have the hash in the lock file, when `check` runs, then it names the file, says that the change belongs in `project-rules` or in the starter and how to get the file back from git, and exits with 1.
-- [ ] 17. Given a project, then every file of the tool's folder is in the lock file, and is checked and updated like a shared skill's file, at the same path.
+- [ ] 14. Given a project after an `update`, then `skills.lock.json` holds the starter's address, the full id of the starter commit the copies came from, and the SHA-256 of every shared file by its path in the starter.
+- [ ] 15. Given a file that the lock file lists and that is missing in a copy folder or does not have that hash there, when `check` runs, then it names the file, says that the change belongs in `project-rules` or in the starter and how to get the file back from git, and exits with 1.
 
 ### Update (a project)
-- [ ] 18. Given a starter whose shared files changed since the recorded commit, when `update <ticket key>` runs, then a branch from the current `origin/main` holds one commit in which both copy folders have the starter's shared files, files the starter no longer has are gone, and the lock file names the new commit; the branch is pushed and a pull request to `main` is opened, titled `<ticket key> Update the shared skills to <first 7 characters of the commit>`. The branch is `skills-update-<those 7 characters>` unless `--branch <name>` gives another.
-- [ ] 19. The checkout, its uncommitted files and every other branch stay unchanged: the work is done in a temporary worktree, which is removed, also after a failure. After a success the new branch is on `origin` and no longer in the clone.
-- [ ] 20. The pull request's description follows the writing-pr-descriptions template and names: the starter commits it goes from and to, with a link that compares them; every shared file added, changed or removed; every skill that is new or gone; the literal result of `check`; and the entries the project still has under "To the starter".
-- [ ] 21. Given a shared skill whose `SKILL.md` the project's `AGENTS.md` does not link, then the same commit adds its line there: the list line of the starter's `AGENTS.md` that links it, put after the last line that links a skill, or at the end if there is none. Given a shared skill that the update removes, then the line that links it is removed. No other line of `AGENTS.md` changes.
-- [ ] 22. Given no shared file changed since the recorded commit, then it prints one line that says so, exits with 0, and creates no branch or pull request.
-- [ ] 23. Given a copy on `origin/main` that the lock file lists and that is missing or does not have its hash (changed by hand), then `update` names the file, changes nothing and exits with 1, with `--replace` too.
-- [ ] 24. Given a file in a place the update would write or remove that the lock file does not list and that differs from what the starter has (the first copy, or a file added by hand to a shared skill's folder), then `update` names each such file, changes nothing and exits with 1. With `--replace` it writes or removes them.
-- [ ] 25. Given a project without a lock file, then `update` needs `--from <https address of the starter>` and says so without it. With a lock file, the address is read from it, and `--from` replaces it.
-- [ ] 26. Given a starter whose files in the tool's folder changed, then `update` names them with a link that shows the change, changes nothing and exits with 1. With `--accept-tool` it brings them like the other shared files.
-- [ ] 27. Given a starter that has a shared skill with the name of one of the project's own skills, then `update` names it, changes nothing and exits with 1, with `--replace` too.
-- [ ] 28. Given no ticket key, a starter that cannot be fetched, a branch of that name that already exists here or on `origin`, or a `git` or `gh` that fails before the commit, then one line gives the reason, it exits with 1, and no branch or commit is left. Given a failure after the commit (`check` fails on the new files, the push is refused, or the pull request cannot be opened), then it says which step failed with that step's output, keeps the branch in the clone and names it, names a file that holds the title and description, and exits with 1: the session finishes on that branch by hand.
+- [ ] 16. Given a project without a lock file, when `update <ticket key> --from <https address of the starter>` runs, then both copy folders of every shared skill hold the files that skill has at the newest commit of the starter's `main`, and no other file, whatever was there before. Without `--from` it says that it needs one, and changes nothing. Given a lock file, the address is read from it, and `--from` replaces it.
+- [ ] 17. Given a project with a lock file and a starter whose shared files changed since the recorded commit, when `update <ticket key>` runs, then both copy folders hold the starter's shared files, the files and the shared skills that the starter no longer has are gone from them, and the lock file names the new commit.
+- [ ] 18. Given any `update`, then the starter's `project-rules` is neither copied nor listed in the lock file, and nothing under the project's `skills/` is written or deleted.
+- [ ] 19. Given a starter in which neither a shared file nor the needs (criterion 26) changed since the recorded commit, then `update` prints one line that says so, changes nothing and exits with 0.
+- [ ] 20. Given an `update` that wrote files, then they are one commit on the current branch, the branch is pushed with a plain `git push`, so that the pre-push hook runs, and a pull request to `main` is opened. Commit and pull request are titled `<ticket key> Update the shared skills to <first 7 characters of the starter commit>`.
+- [ ] 21. The pull request's description follows the writing-pr-descriptions template and names: the starter commits it goes from and to, with a link that compares them; every skill that is new or gone; the literal result of `check`; and the entries the project has under "To the starter".
+- [ ] 22. Given a shared skill whose `SKILL.md` the project's `AGENTS.md` does not link, then `update` adds its line there: the list line of the starter's `AGENTS.md` that links it, put after the last line that links a skill, or at the end if there is none. Given a shared skill that the update removes, then the line that links it is removed. No other line of `AGENTS.md` changes.
+- [ ] 23. Given no ticket key, `main` as the current branch, an uncommitted change or an untracked file, a project with a lock file in which `check` fails (a copy changed by hand is one case), or a starter that cannot be fetched, then `update` gives the reason, for `check` its output, changes nothing and exits with 1.
+- [ ] 24. Given a starter address that does not start with `https://`, or that holds a user name or password, then `update` refuses it and changes nothing, and the lock file never holds such an address. Given a symbolic link among the starter's shared files, then `update` names it and changes nothing.
+- [ ] 25. Given a failure after the first file was written (`check` fails on the new files, the push is refused, or the pull request cannot be opened), then `update` says which step failed, with that step's output, names a file outside the repository that holds the title and the description, undoes nothing and exits with 1. The session finishes on that branch by hand.
 
 ### Needs
-- [ ] 29. Given a file the starter has under `tools/`, `.claude/agents/`, `.claude/hooks/` or `.githooks/` whose path from the repository root stands in a shared skill's file, then it is a need, and `update` records the needs in the lock file. The tool's own files are not needs. A need that is new or gone counts as a change for criterion 22.
-- [ ] 30. Given a project where a need is neither a file nor named at the start of an entry under "Not here yet" in `project-rules`, when `check` runs, then it fails and says to add the file or the entry. Given an entry that names a file the project has, then it fails and says to remove the entry. Given any entry under "Not here yet" without a ticket key (such as `ABC-12`) or an issue number (such as `#12`) in parentheses directly after what it names, then it fails and names the entry.
-- [ ] 31. Given a newer starter with a need the project neither has nor lists, then `update` names it, changes nothing and exits with 1.
-
-### Safety
-- [ ] 32. Given a starter address that does not start with `https://`, or that holds a user name or password, then `update` refuses it, and the lock file never holds such an address. Given a symbolic link among the starter's shared files, then `update` refuses and names it.
-- [ ] 33. `update` runs nothing it fetched. A newer tool is run for the first time by the pre-push hook during the push, and only after `--accept-tool` (criterion 26).
+- [ ] 26. Given a tool folder of the starter, or a file of the starter under `.claude/agents/`, `.claude/hooks/` or `.githooks/`, whose path from the repository root stands in a shared skill's file, then it is a need, and `update` records the needs in the lock file.
+- [ ] 27. Given a project where a need neither exists nor is named at the start of an entry under "Not here yet" in `project-rules`, when `check` runs, then it names the need, says to add the thing or the entry, and exits with 1.
+- [ ] 28. Given an entry under "Not here yet" that names a path the project has, or that has no ticket key (such as `ABC-12`) or issue number (such as `#12`) in parentheses directly after what it names, when `check` runs, then it names the entry, says to remove it or to add the ticket, and exits with 1.
 
 ### Skills and documents
-- [ ] 34. Given a relative link in a shared skill's file, then it leads to an existing file from `skills/`, from `.claude/skills` and from `.agents/skills`; otherwise `dotnet test` fails. What lies outside the skills is named by its path from the repository root, not linked.
-- [ ] 35. Given the wiki, then it links the originals. A copy under `.claude/skills` or `.agents/skills` needs no link in the wiki; otherwise the docs-wiki check is unchanged.
-- [ ] 36. Given a session that wants to add or change a rule, then the shared skill `changing-skills` says: edit only under `skills/` and run `copy`; a shared skill is changed in the starter; and for each kind of difference in Design, "Kinds of difference", where it goes. `AGENTS.md` links it, and says that `.claude/skills` and `.agents/skills` are copies.
-- [ ] 37. Given a rule that every project should have and only a project has today, then `changing-skills` says how it gets back: the project writes it under "To the starter" in its `project-rules`, where it holds for that project, and reports it to the coordinating session; a pull request in the starter adds it to the shared skill; after the update that brings it, the project deletes the entry.
-- [ ] 38. Given merging.md, then where it names the skills folder it names `skills`, `.claude/skills`, `.agents/skills` and `skills.lock.json`, and nothing else in it changes.
-- [ ] 39. Given the root README and the wiki, then they say what `skills/`, the copy folders, `project-rules` and the lock file are, and that a project started from a copy of the starter owns its skills.
-- [ ] 42. Given the shared spec-driven-development skill, then its spec template has a "Cost" section (time, memory and disk: the limit for each and how it is measured), a new feature's spec states them, or "none" and why, and finalize keeps them as criteria.
+- [ ] 29. Given a relative link in a skill's file, then it leads to an existing file from `skills/`, from `.claude/skills` and from `.agents/skills`; otherwise `dotnet test` fails. What lies outside the skills is named by its path from the repository root, not linked.
+- [ ] 30. Given the wiki, then it links the originals. A copy under `.claude/skills` or `.agents/skills` needs no link in the wiki; otherwise the docs-wiki check is unchanged.
+- [ ] 31. Given merging.md, then where it names the skills folder it names `skills`, `.claude/skills`, `.agents/skills` and `skills.lock.json`, and nothing else in it changes.
+- [ ] 32. Given a session that wants to add or change a rule, then the shared skill `changing-skills` says: edit only under `skills/` and run `copy`; a shared skill is changed in the starter; where a rule goes that only this project has (Design, "Kinds of difference", the first four rows); and how a rule that every project should have gets to the starter: the project writes it under "To the starter" in its `project-rules`, where it holds for that project at once, and reports it to the coordinating session; a pull request in the starter adds it to the shared skill; after the update that brings it, the project deletes the entry. `AGENTS.md` links the skill, and says that `.claude/skills` and `.agents/skills` are copies.
+- [ ] 33. Given the root README and the wiki, then they say what `skills/`, the copy folders, `project-rules` and the lock file are, and that a project started from a copy of the starter owns its skills.
+- [ ] 34. Given the shared spec-driven-development skill, then its spec template has a "Cost" section (time, memory and disk: the limit for each and how it is measured), a new feature's spec states them, or "none" and why, and finalize keeps them as criteria.
 
 ### First copy into each project
 Checked in that project's pull requests, once per project.
 
-- [ ] 40. Given a project after its first copy, then `check` passes there, its own check script runs `check`, also in CI, and its shared copies equal the starter's at the recorded commit.
-- [ ] 41. Given the project's skill files from before, then the pull request lists every difference from the starter's with its kind (Design, "Kinds of difference") and where it went, and the user has approved that list. No rule is lost without the user having seen it.
+- [ ] 35. Given the project's skill files from before, then the pull request lists every difference from the starter's with its kind (Design, "Kinds of difference") and where it went, and the user has approved that list. No rule is lost without the user having seen it.
+- [ ] 36. Given a project after its first copy, then `check` passes there, its own check script runs `check`, also in CI, and its shared copies equal the starter's at the recorded commit.
 
 ## Design
 
@@ -130,11 +133,48 @@ skills/<skill>/…            originals this repository owns: edit here, nowhere
 .claude/skills/<skill>/…    copies, written by the tool
 .agents/skills/<skill>/…    copies, written by the tool
 skills.lock.json            a project only: what came from the starter
-tools/skill-copy/           the tool; in a project a checked copy of the starter's
-AGENTS.md                   each repository's own; links every skill
+tools/<name>/               the four tool folders, the same files everywhere
+AGENTS.md                   each repository's own; links every skill by its copy in .claude/skills
 ```
 
 In the starter, `skills/` holds every shared skill and its own `project-rules`. In a project, `skills/` holds its `project-rules` and any skill only it has; the shared skills exist there only as copies. So one rule holds everywhere: what is in `skills/` here is ours to edit, everything else is changed in the starter.
+
+A project cannot have an own skill with the name of a shared one: its copy would have to equal both the original and the hash in the lock file, so `check` fails (criterion 7 or 15) until one of them is renamed.
+
+### The tool folders
+Today the helpers are started from the repository root and take the root's `global.json` and build files. Tried on a scratch repository whose root pins .NET 8 and sets its own packages, with the SDKs 8.0.134 and 10.0.116 side by side, and the starter's three helpers copied in:
+
+| Tried | Result |
+|---|---|
+| A helper started from the root, as today | "Couldn't find a project to run": the pinned SDK does not know a program in one file |
+| From its folder, with its own `global.json` only | Runs on .NET 10, but the root's `Directory.Build.props` still reaches it: the build is refused |
+| With its own empty `Directory.Build.props`, `Directory.Build.targets` and `Directory.Packages.props` | The helper's `packages.lock.json` is refused, because it lists the root's analyzers. Without that file it builds and runs. The first build took 2 seconds, a later start 0.3 |
+| A root `.editorconfig` that turns an analyzer rule into an error | The helper's build fails. With an `.editorconfig` of its own that says `root = true` it passes |
+| pr-status from its folder, with a mocked `gh` | Works unchanged: `git` finds the repository from any folder in it |
+| check-open-prs from its folder, with two pull requests on a local `origin` | Works unchanged. Its worktree lies outside the tool folder, so the project's check ran there on the pinned SDK, 8.0.134 |
+| wait-job from its folder, the job `sh .githooks/check` | The job starts in the tool folder: the check is not found, and `dotnet` there is the tool's 10.0.116, not the project's. Started in the root, the same check built and ran on 8.0.134 |
+| A helper's file beside a copy of the starter's rule files | Builds clean. With a brace taken out, the build fails (IDE0011) |
+
+Not tried: Windows, the real project and its game.
+
+So every tool folder is complete in itself and is started from inside:
+
+```
+tools/<name>/<Name>.cs
+tools/<name>/global.json               asks for the .NET 10 SDK; the nearest one wins when started here
+tools/<name>/Directory.Build.props     empty; the nearest one wins, so the root's does not reach the tool
+tools/<name>/Directory.Build.targets   the same
+tools/<name>/Directory.Packages.props  the same
+tools/<name>/.editorconfig             root = true, so the root's rules do not reach the tool
+```
+
+A tool uses no package, so its folder has no `packages.lock.json`.
+
+What starting from the folder changes for each helper: nothing for pr-status and check-open-prs. wait-job starts its job in the repository root (criterion 3); it knows its own folder, the root is two above. The helpers' other tests go on starting a helper by its full path from a temporary folder, which has no pin.
+
+The starter's build rules no longer reach the tools' code by themselves. A test keeps them (criterion 2): the last row of the table is how; the rest is for the plan.
+
+A project that has a helper as a project file of its own, as the one that pins .NET 8 has today, replaces it with the starter's folder in that helper's story there.
 
 ### Project rules
 `skills/project-rules/SKILL.md` exists in every repository and is never copied between them. It is the only place for what one repository has and the others do not.
@@ -150,12 +190,11 @@ description: Use with every other skill of this project - the facts and the rule
 | Fact | Here |
 |---|---|
 | Tracker | <GitHub Issues, or Jira with its project key> |
-| Repositories | <owner/name of each> |
-| Build artifact | <name, or none> |
+| <one row for each value a shared skill asks for> | |
 
 ## Not here yet
-- `<path of a tool>` (<ticket>): <what to do instead>
-- <something that is not one file, such as the analyzers> (<ticket>): <what to do instead>
+- `<path of a need>` (<ticket>): <what to do instead>
+- <something that is not one path, such as the analyzers> (<ticket>): <what to do instead>
 
 ## To the starter
 - <a rule every project should have, in full, until the starter has it>
@@ -172,7 +211,7 @@ Every shared `SKILL.md` has this pointer line, directly under its first heading,
 **This project:** [project-rules](../project-rules/SKILL.md) is part of this skill. Read its "Facts", "Not here yet" and "To the starter", and its section named like this skill. Where it differs from this file, it wins.
 ```
 
-The file always exists, so the link works in all three copy places and the reader never has to probe for it.
+The file always exists (criterion 11), so the link works in all three places and the reader never has to probe for it.
 
 ### Kinds of difference
 
@@ -181,12 +220,12 @@ The file always exists, so the link works in all three copy places and the reade
 | A name or value | tracker and project key, repository names, names of build artifacts | The shared text says it in general words; the value is a row under "Facts" |
 | A rule only this project needs | the mod framework, game hooks only read and pass through, never listen for fixed keys, cost per frame; component and visual tests of one UI framework | The section of `project-rules` named like the skill it adds to. A whole topic of its own becomes an own skill in the project's `skills/` |
 | A project switches a shared rule off or replaces it | one tool assumed off | The same section, starting with "Instead of". It loosens a rule, so the user merges it |
-| A rule every project should have, only in a project today | a "Cost" section in the spec template (criterion 42 brings this one before the first copy) | "To the starter" in that project until the starter has it, then deleted there (criterion 37) |
-| The same rule in other words | colour-vision and high-contrast wording | One wording for all: the starter's, or the project's goes back to the starter as the row above. Never both. For colour-vision and high-contrast it is the starter's |
+| A rule every project should have, only in a project today | a "Cost" section in the spec template (criterion 34 brings this one before the first copy) | "To the starter" in that project until the starter has it, then deleted there (criterion 32) |
+| The same rule in other words | colour-vision and high-contrast wording | One wording for all: the starter's, or the project's goes to the starter as the row above. Never both. For colour-vision and high-contrast it is the starter's |
 | The starter is ahead | the "Model and effort" table, the brainstorming and debugging skills | Arrives with the copy. Nothing to do |
-| The starter is ahead and the rule needs something the project lacks | the reviewer agent type, `tools/pr-status`, `tools/wait-job`, rules marked "(build)" that need the analyzers | The text arrives unchanged. The project names what it lacks under "Not here yet" with what to do instead, such as "review checks every rule marked (build)". A missing file is found by the tool (criteria 29 to 31). Each entry has its story in the project's tracker; the entry goes when the project has the thing |
+| The starter is ahead and the rule needs something the project lacks | the reviewer agent type, `tools/pr-status`, `tools/wait-job`, rules marked "(build)" that need the analyzers | The text arrives unchanged. The project names what it lacks under "Not here yet" with its ticket and what to do instead, such as "review checks every rule marked (build)". The entry goes when the project has the thing |
 
-Which kind a difference is gets decided once, in the first copy (criterion 41), and by `changing-skills` for every later change.
+Which kind a difference is gets decided once, in the first copy (criterion 35), and by `changing-skills` for every later change.
 
 ### The lock file
 
@@ -195,83 +234,84 @@ Which kind a difference is gets decided once, in the first copy (criterion 41), 
   "source": "https://github.com/<owner>/<starter>",
   "commit": "<40 hex characters>",
   "files": {
-    "skills/reviewing-work/SKILL.md": "<SHA-256>",
-    "tools/skill-copy/SkillCopy.cs": "<SHA-256>"
+    "skills/reviewing-work/SKILL.md": "<SHA-256>"
   },
-  "needs": ["tools/pr-status/PrStatus.cs"]
+  "needs": ["tools/pr-status", ".claude/agents/reviewer.md"]
 }
 ```
 
-A path under `skills/` stands for both copies; a path under `tools/skill-copy/` for the file at that path. A hash is taken over the file's bytes with every CRLF read as LF. The starter has no lock file: its copies are checked against its originals.
+A path under `files` stands for both copies. A hash is taken over the file's bytes with every CRLF read as LF. The starter has no lock file: all its copies are checked against its originals.
 
-### The tool's folder
-The other tools are started from the repository root and take the root's `global.json` and `Directory.Build.props`. In a project that would fail twice: a root `global.json` that pins .NET 8 cannot run a program in one file, and other packages in the root's `Directory.Build.props` do not match the tool's `packages.lock.json`, so the locked restore refuses. Both were tried on .NET SDK 10.0.116.
-
-So the tool's folder is complete in itself and is started from inside:
-
-```
-tools/skill-copy/SkillCopy.cs
-tools/skill-copy/packages.lock.json
-tools/skill-copy/global.json               asks for the .NET 10 SDK; the nearest one wins when started here
-tools/skill-copy/Directory.Build.props     the nearest one wins, so the root's does not reach the tool
-tools/skill-copy/Directory.Build.targets   the same
-tools/skill-copy/Directory.Packages.props  the same
-```
-
-A root `.editorconfig` with stricter rules reaches the tool too. The tool's own build therefore runs no analyzers; the test of criterion 8 turns them on.
-
-The starter's build rules still hold for the tool's code, through a test that builds it with them (criterion 8); how is for the plan. The tool uses no package.
-
-`tools/pr-status`, `tools/wait-job` and `tools/check-open-prs` are not copied and not changed here. A project that lacks them lists them under "Not here yet". A project does not keep a tool it cannot run, such as one of these under a pinned .NET 8 SDK: an entry for a file that is there fails `check` (criterion 30). The story that brings one into such a project gives it the same build files and the same way of starting.
+A path stands in a skill's file when it is there as a whole: no letter, digit, `-` or `_` follows it. So `tools/pr-status/PrStatus.cs` in a text names the need `tools/pr-status`. An entry under "Not here yet" names a need when it starts with that path in backticks.
 
 ### Commands
 - `copy`: for each skill under `skills/`, makes both copy folders of that skill equal to it. Offline.
-- `check`: everything in criteria 2 to 5, 9 to 11, 14, 16, 17 and 30. Offline, read only. It hashes about a hundred small files, so it costs well under a second once the tool is built.
-- `update <ticket key> [--from <address>] [--branch <name>] [--replace] [--accept-tool]`, in this order:
-  1. Fetches the starter's `main` into a temporary folder with `git`.
-  2. Stops, with nothing changed, for criteria 22 to 27, 31 and 32.
-  3. In a temporary worktree of `origin/main`, as check-open-prs does: writes the shared files, the lines in `AGENTS.md` and the lock file, and commits. The commit message is the pull request's title.
-  4. Runs its own `check` on the worktree, pushes with plain `git push` so that the pre-push hook runs, and opens the pull request with `gh api`. A failure here keeps the branch (criterion 28).
+- `check`: criteria 6 to 9, 11, 15, 27 and 28. Offline, read only. It hashes about sixty small files, so it costs well under a second once the tool is built.
+- `update <ticket key> [--from <address>]`, in this order:
+  1. Stops for criterion 23, before anything is fetched.
+  2. Fetches the starter's `main` into a temporary folder with `git`, and stops for criteria 19 and 24. Up to here nothing in the checkout has changed.
+  3. Writes the shared files into both copy folders, the lines in `AGENTS.md` and the lock file.
+  4. Runs its own `check`, commits, pushes and opens the pull request with `gh api`. A failure from step 3 on leaves everything as it is (criterion 25).
 
   The session that ran it then finishes the pull request like any other: review and proof.
 
-The pre-push hook runs the project's whole check, so a push can be refused for a reason the tool cannot know. A renamed or removed shared skill is one case: a section of `project-rules` named like it fails `check` before the update under the new name and after it under the old one. Both end in criterion 28: the session renames or moves the section on the kept branch, pushes, and opens the pull request from the saved title and description.
+The first copy has no lock file, so `check` is not asked in step 1 and nothing counts as changed by hand: the adapted files of a shared skill are replaced (criterion 16). They stay in git's history and show in the pull request.
 
-### Back to the starter
-A session in a project cannot change a shared skill there: it has no original. It writes the rule under "To the starter", where it is binding for that project at once, and reports it. The coordinating session opens a ticket for the starter; the pull request there changes the original and runs `copy`. Each project's next `update` brings the rule, its description lists what is still under "To the starter", and the session deletes the entry that arrived.
+A need that is new in the starter and that the project neither has nor lists makes `check` fail in step 4. The session adds the entry and its ticket on that branch and finishes by hand, or adds the entry first in a pull request of its own and runs `update` again.
 
 ### First copy into a project
 Two pull requests per project, by a session in that project:
 
-1. **Its own rules.** Compare each of its skill files with the starter's (`git diff --no-index`). Sort every difference into a kind, in a table in the pull request for the user to approve. Add the tool's folder by hand, write `skills/project-rules/` with facts, sections, "Not here yet" and "To the starter", move skills only this project has to `skills/`, and run `copy`. Make ready what the second pull request's push needs: the .NET 10 SDK on the machine and in CI, and, if the project has the wiki test, the change of criterion 35 in it. The old adapted files stay for now.
-2. **The copy.** `update <ticket key> --from <starter> --replace`, then in the same pull request: run `check` from the project's check script. The tool's folder is already there and equal, so `--accept-tool` is not needed.
+1. **Its own rules.** Compare each of its skill files with the starter's (`git diff --no-index`). Sort every difference into a kind, in a table in the pull request for the user to approve (criterion 35). Copy the tool's folder from the starter by hand, write `skills/project-rules/` with facts, sections, "Not here yet" and "To the starter", move skills only this project has to `skills/`, run `copy`, and add the line for `project-rules` to `AGENTS.md`. Make ready what the second pull request needs: the .NET 10 SDK on the machine and in CI, and, if the project has the wiki test, the change of criterion 30 in it. The old adapted files stay for now, and `check` is not yet part of the project's check.
+2. **The copy.** `update <ticket key> --from <starter>`, then in the same pull request: run `check` from the project's check script (criterion 36).
 
-Rules found for "To the starter" become tickets for the starter.
+Rules found for "To the starter" become tickets for the starter. Each entry under "Not here yet" gets its story in the project's tracker.
 
 ### What else changes in the starter
-- docs-wiki spec and its test: copies need no wiki link (criterion 35); the link check now also proves criterion 34.
-- reviewing-work: its link to `reviewer.md` leaves the skills folder and becomes the path `.claude/agents/reviewer.md`.
-- handling-tickets, merging.md, `AGENTS.md`, the root README, `docs/wiki/how-we-work.md`: criteria 12 and 36 to 39.
+- The specs of pr-status, wait-job and check-open-prs name the new command; wait-job's gets criterion 3.
+- docs-wiki spec and its test: copies need no wiki link (criterion 30). The test goes on checking the links in all three folders, which proves criterion 29.
+- reviewing-work, writing-code-well and handling-tickets: their links to files under `.claude/agents/` leave the skills folder and become paths.
+- handling-tickets, merging.md, `AGENTS.md`, the root README, `docs/wiki/how-we-work.md`: criteria 13 and 31 to 33.
 
 ### Security
-The starter is public and its text steers every session in the projects, so nothing arrives unseen: an update is a pull request that shows each changed line. `update` copies files and runs none of them. The one thing that runs before the pull request is read is a newer tool, in the pre-push hook: so `update` stops when the tool changed and shows where to read the change, and goes on only with `--accept-tool` (criteria 26 and 33). Addresses and names are passed to `git` and `gh` as arguments, never through a shell, and after `--`. The lock file holds only an https address without a user name or password (criterion 32).
+The starter is public and its text steers every session in the projects, so nothing arrives unseen: an update is a pull request that shows each changed line. `update` brings only files of skills, writes them only into the two copy folders, and runs nothing it fetched. Code, this tool's too, reaches a project only through that project's own pull requests. Addresses and names are passed to `git` and `gh` as arguments, never through a shell, and after `--`. The lock file holds only an https address without a user name or password (criterion 24).
 
 ### Tests
-In `tests/Starter.Tests`, as for the other tools: the program is run on temporary git repositories, one as the starter and one as `origin`, with `gh` mocked. The tool takes only https addresses, so a test points an https address at its local starter with git's own `url.<folder>.insteadOf` setting, given through the environment. The projects carry no tests of the tool: its files there are checked copies.
+In `tests/Starter.Tests`, as for the helpers: the program is run on temporary git repositories, one as the starter and one as `origin`, with `gh` mocked. The tool takes only https addresses, so a test points an https address at its local starter with git's own `url.<folder>.insteadOf` setting, given through the environment.
+
+For criterion 1 a test copies the tool folder into a temporary repository whose root pins an SDK the machine does not have and whose root build files would break the tool, and starts it from its folder. It needs no .NET 8 SDK. For criterion 3 the job prints its folder.
+
+The projects carry no tests of the tools.
 
 ## Slices
-One pull request and one story each; the coordinating session makes the stories.
+One pull request and one story each; the coordinating session makes the stories. Slices 1 to 3 need nothing of the others, so the projects' stories for the helpers can start after them.
 
-1. `copy` and `check` for originals and their copies, in a folder that is complete in itself - tests: 1, 2, 3, 7, 8, and 4 and 5 without a lock file
-2. Originals move to `skills/`, copies in both folders, `check` in `.githooks/check`, wiki and links - tests: 6, 34, 35, 38
-3. `project-rules`, the pointer line and their checks - tests: 9, 11, 12, and 10 without a lock file
-4. The `changing-skills` skill - tests: 36, 37
-5. `check` with a lock file - tests: 14, 16, and 4, 5, 10 and 17 with a lock file, without `update`
-6. `update` up to the commit on its branch - tests: 13, 15, 22, 23, 24, 25, 26, 27, 32, 19 up to the commit, and 4 and 17 for `update`
-7. `update` adds and removes lines in `AGENTS.md` - tests: 21
-8. `update` checks, pushes and opens the pull request - tests: 18, 20, 28, 33, and 19 after the push
-9. Needs - tests: 29, 30, 31
-10. "Cost" in the starter's spec template - tests: 42
-11. README and wiki - tests: 39
-12. First copy into the first project, two pull requests there - tests: 40, 41
-13. First copy into the second project, two pull requests there - tests: 40, 41
+1. pr-status runs from its folder under any root - tests: 1, 2 and 4 for pr-status
+2. check-open-prs runs from its folder under any root - tests: 1, 2 and 4 for check-open-prs
+3. wait-job runs from its folder under any root and starts its job in the root - tests: 3, and 1, 2 and 4 for wait-job
+4. `copy`, in a tool folder that is complete in itself - tests: 5, and 1 and 2 for skill-copy
+5. `check` for originals and their copies - tests: 6, 7
+6. `check` names a file that belongs to no original - tests: 8 without a lock file
+7. Line endings do not count - tests: 9 without a lock file
+8. The originals move to `skills/`, with copies in both folders, `check` in `.githooks/check`, the wiki and the links. One pull request, because the starter's check fails with any part missing - tests: 10, 29, 30
+9. merging.md names the new folders - tests: 31
+10. `project-rules` in the starter, and `check` asks for the file - tests: 11, 13
+11. The pointer line in every shared skill - tests: 12
+12. The `changing-skills` skill - tests: 32
+13. "Cost" in the starter's spec template - tests: 34
+14. README and wiki - tests: 33
+15. `check` with a lock file - tests: 15, and 8 and 9 with a lock file
+16. `update --from` writes the shared files and the lock file of a first copy - tests: 14, 16
+17. `update` from a lock file: changed and removed files and skills - tests: 17, 18
+18. `update` with nothing new - tests: 19
+19. `update` stops before it changes anything - tests: 23
+20. `update` refuses an unsafe address and a symbolic link - tests: 24
+21. `update` adds and removes lines in `AGENTS.md` - tests: 22
+22. `update` commits, pushes and opens the pull request - tests: 20
+23. The pull request's description - tests: 21
+24. `update` fails after it wrote files - tests: 25
+25. `update` records the needs - tests: 26, and 19 for a need that is new or gone
+26. `check` asks for every need - tests: 27
+27. `check` asks every "Not here yet" entry for its ticket and for a missing thing - tests: 28
+28. First copy into the first project, two pull requests there - tests: 35, 36
+29. First copy into the second project, two pull requests there - tests: 35, 36
