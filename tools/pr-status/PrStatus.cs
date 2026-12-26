@@ -25,6 +25,12 @@ internal static partial class PrStatus
         Failed,
     }
 
+    private enum RunStatus
+    {
+        Unfinished,
+        Completed,
+    }
+
     public static int Main()
     {
         try
@@ -111,7 +117,9 @@ internal static partial class PrStatus
 
     private static CheckState ReadRunState(JsonElement run)
     {
-        if (ReadText(run, "status") != "completed")
+        bool isCompleted = Enum.TryParse(ReadText(run, "status"), ignoreCase: true, out RunStatus status)
+            && status == RunStatus.Completed;
+        if (!isCompleted)
         {
             return CheckState.Running;
         }
