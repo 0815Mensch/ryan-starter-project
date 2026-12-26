@@ -37,13 +37,13 @@ Not tried yet. The coordinator gives a job to the worker, the worker runs it on 
 
 Test before you trust a model: `bench.py` in `tools/local-bridge` takes model names and writes one report per model. A kind of work is handed over only if all its tasks pass.
 
-With `qwen3.5:9b` on a 16 GB card (2026-12-25), about 2 seconds an answer:
+Reported for `qwen3.5:9b` on a 16 GB card (2026-12-25). The bench report is not in this repository, so these results are unverified until it is (see Open):
 
 | Passed | Failed |
 |---|---|
 | Finding things in logs and long files, simple bugs, summaries, plain records | Working out what code does, a parser, following the coding rules |
 
-Thinking fixed the code tracing but took up to 200 seconds.
+Reported: thinking on fixed the code tracing but took up to 200 seconds per answer (unverified, see Open).
 
 ## Open
 
@@ -51,7 +51,7 @@ Criteria not yet measured. Nothing below is written as fact:
 
 - Settings for 16 GB (Ollama context length, KV cache type, model sizes) and their effect on the worker.
 - Price and speed of Haiku and Sonnet, and the limit of each: which jobs it fails, on real tasks of rising difficulty.
-- Which effort or reasoning level to use for each job, tested at more than one level.
+- Which effort or reasoning level to use for each job. Only thinking on and off is reported above, and the pass/fail split and timings need the bench report.
 - The full setup used on the worker: exact Ollama settings, run script and page file on an SSD.
 - Level 2 (whole jobs), and its cost with retries included.
 
