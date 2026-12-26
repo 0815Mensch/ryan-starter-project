@@ -30,7 +30,7 @@ From the old benchmark:
 - A forked review skill sees only its arguments. `review-pass` wants a temporary clone and deliberate breaking, so with shell limits it rejected good work: review rounds measured the harness.
 - Models write `cd "<folder>" && sh .githooks/check`, pipes, redirects, `bash .githooks/check`; narrow allow lists refuse these and cost turns.
 
-Not tested: whether a PreToolUse hook denies under `acceptEdits`; effect of `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and `CLAUDE_CODE_MAX_CONTEXT_TOKENS`; real shape of error results. From docs only: an allow list does not stop read-only shell commands, and `acceptEdits` approves `rm`, `mv`, `sed` and similar.
+Tested since: a PreToolUse hook denies under `acceptEdits` (plan, "Facts checked"). Checked while implementing the plan: the effect of `CLAUDE_CODE_DISABLE_CLAUDE_MDS` (Task 2 probe) and of `CLAUDE_CODE_MAX_CONTEXT_TOKENS` (Task 9 probe), and the shape of error results (Task 3, from a throwaway server; a used-up limit stays unverified until one happens). From docs only: an allow list does not stop read-only shell commands, and `acceptEdits` approves `rm`, `mv`, `sed` and similar.
 
 ## Traps
 - A copy with git history, or a shared worktree, can leak the real solution. A file list given to some setups and not others makes them unfair.

@@ -72,7 +72,7 @@ The runner is used on Windows; CI and cloud sessions are Linux. Each PR lists it
 - A PreToolUse hook that answers `permissionDecision: "deny"` blocks under `acceptEdits`. Its stdin has `tool_name`, `tool_input`, `cwd`, `tool_use_id`. Per the docs, only exit 2 blocks on a crash; `"onFailure": "block"` on the hook makes other failures block (2.1.295+).
 - `--plugin-dir <superpowers checkout>` loads its 15 skills and its SessionStart hook with `--setting-sources project`. Declaring the plugin in project settings loads nothing in a fresh home.
 - Long tool output is saved under `~/.claude/projects/<folder>/<session id>/tool-results/`.
-- **Not checked:** the effect of `CLAUDE_CODE_DISABLE_CLAUDE_MDS`, the `tool_input` names of Read, Glob and Grep, hooks and usage of subagents, everything about Ollama (each has a probe step). The error shape of a used-up limit is unknown until one is seen; of a full context until Task 3 or 9 provokes one.
+- **Not checked:** the effect of `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and `CLAUDE_CODE_MAX_CONTEXT_TOKENS`, the `tool_input` names of Read, Glob and Grep, hooks and usage of subagents, everything about Ollama (each has a probe step). The error shape of a used-up limit is unknown until one is seen; of a full context until Task 3 or 9 provokes one.
 
 **Sandbox and wrappers, read from their docs and packages (2026-12-25; nothing run in a sandbox):**
 
@@ -532,8 +532,9 @@ Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only()
 
 - [ ] **Step 3: Run the tests.** Expected: fail.
 - [ ] **Step 4: Implement** with a Kestrel server on port 11500 of 127.0.0.1 that forwards only `POST /v1/messages` and `POST /v1/responses`, rewrites only the fields above, reads `usage` from the answer or its last stream event, answers `GET /health` itself and refuses everything else. A proxy that stops during a session stops the runner. `LocalOutcome` order: unreachable, turn cap, context limit, time cap, server error (check the server with `LoadAsync`: up = `ModelError`, else `Broken`), any other `Broken` or non-zero exit after good answers = `WrapperError`.
-- [ ] **Step 5: Run the tests and the check.**
-- [ ] **Step 6: Commit** `<KEY> Model benchmark: local models`.
+- [ ] **Step 5: Probe that Claude Code obeys `CLAUDE_CODE_MAX_CONTEXT_TOKENS`.** Run `claude` with the local role's environment above against `FakeModelServer`, whose first answer asks for a tool call and reports 60000 input tokens; once with the variable at 64000, once without it. Expected: only with it, Claude Code compacts (its next request asks for a summary) or stops as too long. If both runs send the same next request, stop and report: criterion 8 is not met this way. Note what was seen in the PR.
+- [ ] **Step 6: Run the tests and the check.**
+- [ ] **Step 7: Commit** `<KEY> Model benchmark: local models`.
 
 ### Task 9A: Local sessions in the sandbox, with Claude Code (criteria 18, 19, 22, 25)
 
