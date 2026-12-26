@@ -78,7 +78,6 @@ Epic:
 
 ## Writing to the tracker
 
-- A single call you make yourself. Hand more than one update or lookup to the `ticket-keeper` agent ([ticket-keeper.md](../../agents/ticket-keeper.md)): give it the keys and the exact text, for a new ticket also the parent and the label. Without a subagent tool or this agent type, do them yourself.
 - Jira: send descriptions as HTML (`contentFormat: html`): a markdown `- [ ]` is stored as plain text. Checkboxes:
   `<ul data-type="task-list"><li data-type="task-item"><input type="checkbox"> criterion</li></ul>`
   A ticked one has `<input type="checkbox" checked>`.

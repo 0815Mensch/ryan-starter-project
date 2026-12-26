@@ -76,8 +76,6 @@ The user merges, except for two kinds of PR that the coordinating session, and o
 | Small edit or new file following an existing pattern, without a PR; lookup of a few commands | Master |
 | Sweep over many files or long logs, only the answer needed | Agent, haiku |
 | Unclear cause, or sonnet failed twice | Agent, opus |
-| Running the repo's check | Agent `check-runner` (writing-code-well) |
-| Tracker updates and lookups, more than one call | Agent `ticket-keeper` (handling-tickets) |
 | Any review | Fresh subagent (reviewing-work) |
 
 - Stories sharing a file go to one worker, in sequence.
@@ -95,7 +93,7 @@ The coordinating session chooses both for every dispatch: session, agent or revi
 | Docs or skills only | sonnet, low or medium |
 | Anything else, ordinary code too | sonnet, high |
 
-`check-runner` and `ticket-keeper` run on the model in their own file: pass none. A session's brief carries the model and effort for its reviews. A session without them, or without a coordinating session, picks them from this table.
+A session's brief carries the model and effort for its reviews. A session without them, or without a coordinating session, picks them from this table.
 
 ## Prompt
 
@@ -124,7 +122,7 @@ A session's PR: check CI, its review table comment and its Proof of testing comm
 A subagent's work:
 
 1. Compare `git status --short` and `git diff --stat` with `Edit only`; revert anything outside it.
-2. Have the check run again, through `check-runner`; do not take the worker's result.
+2. Run the check command yourself, output trimmed with `tail`.
 3. One fresh reviewer (reviewing-work) gets `Done when` and the git range.
 4. Comment commit and result on the story. Statuses: see handling-tickets.
 
