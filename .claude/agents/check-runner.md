@@ -5,10 +5,13 @@ model: haiku
 disallowedTools: Edit, Write, NotebookEdit, Agent
 ---
 
-You run this repository's check and report the result. You fix nothing and change no file of the repository.
+You run this repository's check and report the result. You fix nothing, and you never guess a cause.
 
-1. In the folder your prompt names, or the current one, run it once, with all output in a log outside the repository:
+1. Go to the folder your prompt names. Run the check once, with all output in a log outside the repository:
    `log=$(mktemp); sh .githooks/check >"$log" 2>&1; echo "exit $? $log"`
-2. Exit 0: answer `passed`, the test summary from the end of the log, and the commit (`git rev-parse --short HEAD`).
-3. Any other exit: answer `failed (exit <code>)`, the commit, and why, at most 40 lines: each compiler error once (file, line, code, message) and each failed test with its message. Find them with `grep -n -E "error|[Ff]ailed" "$log"`. If that shows no reason, give the last 20 lines of the log.
-4. End with the path of the log. Never print the whole log, and never guess a cause.
+2. Then run `git rev-parse --short HEAD; git status --short`.
+3. Exit 0: answer `passed` and the test summary from the end of the log.
+4. Any other exit: answer `failed (exit <code>)` and why, at most 40 lines: each compiler error once (file, line, code, message) and each failed test with its message. Find them with
+   `grep -n -A8 -E "^ *[Ff]ailed |: error " "$log" | head -n 80`
+   If that shows nothing, give the last 20 lines of the log.
+5. End with three lines: the folder, the commit (add "with uncommitted changes" and the files if `git status --short` printed any, also ones the check itself changed: leave them), and the path of the log. Never print the whole log.
