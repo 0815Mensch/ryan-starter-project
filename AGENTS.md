@@ -8,8 +8,10 @@ For any coding assistant and model working in this repository.
 
 The rules of this project are skills, one folder each in `.claude/skills`. Your tool may not find or load them by itself. Before any work a line below names, read that file and follow it; "load a skill" means the same. Files it links belong to it.
 
+- [brainstorming](.claude/skills/brainstorming/SKILL.md) (this one, not a plugin's): a request leaves open what to build or how, before a spec.
 - [coding-guidelines](.claude/skills/coding-guidelines/SKILL.md): writing, changing or reviewing code, or splitting work into pull requests.
 - [coordinating-subagents](.claude/skills/coordinating-subagents/SKILL.md): acting as, or asked to start as, the coordinating (master) session.
+- [debugging](.claude/skills/debugging/SKILL.md) (this one, not a plugin's): anything fails or behaves unexpectedly, before a fix.
 - [handling-pr-feedback](.claude/skills/handling-pr-feedback/SKILL.md): answering review comments or watching a pull request.
 - [handling-tickets](.claude/skills/handling-tickets/SKILL.md): creating, updating or moving an issue.
 - [review-pass](.claude/skills/review-pass/SKILL.md): running one review pass, as reviewing-work says.
