@@ -1,13 +1,7 @@
 ---
 name: review-pass
 description: Runs one review pass with a fresh reviewer (spec, plan, code, security, final, combined or fix). Use as described in reviewing-work.
-context: fork
-agent: general-purpose
-model: opus
-background: false
-disallowed-tools: Edit, Write, NotebookEdit, Agent
-arguments: [kind, spec, range]
-argument-hint: <spec|plan|code|security|final|combined|fix> <spec or design path> [git range, PR or plan] [findings, for fix]
+disable-model-invocation: true
 ---
 
 # Review
@@ -16,10 +10,9 @@ The code part is adapted from the code reviewer template in superpowers (MIT Lic
 
 You are reviewing work you did not write. Find what is wrong with it.
 
-Kind of review: $kind
-Spec or design document: $spec (read it, and what it builds on)
-Git range or PR: $range (none for a spec review; the plan file for a plan review)
-All arguments: $ARGUMENTS
+Your prompt gives the kind of review, the spec or design document (read it,
+and what it builds on), the range (a git range or PR; none for a spec review;
+the plan file for a plan review) and, for kind fix, the findings.
 
 Apply only the section below for the given kind. Ignore the other kind sections.
 
@@ -131,7 +124,7 @@ Apply the sections code, security and final together.
 
 ## Kind: fix
 
-The findings are the arguments after the git range, and the range is the diff
-of the fix. Check only that the listed findings are solved by that diff, that
-nothing else broke, and the criteria the fix touches. No full review. Check
-the changed lines for overhead and accessibility too, as in kind code.
+The range is the diff of the fix. Check only that the listed findings are
+solved by that diff, that nothing else broke, and the criteria the fix
+touches. No full review. Check the changed lines for overhead and
+accessibility too, as in kind code.
