@@ -200,6 +200,28 @@ public sealed class CheckOpenPrsTests : IDisposable
         Assert.Equal(1, run.ExitCode);
     }
 
+    [Fact]
+    public void Assert_a_check_that_asks_for_input_gets_none()
+    {
+        Commit(".githooks/check", "if read -r typed; then exit 1; fi\n");
+        RunGit(_clone, "push", "-q", "origin", "main");
+        OpenPullRequest(number: 4, Dessert, "cake\n");
+        AnswerList(page: 1, _pulls);
+        ProcessStartInfo tool = ProgramRun.PrepareScript("check-open-prs/CheckOpenPrs.cs", _clone);
+        ProcessStartInfo start = new ProcessStartInfo(
+            "sh",
+            ["-c", "echo typed | \"$@\"", "sh", tool.FileName, .. tool.ArgumentList])
+        {
+            WorkingDirectory = _clone,
+        };
+        _gh.PutFirstOnPath(start);
+
+        ProgramRun run = ProgramRun.Start(start);
+
+        Assert.EndsWith(": all pass.\n", run.Output);
+        Assert.Equal(0, run.ExitCode);
+    }
+
     private void OpenPullRequest(
         int number,
         string file,
