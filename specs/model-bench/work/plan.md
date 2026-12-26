@@ -97,7 +97,7 @@ tools/model-bench/
     Grading/   Grader.cs, Weakening.cs
     Running/   RunKey.cs, ResultStore.cs, RunResult.cs, TicketRun.cs, ReviewLoop.cs, Ladder.cs, FirstStage.cs, ReviewTest.cs, ReviewStore.cs, UsageWait.cs
     Guard/     ShellRules.cs, OutsidePaths.cs, GuardHook.cs
-    Sandbox/   ISandbox.cs, DockerSandbox.cs, SandboxChecks.cs, Template.cs, Takeover.cs
+    Sandbox/   ISandbox.cs, DockerSandbox.cs, SandboxChecks.cs, Template.cs, InstructionFiles.cs, Takeover.cs
     Sessions/Wrappers/ Wrapper.cs, LocalSessions.cs, {ClaudeCode,OpenCode,Codex,Pi,Qwen,Goose}Launch.cs
     Local/        OllamaServer.cs, ModelProxy.cs, LocalOutcome.cs
     Authoring/ SelfTest.cs, Reference.cs
@@ -260,7 +260,7 @@ Until Task 4 a completed run stores `IsPassed: false` with `HasPassedHidden` and
 ### Task 3A: The sandbox for builds (criteria 22, 24, 26)
 
 **Files:**
-- Create: `Sandbox/{ISandbox,DockerSandbox,SandboxChecks,Template}.cs`, `tools/model-bench/template/prepare.cs` (builds the template and writes `template.json`); tests `DockerSandboxTests.cs`, `SandboxChecksTests.cs`, `TemplateTests.cs`, `Mocks/MockSandbox.cs`
+- Create: `Sandbox/{ISandbox,DockerSandbox,SandboxChecks,Template,InstructionFiles}.cs`, `tools/model-bench/template/prepare.cs` (builds the template and writes `template.json`); tests `DockerSandboxTests.cs`, `SandboxChecksTests.cs`, `TemplateTests.cs`, `Mocks/MockSandbox.cs`
 - Modify: README (install `sbx`, sign in, the deny-all preset is global, prepare the template)
 
 **Interfaces:**
