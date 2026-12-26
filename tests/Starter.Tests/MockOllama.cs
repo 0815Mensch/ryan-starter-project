@@ -7,6 +7,8 @@ namespace Starter.Tests;
 
 internal sealed class MockOllama : IDisposable
 {
+    public const string FailingPrompt = "please fail";
+
     private readonly HttpListener _listener = new HttpListener();
 
     private readonly List<JsonElement> _requests = [];
@@ -58,7 +60,7 @@ internal sealed class MockOllama : IDisposable
         _requests.Add(request);
         _paths.Add(context.Request.Url?.AbsolutePath ?? "");
         string prompt = request.TryGetProperty("prompt", out JsonElement value) ? value.GetString() ?? "" : "";
-        bool fails = prompt.Contains("please fail", StringComparison.Ordinal);
+        bool fails = prompt.Contains(FailingPrompt, StringComparison.Ordinal);
         context.Response.StatusCode = fails ? 404 : 200;
         string answer = fails
             ? JsonSerializer.Serialize(new { error = "model not found" })

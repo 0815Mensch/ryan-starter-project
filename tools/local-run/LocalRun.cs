@@ -14,6 +14,10 @@ internal static class LocalRun
     private const string DefaultModel = "qwen3.5:9b";
     private const int DefaultPort = 11434;
     private const string UrlVariable = "OLLAMA_URL";
+    private const string ModelVariable = "LOCAL_CODER_MODEL";
+    private const string ModelOption = "--model";
+    private const string JobPattern = "*.txt";
+    private const string AnswerExtension = ".answer";
     private const int ContextTokens = 32768;
     private const double AnswerTemperature = 0.2;
 
@@ -33,8 +37,8 @@ internal static class LocalRun
             return arguments switch
             {
                 [var folder] => await RunJobsAsync(folder, ReadDefaultModel()),
-                [var folder, "--model", var model] => await RunJobsAsync(folder, model),
-                _ => Fail("Usage: LocalRun <job folder> [--model <name>]"),
+                [var folder, ModelOption, var model] => await RunJobsAsync(folder, model),
+                _ => Fail($"Usage: LocalRun <job folder> [{ModelOption} <name>]"),
             };
         }
         catch (Exception failure) when (
@@ -52,7 +56,7 @@ internal static class LocalRun
 
     private static string ReadDefaultModel()
     {
-        string? model = Environment.GetEnvironmentVariable("LOCAL_CODER_MODEL");
+        string? model = Environment.GetEnvironmentVariable(ModelVariable);
         return string.IsNullOrEmpty(model) ? DefaultModel : model;
     }
 
@@ -64,10 +68,10 @@ internal static class LocalRun
             return Fail($"No folder {jobFolder}");
         }
 
-        List<string> jobs = Directory.GetFiles(jobFolder, "*.txt").Order(StringComparer.Ordinal).ToList();
+        List<string> jobs = Directory.GetFiles(jobFolder, JobPattern).Order(StringComparer.Ordinal).ToList();
         if (jobs.Count == 0)
         {
-            return Fail($"No jobs (*.txt) in {jobFolder}");
+            return Fail($"No jobs ({JobPattern}) in {jobFolder}");
         }
 
         return await RunAndUnloadAsync(jobs, model, jobFolder);
@@ -141,7 +145,7 @@ internal static class LocalRun
         string job,
         string model)
     {
-        string answer = Path.ChangeExtension(job, ".answer");
+        string answer = Path.ChangeExtension(job, AnswerExtension);
         try
         {
             File.Delete(answer);

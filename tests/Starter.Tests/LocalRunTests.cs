@@ -5,6 +5,10 @@ namespace Starter.Tests;
 
 public sealed class LocalRunTests : IDisposable
 {
+    private const string UrlVariable = "OLLAMA_URL";
+
+    private const string ModelVariable = "LOCAL_CODER_MODEL";
+
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
 
     private readonly string _clone;
@@ -134,7 +138,7 @@ public sealed class LocalRunTests : IDisposable
     [Fact]
     public void Assert_a_failed_job_leaves_no_answer_and_the_next_one_runs()
     {
-        Write(_jobs, "a-fail.txt", "please fail");
+        Write(_jobs, "a-fail.txt", MockOllama.FailingPrompt);
         Write(_jobs, "a-fail.answer", "old answer");
         Write(_jobs, "b-starter.txt", "Name a starter");
 
@@ -193,7 +197,7 @@ public sealed class LocalRunTests : IDisposable
     {
         Write(_jobs, "starter.txt", "Name a starter");
         ProcessStartInfo start = PrepareRun("", [], _jobs);
-        start.Environment["OLLAMA_URL"] = "";
+        start.Environment[UrlVariable] = "";
         _ollama.Dispose();
         // A closed port as proxy: the run shows the address it wants and never reaches a real Ollama.
         start.Environment["HTTP_PROXY"] = _ollama.Url;
@@ -280,7 +284,7 @@ public sealed class LocalRunTests : IDisposable
     private ProgramRun RunScriptAt(string url)
     {
         ProcessStartInfo start = PrepareRun("", [], _jobs);
-        start.Environment["OLLAMA_URL"] = url;
+        start.Environment[UrlVariable] = url;
         start.Environment["HTTP_PROXY"] = "";
         start.Environment["http_proxy"] = "";
         return ProgramRun.Start(start);
@@ -289,8 +293,8 @@ public sealed class LocalRunTests : IDisposable
     private ProcessStartInfo PrepareRun(string modelFromEnvironment, string[] options, string jobs)
     {
         ProcessStartInfo start = ProgramRun.PrepareScript("local-run/LocalRun.cs", _clone, [jobs, .. options]);
-        start.Environment["OLLAMA_URL"] = _ollama.Url;
-        start.Environment["LOCAL_CODER_MODEL"] = modelFromEnvironment;
+        start.Environment[UrlVariable] = _ollama.Url;
+        start.Environment[ModelVariable] = modelFromEnvironment;
         return start;
     }
 }
