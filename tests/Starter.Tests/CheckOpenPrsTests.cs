@@ -7,8 +7,14 @@ public sealed class CheckOpenPrsTests : IDisposable
 {
     private const string Repository = "acme/menu";
 
-    private const string Check = """
-        if [ -f burnt ]; then
+    private const string FileThatFailsTheCheck = "burnt";
+
+    private const string Menu = "menu.txt";
+
+    private const string Dessert = "cr\u00e8me br\u00fbl\u00e9e.txt";
+
+    private const string Check = $"""
+        if [ -f {FileThatFailsTheCheck} ]; then
             i=1
             while [ $i -le 20 ]; do echo "step $i"; i=$((i+1)); done
             exit 1
@@ -37,7 +43,7 @@ public sealed class CheckOpenPrsTests : IDisposable
         RunGit(_folder, "clone", "-q", origin, _clone);
         RunGit(_clone, "checkout", "-q", "-b", "main");
         Commit(".githooks/check", Check);
-        Commit("menu.txt", "soup\n");
+        Commit(Menu, "soup\n");
         RunGit(_clone, "push", "-q", "origin", "main");
     }
 
@@ -67,32 +73,32 @@ public sealed class CheckOpenPrsTests : IDisposable
     [Fact]
     public void Assert_a_conflict_names_the_files()
     {
-        OpenPullRequest(number: 4, "menu.txt", "stew\n");
-        ChangeMain("menu.txt", "salad\n");
+        OpenPullRequest(number: 4, Menu, "stew\n");
+        ChangeMain(Menu, "salad\n");
 
         ProgramRun run = RunScript();
 
-        Assert.Contains("#4 conflicts with main: menu.txt\n", run.Output);
+        Assert.Contains($"#4 conflicts with main: {Menu}\n", run.Output);
         Assert.Equal(1, run.ExitCode);
     }
 
     [Fact]
     public void Assert_a_conflict_in_a_file_with_accents_stays_readable()
     {
-        OpenPullRequest(number: 4, "cr\u00e8me br\u00fbl\u00e9e.txt", "vanilla\n");
-        ChangeMain("cr\u00e8me br\u00fbl\u00e9e.txt", "coffee\n");
+        OpenPullRequest(number: 4, Dessert, "vanilla\n");
+        ChangeMain(Dessert, "coffee\n");
 
         ProgramRun run = RunScript();
 
-        Assert.Contains("#4 conflicts with main: cr\u00e8me br\u00fbl\u00e9e.txt\n", run.Output);
+        Assert.Contains($"#4 conflicts with main: {Dessert}\n", run.Output);
     }
 
     [Fact]
     public void Assert_a_failing_check_shows_its_end_and_the_next_one_is_still_checked()
     {
-        OpenPullRequest(number: 4, "burnt", "");
-        OpenPullRequest(number: 9, "menu.txt", "stew\n");
-        ChangeMain("menu.txt", "salad\n");
+        OpenPullRequest(number: 4, FileThatFailsTheCheck, "");
+        OpenPullRequest(number: 9, Menu, "stew\n");
+        ChangeMain(Menu, "salad\n");
 
         ProgramRun run = RunScript();
 
@@ -112,7 +118,7 @@ public sealed class CheckOpenPrsTests : IDisposable
     [InlineData(null)]
     public void Assert_a_fork_is_never_run(string? headRepository)
     {
-        OpenPullRequest(number: 4, "burnt", "", headRepository: headRepository);
+        OpenPullRequest(number: 4, FileThatFailsTheCheck, "", headRepository: headRepository);
 
         ProgramRun run = RunScript();
 
@@ -125,7 +131,7 @@ public sealed class CheckOpenPrsTests : IDisposable
     [Fact]
     public void Assert_a_draft_is_not_checked()
     {
-        OpenPullRequest(number: 4, "burnt", "", isDraft: true);
+        OpenPullRequest(number: 4, FileThatFailsTheCheck, "", isDraft: true);
 
         ProgramRun run = RunScript();
 
@@ -137,8 +143,8 @@ public sealed class CheckOpenPrsTests : IDisposable
     public void Assert_the_checkout_stays_as_it_was()
     {
         OpenPullRequest(number: 4, "bread.txt", "rye\n");
-        OpenPullRequest(number: 9, "menu.txt", "stew\n");
-        ChangeMain("menu.txt", "salad\n");
+        OpenPullRequest(number: 9, Menu, "stew\n");
+        ChangeMain(Menu, "salad\n");
         File.WriteAllText(Path.Combine(_clone, "note.txt"), "not committed");
         string before = DescribeCheckout();
 
