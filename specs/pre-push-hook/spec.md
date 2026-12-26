@@ -13,20 +13,20 @@ A push that does not build fails in CI and costs minutes. A git pre-push hook fi
 - [x] 6. Uncommitted files and the checkout are neither tested nor changed.
 - [x] 7. After `./install.sh`, and at the start of a Claude cloud session in this repo, the hook is in git's hooks folder, so it also checks pushes of branches that do not have it yet.
 - [x] 8. The skills say that a push goes through the hook and `--no-verify` is not used.
-- [ ] 10. Given a checkout that passes, when the check runs, then it prints at most 200 bytes.
+- [ ] 10. Given a checkout that passes and has no NuGet advisory, when the check runs, then it prints at most 200 bytes.
 - [ ] 11. Given a build error, when the check runs, then it fails and prints the error once, with file and line.
 - [ ] 12. Given a failing test, when the check runs, then it fails and prints the test's name and message.
 - [ ] 13. Given a package missing from or left over in a `packages.lock.json`, when the check runs, then it fails with a message.
 - [ ] 14. Given a broken git hook or merge guard, when the check runs, also in CI, then it fails.
 
 ## Scope
-In: `.githooks/check`, this spec, `docs/wiki/testing.md`. Out: the workflow file (CI already calls the check).
+In: `.githooks/check`, its test, this spec, `docs/wiki/testing.md`. Out: the workflow file (CI already calls the check).
 Assumption: "broken hook" means its test, `.githooks/test-pre-push.sh` or `.claude/hooks/test-block-merge.sh`, fails.
-No test runs the check itself: it would need a second .NET build inside the tests. Criteria 10 to 14 are seen by running it with a planted fault each.
+`.githooks/test-check.sh` runs a copy of the check in a temporary git repo, with a mock `dotnet` on `PATH` and mock hook tests. It covers what the check does with each result; what the real `dotnet` prints is also seen by hand with one planted fault each.
 
 ## Design
-`check` stays a `set -e` shell script. Restore: `-v q`. Lock files: `git diff --name-only --exit-code`, plus a line saying what to do. Build: `dotnet msbuild -v:q -nologo -clp:ErrorsOnly` (`dotnet build` adds a summary of its own). Tests: output kept and printed only when `dotnet test` fails. `DOTNET_NOLOGO=1` drops the first-run banner in CI. The two hook tests run first, as they take about a second.
+`check` stays a `set -e` shell script. Restore: `-v q`. Lock files: `git diff --name-only --exit-code`, plus a line saying what to do. Build: `dotnet msbuild -p:Configuration=Release -v:q -nologo -clp:ErrorsOnly` (`dotnet build` adds a summary of its own). Tests: output kept and printed only when `dotnet test` fails. `DOTNET_NOLOGO=1` drops the first-run banner in CI. The two hook tests and `test-check.sh` run first, as they take seconds.
 
 ## Slices
-1. Quiet restore, build and tests - criteria 10 to 13.
-2. Run the hook tests - criterion 14, and `testing.md`.
+1. Quiet restore, build and tests, with `test-check.sh` - tests: criteria 10 to 13.
+2. Run the hook tests - tests: criterion 14. `testing.md`.
