@@ -9,6 +9,7 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | [Greeting](../../specs/greeting/spec.md) | The sample feature |
 | [PR status](../../specs/pr-status/spec.md) | One script prints the state of every open pull request |
 | [Build rules](../../specs/build-rules/spec.md) | Warnings, wrong format, wrongly formed names, missing braces, `var` instead of a type, and long, complicated or leftover code fail the build |
+| [Check open PRs](../../specs/check-open-prs/spec.md) | Every open pull request is checked against current main in one call |
 | [Docs wiki](../../specs/docs-wiki/spec.md) | This wiki and its check |
 | [Pre-push hook](../../specs/pre-push-hook/spec.md) | A push that would fail in CI is refused locally |
 | [Wait job](../../specs/wait-job/spec.md) | A long job runs without a session watching all its output |

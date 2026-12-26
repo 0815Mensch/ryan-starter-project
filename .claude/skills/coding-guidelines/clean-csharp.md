@@ -255,3 +255,26 @@ Order order = Read(path);                                              // good
 var prices = menu.Select(dish => new { dish.Name, dish.Price });       // good: this type has no name
 if (order is { Note: var note })                                       // good: the note may be null
 ```
+
+## Test values and constructors
+
+### 26. A test value has a name, never a bare row of `true` and `false` (review)
+Attribute rows such as `[InlineData]` too.
+```csharp
+[InlineData(true, false)]                                              // bad: what is off here?
+
+[InlineData(Door.Open, Light.Off)]                                     // good: enum Door, enum Light
+```
+
+### 27. A constructor does no side work, the caller does it (review)
+It only takes what it gets. Creating a folder or writing a file happens before, where the reader sees it.
+```csharp
+public OrderStore(string folder)                                       // bad: `new` writes to the disk
+{
+    Directory.CreateDirectory(folder);
+    _folder = folder;
+}
+
+Directory.CreateDirectory(folder);                                     // good: the caller does it,
+OrderStore store = new OrderStore(folder);                             // the constructor only keeps the path
+```
