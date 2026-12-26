@@ -23,7 +23,7 @@ Three repositories use the same skills: this starter and two projects started fr
 - The first copy into each of the two projects, as stories in those repositories.
 
 ### Out of scope
-- Copying anything but skills. Tools, hooks, `.claude/settings.json`, `.claude/agents`, CI and the analyzers stay where they are. A project that lacks one a skill names lists it (criteria 27 and 28) and brings it with a story of its own. That holds for this tool's folder too: a project copies it from the starter by hand, the first time and when it changed (open point 3).
+- Copying anything but skills. Tools, hooks, `.claude/settings.json`, `.claude/agents`, CI and the analyzers stay where they are. A project that lacks one a skill names lists it (criteria 27 and 28) and brings it with a story of its own. That holds for this tool's folder too: a project copies it from the starter by hand, the first time and when it changed.
 - `AGENTS.md`, apart from the line of a shared skill that is new or gone (criterion 22). Each repository keeps its own.
 - A new project that wants to follow the starter. One started from a copy of the starter owns all its skills, as the starter does. How it starts to follow comes with the first such project.
 - A job that notices by itself that a project is behind: `update` is run by hand.
@@ -42,28 +42,22 @@ Three repositories use the same skills: this starter and two projects started fr
 - The starter's tracker fact stays what its skills say today, GitHub Issues, the default for a project started from it. Whether the starter's own work should name another tracker in a public file is the user's to say, and not part of this spec.
 
 ### Decided by the user
-- Copies, not a submodule or a plugin. The originals are in a top-level `skills/` folder in the starter. One command updates a project, as a small pull request.
+- Copies, not a submodule or a plugin. The originals are in a top-level `skills/` folder in the starter. One command updates a project, as a small pull request: `update` opens the pull request itself.
 - What only one project has lives in `skills/project-rules/SKILL.md`, and it wins over the shared text.
-- One project pins the .NET 8 SDK, which the program it extends needs. It keeps that for its own build and gets the .NET 10 SDK beside it, on the PC and in CI, for all shared scripts: this tool and the three helpers. Each is a program in one file in all three repositories, started from its own folder (`cd tools/<name> && dotnet run <Name>.cs`), so that the command in a shared skill is the same text everywhere. Each tool folder holds what it takes to run under another root pin. (26 Dec, the newest)
+- One project pins the .NET 8 SDK, which the program it extends needs. It keeps that for its own build and gets the .NET 10 SDK beside it, on the PC and in CI, for all shared scripts: this tool and the three helpers. Each is a program in one file in all three repositories, started from its own folder, so that the command in a shared skill is the same text everywhere. Each tool folder holds what it takes to run under another root pin.
+- The command stands in parentheses, `(cd tools/<name> && dotnet run <Name>.cs)`: a Claude Code session keeps its folder between commands, and after a plain `cd` its next commands would run in the tool folder.
 - The "Cost" section and the colour-vision and high-contrast wording are shared by all three, through the starter; for the wording that is the starter's. "Never listen for fixed keys" is not shared: it stays with the game project, and a project that has the lines today keeps them in its own `project-rules`.
-- A tool or the analyzers a project lacks are listed under "Not here yet", not copied by this tool. The list is meant to become empty, so that the shared skills just work: every entry has a story and its own pull request in the project, which bring the thing and remove the entry.
-
-### Open points for the user
-The spec follows the decisions above. Where I would decide otherwise:
-
-1. **The plain `cd`.** A Claude Code session keeps its folder between commands, so after `cd tools/<name> && dotnet run <Name>.cs` its next commands run in the tool folder. Recommendation: the skills write the command in parentheses, `(cd tools/<name> && dotnet run <Name>.cs)`. It is still started from the folder and the same text everywhere, and the session stays where it was.
-2. **`update` opens the pull request itself** (criteria 20, 21 and 25, slices 22 to 24). For that the tool has to know the title rule and the description template, which are skills that change, and its tests need a mocked `gh` and a push. Recommendation: `update` stops after it wrote the files and printed the summary; the session commits, pushes and opens the pull request as for every other change. That costs three more calls per update and saves three slices.
-3. **Tools are not copied.** That was decided when a helper could not run in the project that pins .NET 8. Now every tool folder is the same in all three repositories and complete in itself, but nothing keeps a project's folder equal to the starter's after the day it was copied by hand: a fix to wait-job reaches no project by itself. Recommendation: keep the decision for the first copies; then one story lets `update` bring the tool folders too, listed in the lock file like the skills.
+- A tool or the analyzers a project lacks are listed under "Not here yet", not copied by this tool. That stays so now that every tool folder is the same in all three repositories: a project copies a tool folder by hand. Whether `update` should bring the tool folders later, so that a fix reaches the projects by itself, is SFGR-376. The list is meant to become empty, so that the shared skills just work: every entry has a story and its own pull request in the project, which bring the thing and remove the entry.
 
 ## Acceptance criteria
 
-The commands of this tool are run in its folder, and work on the repository that folder is in: `cd tools/skill-copy && dotnet run SkillCopy.cs -- <command>`.
+The commands of this tool are run in its folder, and work on the repository that folder is in: `(cd tools/skill-copy && dotnet run SkillCopy.cs -- <command>)`.
 
 ### The tool folders (every repository)
-- [ ] 1. Given a repository whose root `global.json` pins another SDK, such as .NET 8, or whose root `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` or `.editorconfig` sets other packages, targets or rules, on a machine that has the .NET 10 SDK, when one of the four tools is started from its folder (`cd tools/<name> && dotnet run <Name>.cs`), then it builds and runs as in the starter. No file of a tool folder has to differ between the repositories.
+- [ ] 1. Given a repository whose root `global.json` pins another SDK, such as .NET 8, or whose root `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` or `.editorconfig` sets other packages, targets or rules, on a machine that has the .NET 10 SDK, when one of the four tools is started from its folder, `(cd tools/<name> && dotnet run <Name>.cs)`, then it builds and runs as in the starter. No file of a tool folder has to differ between the repositories.
 - [ ] 2. Given the starter, then the code of the four tools keeps the starter's build rules, which no longer reach a tool folder: a test builds each tool's file with them, and fails when one is broken.
 - [ ] 3. Given wait-job, then the job runs in the root of the repository that the tool's folder is in (the folder that holds `tools/`), not in the tool's folder, so that it finds the repository's files and builds with the SDK that root pins.
-- [ ] 4. Given the shared skills, `.claude/agents/check-runner.md` and the specs of the three helpers, then every command in them that starts a helper starts it from its folder, as in criterion 1.
+- [ ] 4. Given the shared skills, `.claude/agents/check-runner.md` and the specs of the three helpers, then every command in them that starts a helper starts it from its folder, in parentheses as in criterion 1.
 
 ### Copies of the originals (every repository)
 - [ ] 5. Given originals under `skills/<skill>/`, when `copy` runs, then `.claude/skills/<skill>/` and `.agents/skills/<skill>/` hold the same files with the same content, and no other file. Folders of skills that have no original here are left as they are.
