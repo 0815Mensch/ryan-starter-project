@@ -38,7 +38,47 @@ commit .githooks/check 'echo >>"$CHECK_LOG"; test ! -e broken' hooks
 git add .githooks && git commit -qm hooks
 git push -q origin main
 export CHECK_LOG="$tmp/checks"
-sh .githooks/install
+hook=.git/hooks/pre-push
+install_hook() { sh .githooks/install >"$tmp/out" 2>&1; }
+report_failure() {
+  message=$1
+  echo "FAIL $message"
+  cat "$tmp/out"
+  failed=1
+}
+expect_file() {
+  file=$1 content=$2 case_name=$3
+  [ "$(cat "$file")" = "$content" ] || report_failure "$case_name: want '$content' in $file, got '$(cat "$file")'"
+}
+expect_our_hook() {
+  case_name=$1
+  cmp --silent .githooks/pre-push "$hook" || report_failure "$case_name: want our hook installed"
+}
+older_hook='echo "pre-push: refused, $*" >&2'
+lint_hook='echo "pre-push: refused: lint failed" >&2'
+
+printf '%s\n' "$lint_hook" >"$hook"
+install_hook || report_failure 'another hook: want the install to pass'
+says 'pre-push.old and no longer runs'
+expect_file "$hook.old" "$lint_hook" 'another hook is kept'
+expect_our_hook 'another hook'
+
+printf '%s\n' "$older_hook" >"$hook"
+install_hook || report_failure 'older hook of ours: want the install to pass'
+expect_file "$hook.old" "$lint_hook" 'an older hook of ours leaves pre-push.old'
+expect_our_hook 'older hook of ours'
+
+echo 'second hook' >"$hook"
+install_hook && report_failure 'a second other hook: want the install to fail'
+says 'Not installed'
+expect_file "$hook" 'second hook' 'a second other hook stays'
+expect_file "$hook.old" "$lint_hook" 'a second other hook leaves pre-push.old'
+
+rm "$hook" "$hook.old"
+install_hook || report_failure 'no hook yet: want the install to pass'
+install_hook || report_failure 'our hook again: want the install to pass'
+[ ! -e "$hook.old" ] || report_failure 'our hook again: want no pre-push.old'
+expect_our_hook 'our hook again'
 
 branch good
 commit a.txt a good
