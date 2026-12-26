@@ -12,6 +12,7 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | [Check open PRs](../../specs/check-open-prs/spec.md) | Every open pull request is checked against current main in one call |
 | [Docs wiki](../../specs/docs-wiki/spec.md) | This wiki and its check |
 | [Pre-push hook](../../specs/pre-push-hook/spec.md) | A push that would fail in CI is refused locally |
+| [Wait job](../../specs/wait-job/spec.md) | A long job runs without a session watching all its output |
 | [Install](../../specs/install/spec.md) | One script sets up a fresh Linux machine |
 | [Agent instructions](../../specs/agent-instructions/spec.md) | Instructions for any coding assistant live in `AGENTS.md` |
 
