@@ -136,21 +136,10 @@ internal static class WaitJob
         {
             lock (_lock)
             {
-                if (_isClosed)
+                if (!_isClosed)
                 {
-                    return;
+                    WriteFinishedLines(stream, text);
                 }
-
-                foreach (char next in text)
-                {
-                    string? line = stream.AddAndTakeIfFinished(next);
-                    if (line is not null)
-                    {
-                        Write(line);
-                    }
-                }
-
-                _file.Flush();
             }
         }
 
@@ -180,6 +169,20 @@ internal static class WaitJob
         {
             Close();
             _file.Dispose();
+        }
+
+        private void WriteFinishedLines(OpenLine stream, ReadOnlySpan<char> text)
+        {
+            foreach (char next in text)
+            {
+                string? line = stream.AddAndTakeIfFinished(next);
+                if (line is not null)
+                {
+                    Write(line);
+                }
+            }
+
+            _file.Flush();
         }
 
         private void Write(string line)
