@@ -6,9 +6,10 @@ The coordinating session finds, moves and comments tickets many times a day. Thr
 ## Scope
 In: search, move to a status, comment. Jira Cloud.
 
-Out: creating a ticket, reading or changing a description, other fields, reading comments, links between issues, attachments, Jira Server. The connector and the ticket-keeper agent stay for those. The ticket asked for five jobs; "Approaches" under Design says why create and read are left out.
+Out: creating a ticket, reading or changing a description, other fields, reading comments, links between issues, attachments, Jira Server. The connector and the ticket-keeper agent stay for those. The ticket asked for five jobs. Create and read are left out: a description is nearly all of what they cost, no script makes it shorter, and handling it needs more code than a one-file program may have.
 
 Assumptions:
+- The site shows nothing without a login. On a site with public issues, criterion 6 does not hold for them.
 - A comment is plain text with web addresses. Headings, lists and check boxes belong to descriptions, which the script does not write.
 - A call of the script is not one of the three tracker calls after which handling-tickets sends a session to the ticket-keeper: it costs less than the agent.
 - One pull request, as the ticket plans it; the slices are its commits.
@@ -26,7 +27,7 @@ Assumptions:
 ### Commands
 - [ ] 1. Given a search that finds issues, then each is one line with key, status in square brackets and summary, in Jira's order. At most 50 are printed; when Jira has more, one more line says so. A search that finds nothing says so and exits with 0.
 - [ ] 2. Given `move` with the name of a status the issue can go to (upper or lower case does not matter), then the issue moves there, and one line gives key, old and new status. An issue already in that status is left alone, and the line says so (exit 0). Given any other name, then it prints the statuses the issue can go to, changes nothing and exits with 1.
-- [ ] 3. Given `comment`, then the issue gets one comment with the file's text, read as UTF-8. Every line that is not only white space is a paragraph of its own. An `http` or `https` address in it is a link; punctuation and closing brackets right after an address are not part of it. Every other character of such a line arrives as written. One line says that the comment was added.
+- [ ] 3. Given `comment`, then the issue gets one comment with the file's text, read as UTF-8. Every line that is not only white space is a paragraph of its own. An `http` or `https` address in it is a link. It ends before white space, `<`, `>` or `"`; of its end, `.`, `,`, `;`, `:`, `!`, `?`, `'` and a closing bracket without its opening one in the address are not part of it. Every other character of such a line arrives as written. One line says that the comment was added.
 
 ### Login and safety
 - [ ] 4. Given `JIRA_SITE_URL`, then every request goes below that address, a path in it included. If it is missing, or not `https` (`http` only for this computer), the script says so, sends nothing and exits with 2. A redirect is not followed: it is an error as in criterion 9.
@@ -37,11 +38,11 @@ Assumptions:
 ### Problems
 - [ ] 8. Given wrong usage (unknown command, missing or extra argument, a key that is not like `ABC-12`, a file that cannot be read or holds only white space), then it prints one line with the reason, sends nothing and exits with 2.
 - [ ] 9. Given an answer from Jira that is an error or cannot be understood, or no answer within 30 seconds, then it prints one line with the reason, with Jira's own message where it has one, and exits with 1. Success exits with 0.
-- [ ] 10. Given a host that the network of a cloud session does not allow, then the one line names the host and says to save a network secret for it, and the exit code is 1.
+- [ ] 10. Given a host that the network of a cloud session does not allow, so that its proxy answers the connection with 403, then the one line names the host and says to save a network secret for it, and the exit code is 1. Any other failure of a proxy is a problem as in criterion 9.
 
 ### Use
-- [ ] 11. The handling-tickets skill says: where `JIRA_SITE_URL` is set, a session searches, moves and comments with the script, several tickets in one call, and these calls do not count as tracker calls. No other skill or agent file says otherwise.
-- [ ] 12. The wiki's setup page says how to set up the login for a cloud session and for a PC, as "Login" under Design has it. It names no site.
+- [ ] 11. The handling-tickets skill says: where `JIRA_SITE_URL` is set, a session searches, moves and comments with the script, several commands in one shell call, and these do not count as tracker calls. No other skill or agent file says otherwise.
+- [ ] 12. The wiki's setup page says how to set up the login. Cloud session: a network secret of type basic for the site's host, with the account's e-mail address and an API token, `JIRA_SITE_URL` as a variable of the environment, the other two variables unset. PC: all three variables in the user's environment. The token is typed only into the secret form or the PC's environment, never into a chat, a command or a file of the repository. The page names no site.
 - [ ] 13. In a cloud session with the network secret saved, the three commands work against a real Jira site. The pull request gives, for each command, the size of its output and of the connector's answer for the same job.
 - [ ] 14. On a PC with the three variables set, the three commands work against a real Jira site.
 
@@ -82,7 +83,7 @@ One file, `tools/jira/Jira.cs`, a .NET 10 one-file program like its neighbours u
 - Version 3 takes a comment as Atlassian Document Format: one `paragraph` per line, its text as `text` elements, an address as a `text` element with a `link` mark.
 - Without a login Jira does not answer 401 everywhere: a search finds nothing, and an issue is "not found". So after a search that finds nothing, and after any answer from 400 to 499, the script asks `GET /rest/api/3/myself`. A 401, there or on the first request, is a login problem (criterion 6). Otherwise the first answer is reported.
 - Exit codes: 0 done, 1 Jira or the network said no, 2 wrong usage or settings.
-- Tests run the program against a mock Jira on this computer, and for criterion 10 against a mock proxy that refuses.
+- Tests run the program against a mock Jira on this computer, and for criterion 10 against a mock proxy that answers `CONNECT` with 403. A real refusal is looked at once in a cloud session, before the secret is saved.
 
 ### Login
 
