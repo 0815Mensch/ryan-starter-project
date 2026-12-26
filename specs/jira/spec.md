@@ -12,7 +12,7 @@ Assumptions:
 - The site shows nothing without a login. On a site with public issues, criterion 6 does not hold for them.
 - A comment is plain text with web addresses. Headings, lists and check boxes belong to descriptions, which the script does not write.
 - A call of the script is not one of the three tracker calls after which handling-tickets sends a session to the ticket-keeper: it costs less than the agent.
-- One pull request, as the ticket plans it; the slices are its commits.
+- Each slice is a pull request of its own. Slices 2 to 4 need the script of the one before, so they are stacked. Each ticks its own criteria, and slice 4 finalizes this spec.
 
 ## Commands
 
