@@ -89,7 +89,7 @@ internal sealed class MockServer : IDisposable
 
         string line = head[0][..head[0].LastIndexOf(' ')];
         string body = Encoding.UTF8.GetString([.. received[bodyStart..]]);
-        return new ReceivedRequest(line, Authorization: FindHeader(head, "Authorization"), Body: body);
+        return new ReceivedRequest(Line: line, Authorization: FindHeader(head, "Authorization"), Body: body);
     }
 
     private static async Task<int> ReadSomeAsync(NetworkStream stream, byte[] buffer, CancellationToken stop)

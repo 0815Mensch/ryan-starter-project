@@ -31,7 +31,7 @@ public sealed class JiraSettingsTests : IDisposable
     [InlineData("", JiraScript.Token, "JIRA_EMAIL is missing.")]
     public void Assert_half_a_login_is_refused_before_anything_is_sent(string? email, string? token, string expected)
     {
-        ProgramRun run = JiraScript.SearchForSoup(new JiraSettings(_jira.Address, Email: email, Token: token));
+        ProgramRun run = JiraScript.SearchForSoup(new JiraSettings(Site: _jira.Address, Email: email, Token: token));
 
         Assert.Equal($"{expected}\n", run.Output);
         Assert.Equal(2, run.ExitCode);
@@ -44,7 +44,7 @@ public sealed class JiraSettingsTests : IDisposable
         _jira.Answer(JiraScript.SoupSearch, status: 200, """{"issues":[]}""");
 
         JiraScript.SearchForSoup(
-            new JiraSettings(_jira.Address, Email: JiraScript.Email, Token: JiraScript.Token));
+            new JiraSettings(Site: _jira.Address, Email: JiraScript.Email, Token: JiraScript.Token));
 
         Assert.Equal(2, _jira.Requests.Count);
         Assert.All(_jira.Requests, request => Assert.Equal($"Basic {JiraScript.EncodedLogin}", request.Authorization));
@@ -81,7 +81,7 @@ public sealed class JiraSettingsTests : IDisposable
         _jira.Answer(JiraScript.SoupSearch, status: 200, OneIssue);
 
         JiraScript.SearchForSoup(new JiraSettings(
-            _jira.Address,
+            Site: _jira.Address,
             Email: JiraScript.Email,
             Token: JiraScript.Token,
             Proxy: proxy.Address));

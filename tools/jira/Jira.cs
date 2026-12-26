@@ -232,7 +232,7 @@ internal sealed class JiraSite : IDisposable
         HttpRequestException { HttpRequestError: HttpRequestError.ProxyTunnelError, StatusCode: var status } =>
             status == HttpStatusCode.Forbidden
                 ? $"The network does not allow {_host}: save a network secret for it."
-                : $"The proxy did not connect to {_host}: it answered {status:D}.",
+                : $"The proxy did not connect to {_host} (its answer: {status?.ToString("D") ?? "none"}).",
         _ => $"Cannot reach {_host}: {failure.GetBaseException().Message}",
     };
 
