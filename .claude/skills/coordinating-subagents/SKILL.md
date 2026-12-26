@@ -33,7 +33,7 @@ Never work around a refusal.
 
 ### Messages and reports
 
-- A session sends the coordinating session one line, and only when it is ready (once per PR, again after a later change), blocked, or the user decided something in it. A question it cannot go on without counts as blocked; it goes to the coordinating session, not to the user. No messages about progress or subagents, no acknowledgements.
+- A session sends the coordinating session one line, and only when it is ready (once per PR, again after a later change), blocked, the user decided something in it, or it handed over ("Handing over"). A question it cannot go on without counts as blocked; it goes to the coordinating session, not to the user. No messages about progress or subagents, no acknowledgements.
 - The coordinating session answers only when an answer is needed, and collects follow-ups into one message.
 - Check on a session with `get_session` (`status_bucket`), not its transcript: before a dispatch, and when its report is overdue.
 
@@ -49,12 +49,39 @@ Never work around a refusal.
 Cost is calls times context.
 
 - One session per story; the next story gets a fresh one.
-- From about 150k tokens of context, a session, the coordinating one too, hands over to a fresh one: branch, PR, open points, at most 15 lines.
-- Before giving a worker new work, the coordinating session reads `external_metadata.context_usage.used_tokens` with `get_session`; over 150k, it starts a fresh session instead. It does not leave this to the worker.
+- Over 150k tokens of context, a session, the coordinating one too, hands over to a fresh one by itself: "Handing over".
+- Before giving a worker new work, the coordinating session reads `external_metadata.context_usage.used_tokens` with `get_session`; over 150k, it starts a fresh session instead.
 - Combine independent commands in one call and trim output at the source (`--jq`, `tail`, `git diff --stat` before the diff).
 - Never load whole session lists or transcripts when one field is needed.
 - To change an artifact page, do not read all of it again: publish from its source kept as a file, with the version of your last publish as `base_version`, or read only the part (`read_artifact` with `offset` and `limit`) and use `edit_version`, then change the kept file too.
 - Leave diffs to the reviewers: the coordinating session reads one only where "Merging" requires it, once per checked commit.
+
+## Handing over
+
+A session checks its own size at each task boundary (a PR opened, a review or a comment handled and pushed), before the next step: `get_session` without `session_id`, `external_metadata.context_usage.used_tokens`. The value is from the end of its last turn. When it reads 0, or the turn has run long, add up `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` in `message.usage` of its newest event instead (`list_events`, own ID, `kinds: ["assistant"]`, `limit` 1). Over 150k, it hands over:
+
+1. Commit and push, wait for running subagents, delete its own scheduled checks.
+2. `unsubscribe_pr_activity`: a PR's events go to one session.
+3. `create_session` with a title starting with the PR number, its own `model`, the repo as `source_url`, the PR branch as `source_revision` and `outcome_branch`, and the prompt below. The repo is not inherited.
+4. `get_session` on the new one: it must not be `failed`.
+5. Send the coordinating session one line: `#<n> handed over to <new ID>`.
+6. Stop working on the PR: no commit, comment or subscription. If the new session fails later, only tell the coordinating session.
+
+The prompt, at most 15 lines, one per open point:
+
+```
+Take over <story key>, PR #<n> in <repo>, from a full session. Follow AGENTS.md.
+Branch: <branch>. More repos (`add_repo`): <repos or none>
+First: `subscribe_pr_activity`, then read CI and open comments: events may have been missed.
+Open: <open points, with Done when and Edit only where still needed>
+Reviews: <model, effort>
+Report to: <coordinating session ID>, not your creator. One line, only when ready, blocked, handed over or the user decided something.
+Leave to master: the tracker, merge
+```
+
+**When it cannot create a session** (no such tool, refused, failed, or `get_session` shows `lineage.depth` at its `limit`): it keeps the PR, subscribes again if it had unsubscribed, and sends the coordinating session the prompt above as its "blocked" message. It unsubscribes and stops only once the answer names the new session. With no coordinating session, or when that one cannot either, it tells the user in one line and carries on.
+
+The coordinating session hands over the same way, without a PR: the prompt is "Start as master session like the project says", the running sessions, the open PRs and what the user decided. It tells the user instead, sends each running session its successor's ID, and leaves its scheduled tasks to the new one.
 
 ## Lead developer
 
@@ -113,7 +140,7 @@ Reviews: <model, effort>
 Reply, max 6 lines: branch, commit, files changed, literal check result, open issues
 ```
 
-A session is started with the chosen model and effort, gets the coordinating session's ID for questions and reports, and pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is "one line to the coordinating session, only when ready, blocked or the user decided something, nothing else". Once its PR is ready and subscribed, it schedules no `send_later` check: the subscription delivers the comments.
+A session is started with the chosen model and effort, gets the coordinating session's ID for questions and reports, and pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is "one line to the coordinating session, only when ready, blocked, handed over or the user decided something, nothing else". Once its PR is ready and subscribed, it schedules no `send_later` check: the subscription delivers the comments.
 
 Research agents drop `Edit only`, `Commit` and `Reviews`, and reply with the answer plus its source (path:line or URL).
 
