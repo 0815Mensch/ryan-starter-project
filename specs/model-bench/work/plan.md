@@ -205,7 +205,7 @@ Assert_unknown_events_are_skipped_and_half_lines_noted()
 ```
 
 - [ ] **Step 2: Run the tests.** Expected: fail to build.
-- [ ] **Step 3: Probe** with `haiku` in an empty folder, using the arguments above: a `CLAUDE.md` in the parent folder with a password word must not be known to the model; the `init` line lists only the asked tools. Save one short real transcript, with paths and ids replaced, as `Fixtures/session.jsonl`.
+- [ ] **Step 3: Probe** with `haiku` in an empty folder, using the arguments above: a `CLAUDE.md` in the parent folder with a password word must not be known to the model; the `init` line lists only the asked tools. Since `--setting-sources ""` alone hides that file, show the effect of `CLAUDE_CODE_DISABLE_CLAUDE_MDS` with `--setting-sources project`: without the variable the model knows the word, with it it does not; if it knows it both ways, stop and report. Save one short real transcript, with paths and ids replaced, as `Fixtures/session.jsonl`.
 - [ ] **Step 4: Implement.** `ProcessRunner` uses `ArgumentList`, UTF-8 for all three streams, `Kill(entireProcessTree: true)`, and stops waiting for output 5 s after the process ends or is killed.
 - [ ] **Step 5: Run the tests and the check.** Expected: pass.
 - [ ] **Step 6: Commit** `<KEY> Model benchmark: run an isolated session`.
@@ -532,7 +532,7 @@ Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only()
 
 - [ ] **Step 3: Run the tests.** Expected: fail.
 - [ ] **Step 4: Implement** with a Kestrel server on port 11500 of 127.0.0.1 that forwards only `POST /v1/messages` and `POST /v1/responses`, rewrites only the fields above, reads `usage` from the answer or its last stream event, answers `GET /health` itself and refuses everything else. A proxy that stops during a session stops the runner. `LocalOutcome` order: unreachable, turn cap, context limit, time cap, server error (check the server with `LoadAsync`: up = `ModelError`, else `Broken`), any other `Broken` or non-zero exit after good answers = `WrapperError`.
-- [ ] **Step 5: Probe that Claude Code obeys `CLAUDE_CODE_MAX_CONTEXT_TOKENS`.** Run `claude` with the local role's environment above against `FakeModelServer`, whose first answer asks for a tool call and reports 60000 input tokens; once with the variable at 64000, once without it. Expected: only with it, Claude Code compacts (its next request asks for a summary) or stops as too long. If both runs send the same next request, stop and report: criterion 8 is not met this way. Note what was seen in the PR.
+- [ ] **Step 5: Probe that Claude Code obeys `CLAUDE_CODE_MAX_CONTEXT_TOKENS`.** Run `claude` with the local role's environment above, `ANTHROPIC_BASE_URL` set to `FakeModelServer`, whose first answer asks for a tool call and reports 60000 input tokens; once with the variable at 64000, once without it. Expected: only with it, Claude Code compacts (its next request asks for a summary) or stops as too long. If both runs send the same next request, stop and report: criterion 8 is not met this way. Note what was seen in the PR.
 - [ ] **Step 6: Run the tests and the check.**
 - [ ] **Step 7: Commit** `<KEY> Model benchmark: local models`.
 
