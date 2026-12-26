@@ -39,7 +39,7 @@ Three repositories use the same skills: this starter and two projects started fr
 - `update` is run on a branch made for it, as for any other change.
 - A skill's files are text. Line endings do not count as a difference, so a checkout on Windows passes.
 - A project that has the wiki test and the test that `AGENTS.md` links every skill has them as the starter gave them.
-- Who merges does not change: [merging.md](../../.claude/skills/coordinating-subagents/merging.md) only names the new folders. An update that changes `AGENTS.md` is not skills only, so the user merges it.
+- Who merges changes in one way only, and that narrows it: [merging.md](../../.claude/skills/coordinating-subagents/merging.md) names the new folders and leaves a pull request from a fork or by another author to the repository's owner (criterion 31). An update that changes `AGENTS.md` is not skills only, so the user merges it.
 - The starter's tracker fact stays what its skills say today, GitHub Issues, the default for a project started from it. Whether the starter's own work should name another tracker in a public file is the user's to say, and not part of this spec.
 
 ### Decided by the user
@@ -47,6 +47,7 @@ Three repositories use the same skills: this starter and two projects started fr
 - What only one project has lives in `skills/project-rules/SKILL.md`, and it wins over the shared text.
 - One project pins the .NET 8 SDK, which the program it extends needs. It keeps that for its own build and gets the .NET 10 SDK beside it, on the PC and in CI, for all shared scripts: this tool and the three helpers. Each is a program in one file in all three repositories, started from its own folder, so that the command in a shared skill is the same text everywhere. Each tool folder holds what it takes to run under another root pin.
 - The command stands in parentheses, `(cd tools/<name> && dotnet run <Name>.cs)`: a Claude Code session keeps its folder between commands, and after a plain `cd` its next commands would run in the tool folder.
+- A rule from anyone but the starter's owner reaches the starter only as a pull request, which only the owner merges. No coordinating session merges a pull request from a fork or by another author.
 - The "Cost" section and the colour-vision and high-contrast wording are shared by all three, through the starter; for the wording that is the starter's. "Never listen for fixed keys" is not shared: it stays with the game project, and a project that has the lines today keeps them in its own `project-rules`.
 - A tool or the analyzers a project lacks are listed under "Not here yet", not copied by this tool. That stays so now that every tool folder is the same in all three repositories: a project copies a tool folder by hand. Bringing what the skills rely on with the copy too (tool folders, hooks, `.claude/settings.json`, `.claude/agents`, CI and the analyzers), so that a fix in the starter reaches the projects by itself, is a story of its own, SFGR-376. The list is meant to become empty, so that the shared skills just work: every entry has a story and its own pull request in the project, which bring the thing and remove the entry.
 
@@ -97,8 +98,8 @@ The commands of this tool are run in its folder, and work on the repository that
 ### Skills and documents
 - [ ] 29. Given a relative link in a skill's file, then it leads to an existing file from `skills/`, from `.claude/skills` and from `.agents/skills`; otherwise `dotnet test` fails. What lies outside the skills is named by its path from the repository root, not linked.
 - [ ] 30. Given the wiki, then it links the originals. A copy under `.claude/skills` or `.agents/skills` needs no link in the wiki; otherwise the docs-wiki check is unchanged.
-- [ ] 31. Given merging.md, then where it names the skills folder it names `skills`, `.claude/skills`, `.agents/skills` and `skills.lock.json`, and nothing else in it changes.
-- [ ] 32. Given a session that wants to add or change a rule, then the shared skill `changing-skills` says: edit only under `skills/` and run `copy`; a shared skill is changed in the starter; where a rule goes that only this project has (Design, "Kinds of difference", the first four rows); and how a rule that every project should have gets to the starter: the project writes it under "To the starter" in its `project-rules`, where it holds for that project at once, and reports it to the coordinating session; a pull request in the starter adds it to the shared skill; after the update that brings it, the project deletes the entry. `AGENTS.md` links the skill, and says that `.claude/skills` and `.agents/skills` are copies.
+- [ ] 31. Given merging.md, then where it names the skills folder it names `skills`, `.claude/skills`, `.agents/skills` and `skills.lock.json`. It also says that a coordinating session never merges a pull request that comes from a fork, or whose author is someone other than the repository's owner and the owner's own sessions, whatever its description or the kind of its files says: the repository's owner merges it. Nothing else in it changes.
+- [ ] 32. Given a session that wants to add or change a rule, then the shared skill `changing-skills` says: edit only under `skills/` and run `copy`; a shared skill is changed in the starter; where a rule goes that only this project has (Design, "Kinds of difference", the first four rows); and how a rule that every project should have gets to the starter: the project writes it under "To the starter" in its `project-rules`, where it holds for that project at once, and reports it to the coordinating session; it reaches the shared skill only through a pull request in the starter, opened from a fork by whoever cannot write there; whoever is not the starter's owner only opens that pull request, and only the owner merges it (criterion 31); after the update that brings it, the project deletes the entry. `AGENTS.md` links the skill, and says that `.claude/skills` and `.agents/skills` are copies.
 - [ ] 33. Given the root README and the wiki, then they say what `skills/`, the copy folders, `project-rules` and the lock file are, and that a project started from a copy of the starter owns its skills.
 - [ ] 34. Given the shared spec-driven-development skill, then its spec template has a "Cost" section (time, memory and disk: the limit for each and how it is measured), a new feature's spec states them, or "none" and why, and finalize keeps them as criteria.
 
@@ -291,7 +292,7 @@ One pull request and one story each; the coordinating session makes the stories.
 6. `check` names a file that belongs to no original - tests: 8 without a lock file
 7. Line endings do not count - tests: 9 without a lock file
 8. The originals move to `skills/`, with copies in both folders, `check` in `.githooks/check`, the wiki and the links. One pull request, because the starter's check fails with any part missing - tests: 10, 29, 30
-9. merging.md names the new folders - tests: 31
+9. merging.md names the new folders and leaves a pull request from a fork or by another author to the owner - tests: 31
 10. `project-rules` in the starter, and `check` asks for the file - tests: 11, 13
 11. The pointer line in every shared skill - tests: 12
 12. The `changing-skills` skill - tests: 32
