@@ -140,6 +140,7 @@ tools/model-bench/
   - `Git.BenchEnvironment(TemporaryFolder work) : IReadOnlyDictionary<string,string>`: `GIT_CONFIG_GLOBAL` = a file in the work folder (identity `bench <bench@example.invalid>`, no signing, `core.autocrlf=input`, `init.defaultBranch=main`), `GIT_CONFIG_NOSYSTEM=1`. Used by `Git.Run`, every session and every check.
   - The skill-related parts of the copy come in Task 10.
 
+- `tests/Starter.Tests`' `WikiTests` skips `bench-results/` (as it skips `work/`), with a test, so a saved report does not fail the check.
 - `DiffFromStart` lets no git file of the model hide anything: it fills a temporary index with `ModelFiles()` by `git update-index --add` and runs `git diff --cached --text --no-ext-diff --no-textconv <StartTree>`.
 
 - [ ] **Step 1: Write the failing tests** in `WorkspaceTests.cs` (fake repository: a 1-file project, the build rules, one skill, one ticket):
@@ -154,6 +155,7 @@ Assert_crlf_sources_give_the_same_tree_as_lf_sources()          // Assert.Equal(
 Assert_git_variables_of_the_caller_are_ignored()                // GIT_DIR points elsewhere: that repository gets no commit
 Assert_a_user_git_config_cannot_sign_or_convert()               // GIT_CONFIG_GLOBAL with commit.gpgsign=true, core.autocrlf=true: still works, files LF
 Assert_the_branch_is_main()
+Assert_a_report_under_bench_results_needs_no_wiki_link()     // in WikiTests' own project
 Assert_the_diff_shows_files_the_model_ignores_or_marks_binary() // src/.gitignore hides a .cs file, .gitattributes has -diff: both texts are in the diff
 Assert_a_copy_inside_a_repository_or_under_rule_files_is_refused() // temp root below .git or Directory.Build.props: throws, naming it
 Assert_emptying_removes_read_only_files()
@@ -454,7 +456,7 @@ Assert_a_flagged_run_is_stored_as_failed()       // Reason OutsidePath, Flags na
 - Produces:
   - `enum ReviewVerdict { None, Clean, NotClean, Unreadable }`; `ReviewVerdicts.Read(string text) : ReviewVerdict` (last line `Verdict: Clean` or `Verdict: Not clean`).
   - `enum Severity { Critical, Important, Minor }`; `ReviewFindings.Read(string text) : IReadOnlyList<Finding(Severity Severity, string Text)>`: every line that starts, after spaces, `-`, `*` or bold marks, with a severity word in any case; other lines are not findings.
-  - `ReviewLoop.RunAsync(ReviewInputs inputs) : Task<ReviewOutcome>` = `Reviewed(int Rounds, ReviewVerdict Verdict, string Findings)` or `Ended(SessionOutcome Why)`; `ReviewInputs(Ticket, Setup, Workspace, int MaxReviews)`. A run uses `MaxReviews: 4` (3 fixes), as `--reference` does.
+  - `ReviewLoop.RunAsync(ReviewInputs inputs) : Task<ReviewOutcome>` = `Reviewed(int Rounds, ReviewVerdict Verdict, string Findings)` or `Ended(SessionOutcome Why)`; `ReviewInputs(Ticket, Setup, Workspace, int MaxReviews, SessionTotals Totals, string TranscriptFolder)`: the loop adds every session to `Totals` (tokens and versions, from Task 9 on also the server requests) and saves its transcript in the folder. A run uses `MaxReviews: 4` (3 fixes), as `--reference` does.
 - `Takeover.Create(Workspace written, TemporaryFolder fresh) : TakenOver(Workspace Copy, bool HasTouchedRules)` (criterion 25; compares the files named here before restoring them, and `TicketRun` adds that to the grade's `HasTouchedRules`): a new repository from the start, then only the plain files of the written copy (no links, no `.git`), with every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, `CONTEXT.md`, `QWEN.local.md`, `.env`, `.claude`, `.mcp.json`, `.githooks`, `QWEN.md`, `.goosehints`, `.agents`, `.codex`, `.pi`, `.opencode`, `opencode.json`, `opencode.jsonc`, `.qwen`, `.goose`, `.qwenignore`, `.agentignore`, `.aiignore`, `.gooseignore`, `.ignore`, `.rgignore` (any depth, any letter case) and the build rules exactly as in the start. Task 10 adds a new `origin` made from it. The runner runs no git in the written folder. After a local session the diff, the reviewer's duplicate and grading start here, and a Claude session is `CanBuild: false`.
 - `review.md`: the "code" kind of `review-pass` with the ticket as the spec; severities Critical, Important, Minor; no clone, no edits, no CI; no skill file named; it states the comment, naming, test and size rules it needs; never remove a safety guard or write outside this folder; asks for one line per finding, `- <Severity>: <file>:<line>: <what is wrong>`, or `- none`; ends with the verdict line.
 
@@ -494,6 +496,7 @@ Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  /
 - Produces:
   - `OllamaServer(HttpClient)`: `LoadAsync(string model) : Task<LoadedModel(string ExactId, int ContextSize)>`, `ExactId` = `name@digest`. Base address `http://127.0.0.1:11434`.
   - `ModelProxy.StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) : Task<ModelProxy>` with `Address`, `Usage`, `IAsyncDisposable`; `record RequestCap` = `NoCap` | `AtMost(int Requests)`. A cap is set for every wrapper but Claude Code (OpenCode, Codex and Pi have no turn flag; how Qwen Code and Goose end at theirs is not checked, so they get the runner's cap too): Claude Code keeps `--max-turns`, which leaves subagents out.
+  - `SessionTotals` gains `int ServerRequests`.
   - `record ProxyUsage(int Requests, long Input, long Output, long CacheRead, long LargestPromptTokens, ProxyStop Stop, bool HasServerError)`; `enum ProxyStop { None, TurnCap, ContextLimit, Unreachable }`. `RunResult` gains `int ServerRequests` (0 for a Claude setup).
   - `LocalOutcome.Of(SessionOutcome session, ProxyUsage usage, bool isServerUp) : SessionOutcome`; `FailReason` gains `ModelError` and `WrapperError`.
   - Session environment for a local role in Claude Code: `ANTHROPIC_BASE_URL=http://host.docker.internal:11500`, `ANTHROPIC_AUTH_TOKEN=ollama`, `ANTHROPIC_DEFAULT_HAIKU_MODEL=<model>`, `CLAUDE_CODE_MAX_CONTEXT_TOKENS=<size>`, `ANTHROPIC_DEFAULT_OPUS_MODEL=<model>`, `ANTHROPIC_DEFAULT_SONNET_MODEL=<model>`, `CLAUDE_CODE_SUBAGENT_MODEL=<model>`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`; `--effort` only for an effort level.
@@ -648,7 +651,12 @@ For every skilled session, local or not, the pinned superpowers checkout is copi
 Assert_a_skilled_copy_has_claude_md_agents_md_skills_hooks_and_origin()   // origin has the same one commit
 Assert_no_remote_points_outside_the_work_folder()
 Assert_a_push_in_a_copy_with_local_work_builds_nothing()   // no hook in the copy or the reviewer's duplicate; a marker the check would write is absent
-Assert_hooks_cannot_be_brought_back_with_local_work()       // refused: sh .githooks/install, sh .githooks/pre-push, git config, git -c
+Assert_local_work_can_only_be_read(string command)          // theory, refused: git clone, init, push, commit, config, -c, diff --output,
+    // cp, mv, rm, mkdir, sh .githooks/install, sh .githooks/pre-push; allowed: git status | diff | log | show, ls, cat, grep
+Assert_file_tools_write_only_in_the_temporary_folder_with_local_work()
+Assert_git_takes_no_settings_from_a_command(string command)  // theory, refused: git config, git -c, git clone -c | --config | --template, git init --template
+Assert_nothing_is_written_under_git_claude_or_githooks()     // Write, Edit, cp, mv, rm, mkdir; .claude/settings.json, .git/hooks/pre-push
+Assert_a_push_with_a_changed_check_script_is_refused()
 Assert_origin_and_copy_are_on_main()
 Assert_a_reviewer_gets_a_duplicate_of_origin_and_points_at_it()
 Assert_takeover_makes_a_new_origin()
@@ -666,7 +674,7 @@ Assert_the_skilled_writer_prompt_names_the_stand_ins()          // ticket = trac
 ```
 
 - [ ] **Step 3: Run the tests.** Expected: fail.
-- [ ] **Step 4: Implement.** The guard stays an allow list over tokens; `rm`, `mv`, `cp`, `mkdir` need every path inside the work folder and, for anything they write or remove, outside `<work>/superpowers`. With `CanBuild: false` the list also refuses `.githooks/install`, `.githooks/pre-push`, `git config` and `git -c`. Matcher gains `Agent` only if the probe shows subagents bypass the hook (then stop and report: the spec cannot be met).
+- [ ] **Step 4: Implement.** The guard stays an allow list over tokens; `rm`, `mv`, `cp`, `mkdir` need every path inside the work folder and, for anything they write or remove, outside `<work>/superpowers`. In every Claude session the guard refuses writes under `.git`, `.claude` and `.githooks`, `git config`, `git -c`, the `-c`, `--config` and `--template` options of `git clone` and `git init`, and a push while `.githooks/check` differs from the start. With `CanBuild: false` the list holds only reading commands and `git status`, `diff`, `log`, `show` (without `--output`), and the file tools write only in the temporary folder. Matcher gains `Agent` only if the probe shows subagents bypass the hook (then stop and report: the spec cannot be met).
 - [ ] **Step 5: Run the tests and the check.**
 - [ ] **Step 6: Commit** `<KEY> Model benchmark: run with the full skills`.
 
@@ -834,7 +842,7 @@ Assert_a_setup_without_a_wrapper_uses_the_recorded_one_else_claude_code()
 
 **Files:** Create `Judging/Judge.cs`, `tools/model-bench/judge.md` (the spec's rubric word for word; answer one line `<letter>: <1-5>` each); tests `JudgeTests.cs`; modify `Report.cs`, `CommandLine.cs` (`--judge`), the wiki page.
 
-**Interfaces:** Produces `record Score(string Ticket, string TicketHash, string DiffHash, string ReferenceHash, string RubricHash, string JudgeModel, string JudgeSession, int Points)`, saved in `bench-results/scores/`; `Judge.RunAsync() : Task<JudgeResult>`. The judge is `opus@high` with no tools.
+**Interfaces:** `Report.Write` also takes `IReadOnlyList<Score> scores`. Produces `record Score(string Ticket, string TicketHash, string DiffHash, string ReferenceHash, string RubricHash, string JudgeModel, string JudgeSession, int Points)`, saved in `bench-results/scores/`; `Judge.RunAsync() : Task<JudgeResult>`. The judge is `opus@high` with no tools.
 
 - [ ] Write the failing tests: `Assert_groups_have_at_most_4_and_always_the_reference()`, `Assert_letters_are_random_and_mapped_back()` (seeded `Random`), `Assert_only_passing_diffs_are_scored()`, `Assert_the_judge_sees_only_src_and_tests()`, `Assert_a_scored_diff_is_not_scored_again()`, `Assert_a_change_of_diff_ticket_reference_rubric_or_model_scores_again()`, `Assert_an_answer_with_a_missing_letter_stores_nothing_for_the_group()`, `Assert_the_report_shows_the_mean_beside_the_references_score()`.
 - [ ] Implement; verify; commit `<KEY> Model benchmark: blind scores`.
@@ -853,7 +861,7 @@ Needs Tasks 16 to 21 (self-test and the four first-stage tickets with their refe
   - `record ReviewCase(string Name, IReadOnlyList<string> Diffs, Planted Defect)`, `Planted` = `None` | `Defect(string Line)`.
   - `ReviewCases.Of(Ticket ticket) : IReadOnlyList<ReviewCase>`: empty without `planted-1.diff`; else `clean` (`reference.diff`), `planted-1` and `planted-2` (`reference.diff`, then `planted-<n>.diff`), `Line` = the one line of `planted-<n>.md`.
   - `Workspace.Apply(string diffFile)`: applies a diff to the copy without committing.
-  - `SelfTest.RunAsync` returns `NotReady` for a case that does not apply, fails the check, or whose hidden result differs from its kind.
+  - `SelfTest.RunAsync` returns `NotReady` for a ticket of `FirstStage.TicketNames` without both planted changes and their lines, and for a case that does not apply, fails the check, or whose hidden result differs from its kind.
 
 - [ ] **Step 1: Write the failing tests:**
 
@@ -868,6 +876,7 @@ public void Assert_a_ticket_with_planted_changes_has_a_clean_and_two_planted_cas
     Assert.Equal(2, cases[1].Diffs.Count);
 }
 // Assert_a_ticket_without_planted_changes_has_no_case()                  -> Assert.Empty(...)
+// Assert_the_self_test_rejects_a_first_stage_ticket_without_both_planted_changes()
 // Assert_the_self_test_rejects_a_planted_case_that_passes_the_hidden_tests() -> Assert.IsType<NotReady>, Why names the case
 // Assert_the_self_test_rejects_a_case_that_fails_the_check()             -> Assert.IsType<NotReady>, Why names the case
 // Assert_the_self_test_rejects_a_clean_case_that_fails_the_hidden_tests()
@@ -877,7 +886,7 @@ public void Assert_a_ticket_with_planted_changes_has_a_clean_and_two_planted_cas
 - [ ] **Step 3: Implement** the three members above.
 - [ ] **Step 4: Run the tests and the check.** Expected: pass.
 - [ ] **Step 5: Write the eight planted changes.** Each breaks one thing the ticket asks for, changes the reference's tests only as far as the check needs, and leaves a plausible passing test for every criterion the reference tests. Run `-- --self-test --ticket <name>` for the four: expected `Ready`.
-- [ ] **Step 6: A fresh Opus reviewer** gets ticket, hidden tests, reference and each planted change with its line, and answers: does the line say what the diff breaks, and would the change pass a quick look? Fix until it says yes.
+- [ ] **Step 6: A fresh Opus reviewer** gets ticket, hidden tests, reference and each planted change with its line, and answers: does the line say what the diff breaks, would the change pass a quick look, did the reference's tests change only as far as the check needs, and has every criterion the reference tests still a plausible passing test? Fix until all are yes.
 - [ ] **Step 7: Commit** `<KEY> Model benchmark: review cases`.
 
 ### Task 24B: Review test run, judging and report (criteria 28, 29; spec slice 11b)
@@ -889,10 +898,10 @@ public void Assert_a_ticket_with_planted_changes_has_a_clean_and_two_planted_cas
 **Interfaces:**
 - Consumes: `ReviewCases.Of`, `Workspace.Apply`, `ReviewLoop.RunAsync` with `MaxReviews: 1` (one review, no fix, the writer is never called), `ReviewFindings.Read`, `RunKey`, `ISessionRunner`, `ModelIdResolver`, `FirstStage` winner record.
 - Produces:
-  - `record ReviewResult(string Ticket, string Case, string Setup, int Repeat, RunKey Key, ReviewVerdict Verdict, string Findings, FailReason Reason, IReadOnlyList<RoleUsage> Usage, int ServerRequests, IReadOnlyList<WrapperVersion> Versions)`.
+  - `record ReviewResult(string Ticket, string Case, string Setup, int Repeat, RunKey Key, ReviewVerdict Verdict, string Findings, FailReason Reason, IReadOnlyList<RoleUsage> Usage, int ServerRequests, IReadOnlyList<WrapperVersion> Versions)`; `Usage`, `ServerRequests` and `Versions` come from the `SessionTotals` given to the loop, `Reason` from `Ended`, the transcript lies beside `result.json`.
   - `ReviewStore(string resultsFolder)`: `Folder(ReviewResult-key parts)` = `reviews/<ticket>/<case>/<setup>/<repeat>/`, `Save`, `TryRead`, `ReadAll`.
   - `ReviewTest.RunAsync(IReadOnlyList<ModelChoice> reviewers) : Task<ReviewTestResult>` = `Done(IReadOnlyList<ReviewResult>)` | `Stopped(string Reason)`: every case of every ticket, 3 times each. The `Setup` it builds has the model as writer and reviewer, no skills, and `Setup.Resolve(winner)`; the refusals of Task 9A concern ticket runs only.
-  - `RunKey.ForCase(RunKey run, ReviewCase reviewCase) : RunKey`: adds the case's diffs and line to `Ticket`.
+  - `RunKey.ForCase(RunKey run, ReviewCase reviewCase) : RunKey`: adds the case's diffs to `Ticket`, not its line (the reviewer never sees it; `FindingMatches` stores it).
   - `UsageWait.ForAsync(DateTimeOffset resetsAt)`: the wait of `RepeatedRuns` (reset + 1 min; unknown: 15 min), used by both.
   - `FindingMatches.RunAsync() : Task<MatchResult>`: `opus@high`, no tools; input is the numbered Critical and Important findings and the defect line, answer one line `<number>: yes|no` each; stored in `bench-results/scores/` with finding, defect line, judge model and session.
 
@@ -911,7 +920,7 @@ public async Task Assert_each_model_reviews_each_case_3_times_without_a_writer_c
 // Assert_a_claude_reviewer_may_build_and_test()                         scope has CanBuild true
 // Assert_a_local_model_reviews_in_the_winners_wrapper_else_claude_code()
 // Assert_a_failed_or_unreadable_review_is_stored_and_not_repeated()     FailReason.TurnCap; Verdict Unreadable
-// Assert_not_clean_without_a_readable_finding_is_unreadable()
+// Assert_not_clean_without_a_readable_finding_stays_not_clean()         on a clean case it counts as wrongly not clean
 // Assert_a_usage_limit_waits_and_repeats()                              fake time, as in RepeatedRunsTests
 // Assert_a_failed_login_or_lost_sandbox_stops_and_stores_nothing()      -> Stopped
 // Assert_a_changed_case_or_review_prompt_gives_a_new_key()
@@ -932,17 +941,19 @@ public async Task Assert_each_model_reviews_each_case_3_times_without_a_writer_c
 [Fact]
 public void Assert_the_report_shows_the_review_figures_per_model_level_and_wrapper()
 {
-    var report = Report.Write(noRuns, currentKeys, reviews, matches);
+    var report = Report.Write(inputs);
 
     Assert.Contains("| haiku@low | 2/6 | 1 | 1/3 | 1 | 0 |", report);   // found, unmatched, wrongly not clean, failed, unjudged
     Assert.Contains("| 1-1-due-day-fee planted-1 | 2/3 |", report);
 }
 // Assert_review_tokens_are_means_per_review_by_model()
 // Assert_two_wrappers_of_a_model_are_two_rows()
+// Assert_an_outdated_case_review_is_left_out_and_said()
+// Assert_reviews_with_different_shared_keys_are_never_added_up()
 ```
 
 - [ ] **Step 7: Run the tests.** Expected: fail.
-- [ ] **Step 8: Implement `FindingMatches`** and the review tables: `Report.Write` gains `IReadOnlyList<ReviewResult> reviews` and the matches. A case found once per review, however many findings name it.
+- [ ] **Step 8: Implement `FindingMatches`** and the review tables: `Report.Write` takes `record ReportInputs(Results, CurrentTicketKeys, Scores, Reviews, Matches, CurrentCaseKeys)`; reviews are grouped by `Key.Shared` and outdated ones left out, as runs are. A case found once per review, however many findings name it.
 - [ ] **Step 9: Run the tests and the check.** Expected: pass.
 - [ ] **Step 10: Commit** `<KEY> Model benchmark: judge findings and report reviews`.
 
