@@ -9,6 +9,8 @@ public sealed class LocalRunTests : IDisposable
 
     private const string ModelVariable = "LOCAL_CODER_MODEL";
 
+    private const string DefaultModel = "qwen3.5:9b";
+
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
 
     private readonly string _clone;
@@ -55,7 +57,7 @@ public sealed class LocalRunTests : IDisposable
     }
 
     [Theory]
-    [InlineData("", "", "qwen3.5:9b")]
+    [InlineData("", "", DefaultModel)]
     [InlineData("llama:8b", "", "llama:8b")]
     [InlineData("llama:8b", "phi:4b", "phi:4b")]
     public void Assert_the_model_and_settings_are_sent(string fromEnvironment, string named, string expected)
@@ -200,8 +202,7 @@ public sealed class LocalRunTests : IDisposable
         start.Environment[UrlVariable] = "";
         _ollama.Dispose();
         // A closed port as proxy: the run shows the address it wants and never reaches a real Ollama.
-        start.Environment["HTTP_PROXY"] = _ollama.Url;
-        start.Environment["http_proxy"] = _ollama.Url;
+        SetProxy(start, _ollama.Url);
         start.Environment["NO_PROXY"] = "";
         start.Environment["no_proxy"] = "";
 
@@ -257,7 +258,13 @@ public sealed class LocalRunTests : IDisposable
 
         JsonElement last = _ollama.Requests[^1];
         Assert.Equal(0, last.GetProperty("keep_alive").GetInt32());
-        Assert.Equal("qwen3.5:9b", last.GetProperty("model").GetString());
+        Assert.Equal(DefaultModel, last.GetProperty("model").GetString());
+    }
+
+    private static void SetProxy(ProcessStartInfo start, string url)
+    {
+        start.Environment["HTTP_PROXY"] = url;
+        start.Environment["http_proxy"] = url;
     }
 
     private static void Write(string folder, string file, string text)
@@ -285,8 +292,7 @@ public sealed class LocalRunTests : IDisposable
     {
         ProcessStartInfo start = PrepareRun("", [], _jobs);
         start.Environment[UrlVariable] = url;
-        start.Environment["HTTP_PROXY"] = "";
-        start.Environment["http_proxy"] = "";
+        SetProxy(start, "");
         return ProgramRun.Start(start);
     }
 
