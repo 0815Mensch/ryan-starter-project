@@ -42,7 +42,8 @@ internal static partial class PrStatus
     private static string DescribeOpenPullRequests()
     {
         string repository = FindRepository();
-        List<JsonElement> pullRequests = ReadList($"repos/{repository}/pulls?state=open", findItems: page => page);
+        List<JsonElement> pullRequests =
+            ReadList(BuildApiPath(repository, "pulls?state=open"), findItems: page => page);
         IEnumerable<string> lines = pullRequests.Count == 0
             ? [$"No open pull request in {repository}."]
             : pullRequests.Select(pullRequest => Describe(repository, pullRequest)).ToList();
@@ -62,6 +63,8 @@ internal static partial class PrStatus
         return $"{parts[^2]}/{name}";
     }
 
+    private static string BuildApiPath(string repository, string resource) => $"repos/{repository}/{resource}";
+
     private static string Describe(string repository, JsonElement pullRequest)
     {
         int number = pullRequest.GetProperty("number").GetInt32();
@@ -80,7 +83,7 @@ internal static partial class PrStatus
 
     private static string ReadMergeable(string repository, int number)
     {
-        JsonElement pullRequest = Read($"repos/{repository}/pulls/{number}");
+        JsonElement pullRequest = Read(BuildApiPath(repository, $"pulls/{number}"));
         return pullRequest.GetProperty("mergeable").ValueKind switch
         {
             JsonValueKind.True => "yes",
@@ -91,7 +94,7 @@ internal static partial class PrStatus
 
     private static string SummarizeChecks(string repository, string commit)
     {
-        string path = $"repos/{repository}/commits/{commit}";
+        string path = BuildApiPath(repository, $"commits/{commit}");
         List<CheckState> states =
         [
             .. ReadList($"{path}/check-runs", findItems: page => page.GetProperty("check_runs")).Select(ReadRunState),
@@ -128,7 +131,7 @@ internal static partial class PrStatus
     };
 
     private static List<string> ReadTrustedComments(string repository, int number) =>
-        ReadList($"repos/{repository}/issues/{number}/comments", findItems: page => page)
+        ReadList(BuildApiPath(repository, $"issues/{number}/comments"), findItems: page => page)
             .Where(comment => TrustedAuthors.Contains(ReadText(comment, "author_association")))
             .Select(comment => ReadText(comment, "body"))
             .ToList();
