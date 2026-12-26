@@ -100,13 +100,9 @@ internal static partial class PrStatus
             .. ReadList($"{path}/check-runs", findItems: page => page.GetProperty("check_runs")).Select(ReadRunState),
             .. ReadList($"{path}/status", findItems: page => page.GetProperty("statuses")).Select(ReadStatusState),
         ];
-        if (states.Count == 0)
+        return states.Cast<CheckState?>().Max() switch
         {
-            return "none";
-        }
-
-        return states.Max() switch
-        {
+            null => "none",
             CheckState.Failed => "failed",
             CheckState.Running => "running",
             _ => "passed",
