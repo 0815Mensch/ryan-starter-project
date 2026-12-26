@@ -132,12 +132,12 @@ internal static partial class Jira
     private static async Task<IReadOnlyList<string>> CommentAsync(string key, List<string> lines)
     {
         using JiraSite site = Connect();
-        Document body = new Document(lines.Select(line => new Paragraph(FindLinks(line))).ToList());
+        Document body = new Document(lines.Select(line => new Paragraph(SplitIntoTextParts(line))).ToList());
         JiraSite.Read<AddedComment>(await site.PostAsync($"issue/{key}/comment", new { body }));
         return [$"{key} comment added."];
     }
 
-    private static List<TextPart> FindLinks(string line)
+    private static List<TextPart> SplitIntoTextParts(string line)
     {
         List<TextPart> parts = [];
         int partStart = 0;
@@ -233,7 +233,7 @@ internal static partial class Jira
 
     private sealed record AddedComment(string Id);
 
-    [GeneratedRegex("""https?://[^\s<>"]+""")]
+    [GeneratedRegex("""https?://[^\s<>"]+""", RegexOptions.IgnoreCase)]
     private static partial Regex Address();
 
     [GeneratedRegex(@"^[A-Z][A-Z0-9_]*-[0-9]+\z")]

@@ -95,6 +95,7 @@ public sealed class JiraCommentTests : IDisposable
     [InlineData("\"https://menu.example/a?b=1&c=2#d\"", "https://menu.example/a?b=1&c=2#d")]
     [InlineData("https://menu.example/a).,;:!?'", "https://menu.example/a")]
     [InlineData("https://menu.example/a.b,c", "https://menu.example/a.b,c")]
+    [InlineData("HTTPS://Menu.example/Soup!", "HTTPS://Menu.example/Soup")]
     [InlineData("https://... and https://menu.example", "https://menu.example")]
     public void Assert_an_address_ends_where_a_reader_expects_it(string line, string expected)
     {
