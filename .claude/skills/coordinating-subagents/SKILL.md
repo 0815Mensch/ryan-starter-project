@@ -33,7 +33,7 @@ Never work around a refusal.
 
 ### Messages and reports
 
-- A session sends the coordinating session one line, and only when it is ready (once per PR, again after a later change) or blocked. A question it cannot go on without counts as blocked; it goes to the coordinating session, not to the user. No messages about progress or subagents, no acknowledgements.
+- A session sends the coordinating session one line, and only when it is ready (once per PR, again after a later change), blocked, or the user decided something in it. A question it cannot go on without counts as blocked; it goes to the coordinating session, not to the user. No messages about progress or subagents, no acknowledgements.
 - The coordinating session answers only when an answer is needed, and collects follow-ups into one message.
 - Check on a session with `get_session` (`status_bucket`), not its transcript: before a dispatch, and when its report is overdue.
 
@@ -53,6 +53,7 @@ Cost is calls times context.
 - Before giving a worker new work, the coordinating session reads `external_metadata.context_usage.used_tokens` with `get_session`; over 150k, it starts a fresh session instead. It does not leave this to the worker.
 - Combine independent commands in one call and trim output at the source (`--jq`, `tail`, `git diff --stat` before the diff).
 - Never load whole session lists or transcripts when one field is needed.
+- To change an artifact page, do not read all of it again: publish from its source kept as a file, with the version of your last publish as `base_version`, or read only the part (`read_artifact` with `offset` and `limit`) and use `edit_version`, then change the kept file too.
 - Leave diffs to the reviewers: the coordinating session reads one only where "Merging" requires it, once per checked commit.
 
 ## Lead developer
@@ -110,7 +111,7 @@ Reviews: <model, effort>
 Reply, max 6 lines: branch, commit, files changed, literal check result, open issues
 ```
 
-A session is started with the chosen model and effort, gets the coordinating session's ID for questions and reports, and pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is "one line to the coordinating session, only when ready or blocked, nothing else". Once its PR is ready and subscribed, it schedules no `send_later` check: the subscription delivers the comments.
+A session is started with the chosen model and effort, gets the coordinating session's ID for questions and reports, and pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is "one line to the coordinating session, only when ready, blocked or the user decided something, nothing else". Once its PR is ready and subscribed, it schedules no `send_later` check: the subscription delivers the comments.
 
 Research agents drop `Edit only`, `Commit` and `Reviews`, and reply with the answer plus its source (path:line or URL).
 
