@@ -34,7 +34,8 @@ Three repositories use the same skills: this starter and two projects started fr
 ### Assumptions
 - Every machine that runs a tool has the .NET 10 SDK, which a program in one file needs: the PC, the cloud session and the CI of each project.
 - The projects reach the starter with `git` over https. The starter is public.
-- The newest version is the newest commit on the starter's `main`. There are no releases or tags.
+- The tool fits any repository that follows a starter, not only these three, and holds no name of a repository, a tracker or a branch. What stays fixed: a project is on GitHub, its remote is called `origin`, and `gh` is signed in there, because `update` opens the pull request with `gh api`. The starter is on GitHub too, because the description's link that compares two commits is GitHub's. The folders are the ones of the layout (Design).
+- The newest version is the newest commit on the starter's default branch. There are no releases or tags.
 - `update` is run on a branch made for it, as for any other change.
 - A skill's files are text. Line endings do not count as a difference, so a checkout on Windows passes.
 - A project that has the wiki test and the test that `AGENTS.md` links every skill has them as the starter gave them.
@@ -77,14 +78,14 @@ The commands of this tool are run in its folder, and work on the repository that
 - [ ] 15. Given a file that the lock file lists and that is missing in a copy folder or does not have that hash there, when `check` runs, then it names the file, says that the change belongs in `project-rules` or in the starter and how to get the file back from git, and exits with 1.
 
 ### Update (a project)
-- [ ] 16. Given a project without a lock file, when `update <ticket key> --from <https address of the starter>` runs, then both copy folders of every shared skill hold the files that skill has at the newest commit of the starter's `main`, and no other file, whatever was there before. Without `--from` it says that it needs one, and changes nothing. Given a lock file, the address is read from it and `--from` is refused: a starter that moved is a change to `source` in the lock file by hand.
-- [ ] 17. Given a project with a lock file and a starter whose shared files changed since the recorded commit, when `update <ticket key>` runs, then both copy folders hold the starter's shared files, the files and the shared skills that the starter no longer has are gone from them, and the lock file names the new commit.
+- [ ] 16. Given a project without a lock file, when `update <ticket> --from <https address of the starter>` runs, then both copy folders of every shared skill hold the files that skill has at the newest commit of the starter's default branch, and no other file, whatever was there before. Without `--from` it says that it needs one, and changes nothing. Given a lock file, the address is read from it and `--from` is refused: a starter that moved is a change to `source` in the lock file by hand.
+- [ ] 17. Given a project with a lock file and a starter whose shared files changed since the recorded commit, when `update <ticket>` runs, then both copy folders hold the starter's shared files, the files and the shared skills that the starter no longer has are gone from them, and the lock file names the new commit.
 - [ ] 18. Given any `update`, then the starter's `project-rules` is neither copied nor listed in the lock file, and nothing under the project's `skills/` is written or deleted.
 - [ ] 19. Given a starter in which neither a shared file nor the needs (criterion 26) changed since the recorded commit, then `update` prints one line that says so, changes nothing and exits with 0.
-- [ ] 20. Given an `update` that wrote files, then they are one commit on the current branch, the branch is pushed with `git push -u origin HEAD`, which works on a branch that was never pushed and lets the pre-push hook run, and a pull request to `main` is opened. Commit and pull request are titled `<ticket key> Update the shared skills to <first 7 characters of the starter commit>`.
+- [ ] 20. Given an `update` that wrote files, then they are one commit on the current branch, the branch is pushed with `git push -u origin HEAD`, which works on a branch that was never pushed and lets the pre-push hook run, and a pull request to the default branch of `origin` is opened, whatever its name. Commit and pull request are titled `<ticket> Update the shared skills to <first 7 characters of the starter commit>`. `<ticket>` is what the project's tracker gives: a key such as `ABC-12`, or an issue number, which the title shows as `#12`. The number may be given without its `#`, which a shell would take for the start of a comment.
 - [ ] 21. The pull request's description follows the writing-pr-descriptions template and names: the starter commits it goes from and to, with a link that compares them; every skill that is new or gone; the literal result of `check`, as its proof; and the entries the project has under "To the starter". A first copy has no commit to go from: it names the commit it goes to, with a link to it, and every shared skill as new. The lines a tool cannot know start as "Nothing to test by hand" with the diff to look at, "Review: not yet" and "Merge: user". The session that ran `update` is the pull request's author: after its review it sets these lines as writing-pr-descriptions says for any pull request, "Merge: coordinating session may" only where merging.md allows it.
 - [ ] 22. Given a shared skill whose `SKILL.md` the project's `AGENTS.md` does not link, then `update` adds its line there: the list line of the starter's `AGENTS.md` that links it, put after the last line that links a skill, or at the end if there is none. Given a shared skill that the update removes, then the line that links it is removed. No other line of `AGENTS.md` changes.
-- [ ] 23. Given no ticket key, `main` as the current branch, an uncommitted change or an untracked file, a project with a lock file in which `check` fails (a copy changed by hand is one case), or a starter that cannot be fetched, then `update` gives the reason, for `check` its output, changes nothing and exits with 1.
+- [ ] 23. Given no ticket, the default branch as the current branch, an uncommitted change or an untracked file, a project with a lock file in which `check` fails (a copy changed by hand is one case), or a starter that cannot be fetched, then `update` gives the reason, for `check` its output, changes nothing and exits with 1.
 - [ ] 24. Given a starter address that does not start with `https://`, or that holds a user name or password, then `update` refuses it and changes nothing, and the lock file never holds such an address. Given a symbolic link among the starter's shared files, or one that is a copy folder, lies in one or is a parent folder of one, then `update`, and for the second also `copy`, names it and changes nothing: neither ever writes or deletes through a link.
 - [ ] 25. Given a failure after the first file was written (`check` fails on the new files, the push is refused, or the pull request cannot be opened), then `update` says which step failed, with that step's output, names a file outside the repository that holds the title and the description, undoes nothing and exits with 1. The session finishes on that branch by hand.
 
@@ -183,7 +184,7 @@ description: Use with every other skill of this project - the facts and the rule
 ## Facts
 | Fact | Here |
 |---|---|
-| Tracker | <GitHub Issues, or Jira with its project key> |
+| Tracker | <its name, with the project key if it has one> |
 | <one row for each value a shared skill asks for> | |
 
 ## Not here yet
@@ -241,13 +242,15 @@ A path stands in a skill's file when it is there as a whole: no letter, digit, `
 ### Commands
 - `copy`: for each skill under `skills/`, makes both copy folders of that skill equal to it. Offline.
 - `check`: criteria 6 to 9, 11, 15, 27 and 28. Offline, read only. It hashes about sixty small files, so it costs well under a second once the tool is built.
-- `update <ticket key> [--from <address>]`, in this order:
+- `update <ticket> [--from <address>]`, in this order:
   1. Stops for criterion 23, before anything is fetched.
-  2. Fetches the starter's `main` into a temporary folder with `git`, and stops for criteria 19 and 24. Up to here nothing in the checkout has changed.
+  2. Fetches the starter's default branch into a temporary folder with `git`, and stops for criteria 19 and 24. Up to here nothing in the checkout has changed.
   3. Writes the shared files into both copy folders, the lines in `AGENTS.md` and the lock file.
   4. Runs its own `check`, commits, pushes with `git push -u origin HEAD` and opens the pull request with `gh api`. A failure from step 3 on leaves everything as it is (criterion 25).
 
   The session that ran it then finishes the pull request like any other: review and proof.
+
+  The tool asks git for what differs between repositories: the starter's address comes from `--from` and then from the lock file, the project's owner and name from the address of `origin`, and both default branches from the remotes.
 
 The first copy has no lock file, so `check` is not asked in step 1 and nothing counts as changed by hand: the adapted files of a shared skill are replaced (criterion 16). They stay in git's history and show in the pull request.
 
@@ -257,7 +260,7 @@ A need that is new in the starter and that the project neither has nor lists mak
 Two pull requests per project, by a session in that project:
 
 1. **Its own rules.** Compare each of its skill files with the starter's (`git diff --no-index`). Sort every difference into a kind, in a table in the pull request for the user to approve (criterion 35). Copy the tool's folder from the starter by hand, write `skills/project-rules/` with facts, sections, "Not here yet" and "To the starter", move skills only this project has to `skills/`, run `copy`, and add the line for `project-rules` to `AGENTS.md`. Make ready what the second pull request needs: the .NET 10 SDK on the machine and in CI, and, if the project has the wiki test, the change of criterion 30 in it. The old adapted files stay for now, and `check` is not yet part of the project's check.
-2. **The copy.** `update <ticket key> --from <starter>`, then in the same pull request: run `check` from the project's check script (criterion 36).
+2. **The copy.** `update <ticket> --from <starter>`, then in the same pull request: run `check` from the project's check script (criterion 36).
 
 Rules found for "To the starter" become tickets for the starter. Each entry under "Not here yet" gets its story in the project's tracker.
 
