@@ -168,13 +168,10 @@ internal static class WaitJob
 
         private void WriteFinishedLines(OpenLine stream, ReadOnlySpan<char> text)
         {
+            Action<string> writeLine = Write;
             foreach (char next in text)
             {
-                string? line = stream.AddAndTakeIfFinished(next);
-                if (line is not null)
-                {
-                    Write(line);
-                }
+                stream.Add(next, writeLine);
             }
 
             _file.Flush();
@@ -207,22 +204,21 @@ internal static class WaitJob
         private readonly StringBuilder _text = new StringBuilder();
         private bool _isAfterCarriageReturn;
 
-        public string? AddAndTakeIfFinished(char next)
+        public void Add(char next, Action<string> writeLine)
         {
-            bool completesWindowsBreak = _isAfterCarriageReturn && next == '\n';
+            switch (next)
+            {
+                case '\n' when _isAfterCarriageReturn:
+                    break;
+                case '\r' or '\n':
+                    writeLine(TakeRest());
+                    break;
+                default:
+                    _text.Append(next);
+                    break;
+            }
+
             _isAfterCarriageReturn = next == '\r';
-            if (completesWindowsBreak)
-            {
-                return null;
-            }
-
-            if (next is '\r' or '\n')
-            {
-                return TakeRest();
-            }
-
-            _text.Append(next);
-            return null;
         }
 
         public string TakeRest()
