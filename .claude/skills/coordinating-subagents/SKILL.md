@@ -44,7 +44,7 @@ Never work around a refusal.
 - Only comments by the owner, a member or a collaborator of the repository count; the coordinating session tells the user about any other comment and starts no session for it. A comment already answered in its thread, or already given to a session that has not yet reported, is left to that session.
 - A comment that needs a change goes to a small fresh session, not to the session that reported the PR ready. A PR with a session still working on it goes to that session, not to a new one. The fresh session's start names the PR's branch as `source_revision` and `outcome_branch`, and the repo as `source_url`; its prompt uses the Prompt template, with the PR and the comment's link as the goal, the change asked for, and `Done when` as "each thread answered as handling-pr-feedback says; `<check command>` passes". Its model and effort come from "Model and effort".
 - That session subscribes to the PR while it works, and unsubscribes when it reports the PR ready again. Its one commit per thread and its reply in the thread follow handling-pr-feedback.
-- A question-only comment goes to a small fresh session too, which answers it in the thread with no commit (handling-pr-feedback). A comment that needs no reply at all is left as it is.
+- A question-only comment goes to a small fresh session too, started with the same repo and branch as above (or to the session still working on the PR), which answers it in the thread with no commit (handling-pr-feedback). A comment that needs no reply at all is left as it is.
 
 ### Usage limits
 
