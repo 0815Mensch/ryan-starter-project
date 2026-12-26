@@ -24,10 +24,10 @@ public sealed class CheckSuperpowersTests : IDisposable
         RunGit("init", "-q", "-b", "main");
         foreach (string file in new[] { Brainstorming, Debugging, Planning, Reviewing })
         {
-            Write(file, $"{file}\n");
+            WriteUpstreamFile(file, $"{file}\n");
         }
 
-        _reviewed = Commit();
+        _reviewed = CommitAll();
     }
 
     public void Dispose()
@@ -43,10 +43,10 @@ public sealed class CheckSuperpowersTests : IDisposable
     [Fact]
     public void Assert_the_copies_are_up_to_date_when_only_other_files_changed()
     {
-        Write("README.md", "new\n");
-        Commit();
+        WriteUpstreamFile("README.md", "new\n");
+        CommitAll();
 
-        ProgramRun run = Check(_upstream, _reviewed);
+        ProgramRun run = RunScript(_upstream, _reviewed);
 
         Assert.Equal(0, run.ExitCode);
         Assert.Contains(UpToDate, run.Output);
@@ -59,10 +59,10 @@ public sealed class CheckSuperpowersTests : IDisposable
     [InlineData(Reviewing)]
     public void Assert_a_changed_watched_file_is_listed(string file)
     {
-        Write(file, "changed\n");
-        string latest = Commit();
+        WriteUpstreamFile(file, "changed\n");
+        string latest = CommitAll();
 
-        ProgramRun run = Check(_upstream, _reviewed);
+        ProgramRun run = RunScript(_upstream, _reviewed);
 
         Assert.Equal(1, run.ExitCode);
         Assert.Contains(file, run.Output);
@@ -74,10 +74,10 @@ public sealed class CheckSuperpowersTests : IDisposable
     [Fact]
     public void Assert_an_added_file_is_listed()
     {
-        Write("skills/writing-plans/new.md", "new\n");
-        Commit();
+        WriteUpstreamFile("skills/writing-plans/new.md", "new\n");
+        CommitAll();
 
-        ProgramRun run = Check(_upstream, _reviewed);
+        ProgramRun run = RunScript(_upstream, _reviewed);
 
         Assert.Equal(1, run.ExitCode);
         Assert.Contains("skills/writing-plans/new.md", run.Output);
@@ -87,9 +87,9 @@ public sealed class CheckSuperpowersTests : IDisposable
     public void Assert_a_removed_file_is_listed()
     {
         RunGit("rm", "-q", Debugging);
-        Commit();
+        CommitAll();
 
-        ProgramRun run = Check(_upstream, _reviewed);
+        ProgramRun run = RunScript(_upstream, _reviewed);
 
         Assert.Equal(1, run.ExitCode);
         Assert.Contains(Debugging, run.Output);
@@ -99,9 +99,9 @@ public sealed class CheckSuperpowersTests : IDisposable
     public void Assert_both_names_of_a_renamed_file_are_listed()
     {
         RunGit("mv", Planning, "skills/writing-plans/PLAN.md");
-        Commit();
+        CommitAll();
 
-        ProgramRun run = Check(_upstream, _reviewed);
+        ProgramRun run = RunScript(_upstream, _reviewed);
 
         Assert.Equal(1, run.ExitCode);
         Assert.Contains(Planning, run.Output);
@@ -111,7 +111,7 @@ public sealed class CheckSuperpowersTests : IDisposable
     [Fact]
     public void Assert_an_unreadable_upstream_is_not_up_to_date()
     {
-        ProgramRun run = Check(Path.Combine(_upstream, "missing"), _reviewed);
+        ProgramRun run = RunScript(Path.Combine(_upstream, "missing"), _reviewed);
 
         Assert.NotEqual(0, run.ExitCode);
         Assert.DoesNotContain(UpToDate, run.Output);
@@ -121,31 +121,41 @@ public sealed class CheckSuperpowersTests : IDisposable
     [Fact]
     public void Assert_a_missing_reviewed_commit_is_not_up_to_date()
     {
-        ProgramRun run = Check(_upstream, new string('1', 40));
+        ProgramRun run = RunScript(_upstream, new string('1', 40));
 
         Assert.NotEqual(0, run.ExitCode);
         Assert.DoesNotContain(UpToDate, run.Output);
         Assert.Contains("bad object", run.Errors);
     }
 
-    private static ProgramRun Check(string upstream, string reviewed)
+    private static ProgramRun RunScript(string upstream, string reviewed)
     {
         string script = Path.Combine(Repository.FindRoot(), ".github", "check-superpowers.sh");
         return ProgramRun.Start(new ProcessStartInfo("sh", [script, upstream, reviewed]));
     }
 
-    private void Write(string file, string content)
+    private void WriteUpstreamFile(string file, string content)
     {
         string path = Path.Combine(_upstream, file);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        Directory.CreateDirectory(Path.Combine(path, ".."));
         File.WriteAllText(path, content);
     }
 
-    private string Commit()
+    private string CommitAll()
     {
         RunGit("add", "-A");
         RunGit(
-            "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-q", "--no-verify", "-m", "change");
+            "-c",
+            "user.name=test",
+            "-c",
+            "user.email=test@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-q",
+            "--no-verify",
+            "-m",
+            "change");
         return RunGit("rev-parse", "HEAD");
     }
 
