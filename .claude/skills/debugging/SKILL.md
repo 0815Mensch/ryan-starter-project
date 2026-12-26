@@ -23,7 +23,7 @@ Find something similar that works, here or in the reference for the pattern, rea
 - Write down one cause: "X happens because Y".
 - Test it with the smallest change or measurement, one variable at a time.
 - Proven means you can make the failure appear and disappear through that cause. If not, undo the change and form a new one.
-- Undo every probe and trial change before step 4.
+- Undo every probe and trial change before step 4, or when you stop.
 - If you do not understand something, say so.
 
 ## 4. Fix
@@ -32,4 +32,4 @@ Fix at the source, one fix, nothing "while I'm here". It goes through spec-drive
 If nothing in the code causes it (timing, an outside service), record what you checked, handle it (retry, timeout, clear message) and log enough for next time.
 
 ## Stop
-Two failed causes or fixes: go back to step 1. After a third, the design is likely wrong: discuss it with the user, or in a dispatched session the coordinating session, before another try.
+Two failed fixes: go back to step 1. After a third, the design is likely wrong: discuss it with the user, or in a dispatched session the coordinating session, before another try.
