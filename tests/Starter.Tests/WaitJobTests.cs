@@ -110,11 +110,13 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_every_step_of_a_progress_display_counts_as_a_line()
     {
-        ProgramRun run = RunShell(
-            "for i in 1 2 3 4 5 6 7 8 9 10 11 12; do printf \"step $i\\r\"; done; exit 1");
+        string stepNumbers = string.Join(' ', Enumerable.Range(1, TwelveSteps.Length));
+        string showProgress = $"for i in {stepNumbers}; do printf \"step $i\\r\"; done";
+
+        ProgramRun run = RunShell($"{showProgress}; exit 1");
 
         string[] lines = run.Output.TrimEnd('\n').Split('\n');
-        Assert.Equal(Enumerable.Range(3, 10).Select(step => $"step {step}"), lines[1..]);
+        Assert.Equal(TwelveSteps[^10..], lines[1..]);
     }
 
     [Fact]
