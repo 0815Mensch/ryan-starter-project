@@ -5,7 +5,7 @@ description: Use when a spec, implementation plan, design document, code change 
 
 # Reviewing work
 
-Reviews are done by fresh subagents, never by the author. Everything needed is in this folder, no plugin required.
+Reviews are done by fresh subagents, never by the author. Everything needed is in `.claude`, no plugin required.
 
 ## Kinds of review
 
@@ -16,6 +16,8 @@ Reviews are done by fresh subagents, never by the author. Everything needed is i
 | Code | All slices are implemented | Spec, git range, coding-guidelines |
 | Security | Together with or after the code review | Spec, git range |
 | Final | The spec is finalized | Finalized spec, branch, PR link |
+
+Two more kinds: `combined` ("Small changes") and `fix` ("The loop").
 
 ## One pass
 

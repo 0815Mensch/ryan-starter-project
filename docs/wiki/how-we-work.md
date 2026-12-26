@@ -11,6 +11,7 @@ A coding assistant does the coding. Who accepts a pull request is written in the
 | [Spec-driven development](../../.claude/skills/spec-driven-development/SKILL.md) | The phases of every code change |
 | [Coding guidelines](../../.claude/skills/coding-guidelines/SKILL.md) | How code looks and how work is split into pull requests |
 | [Clean C#](../../.claude/skills/coding-guidelines/clean-csharp.md) | The strict C# standards, each with a bad and a good example |
+| [Clean shell](../../.claude/skills/coding-guidelines/clean-shell.md) | The same standards for shell scripts and hooks |
 | [Brainstorming](../../.claude/skills/brainstorming/SKILL.md) | Agree a design with the user before a spec |
 | [Debugging](../../.claude/skills/debugging/SKILL.md) | Find and prove the root cause before fixing |
 | [Writing plans](../../.claude/skills/writing-plans/SKILL.md) | The format of an implementation plan |
@@ -18,6 +19,8 @@ A coding assistant does the coding. Who accepts a pull request is written in the
 | [Reviewing work](../../.claude/skills/reviewing-work/SKILL.md) | Who reviews what, and when a review is clean |
 | [Review pass](../../.claude/skills/review-pass/SKILL.md) | The instructions one reviewer gets |
 | [Reviewer](../../.claude/agents/reviewer.md) | The agent type a review runs as: no edit or subagent tools |
+| [Check runner](../../.claude/agents/check-runner.md) | A small agent that runs the repo's check and returns only what failed |
+| [Ticket keeper](../../.claude/agents/ticket-keeper.md) | A small agent that updates tickets and looks them up |
 | [Handling PR feedback](../../.claude/skills/handling-pr-feedback/SKILL.md) | How review comments are answered |
 | [Handling tickets](../../.claude/skills/handling-tickets/SKILL.md) | Epics, stories and statuses |
 | [Writing PR descriptions](../../.claude/skills/writing-pr-descriptions/SKILL.md) | PR template, test steps and proof |
