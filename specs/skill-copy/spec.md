@@ -10,7 +10,7 @@ Three repositories use the same skills: this starter and two projects started fr
 - **Original:** a file under `skills/<skill>/`. **Copy:** the same file under `.claude/skills/<skill>/` and `.agents/skills/<skill>/`. Both copy folders are meant together unless one is named.
 - **Shared skill:** a skill under the starter's `skills/`, except `project-rules`. **Own skill:** a skill under this repository's `skills/`. In the starter every skill is its own; in a project only `project-rules` and skills that only this project has.
 - **Lock file:** `skills.lock.json` in the root of a project.
-- **Tool folder:** `tools/skill-copy`, `tools/pr-status`, `tools/wait-job` or `tools/check-open-prs`. The last three are the **helpers**.
+- **Tool folder:** a folder directly under `tools/` that holds a `global.json`, the file that lets it start from inside. This spec makes four: `tools/skill-copy`, `tools/pr-status`, `tools/wait-job` and `tools/check-open-prs`. The last three are the **helpers**.
 - **Need:** something outside the skills that a shared skill names: a tool folder, or a file under `.claude/agents/`, `.claude/hooks/` or `.githooks/`.
 
 ### In scope
