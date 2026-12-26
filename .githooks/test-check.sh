@@ -35,8 +35,12 @@ export PATH="$tmp/bin:$PATH" DOTNET_LOG="$tmp/dotnet.log"
 
 cd "$tmp/work"
 git init -q
-mkdir .githooks tests
+mkdir -p .githooks .claude/hooks tests
 cp "$here/check" .githooks/
+hook_tests='.githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh .githooks/test-check.sh'
+for t in $hook_tests; do
+  echo '[ "$BROKEN" != "$0" ] || { echo "FAIL mock"; exit 1; }; echo "all pass"' >"$t"
+done
 echo '{}' >tests/packages.lock.json
 git add . && git commit -qm base
 
@@ -75,6 +79,13 @@ run leftover
 refuses 'package left over'
 says tests/packages.lock.json
 says 'commit the restored file'
+
+for t in $hook_tests; do
+  export BROKEN="$t"
+  run green
+  refuses "broken $t"
+  says 'FAIL mock'
+done
 
 [ "$failed" = 0 ] && echo "all pass"
 exit "$failed"
