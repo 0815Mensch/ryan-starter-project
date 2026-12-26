@@ -42,7 +42,7 @@ Three repositories use the same skills: this starter and two projects started fr
 - What only one project has lives in `skills/project-rules/SKILL.md`, and it wins over the shared text.
 - The project that pins .NET 8 gets the .NET 10 SDK installed beside it, on the PC and in CI, to run this tool.
 - The "Cost" section and the colour-vision and high-contrast wording are shared by all three, through the starter; for the wording that is the starter's. "Never listen for fixed keys" is not shared: it stays with the game project, and a project that has the lines today keeps them in its own `project-rules`.
-- A tool or the analyzers a project lacks are listed under "Not here yet", not copied by this tool. The list is meant to become empty, so that the shared skills just work: every entry has a story in the project's tracker that brings the thing and removes the entry.
+- A tool or the analyzers a project lacks are listed under "Not here yet", not copied by this tool. The list is meant to become empty, so that the shared skills just work: every entry has a story and its own pull request in the project, which bring the thing and remove the entry.
 
 ## Acceptance criteria
 
@@ -88,7 +88,7 @@ The commands are run in the tool's folder, and work on the repository that folde
 
 ### Needs
 - [ ] 29. Given a file the starter has under `tools/`, `.claude/agents/`, `.claude/hooks/` or `.githooks/` whose path from the repository root stands in a shared skill's file, then it is a need, and `update` records the needs in the lock file. The tool's own files are not needs. A need that is new or gone counts as a change for criterion 22.
-- [ ] 30. Given a project where a need is neither a file nor named at the start of an entry under "Not here yet" in `project-rules`, when `check` runs, then it fails and says to add the file or the entry. Given an entry that names a file the project has, then it fails and says to remove the entry. Given any entry under "Not here yet" without a ticket key (such as `ABC-12`) or an issue number (such as `#12`), then it fails and names the entry.
+- [ ] 30. Given a project where a need is neither a file nor named at the start of an entry under "Not here yet" in `project-rules`, when `check` runs, then it fails and says to add the file or the entry. Given an entry that names a file the project has, then it fails and says to remove the entry. Given any entry under "Not here yet" without a ticket key (such as `ABC-12`) or an issue number (such as `#12`) in parentheses directly after what it names, then it fails and names the entry.
 - [ ] 31. Given a newer starter with a need the project neither has nor lists, then `update` names it, changes nothing and exits with 1.
 
 ### Safety
@@ -182,7 +182,7 @@ The file always exists, so the link works in all three copy places and the reade
 | A rule only this project needs | the mod framework, game hooks only read and pass through, never listen for fixed keys, cost per frame; component and visual tests of one UI framework | The section of `project-rules` named like the skill it adds to. A whole topic of its own becomes an own skill in the project's `skills/` |
 | A project switches a shared rule off or replaces it | one tool assumed off | The same section, starting with "Instead of". It loosens a rule, so the user merges it |
 | A rule every project should have, only in a project today | a "Cost" section in the spec template (criterion 42 brings this one before the first copy) | "To the starter" in that project until the starter has it, then deleted there (criterion 37) |
-| The same rule in other words | colour-vision and high-contrast wording | One wording for all: the starter's, or the project's goes back to the starter as the row above. Never both |
+| The same rule in other words | colour-vision and high-contrast wording | One wording for all: the starter's, or the project's goes back to the starter as the row above. Never both. For colour-vision and high-contrast it is the starter's |
 | The starter is ahead | the "Model and effort" table, the brainstorming and debugging skills | Arrives with the copy. Nothing to do |
 | The starter is ahead and the rule needs something the project lacks | the reviewer agent type, `tools/pr-status`, `tools/wait-job`, rules marked "(build)" that need the analyzers | The text arrives unchanged. The project names what it lacks under "Not here yet" with what to do instead, such as "review checks every rule marked (build)". A missing file is found by the tool (criteria 29 to 31). Each entry has its story in the project's tracker; the entry goes when the project has the thing |
 
