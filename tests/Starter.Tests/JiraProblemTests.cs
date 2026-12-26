@@ -39,6 +39,7 @@ public sealed class JiraProblemTests : IDisposable
     [InlineData("{}")]
     [InlineData("""{"issues":null}""")]
     [InlineData("""{"issues":[null]}""")]
+    [InlineData("""{"issues":[{}]}""")]
     [InlineData("""{"issues":[{"key":"ABC-1","fields":{"summary":"Add soup"}}]}""")]
     public void Assert_an_answer_of_another_shape_is_a_problem(string body)
     {
@@ -74,7 +75,7 @@ public sealed class JiraProblemTests : IDisposable
 
     [Theory]
     [InlineData(403, "The network does not allow menu.example: save a network secret for it.")]
-    [InlineData(502, "The proxy did not connect to menu.example: it answered 502.")]
+    [InlineData(502, "The proxy did not connect to menu.example (its answer: 502).")]
     public void Assert_a_proxy_that_refuses_is_a_problem_without_its_password(int status, string expected)
     {
         _server.Answer("CONNECT menu.example:443", status, "");
@@ -87,9 +88,19 @@ public sealed class JiraProblemTests : IDisposable
         Assert.DoesNotContain(ProxyPassword, run.Output + run.Errors);
     }
 
+    [Fact]
+    public void Assert_a_proxy_that_gives_no_answer_is_a_problem()
+    {
+        string proxyWithoutIpv6 = _server.Address.Replace("http:", "socks4:");
+
+        ProgramRun run = RunSearch(site: "https://[2001:db8::1]", proxy: proxyWithoutIpv6);
+
+        AssertProblem(run, "The proxy did not connect to [2001:db8::1] (its answer: none).");
+    }
+
     private static ProgramRun RunSearch(string site, string? proxy = null) =>
         JiraScript.SearchForSoup(
-            new JiraSettings(site, Email: JiraScript.Email, Token: JiraScript.Token, Proxy: proxy));
+            new JiraSettings(Site: site, Email: JiraScript.Email, Token: JiraScript.Token, Proxy: proxy));
 
     private static void AssertProblem(ProgramRun run, string expected)
     {
