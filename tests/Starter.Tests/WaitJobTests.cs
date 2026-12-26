@@ -9,6 +9,8 @@ public sealed class WaitJobTests : IDisposable
 
     private static readonly string[] ShellCommand = ["sh", "-c"];
 
+    private static readonly string[] TwelveSteps = [.. Enumerable.Range(1, 12).Select(step => $"step {step}")];
+
     private readonly List<string> _folders = [];
 
     private string _log = "";
@@ -38,12 +40,15 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_a_failed_job_shows_its_last_10_lines_and_keeps_its_exit_code()
     {
-        ProgramRun run = RunShell("for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo step $i; done; exit 3");
+        string stepNumbers = string.Join(' ', Enumerable.Range(1, TwelveSteps.Length));
+        string printSteps = $"for i in {stepNumbers}; do echo step $i; done";
+
+        ProgramRun run = RunShell($"{printSteps}; exit 3");
 
         string[] lines = run.Output.TrimEnd('\n').Split('\n');
         Assert.Matches(@"^failed with exit code 3 after \d+ s, all output in \S+:$", lines[0]);
-        Assert.Equal(Enumerable.Range(3, 10).Select(step => $"step {step}"), lines[1..]);
-        Assert.Equal(12, File.ReadAllLines(_log).Length);
+        Assert.Equal(TwelveSteps[^10..], lines[1..]);
+        Assert.Equal(TwelveSteps.Length, File.ReadAllLines(_log).Length);
         Assert.Equal(3, run.ExitCode);
     }
 
