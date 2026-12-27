@@ -12,7 +12,7 @@ description: "Use when writing, changing or reviewing code in any language, or d
 **Python:** before writing or reviewing Python, also read [clean-python.md](clean-python.md). It is just as binding.
 
 - **Comments:** the default is delete, for `///` and XML summaries too. A comment stays only if deleting it would likely cause a wrong future change (a change a test would catch does not count), or if it marks a key that an outside program hardcodes. It never says what the code or a test does, or what a name already says: rename or extract instead.
-- **Clean code:** small single-purpose functions, no dead code, no speculative abstraction. The build refuses a method with a complexity above 12: split it, also an old one, and never exempt it. Split a class that has several jobs.
+- **Clean code:** small single-purpose functions, no dead code, no speculative abstraction. The build refuses a method with a complexity above 10: split it, also an old one, and never exempt it. Split a class that has several jobs.
 - **Names:**
   - One word for one meaning, in code and tests: `OrderLoaded` and `MenuLoaded`, not `Loaded` and `Load`.
   - A test double is a "mock", in code, tests and text: no other word, such as "fake", "stub", "dummy" or "stand-in". These four are refused in the names of types in a test project and of files under `tests` (build: dotnet test); review checks the rest: other words for a mock, all other names, text and folder names.

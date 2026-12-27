@@ -1,7 +1,0 @@
-<Project>
-  <!-- `dotnet run <file>` does not build again when only a file in shared/ changes. Each tool therefore
-       carries the SharedHash property: a new value changes the tool file, which forces the build. -->
-  <ItemGroup Condition="'$(UsesSharedTools)' == 'true'">
-    <Compile Include="$(MSBuildThisFileDirectory)shared/*.cs" />
-  </ItemGroup>
-</Project>

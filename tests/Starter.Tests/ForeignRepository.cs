@@ -21,6 +21,8 @@ internal sealed class ForeignRepository : IDisposable
 
     private readonly string _toolFolder;
 
+    private string? _origin;
+
     private ForeignRepository(string root, string toolFolder)
     {
         Root = root;
@@ -48,14 +50,36 @@ internal sealed class ForeignRepository : IDisposable
             WorkingDirectory = Path.Combine(Root, ToolsFolder, _toolFolder),
         };
 
+    public void PublishOneCommitToLocalOrigin()
+    {
+        _origin = Directory.CreateTempSubdirectory().FullName;
+        string bare = Path.Combine(_origin, "acme", "menu.git");
+        File.WriteAllText(Path.Combine(Root, "menu.txt"), "soup\n");
+        RunGit("init", "-q", "--bare", "-b", "main", bare);
+        RunGit("remote", "set-url", "origin", bare);
+        RunGit("checkout", "-q", "-b", "main");
+        RunGit("add", "menu.txt");
+        RunGit("-c", "user.name=test", "-c", "user.email=test@localhost", "commit", "-q", "-m", "soup");
+        RunGit("push", "-q", "origin", "main");
+    }
+
     public void Dispose()
     {
-        foreach (string file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+        DeleteFolder(Root);
+        if (_origin is not null)
+        {
+            DeleteFolder(_origin);
+        }
+    }
+
+    private static void DeleteFolder(string folder)
+    {
+        foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
         {
             File.SetAttributes(file, FileAttributes.Normal);
         }
 
-        Directory.Delete(Root, recursive: true);
+        Directory.Delete(folder, recursive: true);
     }
 
     private void RunGit(params string[] arguments)
