@@ -286,7 +286,7 @@ def run_bench(model: str, *, thinking: bool, progress: Callable[[str], None]) ->
     check_dotnet_sdk()
     report = [
         f"# Local model test, {time.strftime('%Y-%m-%d %H:%M')}",
-        f"Model {server.DEFAULT_MODEL}, context {server.NUM_CTX}",
+        f"Model {server.DEFAULT_MODEL}, context {server.CONTEXT_TOKENS}",
         "",
     ]
     for think in (False, True) if thinking else (False,):
