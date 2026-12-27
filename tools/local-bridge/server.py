@@ -2,7 +2,7 @@ import os
 import pathlib
 import subprocess
 from collections.abc import Iterator
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -74,13 +74,13 @@ def _is_text_file(root: pathlib.Path, path: pathlib.Path) -> bool:
 
 def _project_files(root: pathlib.Path) -> Iterator[pathlib.Path]:
     # Git's own list, so that ignored files (build output, secrets) are never indexed.
-    out = subprocess.run(
+    listing = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         cwd=root,
         capture_output=True,
         check=True,
     ).stdout
-    for name in out.decode("utf-8").split("\0"):
+    for name in listing.decode("utf-8").split("\0"):
         path = root / name
         if name and _is_text_file(root=root, path=path):
             yield path
@@ -191,7 +191,7 @@ def index_codebase(repo_path: str) -> str:
     rows = _embed_chunks(root)
     if not rows:
         return "No indexable files found."
-    database.create_table(CODE_TABLE, data=[asdict(row) for row in rows], mode="overwrite")
+    database.create_table(CODE_TABLE, data=[vars(row) for row in rows], mode="overwrite")
     return f"Indexed {len(rows)} chunks across {root}."
 
 
