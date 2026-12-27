@@ -20,7 +20,7 @@ Of the user's environment variables, only these are handed to the session and wh
 - .NET: `DOTNET_ROOT`, `DOTNET_CLI_HOME`, `DOTNET_CLI_TELEMETRY_OPTOUT`, `DOTNET_NOLOGO`, `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT`, `NUGET_PACKAGES`.
 - Network: `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `SSL_CERT_DIR`. A password inside a proxy address passes with it: without it the session could not sign in.
 
-The runner then adds its own: the temporary folder, the git settings, the switch that turns memory off and, only without skills, the one that turns `CLAUDE.md` files off; with skills, the one that turns bundled skills off. The session has the user's rights (spec, assumptions), so it can still read a login kept in a file, such as `gh`'s or the AWS one, and on Linux the environment of the user's other programs, the runner's included. A build or test of the model's code that the runner starts on the computer (criterion 30) gets the same list, with the temporary folder and the git settings on top.
+The runner then adds its own: the temporary folder, the git settings, the switch that turns memory off and, only without skills, the one that turns `CLAUDE.md` files off; with skills, the one that turns bundled skills off. The session has the user's rights (spec, assumptions), so it can still read a login kept in a file, such as `gh`'s or the AWS one, and the environment of the user's other programs, the runner's included. A build or test of the model's code that the runner starts on the computer (criterion 30) gets the same list, with the temporary folder and the git settings on top.
 
 
 ### Running
