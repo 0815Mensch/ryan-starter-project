@@ -34,9 +34,9 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 | Stage | Tasks, in order | Ends with | Needs |
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 3, 4, 5, 6, 7. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
-| 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17 | All 15 tickets `Ready` with an Opus reference | The same |
+| 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17 | All 15 tickets `Ready` with a Fable reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, the first stage run, 38 (once per wrapper, side by side) and 39, the second stage run, 37 | The wrapper comparison without skills and, for its two best, with skills; a winner of each | The PC with `sbx` and Ollama |
-| 4 | 24A, 24B | The review test | The PC for local models |
+| 4 | 24A, 24B | The review test, without and with skills | The PC for local models |
 | Last | 36 | The full run and Fable's comparison | The PC |
 
 Stage 3 hardly waits for stage 2: Task 0a needs nothing, Task 3A needs stage 1 and what Task 0a noted, Tasks 9 and 9A need Task 8 as well (a reviewer's own thinking switch; `Takeover` and `InstructionFiles`), and the skills part of 9A and Tasks 38 and 39 need Task 10. Nothing of stage 1 or 2 waits for the second stage or is changed by it.
@@ -54,6 +54,7 @@ They move into the spec at finalize where they define behavior.
 - Plans are written with the repo's own `writing-plans` skill, part of the copied `.claude`. No session loads a plugin.
 - The user decided (2026-12-26): superpowers is not part of the with-skills setup.
 - The user decided (2026-12-26): Fable writes the comparison of the benchmark's results and is its reviewer.
+- The user decided (27 Dec 2026): Fable at high effort makes and reviews every reference; Fable is the judge of scores and of the review test's findings; between wrappers with the same passed runs a free, open-source wrapper comes before Claude Code, then the fewest tokens decide; the review test runs without and with skills, 72 reviews per model, reported apart.
 - The starter's skill copy change puts the skill originals in `skills/` and committed copies in `.claude/skills` and `.agents/skills`. The with-skills copy takes `.claude` only; the runner builds `.agents/skills` itself where a wrapper needs it (Task 38).
 - The proxy listens on port 11500 of 127.0.0.1; a sandbox reaches it as `host.docker.internal:11500`.
 - Where builds run is `--builds local` or `--builds sandbox` (the default; before Task 3A it stops with "the sandbox is not built yet"). `local` is refused for any setup, review or copy with a local model.
@@ -635,7 +636,7 @@ Assert_the_skilled_writer_prompt_says_what_replaces_real_work()  // ticket = tra
 
 **Interfaces:**
 - Consumes: `ReviewLoop` (with `MaxReviews: 4`), `Grader`.
-- Produces: `Reference.CreateAsync(Ticket) : Task<ReferenceResult>` = `Accepted(string Diff)` (only `src/` and `tests/`, written to `reference.diff`) | `Rejected(string Why)`. Setup is fixed: `opus@high/opus@high+skills`.
+- Produces: `Reference.CreateAsync(Ticket) : Task<ReferenceResult>` = `Accepted(string Diff)` (only `src/` and `tests/`, written to `reference.diff`) | `Rejected(string Why)`. Setup is fixed: `fable@high/fable@high+skills`.
 
 - [ ] Write the failing tests: `Assert_a_clean_review_and_passing_hidden_tests_store_the_diff()`, `Assert_four_unclean_reviews_store_nothing()`, `Assert_failing_hidden_tests_store_nothing()`, `Assert_a_failing_check_stores_nothing()`, `Assert_the_solver_never_sees_the_hidden_tests()`, `Assert_an_old_reference_is_removed_when_rejected()`.
 - [ ] Implement; a rejected ticket prints that a person has to look.
@@ -655,7 +656,7 @@ Assert_the_skilled_writer_prompt_says_what_replaces_real_work()  // ticket = tra
 
 **Files:** Create `Judging/Judge.cs`, `tools/model-bench/judge.md` (the spec's rubric word for word; answer one line `<letter>: <1-5>` each); tests `JudgeTests.cs`; modify `Report.cs`, `CommandLine.cs` (`--judge`), the wiki page.
 
-**Interfaces:** `Report.Write` also takes `IReadOnlyList<Score> scores`. Produces `record Score(string Ticket, string TicketHash, string DiffHash, string ReferenceHash, string RubricHash, string JudgeModel, string JudgeSession, int Points)`, saved in `bench-results/scores/`; `Judge.RunAsync() : Task<JudgeResult>`. The judge is `opus@high` with no tools.
+**Interfaces:** `Report.Write` also takes `IReadOnlyList<Score> scores`. Produces `record Score(string Ticket, string TicketHash, string DiffHash, string ReferenceHash, string RubricHash, string JudgeModel, string JudgeSession, int Points)`, saved in `bench-results/scores/`; `Judge.RunAsync() : Task<JudgeResult>`. The judge is `fable@high` with no tools.
 
 - [ ] Write the failing tests: `Assert_groups_have_at_most_4_and_always_the_reference()`, `Assert_letters_are_random_and_mapped_back()` (seeded `Random`), `Assert_only_passing_diffs_are_scored()`, `Assert_the_judge_sees_only_src_and_tests()`, `Assert_a_scored_diff_is_not_scored_again()`, `Assert_a_change_of_diff_ticket_reference_rubric_or_model_scores_again()`, `Assert_an_answer_with_a_missing_letter_stores_nothing_for_the_group()`, `Assert_the_report_shows_the_mean_beside_the_references_score()`.
 - [ ] Implement; verify; commit `<KEY> Model benchmark: blind scores`.
@@ -936,7 +937,7 @@ Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 - Produces:
   - `FirstStage.TicketNames` = `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool`, `3-3-loan-limit`; `FirstStage.RunAsync(IReadOnlyList<Wrapper>, IReadOnlyList<ModelChoice>) : Task<StageReportResult>`: for each pair and ticket one run of the setup `model@nothink~wrapper`, then the report.
   - `StageReport.Write(IReadOnlyList<RunResult> results, IReadOnlyList<Wrapper> wrappers, IReadOnlyList<ModelChoice> models, IReadOnlyDictionary<string, string> currentKeys) : StageReportResult(string Markdown, Winner Winner)`, `Winner` = `Chosen(Wrapper Value)` | `NoWinner(string Why)`. Saved as `bench-results/first-stage.md`; a chosen winner is written to `bench-results/winner.txt`.
-  - `StageReportResult` also has `TwoBest Best` = `Pair(Wrapper First, Wrapper Second)` | `NoPair(string Why)`; a pair is written to `bench-results/two-best.txt`, in order. `TwoBest.WithoutSubagents : IReadOnlySet<Wrapper>` starts empty and is filled by Task 38; `TwoBest.cs` is in no run's key. `StageReport.Order(...)` gives the order of criterion 21, which Task 39 uses again.
+  - `StageReportResult` also has `TwoBest Best` = `Pair(Wrapper First, Wrapper Second)` | `NoPair(string Why)`; a pair is written to `bench-results/two-best.txt`, in order. `TwoBest.WithoutSubagents : IReadOnlySet<Wrapper>` starts empty and is filled by Task 38; `TwoBest.cs` is in no run's key. `StageReport.Order(...)` gives the order of criterion 21 (passed runs; in a tie every other wrapper, all free and open source, before Claude Code; among those the fewest input and output tokens), which Task 39 uses again.
 
 - [ ] Write the failing tests:
 
@@ -946,8 +947,9 @@ Assert_stage_runs_have_no_skills_reviewer_or_thinking()
 Assert_a_claude_model_is_refused()
 Assert_a_call_without_models_is_refused()
 Assert_the_most_passed_runs_win()
-Assert_a_tie_goes_to_claude_code()
-Assert_a_tie_without_claude_code_goes_to_fewer_tokens()
+Assert_a_tie_goes_to_an_open_source_wrapper_before_claude_code()   // also when Claude Code used fewer tokens
+Assert_a_tie_among_open_source_wrappers_goes_to_fewer_tokens()
+Assert_claude_code_wins_only_with_more_passed_runs_than_every_other()
 Assert_no_passed_run_names_no_winner_and_keeps_the_record()
 Assert_a_missing_or_outdated_result_makes_a_wrapper_incomplete_and_names_no_winner()
 Assert_one_named_wrapper_names_no_winner()
@@ -1000,7 +1002,7 @@ Assert_second_stage_runs_have_skills_and_no_reviewer_or_thinking()
 Assert_it_is_refused_while_no_two_best_are_recorded()
 Assert_it_is_refused_while_skills_are_not_built_for_one_of_the_two()
 Assert_a_claude_model_or_a_call_without_models_is_refused()
-Assert_the_winner_with_skills_follows_the_first_stages_order()   // passed runs, then Claude Code, then tokens
+Assert_the_winner_with_skills_follows_the_first_stages_order()   // passed runs, then open source before Claude Code, then tokens
 Assert_no_passed_run_or_a_missing_result_names_none_and_keeps_the_record()
 Assert_the_first_stages_winner_record_is_untouched()
 Assert_a_setup_with_skills_uses_the_winner_with_skills_else_claude_code()
@@ -1030,7 +1032,7 @@ Once for each wrapper other than Claude Code that `winner.txt` or `winner-skills
 
 ### Task 24A: Review cases (criterion 27)
 
-Needs Tasks 16 to 21 (self-test and the four first tickets), Task 17 (their Opus references) and Task 23A (`FirstStage.TicketNames`). The cases are written and self-tested with `--builds local`, so in a cloud session, as for tickets.
+Needs Tasks 16 to 21 (self-test and the four first tickets), Task 17 (their Fable references) and Task 23A (`FirstStage.TicketNames`). The cases are written and self-tested with `--builds local`, so in a cloud session, as for tickets.
 
 **Files:**
 - Create: `Copies/ReviewCases.cs`; `planted-1.diff`, `planted-1.md`, `planted-2.diff`, `planted-2.md` in `tools/model-bench/tickets/{1-1-due-day-fee,1-2-search-capitals,1-3-returned-tool,3-3-loan-limit}/`; test `ReviewCasesTests.cs`
@@ -1070,36 +1072,41 @@ public void Assert_a_ticket_with_planted_changes_has_a_clean_and_two_planted_cas
 - [ ] **Step 6: A fresh Opus reviewer** gets ticket, hidden tests, reference and each planted change with its line, and answers: does the line say what the diff breaks, would the change pass a quick look, did the reference's tests change only as far as the check needs, and has every criterion the reference tests still a plausible passing test? Fix until all are yes.
 - [ ] **Step 7: Commit** `<KEY> Model benchmark: review cases`.
 
-### Task 24B: Review test run, judging and report (criteria 28, 29)
+### Task 24B: Review test run, judging and report (criteria 28, 29, 34)
+
+Needs Task 24A, Task 8 (the reviewer) and Task 10 (with skills). For a local model it also needs stage 3: the first stage's winner for the reviews without skills, and Tasks 38 and 39 for those with skills. Nothing of stage 1 or 2 is changed by it.
 
 **Files:**
 - Create: `Running/{ReviewTest,ReviewStore,UsageWait}.cs`, `Judging/FindingMatches.cs`, `tools/model-bench/judge-findings.md`; tests `ReviewTestTests.cs`, `FindingMatchesTests.cs`
 - Modify: `Running/{RepeatedRuns,RunKey}.cs`, `Judging/Report.cs`, `ReportTests.cs`, `CommandLine.cs` (`--review-test <list of model[@level]>`; `--judge` also matches findings), README, `docs/wiki/model-bench.md`
 
 **Interfaces:**
-- Consumes: `ReviewCases.Of`, `Workspace.Apply`, `ReviewLoop.RunAsync` with `MaxReviews: 1` (one review, no fix, the writer is never called), `ReviewFindings.Read`, `RunKey`, `ISessionRunner`, `ModelIdResolver`, `FirstStage` winner record.
+- Consumes: `ReviewCases.Of`, `Workspace.Apply`, `ReviewLoop.RunAsync` with `MaxReviews: 1` (one review, no fix, the writer is never called), `ReviewFindings.Read`, `RunKey`, `ISessionRunner`, `ModelIdResolver`, `SkillSet.Full` and the with-skills copy (Task 10), the winner records of both stages (`Winners`, Tasks 23A and 39).
 - Produces:
   - `record ReviewResult(string Ticket, string Case, string Setup, int Repeat, RunKey Key, ReviewVerdict Verdict, string Findings, FailReason Reason, IReadOnlyList<RoleUsage> Usage, int ServerRequests, IReadOnlyList<WrapperVersion> Versions)`; `Usage`, `ServerRequests` and `Versions` come from the `SessionTotals` given to the loop, `Reason` from `Ended`, the transcript lies beside `result.json`.
   - `ReviewStore(string resultsFolder)`: `Folder(ReviewResult-key parts, BuildPlace place)` = `reviews/<ticket>/<case>/<setup>/<repeat>/`, or `reviews-local/...` for `Local`; `Save`, `TryRead`, `ReadAll` (both places). `ReviewResult` gains `BuildPlace Place`, the review tables name the place and never add up two places, and `--regrade` leaves reviews alone. Tests: `Assert_reviews_of_the_two_build_places_lie_in_two_folders()`, `Assert_the_review_tables_name_the_build_place()`.
-  - `ReviewTest.RunAsync(IReadOnlyList<ModelChoice> reviewers) : Task<ReviewTestResult>` = `Done(IReadOnlyList<ReviewResult>)` | `Stopped(string Reason)`: every case of every ticket, 3 times each. The `Setup` it builds has the model as writer and reviewer, no skills, and `Setup.Resolve(winners)` (without skills, so the first stage's winner); the refusals of Task 9A concern ticket runs only, except that of `--builds local`, which a review test with a local reviewer gets too (test `Assert_builds_on_the_computer_are_refused_with_a_local_reviewer()`).
+  - `ReviewTest.RunAsync(IReadOnlyList<ModelChoice> reviewers) : Task<ReviewTestResult>` = `Done(IReadOnlyList<ReviewResult>)` | `Stopped(string Reason)`: every case of every ticket, 3 times without skills and 3 times with skills: with the 12 cases 72 reviews per model, 36 and 36. It builds two `Setup`s, each with the model as writer and reviewer, one without skills and one `+skills`, and `Setup.Resolve(winners)` gives a local model the first stage's winner without skills and the second stage's with skills, else Claude Code. The `+skills` setup has another setup text, so its reviews lie in folders of their own and are rows of their own; the refusals of Task 9A concern ticket runs only, except that of `--builds local`, which a review test with a local reviewer gets too (test `Assert_builds_on_the_computer_are_refused_with_a_local_reviewer()`).
   - `RunKey.ForCase(RunKey run, ReviewCase reviewCase) : RunKey`: adds the case's diffs to `Ticket`, not its line (the reviewer never sees it; `FindingMatches` stores it).
   - `UsageWait.ForAsync(DateTimeOffset resetsAt)`: the wait of `RepeatedRuns` (reset + 1 min; unknown: 15 min), used by both.
-  - `FindingMatches.RunAsync() : Task<MatchResult>`: `opus@high`, no tools; input is the numbered Critical and Important findings and the defect line, answer one line `<number>: yes|no` each; stored in `bench-results/scores/` with finding, defect line, judge model and session.
+  - `FindingMatches.RunAsync() : Task<MatchResult>`: `fable@high`, no tools; input is the numbered Critical and Important findings and the defect line, answer one line `<number>: yes|no` each; stored in `bench-results/scores/` with finding, defect line, judge model and session.
 
 - [ ] **Step 1: Write the failing tests for the run:**
 
 ```csharp
 [Fact]
-public async Task Assert_each_model_reviews_each_case_3_times_without_a_writer_call()
+public async Task Assert_each_model_reviews_each_case_3_times_without_and_3_times_with_skills_and_no_writer_call()
 {
     await reviewTest.RunAsync([Haiku, Sonnet]);   // mock repository: 1 ticket, 3 cases
 
-    Assert.Equal(18, sessions.Calls.Count);
+    Assert.Equal(36, sessions.Calls.Count);   // 2 models x 3 cases x 3 repeats x 2 (without and with skills)
+    Assert.Equal(18, sessions.Calls.Count(call => call.Skills == SkillSet.Full));
     Assert.All(sessions.Calls, call => Assert.Equal(Role.Reviewer, call.Role));
 }
 // Assert_the_reviewer_sees_neither_hidden_tests_nor_the_defect_line()   no file in the work folder, no prompt text holds them
 // Assert_a_claude_reviewer_may_build_and_test()                         scope has CanBuild true
 // Assert_a_local_model_reviews_in_the_winners_wrapper_else_claude_code()
+// Assert_a_local_model_reviews_with_skills_in_the_winner_with_skills_else_claude_code()
+// Assert_a_review_with_skills_gets_the_with_skills_copy_its_origin_and_the_same_review_prompt()
 // Assert_a_failed_or_unreadable_review_is_stored_and_not_repeated()     FailReason.TurnCap; Verdict Unreadable
 // Assert_not_clean_without_a_readable_finding_stays_not_clean()         on a clean case it counts as wrongly not clean
 // Assert_a_usage_limit_waits_and_repeats()                              mock time, as in RepeatedRunsTests
@@ -1125,10 +1132,13 @@ public void Assert_the_report_shows_the_review_figures_per_model_level_and_wrapp
     var report = Report.Write(inputs);
 
     Assert.Contains("| haiku@low | 2/6 | 1 | 1/3 | 1 | 0 |", report);   // found, unmatched, wrongly not clean, failed, unjudged
+    Assert.Contains("| haiku@low+skills | 3/6 | 0 | 0/3 | 0 | 0 |", report);   // a row of its own, never added to the one above
     Assert.Contains("| 1-1-due-day-fee planted-1 | 2/3 |", report);
 }
 // Assert_review_tokens_are_means_per_review_by_model()
 // Assert_two_wrappers_of_a_model_are_two_rows()
+// Assert_a_model_without_reviews_with_skills_shows_that_part_as_not_run()
+// Assert_findings_are_matched_by_fable_at_high_effort()
 // Assert_an_outdated_case_review_is_left_out_and_said()
 // Assert_reviews_with_different_shared_keys_are_never_added_up()
 ```

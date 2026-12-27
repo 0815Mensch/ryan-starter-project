@@ -1,7 +1,7 @@
 # model-bench
 
 ## Description
-Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? A repeatable benchmark runs a coding tool headless on 15 tickets of an invented C# project, grades each result with hidden tests and compares it with an Opus reference. A review test shows how well each model reviews. Nothing of it is built yet.
+Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? A repeatable benchmark runs a coding tool headless on 15 tickets of an invented C# project, grades each result with hidden tests and compares it with a Fable reference. A review test shows how well each model reviews, without and with skills. Nothing of it is built yet.
 
 ## From "accepted" to the first run
 No benchmark run is possible on the day this is accepted: the runner, the invented project and the tickets do not exist, and earlier code is not reused.
@@ -30,9 +30,9 @@ Each stage ends with something that runs. A stage's tasks are in the [plan](work
 | Stage | Adds | Then possible | Needs the PC |
 |---|---|---|---|
 | 1 | Project, runner for Claude models without skills, 4 tickets, report | Passes and tokens on 4 tickets (choice A) | No |
-| 2 | Reviewer, with skills, Opus reference, blind scores, ladder, the other 11 tickets | All 15 tickets and every setup, for Claude models | No |
+| 2 | Reviewer, with skills, Fable reference, blind scores, ladder, the other 11 tickets | All 15 tickets and every setup, for Claude models | No |
 | 3 | Sandbox, local models, six wrappers, first stage, second stage | Local models; the wrapper comparison, without skills and, for its two best, with skills | Yes |
-| 4 | Review test | How well each model reviews | For local models |
+| 4 | Review test, without and with skills | How well each model reviews | For local models |
 | Last | The full run; Fable writes the comparison, a fresh Fable session reviews it | The answer to the question above | Yes |
 
 ## Scope
@@ -42,7 +42,7 @@ In:
 - A sandbox (Docker Sandboxes, `sbx`) around every session of a local model and every build of code it wrote.
 - Setups: one session; one session with self-review (a fresh session of the same model); writer plus a different reviewer. Each with or without skills.
 - With skills: the repository's full way of working (`CLAUDE.md`, `AGENTS.md`, `.claude`, the scripts its skills run, subagents). No plugin. Without skills: bare.
-- A review test: every model reviews the same fixed changes, some clean, some with a planted defect.
+- A review test: every model reviews the same fixed changes, some clean, some with a planted defect, without skills and with skills.
 
 What replaces real work with skills: the ticket file is the tracker, a throwaway repository on disk replaces GitHub, nobody answers questions. So no user accepts a spec, and there is no pull request, review comment or CI.
 
@@ -55,6 +55,9 @@ Decided by the owner:
 - Fable writes the comparison of the results and is its reviewer.
 - The superpowers plugin is not part of the with-skills setup.
 - After the first stage, its two best wrappers are also compared with skills (27 Dec 2026). The first run (choice A) and stages 1 and 2 stay as they are.
+- Fable at high effort makes and reviews every reference, and Fable is the judge: it scores the changes and matches the review test's findings (27 Dec 2026).
+- Between wrappers with the same number of passed runs, a free, open-source wrapper comes before Claude Code; then the fewest tokens decide (27 Dec 2026).
+- The review test runs with skills too, and reports the two apart (27 Dec 2026).
 - A sandbox around every local model, which reaches only the model server.
 - Everything is public, hidden tests and references included. Future models may be trained on them.
 
@@ -92,8 +95,8 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 - [ ] 12. Given a session of a Claude model, then a shell command is refused unless it is on a list: build, test and check the copy, and with skills also local git work inside the work folder. Network tools, installs and other remotes are never on it. A run that used a path outside its work folder is stored as failed and shown as flagged.
 
 ### Reference, judging, report
-- [ ] 13. Given `--reference`, then Opus at high effort solves the ticket with skills and without the hidden tests, and fresh Opus sessions review it until one finds nothing Critical or Important, at most 4 rounds. Otherwise no reference is stored and the ticket is not used until a person has looked.
-- [ ] 14. Given `--judge`, then Opus scores passing changes from 1 to 5 by the rubric, blind, in groups of at most 4 that always include the reference. A change is scored once.
+- [ ] 13. Given `--reference`, then Fable at high effort solves the ticket with skills and without the hidden tests, and fresh Fable sessions at high effort review it until one finds nothing Critical or Important, at most 4 rounds. Otherwise no reference is stored and the ticket is not used until a person has looked.
+- [ ] 14. Given `--judge`, then Fable scores passing changes from 1 to 5 by the rubric, blind, in groups of at most 4 that always include the reference. A change is scored once.
 - [ ] 15. Given the report, then it shows per setup and tier: passes out of 9, flagged runs, failures per reason, the mean score beside the reference's, and per role and model the tokens per run with one weighted figure (cost at API prices; none for local models).
 - [ ] 16. Given resumed sessions, then their running totals are counted once.
 
@@ -102,7 +105,7 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 - [ ] 18. Given a session of a local model, then inside its sandbox no command or path is restricted, and the wrapper has no user settings, instruction files of the user, memory, MCP or web.
 - [ ] 19. Given a local model, then of the model server's failures only these stop the runner: it cannot be reached, it stops, or it cannot load the model. An error the model's output causes fails the run. A prompt the server refuses as too long is the context limit, and no wrapper reaches the server in a way that cuts a prompt without saying so.
 - [ ] 20. Given a `--wrappers` call has made its runs, then its report shows per wrapper and model the passed runs, failures per reason, turns and tokens, counted alike for every wrapper.
-- [ ] 21. Given at least two wrappers are named and each has a current result for every named model and ticket, then the report orders them by passed runs; in a tie Claude Code first if it is among them, else the fewest tokens. It records the first as winner and the two best (assumption above) for the second stage. Otherwise, or with no passed run, it names none. A later setup without skills, with a local model, that names no wrapper uses the winner.
+- [ ] 21. Given at least two wrappers are named and each has a current result for every named model and ticket, then the report orders them by passed runs; in a tie a free, open-source wrapper (OpenCode, Codex CLI, Pi, Qwen Code, Goose) comes before Claude Code, and among those the one with the fewest tokens comes first. It records the first as winner and the two best (assumption above) for the second stage. Otherwise, or with no passed run, it names none. A later setup without skills, with a local model, that names no wrapper uses the winner.
 
 ### Second stage: the two best wrappers with skills
 Numbers 31 to 33 follow criterion 30: numbers are never changed.
@@ -119,8 +122,9 @@ Numbers 31 to 33 follow criterion 30: numbers are never changed.
 
 ### Review test
 - [ ] 27. Given the review cases, then each of the four first tickets has three fixed changes: the reference (clean) and the reference with one of two planted defects. A planted one fails at least one hidden test, the self-test verifies this, and a fresh reviewer confirms the cases.
-- [ ] 28. Given `--review-test` with a list of models, then each reviews each of the 12 cases 3 times, each time in a fresh session without skills that gets what a reviewer gets in a run. Nobody fixes anything.
-- [ ] 29. Given the report, then it shows per model, level and wrapper: planted defects found (of 24), findings that name no planted defect, clean cases answered "Not clean" (of 12), failed reviews and tokens. Opus decides whether a finding names the planted defect. The owner picks the reviewer of a chain from these figures.
+- [ ] 28. Given `--review-test` with a list of models, then each reviews each of the 12 cases 3 times without skills, each time in a fresh session that gets what a reviewer gets in a run, and as often with skills (criterion 34). Nobody fixes anything.
+- [ ] 29. Given the report, then it shows per model, level and wrapper, without skills and with skills apart: planted defects found (of 24), findings that name no planted defect, clean cases answered "Not clean" (of 12), failed reviews and tokens. Fable decides whether a finding names the planted defect. The owner picks the reviewer of a chain from these figures.
+- [ ] 34. Given `--review-test`, then each model also reviews each of the 12 cases 3 times with skills, as a reviewer with skills does in a run: 72 reviews per model, 36 without skills and 36 with. The two are never added up. A local model reviews with skills in the wrapper of the second stage's winner. (Number 34 follows criterion 33.)
 
 ### Where builds run
 - [ ] 30. Given `--builds local`, then the builds and tests the runner starts run on the computer, in a throwaway duplicate. It is refused for a setup or review with a local model. Results and reviews built on the computer are kept in folders of their own, which a sandbox run never empties or overwrites, and results built in different places are never added up. Given `--regrade`, then stored results that are still current are graded again in the sandbox from their stored change, without a new session, and stored as sandbox results; reviews are not.
@@ -163,5 +167,5 @@ One slice is one task of the [plan](work/plan.md), with the same number, and one
 | 1 | 11 to 15 the project; 1 copy; 2 session; 3 stored result; 4 grading; 5 limits and repeats; 6 shell list; 7 outside paths; 16 self-test; 18 to 21 the four first tickets; 23 report; 23R the first run (choice A) | 1 to 4, 6, 9 to 12, 15, 16, 30 |
 | 2 | 8 reviewer; 10 with skills; 17 reference; 22 ladder; 24 scores; 25 to 35 the other tickets | 3 to 5, 7, 12 to 15 |
 | 3 | 0a sandbox check; 3A sandbox for builds, `--regrade`; 9 local models; 0b wrapper check; 9A to 9F one wrapper each; 23A first stage; 38 skills and subagents in the two best; 39 second stage; 37 resume for the winners | 8, 10, 17 to 26, 30 to 33 |
-| 4 | 24A review cases; 24B review test | 27 to 29 |
+| 4 | 24A review cases; 24B review test | 27 to 29, 34 |
 | Last | 36 the full run and the comparison | all |
