@@ -69,6 +69,22 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(score.passed, 2)
         self.assertEqual(messages, ["says yes: refused"])
 
+    def test_score_task_counts_each_kind_of_failed_run(self) -> None:
+        failures = [httpx.ConnectError("refused"), ValueError("bad reply"), KeyError("response"), OSError("no build")]
+        for failure in failures:
+            with self.subTest(failure=type(failure).__name__):
+                messages: list[str] = []
+                answers = [failure, {"response": "yes"}, {"response": "yes"}]
+                score = score_yes_task(answers, report_error=messages.append)
+                self.assertEqual(score.passed, 2)
+                self.assertEqual(messages, [f"says yes: {failure}"])
+
+    def test_score_task_stops_at_a_programming_error(self) -> None:
+        messages: list[str] = []
+        with self.assertRaises(TypeError):
+            score_yes_task([TypeError("bug in the bench")], report_error=messages.append)
+        self.assertEqual(messages, [])
+
     def test_score_task_shows_an_error_before_the_next_run(self) -> None:
         events: list[str] = []
 

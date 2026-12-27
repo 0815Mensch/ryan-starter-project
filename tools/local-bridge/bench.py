@@ -228,7 +228,7 @@ def score_task(task: Task, *, think: bool, report_error: Callable[[str], None]) 
         started = time.time()
         try:
             attempt = run_once(task, think=think)
-        except Exception as error:
+        except (httpx.HTTPError, ValueError, KeyError, OSError) as error:
             report_error(f"{task.name}: {error}")
         else:
             passed += attempt.is_correct
