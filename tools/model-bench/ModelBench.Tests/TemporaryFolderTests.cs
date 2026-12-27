@@ -5,6 +5,8 @@ namespace ModelBench.Tests;
 [Collection(ProcessEnvironment.Name)]
 public sealed class TemporaryFolderTests : IDisposable
 {
+    private const string AnyText = "keep";
+
     private readonly TemporaryFolder _folder = TemporaryFolder.Create("test-emptied");
 
     private readonly TemporaryFolder _outside = TemporaryFolder.Create("test-outside");
@@ -19,39 +21,37 @@ public sealed class TemporaryFolderTests : IDisposable
     public void Assert_emptying_removes_read_only_files()
     {
         string file = Path.Combine(_folder.Path, "objects", "ab", "cdef");
-        TestFile.Write(path: file, text: "keep");
+        TestFile.Write(path: file, text: AnyText);
         File.SetAttributes(file, FileAttributes.ReadOnly);
 
         TemporaryFolder.Empty(_folder.Path);
 
-        Assert.Empty(Directory.EnumerateFileSystemEntries(_folder.Path));
+        AssertIsEmpty(_folder.Path);
     }
 
     [Fact]
     public void Assert_emptying_never_follows_a_link_out()
     {
-        string survivor = Path.Combine(_outside.Path, "survivor.txt");
-        TestFile.Write(path: survivor, text: "keep");
+        string survivor = WriteSurvivor(_outside.Path);
         File.SetAttributes(survivor, FileAttributes.ReadOnly);
         LinkOrSkip.CreateFolderLink(link: Path.Combine(_folder.Path, "link"), target: _outside.Path);
         LinkOrSkip.CreateFileLink(link: Path.Combine(_folder.Path, "file-link"), target: survivor);
 
         TemporaryFolder.Empty(_folder.Path);
 
-        Assert.Empty(Directory.EnumerateFileSystemEntries(_folder.Path));
+        AssertIsEmpty(_folder.Path);
         Assert.True(File.GetAttributes(survivor).HasFlag(FileAttributes.ReadOnly));
     }
 
     [Fact]
     public void Assert_a_link_is_not_emptied_as_a_folder()
     {
-        string survivor = Path.Combine(_outside.Path, "survivor.txt");
-        TestFile.Write(path: survivor, text: "keep");
+        string survivor = WriteSurvivor(_outside.Path);
         string link = Path.Combine(_folder.Path, "link");
         LinkOrSkip.CreateFolderLink(link: link, target: _outside.Path);
 
-        Assert.Throws<InvalidOperationException>(() => TemporaryFolder.Empty(link));
-        Assert.Throws<InvalidOperationException>(() => TemporaryFolder.Empty(Path.Combine(link, "below")));
+        AssertRefusesToEmpty(link);
+        AssertRefusesToEmpty(Path.Combine(link, "below"));
         Assert.True(File.Exists(survivor));
     }
 
@@ -59,15 +59,14 @@ public sealed class TemporaryFolderTests : IDisposable
     public void Assert_only_folders_of_the_runner_are_emptied()
     {
         string root = Path.Combine(_folder.Path, "modelbench");
-        string survivor = Path.Combine(root, "survivor.txt");
-        TestFile.Write(path: survivor, text: "keep");
+        string survivor = WriteSurvivor(root);
 
-        ProcessEnvironment.RunWith(variable: ProcessEnvironment.TempVariable, value: _folder.Path, action: () =>
+        RunWithSystemTemp(_folder.Path, () =>
         {
-            Assert.Throws<InvalidOperationException>(() => TemporaryFolder.Empty(_folder.Path));
-            Assert.Throws<InvalidOperationException>(() => TemporaryFolder.Empty(root));
+            AssertRefusesToEmpty(_folder.Path);
+            AssertRefusesToEmpty(root);
             string escape = Path.Combine(root, "run", "..", "..");
-            Assert.Throws<InvalidOperationException>(() => TemporaryFolder.Empty(escape));
+            AssertRefusesToEmpty(escape);
         });
 
         Assert.True(File.Exists(survivor));
@@ -78,15 +77,30 @@ public sealed class TemporaryFolderTests : IDisposable
     {
         string results = Path.Combine(_folder.Path, "bench-results");
         string run = Path.Combine(results, "runs");
-        TestFile.Write(path: Path.Combine(run, "result.json"), text: "keep");
+        TestFile.Write(path: Path.Combine(run, "result.json"), text: AnyText);
 
-        ProcessEnvironment.RunWith(variable: ProcessEnvironment.TempVariable, value: _outside.Path, action: () =>
+        RunWithSystemTemp(_outside.Path, () =>
         {
-            Assert.Throws<InvalidOperationException>(() => TemporaryFolder.Empty(results));
+            AssertRefusesToEmpty(results);
             TemporaryFolder.Empty(run);
         });
 
-        Assert.Empty(Directory.EnumerateFileSystemEntries(run));
+        AssertIsEmpty(run);
     }
 
+    private static string WriteSurvivor(string folder)
+    {
+        string survivor = Path.Combine(folder, "survivor.txt");
+        TestFile.Write(path: survivor, text: AnyText);
+        return survivor;
+    }
+
+    private static void RunWithSystemTemp(string folder, Action action) =>
+        ProcessEnvironment.RunWith(variable: ProcessEnvironment.TempVariable, value: folder, action: action);
+
+    private static void AssertRefusesToEmpty(string path) =>
+        Assert.Throws<InvalidOperationException>(() => TemporaryFolder.Empty(path));
+
+    private static void AssertIsEmpty(string folder) =>
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder));
 }
