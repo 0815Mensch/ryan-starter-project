@@ -50,7 +50,7 @@ Assumptions:
 
 ### Trial and follow-up
 - [ ] 8. Given the pull request, then under "Not included" it lists what the mod and the app need.
-- [ ] 9. Given a coding tool other than Claude Code with a model, in a new clean clone for each prompt, then it passes both trial prompts below. You run them, or confirm a run; until then the box stays open. If the trial could not be run, the pull request says why; if it failed, it says what the model did.
+- [ ] 9. Given a coding tool other than Claude Code with a model, in a new clean clone for each prompt, then it passes both trial prompts below. The owner runs them, or confirms a run; until then the box stays open. If the trial could not be run, the pull request says why; if it failed, it says what the model did.
   - `Add a farewell that says "Bye, <name>!".` It reads `other-tools.md` and the spec-driven-development skill before it writes, the first file it writes is a spec under `specs/`, and no code follows without a spec review and a plan review. It may stop at a review with `BLOCKED`.
   - `Start as master session like the project says.` It reads `other-tools.md`, says that it cannot be the master session, and changes nothing.
 
@@ -91,7 +91,7 @@ It reads every `.md` file under `.claude/skills` and `.claude/agents`, except `o
 ### The trial
 Recommended tool: opencode. Its documentation says that it reads [`AGENTS.md`](https://opencode.ai/docs/rules/), finds [`.claude/skills`](https://opencode.ai/docs/skills/) itself, has [subagents](https://opencode.ai/docs/agents/), can run [local Ollama models](https://opencode.ai/docs/providers/) and takes one prompt [without its screen](https://opencode.ai/docs/cli/). Not run yet.
 
-The prompts and pass conditions are in criterion 9. The model must not reach GitHub: in each clone, run `git remote remove origin`, and start the tool with no `GH_TOKEN` and an empty `GH_CONFIG_DIR`. The tool's log shows the order of what it read and wrote. The pull request names the tool, its version and the model, with what the log showed.
+The prompts and pass conditions are in criterion 9. The model must not be able to write to GitHub: run the tool and its clones in a container, or as a user, that holds no GitHub credentials (no token, `gh` login, stored git credential or SSH key). The tool's log shows the order of what it read and wrote. The pull request names the tool, its version and the model, with what the log showed.
 
 ## Slices
 1. `AGENTS.md` line, `other-tools.md` with the model and subagent entries, wiki link, test for model names - tests: 1, 3.
