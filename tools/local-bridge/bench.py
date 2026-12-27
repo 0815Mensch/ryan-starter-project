@@ -219,7 +219,7 @@ def run_once(task: Task, *, think: bool) -> Attempt:
     return Attempt(is_correct=is_correct, answer=answer, tokens_per_second=tokens_per_second)
 
 
-def score_task(task: Task, *, think: bool, progress: Callable[[str], None]) -> Score:
+def score_task(task: Task, *, think: bool, report_error: Callable[[str], None]) -> Score:
     passed = 0
     seconds_total = 0.0
     tokens_total = 0.0
@@ -229,7 +229,7 @@ def score_task(task: Task, *, think: bool, progress: Callable[[str], None]) -> S
         try:
             attempt = run_once(task, think=think)
         except Exception as error:
-            progress(f"{task.name}: {error}")
+            report_error(f"{task.name}: {error}")
         else:
             passed += attempt.is_correct
             tokens_total += attempt.tokens_per_second
@@ -252,10 +252,15 @@ def format_row(score: Score) -> str:
             f"| {seconds:.1f} | {tokens_per_second:.0f} |")
 
 
-def run_think_section(*, think: bool, progress: Callable[[str], None]) -> list[str]:
+def run_think_section(
+    *,
+    think: bool,
+    progress: Callable[[str], None],
+    report_error: Callable[[str], None],
+) -> list[str]:
     scores: list[Score] = []
     for task in TASKS:
-        score = score_task(task, think=think, progress=progress)
+        score = score_task(task, think=think, report_error=report_error)
         progress(format_row(score))
         scores.append(score)
     lines = [f"## Thinking {'on' if think else 'off'}", "", *TABLE_HEADER]
@@ -285,7 +290,13 @@ def run_searches() -> list[str]:
     return lines
 
 
-def run_bench(model: str, *, thinking: bool, progress: Callable[[str], None]) -> pathlib.Path:
+def run_bench(
+    model: str,
+    *,
+    thinking: bool,
+    progress: Callable[[str], None],
+    report_error: Callable[[str], None],
+) -> pathlib.Path:
     server.DEFAULT_MODEL = model
     check_dotnet_sdk()
     report = [
@@ -294,11 +305,10 @@ def run_bench(model: str, *, thinking: bool, progress: Callable[[str], None]) ->
         "",
     ]
     for think in (False, True) if thinking else (False,):
-        report += run_think_section(think=think, progress=progress)
+        report += run_think_section(think=think, progress=progress, report_error=report_error)
     report += read_loaded_models()
     progress(server.index_codebase(str(ROOT)))
     report += run_searches()
-    # .gitignore hides bench-report*.md, so the name stays as it is.
     slug = re.sub(r"[^\w.]+", "-", model)
     report_path = pathlib.Path(__file__).with_name(f"bench-report-{slug}.md")
     report_path.write_text("\n".join(report), encoding="utf-8")
@@ -316,9 +326,10 @@ def main(command_line: list[str]) -> None:
         report_path = run_bench(
             model,
             thinking=THINK_FLAG in command_line,
-            progress=partial(print, file=sys.stderr, flush=True),
+            progress=partial(print, flush=True),
+            report_error=partial(print, file=sys.stderr, flush=True),
         )
-        print(f"\nDone: {report_path}", file=sys.stderr)
+        print(f"\nDone: {report_path}")
 
 
 if __name__ == "__main__":
