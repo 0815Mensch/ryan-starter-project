@@ -17,7 +17,7 @@ internal sealed class MockGh
 
     private const int SecondsForATooEarlyCall = 1;
 
-    private const string Script = $$"""
+    private static readonly string Script = $$"""
         #!/bin/sh
         folder="$(dirname "$0")"
         answer="$folder/$(printf %s "$2" | tr -c 'A-Za-z0-9' _)"
