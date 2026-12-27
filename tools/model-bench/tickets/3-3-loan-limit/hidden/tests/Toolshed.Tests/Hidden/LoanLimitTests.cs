@@ -6,7 +6,9 @@ public class LoanLimitTests
     private const string LadderId = "ladder-1";
     private const string SawId = "saw-1";
     private const string SanderId = "sander-1";
+    private const string JigsawId = "jigsaw-1";
     private const string AdaId = "member-1";
+    private const string BenId = "member-2";
 
     private static readonly DateOnly Today = new DateOnly(year: 2026, month: 3, day: 2);
 
@@ -20,8 +22,10 @@ public class LoanLimitTests
         catalogue.Add(new Tool(Id: LadderId, Name: "Folding Ladder"));
         catalogue.Add(new Tool(Id: SawId, Name: "Hand Saw"));
         catalogue.Add(new Tool(Id: SanderId, Name: "Belt Sander"));
+        catalogue.Add(new Tool(Id: JigsawId, Name: "Jigsaw"));
         MemberList members = new MemberList();
         members.Add(new Member(Id: AdaId, Name: "Ada"));
+        members.Add(new Member(Id: BenId, Name: "Ben"));
         _reservations = new ReservationBook(catalogue, members, countOpenLoans: CountOpenLoans);
         _register = new LoanRegister(catalogue, members, _reservations);
     }
@@ -97,6 +101,34 @@ public class LoanLimitTests
         BorrowResult next = Borrow(SanderId);
 
         Assert.IsType<BorrowResult.Borrowed>(next);
+    }
+
+    [Fact]
+    public void Assert_loans_of_another_member_do_not_count()
+    {
+        _register.Borrow(toolId: DrillId, memberId: BenId, Today);
+        _register.Borrow(toolId: LadderId, memberId: BenId, Today);
+        _register.Borrow(toolId: SawId, memberId: BenId, Today);
+
+        BorrowResult borrowed = Borrow(SanderId);
+        ReserveResult reserved = Reserve(JigsawId);
+
+        Assert.IsType<BorrowResult.Borrowed>(borrowed);
+        Assert.IsType<ReserveResult.Reserved>(reserved);
+    }
+
+    [Fact]
+    public void Assert_reservations_of_another_member_do_not_count()
+    {
+        _reservations.Reserve(toolId: DrillId, memberId: BenId, Today);
+        _reservations.Reserve(toolId: LadderId, memberId: BenId, Today);
+        _reservations.Reserve(toolId: SawId, memberId: BenId, Today);
+
+        BorrowResult borrowed = Borrow(SanderId);
+        ReserveResult reserved = Reserve(JigsawId);
+
+        Assert.IsType<BorrowResult.Borrowed>(borrowed);
+        Assert.IsType<ReserveResult.Reserved>(reserved);
     }
 
     private BorrowResult Borrow(string toolId) => _register.Borrow(toolId: toolId, memberId: AdaId, Today);

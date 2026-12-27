@@ -10,7 +10,7 @@ index 66731ea..4ad4e91 100644
 +    public sealed record LoanLimitReached : BorrowResult;
  }
 diff --git a/src/Toolshed/LoanRegister.cs b/src/Toolshed/LoanRegister.cs
-index 597b5c2..cff45d6 100644
+index 597b5c2..ec5bd8d 100644
 --- a/src/Toolshed/LoanRegister.cs
 +++ b/src/Toolshed/LoanRegister.cs
 @@ -3,6 +3,7 @@ namespace Toolshed;
@@ -34,7 +34,7 @@ index 597b5c2..cff45d6 100644
 -        _loans.Add(loan);
 -        reservations.Cancel(toolId);
 -        return new BorrowResult.Borrowed(loan);
-+        if (CountOpenLoans(memberId) + reservations.CountOtherReservations(memberId, toolId) >= LoanLimit)
++        if (reservations.IsAtLoanLimit(memberId, toolId))
 +        {
 +            return new BorrowResult.LoanLimitReached();
 +        }
@@ -43,13 +43,10 @@ index 597b5c2..cff45d6 100644
      }
  
      public ReturnResult Return(string toolId, DateOnly today)
-@@ -58,6 +56,22 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+@@ -58,6 +56,19 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
  
      public void Restore(Loan loan) => _loans.Add(loan);
  
-+    private int CountOpenLoans(string memberId) =>
-+        _loans.Count(loan => loan.MemberId == memberId && loan.State is ReturnState.Open);
-+
 +    private Loan Lend(string toolId, string memberId, DateOnly today)
 +    {
 +        Loan loan = new Loan(
@@ -67,14 +64,14 @@ index 597b5c2..cff45d6 100644
          loan.ToolId == toolId && loan.State is ReturnState.Open;
  }
 diff --git a/src/Toolshed/ReservationBook.cs b/src/Toolshed/ReservationBook.cs
-index 0c3d0df..d11acd5 100644
+index 0c3d0df..083e17d 100644
 --- a/src/Toolshed/ReservationBook.cs
 +++ b/src/Toolshed/ReservationBook.cs
 @@ -27,6 +27,11 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
              return new ReserveResult.AlreadyReserved();
          }
  
-+        if (CountOpenLoans(memberId) + CountOtherReservations(memberId, toolId) >= LoanRegister.LoanLimit)
++        if (IsAtLoanLimit(memberId, toolId))
 +        {
 +            return new ReserveResult.LoanLimitReached();
 +        }
@@ -82,12 +79,15 @@ index 0c3d0df..d11acd5 100644
          _reservations.Add(toolId, new Reservation(ToolId: toolId, MemberId: memberId, Made: today));
          return new ReserveResult.Reserved();
      }
-@@ -39,6 +44,9 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
+@@ -39,6 +44,12 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
      }
  
      public void Cancel(string toolId) => _reservations.Remove(toolId);
 +
-+    public int CountOtherReservations(string memberId, string toolId) =>
++    public bool IsAtLoanLimit(string memberId, string toolId) =>
++        CountOpenLoans(memberId) + CountOtherReservations(memberId, toolId) >= LoanRegister.LoanLimit;
++
++    private int CountOtherReservations(string memberId, string toolId) =>
 +        _reservations.Values.Count(reservation => reservation.MemberId == memberId && reservation.ToolId != toolId);
  }
  
@@ -105,10 +105,10 @@ index 5f6d487..2a033b0 100644
  }
 diff --git a/tests/Toolshed.Tests/HeldToolLimitTests.cs b/tests/Toolshed.Tests/HeldToolLimitTests.cs
 new file mode 100644
-index 0000000..82f444e
+index 0000000..25b0350
 --- /dev/null
 +++ b/tests/Toolshed.Tests/HeldToolLimitTests.cs
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,88 @@
 +namespace Toolshed.Tests;
 +
 +public class HeldToolLimitTests
@@ -180,6 +180,16 @@ index 0000000..82f444e
 +        _register.Return(SawId, Today);
 +
 +        BorrowResult result = _register.Borrow(toolId: SanderId, memberId: LendingFixture.AdaId, Today);
++
++        Assert.IsType<BorrowResult.Borrowed>(result);
++    }
++
++    [Fact]
++    public void Assert_another_member_has_their_own_limit()
++    {
++        _register.Borrow(toolId: SawId, memberId: LendingFixture.BenId, Today);
++
++        BorrowResult result = _register.Borrow(toolId: SanderId, memberId: LendingFixture.BenId, Today);
 +
 +        Assert.IsType<BorrowResult.Borrowed>(result);
 +    }
