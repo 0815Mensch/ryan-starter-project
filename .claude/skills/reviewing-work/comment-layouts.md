@@ -11,7 +11,7 @@ In this order:
 1. First line: `**Review** on <7-character commit>`
 2. Verdict: **Clean** or **Not clean**, with the open count in a few words
 3. **Findings**: `#`, severity, where, what, status (`fixed` or `open`)
-4. **Branches and loops**: every `if` and loop the change adds, test methods and helpers included (rows from the code pass and any fix pass; a final pass takes them from those): where, what, verdict (kept with reason, or the finding number)
+4. **Branches and loops**: every `if` and loop the change adds, test methods and helpers included (rows from the code or combined pass and any fix pass; a final pass takes them from those): where, what, verdict (kept with reason, or the finding number)
 5. **Acceptance criteria**: `#`, result (`proven`, `not proven`, or `waiting for you`), short evidence
 6. **Passes**: one line, e.g. `code, then fix; 3 findings, 2 fixed, 1 open`
 7. **Not checked**: short bullets
@@ -64,17 +64,16 @@ Verdict: **Clean**, 1 open finding (Minor).
 
 In this order:
 
-1. First line: `**Proof of testing** for <7-character commit>`. For a branch behind main, also the result with main merged in locally, naming that main commit
+1. First line: `**Proof of testing** for <7-character commit>`
 2. Verdict: **proven**, **partly** or **not proven**, with a few words
-3. Table: **What was run** and **Result** (literal result)
-4. **Not tested**: one bullet per step, each with who must do it
-5. `<details>` with the logs, screenshots or GIFs ([pictures.md](../writing-pr-descriptions/pictures.md))
+3. Table: **What was run** and **Result** (literal result). For a branch behind main, one row with the result with main merged in locally, naming that main commit
+4. **Not tested**: one bullet per step, each with who must do it (writing-pr-descriptions, "How to test", for steps a person runs)
+5. `<details>` with the logs, and screenshots or GIFs wherever applicable ([pictures.md](../writing-pr-descriptions/pictures.md))
 
 Rules behind it:
 
 - **proven**: all of it was run. **partly**: everything that can run here passed, and only the named steps that cannot run here are left. **not proven**: anything that can run here failed or was not run.
-- Only what really ran, with its literal result. CI alone is not enough. A docs-only PR says how it was checked.
-- After a new commit the proof is run again.
+- Run here: build, tests, scripts, the program itself, edge cases, each with its literal result. CI alone is not enough. A docs-only PR says how it was checked.
 
 Filled example:
 
