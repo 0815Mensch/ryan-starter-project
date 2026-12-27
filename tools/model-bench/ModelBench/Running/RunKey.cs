@@ -1,0 +1,127 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json;
+using ModelBench.Copies;
+using ModelBench.Sessions;
+
+namespace ModelBench.Running;
+
+public sealed record RunKey(string Ticket, string Shared)
+{
+    private static readonly string[] TicketInputs = ["ticket.md", "start.diff", "hidden"];
+
+    private static readonly string[] SkillInputs =
+    [
+        "CLAUDE.md",
+        "AGENTS.md",
+        ".claude",
+        ".githooks",
+        "tools/wait-job",
+        "tools/pr-status",
+        "tools/shared",
+    ];
+
+    public static RunKey Of(RunInputs inputs) =>
+        new RunKey(Ticket: Hash(ListTicketContent(inputs)), Shared: Hash(ListSharedContent(inputs)));
+
+    private static string Hash<T>(T content) =>
+        Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(content)));
+
+    private static List<KeyFile> ListTicketContent(RunInputs inputs)
+    {
+        using TemporaryFolder workFolder = TemporaryFolder.Create("key");
+        Workspace workspace = Workspace.Create(inputs.Files, inputs.Ticket, workFolder);
+        IEnumerable<string> buildRules = inputs.Files.BuildRules.Select(rule => Path.GetFileName(rule));
+        IEnumerable<string> project = workspace.ListModelFiles().Except(buildRules, StringComparer.Ordinal);
+        return
+        [
+            .. project.SelectMany(file => ReadFiles(workspace.Root, file)),
+            .. TicketInputs.SelectMany(path => ReadFiles(inputs.Ticket.Folder, path)),
+        ];
+    }
+
+    private static SharedContent ListSharedContent(RunInputs inputs)
+    {
+        bool hasReviewer = inputs.Setup.Reviewer is WithReviewer;
+        string[] prompts = hasReviewer ? ["writer.md", "review.md"] : ["writer.md"];
+        bool usesSkills = inputs.Setup.UsesSkills;
+        IEnumerable<string> skillInputs = usesSkills ? SkillInputs : [];
+        IEnumerable<string> rootInputs =
+            inputs.Files.BuildRules.Select(rule => Path.GetFileName(rule)).Concat(skillInputs);
+        return new SharedContent(
+            Writer: inputs.Setup.Writer.ToString(),
+            Reviewer: inputs.Setup.Reviewer.FolderPart,
+            Models: usesSkills ? inputs.Models : inputs.Models with { Subagents = SubagentIds.None },
+            Limits: inputs.Limits,
+            Place: inputs.Place,
+            ContextTokens: inputs.ContextTokens,
+            RuleSources: inputs.RuleSources,
+            Files:
+            [
+                .. rootInputs.SelectMany(path => ReadFiles(inputs.Files.Root, path)),
+                .. prompts.SelectMany(path => ReadFiles(inputs.Files.BenchFolder, path)),
+            ]);
+    }
+
+    // The path names a file, a folder with all it holds, or nothing.
+    private static IEnumerable<KeyFile> ReadFiles(string root, string path)
+    {
+        string full = Path.Combine(root, path);
+        IEnumerable<string> files = Directory.Exists(full)
+            ? Directory.EnumerateFiles(full, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
+            : new[] { full }.Where(File.Exists);
+        return files.Select(file => new KeyFile(
+            Path: System.IO.Path.GetRelativePath(root, file).Replace('\\', '/'),
+            Content: Convert.ToBase64String(File.ReadAllBytes(file))));
+    }
+
+    private sealed record KeyFile(string Path, string Content);
+
+    private sealed record SharedContent(
+        string Writer,
+        string Reviewer,
+        ModelIds Models,
+        Limits Limits,
+        BuildPlace Place,
+        int ContextTokens,
+        IReadOnlyList<RuleSource> RuleSources,
+        IReadOnlyList<KeyFile> Files);
+}
+
+public sealed record RunInputs(
+    RepositoryFiles Files,
+    Ticket Ticket,
+    Setup Setup,
+    ModelIds Models,
+    Limits Limits,
+    BuildPlace Place,
+    int ContextTokens,
+    IReadOnlyList<RuleSource> RuleSources)
+{
+    public const int ModelsOwnContext = 0;
+}
+
+public sealed record ModelIds(string Writer, string Reviewer, SubagentIds Subagents);
+
+public sealed record SubagentIds(string Opus, string Sonnet, string Haiku)
+{
+    public static readonly SubagentIds None = new SubagentIds(Opus: "", Sonnet: "", Haiku: "");
+}
+
+public sealed record RuleSource(string Name, string Text)
+{
+    public static IReadOnlyList<RuleSource> ReadEmbedded()
+    {
+        Assembly assembly = typeof(RuleSource).Assembly;
+        IEnumerable<string> names = assembly.GetManifestResourceNames().Order(StringComparer.Ordinal);
+        return [.. names.Select(name => Read(assembly, name))];
+    }
+
+    private static RuleSource Read(Assembly assembly, string name)
+    {
+        using Stream stream = assembly.GetManifestResourceStream(name) ?? throw new UnreachableException();
+        using StreamReader reader = new StreamReader(stream);
+        return new RuleSource(Name: name, Text: reader.ReadToEnd());
+    }
+}

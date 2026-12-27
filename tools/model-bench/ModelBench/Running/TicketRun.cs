@@ -13,9 +13,24 @@ public sealed class TicketRun(
 {
     private readonly Grader _grader = new Grader(files, options.BuildHost);
 
+    public async Task<RunKey> CreateKeyAsync(Ticket ticket, Setup setup) =>
+        RunKey.Of(new RunInputs(
+            Files: files,
+            Ticket: ticket,
+            Setup: setup,
+            Models: await ResolveModelsAsync(setup),
+            Limits: options.Limits,
+            Place: options.BuildHost.Place,
+            ContextTokens: RunInputs.ModelsOwnContext,
+            RuleSources: RuleSource.ReadEmbedded()));
+
     public async Task<TicketRunOutcome> RunAsync(Ticket ticket, Setup setup, int repeat)
     {
+        PlannedRun planned = new PlannedRun(ticket, setup, repeat, await CreateKeyAsync(ticket, setup));
         using TemporaryFolder workFolder = TemporaryFolder.Create("run");
+        ResultStore.RecordWorkFolder(
+            options.Store.RunFolder(ticket.Name, setup, repeat, options.BuildHost.Place),
+            workFolder.Path);
         Workspace workspace = Workspace.Create(files, ticket, workFolder);
         SessionRequest request = CreateRequest(
             ticket,
@@ -24,7 +39,6 @@ public sealed class TicketRun(
             workspace,
             Git.CreateBenchEnvironment(workFolder));
         SessionRun run = await sessions.RunAsync(request);
-        PlannedRun planned = new PlannedRun(ticket, setup, repeat);
         return SessionOutcome.Of(run) switch
         {
             Completed => await StoreAsync(planned, run, await GradeAsync(ticket, workspace)),
@@ -38,13 +52,27 @@ public sealed class TicketRun(
         };
     }
 
+    private async Task<ModelIds> ResolveModelsAsync(Setup setup) =>
+        new ModelIds(
+            Writer: await resolveModelAsync(setup.Writer),
+            Reviewer: setup.Reviewer is WithReviewer reviewer ? await resolveModelAsync(reviewer.Model) : "",
+            Subagents: setup.UsesSkills ? await ResolveSubagentsAsync() : SubagentIds.None);
+
+    private async Task<SubagentIds> ResolveSubagentsAsync() =>
+        new SubagentIds(
+            Opus: await resolveModelAsync(ModelChoice.Parse("opus")),
+            Sonnet: await resolveModelAsync(ModelChoice.Parse("sonnet")),
+            Haiku: await resolveModelAsync(ModelChoice.Parse("haiku")));
+
     private SessionRequest CreateRequest(
         Ticket ticket,
         ModelChoice writer,
         string exactModel,
         Workspace workspace,
-        IReadOnlyDictionary<string, string> gitEnvironment) =>
-        new SessionRequest(
+        IReadOnlyDictionary<string, string> gitEnvironment)
+    {
+        CallLimits left = options.Limits.Left(turnsUsed: 0, timeUsed: TimeSpan.Zero);
+        return new SessionRequest(
             Folder: workspace.Root,
             TempFolder: workspace.TempFolder,
             Model: writer,
@@ -52,11 +80,12 @@ public sealed class TicketRun(
             Role: Role.Writer,
             Prompt: $"{File.ReadAllText(Path.Combine(files.BenchFolder, "writer.md")).TrimEnd()}\n\n{ticket.Text}",
             ResumeId: "",
-            TurnsLeft: options.Limits.Turns,
-            TimeLeft: TimeSpan.FromMinutes(options.Limits.SessionMinutes),
+            TurnsLeft: left.Turns,
+            TimeLeft: left.Time,
             ExtraEnvironment: gitEnvironment,
             SettingsFile: "",
             Skills: SkillSet.None);
+    }
 
     private async Task<Work> GradeAsync(Ticket ticket, Workspace workspace)
     {
@@ -105,7 +134,7 @@ public sealed class TicketRun(
             Tier: planned.Ticket.Tier,
             Setup: planned.Setup.FolderName,
             Repeat: planned.Repeat,
-            Key: RunKey.Unknown,
+            Key: planned.Key,
             Versions: totals.Versions,
             IsPassed: work.Reason == FailReason.None,
             Reason: work.Reason,
@@ -121,23 +150,29 @@ public sealed class TicketRun(
             RegradedFrom: "");
     }
 
-    private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat);
+    private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat, RunKey Key);
 
     private sealed record Work(string Diff, Grade Grade, FailReason Reason);
 }
 
 public sealed record RunOptions(ResultStore Store, Limits Limits, IBuildHost BuildHost);
 
-public sealed record Limits(int Turns, int SessionMinutes, int BuildMinutes);
+public sealed record Limits(int Turns, int SessionMinutes, int BuildMinutes)
+{
+    public CallLimits Left(int turnsUsed, TimeSpan timeUsed) =>
+        new CallLimits(
+            Turns: Math.Max(0, Turns - turnsUsed),
+            Time: TimeSpan.FromTicks(Math.Max(0, (TimeSpan.FromMinutes(SessionMinutes) - timeUsed).Ticks)));
+}
+
+public sealed record CallLimits(int Turns, TimeSpan Time);
 
 public abstract record TicketRunOutcome(string Summary);
 
 public sealed record Stored(RunResult Result) : TicketRunOutcome(
     Result.IsPassed ? "Stored as passed." : $"Stored as failed: {Result.Reason}.");
 
-public sealed record Waiting(DateTimeOffset ResetsAt) : TicketRunOutcome(
-    ResetsAt == UsageLimited.UnknownReset
-        ? "Usage limit reached, nothing stored. Claude Code did not say when it resets."
-        : $"Usage limit reached, nothing stored. Start again after {ResetsAt.ToLocalTime():g}.");
+public sealed record Waiting(DateTimeOffset ResetsAt)
+    : TicketRunOutcome("Usage limit reached, nothing stored.");
 
 public sealed record Stopped(string Reason) : TicketRunOutcome($"Stopped, nothing stored: {Reason}");
