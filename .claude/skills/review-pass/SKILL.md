@@ -120,7 +120,7 @@ number | proven, not proven or waiting for the user | evidence
 
 ## Kind: combined
 
-Apply the sections code, security and final together. If the spec is not finalized yet (an earlier slice of a multi-slice spec: work/ present, boxes open), apply only code and security. Then open boxes and work/ are not findings, and the table lists the criteria that slice covers.
+Apply the sections code, security and final together. If the spec is not finalized yet (an earlier slice of a multi-slice spec: work/ present, boxes open), apply only code and security. Then open boxes and work/ are not findings. The criteria walk covers only the criteria that slice's line in spec.md names; the other criteria are not findings. The table (number | proven, not proven or waiting for the user | evidence, as in final) lists those criteria only.
 
 ## Kind: fix
 
