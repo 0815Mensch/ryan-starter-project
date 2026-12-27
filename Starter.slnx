@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="src/Starter.Core/Starter.Core.csproj" />
   <Project Path="tests/Starter.Tests/Starter.Tests.csproj" />
+  <Project Path="tools/model-bench/ModelBench/ModelBench.csproj" />
+  <Project Path="tools/model-bench/ModelBench.Tests/ModelBench.Tests.csproj" />
 </Solution>
