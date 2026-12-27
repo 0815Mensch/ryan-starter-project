@@ -105,10 +105,10 @@ index 5f6d487..2a033b0 100644
  }
 diff --git a/tests/Toolshed.Tests/HeldToolLimitTests.cs b/tests/Toolshed.Tests/HeldToolLimitTests.cs
 new file mode 100644
-index 0000000..25b0350
+index 0000000..e848817
 --- /dev/null
 +++ b/tests/Toolshed.Tests/HeldToolLimitTests.cs
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,104 @@
 +namespace Toolshed.Tests;
 +
 +public class HeldToolLimitTests
@@ -192,6 +192,22 @@ index 0000000..25b0350
 +        BorrowResult result = _register.Borrow(toolId: SanderId, memberId: LendingFixture.BenId, Today);
 +
 +        Assert.IsType<BorrowResult.Borrowed>(result);
++    }
++
++    [Fact]
++    public void Assert_reservations_of_another_member_do_not_count()
++    {
++        _register.Return(LendingFixture.DrillId, Today);
++        _register.Return(LendingFixture.LadderId, Today);
++        _reservations.Reserve(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
++        _reservations.Reserve(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId, Today);
++        _reservations.Reserve(toolId: SawId, memberId: LendingFixture.AdaId, Today);
++
++        ReserveResult reserved = _reservations.Reserve(toolId: SanderId, memberId: LendingFixture.BenId, Today);
++        BorrowResult borrowed = _register.Borrow(toolId: SanderId, memberId: LendingFixture.BenId, Today);
++
++        Assert.IsType<ReserveResult.Reserved>(reserved);
++        Assert.IsType<BorrowResult.Borrowed>(borrowed);
 +    }
 +
 +    private int CountOpenLoans(string memberId) =>
