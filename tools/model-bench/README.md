@@ -4,7 +4,7 @@ The code of the [model benchmark](../../docs/wiki/model-bench.md).
 
 **Warning: the model works on this computer, with your rights.** Its shell commands, the builds and tests it starts, and the builds and tests that grade its work can read, change or delete everything you can. Nothing limits them to its folder yet.
 
-The runner gives one ticket to a Claude model, in a `claude` session without your settings, grades the work with hidden tests and the project's own check, and stores what came out. There are no tickets yet, so for now every call stops. It needs `git` 2.34 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`.
+The runner gives one ticket to a Claude model, in a `claude` session without your settings, grades the work with hidden tests and the project's own check, and stores what came out. There are no tickets yet, so for now every call stops. It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`.
 
 ## Run it
 
