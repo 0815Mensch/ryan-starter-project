@@ -55,7 +55,7 @@ public sealed class Workspace
     public static Workspace Create(RepositoryFiles files, Ticket ticket, TemporaryFolder workFolder)
     {
         ThrowIfOtherRulesApply(workFolder.Path);
-        string startTree = CommitStart(files, ticket, workFolder);
+        string startTree = CommitStart(files, ticket, workFolder, Git.CreateBenchEnvironment(workFolder));
         Workspace workspace = new Workspace(files, ticket, workFolder: workFolder.Path, startTree: startTree);
         Directory.CreateDirectory(workspace.TempFolder);
         return workspace;
@@ -66,14 +66,13 @@ public sealed class Workspace
     public string DiffFromStart()
     {
         using TemporaryFolder diffFolder = TemporaryFolder.Create("diff");
-        if (CommitStart(_files, _ticket, diffFolder) != StartTree)
+        IReadOnlyDictionary<string, string> bench = Git.CreateBenchEnvironment(diffFolder);
+        if (CommitStart(_files, _ticket, diffFolder, bench) != StartTree)
         {
             throw new InvalidOperationException($"The start of {_ticket.Name} changed since the copy was made.");
         }
 
-        Dictionary<string, string> environment = new Dictionary<string, string>(
-            Git.CreateBenchEnvironment(diffFolder),
-            StringComparer.Ordinal);
+        Dictionary<string, string> environment = new Dictionary<string, string>(bench, StringComparer.Ordinal);
         environment["GIT_DIR"] = Path.Combine(LocateCopyFolder(diffFolder.Path), GitFolder);
         environment["GIT_WORK_TREE"] = Root;
         environment["GIT_INDEX_FILE"] = Path.Combine(diffFolder.Path, "model-index");
@@ -84,11 +83,14 @@ public sealed class Workspace
 
     private static string LocateCopyFolder(string workFolder) => Path.Combine(workFolder, "copy");
 
-    private static string CommitStart(RepositoryFiles files, Ticket ticket, TemporaryFolder folder)
+    private static string CommitStart(
+        RepositoryFiles files,
+        Ticket ticket,
+        TemporaryFolder folder,
+        IReadOnlyDictionary<string, string> environment)
     {
         string root = LocateCopyFolder(folder.Path);
         CopyStartFiles(files, root);
-        IReadOnlyDictionary<string, string> environment = Git.CreateBenchEnvironment(folder);
         Git.Run(root, environment, "init", "--quiet");
         ApplyStartDiff(ticket, folder, environment);
         Git.Run(root, environment, "add", "--all");
