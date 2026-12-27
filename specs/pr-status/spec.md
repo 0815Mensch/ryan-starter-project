@@ -28,7 +28,7 @@ A session spends many calls to learn the state of the open pull requests. `(cd t
 In: reading pull requests side by side. Out: other or fewer requests to GitHub. Assumption: 8 pull requests at once stay far within GitHub's limits for requests at the same time (at most 100).
 
 ## Design
-`PrStatus` gives the pull requests to `SideBySide.Run` in `tools/shared` with 8 at once. It runs them on 8 threads, takes them in the order of the list and gives the results in that order; when one throws, no further one starts, and the exception of the first failed one in the list comes out after the running ones have ended. the requests for one pull request stay one after the other, so the first failure in the order of the list is reported, as before.
+`PrStatus` gives the pull requests to `SideBySide.Run` in `tools/shared` with 8 at once. It runs them on 8 threads, takes them in the order of the list and gives the results in that order; when one throws, no further one starts, and the exception of the first failed one in the list comes out after the running ones have ended. The requests for one pull request stay one after the other, so the first failure in the order of the list is reported, as before.
 
 ## Slices
 2. `PrStatus` uses `SideBySide` - tests: 9.
