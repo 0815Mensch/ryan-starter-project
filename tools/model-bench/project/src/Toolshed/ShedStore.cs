@@ -1,10 +1,15 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace Toolshed;
 
 public class ShedStore
 {
+    private static readonly JsonSerializerOptions ReadOptions = new()
+    {
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+    };
+
     private readonly string _path;
     private readonly Action<string, byte[]> _writeAllBytes;
 
@@ -41,10 +46,20 @@ public class ShedStore
 
     private ShedFile ReadFile()
     {
-        byte[] json = File.ReadAllBytes(_path);
+        ShedFile file = ParseFile(File.ReadAllBytes(_path));
+        if (HasNullEntry(file))
+        {
+            throw new InvalidDataException(BrokenMessage);
+        }
+
+        return file;
+    }
+
+    private ShedFile ParseFile(byte[] json)
+    {
         try
         {
-            return JsonSerializer.Deserialize<ShedFile>(json)
+            return JsonSerializer.Deserialize<ShedFile>(json, ReadOptions)
                 ?? throw new InvalidDataException(BrokenMessage);
         }
         catch (JsonException error)
@@ -52,6 +67,11 @@ public class ShedStore
             throw new InvalidDataException(BrokenMessage, error);
         }
     }
+
+    private static bool HasNullEntry(ShedFile file) =>
+        file.Tools.Exists(tool => tool is null)
+        || file.Members.Exists(member => member is null)
+        || file.Loans.Exists(loan => loan is null);
 
     private string BrokenMessage => $"The shed file {_path} cannot be read. It was not changed.";
 
@@ -83,10 +103,7 @@ public class ShedStore
         });
 }
 
-internal sealed record ShedFile(
-    [property: JsonRequired] List<Tool> Tools,
-    [property: JsonRequired] List<Member> Members,
-    [property: JsonRequired] List<StoredLoan> Loans);
+internal sealed record ShedFile(List<Tool> Tools, List<Member> Members, List<StoredLoan> Loans);
 
 internal sealed record StoredLoan(
     string ToolId,
