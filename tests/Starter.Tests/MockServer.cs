@@ -9,7 +9,7 @@ internal sealed class MockServer : IDisposable
 {
     private const string HeadEnd = "\r\n\r\n";
 
-    private static readonly MockAnswer NotFound = new MockAnswer(Status: 404, Body: "{}", Location: null);
+    private static readonly MockAnswer NotFound = new MockAnswer(HttpStatusCode.NotFound, Body: "{}", Location: null);
 
     private readonly TcpListener _listener = new TcpListener(IPAddress.Loopback, port: 0);
 
@@ -31,7 +31,7 @@ internal sealed class MockServer : IDisposable
         _ = AcceptConnectionsAsync();
     }
 
-    public void Answer(string request, int status, string body, string? location = null) =>
+    public void Answer(string request, HttpStatusCode status, string body, string? location = null) =>
         _answers[request] = new MockAnswer(status, Body: body, Location: location);
 
     public void KeepSilentOn(string request) => _silentRequests[request] = true;
@@ -108,12 +108,12 @@ internal sealed class MockServer : IDisposable
     {
         byte[] body = Encoding.UTF8.GetBytes(answer.Body);
         string location = answer.Location is null ? "" : $"Location: {answer.Location}\r\n";
-        string head = $"HTTP/1.1 {answer.Status} Mock\r\n{location}Content-Length: {body.Length}\r\n"
+        string head = $"HTTP/1.1 {answer.Status:D} Mock\r\n{location}Content-Length: {body.Length}\r\n"
             + $"Connection: close{HeadEnd}";
         return [.. Encoding.Latin1.GetBytes(head), .. body];
     }
 
-    private sealed record MockAnswer(int Status, string Body, string? Location);
+    private sealed record MockAnswer(HttpStatusCode Status, string Body, string? Location);
 }
 
 internal sealed record ReceivedRequest(string Line, string? Authorization, string Body);

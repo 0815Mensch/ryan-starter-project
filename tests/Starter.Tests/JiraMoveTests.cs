@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace Starter.Tests;
 
 public sealed class JiraMoveTests : IDisposable
@@ -29,8 +31,8 @@ public sealed class JiraMoveTests : IDisposable
     [InlineData("dONE")]
     public void Assert_an_issue_moves_with_the_first_transition_to_the_status(string status)
     {
-        _jira.Answer(Read, status: 200, Issue);
-        _jira.Answer(Move, status: 204, "");
+        _jira.Answer(Read, HttpStatusCode.OK, Issue);
+        _jira.Answer(Move, HttpStatusCode.NoContent, "");
 
         ProgramRun run = RunMove(status);
 
@@ -42,7 +44,7 @@ public sealed class JiraMoveTests : IDisposable
     [Fact]
     public void Assert_an_issue_already_in_the_status_is_left_alone()
     {
-        _jira.Answer(Read, status: 200, Issue);
+        _jira.Answer(Read, HttpStatusCode.OK, Issue);
 
         ProgramRun run = RunMove("in progress");
 
@@ -57,7 +59,7 @@ public sealed class JiraMoveTests : IDisposable
     [InlineData("")]
     public void Assert_another_name_lists_the_statuses_and_changes_nothing(string status)
     {
-        _jira.Answer(Read, status: 200, Issue);
+        _jira.Answer(Read, HttpStatusCode.OK, Issue);
 
         ProgramRun run = RunMove(status);
 
@@ -71,7 +73,7 @@ public sealed class JiraMoveTests : IDisposable
     [Fact]
     public void Assert_an_issue_that_can_go_nowhere_says_so()
     {
-        _jira.Answer(Read, status: 200, """{"fields":{"status":{"name":"Done"}},"transitions":[]}""");
+        _jira.Answer(Read, HttpStatusCode.OK, """{"fields":{"status":{"name":"Done"}},"transitions":[]}""");
 
         ProgramRun run = RunMove("Eaten");
 
@@ -85,7 +87,7 @@ public sealed class JiraMoveTests : IDisposable
     [InlineData("""{"fields":{"status":{"name":"Done"}},"transitions":[{}]}""")]
     public void Assert_an_answer_without_usable_transitions_is_a_problem(string body)
     {
-        _jira.Answer(Read, status: 200, body);
+        _jira.Answer(Read, HttpStatusCode.OK, body);
 
         ProgramRun run = RunMove("Eaten");
 
@@ -96,8 +98,8 @@ public sealed class JiraMoveTests : IDisposable
     [Fact]
     public void Assert_a_move_that_jira_refuses_shows_its_message()
     {
-        _jira.Answer(Read, status: 200, Issue);
-        _jira.Answer(Move, status: 400, """{"errors":{"resolution":"Resolution is required."}}""");
+        _jira.Answer(Read, HttpStatusCode.OK, Issue);
+        _jira.Answer(Move, HttpStatusCode.BadRequest, """{"errors":{"resolution":"Resolution is required."}}""");
 
         ProgramRun run = RunMove("Done");
 
@@ -110,9 +112,9 @@ public sealed class JiraMoveTests : IDisposable
     [InlineData(Move)]
     public void Assert_a_refused_login_is_the_only_reason_given(string refusedRequest)
     {
-        _jira.Answer(Read, status: 200, Issue);
-        _jira.Answer(refusedRequest, status: 404, """{"errorMessages":["Issue does not exist."]}""");
-        _jira.Answer(JiraScript.Myself, status: 401, "");
+        _jira.Answer(Read, HttpStatusCode.OK, Issue);
+        _jira.Answer(refusedRequest, HttpStatusCode.NotFound, """{"errorMessages":["Issue does not exist."]}""");
+        _jira.Answer(JiraScript.Myself, HttpStatusCode.Unauthorized, "");
 
         ProgramRun run = RunMove("Done");
 
