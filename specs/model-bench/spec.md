@@ -110,7 +110,7 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 - [ ] 29. Given the report, then it shows per model, level and wrapper: planted defects found (of 24), findings that name no planted defect, clean cases answered "Not clean" (of 12), failed reviews and tokens. Opus decides whether a finding names the planted defect. The owner picks the reviewer of a chain from these figures.
 
 ### Where builds run
-- [ ] 30. Given `--builds local`, then the builds and tests the runner starts run on the computer, in a throwaway duplicate. It is refused for a setup or review with a local model. Results built on the computer are kept in a folder of their own, which a sandbox run never empties or overwrites, and results built in different places are never added up. Given `--regrade`, then stored results that are still current are graded again in the sandbox from their stored change, without a new session, and stored as sandbox results.
+- [ ] 30. Given `--builds local`, then the builds and tests the runner starts run on the computer, in a throwaway duplicate. It is refused for a setup or review with a local model. Results and reviews built on the computer are kept in folders of their own, which a sandbox run never empties or overwrites, and results built in different places are never added up. Given `--regrade`, then stored results that are still current are graded again in the sandbox from their stored change, without a new session, and stored as sandbox results; reviews are not.
 
 ## Design
 
