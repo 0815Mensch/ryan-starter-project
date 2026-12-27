@@ -17,5 +17,6 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | [Jira script](../../specs/jira/spec.md) | Search, move and comment Jira tickets in one line each |
 | [Upstream skills](../../specs/upstream-skills/spec.md) | A monthly check says when superpowers changed a copied skill |
 | [Agent instructions](../../specs/agent-instructions/spec.md) | Instructions for any coding assistant live in `AGENTS.md` |
+| [Skill copy](../../specs/skill-copy/spec.md) | Not built yet: the shared skills get one original here and are copied into the projects, and the tools run under any pinned .NET SDK |
 
 [Back to wiki home](../README.md)
