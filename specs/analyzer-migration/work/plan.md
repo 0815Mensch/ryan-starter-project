@@ -55,10 +55,10 @@ Files this plan changes that open pull requests also change (merge these first, 
 | File (`tests/Starter.Tests/`) | Content |
 |---|---|
 | `StarterRules.cs` | `static void StarterRules.CopyTo(string folder)`, moved from `ToolFolderTests.CopyStarterRules` |
-| `MovedRules.cs` | `record MovedRule(string SonarId, string[] ReplacementIds)`; `static IReadOnlyList<MovedRule> MovedRules.All`, grows per task |
-| `ExampleProject.cs` | `record Finding(string File, string Id)`; `static IReadOnlyList<Finding> ExampleProject.Build(params string[] properties)`: temporary folder, `StarterRules.CopyTo`, the fixtures, `dotnet build -p:TreatWarningsAsErrors=false`; a failed build throws with the output |
+| `MovedRules.cs` | `record MovedRule(string SonarId, string[] ReplacementIds, bool IsProjectWide = false)`; `static IReadOnlyList<MovedRule> MovedRules.All`, grows per task |
+| `ExampleProject.cs` | `record Finding(string? File, string Id)`, `File` null for a finding of the whole project (the build prints it against the `.csproj`); `static IReadOnlyList<Finding> ExampleProject.Build(params string[] properties)`: temporary folder, `StarterRules.CopyTo`, the fixtures, `dotnet build -p:TreatWarningsAsErrors=false`; a failed build throws with the output |
 | `ExampleProjectBuild.cs` | xunit class fixture, so the project is built once |
-| `MovedRuleTests.cs` | criterion 1 |
+| `MovedRuleTests.cs` | criterion 1; each test walks `MovedRules.All` and takes that rule's files, so other fixtures in the folder are left to their own tests |
 | `AnalyzerSettingsTests.cs` | criteria 2, 7 and Review Focus 1 to 3 |
 | `Fixtures/MovedRules/Example.csproj.txt` | SDK `Microsoft.NET.Sdk`, `<FrameworkReference Include="Microsoft.AspNetCore.App" />` |
 | `Fixtures/MovedRules/<SonarId>_<form>.cs.txt` | one form each, namespace `Examples.<SonarId>Form<form>` |
@@ -122,18 +122,18 @@ In `WorkspaceTests.CopiedFiles` add `"Analyzers.globalconfig"` before `"CodeMetr
 - Create: form files for the rules below
 - Test: `tools/model-bench/ModelBench.Tests/GuardHookTests.cs`
 
-**Interfaces:** Consumes Task 1's types. S3904's replacement CA1016 is per project: `ExampleProjectBuild` adds the findings of a second `ExampleProject.Build("GenerateAssemblyVersionAttribute=false")`.
+**Interfaces:** Consumes Task 1's types. S3904 and its replacement CA1016 report the whole project, not a file: its entry is `IsProjectWide: true` and has no form file (one form only; say so in the pull request). `ExampleProjectBuild` adds the findings of a second `ExampleProject.Build("GenerateAssemblyVersionAttribute=false")`, and the tests of `MovedRuleTests` match such a rule by id against the findings with `File` null.
 
 **Moved (32):** S112>CA2201; S818>CS0078; S1848>CA1806; S2166>CA1711; S2259>CS8602; S2275>CA2241; S2290>CA1070; S2344>CA1711; S2346>CA1008; S2376>CA1044; S2486>CA1031; S2930>CA2000; S2995>CA2013; S2996>CA2019; S3256>CA1820; S3264>CS0067; S3655>CS8629; S3871>CA1064; S3881>CA1063; S3904>CA1016; S3963>CA1810; S3971>CA1816; S3984>CA1806; S3998>CA2002; S4015>CS0108; S4052>CA1058; S4423>CA5364 CA5397; S5034>CA2012; S5547>CA5350 CA5351; S5773>CA2300; S6610>CA1865 CA1866; S6678>CA1727
 
 - [ ] **Step 1: Write the failing test:** add the 32 entries to `MovedRules.All` and their form files.
 - [ ] **Step 2: Run** `dotnet test`. Expected: `MovedRuleTests` and `AnalyzerSettingsTests` fail.
 - [ ] **Step 3: Settings:** `none` for the 32 ids, `warning` once per replacement id, and `dotnet_code_quality.<id>.api_surface = all` for CA1008, CA1044, CA1058, CA1063, CA1070, CA1711, one line each.
-- [ ] **Step 4: Guard test** in `GuardHookTests`, before the fix: `Assert_a_guard_that_cannot_read_a_call_blocks_it` starts the built `ModelBench.dll` with `--guard <scope file> <log file>` and `not json` on standard input; exit code 2, stderr contains `The guard failed:`. It passes before and after.
+- [ ] **Step 4: Guard test:** `Assert_a_crashing_guard_exits_2` in `GuardHookTests` already pins that a failing guard blocks. Run it before and after the fix: PASS both times.
 - [ ] **Step 5: Fix the rejected code** (build first, `dotnet build`):
   - `Jira.cs`, `JiraSite` (CA2000): field `private readonly SocketsHttpHandler _handler = new SocketsHttpHandler { AllowAutoRedirect = false };`, in the constructor `_handler.UseProxy = !address.IsLoopback;` then `_client = new HttpClient(_handler)` with the same initializer. One line more, within S104.
   - `WaitJob.cs` (CA2000): `using StreamWriter file = new StreamWriter(path);` then `using JobLog log = new JobLog(file);`.
-  - `GuardHook.cs` (CA1031): `catch (Exception exception) when (exception is not OutOfMemoryException)`. Keep it that broad: the hook must block on any failure.
+  - `GuardHook.cs` (CA1031): the hook must block on any failure, so it keeps catching everything: `catch (Exception exception) when (Report(exception))`, where `private static bool Report(Exception exception)` writes the "The guard failed:" line to stderr and returns `true`. A comment there says the catch-all is deliberate. CA1031 accepts a filtered catch, so name this in the pull request for the owner to see.
 - [ ] **Step 6: Change build rules criterion 14** to: "Given an empty `catch`, `dotnet build` fails; with a comment in it that says why, it succeeds, unless it catches all exceptions without `when` and does not rethrow: that fails (rules S108, CA1031)."
 - [ ] **Step 7: Run** `sh .githooks/check`. Expected: PASS. The file-based tools build in it through their tests.
 - [ ] **Step 8: Commit** `<KEY>: Move the compiler and .NET rules off SonarAnalyzer`
@@ -216,11 +216,11 @@ Assert_the_analyzer_versions_are_locked()                     // AnalyzerSetting
 ### Task 6: Finalize
 
 **Files:**
-- Modify: `tests/Starter.Tests/MovedRuleTests.cs`, `specs/analyzer-migration/spec.md`, `specs/build-rules/spec.md` (only if a criterion contradicts), `docs/wiki/specs.md` (the "Not built yet" row)
+- Modify: `tests/Starter.Tests/MovedRuleTests.cs`, `ExampleProject.cs`, `specs/analyzer-migration/spec.md`, `specs/build-rules/spec.md` (only if a criterion contradicts), `docs/wiki/specs.md` (the "Not built yet" row)
 - Create: form files under `Fixtures/MovedRules/` for the rules that stay
 - Delete: `specs/analyzer-migration/work/`
 
-**Interfaces:** Consumes `ExampleProject.Build`. Fixtures named `tests_<id>_1.cs.txt` are copied into a `tests/` folder of the example project.
+**Interfaces:** Consumes `ExampleProject.Build`. Change it to copy fixtures named `tests_<id>_1.cs.txt` into a `tests/` folder of the example project.
 
 - [ ] **Step 1: Write the test** (it should pass at once; check that by switching one id off locally and seeing it fail):
 
