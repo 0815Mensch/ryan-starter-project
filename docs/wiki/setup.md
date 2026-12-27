@@ -25,7 +25,7 @@ Test the model on your PC before you hand it work, in the repository folder, wit
 
 ## Worker environment (optional, cloud sessions only)
 
-For a cloud environment whose workers load fewer tools: the coordinating session starts a worker there when its work does not need the blocked tools ([coordinating-subagents](../../.claude/skills/coordinating-subagents/SKILL.md), "Worker environments").
+For a cloud environment whose workers load fewer tools. When and why to use one: [coordinating-subagents](../../.claude/skills/coordinating-subagents/SKILL.md), "Worker environments".
 
 In the environment's setup script, after the `install.sh` step, add this. It adds the unused servers to `permissions.deny` in `$HOME/.claude/settings.json` and keeps what is already there:
 
