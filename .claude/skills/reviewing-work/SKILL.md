@@ -23,7 +23,7 @@ Two more kinds: `combined` ("Small changes") and `fix` ("The loop").
 
 1. Take model and effort from your brief; without them, pick them from coordinating-subagents, "Model and effort".
 2. Start one new subagent of type `reviewer` ([reviewer.md](../../agents/reviewer.md): no edit or subagent tools) with that `model` and `effort`, and wait for it. If the type is not loaded, start a `general-purpose` one the same way (not a fork), and add to the review line in the PR that it ran without the tool block. The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `fix`, add `Findings: <the findings>`. Do not add your own conclusions or say what you expect.
-3. If there is no subagent tool, do not review your own work and do not call it ready. Commit what you have, and report which reviews are missing to whoever gave you the task, who runs them. Write no code against a spec, plan or design that had no clean review and was not accepted or waived.
+3. If there is no subagent tool, do not review your own work and do not call it ready. Commit what you have, and end with `BLOCKED` naming the reviews that are missing, for whoever gave you the task, who runs them. Write no code against a spec, plan or design that had no clean review and was not accepted or waived.
 4. Apply the findings. If one is wrong, answer it with proof in the PR instead of dropping it silently. If one changes something the user decided, ask the user first.
 5. In the PR description, the result is one line: see writing-pr-descriptions.
 
@@ -37,7 +37,7 @@ Under about 200 changed lines, tests not counted, one reviewer does code, securi
 - **Clean pass:** no Critical or Important findings. Minor ones are fixed or left, without a new pass.
 - **After a fix:** a new pass of kind `fix` gets the diff of the fix and, after it, the findings. It checks that they are solved, that nothing else broke, and the criteria the fix touches. No full round again.
 - **Later commits,** also from PR feedback: the same, only for the new diff. Collect feedback commits and review them together.
-- **At most 3 passes** of one kind. Then stop and tell the coordinating session what is still open. It decides: fix, split, simplify or accept. Without one, ask the user.
+- **At most 3 passes** of one kind. Then stop and end with `BLOCKED` and what is still open. The coordinating session decides: fix, split, simplify or accept. Without one, ask the user.
 - A fix adds no new behavior. A criterion that describes behavior already needed is fine. If a finding asks for more than that, it is an idea for later.
 
 ## Before calling a PR ready
@@ -55,6 +55,8 @@ Every PR also needs a comment **Proof of testing** for its last commit. The user
 - a verdict: **proven** (all of it was run), **partly** (everything that can run here passed, and only the named steps that cannot run here are left) or **failed**
 
 Never claim a run that did not happen. Anything that could run here but was not run, or failed, means not ready. After a new commit the proof is run again; main moving on alone does not make it stale, except while CI is skipped (coordinating-subagents, "Pull requests and branches"). A coordinator who passes "ready" on checks for the table and the proof first.
+
+Just before its `READY` line, the session unsubscribes from the PR (coordinating-subagents, "Messages and reports").
 
 ## Excuses
 
