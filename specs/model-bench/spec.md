@@ -41,10 +41,10 @@ In:
 - Claude models in Claude Code on the normal login. Local models through Ollama, in one of six tools (the "wrappers"): Claude Code, OpenCode 1.19.6, Codex CLI, Pi, Qwen Code, Goose. A first stage compares them without skills; a second stage compares its two best with skills.
 - A sandbox (Docker Sandboxes, `sbx`) around every session of a local model and every build of code it wrote.
 - Setups: one session; one session with self-review (a fresh session of the same model); writer plus a different reviewer. Each with or without skills.
-- With skills: the repository's full way of working (`CLAUDE.md`, `AGENTS.md`, `.claude`, the scripts its skills run, subagents). No plugin. Without skills: bare.
+- With skills: the repository's full way of working (`CLAUDE.md`, `AGENTS.md`, `.claude`, the scripts its skills run, subagents). No plugin. Without skills: bare. With skills the writer is a sub-session of a coordinating session: it gets the worker brief of `coordinating-subagents`, filled from the ticket, and ends with one line, `READY` or `BLOCKED` (criterion 35).
 - A review test: every model reviews the same fixed changes, some clean, some with a planted defect, without skills and with skills.
 
-What replaces real work with skills: the ticket file is the tracker, a throwaway repository on disk replaces GitHub, nobody answers questions. So no user accepts a spec, and there is no pull request, review comment or CI.
+What replaces real work with skills: the ticket file is the tracker, a throwaway repository on disk replaces GitHub, nobody answers questions. So no user accepts a spec, and there is no pull request, review comment or CI. A `BLOCKED` reply is not answered either: the run ends there.
 
 Out: a real tracker or remote, publishing results, Claude models in another wrapper, comparing wrappers with a reviewer, more than two wrappers with skills, OpenCode 2, other sandboxes.
 
@@ -60,6 +60,7 @@ Decided by the owner:
 - The review test runs with skills too, and reports the two apart (27 Dec 2026).
 - A sandbox around every local model, which reaches only the model server.
 - Everything is public, hidden tests and references included. Future models may be trained on them.
+- With skills the writer is a sub-session (SFGR-425, 27 Dec 2026): its prompt is the worker brief of `coordinating-subagents`, filled from the ticket, and its last reply, `READY` or `BLOCKED`, is stored with the run. Nobody answers a `BLOCKED`. Grading stays by the hidden tests. Reviewers keep the bench review prompt, with and without skills.
 
 Assumptions, for the owner to change:
 - A setup passes a tier with at least 8 of its 9 runs.
@@ -74,6 +75,8 @@ Assumptions, for the owner to change:
 - Skills and subagents in a wrapper other than Claude Code are built only for the two best, after the first stage run. What each needs is in [work/rules.md](work/rules.md), "With skills in another wrapper"; what is not yet checked there is checked when it is built.
 - Such a wrapper uses its own general subagent; the repository's agent types are not translated, which `reviewing-work` allows.
 - With skills, the turn cap of a local session counts its subagents' requests too and is 3 times the cap, the same in every wrapper.
+- The ticket's folder name is its key, `<KEY>`, in the brief's commit line (`3-3-loan-limit: ...`).
+- With skills, the brief's lines that name a coordinating session, a tracker, a merge, reviews or a handover say that none is here. The reviews are the setup's reviewer, run after the writer's reply.
 
 ## Acceptance criteria
 Short here. The exact lists, flags and edge cases of each criterion are in [work/rules.md](work/rules.md) under the same number; they return to this spec when it is finalized.
@@ -95,9 +98,9 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 - [ ] 12. Given a session of a Claude model, then a shell command is refused unless it is on a list: build, test and check the copy, and with skills also local git work inside the work folder. Network tools, installs and other remotes are never on it. A run that used a path outside its work folder is stored as failed and shown as flagged.
 
 ### Reference, judging, report
-- [ ] 13. Given `--reference`, then Fable at high effort solves the ticket with skills and without the hidden tests, and fresh Fable sessions at high effort review it until one finds nothing Critical or Important, at most 4 rounds. Otherwise no reference is stored and the ticket is not used until a person has looked.
+- [ ] 13. Given `--reference`, then Fable at high effort solves the ticket with skills and without the hidden tests, and fresh Fable sessions at high effort review it until one finds nothing Critical or Important, at most 4 rounds. Its solving session gets the brief of criterion 35, and a last reply of `BLOCKED` stores no reference. Otherwise no reference is stored and the ticket is not used until a person has looked.
 - [ ] 14. Given `--judge`, then Fable scores passing changes from 1 to 5 by the rubric, blind, in groups of at most 4 that always include the reference. A change is scored once.
-- [ ] 15. Given the report, then it shows per setup and tier: passes out of 9, flagged runs, failures per reason, the mean score beside the reference's, and per role and model the tokens per run with one weighted figure (cost at API prices; none for local models).
+- [ ] 15. Given the report, then it shows per setup and tier: passes out of 9, flagged runs, failures per reason, the replies of sessions with skills (`READY`, `BLOCKED`, none readable), the mean score beside the reference's, and per role and model the tokens per run with one weighted figure (cost at API prices; none for local models).
 - [ ] 16. Given resumed sessions, then their running totals are counted once.
 
 ### First stage: the wrappers without skills
@@ -126,6 +129,9 @@ Numbers 31 to 33 follow criterion 30: numbers are never changed.
 - [ ] 29. Given the report, then it shows per model, level and wrapper, without skills and with skills apart: planted defects found (of 24), findings that name no planted defect, clean cases answered "Not clean" (of 12), failed reviews and tokens. Fable decides whether a finding names the planted defect. The owner picks the reviewer of a chain from these figures.
 - [ ] 34. Given `--review-test`, then each model also reviews each of the 12 cases 3 times with skills, as a reviewer with skills does in a run: 72 reviews per model, 36 without skills and 36 with. The two are never added up. A local model reviews with skills in the wrapper of the second stage's winner. (Number 34 follows criterion 33.)
 
+### Writer with skills
+- [ ] 35. Given a session with skills (a writer, and its fix rounds after a review), then its prompt is the worker brief of `coordinating-subagents` (its Prompt template), each line filled from the ticket as [rules.md](work/rules.md) says, and its last reply is one line, `READY` or `BLOCKED <what it needs>`, stored with the run. The runner never answers a `BLOCKED`: the run ends there, and it is graded by the hidden tests like any other run. A session with skills does not review its own work; a self-review is the setup's fresh session of the same model. Reviewers keep the bench review prompt and its verdict, with and without skills. Without skills nothing changes.
+
 ### Where builds run
 - [ ] 30. Given `--builds local`, then the builds and tests the runner starts run on the computer, in a throwaway duplicate. It is refused for a setup or review with a local model. Results and reviews built on the computer are kept in folders of their own, which a sandbox run never empties or overwrites, and results built in different places are never added up. Given `--regrade`, then stored results that are still current are graded again in the sandbox from their stored change, without a new session, and stored as sandbox results; reviews are not.
 
@@ -135,6 +141,7 @@ Numbers 31 to 33 follow criterion 30: numbers are never changed.
 tools/model-bench/
   ModelBench/  ModelBench.Tests/    the runner, a console program, and its tests
   README.md  review.md              review.md: the bench review prompt
+  writer.md  writer-skills.md        the writer's prompt without skills; with skills, the brief of criterion 35
   project/                          Toolshed: solution, src/, tests/
   tickets/<tier>-<n>-<name>/
       ticket.md                     the only thing the model gets
@@ -165,7 +172,7 @@ One slice is one task of the [plan](work/plan.md), with the same number, and one
 | Stage | Tasks | Criteria |
 |---|---|---|
 | 1 | 11 to 15 the project; 1 copy; 2 session; 3 stored result; 4 grading; 5 limits and repeats; 6 shell list; 7 outside paths; 16 self-test; 18 to 21 the four first tickets; 23 report; 23R the first run (choice A) | 1 to 4, 6, 9 to 12, 15, 16, 30 |
-| 2 | 8 reviewer; 10 with skills; 17 reference; 22 ladder; 24 scores; 25 to 35 the other tickets | 3 to 5, 7, 12 to 15 |
+| 2 | 8 reviewer; 10 with skills; 17 reference; 22 ladder; 24 scores; 25 to 35 the other tickets | 3 to 5, 7, 12 to 15, 35 |
 | 3 | 0a sandbox check; 3A sandbox for builds, `--regrade`; 9 local models; 0b wrapper check; 9A to 9F one wrapper each; 23A first stage; 38 skills and subagents in the two best; 39 second stage; 37 resume for the winners | 8, 10, 17 to 26, 30 to 33 |
 | 4 | 24A review cases; 24B review test | 27 to 29, 34 |
 | Last | 36 the full run and the comparison | all |
