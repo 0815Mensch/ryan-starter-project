@@ -57,6 +57,18 @@ public sealed class TranscriptTests
         Assert.Null(transcript.RateLimit);
     }
 
+    [Fact]
+    public void Assert_the_latest_rate_limit_counts()
+    {
+        Transcript transcript = Transcript.Read(
+            """
+            {"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}
+            {"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}
+            """);
+
+        Assert.Equal("rejected", ReadText(transcript.RateLimit, "status"));
+    }
+
     internal static string LocateFixture(string name, [CallerFilePath] string testFile = "") =>
         Path.GetFullPath(Path.Combine(testFile, "..", "Fixtures", name));
 

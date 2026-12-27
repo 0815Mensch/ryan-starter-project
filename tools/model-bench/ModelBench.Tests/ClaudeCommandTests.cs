@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Sessions;
 
@@ -105,6 +106,7 @@ public sealed class ClaudeCommandTests : IDisposable
     }
 
     [Fact]
+    [UnsupportedOSPlatform("windows")]
     public async Task Assert_the_prompt_goes_in_as_utf8_input()
     {
         string received = Path.Combine(_programs.Path, "prompt");
@@ -119,6 +121,7 @@ public sealed class ClaudeCommandTests : IDisposable
     }
 
     [Fact]
+    [UnsupportedOSPlatform("windows")]
     public async Task Assert_a_model_id_is_asked_once_and_the_session_is_stopped()
     {
         string calls = Path.Combine(_programs.Path, "calls");
@@ -136,6 +139,7 @@ public sealed class ClaudeCommandTests : IDisposable
     }
 
     [Fact]
+    [UnsupportedOSPlatform("windows")]
     public async Task Assert_a_model_id_that_is_not_named_stops_with_the_reason()
     {
         ModelIdResolver resolver = new ModelIdResolver(WriteMockClaude("echo 'no such model' >&2; exit 1"));
@@ -154,14 +158,10 @@ public sealed class ClaudeCommandTests : IDisposable
     private static string ReadOption(ProcessRequest command, string name) =>
         command.Arguments.SkipWhile(argument => argument != name).ElementAt(1);
 
+    [UnsupportedOSPlatform("windows")]
     private Dictionary<string, string> WriteMockClaude(string script)
     {
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Skip("The mock is a shell script.");
-            return [];
-        }
-
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock is a shell script.");
         string program = Path.Combine(_programs.Path, "claude");
         File.WriteAllText(program, $"#!/bin/sh\n{script}\n");
         File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserExecute);

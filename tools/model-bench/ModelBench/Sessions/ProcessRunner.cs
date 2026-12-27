@@ -89,7 +89,6 @@ public static class ProcessRunner
         return first == task;
     }
 
-    // A child that outlives the program can hold a stream open, so the text so far is readable at any time.
     private sealed class StreamCollector
     {
         private const int BufferLength = 4096;
