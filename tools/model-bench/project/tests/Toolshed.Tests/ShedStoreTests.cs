@@ -50,6 +50,7 @@ public sealed class ShedStoreTests : IDisposable
     [InlineData("{\"Tools\":[],\"Members\":[]}")]
     [InlineData("{\"Tools\":[],\"Members\":[],\"Loans\":null}")]
     [InlineData("{\"Tools\":[null],\"Members\":[],\"Loans\":[]}")]
+    [InlineData("{\"Tools\":[],\"Members\":[null],\"Loans\":[]}")]
     [InlineData("{\"Tools\":[],\"Members\":[],\"Loans\":[null]}")]
     [InlineData("{\"Tools\":[{}],\"Members\":[],\"Loans\":[]}")]
     public void Assert_a_broken_file_is_refused(string brokenJson)
