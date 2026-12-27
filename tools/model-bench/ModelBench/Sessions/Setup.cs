@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ModelBench.Copies;
 
 namespace ModelBench.Sessions;
 
@@ -7,6 +8,8 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
     private const string Form = "writer[@level][/reviewer[@level]][+skills]";
 
     public string FolderName => $"{Writer}{Reviewer.FolderPart}{(UsesSkills ? "+skills" : "")}".Replace(':', '=');
+
+    public static Setup FromFolderName(string folderName) => Parse(folderName.Replace(',', '/').Replace('=', ':'));
 
     public static Setup Parse(string text)
     {
@@ -22,6 +25,9 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
             reviewer.Success ? new WithReviewer(ModelChoice.Parse(reviewer.Value)) : new NoReviewer(),
             UsesSkills: match.Groups["skills"].Success);
     }
+
+    public ModelChoice ModelOf(Role role) =>
+        (role, Reviewer) is (Role.Reviewer, WithReviewer reviewer) ? reviewer.Model : Writer;
 
     public string RefuseUnbuilt()
     {
@@ -69,10 +75,10 @@ public sealed partial record ModelChoice(string Name, string Level)
                 $"Not a model: \"{text}\". It is written model[@level], with a level of {string.Join(", ", levels)}.");
     }
 
-    public override string ToString() => $"{Name}@{Level}";
-
-    private static bool IsLocalName(string name) =>
+    public static bool IsLocalName(string name) =>
         !ClaudeNames.Contains(name) && !name.StartsWith("claude-", StringComparison.Ordinal);
+
+    public override string ToString() => $"{Name}@{Level}";
 
     [GeneratedRegex(@"\A(?<name>[A-Za-z0-9][A-Za-z0-9._:-]*)(@(?<level>[^@]+))?\z", RegexOptions.ExplicitCapture)]
     private static partial Regex ModelPattern();

@@ -1,6 +1,7 @@
 using System.Globalization;
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
@@ -20,6 +21,7 @@ public sealed class CommandLine(
     private static readonly string Usage =
         $"""
         modelbench <setup>... --ticket <name> [options]
+        modelbench --report [--results <folder>]
           <setup>                writer[@level], such as haiku@low
           --ticket <name>        a folder of tools/model-bench/tickets
           --repeats <n>          runs of each setup, usually {UsualRepeats}
@@ -28,6 +30,7 @@ public sealed class CommandLine(
           --build-minutes <n>    time of a build or test run, usually {UsualLimits.BuildMinutes}
           --builds <place>       where builds and tests run: local or sandbox, usually sandbox, which is not built yet
           --results <folder>     where results are kept, a folder named {ResultStore.FolderName}
+          --report               tables of the stored results, also saved there as {Report.FileName}
         """;
 
     private static readonly Dictionary<string, BuildPlace> Places =
@@ -60,16 +63,20 @@ public sealed class CommandLine(
             Repeats: UsualRepeats,
             Limits: UsualLimits,
             Builds: BuildPlace.Sandbox,
-            ResultsFolder: Path.Combine(files.Root, ResultStore.FolderName));
+            ResultsFolder: Path.Combine(files.Root, ResultStore.FolderName),
+            IsReport: false);
         Queue<string> left = new Queue<string>(arguments);
         while (left.TryDequeue(out string? argument))
         {
-            command = argument.StartsWith("--", StringComparison.Ordinal)
-                ? SetOption(command, argument, left)
-                : command with { Setups = [.. command.Setups.Append(ParseSetup(argument)).Distinct()] };
+            command = argument switch
+            {
+                "--report" => command with { IsReport = true },
+                _ when argument.StartsWith("--", StringComparison.Ordinal) => SetOption(command, argument, left),
+                _ => command with { Setups = [.. command.Setups.Append(ParseSetup(argument)).Distinct()] },
+            };
         }
 
-        return command.Setups.Count > 0 ? command : throw new FormatException("Name at least one setup.");
+        return CheckSetups(command);
     }
 
     public async Task<ExitCode> RunAsync(IReadOnlyList<string> arguments, string currentFolder)
@@ -77,7 +84,10 @@ public sealed class CommandLine(
         try
         {
             RepositoryFiles files = FindRepository(currentFolder);
-            return await RunAsync(Parse(arguments, files), files);
+            RunCommand command = Parse(arguments, files);
+            return command.IsReport
+                ? await ReportAsync(command.ResultsFolder, files)
+                : await RunAsync(command, files);
         }
         catch (FormatException exception)
         {
@@ -101,6 +111,17 @@ public sealed class CommandLine(
         return left.TryDequeue(out string? value)
             ? set(command, value)
             : throw new FormatException($"{name} needs a value.");
+    }
+
+    private static RunCommand CheckSetups(RunCommand command)
+    {
+        string refusal = (command.IsReport, command.Setups.Count) switch
+        {
+            (false, 0) => "Name at least one setup.",
+            (true, > 0) => "--report takes no setup: it reads the stored results.",
+            _ => "",
+        };
+        return refusal.Length == 0 ? command : throw new FormatException(refusal);
     }
 
     private static Setup ParseSetup(string text)
@@ -155,6 +176,19 @@ public sealed class CommandLine(
             ? new LocalBuildHost()
             : throw new InvalidOperationException("The sandbox is not built yet: call with --builds local.");
 
+    private async Task<ExitCode> ReportAsync(string resultsFolder, RepositoryFiles files)
+    {
+        Dictionary<string, string> ticketKeys = Ticket.ReadAll(files.BenchFolder).ToDictionary(
+            ticket => ticket.Name,
+            ticket => RunKey.HashTicket(files, ticket),
+            StringComparer.Ordinal);
+        string report = Report.Write(new ResultStore(resultsFolder).ReadAll(), ticketKeys);
+        Directory.CreateDirectory(resultsFolder);
+        await File.WriteAllTextAsync(Path.Combine(resultsFolder, Report.FileName), report);
+        await output.WriteAsync(report);
+        return ExitCode.Done;
+    }
+
     private async Task<ExitCode> RunAsync(RunCommand command, RepositoryFiles files)
     {
         Ticket ticket = FindTicket(command.TicketName, files);
@@ -183,7 +217,8 @@ public sealed record RunCommand(
     int Repeats,
     Limits Limits,
     BuildPlace Builds,
-    string ResultsFolder);
+    string ResultsFolder,
+    bool IsReport);
 
 public enum ExitCode
 {
