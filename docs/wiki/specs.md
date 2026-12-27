@@ -16,5 +16,6 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | [Install](../../specs/install/spec.md) | One script sets up a fresh Linux machine |
 | [Upstream skills](../../specs/upstream-skills/spec.md) | A monthly check says when superpowers changed a copied skill |
 | [Agent instructions](../../specs/agent-instructions/spec.md) | Instructions for any coding assistant live in `AGENTS.md` |
+| [Any model skills](../../specs/any-model-skills/spec.md) | Planned: what a coding tool other than Claude Code does where the skills name Claude tools and models |
 
 [Back to wiki home](../README.md)
