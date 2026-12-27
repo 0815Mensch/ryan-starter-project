@@ -22,11 +22,15 @@ internal sealed class MockPulls
     {
         ListedRepository? head = headRepository is null ? null : new ListedRepository(headRepository);
         ListedRepository origin = new ListedRepository(_repository);
-        _listed.Add(new ListedPull(number, isDraft, new ListedBranch(head, sha), new ListedBranch(origin, Sha: "")));
+        _listed.Add(new ListedPull(
+            number,
+            isDraft,
+            Head: new ListedBranch(head, sha),
+            Base: new ListedBranch(origin, Sha: "")));
     }
 
     public void Answer(int page, IEnumerable<ListedPull> pulls) =>
-        _gh.AnswerWith($"repos/{_repository}/pulls?state=open&per_page={MockGh.PageSize}&page={page}", pulls);
+        _gh.AnswerWith(MockGh.BuildPagePath($"repos/{_repository}/pulls?state=open&", page), pulls);
 
     internal sealed record ListedRepository(string FullName);
 

@@ -105,12 +105,14 @@ public sealed class CheckOpenPrsTests : IDisposable
         string marker = Path.Combine(_folder, "check-ran");
         ChangeMain(file: CheckFile, content: $"touch '{marker}'\n");
         OpenPullRequest(number: 4, file: "bread.txt", content: "rye\n");
+        OpenPullRequest(number: 9, file: "pie.txt", content: "apple\n");
         _comments.RemoveAnswer(pullNumber: 4);
 
         ProgramRun run = RunScript();
 
         Assert.StartsWith("gh failed: ", run.Output);
         Assert.False(File.Exists(marker));
+        Assert.DoesNotContain("#9", run.Output);
         Assert.Equal(1, run.ExitCode);
     }
 
@@ -358,9 +360,7 @@ public sealed class CheckOpenPrsTests : IDisposable
         ProcessStartInfo start = new ProcessStartInfo(
             "git",
             ["-c", "user.name=Cook", "-c", "user.email=cook@localhost", "-c", "commit.gpgsign=false", .. arguments])
-        {
-            WorkingDirectory = folder,
-        };
+        { WorkingDirectory = folder };
         ProgramRun run = ProgramRun.Start(start);
         Assert.True(run.ExitCode == 0, run.Errors);
         return run.Output;

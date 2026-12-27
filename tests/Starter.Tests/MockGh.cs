@@ -24,6 +24,9 @@ internal sealed class MockGh
 
     public MockGh(string folder) => _folder = folder;
 
+    public static string BuildPagePath(string pathUpToPaging, int page) =>
+        $"{pathUpToPaging}per_page={PageSize}&page={page}";
+
     public void CreateFolderAndWriteScript()
     {
         Directory.CreateDirectory(_folder);

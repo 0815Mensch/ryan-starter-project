@@ -185,7 +185,7 @@ public sealed class PrStatusTests : IDisposable
 
         ProgramRun run = RunScript();
 
-        string notFound = $"{Repository}/issues/9/comments?per_page={MockGh.PageSize}&page=1";
+        string notFound = _comments.BuildPagePath(pullNumber: 9, page: 1);
         Assert.Equal($"gh failed: gh: Not Found: {notFound}\n", run.Output);
         Assert.Equal(1, run.ExitCode);
     }
@@ -229,7 +229,9 @@ public sealed class PrStatusTests : IDisposable
         new { number, title, draft = isDraft, head = new { sha = Commit } };
 
     private void ListPullRequests(params object[] pulls) =>
-        _gh.Answer($"{Repository}/pulls?state=open&per_page={MockGh.PageSize}&page=1", JsonSerializer.Serialize(pulls));
+        _gh.Answer(
+            MockGh.BuildPagePath($"{Repository}/pulls?state=open&", page: 1),
+            JsonSerializer.Serialize(pulls));
 
     private void AnswerPullRequest(int number, bool? mergeable, params string[] comments)
     {
@@ -241,8 +243,8 @@ public sealed class PrStatusTests : IDisposable
     private void AnswerChecks(object checkRuns, object[] statuses)
     {
         string path = $"{Repository}/commits/{Commit}";
-        _gh.Answer($"{path}/check-runs?per_page={MockGh.PageSize}&page=1", JsonSerializer.Serialize(checkRuns));
-        _gh.Answer($"{path}/status?per_page={MockGh.PageSize}&page=1", JsonSerializer.Serialize(new { statuses }));
+        _gh.Answer(MockGh.BuildPagePath($"{path}/check-runs?", page: 1), JsonSerializer.Serialize(checkRuns));
+        _gh.Answer(MockGh.BuildPagePath($"{path}/status?", page: 1), JsonSerializer.Serialize(new { statuses }));
     }
 
     private void RunGit(params string[] arguments)

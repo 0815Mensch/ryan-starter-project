@@ -26,7 +26,8 @@ internal sealed class MockComments
     public void AddAll(int pullNumber, IEnumerable<string> bodies, string authorAssociation)
     {
         _byPull.TryAdd(pullNumber, []);
-        _byPull[pullNumber].AddRange(bodies.Select(body => new ListedComment(body, authorAssociation)));
+        _byPull[pullNumber].AddRange(
+            bodies.Select(body => new ListedComment(Body: body, AuthorAssociation: authorAssociation)));
         Answer(pullNumber);
     }
 
@@ -39,17 +40,17 @@ internal sealed class MockComments
     public void Answer(int pullNumber)
     {
         List<ListedComment> comments = _byPull.GetValueOrDefault(pullNumber, []);
-        AnswerPage(pullNumber, page: 1, comments.Take(MockGh.PageSize));
-        AnswerPage(pullNumber, page: 2, comments.Skip(MockGh.PageSize));
+        AnswerPage(pullNumber: pullNumber, page: 1, comments.Take(MockGh.PageSize));
+        AnswerPage(pullNumber: pullNumber, page: 2, comments.Skip(MockGh.PageSize));
     }
 
-    public void RemoveAnswer(int pullNumber) => _gh.RemoveAnswer(BuildPagePath(pullNumber, page: 1));
+    public void RemoveAnswer(int pullNumber) => _gh.RemoveAnswer(BuildPagePath(pullNumber: pullNumber, page: 1));
+
+    public string BuildPagePath(int pullNumber, int page) =>
+        MockGh.BuildPagePath($"{_repositoryPath}/issues/{pullNumber}/comments?", page);
 
     private void AnswerPage(int pullNumber, int page, IEnumerable<ListedComment> comments) =>
-        _gh.AnswerWith(BuildPagePath(pullNumber, page), comments);
-
-    private string BuildPagePath(int pullNumber, int page) =>
-        $"{_repositoryPath}/issues/{pullNumber}/comments?per_page={MockGh.PageSize}&page={page}";
+        _gh.AnswerWith(BuildPagePath(pullNumber: pullNumber, page: page), comments);
 
     private sealed record ListedComment(string Body, string AuthorAssociation);
 }
