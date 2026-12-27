@@ -21,17 +21,17 @@ internal static class Jira
     {
         try
         {
-            Print(await RunAsync(arguments));
+            PrintLinesWithoutControlCharacters(await RunAsync(arguments));
             return (int)ExitCode.Done;
         }
         catch (ProblemException problem)
         {
-            Print([problem.Message]);
+            PrintLinesWithoutControlCharacters([problem.Message]);
             return (int)problem.ExitCode;
         }
     }
 
-    private static void Print(IReadOnlyList<string> lines)
+    private static void PrintLinesWithoutControlCharacters(IReadOnlyList<string> lines)
     {
         foreach (string line in lines)
         {
