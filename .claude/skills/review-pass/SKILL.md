@@ -84,7 +84,11 @@ Code:
   happen are covered, each fixed bug has a regression test or the PR says
   why not, changed app screens have a visual test, no test proves nothing
 - a changed approved picture is shown in the PR for the user to approve
-- clear structure, no needless abstraction or duplication
+- clear structure, no needless abstraction or duplication. Important, each:
+  - an `if` that a lookup table, enum, pattern match or early return would remove
+  - something built twice that a helper should build once, such as URLs, paths or test data
+  - a fixed set of texts without an enum, or a magic number without a constant
+  - an `if` in a test
 - no overhead the change does not need (coding-guidelines, Performance):
   if broken, Important
 - for anything visible, read .claude/skills/writing-code-well/SKILL.md,

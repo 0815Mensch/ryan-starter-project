@@ -74,6 +74,7 @@ Do all of this yourself and fix what you find:
 - [ ] Every criterion proven once, by you, with the command or test that proves it, except those only the user can check: list them as waiting for the user.
 - [ ] Whole diff read line by line as if someone else wrote it.
 - [ ] Every line serves a criterion or a failure case from step 4. Delete the rest.
+- [ ] Needless complexity removed: no `if` that a lookup table, enum, pattern match or early return would remove; nothing built twice that a helper should build once (URLs, paths, test data); no fixed set of texts without an enum, no magic number without a constant; no `if` in a test.
 - [ ] Every added comment line, `///` too, read in the diff and deleted unless it passes coding-guidelines "Comments". In doubt, delete.
 - [ ] Each test fails when the code it covers is broken.
 - [ ] Failure cases from step 4 tried.
