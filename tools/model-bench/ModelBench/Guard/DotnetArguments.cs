@@ -4,6 +4,8 @@ namespace ModelBench.Guard;
 
 public static partial class DotnetArguments
 {
+    private const string ParentFolder = "..";
+
     private static readonly string[] Commands = ["build", "test", "restore"];
 
     private static readonly string[] Switches = ["--no-restore", "--no-build", "--nologo", "-nologo"];
@@ -70,11 +72,15 @@ public static partial class DotnetArguments
         {
             OptionValue.Configuration => Configurations.Contains(value),
             OptionValue.Verbosity => Verbosities.Contains(value),
-            OptionValue.PathInCopy => ShellPath.IsInside(value, copy),
-            _ => true,
+            OptionValue.PathInCopy => !value.Contains(ParentFolder, StringComparison.Ordinal)
+                && ShellPath.IsInside(value, copy),
+            _ => TestNames().IsMatch(value),
         };
     }
 
     [GeneratedRegex(@"\A(?<option>--?[a-z-]+)[=:](?<value>.*)\z", RegexOptions.ExplicitCapture)]
     private static partial Regex OptionWithValue();
+
+    [GeneratedRegex(@"\A[\w.*+]+\z")]
+    private static partial Regex TestNames();
 }

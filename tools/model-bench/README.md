@@ -40,11 +40,11 @@ The exit code is 0 when every run has a stored result, 1 after a stop and 2 for 
 
 A hook (the guard) sees each shell command before it runs and refuses all but these:
 
-- `dotnet build`, `dotnet test` and `dotnet restore`, with a project inside the copy, `-c`, `-v`, `--no-restore`, `--no-build`, `--nologo`, `--solution`, `--filter-class` or `--filter-method`
+- `dotnet build`, `dotnet test` and `dotnet restore`, with a project inside the copy, `-c`, `-v`, `--no-restore`, `--no-build`, `--nologo`, `--solution`, `--filter-class` or `--filter-method`. No path holds `..`
 - `sh .githooks/check` or `bash .githooks/check`, while that file is the same as at the start
 - `cd` to the copy itself, alone or before one of these with `&&`
 
-After a command, `2>&1`, output to `/dev/null` and pipes to `head` or `tail` with a number are allowed. A refusal tells the model what is on the list. If the guard fails, the command is refused.
+After a command, `2>&1`, output to `/dev/null` and pipes to `head` or `tail` with a number are allowed. Commands in the background are off. A refusal tells the model what is on the list. If the guard fails, the command is refused.
 
 The settings of the hook and its log lie in `modelbench/guard-…` of the temporary folder, not in the work folder, and are removed after the run.
 

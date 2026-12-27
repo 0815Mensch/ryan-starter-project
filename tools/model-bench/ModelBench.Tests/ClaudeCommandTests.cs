@@ -103,6 +103,7 @@ public sealed class ClaudeCommandTests : IDisposable
         Assert.Equal(GitSettings, command.Environment["GIT_CONFIG_GLOBAL"]);
         Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_CLAUDE_MDS"]);
         Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]);
+        Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"]);
     }
 
     [Fact]

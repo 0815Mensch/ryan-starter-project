@@ -145,7 +145,7 @@ public sealed class GuardHookTests : IDisposable
         return Assert.IsType<Finished>(await ProcessRunner.RunAsync(request));
     }
 
-    private string ScopeFile => Path.Combine(_folder.Path, "scope.json");
+    private string ScopeFile => Path.Combine(_folder.Path, GuardHook.ScopeFileName);
 
     private Task<string[]> ReadLogAsync() =>
         File.ReadAllLinesAsync(_files.LogFile, TestContext.Current.CancellationToken);

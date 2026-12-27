@@ -8,6 +8,8 @@ public static class GuardHook
 {
     public const string Option = "--guard";
 
+    public const string ScopeFileName = "scope.json";
+
     private const string GuardedTool = "Bash";
 
     private const string HookEvent = "PreToolUse";
@@ -26,7 +28,7 @@ public static class GuardHook
 
     public static GuardFiles WriteSettings(string folder, ShellScope scope)
     {
-        string scopeFile = Path.Combine(folder, "scope.json");
+        string scopeFile = Path.Combine(folder, ScopeFileName);
         GuardFiles files = new GuardFiles(
             SettingsFile: Path.Combine(folder, "settings.json"),
             LogFile: Path.Combine(folder, "guard.jsonl"));
@@ -110,7 +112,7 @@ public static class GuardHook
             }
             catch (IOException) when (DateTime.UtcNow < giveUpAt)
             {
-                Thread.Sleep(LogRetryPause); // The guard of another call at the same time is writing.
+                Thread.Sleep(LogRetryPause);
             }
         }
     }

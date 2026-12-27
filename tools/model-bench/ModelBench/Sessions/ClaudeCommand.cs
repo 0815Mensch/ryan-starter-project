@@ -54,6 +54,7 @@ public static class ClaudeCommand
 
         isolated["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = On;
         isolated["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = On;
+        isolated["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = On;
         return isolated;
     }
 

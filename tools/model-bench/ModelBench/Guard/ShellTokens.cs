@@ -4,7 +4,6 @@ namespace ModelBench.Guard;
 
 public static partial class ShellTokens
 {
-    // What the shell would expand, such as $, ` or *, is no word: it ends as unreadable, and so refuses the command.
     private const string TokenPattern =
         """
         \G[ \t]*(?:
