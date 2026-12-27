@@ -47,7 +47,9 @@ public sealed class JiraCommentTests : IDisposable
 
         Assert.Equal("ABC-12 comment added.\n", run.Output);
         Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
-        AssertSameJson(Body(Paragraph(Text(quoted)), Paragraph(Text(indented))), ReadSentBody());
+        AssertSameJson(
+            BuildBody(BuildParagraph(BuildText(quoted)), BuildParagraph(BuildText(indented))),
+            ReadSentBody());
     }
 
     [Fact]
@@ -57,9 +59,13 @@ public sealed class JiraCommentTests : IDisposable
 
         JsonNode? texts = PostLine($"Soup: {SoupPage}, pie: {piePage}.");
 
-        AssertSameJson(
-            new JsonArray(Text("Soup: "), Link(SoupPage), Text(", pie: "), Link(piePage), Text(".")),
-            texts);
+        JsonArray expected = new JsonArray(
+            BuildText("Soup: "),
+            BuildLink(SoupPage),
+            BuildText(", pie: "),
+            BuildLink(piePage),
+            BuildText("."));
+        AssertSameJson(expected, texts);
     }
 
     [Theory]
@@ -160,19 +166,19 @@ public sealed class JiraCommentTests : IDisposable
         Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
     }
 
-    private static JsonObject Body(params JsonNode[] paragraphs) => new JsonObject
+    private static JsonObject BuildBody(params JsonNode[] paragraphs) => new JsonObject
     {
         ["body"] = new JsonObject { ["type"] = "doc", ["version"] = 1, ["content"] = new JsonArray(paragraphs) },
     };
 
-    private static JsonObject Paragraph(params JsonNode[] texts) =>
+    private static JsonObject BuildParagraph(params JsonNode[] texts) =>
         new JsonObject { ["type"] = "paragraph", ["content"] = new JsonArray(texts) };
 
-    private static JsonObject Text(string text) => new JsonObject { ["type"] = "text", ["text"] = text };
+    private static JsonObject BuildText(string text) => new JsonObject { ["type"] = "text", ["text"] = text };
 
-    private static JsonObject Link(string address)
+    private static JsonObject BuildLink(string address)
     {
-        JsonObject link = Text(address);
+        JsonObject link = BuildText(address);
         JsonObject target = new JsonObject { ["href"] = address };
         link["marks"] = new JsonArray(new JsonObject { ["type"] = "link", ["attrs"] = target });
         return link;
