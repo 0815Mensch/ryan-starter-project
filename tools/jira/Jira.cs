@@ -6,15 +6,16 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace Tools;
 
-internal static class Jira
+internal static partial class Jira
 {
     private const string SiteVariable = "JIRA_SITE_URL";
     private const string EmailVariable = "JIRA_EMAIL";
     private const string TokenVariable = "JIRA_API_TOKEN";
-    private const string Usage = "Wrong command or arguments. Usage: search <jql>";
+    private const string Usage = "Wrong command or arguments. Usage: search <jql> | move <key> <status>";
     private const int MostIssues = 50;
 
     public static async Task<int> Main(string[] arguments)
@@ -49,6 +50,7 @@ internal static class Jira
     private static Task<IReadOnlyList<string>> RunAsync(string[] arguments) => arguments switch
     {
         ["search", string query] => SearchAsync(query),
+        ["move", string key, string status] => MoveAsync(ReadKey(key), status),
         _ => throw new ProblemException(ExitCode.WrongUsage, Usage),
     };
 
@@ -67,6 +69,35 @@ internal static class Jira
             page.Issues.Select(issue => $"{issue.Key} [{issue.Fields.Status.Name}] {issue.Fields.Summary}");
         string[] moreNote = page.NextPageToken is null ? [] : ["There are more: narrow the search."];
         return [.. lines, .. moreNote];
+    }
+
+    private static string ReadKey(string entered) => IssueKey().IsMatch(entered)
+        ? entered
+        : throw new ProblemException(ExitCode.WrongUsage, $"{entered} is not an issue key like ABC-12.");
+
+    private static async Task<IReadOnlyList<string>> MoveAsync(string key, string status)
+    {
+        using JiraSite site = Connect();
+        MovableIssue issue = await site.GetAsync<MovableIssue>($"issue/{key}?fields=status&expand=transitions");
+        string oldStatus = issue.Fields.Status.Name;
+        if (IsWanted(issue.Fields.Status))
+        {
+            return [$"{key} is already {oldStatus}."];
+        }
+
+        IEnumerable<string> statuses = issue.Transitions.Select(transition => transition.To.Name).Distinct();
+        Transition transition = issue.Transitions
+            .Where(candidate => IsWanted(candidate.To))
+            .Select(candidate => (Transition?)candidate)
+            .FirstOrDefault()
+            ?? throw new ProblemException(
+                ExitCode.Refused,
+                $"{key} cannot go from {oldStatus} to \"{status}\"."
+                + $" It can go to: {string.Join(", ", statuses.DefaultIfEmpty("nothing"))}");
+        await site.PostAsync($"issue/{key}/transitions", new { transition = new { id = transition.Id } });
+        return [$"{key} {oldStatus} -> {transition.To.Name}"];
+
+        bool IsWanted(Status other) => other.Name.Equals(status, StringComparison.OrdinalIgnoreCase);
     }
 
     private static JiraSite Connect() => new JiraSite(ReadAddress(), ReadLogin());
@@ -108,6 +139,16 @@ internal static class Jira
     private sealed record IssueFields(string Summary, Status Status);
 
     private sealed record Status(string Name);
+
+    private sealed record MovableIssue(MovableFields Fields, IReadOnlyList<Transition> Transitions);
+
+    private sealed record MovableFields(Status Status);
+
+    [method: JsonConstructor]
+    private readonly record struct Transition(string Id, Status To);
+
+    [GeneratedRegex(@"^[A-Z][A-Z0-9_]*-[0-9]+\z")]
+    private static partial Regex IssueKey();
 }
 
 internal sealed class JiraSite : IDisposable
@@ -138,14 +179,20 @@ internal sealed class JiraSite : IDisposable
 
     public void Dispose() => _client.Dispose();
 
-    public async Task<T> GetAsync<T>(string path) => Parse<T>(await SendAsync(path))
+    public async Task<T> GetAsync<T>(string path) => Parse<T>(await SendAsync(HttpMethod.Get, path))
         ?? throw new ProblemException(ExitCode.Refused, "Jira's answer cannot be understood.");
 
-    public async Task ThrowIfLoginIsRefusedAsync() => (await ReceiveAsync("myself")).Dispose();
+    public Task<byte[]> PostAsync<T>(string path, T body) => SendAsync(
+        HttpMethod.Post,
+        path,
+        new StringContent(JsonSerializer.Serialize(body, Shape), Encoding.UTF8, "application/json"));
 
-    private async Task<byte[]> SendAsync(string path)
+    public async Task ThrowIfLoginIsRefusedAsync() =>
+        (await ReceiveAsync(HttpMethod.Get, "myself")).Dispose();
+
+    private async Task<byte[]> SendAsync(HttpMethod method, string path, HttpContent? content = null)
     {
-        using HttpResponseMessage answer = await ReceiveAsync(path);
+        using HttpResponseMessage answer = await ReceiveAsync(method, path, content);
         byte[] body = await answer.Content.ReadAsByteArrayAsync();
         return answer.IsSuccessStatusCode ? body : throw await DescribeErrorAsync(answer.StatusCode, body);
     }
@@ -162,11 +209,12 @@ internal sealed class JiraSite : IDisposable
         return new ProblemException(ExitCode.Refused, $"Jira answered {(int)status}{end}");
     }
 
-    private async Task<HttpResponseMessage> ReceiveAsync(string path)
+    private async Task<HttpResponseMessage> ReceiveAsync(HttpMethod method, string path, HttpContent? content = null)
     {
+        using HttpRequestMessage request = new HttpRequestMessage(method, path) { Content = content };
         try
         {
-            HttpResponseMessage answer = await _client.GetAsync(path);
+            HttpResponseMessage answer = await _client.SendAsync(request);
             return answer.StatusCode != HttpStatusCode.Unauthorized
                 ? answer
                 : throw new ProblemException(ExitCode.Refused, $"The login for {_host} is missing or refused.");
