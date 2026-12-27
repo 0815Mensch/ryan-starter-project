@@ -48,7 +48,7 @@ class LocalModelTests(unittest.TestCase):
         self.posts.append(Post(url, json))
         return MockReply()
 
-    def assert_fails_on_an_error_reply(self, call: Callable[[], object]) -> None:
+    def assert_fails_on_an_error_reply(self, call: Callable[[], str]) -> None:
         with mock.patch.object(httpx, "post", return_value=create_error_reply()), \
                 self.assertRaises(httpx.HTTPStatusError):
             call()
@@ -137,9 +137,23 @@ class RepositoryTests(unittest.TestCase):
     def list_indexed_files(self) -> set[str]:
         return {row.path for row in server._embed_chunks(self.root)}
 
-    def ask_and_get_prompt(self, task: str, **arguments: object) -> str:
+    def ask_and_get_prompt(
+        self,
+        task: str,
+        *,
+        context: str = "",
+        files: list[str] | None = None,
+        skills: list[str] | None = None,
+    ) -> str:
         with mock.patch.object(httpx, "post", return_value=MockReply()) as post:
-            server.ask_local_llm(task, repo_path=str(self.root), model="chat-model", **arguments)
+            server.ask_local_llm(
+                task,
+                context=context,
+                model="chat-model",
+                repo_path=str(self.root),
+                files=files,
+                skills=skills,
+            )
         return post.call_args.kwargs["json"]["prompt"]
 
     def test_long_files_are_split_into_overlapping_chunks_on_their_lines(self) -> None:
@@ -205,8 +219,10 @@ class RepositoryTests(unittest.TestCase):
     def test_ask_sends_the_context_then_the_tracked_file_then_the_task(self) -> None:
         self.write_greeting()
         prompt = self.ask_and_get_prompt("Summarise the file", context="A greeting tool.", files=["greeting.py"])
-        self.assertEqual(prompt, "Context:\nA greeting tool.\n\n=== greeting.py\nprint('hello')\n"
-                                 "\n\nTask:\nSummarise the file")
+        self.assertEqual(
+            prompt,
+            "Context:\nA greeting tool.\n\n=== greeting.py\nprint('hello')\n\n\nTask:\nSummarise the file",
+        )
 
     def test_ask_puts_the_skills_asked_for_before_the_task(self) -> None:
         self.write_file(".claude/skills/naming/SKILL.md", text="Spell every name out.")
