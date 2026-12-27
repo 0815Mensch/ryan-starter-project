@@ -1085,7 +1085,7 @@ Needs Task 24A, Task 8 (the reviewer) and Task 10 (with skills). For a local mod
 - Produces:
   - `record ReviewResult(string Ticket, string Case, string Setup, int Repeat, RunKey Key, ReviewVerdict Verdict, string Findings, FailReason Reason, IReadOnlyList<RoleUsage> Usage, int ServerRequests, IReadOnlyList<WrapperVersion> Versions)`; `Usage`, `ServerRequests` and `Versions` come from the `SessionTotals` given to the loop, `Reason` from `Ended`, the transcript lies beside `result.json`.
   - `ReviewStore(string resultsFolder)`: `Folder(ReviewResult-key parts, BuildPlace place)` = `reviews/<ticket>/<case>/<setup>/<repeat>/`, or `reviews-local/...` for `Local`; `Save`, `TryRead`, `ReadAll` (both places). `ReviewResult` gains `BuildPlace Place`, the review tables name the place and never add up two places, and `--regrade` leaves reviews alone. Tests: `Assert_reviews_of_the_two_build_places_lie_in_two_folders()`, `Assert_the_review_tables_name_the_build_place()`.
-  - `ReviewTest.RunAsync(IReadOnlyList<ModelChoice> reviewers) : Task<ReviewTestResult>` = `Done(IReadOnlyList<ReviewResult>)` | `Stopped(string Reason)`: every case of every ticket, 3 times without skills and 3 times with skills: with the 12 cases 72 reviews per model, 36 and 36. It builds two `Setup`s, each with the model as writer and reviewer, one without skills and one `+skills`, and `Setup.Resolve(winners)` gives a local model the first stage's winner without skills and the second stage's with skills, else Claude Code. The `+skills` setup has another setup text, so its reviews lie in folders of their own and are rows of their own; the refusals of Task 9A concern ticket runs only, except that of `--builds local`, which a review test with a local reviewer gets too (test `Assert_builds_on_the_computer_are_refused_with_a_local_reviewer()`).
+  - `ReviewTest.RunAsync(IReadOnlyList<ModelChoice> reviewers) : Task<ReviewTestResult>` = `Done(IReadOnlyList<ReviewResult>)` | `Stopped(string Reason)`: every case of every ticket, 3 times without skills and 3 times with skills: with the 12 cases 72 reviews per model, 36 and 36. It builds two `Setup`s, each with the model as writer and reviewer, one without skills and one `+skills`, and `Setup.Resolve(winners)` gives a local model the first stage's winner without skills and the second stage's with skills, else Claude Code. The `+skills` setup has another setup text, so its reviews lie in folders of their own and are rows of their own. For a review with skills the case's change is committed after `Workspace.Apply`, as one commit on `main` that `origin` has too; without skills it stays uncommitted, as now; the refusals of Task 9A concern ticket runs only, except that of `--builds local`, which a review test with a local reviewer gets too (test `Assert_builds_on_the_computer_are_refused_with_a_local_reviewer()`).
   - `RunKey.ForCase(RunKey run, ReviewCase reviewCase) : RunKey`: adds the case's diffs to `Ticket`, not its line (the reviewer never sees it; `FindingMatches` stores it).
   - `UsageWait.ForAsync(DateTimeOffset resetsAt)`: the wait of `RepeatedRuns` (reset + 1 min; unknown: 15 min), used by both.
   - `FindingMatches.RunAsync() : Task<MatchResult>`: `fable@high`, no tools; input is the numbered Critical and Important findings and the defect line, answer one line `<number>: yes|no` each; stored in `bench-results/scores/` with finding, defect line, judge model and session.
@@ -1098,7 +1098,7 @@ public async Task Assert_each_model_reviews_each_case_3_times_without_and_3_time
 {
     await reviewTest.RunAsync([Haiku, Sonnet]);   // mock repository: 1 ticket, 3 cases
 
-    Assert.Equal(36, sessions.Calls.Count);   // 2 models x 3 cases x 3 repeats x 2 (without and with skills)
+    Assert.Equal(36, sessions.Calls.Count);
     Assert.Equal(18, sessions.Calls.Count(call => call.Skills == SkillSet.Full));
     Assert.All(sessions.Calls, call => Assert.Equal(Role.Reviewer, call.Role));
 }
@@ -1107,6 +1107,7 @@ public async Task Assert_each_model_reviews_each_case_3_times_without_and_3_time
 // Assert_a_local_model_reviews_in_the_winners_wrapper_else_claude_code()
 // Assert_a_local_model_reviews_with_skills_in_the_winner_with_skills_else_claude_code()
 // Assert_a_review_with_skills_gets_the_with_skills_copy_its_origin_and_the_same_review_prompt()
+// Assert_a_review_with_skills_finds_the_change_as_one_commit_on_main_and_in_origin()
 // Assert_a_failed_or_unreadable_review_is_stored_and_not_repeated()     FailReason.TurnCap; Verdict Unreadable
 // Assert_not_clean_without_a_readable_finding_stays_not_clean()         on a clean case it counts as wrongly not clean
 // Assert_a_usage_limit_waits_and_repeats()                              mock time, as in RepeatedRunsTests
@@ -1132,7 +1133,7 @@ public void Assert_the_report_shows_the_review_figures_per_model_level_and_wrapp
     var report = Report.Write(inputs);
 
     Assert.Contains("| haiku@low | 2/6 | 1 | 1/3 | 1 | 0 |", report);   // found, unmatched, wrongly not clean, failed, unjudged
-    Assert.Contains("| haiku@low+skills | 3/6 | 0 | 0/3 | 0 | 0 |", report);   // a row of its own, never added to the one above
+    Assert.Contains("| haiku@low+skills | 3/6 | 0 | 0/3 | 0 | 0 |", report);
     Assert.Contains("| 1-1-due-day-fee planted-1 | 2/3 |", report);
 }
 // Assert_review_tokens_are_means_per_review_by_model()
