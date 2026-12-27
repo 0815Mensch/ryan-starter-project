@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 
 namespace ModelBench.Copies;
@@ -8,6 +9,10 @@ public static class Git
     private const string VariablePrefix = "GIT_";
 
     private const string SwitchedOn = "1";
+
+    private static readonly Version Oldest = new Version(major: 2, minor: 41);
+
+    private static readonly char[] VersionSeparators = [' ', '.'];
 
     public static string Run(
         string folder,
@@ -45,6 +50,19 @@ public static class Git
             ["GIT_CONFIG_NOSYSTEM"] = SwitchedOn,
             ["GIT_ATTR_NOSYSTEM"] = SwitchedOn,
         };
+    }
+
+    public static void ThrowIfTooOld(string reported)
+    {
+        bool isNewEnough = reported.Split(VersionSeparators) is [_, _, string major, string minor, ..]
+            && int.TryParse(major, CultureInfo.InvariantCulture, out int majorNumber)
+            && int.TryParse(minor, CultureInfo.InvariantCulture, out int minorNumber)
+            && new Version(majorNumber, minorNumber) >= Oldest;
+        if (!isNewEnough)
+        {
+            throw new InvalidOperationException(
+                $"The model benchmark needs git {Oldest} or newer, found: {reported.Trim()}");
+        }
     }
 
     private static void SetEnvironment(ProcessStartInfo start, IReadOnlyDictionary<string, string> environment)
