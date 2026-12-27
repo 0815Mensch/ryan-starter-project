@@ -28,7 +28,7 @@ public sealed class GitVersionTests : IDisposable
     [InlineData("git version 2")]
     [InlineData("git version")]
     [InlineData("")]
-    public void Assert_a_git_older_than_2_41_is_refused_by_name(string reported)
+    public void Assert_an_old_or_unreadable_git_version_is_refused_by_name(string reported)
     {
         InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(() => Git.ThrowIfTooOld(reported));
 
@@ -39,6 +39,7 @@ public sealed class GitVersionTests : IDisposable
     [Theory]
     [InlineData("git version 2.41.0\n")]
     [InlineData("git version 2.41.0.windows.1")]
+    [InlineData("git version 2.41.0 (Apple Git-154)")]
     [InlineData("git version 2.41.0.rc1")]
     [InlineData("git version 3.0.0")]
     public void Assert_a_git_from_2_41_on_is_accepted(string reported)

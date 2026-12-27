@@ -57,7 +57,7 @@ public static class Git
         bool isNewEnough = reported.Split(VersionSeparators) is [_, _, string major, string minor, ..]
             && int.TryParse(major, CultureInfo.InvariantCulture, out int majorNumber)
             && int.TryParse(minor, CultureInfo.InvariantCulture, out int minorNumber)
-            && new Version(majorNumber, minorNumber) >= Oldest;
+            && new Version(major: majorNumber, minor: minorNumber) >= Oldest;
         if (!isNewEnough)
         {
             throw new InvalidOperationException(
