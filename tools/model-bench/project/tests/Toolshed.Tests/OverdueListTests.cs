@@ -2,9 +2,6 @@ namespace Toolshed.Tests;
 
 public class OverdueListTests
 {
-    private const string DrillId = "drill-1";
-    private const string MemberId = "member-1";
-
     private static readonly DateOnly Borrowed = new DateOnly(year: 2026, month: 3, day: 2);
     private static readonly DateTimeOffset NoonOnTheDayBorrowed = new DateTimeOffset(
         year: 2026, month: 3, day: 2, hour: 12, minute: 0, second: 0, offset: TimeSpan.Zero);
@@ -44,8 +41,8 @@ public class OverdueListTests
     }
 
     private static Loan OpenLoan() => new Loan(
-        ToolId: DrillId,
-        MemberId: MemberId,
+        ToolId: LendingFixture.DrillId,
+        MemberId: LendingFixture.AdaId,
         Borrowed: Borrowed,
         Due: Borrowed.AddDays(LoanRegister.LoanDays),
         State: new ReturnState.Open());
