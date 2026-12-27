@@ -138,7 +138,7 @@ Expected: PASS
 
 ```bash
 git add src/Project/OrderTotal.cs tests/Project.Tests/OrderTotalTests.cs
-git commit -m "<KEY>: add the order total"
+git commit -m "<KEY>: The order total includes tax"
 ```
 ````
 
