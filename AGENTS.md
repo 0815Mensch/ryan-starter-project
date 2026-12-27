@@ -2,6 +2,8 @@
 
 For any coding assistant and model working in this repository.
 
+"Start as master session like the project says": load the skill `coordinating-subagents` and begin with "Starting as the master session". The rules are in `.claude/skills`.
+
 ## Keep calls small
 
 - Every call re-reads the whole context, so read only the part of a file you need.
@@ -9,8 +11,6 @@ For any coding assistant and model working in this repository.
 - Combine independent commands in one call.
 - Do not read again what you already know.
 - Do not poll or sleep for something that will notify you.
-
-"Start as master session like the project says": load the skill `coordinating-subagents` and begin with "Starting as the master session". The rules are in `.claude/skills`.
 
 ## Skills
 
