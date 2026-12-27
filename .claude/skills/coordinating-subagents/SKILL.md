@@ -112,8 +112,7 @@ The user merges, except for two kinds of PR that the coordinating session, and o
 | Small edit or new file following an existing pattern, without a PR; lookup of up to 3 commands or tracker calls | Master |
 | Sweep over many files or long logs, only the answer needed | Agent, haiku |
 | Unclear cause, or sonnet failed twice | Agent, opus |
-| Running a check with long output | Agent `check-runner` (writing-code-well) |
-| Tracker updates and lookups, more than 3 calls | Agent `ticket-keeper` (handling-tickets) |
+| Tracker updates and lookups, any number | Session, which makes them itself (handling-tickets) |
 | Any review | Fresh subagent (reviewing-work) |
 
 - Stories sharing a file go to one worker, in sequence.
@@ -135,7 +134,7 @@ The coordinating session chooses both for every dispatch: session, agent or revi
 
 The small code change row is a trial. Its reviews are sonnet, medium. If haiku fails twice on the same work, it goes to sonnet, high. After a few dispatches, the coordinating session proposes the outcome to the user.
 
-`check-runner` and `ticket-keeper` run on the model in their own file: pass none. A session's brief carries the model and effort for its reviews. A session without them, or without a coordinating session, picks them from this table.
+A session's brief carries the model and effort for its reviews. A session without them, or without a coordinating session, picks them from this table.
 
 ## Worker environments
 
@@ -172,7 +171,7 @@ A session's PR: archive the session at once, as it is idle ("Pull requests and b
 A subagent's work:
 
 1. Compare `git status --short` and `git diff --stat` with `Edit only`; revert anything outside it.
-2. Run the check again (long output: through `check-runner`); do not take the worker's result.
+2. Run the check again (long output: to a file, read only the failing lines); do not take the worker's result.
 3. One fresh reviewer (reviewing-work) gets `Done when` and the git range.
 4. Comment commit and result on the story. Statuses: see handling-tickets.
 
