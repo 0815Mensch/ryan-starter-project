@@ -1,0 +1,188 @@
+using System.Diagnostics;
+using ModelBench.Copies;
+using ModelBench.Sessions;
+
+namespace ModelBench.Tests;
+
+public sealed class ClaudeCommandTests : IDisposable
+{
+    private const string Prompt = "Mend the shelf: ä €";
+
+    private const string TempFolder = "/work/tmp";
+
+    private const string GitSettings = "/work/git-settings";
+
+    private const string SettingsFile = "/runs/guard/settings.json";
+
+    private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(30);
+
+    private readonly TemporaryFolder _work = TemporaryFolder.Create("test-session");
+
+    private readonly TemporaryFolder _programs = TemporaryFolder.Create("test-programs");
+
+    public void Dispose()
+    {
+        _work.Dispose();
+        _programs.Dispose();
+    }
+
+    [Theory]
+    [InlineData(Role.Writer)]
+    [InlineData(Role.Reviewer)]
+    public void Assert_a_bare_session_gets_only_the_listed_tools(Role role)
+    {
+        ProcessRequest command = Build(CreateRequest() with { Role = role });
+
+        Assert.Equal("Bash,Read,Edit,Write,Glob,Grep", ReadOption(command, "--tools"));
+    }
+
+    [Fact]
+    public void Assert_user_settings_and_mcp_are_left_out()
+    {
+        ProcessRequest command = Build(CreateRequest());
+
+        Assert.Equal("", ReadOption(command, "--setting-sources"));
+        Assert.Contains("--strict-mcp-config", command.Arguments);
+        Assert.Equal("acceptEdits", ReadOption(command, "--permission-mode"));
+        Assert.Equal(SettingsFile, ReadOption(command, "--settings"));
+    }
+
+    [Fact]
+    public void Assert_slash_commands_are_off_without_skills() =>
+        Assert.Contains("--disable-slash-commands", Build(CreateRequest()).Arguments);
+
+    [Fact]
+    public void Assert_a_session_with_skills_is_refused_until_built() =>
+        Assert.Throws<NotSupportedException>(() => Build(CreateRequest() with { Skills = SkillSet.Full }));
+
+    [Fact]
+    public void Assert_the_session_runs_the_exact_model_within_its_limits()
+    {
+        ProcessRequest command = Build(CreateRequest());
+
+        Assert.Equal("claude-haiku-5-5", ReadOption(command, "--model"));
+        Assert.Equal("high", ReadOption(command, "--effort"));
+        Assert.Equal("7", ReadOption(command, "--max-turns"));
+        Assert.Equal(LongestWait, command.TimeLimit);
+        Assert.Equal(_work.Path, command.Folder);
+    }
+
+    [Fact]
+    public void Assert_only_a_resumed_session_names_its_id()
+    {
+        ProcessRequest resumed = Build(CreateRequest() with { ResumeId = "earlier-session" });
+
+        Assert.Equal("earlier-session", ReadOption(resumed, "--resume"));
+        Assert.DoesNotContain("--resume", Build(CreateRequest()).Arguments);
+    }
+
+    [Fact]
+    public void Assert_temporary_files_go_to_the_work_folder()
+    {
+        ProcessRequest command = Build(CreateRequest(), ("TMPDIR", "/tmp"), ("TEMP", "/tmp"));
+
+        Assert.All(["TMPDIR", "TEMP", "TMP"], name => Assert.Equal(TempFolder, command.Environment[name]));
+    }
+
+    [Fact]
+    public void Assert_claude_and_git_variables_are_removed()
+    {
+        ProcessRequest command = Build(
+            CreateRequest(),
+            ("CLAUDE_CONFIG_DIR", "/home/user"),
+            ("CLAUDECODE", "1"),
+            ("anthropic_model", "opus"),
+            ("GIT_DIR", "/home/user/.git"),
+            ("GIT_CONFIG_GLOBAL", "/home/user/.gitconfig"),
+            ("LANG", "C.UTF-8"));
+
+        string[] removed = ["CLAUDE_CONFIG_DIR", "CLAUDECODE", "anthropic_model", "GIT_DIR"];
+        Assert.Empty(command.Environment.Keys.Intersect(removed));
+        Assert.Equal("C.UTF-8", command.Environment["LANG"]);
+        Assert.Equal(GitSettings, command.Environment["GIT_CONFIG_GLOBAL"]);
+        Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_CLAUDE_MDS"]);
+        Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]);
+    }
+
+    [Fact]
+    public async Task Assert_the_prompt_goes_in_as_utf8_input()
+    {
+        string received = Path.Combine(_programs.Path, "prompt");
+        Dictionary<string, string> environment = WriteMockClaude($"cat > '{received}'; cat '{RecordedSession}'");
+
+        SessionRun run = await new ClaudeSessions(environment).RunAsync(CreateRequest());
+
+        Assert.DoesNotContain(Prompt, Build(CreateRequest()).Arguments);
+        Assert.Equal(Prompt, await File.ReadAllTextAsync(received, TestContext.Current.CancellationToken));
+        Assert.Equal(0, Assert.IsType<Finished>(run.Process).ExitCode);
+        Assert.NotNull(run.Transcript.ResultEvent);
+    }
+
+    [Fact]
+    public async Task Assert_a_model_id_is_asked_once_and_the_session_is_stopped()
+    {
+        string calls = Path.Combine(_programs.Path, "calls");
+        Dictionary<string, string> environment = WriteMockClaude(
+            $"echo called >> '{calls}'; head -n 1 '{RecordedSession}'; sleep 60");
+        ModelIdResolver resolver = new ModelIdResolver(environment);
+        Stopwatch watch = Stopwatch.StartNew();
+
+        string first = await resolver.ResolveAsync(new ModelChoice("haiku", "low"));
+        string second = await resolver.ResolveAsync(new ModelChoice("haiku", "high"));
+
+        Assert.Equal(["claude-haiku-5-5", "claude-haiku-5-5"], [first, second]);
+        Assert.True(watch.Elapsed < LongestWait, $"It took {watch.Elapsed}.");
+        Assert.Equal("called\n", await File.ReadAllTextAsync(calls, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Assert_a_model_id_that_is_not_named_stops_with_the_reason()
+    {
+        ModelIdResolver resolver = new ModelIdResolver(WriteMockClaude("echo 'no such model' >&2; exit 1"));
+
+        InvalidOperationException refusal = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => resolver.ResolveAsync(new ModelChoice("claude-unknown", "low")));
+
+        Assert.Contains("no such model", refusal.Message, StringComparison.Ordinal);
+    }
+
+    private static string RecordedSession => TranscriptTests.LocateFixture("session.jsonl");
+
+    private static ProcessRequest Build(SessionRequest request, params (string Name, string Value)[] environment) =>
+        ClaudeCommand.Build(request, environment.ToDictionary(variable => variable.Name, variable => variable.Value));
+
+    private static string ReadOption(ProcessRequest command, string name) =>
+        command.Arguments.SkipWhile(argument => argument != name).ElementAt(1);
+
+    private Dictionary<string, string> WriteMockClaude(string script)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("The mock is a shell script.");
+            return [];
+        }
+
+        string program = Path.Combine(_programs.Path, "claude");
+        File.WriteAllText(program, $"#!/bin/sh\n{script}\n");
+        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        string path = Environment.GetEnvironmentVariable("PATH") ?? "";
+        return new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["PATH"] = _programs.Path + Path.PathSeparator + path,
+        };
+    }
+
+    private SessionRequest CreateRequest() => new SessionRequest(
+        Folder: _work.Path,
+        TempFolder: TempFolder,
+        Model: new ModelChoice("haiku", "high"),
+        ExactModel: "claude-haiku-5-5",
+        Role: Role.Writer,
+        Prompt: Prompt,
+        ResumeId: "",
+        TurnsLeft: 7,
+        TimeLeft: LongestWait,
+        ExtraEnvironment: new Dictionary<string, string> { ["GIT_CONFIG_GLOBAL"] = GitSettings },
+        SettingsFile: SettingsFile,
+        Skills: SkillSet.None);
+}
