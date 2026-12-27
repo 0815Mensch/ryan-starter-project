@@ -113,7 +113,7 @@ The user merges, except for two kinds of PR that the coordinating session, and o
 | Sweep over many files or long logs, only the answer needed | Agent, haiku |
 | Unclear cause, or sonnet failed twice | Agent, opus |
 | Running a check with long output | Agent `check-runner` (writing-code-well) |
-| Tracker updates and lookups, more than 3 calls | Agent `ticket-keeper` (handling-tickets) |
+| Tracker updates and lookups, more than 3 calls | Session, which makes them itself (handling-tickets) |
 | Any review | Fresh subagent (reviewing-work) |
 
 - Stories sharing a file go to one worker, in sequence.
@@ -135,7 +135,7 @@ The coordinating session chooses both for every dispatch: session, agent or revi
 
 The small code change row is a trial. Its reviews are sonnet, medium. If haiku fails twice on the same work, it goes to sonnet, high. After a few dispatches, the coordinating session proposes the outcome to the user.
 
-`check-runner` and `ticket-keeper` run on the model in their own file: pass none. A session's brief carries the model and effort for its reviews. A session without them, or without a coordinating session, picks them from this table.
+`check-runner` runs on the model in its own file: pass none. A session's brief carries the model and effort for its reviews. A session without them, or without a coordinating session, picks them from this table.
 
 ## Worker environments
 
