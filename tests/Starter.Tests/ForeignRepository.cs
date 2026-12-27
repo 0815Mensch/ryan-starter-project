@@ -8,43 +8,16 @@ internal sealed class ForeignRepository : IDisposable
 
     private const string SharedCodeFolder = "shared";
 
-    private static readonly Dictionary<string, string> RootFilesThatBreakATool = new Dictionary<string, string>
-    {
-        ["global.json"] = """{ "sdk": { "version": "8.0.100", "rollForward": "disable" } }""",
-        ["Directory.Build.props"] = """
-            <Project>
-              <ItemGroup>
-                <PackageReference Include="No.Such.Package" Version="1.0.0" />
-              </ItemGroup>
-            </Project>
-            """,
-        ["Directory.Build.targets"] = """
-            <Project>
-              <Target Name="BreakTheTool" BeforeTargets="Build">
-                <Error Text="The root reached the tool." />
-              </Target>
-            </Project>
-            """,
-        ["Directory.Packages.props"] = """
-            <Project>
-              <PropertyGroup>
-                <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-              </PropertyGroup>
-              <ItemGroup>
-                <GlobalPackageReference Include="No.Such.Package" Version="1.0.0" />
-              </ItemGroup>
-            </Project>
-            """,
-        [".editorconfig"] = """
-            root = true
+    private const string RootFixtures = "ForeignRoot";
 
-            [*.cs]
-            # The code of a tool and of tools/shared breaks this rule, so either fails if the root reaches it.
-            dotnet_code_quality.api_surface = all
-            dotnet_diagnostic.CA1002.severity = error
-
-            """,
-    };
+    private static readonly string[] RootFilesThatBreakATool =
+    [
+        "global.json",
+        "Directory.Build.props",
+        "Directory.Build.targets",
+        "Directory.Packages.props",
+        ".editorconfig",
+    ];
 
     private readonly string _toolFolder;
 
@@ -93,9 +66,9 @@ internal sealed class ForeignRepository : IDisposable
 
     private void WriteRootFiles()
     {
-        foreach ((string name, string content) in RootFilesThatBreakATool)
+        foreach (string name in RootFilesThatBreakATool)
         {
-            File.WriteAllText(Path.Combine(Root, name), content);
+            FixtureFiles.CopyTo($"{RootFixtures}/{name}", Path.Combine(Root, name));
         }
     }
 

@@ -1,0 +1,6 @@
+root = true
+
+[*.cs]
+# The code of a tool and of tools/shared breaks this rule, so either fails if the root reaches it.
+dotnet_code_quality.api_surface = all
+dotnet_diagnostic.CA1002.severity = error
