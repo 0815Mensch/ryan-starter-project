@@ -15,7 +15,7 @@ Before merging, it reads the whole diff itself and checks, for the last commit:
 - the description has the line "Merge: coordinating session may" with a reason. "Merge: user" or no line means the user merges. The coordinating session may change the line only towards the user
 - in a skill, ask for every changed sentence: does it change what a session may do, must do, must ask, must report, or when it stops? If yes or unsure, the user merges. That it looks like an improvement does not matter
 
-Right before merging, read all waiting messages. A pull request that the coordinating session may merge is frozen once reported ready: later changes go into a new one. The exceptions are merging main into it and retargeting. After either of them the same checks apply again. If it gets any commit other than a merge of main, also one for a review thread, the user merges it.
+Right before merging, check with `get_session` that no session is still working on the PR, and that the PR's head is still the commit that was checked: the merge call names that sha, so GitHub refuses a later one. A pull request that the coordinating session may merge is frozen once reported ready: later changes go into a new one. The exceptions are merging main into it and retargeting. After either of them the same checks apply again. If it gets any commit other than a merge of main, also one for a review thread, the user merges it.
 
 ## What the user merges
 
