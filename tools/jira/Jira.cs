@@ -85,24 +85,19 @@ internal static partial class Jira
             return [$"{key} is already {oldStatus}."];
         }
 
+        IEnumerable<string> statuses = issue.Transitions.Select(transition => transition.To.Name).Distinct();
         Transition transition = issue.Transitions
             .Where(candidate => IsWanted(candidate.To))
             .Select(candidate => (Transition?)candidate)
             .FirstOrDefault()
-            ?? throw DescribeRefusedMove(key, status, issue);
+            ?? throw new ProblemException(
+                ExitCode.Refused,
+                $"{key} cannot go from {oldStatus} to \"{status}\"."
+                + $" It can go to: {string.Join(", ", statuses.DefaultIfEmpty("nothing"))}");
         await site.PostAsync($"issue/{key}/transitions", new { transition = new { id = transition.Id } });
         return [$"{key} {oldStatus} -> {transition.To.Name}"];
 
         bool IsWanted(Status other) => other.Name.Equals(status, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static ProblemException DescribeRefusedMove(string key, string status, MovableIssue issue)
-    {
-        IEnumerable<string> statuses = issue.Transitions.Select(transition => transition.To.Name).Distinct();
-        return new ProblemException(
-            ExitCode.Refused,
-            $"{key} cannot go from {issue.Fields.Status.Name} to \"{status}\"."
-            + $" It can go to: {string.Join(", ", statuses.DefaultIfEmpty("nothing"))}");
     }
 
     private static JiraSite Connect() => new JiraSite(ReadAddress(), ReadLogin());
