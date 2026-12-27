@@ -146,7 +146,7 @@ public sealed class Workspace
     {
         foreach (string startDiff in ticket.ExistingStartDiffs)
         {
-            string diff = Path.Combine(workFolder.Path, "start.diff");
+            string diff = Path.Combine(workFolder.Path, Path.GetFileName(startDiff));
             CopyWithLf(source: startDiff, target: diff);
             Git.Run(LocateCopyFolder(workFolder.Path), environment, "apply", "--whitespace=nowarn", diff);
             File.Delete(diff);
