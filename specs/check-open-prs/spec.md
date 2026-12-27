@@ -13,7 +13,7 @@ While CI is skipped, every open pull request that is ready (not a draft) and not
 
 ### What it leaves alone
 - [x] 4. A pull request from a fork, or whose source repository is deleted, is never checked out or run: a line names it as skipped. That alone does not change the exit code.
-- [x] 5. The checkout, its branches and uncommitted files stay unchanged, and the temporary worktree is removed. The temporary folder stays only when it holds a log, also when the run stops early.
+- [x] 5. The checkout, its branches and uncommitted files stay unchanged, and the temporary worktree is removed. The temporary folder stays only when it holds a log, also when a failure stops the run.
 - [x] 8. Draft pull requests are not checked.
 - [x] 9. A check gets an empty standard input: reading from it ends at once.
 
