@@ -580,13 +580,14 @@ Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  /
 ### Task 10: With skills (criteria 3, 4, 12)
 
 **Files:**
-- Create: `tools/model-bench/writer-skills.md`; tests `SkilledCopyTests.cs`, `SkilledShellRulesTests.cs`
-- Modify: `Copies/Workspace.cs`, `Sandbox/Takeover.cs`, `Running/ReviewLoop.cs`, `Sessions/ClaudeCommand.cs`, `Guard/{ShellRules,GuardHook,OutsidePaths}.cs`, `Running/TicketRun.cs`
+- Create: `tools/model-bench/writer-skills.md`, `Sessions/ReplyLine.cs`; tests `SkilledCopyTests.cs`, `SkilledShellRulesTests.cs`, `ReplyLineTests.cs`
+- Modify: `Running/RunResult.cs` (the stored reply), `Copies/Workspace.cs`, `Sandbox/Takeover.cs`, `Running/ReviewLoop.cs`, `Sessions/ClaudeCommand.cs`, `Guard/{ShellRules,GuardHook,OutsidePaths}.cs`, `Running/TicketRun.cs`
 
 **Interfaces:**
 - Consumes: `SkillSet`, `ShellScope`, `PathScope`, `Workspace.Create`.
 - Produces: `Workspace.Create(..., WithOrigin)` adds `<work>/origin.git` (bare, holds the start commit, remote `origin`) and copies `CLAUDE.md`, `AGENTS.md` (which `CLAUDE.md` imports on main), `.claude/`, `.githooks/install`, `.githooks/pre-push`, `tools/wait-job/` and `tools/pr-status/` (with their lock files) and `tools/shared/` into the one commit, then runs `.githooks/install`, except where the copy holds a local model's code (`CanBuild: false`): the pre-push hook would build and run that code on the computer.
 - Session with skills: `--setting-sources project`, `--tools` plus `Skill,Agent`, no `--disable-slash-commands`, `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS` not set.
+- `ReplyLine.Read(string finalText) : Reply` = `Ready` | `Blocked(string What)` | `Unreadable`, from the last line of the final text (criterion 35). `RunResult` stores it as `Reply`, null without skills; the last writer reply of a run is the one stored, so a fix round overwrites the first.
 
 Not copied: `skills/` and `.agents/skills` (the skill copy change's originals and second copy), `install.sh`, `tools/check-open-prs` (the coordinating session's), `tools/local-bridge` (needs MCP) and `tools/skill-copy`; the copy's check script is `project/.githooks/check` and calls none of them. `tools/pr-status` and `tools/shared` are copied, so that the skills' files are complete (`tools/pr-status` compiles `tools/shared`), but it calls GitHub with the user's login: the shell list refuses it, directly and through `wait-job`, so a session skips it. Before Step 2, search the skills for scripts they run; one not listed here is added to the copy or named above.
 

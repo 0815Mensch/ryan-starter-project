@@ -100,7 +100,7 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 ### Reference, judging, report
 - [ ] 13. Given `--reference`, then Fable at high effort solves the ticket with skills and without the hidden tests, and fresh Fable sessions at high effort review it until one finds nothing Critical or Important, at most 4 rounds. Its solving session gets the brief of criterion 35, and a last reply of `BLOCKED` stores no reference. Otherwise no reference is stored and the ticket is not used until a person has looked.
 - [ ] 14. Given `--judge`, then Fable scores passing changes from 1 to 5 by the rubric, blind, in groups of at most 4 that always include the reference. A change is scored once.
-- [ ] 15. Given the report, then it shows per setup and tier: passes out of 9, flagged runs, failures per reason, the replies of sessions with skills (`READY`, `BLOCKED`, none readable), the mean score beside the reference's, and per role and model the tokens per run with one weighted figure (cost at API prices; none for local models).
+- [ ] 15. Given the report, then it shows per setup and tier: passes out of 9, flagged runs, failures per reason, the last replies of writers with skills (`READY`, `BLOCKED`, none readable), the mean score beside the reference's, and per role and model the tokens per run with one weighted figure (cost at API prices; none for local models).
 - [ ] 16. Given resumed sessions, then their running totals are counted once.
 
 ### First stage: the wrappers without skills
