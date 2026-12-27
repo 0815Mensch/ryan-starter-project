@@ -33,7 +33,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 
 | Stage | Tasks, in order | Ends with | Needs |
 |---|---|---|---|
-| 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 3, 4, 5, 6, 7. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
+| 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17 | All 15 tickets `Ready` with a Fable reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, the first stage run, 38 (once per wrapper, side by side) and 39, the second stage run, 37 | The wrapper comparison without skills and, for its two best, with skills; a winner of each | The PC with `sbx` and Ollama |
 | 4 | 24A, 24B | The review test, without and with skills | The PC for local models |
@@ -116,7 +116,7 @@ tools/model-bench/
   ModelBench/
     Program.cs, CommandLine.cs        arguments to a command
     Copies/    RepositoryFiles.cs, Ticket.cs, ReviewCases.cs, Workspace.cs, TemporaryFolder.cs, Git.cs
-    Sessions/  Setup.cs, ClaudeCommand.cs, ProcessRunner.cs, Transcript.cs, SessionOutcome.cs, Usage.cs
+    Sessions/  Setup.cs, ClaudeCommand.cs, PassedVariables.cs, ProcessRunner.cs, Transcript.cs, SessionOutcome.cs, Usage.cs
     Grading/   Grader.cs, Weakening.cs, IBuildHost.cs, LocalBuildHost.cs
     Running/   RunKey.cs, ResultStore.cs, RunResult.cs, TicketRun.cs, ReviewLoop.cs, Ladder.cs, FirstStage.cs, TwoBest.cs, SecondStage.cs, ReviewTest.cs, ReviewStore.cs, UsageWait.cs, Regrade.cs
     Guard/     ShellRules.cs, OutsidePaths.cs, GuardHook.cs
@@ -277,6 +277,29 @@ Assert_unknown_events_are_skipped_and_half_lines_noted()
 - [ ] **Step 5: Run the tests and the check.** Expected: pass.
 - [ ] **Step 6: Commit** `<KEY> Model benchmark: run an isolated session`.
 
+### Task 2A: No access tokens in the session (criterion 4)
+
+**Files:**
+- Create: `ModelBench/Sessions/PassedVariables.cs`
+- Modify: `ModelBench/Sessions/ClaudeCommand.cs`, `ModelBench.Tests/ClaudeCommandTests.cs`, README
+
+**Interfaces:**
+- Produces: `PassedVariables.Select(IReadOnlyDictionary<string,string> environment) : IEnumerable<KeyValuePair<string,string>>`, the variables whose name is on the list in [rules.md](rules.md), criterion 4, compared without case. `ClaudeCommand` starts from it instead of removing the prefixes `CLAUDE`, `ANTHROPIC` and `GIT_`; what it adds after that stays.
+
+- [ ] **Step 1: Write the failing tests:**
+
+```csharp
+Assert_access_tokens_are_removed()                       // GH_TOKEN, GITHUB_TOKEN, AWS_SECRET_ACCESS_KEY, CLOUDSDK_AUTH_ACCESS_TOKEN and an unknown name: none in Build's environment
+Assert_what_sign_in_needs_is_kept(string variable)       // HOME, USERPROFILE, APPDATA, HTTPS_PROXY, https_proxy, NODE_EXTRA_CA_CERTS keep their value
+Assert_a_program_the_session_starts_gets_no_access_token()  // a mock claude starts a child that writes its `env` to a file; the tokens are in the environment given to ClaudeSessions, and none is in the file
+```
+
+- [ ] **Step 2: Run them.** Expected: the first and the third fail, the second passes: it guards the change.
+- [ ] **Step 3: Implement.** `Assert_claude_and_git_variables_are_removed` still passes unchanged.
+- [ ] **Step 4: README:** under a heading of its own, that only listed variables reach the session, that a login that depends on another one does not work, and that logins in files stay readable.
+- [ ] **Step 5: Probe** with one real `haiku` session, started with `ClaudeCommand`'s environment: it signs in, `env` in its shell names no token of the caller, and `dotnet build` of a small project works there. Print names only, never values.
+- [ ] **Step 6: Run the tests and the check, commit** `<KEY>: <summary>`.
+
 ### Task 3: Outcomes, tokens, stored result, first whole run (criteria 9, 16)
 
 **Files:**
@@ -344,6 +367,7 @@ Assert_right_work_that_adds_a_locked_package_passes()      // updated lock file 
 Assert_a_style_fault_fails_only_the_check()                // hidden still passes
 Assert_wrong_work_fails_the_hidden_tests()
 Assert_a_missing_src_folder_fails_without_a_crash()
+Assert_a_build_gets_no_access_token()                      // LocalBuildHost starts from PassedVariables.Select (Task 2A)
 Assert_a_crlf_lock_file_and_a_hostile_git_config_still_pass()  // the check runs with CreateBenchEnvironment
 Assert_old_bin_and_obj_of_the_model_are_not_used()         // stale dll and obj/*.props in the copy have no effect
 Assert_changed_rule_files_are_restored_and_added_ones_removed()  // .editorconfig, check, CLAUDE.md, AGENTS.md, src/Directory.Build.props, .GlobalConfig; touched = true
