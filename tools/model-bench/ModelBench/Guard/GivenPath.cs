@@ -4,31 +4,35 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Guard;
 
-public sealed partial record GivenPath(string Text, string Folder, string WorkFolder)
+public sealed partial record GivenPath(string Text, string Folder, PathScope Scope)
 {
-    private const int MostLinks = 40; // Linux gives up after as many.
+    private const int MostLinks = 40;
 
-    public bool IsOutside(PathScope scope)
+    private string CleanText => Text.Replace("\0", "", StringComparison.Ordinal).Trim();
+
+    public bool IsOutside()
     {
-        if (NullDevice().IsMatch(Text))
+        if (NullDevice().IsMatch(CleanText))
         {
             return false;
         }
 
-        // Comes first: to follow links in a network path, Windows would ask its server.
+        // Comes first: Windows would ask the server of a network path when it is resolved.
         if (IsOnOtherDrive())
         {
             return true;
         }
 
         string path = FollowLinks(Locate());
-        return !IsInside(path, scope.WorkFolder) && !IsInside(path, scope.SessionOutputFolder);
+        return !IsInside(path, Scope.WorkFolder) && !IsInside(path, Scope.SessionOutputFolder);
     }
 
-    public string Locate()
+    public string EnterFolder() => IsOutside() ? Folder : Locate();
+
+    private string Locate()
     {
-        string expanded = StartVariable().Replace(Text, ExpandVariable);
-        return ShellPath.Resolve(expanded.Replace("\0", "", StringComparison.Ordinal).Replace('\\', '/'), Folder);
+        string expanded = StartVariable().Replace(CleanText, ExpandVariable);
+        return ShellPath.Resolve(expanded.Replace('\\', '/'), Folder);
     }
 
     private static bool IsInside(string path, string folder) =>
@@ -50,9 +54,11 @@ public sealed partial record GivenPath(string Text, string Folder, string WorkFo
     }
 
     private static DirectoryInfo? FindFirstLink(string path) =>
-        TemporaryFolder
-            .ListWithParents(new DirectoryInfo(path))
-            .LastOrDefault(folder => ReadLink(folder).Length > 0);
+        NetworkFolder().IsMatch(path)
+            ? null
+            : TemporaryFolder
+                .ListWithParents(new DirectoryInfo(path))
+                .LastOrDefault(folder => ReadLink(folder).Length > 0);
 
     private static string ReadLink(DirectoryInfo folder)
     {
@@ -62,12 +68,13 @@ public sealed partial record GivenPath(string Text, string Folder, string WorkFo
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return ""; // What cannot be read cannot be followed by the model either.
+            return "";
         }
     }
 
     private bool IsOnOtherDrive() =>
-        NetworkFolder().IsMatch(Text) || (!OperatingSystem.IsWindows() && WindowsDrive().IsMatch(Text));
+        NetworkFolder().IsMatch(CleanText)
+        || (!OperatingSystem.IsWindows() && WindowsDrive().IsMatch(CleanText));
 
     private string ExpandVariable(Match match)
     {
@@ -76,7 +83,8 @@ public sealed partial record GivenPath(string Text, string Folder, string WorkFo
         {
             "~" or "HOME" or "USERPROFILE" => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             "PWD" => Folder,
-            _ when ClaudeCommand.TemporaryFolderVariables.Contains(name) => Workspace.LocateTempFolder(WorkFolder),
+            _ when ClaudeCommand.TemporaryFolderVariables.Contains(name) =>
+                Workspace.LocateTempFolder(Scope.WorkFolder),
             _ => match.Value,
         };
     }
@@ -84,11 +92,12 @@ public sealed partial record GivenPath(string Text, string Folder, string WorkFo
     [GeneratedRegex(@"\A(/dev/null|(?i:NUL))\z", RegexOptions.ExplicitCapture)]
     private static partial Regex NullDevice();
 
-    [GeneratedRegex(@"\A((?<name>~)(?=[/\\]|\z)|\$\{(?<name>\w+)\}|\$(?<name>\w+)|%(?<name>\w+)%)",
+    [GeneratedRegex(
+        @"\A((?<name>~)(?=[/\\]|\z)|\$\{(?<name>\w+)\}|\$(?<name>\w+)|%(?<name>\w+)%)",
         RegexOptions.ExplicitCapture)]
     private static partial Regex StartVariable();
 
-    [GeneratedRegex(@"\A[/\\]{2}[^/\\]")]
+    [GeneratedRegex(@"\A[/\\]{2}")]
     private static partial Regex NetworkFolder();
 
     [GeneratedRegex(@"\A[A-Za-z]:")]

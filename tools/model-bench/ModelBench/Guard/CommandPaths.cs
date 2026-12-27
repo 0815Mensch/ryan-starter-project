@@ -7,7 +7,8 @@ public static partial class CommandPaths
     private const string PartPattern =
         """
         (?<end>[;|&()`\r\n])
-        |(?<redirect>[<>])
+        |(?<text><<<)
+        |(?<redirect>\d?(?:>>?|<)&?)
         |(?<comment>\#[^\r\n]*)
         |(?<word>(?:
             \\(?<part>[\s;|&<>()"'`])
@@ -24,61 +25,36 @@ public static partial class CommandPaths
         [ \t]*(\k<mark>[ \t]*(\n|\z)|\z)
         """;
 
-    private static readonly Dictionary<string, Argument> NextArguments =
-        new Dictionary<string, Argument>(StringComparer.Ordinal)
-        {
-            ["cd"] = Argument.Folder,
-            ["pushd"] = Argument.Folder,
-            ["echo"] = Argument.Text,
-            ["printf"] = Argument.Text,
-            ["tr"] = Argument.Text,
-            ["grep"] = Argument.Pattern,
-            ["egrep"] = Argument.Pattern,
-            ["fgrep"] = Argument.Pattern,
-            ["rg"] = Argument.Pattern,
-            ["sed"] = Argument.Pattern,
-            ["awk"] = Argument.Pattern,
-            ["perl"] = Argument.Pattern,
-            ["-e"] = Argument.Pattern,
-        };
-
-    private enum Argument
-    {
-        Path,
-        Folder,
-        Pattern,
-        Text,
-    }
-
     public static IEnumerable<GivenPath> Read(string command, GivenPath copy)
     {
-        GivenPath start = copy;
-        Argument expected = Argument.Path;
+        string folder = copy.Folder;
+        ExpectedArgument expected = ExpectedArgument.FirstOfCommand;
         foreach (Match part in CommandPart().Matches(HereDocument().Replace(command, "${rest}\n")))
         {
             if (!part.Groups["word"].Success)
             {
-                expected = Argument.Path;
+                expected = PassSign(part, expected);
                 continue;
             }
 
             string word = string.Concat(part.Groups["part"].Captures);
-            GivenPath path = start with { Text = OptionName().Replace(word, "") };
-            if (expected is Argument.Path or Argument.Folder && !LineBreak().IsMatch(word))
+            Argument kind = expected.Classify(word);
+            GivenPath path = copy with { Text = OptionNameOrMsBuildSwitch().Replace(word, ""), Folder = folder };
+            if (kind is Argument.Path or Argument.Folder && !LineBreak().IsMatch(word))
             {
                 yield return path;
             }
 
-            start = expected == Argument.Folder ? start with { Folder = path.Locate() } : start;
-            expected = FindNext(expected, word);
+            folder = kind == Argument.Folder ? path.EnterFolder() : folder;
+            expected = expected.After(word);
         }
     }
 
-    private static Argument FindNext(Argument current, string word) => current switch
+    private static ExpectedArgument PassSign(Match sign, ExpectedArgument expected) => sign switch
     {
-        Argument.Text => Argument.Text,
-        Argument.Pattern or Argument.Folder when word.StartsWith('-') => current,
-        _ => NextArguments.GetValueOrDefault(word, Argument.Path),
+        _ when sign.Groups["text"].Success => expected.AfterRedirect(Argument.Text),
+        _ when sign.Groups["redirect"].Success => expected.AfterRedirect(Argument.Path),
+        _ => ExpectedArgument.FirstOfCommand,
     };
 
     [GeneratedRegex(PartPattern, RegexOptions.ExplicitCapture | RegexOptions.IgnorePatternWhitespace)]
@@ -89,9 +65,8 @@ public static partial class CommandPaths
         RegexOptions.ExplicitCapture | RegexOptions.IgnorePatternWhitespace | RegexOptions.Singleline)]
     private static partial Regex HereDocument();
 
-    // Also the switches of MSBuild: /p:name=value and /nologo.
     [GeneratedRegex(@"\A((--?[\w.-]+|//?[A-Za-z]+)[=:]|\w+=|//?nologo\z)+", RegexOptions.ExplicitCapture)]
-    private static partial Regex OptionName();
+    private static partial Regex OptionNameOrMsBuildSwitch();
 
     [GeneratedRegex(@"[\r\n]")]
     private static partial Regex LineBreak();

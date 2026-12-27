@@ -25,10 +25,10 @@ public static class OutsidePaths
         GivenPath copy = new GivenPath(
             Text: "",
             Folder: Workspace.LocateCopyFolder(scope.WorkFolder),
-            WorkFolder: scope.WorkFolder);
+            Scope: scope);
         return Readers.TryGetValue(call.Name, out Func<JsonElement, GivenPath, IEnumerable<GivenPath>>? read)
             ? read(call.Input, copy)
-                .Where(path => path.IsOutside(scope))
+                .Where(path => path.IsOutside())
                 .Select(path => $"{call.Name}: {path.Text}")
             : [];
     }
@@ -39,7 +39,7 @@ public static class OutsidePaths
     private static IEnumerable<GivenPath> ReadGlob(JsonElement input, GivenPath copy)
     {
         GivenPath folder = copy with { Text = input.ReadText("path") };
-        return [folder, copy with { Text = input.ReadText("pattern"), Folder = folder.Locate() }];
+        return [folder, copy with { Text = input.ReadText("pattern"), Folder = folder.EnterFolder() }];
     }
 }
 

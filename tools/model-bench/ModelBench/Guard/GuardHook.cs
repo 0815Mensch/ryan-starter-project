@@ -14,8 +14,7 @@ public static class GuardHook
 
     private const string HookEvent = "PreToolUse";
 
-    // Claude Code refuses such a call before it asks the guard.
-    private const string InvalidCall = "<tool_use_error>";
+    private const string RefusedBeforeTheGuard = "<tool_use_error>";
 
     private const string LeftToClaudeCode = "";
 
@@ -67,7 +66,7 @@ public static class GuardHook
     {
         IEnumerable<string> guarded = GuardLog.Read(logFile).Select(entry => entry.Call.Id);
         IEnumerable<string> started = transcript.ToolResults
-            .Where(result => !result.Text.StartsWith(InvalidCall, StringComparison.Ordinal))
+            .Where(result => !result.Text.StartsWith(RefusedBeforeTheGuard, StringComparison.Ordinal))
             .Select(result => result.CallId);
         IEnumerable<string> calls =
             transcript.ToolCalls.Where(call => GuardedTools.Contains(call.Name)).Select(call => call.Id);
