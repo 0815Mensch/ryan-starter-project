@@ -147,14 +147,14 @@ Read: <paths, sections>
 Edit only: <paths>
 Done when: <observable behaviour>; `<check command>` passes
 Stop and report if: the design is ambiguous or another file must change
-Leave to master: the tracker, push, merge
+Leave to master: the tracker, merge (subagent: push)
 Commit: "<KEY>: <summary>"
 Reviews: <model, effort>
 Over 150k tokens: hand over (coordinating-subagents, "Handing over"; sessions only)
-Reply, max 6 lines: branch, commit, files changed, literal check result, open issues
+Reply: session: its last turn's one line alone (`READY`, `BLOCKED`, `HANDED OVER` or `DECIDED`, "Messages and reports"). Subagent: no push; branch, commit, files, check result, open issues
 ```
 
-A session is started with the chosen model and effort, and pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is its last turn's one line (`READY`, `BLOCKED`, `HANDED OVER` or `DECIDED`, see "Messages and reports"), nothing else. Just before its `READY` line, it is unsubscribed and schedules no `send_later` check: the comments are read at the daily check ("Comments on open pull requests").
+A session, started with the chosen model and effort, pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is that line alone. Just before its `READY` line, it is unsubscribed and schedules no `send_later` check: the comments are read at the daily check ("Comments on open pull requests").
 
 Research agents drop `Edit only`, `Commit` and `Reviews`, and reply with the answer plus its source (path:line or URL).
 
