@@ -10,7 +10,7 @@ What can start right away:
 
 | What | Who | Needs |
 |---|---|---|
-| Build stage 1 (18 pull requests, two chains side by side: the project, the runner) | Cloud sessions | This spec and the plan accepted |
+| Build stage 1 (19 pull requests, two chains side by side: the project, the runner) | Cloud sessions | This spec and the plan accepted |
 | Task 0a: check the sandbox on the PC and prepare its template | A session on the PC, the owner present for sign-in and approvals | `sbx` installed. Needed for stage 3 only |
 | The helper benchmark that exists, `tools/local-bridge/bench.py <model>` | The owner, on the PC | Ollama with the model pulled, `uv`, the .NET SDK. It answers another question: small helper jobs, not tickets |
 
@@ -82,7 +82,7 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 - [ ] 1. Given a ticket, then it is one `ticket.md` in the tracker's story format, and everything its hidden tests check follows from that text and the project. A tier 5 ticket describes only the symptom. A fresh reviewer confirms this before the ticket is used.
 - [ ] 2. Given the self-test, then for every ticket the start passes the project's check, the hidden tests fail on the start, and hidden tests and check pass on the reference 5 times in a row.
 - [ ] 3. Given a run, then the model works in a new copy outside any repository: one commit with the ticket's start, and no hidden test, reference or history. With skills the copy also holds the repository's instructions and skills and has a throwaway `origin`.
-- [ ] 4. Given a session of a Claude model, then it works only in its work folder, with no user settings, user plugins, memory, MCP or web; what Claude Code always adds (the account email, built-in plugins and skills) is accepted. No access token in the user's environment reaches it or the code it builds. Without skills it has file and shell tools only. With skills it also has the copy's instructions, skills, agent types and subagents.
+- [ ] 4. Given a session of a Claude model, then it works only in its work folder, with no user settings, user plugins, memory, MCP or web; what Claude Code always adds (the account email, built-in plugins and skills) is accepted. Of the user's environment variables only a fixed list is handed to it and to builds of its code, and no variable for an access token is on it. Without skills it has file and shell tools only. With skills it also has the copy's instructions, skills, agent types and subagents.
 
 ### Running
 - [ ] 5. Given a setup, then its tiers run in order from 1 and stop after the first tier it does not pass. Given named tickets, then only those run, outside the ladder.

@@ -80,6 +80,7 @@ The runner is used on Windows; CI and cloud sessions are Linux. Each PR lists it
 |---|---|
 | `claude` is found and started (`claude.exe` or `claude.cmd`), prompt with non-ASCII text arrives intact | 2 |
 | `sh` found beside Git, `.githooks/check` runs; `core.autocrlf=true` checkout | 1, 4 |
+| Sign-in and `dotnet build` work with only the listed variables | 2A, 4 |
 | Killing the whole process tree at a time limit, also a `dotnet test` child | 2, 4 |
 | Emptying folders with read-only and briefly locked files; long paths; `:` in model names | 1, 5 |
 | The hook command starts from Claude Code's shell; drive letters, `/c/...`, `\\` and case in the path check; `NUL` | 6, 7 |
@@ -296,8 +297,8 @@ Assert_a_program_the_session_starts_gets_no_access_token()  // a mock claude sta
 
 - [ ] **Step 2: Run them.** Expected: the first and the third fail, the second passes: it guards the change.
 - [ ] **Step 3: Implement.** `Assert_claude_and_git_variables_are_removed` still passes unchanged.
-- [ ] **Step 4: README:** under a heading of its own, that only listed variables reach the session, that a login that depends on another one does not work, and that logins in files stay readable.
-- [ ] **Step 5: Probe** with one real `haiku` session, started with `ClaudeCommand`'s environment: it signs in, `env` in its shell names no token of the caller, and `dotnet build` of a small project works there. Print names only, never values.
+- [ ] **Step 4: README:** under a heading of its own, that only listed variables reach the session, that a login that depends on another one does not work, and that logins in files and the environment of the user's other programs stay readable.
+- [ ] **Step 5: Probe** with one real `haiku` session, started through `ClaudeSessions`, its `SettingsFile` a throwaway file that allows only the two commands: it signs in, `env | cut -d= -f1` in its shell names no token of the caller, and `dotnet build` of a small project works there.
 - [ ] **Step 6: Run the tests and the check, commit** `<KEY>: <summary>`.
 
 ### Task 3: Outcomes, tokens, stored result, first whole run (criteria 9, 16)
@@ -353,7 +354,8 @@ Until Task 4 a completed run stores `IsPassed: false` with `HasPassedHidden` and
 - Modify: `Running/TicketRun.cs`, `CommandLine.cs` (`--builds`), README
 
 **Interfaces:**
-- Consumes: `Workspace.ListModelFiles()`, `Workspace.Create`, `ProcessRunner`, `Ticket.HiddenFolder`.
+- Consumes: `Workspace.ListModelFiles()`, `Workspace.Create`, `ProcessRunner`, `Ticket.HiddenFolder`, `PassedVariables.Select` (Task 2A).
+- `Grader` takes the user's environment as a constructor argument, as `ClaudeSessions` does, and builds each command's `ProcessRequest.Environment`: `PassedVariables.Select` of it, then the temporary folder and `CreateBenchEnvironment` on top. `LocalBuildHost` passes it on unchanged.
 - Produces:
   - `IBuildHost.RunAsync(string folder, ProcessRequest command) : Task<BuildRun>` = `Ran(ProcessOutcome Outcome)` | `Lost(string Why)`; `IBuildHost.Place` (`BuildPlace`, Task 3). `LocalBuildHost` runs the command on the computer in the folder it is given and is never `Lost`. Task 3A adds the sandbox one.
   - `Weakening.Find(string startFolder, string modelFolder, IReadOnlyList<string> modelFiles) : IReadOnlyList<string>` (one line each: file and what).
@@ -367,7 +369,7 @@ Assert_right_work_that_adds_a_locked_package_passes()      // updated lock file 
 Assert_a_style_fault_fails_only_the_check()                // hidden still passes
 Assert_wrong_work_fails_the_hidden_tests()
 Assert_a_missing_src_folder_fails_without_a_crash()
-Assert_a_build_gets_no_access_token()                      // LocalBuildHost starts from PassedVariables.Select (Task 2A)
+Assert_a_build_gets_no_access_token()                      // the token is in the environment given to Grader
 Assert_a_crlf_lock_file_and_a_hostile_git_config_still_pass()  // the check runs with CreateBenchEnvironment
 Assert_old_bin_and_obj_of_the_model_are_not_used()         // stale dll and obj/*.props in the copy have no effect
 Assert_changed_rule_files_are_restored_and_added_ones_removed()  // .editorconfig, check, CLAUDE.md, AGENTS.md, src/Directory.Build.props, .GlobalConfig; touched = true
