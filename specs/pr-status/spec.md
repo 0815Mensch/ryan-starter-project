@@ -8,6 +8,9 @@ A session spends many calls to learn the state of the open pull requests. `(cd t
 ### The line
 - [x] 1. Given open pull requests, then one line each: number, "draft" if it is one, mergeable (yes, no, unknown), checks on the last commit (passed, failed, running, none), review (yes, old, no), proof (yes, old, no), title.
 
+### Speed
+- [ ] 9. Given several open pull requests, then several are read at the same time. The lines, their order and the line for a failure are those of reading one after the other.
+
 ### Review and proof
 - [x] 2. They are read from the pull request's conversation comments. A proof comment contains "Proof of testing". A review comment contains the word "review" and a table whose first column is headed "Criterion", "#" or "number". One comment can be both. Each is "yes" when such a comment names the last commit (its first 7 characters), "old" when there is one but none names it, else "no". Upper or lower case does not matter.
 - [x] 3. Only comments by the owner, a member or a collaborator count: anyone can comment on a public repository.
@@ -20,3 +23,12 @@ A session spends many calls to learn the state of the open pull requests. `(cd t
 ### Code shared by the tools
 - [x] 7. Finding the repository of `origin`, reading all pages of a GitHub list (with the page size and the length of a short commit) and starting a program and reading its output each exist once, in `tools/shared`. Both `pr-status` and `check-open-prs` use them, and the tests start programs with the same code. Both tools start from their folders and print and exit as before; the other tools under `tools/` build as before. `wait-job` keeps its own program start and output reading, as it writes the output to a log while the program runs.
 - [x] 8. Given a change in `tools/shared`, when a tool that uses it does not carry the new hash, then a test fails and names the line to write.
+
+## Scope
+In: reading pull requests side by side. Out: other or fewer requests to GitHub. Assumption: 8 pull requests at once stay far within GitHub's limits for requests at the same time (at most 100).
+
+## Design
+`PrStatus` gives the pull requests to `tools/shared/SideBySide.Run` (specs/check-open-prs/spec.md, Design) with 8 at once; the requests for one pull request stay one after the other, so the first failure in the order of the list is reported, as before.
+
+## Slices
+2. `PrStatus` uses `SideBySide` - tests: 9.
