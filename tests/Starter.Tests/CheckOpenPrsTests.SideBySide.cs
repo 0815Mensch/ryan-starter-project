@@ -10,6 +10,12 @@ public sealed partial class CheckOpenPrsTests
 
     private const int SecondsACheckLingers = 2;
 
+    private const string CheckThatBlocksItsLog = """
+        mkdir ../2.log
+        exit 1
+
+        """;
+
     private static readonly string WaitUntil = $$"""
         wait_until() {
             tries=0
@@ -95,6 +101,21 @@ public sealed partial class CheckOpenPrsTests
         Directory.Delete(Path.Combine(lockedTree, ".."), recursive: true);
     }
 
+    [Fact]
+    public void Assert_a_log_that_cannot_be_written_stops_the_run_with_its_reason()
+    {
+        ChangeMain(file: CheckFile, content: CheckThatBlocksItsLog);
+        OpenPullRequest(number: 2, file: "soup", content: "");
+
+        ProgramRun run = RunScript();
+
+        Match reason = Regex.Match(run.Output, "^Access to the path '(.+)' is denied\\.\n$");
+        Assert.True(reason.Success, run.Output);
+        Assert.Equal(1, run.ExitCode);
+        Assert.DoesNotContain("tree-2", RunGit(_clone, "worktree", "list"));
+        Directory.Delete(Path.Combine(reason.Groups[1].Value, ".."), recursive: true);
+    }
+
     private string BuildCheckThatWantsAtOnce(int count) => $$"""
         {{WaitUntil}}
         all_started() { [ $(ls "{{_markers}}/started" | wc -l) -ge {{count}} ]; }
@@ -109,10 +130,13 @@ public sealed partial class CheckOpenPrsTests
 
         """;
 
-    private void OpenPullRequests(int count) =>
-        Enumerable.Range(1, count)
-            .ToList()
-            .ForEach(number => OpenPullRequest(number, file: $"dish-{number}.txt", content: "soup\n"));
+    private void OpenPullRequests(int count)
+    {
+        foreach (int number in Enumerable.Range(1, count))
+        {
+            OpenPullRequest(number, file: $"dish-{number}.txt", content: "soup\n");
+        }
+    }
 
     private ProgramRun RunScriptOnProcessors(int processors)
     {

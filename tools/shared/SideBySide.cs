@@ -12,10 +12,14 @@ internal static class SideBySide
     {
         List<Task<TResult>> tasks = items.Select(item => new Task<TResult>(() => work(item))).ToList();
         ConcurrentQueue<Task<TResult>> waiting = new ConcurrentQueue<Task<TResult>>(tasks);
-        List<Thread> threads = Enumerable.Range(0, atOnce)
+        List<Thread> threads = Enumerable.Range(0, Math.Min(atOnce, tasks.Count))
             .Select(_ => new Thread(() => RunWaiting(waiting)))
             .ToList();
-        threads.ForEach(thread => thread.Start());
+        foreach (Thread thread in threads)
+        {
+            thread.Start();
+        }
+
         try
         {
             foreach (Task<TResult> task in tasks)
@@ -26,7 +30,10 @@ internal static class SideBySide
         finally
         {
             waiting.Clear();
-            threads.ForEach(thread => thread.Join());
+            foreach (Thread thread in threads)
+            {
+                thread.Join();
+            }
         }
     }
 

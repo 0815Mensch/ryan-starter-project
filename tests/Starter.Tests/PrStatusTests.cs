@@ -220,7 +220,7 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_eight_pull_requests_are_read_at_once_and_no_more()
     {
         AnswerNumberedPullRequests(ReadAtOnce + 1);
-        HoldTheFirstEightUntilAllAreAsked();
+        LetOnlyTheFirstFinishBeforeTheNinthIsAsked();
 
         ProgramRun run = RunScript();
 
@@ -295,11 +295,13 @@ public sealed class PrStatusTests : IDisposable
     {
         List<int> numbers = Enumerable.Range(1, count).ToList();
         ListPullRequests(numbers.Select(number => Pull(number, "Add soup")).ToArray());
-        numbers.ForEach(number => AnswerPullRequest(number, mergeable: true));
+        foreach (int number in numbers)
+        {
+            AnswerPullRequest(number, mergeable: true);
+        }
     }
 
-    // Only the first can finish before the ninth is asked, and it waits for the other seven to be asked.
-    private void HoldTheFirstEightUntilAllAreAsked()
+    private void LetOnlyTheFirstFinishBeforeTheNinthIsAsked()
     {
         List<string> paths = Enumerable.Range(1, ReadAtOnce + 1)
             .Select(number => BuildCommentsPath(number, page: 1))
@@ -307,8 +309,11 @@ public sealed class PrStatusTests : IDisposable
         string[] firstEight = paths.Take(ReadAtOnce).ToArray();
         string ninth = paths[ReadAtOnce];
         _gh.HoldUntilAsked(firstEight[0], firstEight);
-        _gh.FailWhenAsked(firstEight[0], ninth);
-        firstEight.Skip(1).ToList().ForEach(path => _gh.HoldUntilAsked(path, ninth));
+        _gh.FailIfAlsoAsked(firstEight[0], ninth);
+        foreach (string path in firstEight.Skip(1))
+        {
+            _gh.HoldUntilAsked(path, ninth);
+        }
     }
 
     private void RunGit(params string[] arguments)

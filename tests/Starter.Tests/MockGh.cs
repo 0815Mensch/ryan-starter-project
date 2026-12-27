@@ -65,8 +65,8 @@ internal sealed class MockGh
             BuildAnswerPath(apiPath) + HoldSuffix,
             string.Concat(otherApiPaths.Select(other => BuildAnswerName(other) + "\n")));
 
-    public void FailWhenAsked(string apiPath, string tooEarlyApiPath) =>
-        File.WriteAllText(BuildAnswerPath(apiPath) + TooEarlySuffix, BuildAnswerName(tooEarlyApiPath));
+    public void FailIfAlsoAsked(string apiPath, string otherApiPath) =>
+        File.WriteAllText(BuildAnswerPath(apiPath) + TooEarlySuffix, BuildAnswerName(otherApiPath));
 
     public void PutFirstOnPath(ProcessStartInfo start) =>
         start.Environment["PATH"] = $"{_folder}{Path.PathSeparator}{Environment.GetEnvironmentVariable("PATH")}";

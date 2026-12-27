@@ -1,7 +1,7 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
 #:property UsesSharedTools=true
-#:property SharedHash=f61d37a6321a
+#:property SharedHash=1306023dc8ce
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
@@ -24,12 +24,17 @@ internal static class CheckOpenPrs
         {
             return CheckAll();
         }
-        catch (Exception failure) when (failure is InvalidOperationException or Win32Exception or JsonException)
+        catch (Exception failure) when (IsFromAProgram(failure) || IsFromAFile(failure))
         {
             Console.WriteLine(failure.Message);
             return 1;
         }
     }
+
+    private static bool IsFromAProgram(Exception failure) =>
+        failure is InvalidOperationException or Win32Exception or JsonException;
+
+    private static bool IsFromAFile(Exception failure) => failure is IOException or UnauthorizedAccessException;
 
     private static int CheckAll()
     {
@@ -54,7 +59,7 @@ internal static class CheckOpenPrs
         IEnumerable<ICheckResult> results = SideBySide.Run(
             items: pullRequests,
             atOnce: Math.Min(Environment.ProcessorCount, MostChecksAtOnce),
-            work: pullRequest => Check(pullRequest, mainCommit, folder));
+            work: pullRequest => CheckUnlessFromFork(pullRequest, mainCommit, folder));
         int failedCount = 0;
         foreach ((PullRequest pullRequest, ICheckResult result) in pullRequests.Zip(results))
         {
@@ -73,7 +78,7 @@ internal static class CheckOpenPrs
         return failedCount;
     }
 
-    private static ICheckResult Check(PullRequest pullRequest, string mainCommit, string folder) =>
+    private static ICheckResult CheckUnlessFromFork(PullRequest pullRequest, string mainCommit, string folder) =>
         pullRequest.IsFork ? new Skipped() : FetchAndCheck(pullRequest.Number, mainCommit, folder);
 
     private static List<PullRequest> ReadOpenPullRequests(string repository) =>
