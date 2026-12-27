@@ -11,6 +11,8 @@ A session finds, moves and comments tickets many times a day. `dotnet run tools/
 
 Creating a ticket, reading or changing a description, other fields, reading comments, links and attachments stay with the tracker's own tools: a description is nearly all of what they cost, and no script makes it shorter. The script is for a site that shows nothing without a login.
 
+The script is for cloud sessions only. Its login belongs in a network secret, which no session sees. On a PC the token would sit in an environment variable that every program running as the user can read, a Claude Code session included. On a PC, a session uses the tracker's own connector, and `JIRA_SITE_URL` stays unset.
+
 ## Acceptance criteria
 
 ### Commands
@@ -30,7 +32,6 @@ Creating a ticket, reading or changing a description, other fields, reading comm
 - [x] 10. Given a host that the network of a cloud session does not allow, so that its proxy answers the connection with 403, then the one line names the host and says to save a network secret for it, and the exit code is 1. Any other failure of a proxy is a problem as in criterion 9.
 
 ### Use
-- [x] 11. The handling-tickets skill says: where `JIRA_SITE_URL` is set and the project's tracker is Jira (the owner's decision: the script is only for such projects), a session searches, moves and comments with the script, several commands in one shell call, and these do not count as tracker calls. No other skill or agent file says otherwise.
-- [x] 12. The wiki's setup page says how to set up the login. Cloud session: a network secret of type basic for the site's host, with the account's e-mail address and an API token, `JIRA_SITE_URL` as a variable of the environment, the other two variables unset. PC: all three variables in the user's environment. The token is typed only into the secret form or the PC's environment, never into a chat, a command or a file of the repository. The page names no site.
+- [x] 11. The handling-tickets skill says: in a cloud session, where `JIRA_SITE_URL` is set and the project's tracker is Jira (the owner's decision: the script is only for such projects), a session searches, moves and comments with the script, several commands in one shell call, and these do not count as tracker calls. On a PC, it says to use the tracker's own tools instead, and why. No other skill or agent file says otherwise.
+- [x] 12. The wiki's setup page says how to set up the login for a cloud session only, and says why not on a PC. Cloud session: a network secret of type basic for the site's host, with the account's e-mail address and an API token, `JIRA_SITE_URL` as a variable of the environment, the other two variables unset. The token is typed only into the secret form, never into a chat, a command or a file of the repository. The page names no site.
 - [ ] 13. In a cloud session with the network secret saved, the three commands work against a real Jira site. The pull request gives, for each command, the size of its output and of the connector's answer for the same job.
-- [ ] 14. On a PC with the three variables set, the three commands work against a real Jira site.

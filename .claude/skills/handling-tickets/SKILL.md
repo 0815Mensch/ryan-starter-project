@@ -78,7 +78,7 @@ Epic:
 
 ## Writing to the tracker
 
-- Where `JIRA_SITE_URL` is set and the project's tracker is Jira, search, move and comment with the script, several commands in one shell call. It prints about one line per ticket, and its commands do not count as tracker calls:
+- In a cloud session, where `JIRA_SITE_URL` is set and the project's tracker is Jira, search, move and comment with the script, several commands in one shell call. It prints about one line per ticket, and its commands do not count as tracker calls. Never use it on a PC: its login would sit in an environment variable that every program there can read. On a PC, use the tracker's own tools:
 
   ```
   dotnet run tools/jira/Jira.cs -- search 'project = ABC AND status = "Human Review"'

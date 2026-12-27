@@ -23,9 +23,11 @@ Test the model on your PC before you hand it work, in the repository folder, wit
 
     uv run --directory tools/local-bridge --locked bench.py <model>
 
-## Jira script (optional)
+## Jira script (optional, cloud sessions only)
 
 For a project whose tickets are in Jira Cloud: [the script](../../specs/jira/spec.md) searches, moves and comments them. It needs the address of your site and a login: the e-mail address of your Atlassian account and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). Create it without scopes: a token with scopes does not work on the site's own address. Yours can do all that your account can, so let it expire soon.
+
+**Use it only in a cloud session, never on a PC.** The login must sit in a network secret, which the network adds to each request and no session sees. On a PC it would have to be an environment variable of your user, and every program you run, Claude Code sessions too, can read those. On a PC, use the tracker's own connector instead and leave `JIRA_SITE_URL` unset.
 
 Type the token only where the steps below say so, never into a chat, a command or a file of the repository.
 
@@ -36,6 +38,4 @@ Type the token only where the steps below say so, never into a chat, a command o
 
 The network then adds the login to each request to that host, and no session sees the token. Every session of the environment can use it, other people's too if the environment is shared.
 
-**PC:** set `JIRA_SITE_URL`, `JIRA_EMAIL` and `JIRA_API_TOKEN` as environment variables of your user, then start Claude Code again. Every program you run, Claude Code sessions too, can then read the token.
-
-Try it: `dotnet run tools/jira/Jira.cs -- search 'assignee = currentUser()'`.
+Try it in the cloud session: `dotnet run tools/jira/Jira.cs -- search 'assignee = currentUser()'`.
