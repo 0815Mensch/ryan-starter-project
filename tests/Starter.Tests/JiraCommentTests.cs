@@ -37,7 +37,7 @@ public sealed class JiraCommentTests : IDisposable
         ProgramRun run = RunComment();
 
         Assert.Equal("ABC-12 comment added.\n", run.Output);
-        Assert.Equal(0, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
         JsonNode? expected = JsonNode.Parse("""
             {
               "body": {
@@ -168,7 +168,7 @@ public sealed class JiraCommentTests : IDisposable
         ProgramRun run = RunComment();
 
         Assert.Equal(JiraScript.LoginProblem, run.Output);
-        Assert.Equal(1, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public sealed class JiraCommentTests : IDisposable
         ProgramRun run = RunComment();
 
         Assert.Equal("Jira's answer cannot be understood.\n", run.Output);
-        Assert.Equal(1, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
     }
 
     private JsonNode? PostLine(string line) => PostFile(Encoding.UTF8.GetBytes(line));
@@ -190,7 +190,7 @@ public sealed class JiraCommentTests : IDisposable
         File.WriteAllBytes(_file, file);
         _jira.Answer(Comment, HttpStatusCode.Created, Added);
         ProgramRun run = RunComment();
-        Assert.Equal(0, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
         return JsonNode.Parse(Assert.Single(_jira.Requests).Body)?["body"]?["content"]?[0]?["content"];
     }
 
@@ -201,7 +201,7 @@ public sealed class JiraCommentTests : IDisposable
     {
         Assert.StartsWith(expectedStart, run.Output);
         Assert.Equal(1, run.Output.Count(character => character == '\n'));
-        Assert.Equal(2, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.WrongUsage, run.ExitCode);
         Assert.Empty(_jira.Requests);
     }
 
