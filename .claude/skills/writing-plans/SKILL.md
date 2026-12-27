@@ -19,7 +19,7 @@ One task of the plan is one slice of the spec.
 
 ## Scope Check
 
-If the spec covers multiple independent subsystems, suggest splitting it into one spec per feature and tell the coordinating session. Each plan should produce working, testable software on its own.
+If the spec covers multiple independent subsystems, suggest splitting it into one spec per feature and say so in the last line. Each plan should produce working, testable software on its own.
 
 ## File Structure
 

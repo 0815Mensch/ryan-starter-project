@@ -1,7 +1,18 @@
 #!/bin/sh
 # Copies the hook into git's own folder, so branches without it are checked too.
-set -e
+set -eu
+
 hooks=$(git rev-parse --git-path hooks)
+hook=$hooks/pre-push
+refusal_line='echo "pre-push: refused, $*" >&2'
+
+die() { echo "Not installed: $*" >&2; exit 1; }
+
 mkdir -p "$hooks"
-cp "$(dirname "$0")/pre-push" "$hooks/pre-push"
-chmod +x "$hooks/pre-push"
+if [ -e "$hook" ] && ! grep --quiet --fixed-strings "$refusal_line" "$hook"; then
+  [ ! -e "$hook.old" ] || die "$hook is another hook, and $hook.old exists too"
+  mv "$hook" "$hook.old"
+  echo "Another pre-push hook is kept as $hook.old and no longer runs"
+fi
+cp "$(dirname "$0")/pre-push" "$hook"
+chmod +x "$hook"
