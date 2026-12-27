@@ -2,6 +2,7 @@ import os
 import pathlib
 import subprocess
 from collections.abc import Iterator
+from dataclasses import asdict, dataclass
 from typing import Any
 
 import httpx
@@ -9,14 +10,14 @@ import lancedb
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-REPO = pathlib.Path(__file__).resolve().parents[2]
+REPOSITORY = pathlib.Path(__file__).resolve().parents[2]
 # Not "localhost": on Windows that costs about 2 s per request.
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
 DEFAULT_MODEL = os.getenv("LOCAL_CODER_MODEL", "")
 EMBED_MODEL = os.getenv("LOCAL_EMBED_MODEL", "nomic-embed-text")
 # Thinking makes answers much slower; bench.py measures whether it pays off.
 THINK = os.getenv("LOCAL_CODER_THINK", "0") == "1"
-CODE_EXTS = {
+CODE_EXTENSIONS = {
     ".py",
     ".ts",
     ".tsx",
@@ -37,26 +38,34 @@ CODE_EXTS = {
     ".sh",
     ".ps1",
 }
-NUM_CTX = 32768
+CONTEXT_TOKENS = 32768
 TEMPERATURE = 0.2
 EMBED_TIMEOUT_SECONDS = 60
 GENERATE_TIMEOUT_SECONDS = 600
 QUICK_TIMEOUT_SECONDS = 30
 MAX_EMBED_CHARS = 6000
-CHUNK_STEP = 2000
+CHUNK_STEP_CHARS = 2000
 CHUNK_CHARS = 2200
 RAG_FOLDER = ".rag"
 CODE_TABLE = "code"
-# About 3 characters per token, with room left for the answer. Ollama cuts longer prompts silently.
 CHARS_PER_TOKEN = 3
 PROMPT_SHARE = 0.75
-MAX_PROMPT_CHARS = int(NUM_CTX * CHARS_PER_TOKEN * PROMPT_SHARE)
+# Ollama cuts longer prompts silently.
+MAX_PROMPT_CHARS = int(CONTEXT_TOKENS * CHARS_PER_TOKEN * PROMPT_SHARE)
 
 mcp = MCPServer("local-coder-bridge")
 
 
+@dataclass(frozen=True)
+class ChunkRow:
+    path: str
+    line: int
+    chunk: str
+    vector: list[float]
+
+
 def _is_text_file(root: pathlib.Path, path: pathlib.Path) -> bool:
-    is_code = path.suffix.lower() in CODE_EXTS or path.parent.name == ".githooks"
+    is_code = path.suffix.lower() in CODE_EXTENSIONS or path.parent.name == ".githooks"
     return (is_code
             and not path.name.endswith(".lock.json")
             and path.is_file()
@@ -73,19 +82,20 @@ def _project_files(root: pathlib.Path) -> Iterator[pathlib.Path]:
     ).stdout
     for name in out.decode("utf-8").split("\0"):
         path = root / name
-        if name and _is_text_file(root, path):
+        if name and _is_text_file(root=root, path=path):
             yield path
+
+
+def _post_to_ollama(endpoint: str, body: dict[str, object], *, timeout_seconds: int) -> httpx.Response:
+    reply = httpx.post(f"{OLLAMA_URL}/api/{endpoint}", json=body, timeout=timeout_seconds)
+    reply.raise_for_status()
+    return reply
 
 
 def _embed(text: str, kind: str = "search_document") -> list[float]:
     # nomic-embed-text expects to be told whether a text is stored or searched for.
-    reply = httpx.post(
-        f"{OLLAMA_URL}/api/embeddings",
-        json={"model": EMBED_MODEL, "prompt": f"{kind}: {text[:MAX_EMBED_CHARS]}"},
-        timeout=EMBED_TIMEOUT_SECONDS,
-    )
-    reply.raise_for_status()
-    return reply.json()["embedding"]
+    body = {"model": EMBED_MODEL, "prompt": f"{kind}: {text[:MAX_EMBED_CHARS]}"}
+    return _post_to_ollama("embeddings", body, timeout_seconds=EMBED_TIMEOUT_SECONDS).json()["embedding"]
 
 
 def _read_files(repo_path: str, files: list[str]) -> str:
@@ -130,11 +140,9 @@ def generate(prompt: str, model: str = "", *, think: bool = THINK) -> dict[str, 
         "prompt": prompt,
         "stream": False,
         "think": think,
-        "options": {"num_ctx": NUM_CTX, "temperature": TEMPERATURE},
+        "options": {"num_ctx": CONTEXT_TOKENS, "temperature": TEMPERATURE},
     }
-    reply = httpx.post(f"{OLLAMA_URL}/api/generate", json=body, timeout=GENERATE_TIMEOUT_SECONDS)
-    reply.raise_for_status()
-    return reply.json()
+    return _post_to_ollama("generate", body, timeout_seconds=GENERATE_TIMEOUT_SECONDS).json()
 
 
 @mcp.tool()
@@ -150,29 +158,25 @@ def ask_local_llm(
     To ask about files, pass repo_path and files (paths in the repository): the server reads them,
     so their text never passes through you. For code, pass skills=["coding-guidelines"]: the model
     knows no project rules unless the server attaches them."""
-    root = repo_path or str(REPO)
-    if files:
-        context = "\n\n".join(x for x in (context, _read_files(root, files)) if x)
-    full_prompt = f"Context:\n{context}\n\nTask:\n{prompt}" if context else prompt
+    root = repo_path or str(REPOSITORY)
+    file_texts = _read_files(root, files) if files else ""
+    full_context = "\n\n".join(x for x in (context, file_texts) if x)
+    full_prompt = f"Context:\n{full_context}\n\nTask:\n{prompt}" if full_context else prompt
     if skills:
         full_prompt = f"Follow these project rules:\n{_read_skills(root, skills)}\n\n{full_prompt}"
-    return generate(full_prompt, model)["response"]
+    return generate(full_prompt, model=model)["response"]
 
 
-def _chunk_rows(root: pathlib.Path) -> list[dict[str, object]]:
+def _embed_chunks(root: pathlib.Path) -> list[ChunkRow]:
     rows = []
     for path in _project_files(root):
         text = path.read_text(encoding="utf-8", errors="ignore")
         name = path.relative_to(root).as_posix()
-        for i in range(0, len(text), CHUNK_STEP):
+        for i in range(0, len(text), CHUNK_STEP_CHARS):
             chunk = text[i:i + CHUNK_CHARS]
             if chunk.strip():
-                rows.append({
-                    "path": name,
-                    "line": text.count("\n", 0, i) + 1,
-                    "chunk": chunk,
-                    "vector": _embed(f"{name}\n{chunk}"),
-                })
+                line = text.count("\n", 0, i) + 1
+                rows.append(ChunkRow(path=name, line=line, chunk=chunk, vector=_embed(f"{name}\n{chunk}")))
     return rows
 
 
@@ -184,10 +188,10 @@ def index_codebase(repo_path: str) -> str:
     (root / RAG_FOLDER).mkdir(exist_ok=True)
     (root / RAG_FOLDER / ".gitignore").write_text("*\n", encoding="utf-8")
     database = lancedb.connect(str(root / RAG_FOLDER))
-    rows = _chunk_rows(root)
+    rows = _embed_chunks(root)
     if not rows:
         return "No indexable files found."
-    database.create_table(CODE_TABLE, data=rows, mode="overwrite")
+    database.create_table(CODE_TABLE, data=[asdict(row) for row in rows], mode="overwrite")
     return f"Indexed {len(rows)} chunks across {root}."
 
 
@@ -198,7 +202,7 @@ def search_codebase(repo_path: str, query: str, limit: int = 5, *, paths_only: b
     database = lancedb.connect(str(root / RAG_FOLDER))
     if CODE_TABLE not in database.table_names():
         return "Index not found. Call index_codebase first."
-    hits = database.open_table(CODE_TABLE).search(_embed(query, "search_query")).limit(limit).to_list()
+    hits = database.open_table(CODE_TABLE).search(_embed(query, kind="search_query")).limit(limit).to_list()
     if paths_only:
         return "\n".join(f"{hit['path']}:{hit['line']}" for hit in hits)
     return "\n\n---\n\n".join(f"File: {hit['path']}:{hit['line']}\n{hit['chunk']}" for hit in hits)
@@ -212,12 +216,7 @@ def unload_local_llm(model: str = "") -> str:
     if chat:
         calls.insert(0, ("generate", {"model": chat}))
     for endpoint, body in calls:
-        reply = httpx.post(
-            f"{OLLAMA_URL}/api/{endpoint}",
-            json={**body, "keep_alive": 0},
-            timeout=QUICK_TIMEOUT_SECONDS,
-        )
-        reply.raise_for_status()
+        _post_to_ollama(endpoint, {**body, "keep_alive": 0}, timeout_seconds=QUICK_TIMEOUT_SECONDS)
     if not chat:
         return (f"Unloaded {EMBED_MODEL} from VRAM. No chat model is set: "
                 "set the environment variable LOCAL_CODER_MODEL, or pass model, to unload one.")
