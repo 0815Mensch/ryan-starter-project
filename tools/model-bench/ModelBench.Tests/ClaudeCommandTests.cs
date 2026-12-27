@@ -49,6 +49,15 @@ public sealed class ClaudeCommandTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_session_starts_no_shared_build_server()
+    {
+        ProcessRequest command = Build(CreateRequest());
+
+        Assert.Equal("1", command.Environment["MSBUILDDISABLENODEREUSE"]);
+        Assert.Equal("false", command.Environment["UseSharedCompilation"]);
+    }
+
+    [Fact]
     public void Assert_slash_commands_are_off_without_skills() =>
         Assert.Contains("--disable-slash-commands", Build(CreateRequest()).Arguments);
 

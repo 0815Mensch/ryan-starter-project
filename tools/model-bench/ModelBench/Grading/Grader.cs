@@ -224,13 +224,11 @@ internal sealed class GradingCopy : IDisposable
             Git.CreateBenchEnvironment(folder),
             StringComparer.Ordinal)
         {
-            // A build server would outlive the build and keep files of the copy open.
-            ["MSBUILDDISABLENODEREUSE"] = "1",
-            ["UseSharedCompilation"] = "false",
             ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1",
             ["TESTINGPLATFORM_TELEMETRY_OPTOUT"] = "1",
             ["DOTNET_NOLOGO"] = "1",
         };
+        BuildServers.TurnOff(environment);
         GradingCopy copy = new GradingCopy(folder, environment);
         Directory.CreateDirectory(copy.Root);
         foreach (SourceFile file in content)
