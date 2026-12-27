@@ -61,6 +61,7 @@ The commands of this tool are run in its folder, and work on the repository that
 - [ ] 2. Given the starter, then the code of the four tools keeps the starter's build rules, which no longer reach a tool folder: a test builds each tool with them, every code file of its folder, and fails when one is broken.
 - [ ] 3. Given wait-job, then the job runs in the root of the repository that the tool's folder is in (the folder that holds `tools/`), not in the tool's folder, so that it finds the repository's files and builds with the SDK that root pins.
 - [ ] 4. Given the shared skills, `.claude/agents/check-runner.md` and the specs of the three helpers, then every command in them that starts a helper starts it from its folder, in parentheses as in criterion 1.
+- [ ] 37. Given a change in a code file of `tools/skill-copy` other than `SkillCopy.cs`, when `SkillCopy.cs` does not carry the new hash of those files, then a test fails and names the line to write.
 
 ### Copies of the originals (every repository)
 - [ ] 5. Given originals under `skills/<skill>/`, when `copy` runs, then `.claude/skills/<skill>/` and `.agents/skills/<skill>/` hold the same files with the same content, and no other file. Folders of skills that have no original here are left as they are.
@@ -169,6 +170,8 @@ tools/<name>/.editorconfig             root = true, so the root's rules do not r
 A tool uses no package, so its folder has no `packages.lock.json`.
 
 `tools/skill-copy` holds more code files than `SkillCopy.cs`, the one that is started, because one file would have more than 300 lines of code. Its `Directory.Build.targets` is therefore not empty: one `Compile` line adds the folder's other code files to the program. The root's file still does not reach the tool, and no file of the folder differs between the repositories.
+
+`dotnet run SkillCopy.cs` builds again only when `SkillCopy.cs` or a build file changed. Tried: after a change in a second file alone, it ran the old program. So `SkillCopy.cs` carries a hash of the folder's other code files in a `#:property` line, as the helpers do for `tools/shared`, and a test keeps it (criterion 37). Without it a machine that built the tool once would go on running the old one after a newer folder was copied in.
 
 What starting from the folder changes for each helper: nothing for pr-status and check-open-prs. wait-job starts its job in the repository root (criterion 3); it knows its own folder, the root is two above. The helpers' other tests go on starting a helper by its full path from a temporary folder, which has no pin.
 
@@ -291,7 +294,7 @@ One pull request and one story each; the coordinating session makes the stories.
 1. pr-status runs from its folder under any root - tests: 1, 2 and 4 for pr-status
 2. check-open-prs runs from its folder under any root - tests: 1, 2 and 4 for check-open-prs
 3. wait-job runs from its folder under any root and starts its job in the root - tests: 3, and 1, 2 and 4 for wait-job
-4. `copy`, in a tool folder that is complete in itself - tests: 5, and 1 and 2 for skill-copy
+4. `copy`, in a tool folder that is complete in itself - tests: 5, 37, and 1 and 2 for skill-copy
 5. `check` for originals and their copies - tests: 6, 7
 6. `check` names a file that belongs to no original - tests: 8 without a lock file
 7. Line endings do not count - tests: 9 without a lock file

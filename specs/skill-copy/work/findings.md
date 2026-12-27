@@ -26,6 +26,17 @@ The three helpers have 222 to 232 lines each for 6 to 9 criteria and one command
 
 Way A was tried: a second file added by `<Compile Include="$(MSBuildThisFileDirectory)*.cs" Exclude="$(MSBuildThisFileDirectory)Main.cs" />` in the folder's `Directory.Build.targets` is compiled by `dotnet run Main.cs`, also when started by its full path from another folder. Beside the starter's rule files, a missing brace in the second file fails the build (IDE0011), so the rules reach every file. No file differs between the repositories, so criterion 1 holds.
 
+### What way A needs besides: a hash line
+
+Tried on 27 Dec 2026: a tool folder with `Demo.cs` and `Second.cs`, added by the `Compile` line.
+
+| Tried | Result |
+|---|---|
+| `dotnet run Demo.cs`, then a change in `Second.cs` only, then `dotnet run Demo.cs` | The old program runs: nothing is built |
+| Then a new time stamp on `Demo.cs`, or a change in the folder's `Directory.Build.targets` | Built again, the new program runs |
+
+Main has the same problem for `tools/shared` and solves it with the line `#:property SharedHash=<hash>` in each tool's file, kept by a test (pr-status criterion 8). The spec now asks the same for this tool's own files: criterion 37.
+
 ## Blocker: the code the tools share since SFGR-354
 
 Found on 27 Dec 2026, with main at 0816a73 merged into this branch. The spec was accepted before that merge and does not know it.
