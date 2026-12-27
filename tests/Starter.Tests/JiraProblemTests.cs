@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace Starter.Tests;
 
 public sealed class JiraProblemTests : IDisposable
@@ -16,20 +18,20 @@ public sealed class JiraProblemTests : IDisposable
     [InlineData("""{"code":400,"message":"Bad \u001brequest"}""", "Bad request")]
     public void Assert_an_error_shows_the_message_of_jira(string body, string expected)
     {
-        _server.Answer(JiraScript.SoupSearch, status: 400, body);
+        _server.Answer(JiraScript.SoupSearch, HttpStatusCode.BadRequest, body);
 
         AssertProblem(RunSearch(_server.Address), $"Jira answered 400: {expected}");
     }
 
     [Theory]
-    [InlineData(500, "<html>Broken oven</html>")]
-    [InlineData(503, "")]
-    [InlineData(404, "[]")]
-    public void Assert_an_error_without_a_message_shows_its_number(int status, string body)
+    [InlineData(HttpStatusCode.InternalServerError, "<html>Broken oven</html>")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "")]
+    [InlineData(HttpStatusCode.NotFound, "[]")]
+    public void Assert_an_error_without_a_message_shows_its_number(HttpStatusCode status, string body)
     {
         _server.Answer(JiraScript.SoupSearch, status, body);
 
-        AssertProblem(RunSearch(_server.Address), $"Jira answered {status}.");
+        AssertProblem(RunSearch(_server.Address), $"Jira answered {status:D}.");
     }
 
     [Theory]
@@ -43,7 +45,7 @@ public sealed class JiraProblemTests : IDisposable
     [InlineData("""{"issues":[{"key":"ABC-1","fields":{"summary":"Add soup"}}]}""")]
     public void Assert_an_answer_of_another_shape_is_a_problem(string body)
     {
-        _server.Answer(JiraScript.SoupSearch, status: 200, body);
+        _server.Answer(JiraScript.SoupSearch, HttpStatusCode.OK, body);
 
         AssertProblem(RunSearch(_server.Address), "Jira's answer cannot be understood.");
     }
@@ -53,7 +55,7 @@ public sealed class JiraProblemTests : IDisposable
     {
         using MockServer other = new MockServer();
         other.Start();
-        _server.Answer(JiraScript.SoupSearch, status: 302, "", location: $"{other.Address}/soup");
+        _server.Answer(JiraScript.SoupSearch, HttpStatusCode.Found, "", location: $"{other.Address}/soup");
 
         AssertProblem(RunSearch(_server.Address), "Jira answered 302.");
         Assert.Empty(other.Requests);
@@ -74,9 +76,9 @@ public sealed class JiraProblemTests : IDisposable
     }
 
     [Theory]
-    [InlineData(403, "The network does not allow menu.example: save a network secret for it.")]
-    [InlineData(502, "The proxy did not connect to menu.example (its answer: 502).")]
-    public void Assert_a_proxy_that_refuses_is_a_problem_without_its_password(int status, string expected)
+    [InlineData(HttpStatusCode.Forbidden, "The network does not allow menu.example: save a network secret for it.")]
+    [InlineData(HttpStatusCode.BadGateway, "The proxy did not connect to menu.example (its answer: 502).")]
+    public void Assert_a_proxy_that_refuses_is_a_problem_without_its_password(HttpStatusCode status, string expected)
     {
         _server.Answer("CONNECT menu.example:443", status, "");
 
