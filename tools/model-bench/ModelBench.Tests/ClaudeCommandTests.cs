@@ -139,11 +139,8 @@ public sealed class ClaudeCommandTests : IDisposable
     public async Task Assert_a_program_the_session_starts_gets_no_access_token()
     {
         string received = Path.Combine(_programs.Path, "variables");
-        Dictionary<string, string> environment = WriteMockClaude($"sh -c env > '{received}'");
-        foreach (KeyValuePair<string, string> token in AccessTokens)
-        {
-            environment.Add(token.Key, token.Value);
-        }
+        Dictionary<string, string> environment =
+            new Dictionary<string, string>([.. WriteMockClaude($"sh -c env > '{received}'"), .. AccessTokens]);
 
         await new ClaudeSessions(environment).RunAsync(CreateRequest());
 
