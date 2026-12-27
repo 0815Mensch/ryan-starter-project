@@ -1,8 +1,8 @@
 # Review and proof comments: layouts
 
-Two PR comments are required: the review result (after a clean final, combined or fix pass) and Proof of testing (for the last commit). `tools/pr-status` finds them by text, so keep the marked words: **review** and a table whose first column is headed `#`, and **Proof of testing**. Both name the commit by its first 7 characters.
+Two PR comments are required: the review result (after a clean final, combined or fix pass) and Proof of testing (for the last commit). `tools/pr-status` finds them by text: the review comment has the word **review** and a table whose first column is headed `#`; the proof comment has **Proof of testing**. Both name the commit by its first 7 characters. Keep those words.
 
-The reader is a person who decides whether to merge. Plain words, short cells, long detail inside `<details>`. Write "none" for an empty section; do not drop it. The example values below are made up.
+The reader is a person who decides whether to merge. Plain words, short cells, long detail inside `<details>`. Write "none" for an empty section; do not drop it. The example values are made up.
 
 ## Review result
 
@@ -10,8 +10,8 @@ In this order:
 
 1. First line: `**Review** on <7-character commit>`
 2. Verdict: **Clean** or **Not clean**, with the open count in a few words
-3. **Findings**: severity, where, what, status (`fixed` or `open`)
-4. **Branches and loops** added by the change: where, what, verdict (kept with reason, or a finding)
+3. **Findings**: `#`, severity, where, what, status (`fixed` or `open`)
+4. **Branches and loops**: every `if` and loop the change adds, test methods and helpers included (rows from the code pass and any fix pass; a final pass takes them from those): where, what, verdict (kept with reason, or the finding number)
 5. **Acceptance criteria**: `#`, result (`proven`, `not proven`, or `waiting for you`), short evidence
 6. **Passes**: one line, e.g. `code, then fix; 3 findings, 2 fixed, 1 open`
 7. **Not checked**: short bullets
@@ -26,10 +26,11 @@ Verdict: **Clean**, 1 open finding (Minor).
 
 **Findings**
 
-| Severity | Where | What | Status |
-|---|---|---|---|
-| Important | `Billing/Invoice.cs:42` | Tax added twice on zero-rate lines | fixed |
-| Minor | `Billing/Invoice.cs:58` | Name of helper unclear | open |
+| # | Severity | Where | What | Status |
+|---|---|---|---|---|
+| 1 | Important | `Billing/Invoice.cs:42` | Tax added twice on zero-rate lines | fixed |
+| 2 | Important | `Tests/InvoiceTests.cs:20` | Test loops over sample rates with no reason | fixed |
+| 3 | Minor | `Billing/Invoice.cs:58` | Name of helper unclear | open |
 
 **Branches and loops**
 
@@ -37,7 +38,7 @@ Verdict: **Clean**, 1 open finding (Minor).
 |---|---|---|
 | `Billing/Invoice.cs:42` | `if` skips zero-rate lines | kept: tax is zero there |
 | `Billing/Invoice.cs:51` | `foreach` over lines | kept: one total per line |
-| `Tests/InvoiceTests.cs:20` | `foreach` over sample rates | finding 1: test method has no reason to loop |
+| `Tests/InvoiceTests.cs:20` | `foreach` over sample rates | finding 2: no reason to loop |
 
 **Acceptance criteria**
 
@@ -63,13 +64,17 @@ Verdict: **Clean**, 1 open finding (Minor).
 
 In this order:
 
-1. First line: `**Proof of testing** for <7-character commit>`
-2. Verdict: **proven**, **partly** or **failed**, with a few words
+1. First line: `**Proof of testing** for <7-character commit>`. For a branch behind main, also the result with main merged in locally, naming that main commit
+2. Verdict: **proven**, **partly** or **not proven**, with a few words
 3. Table: **What was run** and **Result** (literal result)
 4. **Not tested**: one bullet per step, each with who must do it
 5. `<details>` with the logs, screenshots or GIFs ([pictures.md](../writing-pr-descriptions/pictures.md))
 
-Also state the main commit merged in locally, if the branch is behind main.
+Rules behind it:
+
+- **proven**: all of it was run. **partly**: everything that can run here passed, and only the named steps that cannot run here are left. **not proven**: anything that can run here failed or was not run.
+- Only what really ran, with its literal result. CI alone is not enough. A docs-only PR says how it was checked.
+- After a new commit the proof is run again.
 
 Filled example:
 
