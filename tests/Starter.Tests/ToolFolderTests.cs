@@ -10,6 +10,12 @@ public sealed class ToolFolderTests
 
     private const string SharedCodeSwitchLine = "#:property UsesSharedTools=true";
 
+    private const string BrokenCodeFixture = "ToolBuild/Broken.cs";
+
+    private const string TargetsFixture = "ToolBuild/Directory.Build.targets";
+
+    private const string ToolFilePlaceholder = "{toolFile}";
+
     [Fact]
     public void Assert_pr_status_starts_from_its_folder_under_a_root_that_would_break_it()
     {
@@ -84,7 +90,7 @@ public sealed class ToolFolderTests
             CopyToolCode(toolFolder, toolFile, folder);
             if (brokenFile is not null)
             {
-                WriteFileWithMissingBraces(Path.Combine(folder, brokenFile));
+                FixtureFiles.CopyTo(BrokenCodeFixture, Path.Combine(folder, brokenFile));
             }
 
             ProcessStartInfo build = new ProcessStartInfo(
@@ -129,13 +135,7 @@ public sealed class ToolFolderTests
 
         File.WriteAllText(
             Path.Combine(target, "Directory.Build.targets"),
-            $"""
-            <Project>
-              <ItemGroup>
-                <Compile Include="$(MSBuildThisFileDirectory)*.cs" Exclude="$(MSBuildThisFileDirectory){toolFile}" />
-              </ItemGroup>
-            </Project>
-            """);
+            FixtureFiles.ReadText(TargetsFixture).Replace(ToolFilePlaceholder, toolFile));
     }
 
     private static void CopyCodeFiles(string source, string target)
@@ -145,22 +145,4 @@ public sealed class ToolFolderTests
             File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
         }
     }
-
-    private static void WriteFileWithMissingBraces(string path) =>
-        File.WriteAllText(
-            path,
-            """
-            namespace Tools;
-
-            internal static class Broken
-            {
-                public static int CountPortions(int guests)
-                {
-                    if (guests > 0)
-                        return guests;
-                    return 0;
-                }
-            }
-
-            """);
 }
