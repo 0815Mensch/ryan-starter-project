@@ -30,22 +30,24 @@ internal static partial class Jira
     {
         try
         {
-            foreach (string line in await RunAsync(arguments))
-            {
-                Print(line);
-            }
-
+            Print(await RunAsync(arguments));
             return (int)ExitCode.Done;
         }
         catch (ProblemException problem)
         {
-            Print(problem.Message);
+            Print([problem.Message]);
             return (int)problem.ExitCode;
         }
     }
 
-    private static void Print(string line) =>
-        Console.Write(string.Concat(line.ReplaceLineEndings(" ").EnumerateRunes().Where(IsPrintable)) + "\n");
+    private static void Print(IReadOnlyList<string> lines)
+    {
+        foreach (string line in lines)
+        {
+            string printable = string.Concat(line.ReplaceLineEndings(" ").EnumerateRunes().Where(IsPrintable));
+            Console.Write(printable + "\n");
+        }
+    }
 
     private static bool IsPrintable(Rune character) => Rune.GetUnicodeCategory(character) is not
         (UnicodeCategory.Control
@@ -66,20 +68,16 @@ internal static partial class Jira
         using JiraSite site = Connect();
         SearchPage page = await site.GetAsync<SearchPage>(
             $"search/jql?jql={Uri.EscapeDataString(query)}&maxResults={MostIssues}&fields=summary,status");
-        List<string> lines =
-            page.Issues.Select(issue => $"{issue.Key} [{issue.Fields.Status.Name}] {issue.Fields.Summary}").ToList();
-        if (page.NextPageToken is not null)
-        {
-            lines.Add("There are more: narrow the search.");
-        }
-
-        if (lines.Count == 0)
+        if (page is { Issues: [], NextPageToken: null })
         {
             await site.ThrowIfLoginIsRefusedAsync();
-            lines.Add("No issue found.");
+            return ["No issue found."];
         }
 
-        return lines;
+        IEnumerable<string> lines =
+            page.Issues.Select(issue => $"{issue.Key} [{issue.Fields.Status.Name}] {issue.Fields.Summary}");
+        string[] moreNote = page.NextPageToken is null ? [] : ["There are more: narrow the search."];
+        return [.. lines, .. moreNote];
     }
 
     private static string ReadKey(string entered) => IssueKey().IsMatch(entered)
@@ -175,17 +173,18 @@ internal static partial class Jira
             : SentenceMarks.Contains(end);
     }
 
-    private static JiraSite Connect()
+    private static JiraSite Connect() => new JiraSite(ReadAddress(), ReadLogin());
+
+    private static Uri ReadAddress()
     {
         string site = ReadVariable(SiteVariable);
-        bool isAddress = Uri.TryCreate(site, UriKind.Absolute, out Uri? address);
-        if (!isAddress || address is not ({ Scheme: "https" } or { Scheme: "http", IsLoopback: true }))
+        _ = Uri.TryCreate(site, UriKind.Absolute, out Uri? address);
+        return (site, address) switch
         {
-            string problem = site.Length == 0 ? "missing" : "not an https address";
-            throw new ProblemException(ExitCode.WrongUsage, $"{SiteVariable} is {problem}.");
-        }
-
-        return new JiraSite(address, ReadLogin());
+            ("", _) => throw new ProblemException(ExitCode.WrongUsage, $"{SiteVariable} is missing."),
+            (_, { Scheme: "https" } or { Scheme: "http", IsLoopback: true }) => address,
+            _ => throw new ProblemException(ExitCode.WrongUsage, $"{SiteVariable} is not an https address."),
+        };
     }
 
     private static AuthenticationHeaderValue? ReadLogin()
@@ -285,19 +284,19 @@ internal sealed class JiraSite : IDisposable
     {
         using HttpResponseMessage answer = await ReceiveAsync(method, path, content);
         byte[] body = await answer.Content.ReadAsByteArrayAsync();
-        if (answer.IsSuccessStatusCode)
-        {
-            return body;
-        }
+        return answer.IsSuccessStatusCode ? body : throw await DescribeErrorAsync(answer.StatusCode, body);
+    }
 
-        if ((int)answer.StatusCode is >= 400 and < 500)
+    private async Task<ProblemException> DescribeErrorAsync(HttpStatusCode status, byte[] body)
+    {
+        if ((int)status is >= 400 and < 500)
         {
             await ThrowIfLoginIsRefusedAsync();
         }
 
         string message = Parse<ErrorAnswer>(body)?.JoinMessages() ?? "";
         string end = message.Length == 0 ? "." : $": {message}";
-        throw new ProblemException(ExitCode.Refused, $"Jira answered {(int)answer.StatusCode}{end}");
+        return new ProblemException(ExitCode.Refused, $"Jira answered {(int)status}{end}");
     }
 
     private async Task<HttpResponseMessage> ReceiveAsync(HttpMethod method, string path, HttpContent? content = null)
