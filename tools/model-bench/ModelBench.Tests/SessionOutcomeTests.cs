@@ -5,7 +5,8 @@ namespace ModelBench.Tests;
 
 public sealed class SessionOutcomeTests
 {
-    private const long ResetSeconds = 1_800_000_000;
+    private static readonly UsageLimited WaitsForTheReset =
+        new UsageLimited(DateTimeOffset.FromUnixTimeSeconds(MockSessions.ResetSeconds));
 
     [Fact]
     public void Assert_a_success_is_completed()
@@ -25,30 +26,41 @@ public sealed class SessionOutcomeTests
     [Fact]
     public void Assert_the_time_cap_is_a_failed_run()
     {
-        TimedOut stopped = new TimedOut(Output: """{"type":"assis""", Errors: "");
+        string cutInALine = Fixture.Read("cut-off.jsonl") + """{"type":"assis""";
 
-        Assert.Equal(new ModelFailed(FailReason.TimeCap), Classify(stopped));
+        Assert.Equal(new ModelFailed(FailReason.TimeCap), Classify(new TimedOut(Output: cutInALine, Errors: "")));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("""{"type":"system","subtype":"api_retry","error":"server_error"}""")]
+    public void Assert_a_session_that_never_reached_the_model_in_time_stops(string output) =>
+        Assert.Contains(
+            "no answer",
+            ReadStopReason(Classify(new TimedOut(Output: output, Errors: "no answer"))),
+            StringComparison.Ordinal);
+
+    [Fact]
+    public void Assert_a_usage_limit_that_outlasts_the_time_waits()
+    {
+        string output = Fixture.Read("cut-off.jsonl") + MockSessions.FormatRateLimit(MockSessions.UsedUp);
+
+        Assert.Equal(WaitsForTheReset, Classify(new TimedOut(Output: output, Errors: "")));
     }
 
     [Fact]
-    public void Assert_a_usage_limit_waits()
-    {
-        string rejected = $$"""{"status":"rejected","resetsAt":{{ResetSeconds}}}""";
-
-        SessionOutcome outcome = Classify(FinishWithTooManyRequests(rejected));
-
-        Assert.Equal(new UsageLimited(DateTimeOffset.FromUnixTimeSeconds(ResetSeconds)), outcome);
-    }
+    public void Assert_a_usage_limit_waits() =>
+        Assert.Equal(WaitsForTheReset, Classify(MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp)));
 
     [Fact]
     public void Assert_a_usage_limit_without_a_reset_time_is_still_one() =>
         Assert.Equal(
             new UsageLimited(UsageLimited.UnknownReset),
-            Classify(FinishWithTooManyRequests("""{"status":"rejected"}""")));
+            Classify(MockSessions.FinishWithTooManyRequests("""{"status":"rejected"}""")));
 
     [Fact]
     public void Assert_too_many_requests_within_the_usage_limit_stop() =>
-        Assert.IsType<Broken>(Classify(FinishWithTooManyRequests("""{"status":"allowed"}""")));
+        Assert.IsType<Broken>(Classify(MockSessions.FinishWithTooManyRequests("""{"status":"allowed"}""")));
 
     [Theory]
     [InlineData("not-logged-in.jsonl", "Not logged in")]
@@ -85,7 +97,7 @@ public sealed class SessionOutcomeTests
     [Fact]
     public void Assert_a_half_line_before_the_result_stops()
     {
-        string output = """{"type":"assis""" + "\n" + MockSessions.ReadFixture("session.jsonl").Output;
+        string output = """{"type":"assis""" + "\n" + Fixture.Read("session.jsonl");
 
         Assert.IsType<Broken>(Classify(MockSessions.Finish(output)));
     }
@@ -96,12 +108,6 @@ public sealed class SessionOutcomeTests
             "no such program",
             ReadStopReason(Classify(new NotStarted("no such program"))),
             StringComparison.Ordinal);
-
-    private static Finished FinishWithTooManyRequests(string rateLimit)
-    {
-        string limitEvent = $$"""{"type":"rate_limit_event","rate_limit_info":{{rateLimit}}}""";
-        return MockSessions.Finish(limitEvent + "\n" + MockSessions.ReadFixture("too-many-requests.jsonl").Output);
-    }
 
     private static SessionOutcome ClassifyFixture(string name) => Classify(MockSessions.ReadFixture(name));
 

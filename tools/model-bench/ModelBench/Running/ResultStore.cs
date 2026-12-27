@@ -31,19 +31,20 @@ public sealed class ResultStore(string resultsFolder)
     {
         string file = Path.Combine(folder, ResultFile);
         result = null;
-        if (File.Exists(file))
+        if (!File.Exists(file))
         {
-            try
-            {
-                result = JsonSerializer.Deserialize<RunResult>(File.ReadAllText(file), Format);
-            }
-            catch (JsonException)
-            {
-                // Half written when the runner was stopped: the run counts as not done.
-            }
+            return false;
         }
 
-        return result is not null;
+        try
+        {
+            result = JsonSerializer.Deserialize<RunResult>(File.ReadAllText(file), Format);
+            return result is not null;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     public string RunFolder(string ticket, Setup setup, int repeat, BuildPlace place) =>

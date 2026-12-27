@@ -12,7 +12,7 @@ public sealed class CommandLineTests : IDisposable
     private readonly StringWriter _output = new StringWriter();
 
     public CommandLineTests() =>
-        TestFile.Write(Path.Combine(_repository.Files.BenchFolder, "writer.md"), "Work on the ticket below.");
+        MockWriterPrompt.Write(_repository.Files);
 
     private ResultStore Store => new ResultStore(Path.Combine(_repository.Files.Root, ResultStore.FolderName));
 

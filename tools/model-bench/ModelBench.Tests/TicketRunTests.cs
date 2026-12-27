@@ -7,8 +7,6 @@ namespace ModelBench.Tests;
 
 public sealed class TicketRunTests : IDisposable
 {
-    private const string WriterPrompt = "Work on the ticket below.";
-
     private const string MendedLine = "    public const int Cents = 7;";
 
     private static readonly Setup Haiku = Setup.Parse("haiku@low");
@@ -22,7 +20,7 @@ public sealed class TicketRunTests : IDisposable
     public TicketRunTests()
     {
         _store = new ResultStore(Path.Combine(_folder.Path, ResultStore.FolderName));
-        TestFile.Write(Path.Combine(_repository.Files.BenchFolder, "writer.md"), WriterPrompt);
+        MockWriterPrompt.Write(_repository.Files);
     }
 
     private string RunFolder => _store.RunFolder(MockRepository.TicketName, Haiku, repeat: 1, BuildPlace.Local);
@@ -71,7 +69,7 @@ public sealed class TicketRunTests : IDisposable
     [Fact]
     public async Task Assert_a_timed_out_run_is_stored_with_the_tokens_it_sent()
     {
-        TimedOut cutOff = new TimedOut(Output: TranscriptTests.ReadFixture("cut-off.jsonl"), Errors: "");
+        TimedOut cutOff = new TimedOut(Output: Fixture.Read("cut-off.jsonl"), Errors: "");
 
         RunResult result = Assert.IsType<Stored>(await RunAsync(new MockSessions(_ => cutOff))).Result;
 
@@ -84,25 +82,35 @@ public sealed class TicketRunTests : IDisposable
     [Fact]
     public async Task Assert_a_stopped_run_stores_no_result()
     {
-        await RunAsync(MockFixture("session.jsonl"));
-
         Stopped stopped = Assert.IsType<Stopped>(await RunAsync(MockFixture("not-logged-in.jsonl")));
 
         Assert.Contains("Not logged in", stopped.Reason, StringComparison.Ordinal);
-        AssertOnlyTheTranscriptIsKept();
+        Assert.Equal(["stopped.jsonl"], ListRunFiles());
     }
 
     [Fact]
     public async Task Assert_a_usage_limited_run_stores_no_result()
     {
-        const string rejected =
-            """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1800000000}}""";
-        string output = rejected + "\n" + MockSessions.ReadFixture("too-many-requests.jsonl").Output;
+        Finished limited = MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp);
 
-        TicketRunOutcome outcome = await RunAsync(new MockSessions(_ => MockSessions.Finish(output)));
+        TicketRunOutcome outcome = await RunAsync(new MockSessions(_ => limited));
 
-        Assert.Equal(new Waiting(DateTimeOffset.FromUnixTimeSeconds(1_800_000_000)), outcome);
-        AssertOnlyTheTranscriptIsKept();
+        Assert.Equal(new Waiting(DateTimeOffset.FromUnixTimeSeconds(MockSessions.ResetSeconds)), outcome);
+        Assert.Equal(["stopped.jsonl"], ListRunFiles());
+    }
+
+    [Fact]
+    public async Task Assert_a_stopped_repeat_keeps_the_earlier_result_until_one_is_stored()
+    {
+        await RunAsync(MockFixture("session.jsonl"));
+        await RunAsync(MockFixture("not-logged-in.jsonl"));
+
+        Assert.Equal(["change.diff", "result.json", "stopped.jsonl", "transcript-1.jsonl"], ListRunFiles());
+        Assert.Equal(Fixture.Read("session.jsonl"), ReadRunFile("transcript-1.jsonl"));
+
+        await RunAsync(MockFixture("turn-cap.jsonl"));
+
+        Assert.Equal(["change.diff", "result.json", "transcript-1.jsonl"], ListRunFiles());
     }
 
     [Fact]
@@ -113,7 +121,7 @@ public sealed class TicketRunTests : IDisposable
         await RunAsync(sessions);
 
         SessionRequest request = Assert.Single(sessions.Requests);
-        Assert.Equal($"{WriterPrompt}\n\n{MockRepository.TicketTitle}\n", request.Prompt);
+        Assert.Equal($"{MockWriterPrompt.Text}\n\n{MockRepository.TicketTitle}\n", request.Prompt);
         Assert.Equal(MockSessions.ExactModel, request.ExactModel);
         Assert.Equal(20, request.TurnsLeft);
         Assert.Equal(TimeSpan.FromMinutes(5), request.TimeLeft);
@@ -147,6 +155,6 @@ public sealed class TicketRunTests : IDisposable
 
     private string ReadRunFile(string name) => File.ReadAllText(Path.Combine(RunFolder, name));
 
-    private void AssertOnlyTheTranscriptIsKept() =>
-        Assert.Equal(["transcript-1.jsonl"], Directory.EnumerateFileSystemEntries(RunFolder).Select(Path.GetFileName));
+    private IEnumerable<string?> ListRunFiles() =>
+        Directory.EnumerateFiles(RunFolder).Select(Path.GetFileName).Order(StringComparer.Ordinal);
 }

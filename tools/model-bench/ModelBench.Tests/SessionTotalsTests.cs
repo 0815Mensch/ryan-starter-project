@@ -1,6 +1,5 @@
 using ModelBench.Copies;
 using ModelBench.Sessions;
-using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
@@ -93,7 +92,7 @@ public sealed class SessionTotalsTests
     [Fact]
     public void Assert_messages_claude_code_wrote_itself_are_no_model()
     {
-        string withoutResult = MockSessions.ReadFixture("connection-dropped.jsonl").Output.Split("\n{\"duration")[0];
+        string withoutResult = Fixture.Read("connection-dropped.jsonl").Split("\n{\"duration")[0];
 
         _totals.Add(Role.Writer, Transcript.Read(withoutResult));
 
@@ -123,7 +122,7 @@ public sealed class SessionTotalsTests
             _totals.Versions);
     }
 
-    private static Transcript ReadFixture(string name) => Transcript.Read(MockSessions.ReadFixture(name).Output);
+    private static Transcript ReadFixture(string name) => Transcript.Read(Fixture.Read(name));
 
     private static Transcript CreateCall(string session, int runningTotal, int turns = 1) =>
         Transcript.Read(

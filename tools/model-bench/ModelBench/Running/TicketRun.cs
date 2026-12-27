@@ -15,7 +15,6 @@ public sealed class TicketRun(
 
     public async Task<TicketRunOutcome> RunAsync(Ticket ticket, Setup setup, int repeat)
     {
-        string runFolder = store.CreateEmptyRunFolder(ticket.Name, setup, repeat, Place);
         using TemporaryFolder workFolder = TemporaryFolder.Create("run");
         Workspace workspace = Workspace.Create(files, ticket, workFolder);
         SessionRequest request = CreateRequest(
@@ -25,23 +24,15 @@ public sealed class TicketRun(
             workspace,
             Git.CreateBenchEnvironment(workFolder));
         SessionRun run = await sessions.RunAsync(request);
-        await File.WriteAllTextAsync(Path.Combine(runFolder, "transcript-1.jsonl"), run.Process.Output);
+        PlannedRun planned = new PlannedRun(ticket, setup, repeat);
         return SessionOutcome.Of(run) switch
         {
-            Completed => await StoreAsync(FailReason.None),
-            ModelFailed failed => await StoreAsync(failed.Reason),
-            UsageLimited limited => new Waiting(limited.ResetsAt),
-            Broken broken => new Stopped(broken.Reason),
+            Completed => await StoreAsync(planned, run, workspace, FailReason.None),
+            ModelFailed failed => await StoreAsync(planned, run, workspace, failed.Reason),
+            UsageLimited limited => await KeepTranscriptAsync(planned, run, new Waiting(limited.ResetsAt)),
+            Broken broken => await KeepTranscriptAsync(planned, run, new Stopped(broken.Reason)),
             _ => throw new UnreachableException(),
         };
-
-        async Task<Stored> StoreAsync(FailReason reason)
-        {
-            await File.WriteAllTextAsync(Path.Combine(runFolder, "change.diff"), workspace.DiffFromStart());
-            RunResult result = CreateResult(ticket, setup, repeat, reason, run.Transcript);
-            store.Save(result);
-            return new Stored(result);
-        }
     }
 
     private SessionRequest CreateRequest(
@@ -64,20 +55,37 @@ public sealed class TicketRun(
             SettingsFile: "",
             Skills: SkillSet.None);
 
-    private static RunResult CreateResult(
-        Ticket ticket,
-        Setup setup,
-        int repeat,
-        FailReason reason,
-        Transcript transcript)
+    private async Task<Stored> StoreAsync(PlannedRun planned, SessionRun run, Workspace workspace, FailReason reason)
+    {
+        string diff = workspace.DiffFromStart();
+        string folder = store.CreateEmptyRunFolder(planned.Ticket.Name, planned.Setup, planned.Repeat, Place);
+        await File.WriteAllTextAsync(Path.Combine(folder, "transcript-1.jsonl"), run.Process.Output);
+        await File.WriteAllTextAsync(Path.Combine(folder, "change.diff"), diff);
+        RunResult result = CreateResult(planned, reason, run.Transcript);
+        store.Save(result);
+        return new Stored(result);
+    }
+
+    private async Task<TicketRunOutcome> KeepTranscriptAsync(
+        PlannedRun planned,
+        SessionRun run,
+        TicketRunOutcome outcome)
+    {
+        string folder = store.RunFolder(planned.Ticket.Name, planned.Setup, planned.Repeat, Place);
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, "stopped.jsonl"), run.Process.Output);
+        return outcome;
+    }
+
+    private static RunResult CreateResult(PlannedRun planned, FailReason reason, Transcript transcript)
     {
         SessionTotals totals = new SessionTotals();
         totals.Add(Role.Writer, transcript);
         return new RunResult(
-            Ticket: ticket.Name,
-            Tier: ticket.Tier,
-            Setup: setup.FolderName,
-            Repeat: repeat,
+            Ticket: planned.Ticket.Name,
+            Tier: planned.Ticket.Tier,
+            Setup: planned.Setup.FolderName,
+            Repeat: planned.Repeat,
             Key: RunKey.Unknown,
             Versions: totals.Versions,
             IsPassed: false,
@@ -93,6 +101,8 @@ public sealed class TicketRun(
             Place: Place,
             RegradedFrom: "");
     }
+
+    private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat);
 }
 
 public sealed record Limits(int Turns, int SessionMinutes, int BuildMinutes);

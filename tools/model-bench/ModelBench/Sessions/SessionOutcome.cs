@@ -13,22 +13,34 @@ public abstract record SessionOutcome
             ["blocking_limit"] = FailReason.ContextLimit,
         };
 
-    public static SessionOutcome Of(SessionRun run)
+    public static SessionOutcome Of(SessionRun run) =>
+        run.Process is TimedOut ? OfTimedOut(run) : OfEnded(run);
+
+    private static SessionOutcome OfTimedOut(SessionRun run)
     {
-        if (run.Process is TimedOut)
+        JsonElement rateLimit = run.Transcript.RateLimit ?? default;
+        if (IsRejected(rateLimit))
         {
-            return new ModelFailed(FailReason.TimeCap);
+            return CreateUsageLimited(rateLimit);
         }
 
+        return run.Transcript.Messages.Count > 0
+            ? new ModelFailed(FailReason.TimeCap)
+            : new Broken($"The model sent nothing before the time was up. {ReadErrors(run)}");
+    }
+
+    private static SessionOutcome OfEnded(SessionRun run)
+    {
         if (run.Transcript is not { HasUnreadableLines: false, ResultEvent: JsonElement result })
         {
             return new Broken($"The session ended without a whole result. {ReadErrors(run)}");
         }
 
         JsonElement rateLimit = run.Transcript.RateLimit ?? default;
-        if (IsUsageLimit(result, rateLimit))
+        bool wasRefused = result.ReadInteger("api_error_status") == (int)HttpStatusCode.TooManyRequests;
+        if (wasRefused && IsRejected(rateLimit))
         {
-            return new UsageLimited(DateTimeOffset.FromUnixTimeSeconds(rateLimit.ReadInteger("resetsAt")));
+            return CreateUsageLimited(rateLimit);
         }
 
         string end = result.ReadText("terminal_reason");
@@ -43,9 +55,10 @@ public abstract record SessionOutcome
             : new Broken($"The session ended with an error. {ReadErrors(run)}");
     }
 
-    private static bool IsUsageLimit(JsonElement result, JsonElement rateLimit) =>
-        result.ReadInteger("api_error_status") == (int)HttpStatusCode.TooManyRequests
-        && rateLimit.ReadText("status") == "rejected";
+    private static bool IsRejected(JsonElement rateLimit) => rateLimit.ReadText("status") == "rejected";
+
+    private static UsageLimited CreateUsageLimited(JsonElement rateLimit) =>
+        new UsageLimited(DateTimeOffset.FromUnixTimeSeconds(rateLimit.ReadInteger("resetsAt")));
 
     private static string ReadErrors(SessionRun run)
     {
