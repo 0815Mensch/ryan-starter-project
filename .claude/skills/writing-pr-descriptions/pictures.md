@@ -10,7 +10,7 @@ Never add proof pictures to main or to the PR's branch. Put them on the branch `
 git fetch origin pr-media && git worktree add -B pr-media ../pr-media origin/pr-media
 # only if the branch does not exist yet: git worktree add --orphan -b pr-media ../pr-media
 mkdir -p ../pr-media/pr-<n> && cp shot.png ../pr-media/pr-<n>/
-git -C ../pr-media add . && git -C ../pr-media commit -m "Pictures for #<n>" && git -C ../pr-media push origin pr-media
+git -C ../pr-media add . && git -C ../pr-media commit -m "<KEY>: Pictures for #<n> are stored" && git -C ../pr-media push origin pr-media
 git -C ../pr-media rev-parse HEAD
 ```
 Embed with that commit's sha, so the link keeps working after the merge:

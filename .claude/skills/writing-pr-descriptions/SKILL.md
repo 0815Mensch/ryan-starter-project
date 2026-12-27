@@ -9,7 +9,7 @@ The reader is a person on the product side, who decides whether to merge and kno
 
 ## Title
 
-The ticket's key, a colon, then one plain sentence saying what is different for the user now, starting with a capital letter: `ABC-13: The export button saves a CSV file`. It is the same rule as a commit subject (below), because the squash merge makes it one. If there is no key, end the turn with `BLOCKED` so that the coordinating session supplies one.
+The ticket's key, a colon, then one plain sentence saying what is different now, starting with a capital letter: `ABC-13: The export button saves a CSV file`. It is the same rule as a commit subject (below), because the squash merge makes it one. If there is no key, end the turn with `BLOCKED` so that the coordinating session supplies one.
 
 ## Template
 
