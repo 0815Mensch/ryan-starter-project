@@ -8,6 +8,9 @@ A session spends many calls to learn the state of the open pull requests. `(cd t
 ### The line
 - [x] 1. Given open pull requests, then one line each: number, "draft" if it is one, mergeable (yes, no, unknown), checks on the last commit (passed, failed, running, none), review (yes, old, no), proof (yes, old, no), title.
 
+### Speed
+- [x] 9. Given several open pull requests, then up to 8 are read at the same time. The lines, their order and the line for a failure are those of reading one after the other.
+
 ### Review and proof
 - [x] 2. They are read from the pull request's conversation comments. A proof comment contains "Proof of testing". A review comment contains the word "review" and a table whose first column is headed "Criterion", "#" or "number". One comment can be both. Each is "yes" when such a comment names the last commit (its first 7 characters), "old" when there is one but none names it, else "no". Upper or lower case does not matter.
 - [x] 3. Only comments by the owner, a member or a collaborator count: anyone can comment on a public repository.
