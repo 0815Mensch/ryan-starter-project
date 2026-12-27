@@ -146,19 +146,19 @@ internal sealed class JiraSite : IDisposable
     {
         using HttpResponseMessage answer = await ReceiveAsync(path);
         byte[] body = await answer.Content.ReadAsByteArrayAsync();
-        if (answer.IsSuccessStatusCode)
-        {
-            return body;
-        }
+        return answer.IsSuccessStatusCode ? body : throw await DescribeErrorAsync(answer.StatusCode, body);
+    }
 
-        if ((int)answer.StatusCode is >= 400 and < 500)
+    private async Task<ProblemException> DescribeErrorAsync(HttpStatusCode status, byte[] body)
+    {
+        if ((int)status is >= 400 and < 500)
         {
             await ThrowIfLoginIsRefusedAsync();
         }
 
         string message = Parse<ErrorAnswer>(body)?.JoinMessages() ?? "";
         string end = message.Length == 0 ? "." : $": {message}";
-        throw new ProblemException(ExitCode.Refused, $"Jira answered {(int)answer.StatusCode}{end}");
+        return new ProblemException(ExitCode.Refused, $"Jira answered {(int)status}{end}");
     }
 
     private async Task<HttpResponseMessage> ReceiveAsync(string path)
