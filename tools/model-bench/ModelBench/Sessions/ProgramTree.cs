@@ -11,7 +11,6 @@ public static class ProgramTree
         : new LinuxProgramTree(LinuxProgramTree.Kill, TimeForStopping);
 }
 
-// A started program with all it starts, also what goes on after its parent has ended.
 public interface IProgramTree : IDisposable
 {
     void Start(Process process);

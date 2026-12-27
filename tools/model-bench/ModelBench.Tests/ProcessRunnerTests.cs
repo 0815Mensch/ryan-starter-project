@@ -85,6 +85,7 @@ public sealed class ProcessRunnerTests : IDisposable
     [InlineData("setsid sh beat.sh > /dev/null 2>&1 &")]
     public async Task Assert_a_program_left_in_the_background_is_stopped(string leave)
     {
+        SkipWithoutLinux();
         WriteBeatScript();
 
         ProcessOutcome outcome = await RunShellAsync($"{leave}\nuntil [ -s beats ]; do sleep 0.05; done", Generous);
@@ -96,6 +97,7 @@ public sealed class ProcessRunnerTests : IDisposable
     [Fact]
     public async Task Assert_a_program_left_in_the_background_is_stopped_at_the_time_limit()
     {
+        SkipWithoutLinux();
         WriteBeatScript();
 
         // The parentheses end the parent, so that stopping the process tree does not reach the program.
@@ -123,6 +125,7 @@ public sealed class ProcessRunnerTests : IDisposable
     [Fact]
     public async Task Assert_the_end_of_one_run_leaves_another_runs_programs_alone()
     {
+        SkipWithoutLinux();
         WriteBeatScript();
         Task<ProcessOutcome> longer = RunShellAsync(
             "(setsid sh beat.sh > /dev/null 2>&1 &)\nuntil [ -e go ]; do sleep 0.05; done\necho done",
@@ -184,7 +187,7 @@ public sealed class ProcessRunnerTests : IDisposable
 
     private Task<ProcessOutcome> RunShellAsync(string script, TimeSpan limit, string input = "")
     {
-        SkipWithoutLinux();
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "sh is not on the PATH of Windows.");
         return ProcessRunner.RunAsync(CreateShellRequest(script, limit, input));
     }
 

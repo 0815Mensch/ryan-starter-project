@@ -4,11 +4,9 @@ using System.Globalization;
 
 namespace ModelBench.Sessions;
 
-// Linux gives a program whose parent ended to another parent, so the started programs carry a mark:
-// a variable named after this run, which every program they start inherits.
 public sealed class LinuxProgramTree(Action<int> kill, TimeSpan timeForStopping) : IProgramTree
 {
-    private const string Programs = "/proc";
+    private const string ProcessFolder = "/proc";
 
     private static readonly TimeSpan PauseBetweenScans = TimeSpan.FromMilliseconds(20);
 
@@ -58,7 +56,7 @@ public sealed class LinuxProgramTree(Action<int> kill, TimeSpan timeForStopping)
 
     private int[] ListMarked()
     {
-        IEnumerable<string> folders = Directory.Exists(Programs) ? Directory.EnumerateDirectories(Programs) : [];
+        IEnumerable<string> folders = Directory.Exists(ProcessFolder) ? Directory.EnumerateDirectories(ProcessFolder) : [];
         return [.. folders.Select(ReadId).Where(id => id > 0 && IsMarked(id))];
     }
 
@@ -69,7 +67,7 @@ public sealed class LinuxProgramTree(Action<int> kill, TimeSpan timeForStopping)
     {
         try
         {
-            string variables = File.ReadAllText($"{Programs}/{id.ToString(CultureInfo.InvariantCulture)}/environ");
+            string variables = File.ReadAllText($"{ProcessFolder}/{id.ToString(CultureInfo.InvariantCulture)}/environ");
             return variables.Contains($"{_mark}=", StringComparison.Ordinal);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

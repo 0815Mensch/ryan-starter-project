@@ -6,7 +6,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ModelBench.Sessions;
 
-// Windows holds a program and all it starts in a job object, also after a parent has ended.
 [SupportedOSPlatform("windows")]
 public sealed class WindowsProgramTree(TimeSpan timeForStopping) : IProgramTree
 {
@@ -26,7 +25,7 @@ public sealed class WindowsProgramTree(TimeSpan timeForStopping) : IProgramTree
             return;
         }
 
-        InvalidOperationException failure = Fail("A started program could not be put in a job");
+        InvalidOperationException failure = CreateFailure("A started program could not be put in a job");
         if (process.HasExited)
         {
             return;
@@ -40,7 +39,7 @@ public sealed class WindowsProgramTree(TimeSpan timeForStopping) : IProgramTree
     {
         if (!NativeMethods.TerminateJobObject(_job, StoppedExitCode))
         {
-            throw Fail("Programs left running could not be stopped");
+            throw CreateFailure("Programs left running could not be stopped");
         }
 
         // Ending takes a moment after the call returns.
@@ -61,10 +60,10 @@ public sealed class WindowsProgramTree(TimeSpan timeForStopping) : IProgramTree
     private static SafeFileHandle CreateJob()
     {
         SafeFileHandle job = NativeMethods.CreateJobObject(IntPtr.Zero, IntPtr.Zero);
-        return job.IsInvalid ? throw Fail("No job could be made for a program") : job;
+        return job.IsInvalid ? throw CreateFailure("No job could be made for a program") : job;
     }
 
-    private static InvalidOperationException Fail(string what) =>
+    private static InvalidOperationException CreateFailure(string what) =>
         new InvalidOperationException($"{what}: {new Win32Exception(Marshal.GetLastPInvokeError()).Message}");
 
     private uint CountRunning()
@@ -75,7 +74,7 @@ public sealed class WindowsProgramTree(TimeSpan timeForStopping) : IProgramTree
             out JobAccounting accounting,
             (uint)Marshal.SizeOf<JobAccounting>(),
             IntPtr.Zero);
-        return isRead ? accounting.ActiveProcesses : throw Fail("The programs left running could not be counted");
+        return isRead ? accounting.ActiveProcesses : throw CreateFailure("The programs left running could not be counted");
     }
 
     // The layout of JOBOBJECT_BASIC_ACCOUNTING_INFORMATION.
