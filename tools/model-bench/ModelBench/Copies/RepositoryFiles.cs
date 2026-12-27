@@ -1,0 +1,23 @@
+namespace ModelBench.Copies;
+
+public sealed record RepositoryFiles(string Root)
+{
+    private static readonly string[] BuildRuleNames =
+    [
+        "Directory.Build.props",
+        ".editorconfig",
+        ".gitignore",
+        ".gitattributes",
+        "CodeMetricsConfig.txt",
+        "SonarLint.xml",
+        "global.json",
+    ];
+
+    public string BenchFolder => Path.Combine(Root, "tools", "model-bench");
+
+    public string ProjectFolder => Path.Combine(BenchFolder, "project");
+
+    public IReadOnlyList<string> BuildRules => [.. BuildRuleNames.Select(name => Path.Combine(Root, name))];
+
+    public string SkillFolder(string name) => Path.Combine(Root, ".claude", "skills", name);
+}

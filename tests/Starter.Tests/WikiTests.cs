@@ -4,7 +4,7 @@ namespace Starter.Tests;
 
 public class WikiTests
 {
-    private static readonly string[] Skipped = [Repository.GitEntry, "bin", "obj", "work"];
+    private static readonly string[] Skipped = [Repository.GitEntry, "bench-results", "bin", "obj", "work"];
 
     private const string Readme = "README.md";
 
@@ -19,6 +19,19 @@ public class WikiTests
 
         // Assert.Equal would shorten the list and the names.
         Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
+
+    [Fact]
+    public void Assert_a_report_under_bench_results_needs_no_wiki_link()
+    {
+        string root = Directory.CreateTempSubdirectory().FullName;
+        Directory.CreateDirectory(Path.Combine(root, "bench-results"));
+        File.WriteAllText(Path.Combine(root, "bench-results", "report.md"), "[gone](gone.md)");
+
+        List<string> problems = FindProblems(root);
+        Directory.Delete(root, recursive: true);
+
+        Assert.DoesNotContain(problems, problem => problem.Contains("report.md", StringComparison.Ordinal));
     }
 
     [Fact]
