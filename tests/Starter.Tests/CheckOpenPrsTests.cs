@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Starter.Tests;
 
-public sealed class CheckOpenPrsTests : IDisposable
+public sealed partial class CheckOpenPrsTests : IDisposable
 {
     private const string Repository = "acme/menu";
 
@@ -35,6 +35,8 @@ public sealed class CheckOpenPrsTests : IDisposable
 
     private readonly string _clone;
 
+    private readonly string _markers;
+
     private readonly MockGh _gh;
 
     private readonly List<ListedPull> _pulls = [];
@@ -46,6 +48,7 @@ public sealed class CheckOpenPrsTests : IDisposable
         _gh.CreateFolderAndWriteScript();
         string origin = Path.Combine(_folder, "acme", "menu.git");
         _clone = Path.Combine(_folder, "clone");
+        _markers = Directory.CreateDirectory(Path.Combine(_folder, "markers")).FullName;
         RunGit(_folder, "init", "-q", "--bare", "-b", "main", origin);
         RunGit(_folder, "clone", "-q", origin, _clone);
         RunGit(_clone, "checkout", "-q", "-b", "main");
@@ -293,9 +296,14 @@ public sealed class CheckOpenPrsTests : IDisposable
             AnswerList(page: 1, _pulls);
         }
 
+        return ProgramRun.Start(PrepareRun());
+    }
+
+    private ProcessStartInfo PrepareRun()
+    {
         ProcessStartInfo start = ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _clone);
         _gh.PutFirstOnPath(start);
-        return ProgramRun.Start(start);
+        return start;
     }
 
     private sealed record ListedRepository(string FullName);
