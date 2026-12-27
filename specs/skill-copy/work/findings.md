@@ -2,7 +2,9 @@
 
 Tried on the cloud machine, .NET SDK 10.0.116, at spec commit e0329eb.
 
-## Blocker: one file cannot hold the tool
+## Decided: one file cannot hold the tool
+
+The owner chose way A on 27 Dec 2026. The spec says so since the commit after 7415841.
 
 The spec asks for three things that do not fit together:
 
@@ -23,6 +25,42 @@ The three helpers have 222 to 232 lines each for 6 to 9 criteria and one command
 | C. Two tools, such as `skill-copy` (`copy`, `check`) and `skill-update` | A fifth tool folder, other commands in the criteria. `update` alone is at the limit | No |
 
 Way A was tried: a second file added by `<Compile Include="$(MSBuildThisFileDirectory)*.cs" Exclude="$(MSBuildThisFileDirectory)Main.cs" />` in the folder's `Directory.Build.targets` is compiled by `dotnet run Main.cs`, also when started by its full path from another folder. Beside the starter's rule files, a missing brace in the second file fails the build (IDE0011), so the rules reach every file. No file differs between the repositories, so criterion 1 holds.
+
+## Blocker: the code the tools share since SFGR-354
+
+Found on 27 Dec 2026, with main at 0816a73 merged into this branch. The spec was accepted before that merge and does not know it.
+
+Main now has `tools/shared/GitHub.cs` and `tools/shared/ProgramRun.cs`. pr-status and check-open-prs use them: `tools/Directory.Build.targets` adds `shared/*.cs` to a tool whose file says `#:property UsesSharedTools=true`. The pr-status spec, criterion 7, says this code exists once, in `tools/shared`.
+
+The skill-copy spec says the opposite in four places:
+
+- "Each tool folder holds what it takes to run under another root pin", and a helper is a program in one file (Decided by the user).
+- A project copies a tool folder by hand (Out of scope, Decided by the user). The folder alone no longer builds.
+- A tool folder has an empty `Directory.Build.targets` (Design, "The tool folders"). The nearest such file wins, so `tools/Directory.Build.targets` is no longer read.
+- A tool folder is there when it holds a `global.json` (criterion 27). One without `tools/shared` is there and does not build.
+
+Tried in a scratch repository whose root pins SDK 8.0.100 without roll forward and has build files that would break a tool, with main's `tools/` copied in:
+
+| Tried | Result |
+|---|---|
+| pr-status with the folder files as the spec lists them, started from its folder | "error CS0103: The name 'GitHub' does not exist in the current context": the empty `Directory.Build.targets` cuts the shared code off |
+| The folder's own `Directory.Build.targets` adds `../shared/*.cs`, and there is no `tools/Directory.Build.targets` | Builds and runs |
+| No `Directory.Build.targets` in the folder, `tools/Directory.Build.targets` as on main | Builds and runs: it is nearer than the root's, which does not reach the tool |
+| The folder's `Directory.Build.targets` imports the one in `tools/` | Builds and runs |
+| A root `.editorconfig` that turns a warning in `tools/shared/GitHub.cs` into an error, the tool folder with its own `.editorconfig` | The build fails: the tool folder's file does not cover `tools/shared` |
+| The same, with an `.editorconfig` with `root = true` in `tools/shared` | Still fails: the build reads only the files above the tool folder |
+| The same, with `tools/.editorconfig` with `root = true`, or with the tool's `Directory.Build.targets` naming `tools/shared/.editorconfig` as `EditorConfigFiles` | Builds and runs, both |
+| Way A and the shared code together: one `Directory.Build.targets` with a `Compile` line for the folder's other files and one for `../shared/*.cs` | Builds and runs, also started by its full path from another folder |
+
+### Ways out, for the owner
+
+| Way | What changes | |
+|---|---|---|
+| A. `tools/shared` stays the one home and travels with the tools. A project copies `tools/shared` together with a tool folder. Each tool folder's own `Directory.Build.targets` adds `../shared/*.cs` and names `tools/shared/.editorconfig`; `tools/Directory.Build.targets` goes | skill-copy spec: "complete in itself" becomes "its folder and `tools/shared`" in the four places above, criterion 1 and the test of criterion 2 take `tools/shared` in, and a tool folder that uses shared code is there only with `tools/shared`. pr-status criteria 7 and 8 stay. skill-copy uses the shared code for `git` and `gh` | Recommended: least to build, and what was merged today stays |
+| B. `tools/shared` holds the originals, and each tool folder that uses them holds copies, which a test keeps equal | The skill-copy spec stays as it is: every folder is complete in itself. pr-status criterion 7 becomes "one original", and every change to shared code needs the copies written again | Possible. More to build and to keep |
+| C. The sharing is undone: each tool has its own code again | pr-status criteria 7 and 8, merged today, go. skill-copy would be the third tool with its own program start | No |
+
+With way A a project has to copy all tool folders that use shared code at the same starter commit, because they share one `tools/shared`. SFGR-376 brings them with the copy later.
 
 ## Tried and fine, for the plan
 

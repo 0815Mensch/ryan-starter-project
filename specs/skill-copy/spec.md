@@ -45,7 +45,8 @@ Three repositories use the same skills: this starter and two projects started fr
 ### Decided by the user
 - Copies, not a submodule or a plugin. The originals are in a top-level `skills/` folder in the starter. One command updates a project, as a small pull request: `update` opens the pull request itself.
 - What only one project has lives in `skills/project-rules/SKILL.md`, and it wins over the shared text.
-- One project pins the .NET 8 SDK, which the program it extends needs. It keeps that for its own build and gets the .NET 10 SDK beside it, on the PC and in CI, for all shared scripts: this tool and the three helpers. Each is a program in one file in all three repositories, started from its own folder, so that the command in a shared skill is the same text everywhere. Each tool folder holds what it takes to run under another root pin.
+- One project pins the .NET 8 SDK, which the program it extends needs. It keeps that for its own build and gets the .NET 10 SDK beside it, on the PC and in CI, for all shared scripts: this tool and the three helpers. Each is started from one file in its own folder, the same in all three repositories, so that the command in a shared skill is the same text everywhere. A helper is a program in one file. Each tool folder holds what it takes to run under another root pin.
+- This tool may be split into several files in its own folder. `tools/skill-copy/SkillCopy.cs` stays the file that is started, with the same command. One file cannot hold the three commands, because the rule that a file has at most 300 lines of code stays.
 - The command stands in parentheses, `(cd tools/<name> && dotnet run <Name>.cs)`: a Claude Code session keeps its folder between commands, and after a plain `cd` its next commands would run in the tool folder.
 - A rule from anyone but the starter's owner reaches the starter only as a pull request, which only the owner merges. No coordinating session merges a pull request from a fork or by another author.
 - The "Cost" section and the colour-vision and high-contrast wording are shared by all three, through the starter; for the wording that is the starter's. "Never listen for fixed keys" is not shared: it stays with the game project, and a project that has the lines today keeps them in its own `project-rules`.
@@ -57,7 +58,7 @@ The commands of this tool are run in its folder, and work on the repository that
 
 ### The tool folders (every repository)
 - [ ] 1. Given a repository whose root `global.json` pins another SDK, such as .NET 8, or whose root `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` or `.editorconfig` sets other packages, targets or rules, on a machine that has the .NET 10 SDK, when one of the four tools is started from its folder, `(cd tools/<name> && dotnet run <Name>.cs)`, then it builds and runs as in the starter. No file of a tool folder has to differ between the repositories.
-- [ ] 2. Given the starter, then the code of the four tools keeps the starter's build rules, which no longer reach a tool folder: a test builds each tool's file with them, and fails when one is broken.
+- [ ] 2. Given the starter, then the code of the four tools keeps the starter's build rules, which no longer reach a tool folder: a test builds each tool with them, every code file of its folder, and fails when one is broken.
 - [ ] 3. Given wait-job, then the job runs in the root of the repository that the tool's folder is in (the folder that holds `tools/`), not in the tool's folder, so that it finds the repository's files and builds with the SDK that root pins.
 - [ ] 4. Given the shared skills, `.claude/agents/check-runner.md` and the specs of the three helpers, then every command in them that starts a helper starts it from its folder, in parentheses as in criterion 1.
 
@@ -150,6 +151,7 @@ Today the helpers are started from the repository root and take the root's `glob
 | check-open-prs from its folder, with two pull requests on a local `origin` | Works unchanged. Its worktree lies outside the tool folder, so the project's check ran there on the pinned SDK, 8.0.134 |
 | wait-job from its folder, the job `sh .githooks/check` | The job starts in the tool folder: the check is not found, and `dotnet` there is the tool's 10.0.116, not the project's. Started in the root, the same check built and ran on 8.0.134 |
 | A helper's file beside a copy of the starter's rule files | Builds clean. With a brace taken out, the build fails (IDE0011) |
+| A second code file in a tool folder, added by one `Compile` line in the folder's `Directory.Build.targets` | `dotnet run <Name>.cs` compiles it too, also when started by its full path from another folder. Beside the rule files, a brace taken out of the second file fails the build (IDE0011) |
 
 Not tried: Windows, the real project and its game.
 
@@ -166,9 +168,11 @@ tools/<name>/.editorconfig             root = true, so the root's rules do not r
 
 A tool uses no package, so its folder has no `packages.lock.json`.
 
+`tools/skill-copy` holds more code files than `SkillCopy.cs`, the one that is started, because one file would have more than 300 lines of code. Its `Directory.Build.targets` is therefore not empty: one `Compile` line adds the folder's other code files to the program. The root's file still does not reach the tool, and no file of the folder differs between the repositories.
+
 What starting from the folder changes for each helper: nothing for pr-status and check-open-prs. wait-job starts its job in the repository root (criterion 3); it knows its own folder, the root is two above. The helpers' other tests go on starting a helper by its full path from a temporary folder, which has no pin.
 
-The starter's build rules no longer reach the tools' code by themselves. A test keeps them (criterion 2): the last row of the table is how; the rest is for the plan.
+The starter's build rules no longer reach the tools' code by themselves. A test keeps them (criterion 2): the last two rows of the table are how; the rest is for the plan.
 
 A project that has a helper as a project file of its own, as the one that pins .NET 8 has today, replaces it with the starter's folder in that helper's story there. Until then the shared skill's command does not work there, so the helper counts as not there and is listed (criteria 27 and 28).
 
