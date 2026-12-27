@@ -28,7 +28,7 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 - Run the repo's check (`sh .githooks/check`) with `tools/wait-job` where the repo has it, else with its output in a file, and read only the failing lines. Where that output is long (over about 200 lines, or a red run of several projects), run it through the `check-runner` agent instead ([check-runner.md](../../agents/check-runner.md)) and give it the folder: it returns only what failed. A call costs about 39k Haiku tokens, so it pays only for long output. Without a subagent tool or this agent type, run the check yourself.
 - Fail loudly at the edge with a clear message. Never swallow an exception.
 - In hot paths: no needless allocation, file access or waiting.
-- Build only what a criterion asks for. An idea for later goes into the final message, not into the code.
+- Build only what a criterion asks for. An idea for later goes into the PR description (or the final message, when the user is talking to the session), not into the code.
 
 ## Accessibility
 

@@ -120,4 +120,4 @@ Final review with reviewing-work, until a clean pass. Then the Proof of testing 
 **All of these mean: create or fix the spec, then continue from the earliest skipped phase.**
 
 ## Final message
-Short summary: what changed, slice list, assumptions, every open box (phase 8) and ideas for later (writing-code-well). No process recap.
+Short summary: what changed, slice list, assumptions, every open box (phase 8) and ideas for later (writing-code-well). No process recap. A dispatched session has no final message to the user: this summary goes into its PR description, and its last turn ends with its one line (coordinating-subagents, "Messages and reports").

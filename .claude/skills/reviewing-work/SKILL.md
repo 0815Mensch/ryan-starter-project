@@ -56,7 +56,7 @@ Every PR also needs a comment **Proof of testing** for its last commit. The user
 
 Never claim a run that did not happen. Anything that could run here but was not run, or failed, means not ready. After a new commit the proof is run again; main moving on alone does not make it stale, except while CI is skipped (coordinating-subagents, "Pull requests and branches"). A coordinator who passes "ready" on checks for the table and the proof first.
 
-When the session ends with its `READY` line, it unsubscribes from the PR right after that line (coordinating-subagents, "Messages and reports").
+Just before its `READY` line, the session unsubscribes from the PR (coordinating-subagents, "Messages and reports").
 
 ## Excuses
 
