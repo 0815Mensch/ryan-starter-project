@@ -35,8 +35,7 @@ public sealed partial class CheckOpenPrsTests : IDisposable
 
     private readonly string _clone;
 
-    // Checks leave files here to tell the other checks and the test what they did.
-    private readonly string _sync;
+    private readonly string _markers;
 
     private readonly MockGh _gh;
 
@@ -49,7 +48,7 @@ public sealed partial class CheckOpenPrsTests : IDisposable
         _gh.CreateFolderAndWriteScript();
         string origin = Path.Combine(_folder, "acme", "menu.git");
         _clone = Path.Combine(_folder, "clone");
-        _sync = Directory.CreateDirectory(Path.Combine(_folder, "sync")).FullName;
+        _markers = Directory.CreateDirectory(Path.Combine(_folder, "markers")).FullName;
         RunGit(_folder, "init", "-q", "--bare", "-b", "main", origin);
         RunGit(_folder, "clone", "-q", origin, _clone);
         RunGit(_clone, "checkout", "-q", "-b", "main");

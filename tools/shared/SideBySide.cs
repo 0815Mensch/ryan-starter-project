@@ -4,22 +4,21 @@ namespace Tools;
 
 internal static class SideBySide
 {
-    // Runs on threads of its own, as work that waits for programs would starve the thread pool.
-    // Gives the results in the order of the items. After a failure, no further item starts.
+    // Threads of its own: work that waits for programs would hold the few threads of the thread pool.
     public static IEnumerable<TResult> Run<TItem, TResult>(
         IEnumerable<TItem> items,
         int atOnce,
         Func<TItem, TResult> work)
     {
-        List<Task<TResult>> all = items.Select(item => new Task<TResult>(() => work(item))).ToList();
-        ConcurrentQueue<Task<TResult>> waiting = new ConcurrentQueue<Task<TResult>>(all);
+        List<Task<TResult>> tasks = items.Select(item => new Task<TResult>(() => work(item))).ToList();
+        ConcurrentQueue<Task<TResult>> waiting = new ConcurrentQueue<Task<TResult>>(tasks);
         List<Thread> threads = Enumerable.Range(0, atOnce)
             .Select(_ => new Thread(() => RunWaiting(waiting)))
             .ToList();
         threads.ForEach(thread => thread.Start());
         try
         {
-            foreach (Task<TResult> task in all)
+            foreach (Task<TResult> task in tasks)
             {
                 yield return task.GetAwaiter().GetResult();
             }

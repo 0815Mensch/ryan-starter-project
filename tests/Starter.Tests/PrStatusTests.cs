@@ -219,14 +219,12 @@ public sealed class PrStatusTests : IDisposable
     [Fact]
     public void Assert_eight_pull_requests_are_read_at_once_and_no_more()
     {
-        List<int> numbers = Enumerable.Range(1, ReadAtOnce + 1).ToList();
-        ListPullRequests(numbers.Select(number => Pull(number, "Add soup")).ToArray());
-        numbers.ForEach(number => AnswerPullRequest(number, mergeable: true));
-        HoldTheFirstEightUntilAllAreAsked(numbers);
+        AnswerNumberedPullRequests(ReadAtOnce + 1);
+        HoldTheFirstEightUntilAllAreAsked();
 
         ProgramRun run = RunScript();
 
-        Assert.Equal(numbers.Count, run.Output.Count(character => character == '\n'));
+        Assert.Equal(ReadAtOnce + 1, run.Output.Count(character => character == '\n'));
         Assert.Equal(0, run.ExitCode);
     }
 
@@ -293,10 +291,19 @@ public sealed class PrStatusTests : IDisposable
     private static string BuildCommentsPath(int number, int page) =>
         $"{Repository}/issues/{number}/comments?per_page=100&page={page}";
 
-    // Only the first can finish before the ninth is asked, and it waits for the other seven to be asked.
-    private void HoldTheFirstEightUntilAllAreAsked(List<int> numbers)
+    private void AnswerNumberedPullRequests(int count)
     {
-        List<string> paths = numbers.Select(number => BuildCommentsPath(number, page: 1)).ToList();
+        List<int> numbers = Enumerable.Range(1, count).ToList();
+        ListPullRequests(numbers.Select(number => Pull(number, "Add soup")).ToArray());
+        numbers.ForEach(number => AnswerPullRequest(number, mergeable: true));
+    }
+
+    // Only the first can finish before the ninth is asked, and it waits for the other seven to be asked.
+    private void HoldTheFirstEightUntilAllAreAsked()
+    {
+        List<string> paths = Enumerable.Range(1, ReadAtOnce + 1)
+            .Select(number => BuildCommentsPath(number, page: 1))
+            .ToList();
         string[] firstEight = paths.Take(ReadAtOnce).ToArray();
         string ninth = paths[ReadAtOnce];
         _gh.HoldUntilAsked(firstEight[0], firstEight);

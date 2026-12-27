@@ -6,30 +6,45 @@ namespace Starter.Tests;
 
 public sealed partial class CheckOpenPrsTests
 {
-    // Gives up after 30 seconds, so that a check never hangs a test run.
-    private const string WaitUntil = """
+    private const int TenthsOfASecondToWait = 300;
+
+    private const int SecondsACheckLingers = 2;
+
+    private static readonly string WaitUntil = $$"""
         wait_until() {
             tries=0
-            until "$@"; do tries=$((tries+1)); [ $tries -lt 300 ] || return 1; sleep 0.1; done
+            until "$@"; do tries=$((tries+1)); [ $tries -lt {{TenthsOfASecondToWait}} ] || return 1; sleep 0.1; done
         }
+        """;
+
+    private string CheckThatEndsInReverseOrder => $$"""
+        {{WaitUntil}}
+        if [ -f soup ]; then
+            wait_until [ -f "{{_markers}}/pie" ] && sleep {{SecondsACheckLingers}} && echo "saw the pie"
+            exit 1
+        fi
+        : > "{{_markers}}/pie"
+        echo served
+        exit 1
+
+        """;
+
+    private string CheckThatLocksOneWorktree => $$"""
+        {{WaitUntil}}
+        if [ -f burnt ]; then echo burnt; exit 1; fi
+        if [ -f locked ]; then
+            wait_until [ -f "{{_markers}}/simmering" ] && pwd > "{{_markers}}/locked" && git worktree lock .
+            exit
+        fi
+        if [ -f simmering ]; then : > "{{_markers}}/simmering"; sleep {{SecondsACheckLingers}}; exit; fi
+        : > "{{_markers}}/waiting"
+
         """;
 
     [Fact]
     public void Assert_checks_run_side_by_side_and_their_lines_keep_the_order_of_the_list()
     {
-        ChangeMain(
-            file: CheckFile,
-            content: $$"""
-                {{WaitUntil}}
-                if [ -f soup ]; then
-                    wait_until [ -f "{{_sync}}/pie" ] && sleep 2 && echo "saw the pie"
-                    exit 1
-                fi
-                : > "{{_sync}}/pie"
-                echo served
-                exit 1
-
-                """);
+        ChangeMain(file: CheckFile, content: CheckThatEndsInReverseOrder);
         OpenPullRequest(number: 4, file: "soup", content: "");
         OpenPullRequest(number: 9, file: "pie", content: "");
 
@@ -49,21 +64,7 @@ public sealed partial class CheckOpenPrsTests
     [InlineData(16, 8)]
     public void Assert_as_many_checks_run_at_once_as_processors_and_never_more_than_eight(int processors, int most)
     {
-        ChangeMain(
-            file: CheckFile,
-            content: $$"""
-                {{WaitUntil}}
-                all_started() { [ $(ls "{{_sync}}/started" | wc -l) -ge {{most}} ]; }
-                mkdir -p "{{_sync}}/started" "{{_sync}}/running"
-                : > "{{_sync}}/started/$$"
-                : > "{{_sync}}/running/$$"
-                wait_until all_started || exit 1
-                sleep 2
-                count=$(ls "{{_sync}}/running" | wc -l)
-                rm "{{_sync}}/running/$$"
-                [ $count -le {{most}} ]
-
-                """);
+        ChangeMain(file: CheckFile, content: BuildCheckThatWantsAtOnce(most));
         OpenPullRequests(most + 1);
 
         ProgramRun run = RunScriptOnProcessors(processors);
@@ -76,19 +77,7 @@ public sealed partial class CheckOpenPrsTests
     [Fact]
     public void Assert_a_worktree_that_cannot_be_removed_stops_the_run()
     {
-        ChangeMain(
-            file: CheckFile,
-            content: $$"""
-                {{WaitUntil}}
-                if [ -f burnt ]; then echo burnt; exit 1; fi
-                if [ -f locked ]; then
-                    wait_until [ -f "{{_sync}}/simmering" ] && pwd > "{{_sync}}/locked" && git worktree lock .
-                    exit
-                fi
-                if [ -f simmering ]; then : > "{{_sync}}/simmering"; sleep 3; exit; fi
-                : > "{{_sync}}/waiting"
-
-                """);
+        ChangeMain(file: CheckFile, content: CheckThatLocksOneWorktree);
         OpenPullRequest(number: 2, file: "burnt", content: "");
         OpenPullRequest(number: 4, file: "locked", content: "");
         OpenPullRequest(number: 9, file: "simmering", content: "");
@@ -100,11 +89,25 @@ public sealed partial class CheckOpenPrsTests
             "^#2 fails the check with main, all output in .+:\nburnt\ngit failed: .+\n$",
             run.Output);
         Assert.Equal(1, run.ExitCode);
-        Assert.False(File.Exists(Path.Combine(_sync, "waiting")));
+        Assert.False(File.Exists(Path.Combine(_markers, "waiting")));
         Assert.DoesNotContain("tree-9", RunGit(_clone, "worktree", "list"));
-        string lockedTree = File.ReadAllText(Path.Combine(_sync, "locked")).TrimEnd('\n');
+        string lockedTree = File.ReadAllText(Path.Combine(_markers, "locked")).TrimEnd('\n');
         Directory.Delete(Path.Combine(lockedTree, ".."), recursive: true);
     }
+
+    private string BuildCheckThatWantsAtOnce(int count) => $$"""
+        {{WaitUntil}}
+        all_started() { [ $(ls "{{_markers}}/started" | wc -l) -ge {{count}} ]; }
+        mkdir -p "{{_markers}}/started" "{{_markers}}/running"
+        : > "{{_markers}}/started/$$"
+        : > "{{_markers}}/running/$$"
+        wait_until all_started || exit 1
+        sleep {{SecondsACheckLingers}}
+        running=$(ls "{{_markers}}/running" | wc -l)
+        rm "{{_markers}}/running/$$"
+        [ $running -le {{count}} ]
+
+        """;
 
     private void OpenPullRequests(int count) =>
         Enumerable.Range(1, count)

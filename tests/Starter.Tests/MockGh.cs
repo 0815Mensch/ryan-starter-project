@@ -13,6 +13,10 @@ internal sealed class MockGh
 
     private const string TooEarlySuffix = ".early";
 
+    private const int TenthsOfASecondToWait = 300;
+
+    private const int SecondsForATooEarlyCall = 1;
+
     private const string Script = $$"""
         #!/bin/sh
         folder="$(dirname "$0")"
@@ -23,13 +27,13 @@ internal sealed class MockGh
                 tries=0
                 until [ -f "$folder/$other{{AskedSuffix}}" ]; do
                     tries=$((tries+1))
-                    [ $tries -lt 300 ] || { echo "{{ProgramName}}: asked alone: $2" >&2; exit 1; }
+                    [ $tries -lt {{TenthsOfASecondToWait}} ] || { echo "{{ProgramName}}: asked alone: $2" >&2; exit 1; }
                     sleep 0.1
                 done
             done < "$answer{{HoldSuffix}}"
         fi
         if [ -f "$answer{{TooEarlySuffix}}" ]; then
-            sleep 1
+            sleep {{SecondsForATooEarlyCall}}
             if [ -f "$folder/$(cat "$answer{{TooEarlySuffix}}"){{AskedSuffix}}" ]; then
                 echo "{{ProgramName}}: asked too early: $2" >&2
                 exit 1
@@ -56,13 +60,11 @@ internal sealed class MockGh
 
     public void Answer(string apiPath, string json) => File.WriteAllText(BuildAnswerPath(apiPath), json);
 
-    // The answer then waits, for up to 30 seconds, until all the other paths were asked.
     public void HoldUntilAsked(string apiPath, params string[] otherApiPaths) =>
         File.WriteAllText(
             BuildAnswerPath(apiPath) + HoldSuffix,
             string.Concat(otherApiPaths.Select(other => BuildAnswerName(other) + "\n")));
 
-    // A second after any hold, the call fails if the other path was asked by then.
     public void FailWhenAsked(string apiPath, string tooEarlyApiPath) =>
         File.WriteAllText(BuildAnswerPath(apiPath) + TooEarlySuffix, BuildAnswerName(tooEarlyApiPath));
 
