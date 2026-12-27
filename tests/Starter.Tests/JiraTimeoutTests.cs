@@ -16,6 +16,6 @@ public sealed class JiraTimeoutTests : IDisposable
         ProgramRun run = JiraScript.SearchForSoup(new JiraSettings(_jira.Address));
 
         Assert.Equal("No answer from 127.0.0.1 within 30 seconds.\n", run.Output);
-        Assert.Equal(1, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
     }
 }
