@@ -2,12 +2,12 @@
 
 One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement failed every breaking form tried. Partial: only some. None: nothing tried checks the same thing. See spec.md for what was not verified.
 
-331 rules: 112 full, 65 partial, 154 none. 22 of them report nothing with today's settings.
+331 rules: 110 full, 67 partial, 154 none. 22 of them report nothing with today's settings.
 
 | Rule | Title | Replacement | Cover | Also hits | Note |
 |---|---|---|---|---|---|
 | S101 | Types should be named in PascalCase | IDE1006, CA1707 | partial | CA1715,CS8981 | Needs naming-style config. Misses acronym casing (XMLHTTPThing) and internal underscore names; CA1707 public only. |
-| S103 | Lines should not be too long | RCS0056 | full |  | Set roslynator_max_line_length = 120. 120 passes, 121 fails for both. |
+| S103 | Lines should not be too long | RCS0056 | partial |  | Set roslynator_max_line_length = 120. On a code line 120 passes, 121 fails for both. Misses comment lines and lines made long by a trailing comment. |
 | S104 | Files should not have too many lines of code | none | none |  | No file-length rule fired; 301 lines fails Sonar, 300 passes. |
 | S107 | Methods should not have too many parameters | none | none |  | No parameter-count rule found; tried method, constructor, delegate with 6. |
 | S108 | Nested blocks of code should not be left empty | MA0090, CS1522, RCS1075 | partial | RCS1259 | Only empty else, finally, switch, catch(Exception). Misses empty if, for, foreach, while, do, lock. |
@@ -210,7 +210,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S3869 | "SafeHandle.DangerousGetHandle" should not be called | none | none |  | No candidate fired. |
 | S3871 | Exception types should be "public" | CA1064 | full |  | CA1064 off by default. |
 | S3875 | "operator==" should not be overloaded on reference types | CA1046 | partial |  | CA1046 off by default. Silent when the class also overrides Equals. Replacement sees public types only. |
-| S3877 | Exceptions should not be thrown from unexpected methods | CA1065 | full |  | CA1065 off by default. |
+| S3877 | Exceptions should not be thrown from unexpected methods | CA1065 | partial |  | CA1065 off by default. Reports a throwing Equals, but not the same throw in GetHashCode, ToString or Dispose. |
 | S3878 | Arrays should not be created for params parameters | none | none | MA0005 | MA0005 only flags empty array creation, different meaning. |
 | S3881 | "IDisposable" should be implemented correctly | CA1063 | full |  | CA1063 off by default. |
 | S3885 | "Assembly.Load" should be used | CS0618 | partial |  | Only LoadWithPartialName (obsolete warning); misses LoadFrom and LoadFile. |
