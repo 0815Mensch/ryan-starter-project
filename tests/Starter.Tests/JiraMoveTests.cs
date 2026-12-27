@@ -37,7 +37,7 @@ public sealed class JiraMoveTests : IDisposable
         ProgramRun run = RunMove(status);
 
         Assert.Equal("ABC-12 In Progress -> Done\n", run.Output);
-        Assert.Equal(0, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
         Assert.Equal("""{"transition":{"id":"31"}}""", Assert.Single(_jira.Requests, IsMove).Body);
     }
 
@@ -49,7 +49,7 @@ public sealed class JiraMoveTests : IDisposable
         ProgramRun run = RunMove("in progress");
 
         Assert.Equal("ABC-12 is already In Progress.\n", run.Output);
-        Assert.Equal(0, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
         Assert.DoesNotContain(_jira.Requests, IsMove);
     }
 
@@ -66,7 +66,7 @@ public sealed class JiraMoveTests : IDisposable
         Assert.Equal(
             $"ABC-12 cannot go from In Progress to \"{status}\". It can go to: Human Review, Done\n",
             run.Output);
-        Assert.Equal(1, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
         Assert.DoesNotContain(_jira.Requests, IsMove);
     }
 
@@ -78,7 +78,7 @@ public sealed class JiraMoveTests : IDisposable
         ProgramRun run = RunMove("Eaten");
 
         Assert.Equal("ABC-12 cannot go from Done to \"Eaten\". It can go to: nothing\n", run.Output);
-        Assert.Equal(1, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
     }
 
     [Theory]
@@ -92,7 +92,7 @@ public sealed class JiraMoveTests : IDisposable
         ProgramRun run = RunMove("Eaten");
 
         Assert.Equal("Jira's answer cannot be understood.\n", run.Output);
-        Assert.Equal(1, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
     }
 
     [Fact]
@@ -103,8 +103,8 @@ public sealed class JiraMoveTests : IDisposable
 
         ProgramRun run = RunMove("Done");
 
-        Assert.Equal("Jira answered 400: Resolution is required.\n", run.Output);
-        Assert.Equal(1, run.ExitCode);
+        Assert.Equal($"Jira answered {(int)HttpStatusCode.BadRequest}: Resolution is required.\n", run.Output);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
     }
 
     [Theory]
@@ -119,7 +119,7 @@ public sealed class JiraMoveTests : IDisposable
         ProgramRun run = RunMove("Done");
 
         Assert.Equal(JiraScript.LoginProblem, run.Output);
-        Assert.Equal(1, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
     }
 
     [Theory]
@@ -135,7 +135,7 @@ public sealed class JiraMoveTests : IDisposable
 
         Assert.EndsWith("is not an issue key like ABC-12.\n", run.Output);
         Assert.Equal(1, run.Output.Count(character => character == '\n'));
-        Assert.Equal(2, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.WrongUsage, run.ExitCode);
         Assert.Empty(_jira.Requests);
     }
 
@@ -147,7 +147,7 @@ public sealed class JiraMoveTests : IDisposable
         ProgramRun run = JiraScript.Run(new JiraSettings(_jira.Address), arguments);
 
         Assert.StartsWith("Wrong command or arguments. Usage: ", run.Output);
-        Assert.Equal(2, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.WrongUsage, run.ExitCode);
         Assert.Empty(_jira.Requests);
     }
 
