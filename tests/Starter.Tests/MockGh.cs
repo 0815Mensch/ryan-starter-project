@@ -1,11 +1,17 @@
 using System.Diagnostics;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Starter.Tests;
 
 internal sealed class MockGh
 {
+    public const int PageSize = 100;
+
     private const string ProgramName = "gh";
+
+    private static readonly JsonSerializerOptions GitHubNames =
+        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     private const string Script = $"""
         #!/bin/sh
@@ -31,6 +37,9 @@ internal sealed class MockGh
 
     public void Answer(string apiPath, string json) =>
         File.WriteAllText(Path.Combine(_folder, Regex.Replace(apiPath, "[^A-Za-z0-9]", "_")), json);
+
+    public void AnswerWith<T>(string apiPath, T value) =>
+        Answer(apiPath, JsonSerializer.Serialize(value, GitHubNames));
 
     public void PutFirstOnPath(ProcessStartInfo start) =>
         start.Environment["PATH"] = $"{_folder}{Path.PathSeparator}{Environment.GetEnvironmentVariable("PATH")}";
