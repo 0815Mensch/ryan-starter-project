@@ -1,7 +1,7 @@
 # check-open-prs
 
 ## Description
-While CI is skipped, every open pull request is checked against current main after each merge. `dotnet run tools/check-open-prs/CheckOpenPrs.cs`, run inside a clone, does it: it brings current main into each pull request in a temporary worktree, runs `sh .githooks/check` and reports only what fails. It never pushes, comments or fixes.
+While CI is skipped, every open pull request is checked against current main after each merge. `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)`, run inside a clone, does it: it brings current main into each pull request in a temporary worktree, runs `sh .githooks/check` and reports only what fails. It never pushes, comments or fixes.
 
 ## Acceptance criteria
 
