@@ -1,7 +1,10 @@
 namespace Toolshed;
 
-public class ReturnDesk(LoanRegister loans, FeeLedger fees)
+public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
 {
+    /// <summary>The member discount needs the members.</summary>
+    public MemberList Members { get; } = members;
+
     public ReturnResult Return(string toolId, DateOnly today)
     {
         ReturnResult result = loans.Return(toolId, today);

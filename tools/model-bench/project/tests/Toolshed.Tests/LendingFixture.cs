@@ -11,14 +11,21 @@ public static class LendingFixture
 
     public static readonly DateOnly StartDay = new DateOnly(year: 2026, month: 3, day: 2);
 
-    public static LoanRegister CreateRegister()
+    public static MemberList CreateMembers()
+    {
+        MemberList members = new MemberList();
+        members.Add(new Member(Id: AdaId, Name: "Ada"));
+        members.Add(new Member(Id: BenId, Name: "Ben"));
+        return members;
+    }
+
+    public static LoanRegister CreateRegister() => CreateRegister(CreateMembers());
+
+    public static LoanRegister CreateRegister(MemberList members)
     {
         ToolCatalogue catalogue = new ToolCatalogue();
         catalogue.Add(new Tool(Id: DrillId, Name: "Cordless Drill"));
         catalogue.Add(new Tool(Id: LadderId, Name: "Folding Ladder"));
-        MemberList members = new MemberList();
-        members.Add(new Member(Id: AdaId, Name: "Ada"));
-        members.Add(new Member(Id: BenId, Name: "Ben"));
         return new LoanRegister(catalogue, members);
     }
 }

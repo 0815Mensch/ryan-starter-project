@@ -5,12 +5,14 @@ public class ReturnDeskTests
     private static readonly DateOnly Today = LendingFixture.StartDay;
 
     private readonly FeeLedger _fees = new FeeLedger();
-    private readonly LoanRegister _loans = LendingFixture.CreateRegister();
+    private readonly MemberList _members = LendingFixture.CreateMembers();
+    private readonly LoanRegister _loans;
     private readonly ReturnDesk _desk;
 
     public ReturnDeskTests()
     {
-        _desk = new ReturnDesk(_loans, _fees);
+        _loans = LendingFixture.CreateRegister(_members);
+        _desk = new ReturnDesk(_loans, _fees, _members);
     }
 
     [Fact]
