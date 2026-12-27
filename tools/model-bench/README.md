@@ -23,7 +23,7 @@ From the repository root:
 | `--builds <place>` | Where those builds run: `local`, on this computer, or `sandbox`. The sandbox is not built yet, so a call without `--builds local` stops | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
 
-A run that is already stored is run again. The new result replaces the old one only when it is stored: a stop keeps the old one.
+A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules and the build place. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## How a run ends
 
@@ -31,10 +31,10 @@ A run that is already stored is run again. The new result replaces the old one o
 |---|---|
 | The session ends by itself | Graded, then stored as passed or as failed: `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
-| Usage limit | Nothing is stored and the runner stops. It says when the limit resets |
+| Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
 | Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start | Nothing is stored and the runner stops with the reason |
 
-The exit code is 0 when all runs were stored, 1 after a stop and 2 for a wrong call.
+The exit code is 0 when every run has a stored result, 1 after a stop and 2 for a wrong call.
 
 ## How work is graded
 
@@ -61,7 +61,9 @@ In `bench-results/runs-local/<ticket>/<setup>/<repeat>/`:
 | `change.diff` | What the model changed |
 | `check.log` | What both grades printed, and each weakened rule. Empty if the run was not graded |
 | `transcript-1.jsonl` | The standard output of the session |
-| `stopped.jsonl` | The same of a session that stopped the runner. The next stored result removes it |
+| `stopped.jsonl` | The same of a session that stored no result. The next attempt removes it |
+
+`<repeat>.work-folders`, beside the folder of a run, lists the work folders of its last attempts. The next attempt empties those that a killed runner left behind.
 
 Tokens of a session that was cut off are counted from the messages it sent. They are too low then, and `IsCostComplete` is `false`.
 
