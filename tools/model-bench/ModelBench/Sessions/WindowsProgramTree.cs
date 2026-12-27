@@ -63,8 +63,11 @@ public sealed class WindowsProgramTree(TimeSpan timeForStopping) : IProgramTree
         return job.IsInvalid ? throw CreateFailure("No job could be made for a program") : job;
     }
 
-    private static InvalidOperationException CreateFailure(string what) =>
-        new InvalidOperationException($"{what}: {new Win32Exception(Marshal.GetLastPInvokeError()).Message}");
+    private static InvalidOperationException CreateFailure(string what)
+    {
+        Win32Exception error = new Win32Exception(Marshal.GetLastPInvokeError());
+        return new InvalidOperationException($"{what}: {error.Message}");
+    }
 
     private uint CountRunning()
     {
