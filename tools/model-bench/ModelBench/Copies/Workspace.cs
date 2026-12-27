@@ -8,6 +8,8 @@ public sealed class Workspace
 
     private const string GitFolder = ".git";
 
+    private static ReadOnlySpan<byte> WindowsLineEnd => "\r\n"u8;
+
     private static readonly EnumerationOptions EveryEntry = new EnumerationOptions
     {
         AttributesToSkip = FileAttributes.None,
@@ -130,7 +132,7 @@ public sealed class Workspace
         ReadOnlySpan<byte> rest = File.ReadAllBytes(source);
         Directory.CreateDirectory(Path.Combine(target, ".."));
         using FileStream copy = File.Create(target);
-        for (int end = rest.IndexOf("\r\n"u8); end >= 0; end = rest.IndexOf("\r\n"u8))
+        for (int end = rest.IndexOf(WindowsLineEnd); end >= 0; end = rest.IndexOf(WindowsLineEnd))
         {
             copy.Write(rest[..end]);
             rest = rest[(end + 1)..];
