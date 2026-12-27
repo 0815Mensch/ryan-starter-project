@@ -7,7 +7,7 @@ description: Use when opening a pull request in this repo, updating its descript
 
 The reader is the user. They decide whether to merge and know the product, not the code. Short, plain, simple English. No review diary.
 
-Title: the ticket's key or number first (`ABC-13 Add an export button`). Ask the coordinating session for it if there is none.
+Title: the ticket's key or number first (`ABC-13 Add an export button`). If there is none, end the turn with `BLOCKED` so that the coordinating session supplies one.
 
 ## Template
 

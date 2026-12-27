@@ -1,7 +1,8 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
+#:property UsesSharedTools=true
+#:property SharedHash=da2ad68f6429
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -10,8 +11,6 @@ namespace Tools;
 
 internal static partial class PrStatus
 {
-    private const int PageSize = 100;
-    private const int ShortCommitLength = 7;
     private const int TitleLength = 80;
 
     private static readonly string[] TrustedAuthors = ["OWNER", "MEMBER", "COLLABORATOR"];
@@ -47,29 +46,16 @@ internal static partial class PrStatus
 
     private static string DescribeOpenPullRequests()
     {
-        string repository = FindRepository();
+        string repository = GitHub.FindRepository();
         List<JsonElement> pullRequests =
-            ReadList(BuildApiPath(repository, "pulls?state=open"), findItems: page => page);
+            GitHub.ReadList(
+                GitHub.BuildApiPath(repository: repository, resource: "pulls?state=open"),
+                findItems: page => page);
         IEnumerable<string> lines = pullRequests.Count == 0
             ? [$"No open pull request in {repository}."]
             : pullRequests.Select(pullRequest => Describe(repository, pullRequest)).ToList();
         return string.Concat(lines.Select(line => line + "\n"));
     }
-
-    private static string FindRepository()
-    {
-        string url = Run("git", "remote", "get-url", "origin").Trim().TrimEnd('/');
-        string[] parts = url.Replace(':', '/').Split('/');
-        if (parts.Length < 2)
-        {
-            throw new InvalidOperationException($"Cannot read the repository from the origin address {url}.");
-        }
-
-        string name = parts[^1].EndsWith(".git", StringComparison.Ordinal) ? parts[^1][..^4] : parts[^1];
-        return $"{parts[^2]}/{name}";
-    }
-
-    private static string BuildApiPath(string repository, string resource) => $"repos/{repository}/{resource}";
 
     private static string Describe(string repository, JsonElement pullRequest)
     {
@@ -89,7 +75,7 @@ internal static partial class PrStatus
 
     private static string ReadMergeable(string repository, int number)
     {
-        JsonElement pullRequest = Read(BuildApiPath(repository, $"pulls/{number}"));
+        JsonElement pullRequest = GitHub.Read(GitHub.BuildApiPath(repository: repository, resource: $"pulls/{number}"));
         return pullRequest.GetProperty("mergeable").ValueKind switch
         {
             JsonValueKind.True => "yes",
@@ -100,11 +86,13 @@ internal static partial class PrStatus
 
     private static string SummarizeChecks(string repository, string commit)
     {
-        string path = BuildApiPath(repository, $"commits/{commit}");
+        string path = GitHub.BuildApiPath(repository: repository, resource: $"commits/{commit}");
         List<CheckState> states =
         [
-            .. ReadList($"{path}/check-runs", findItems: page => page.GetProperty("check_runs")).Select(ReadRunState),
-            .. ReadList($"{path}/status", findItems: page => page.GetProperty("statuses")).Select(ReadStatusState),
+            .. GitHub.ReadList($"{path}/check-runs", findItems: page => page.GetProperty("check_runs"))
+                .Select(ReadRunState),
+            .. GitHub.ReadList($"{path}/status", findItems: page => page.GetProperty("statuses"))
+                .Select(ReadStatusState),
         ];
         return states.Cast<CheckState?>().Max() switch
         {
@@ -135,7 +123,9 @@ internal static partial class PrStatus
     };
 
     private static List<string> ReadTrustedComments(string repository, int number) =>
-        ReadList(BuildApiPath(repository, $"issues/{number}/comments"), findItems: page => page)
+        GitHub.ReadList(
+                GitHub.BuildApiPath(repository: repository, resource: $"issues/{number}/comments"),
+                findItems: page => page)
             .Where(comment => TrustedAuthors.Contains(ReadText(comment, "author_association")))
             .Select(comment => ReadText(comment, "body"))
             .ToList();
@@ -148,7 +138,7 @@ internal static partial class PrStatus
 
     private static string FindCommentState(IEnumerable<string> comments, string commit)
     {
-        string shortCommit = commit[..ShortCommitLength];
+        string shortCommit = commit[..GitHub.ShortCommitLength];
         List<string> found = comments.ToList();
         if (found.Exists(comment => comment.Contains(shortCommit, StringComparison.OrdinalIgnoreCase)))
         {
@@ -176,54 +166,8 @@ internal static partial class PrStatus
         or UnicodeCategory.LineSeparator
         or UnicodeCategory.ParagraphSeparator);
 
-    private static List<JsonElement> ReadList(string path, Func<JsonElement, JsonElement> findItems)
-    {
-        char separator = path.Contains('?', StringComparison.Ordinal) ? '&' : '?';
-        List<JsonElement> all = [];
-        int count;
-        int page = 1;
-        do
-        {
-            List<JsonElement> items =
-                findItems(Read($"{path}{separator}per_page={PageSize}&page={page}")).EnumerateArray().ToList();
-            all.AddRange(items);
-            count = items.Count;
-            page++;
-        }
-        while (count == PageSize);
-
-        return all;
-    }
-
-    private static JsonElement Read(string apiPath)
-    {
-        using JsonDocument document = JsonDocument.Parse(Run("gh", "api", apiPath));
-        return document.RootElement.Clone();
-    }
-
     private static string ReadText(JsonElement element, string property) =>
         element.GetProperty(property).GetString() ?? "";
-
-    private static string Run(string program, params string[] arguments)
-    {
-        ProcessStartInfo start = new ProcessStartInfo(program, arguments)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        using Process process = Process.Start(start)
-            ?? throw new InvalidOperationException($"{program} did not start.");
-        Task<string> errors = process.StandardError.ReadToEndAsync();
-        string output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit();
-        if (process.ExitCode != 0)
-        {
-            string reason = errors.GetAwaiter().GetResult().Trim().Split('\n')[0].Trim();
-            throw new InvalidOperationException($"{program} failed: {reason}");
-        }
-
-        return output;
-    }
 
     [GeneratedRegex(
         @"^[ \t]*\|[ \t]*(Criterion|#|number)[ \t]*\|.*\n[ \t]*\|[ \t]*:?-",

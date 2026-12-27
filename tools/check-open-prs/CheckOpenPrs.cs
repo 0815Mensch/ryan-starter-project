@@ -1,5 +1,7 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
+#:property UsesSharedTools=true
+#:property SharedHash=da2ad68f6429
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
@@ -8,11 +10,8 @@ namespace Tools;
 
 internal static class CheckOpenPrs
 {
-    private const int PageSize = 100;
-    private const int ShortCommitLength = 7;
     private const int ShownLines = 15;
-    private const string Remote = "origin";
-    private const string MainRef = $"refs/remotes/{Remote}/main";
+    private const string MainRef = $"refs/remotes/{GitHub.Remote}/main";
     private const string LogExtension = ".log";
 
     public static int Main()
@@ -30,9 +29,9 @@ internal static class CheckOpenPrs
 
     private static int CheckAll()
     {
-        Run("git", "fetch", "-q", Remote, $"+refs/heads/main:{MainRef}");
-        string mainCommit = Run("git", "rev-parse", MainRef).Trim();
-        List<PullRequest> pullRequests = ReadOpenPullRequests(FindRepository());
+        ProgramRun.ReadOutput("git", "fetch", "-q", GitHub.Remote, $"+refs/heads/main:{MainRef}");
+        string mainCommit = ProgramRun.ReadOutput("git", "rev-parse", MainRef).Trim();
+        List<PullRequest> pullRequests = ReadOpenPullRequests(GitHub.FindRepository());
         string folder = Directory.CreateTempSubdirectory("check-open-prs-").FullName;
         int checkedCount = 0;
         int failedCount = 0;
@@ -55,42 +54,17 @@ internal static class CheckOpenPrs
         DeleteUnlessItHoldsLogs(folder);
         string summary = failedCount == 0 ? "all pass" : $"{failedCount} failed";
         Console.WriteLine(
-            $"Checked {checkedCount} of the open pull requests against main {mainCommit[..ShortCommitLength]}:"
+            $"Checked {checkedCount} of the open pull requests against main {mainCommit[..GitHub.ShortCommitLength]}:"
             + $" {summary}.");
         return failedCount == 0 ? 0 : 1;
     }
 
-    private static string FindRepository()
-    {
-        string url = Run("git", "remote", "get-url", Remote).Trim().TrimEnd('/');
-        string[] parts = url.Replace(':', '/').Split('/');
-        if (parts.Length < 2)
-        {
-            throw new InvalidOperationException($"Cannot read the repository from the origin address {url}.");
-        }
-
-        string name = parts[^1].EndsWith(".git", StringComparison.Ordinal) ? parts[^1][..^4] : parts[^1];
-        return $"{parts[^2]}/{name}";
-    }
-
-    private static List<PullRequest> ReadOpenPullRequests(string repository)
-    {
-        List<PullRequest> all = [];
-        int count;
-        int page = 1;
-        do
-        {
-            string json = Run("gh", "api", $"repos/{repository}/pulls?state=open&per_page={PageSize}&page={page}");
-            using JsonDocument document = JsonDocument.Parse(json);
-            List<PullRequest> items = document.RootElement.EnumerateArray().Select(ReadPullRequest).ToList();
-            all.AddRange(items);
-            count = items.Count;
-            page++;
-        }
-        while (count == PageSize);
-
-        return all;
-    }
+    private static List<PullRequest> ReadOpenPullRequests(string repository) =>
+        GitHub.ReadList(
+                GitHub.BuildApiPath(repository: repository, resource: "pulls?state=open"),
+                findItems: page => page)
+            .Select(ReadPullRequest)
+            .ToList();
 
     private static PullRequest ReadPullRequest(JsonElement pullRequest) => new PullRequest(
         Number: pullRequest.GetProperty("number").GetInt32(),
@@ -110,14 +84,14 @@ internal static class CheckOpenPrs
 
     private static ICheckResult FetchAndCheck(int number, string mainCommit, string folder)
     {
-        Outcome fetch = Start("git", "fetch", "-q", Remote, $"refs/pull/{number}/head");
+        ProgramRun fetch = ProgramRun.Start("git", "fetch", "-q", GitHub.Remote, $"refs/pull/{number}/head");
         if (fetch.ExitCode != 0)
         {
-            return new Failed($"could not be fetched: {FirstLine(fetch.Errors)}");
+            return new Failed($"could not be fetched: {fetch.FirstErrorLine}");
         }
 
         string tree = Path.Combine(folder, "tree");
-        Run("git", "worktree", "add", "-q", "--detach", tree, "FETCH_HEAD");
+        ProgramRun.ReadOutput("git", "worktree", "add", "-q", "--detach", tree, "FETCH_HEAD");
         try
         {
             ICheckResult taken = TakeMain(tree, mainCommit);
@@ -125,14 +99,14 @@ internal static class CheckOpenPrs
         }
         finally
         {
-            Run("git", "worktree", "remove", "--force", tree);
+            ProgramRun.ReadOutput("git", "worktree", "remove", "--force", tree);
         }
     }
 
     private static ICheckResult TakeMain(string tree, string mainCommit)
     {
         // Git asks for a name even here, where nothing gets committed.
-        Outcome merge = Start(
+        ProgramRun merge = ProgramRun.Start(
             "git",
             "-C",
             tree,
@@ -150,12 +124,23 @@ internal static class CheckOpenPrs
             return new Passed();
         }
 
-        string names = Run("git", "-C", tree, "-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=U");
-        string[] conflicts = names.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        string[] conflicts = ReadConflictingFiles(tree);
         return conflicts.Length > 0
             ? new Failed($"conflicts with main: {string.Join(", ", conflicts)}")
-            : new Failed($"cannot take main: {FirstLine(merge.Errors)}");
+            : new Failed($"cannot take main: {merge.FirstErrorLine}");
     }
+
+    private static string[] ReadConflictingFiles(string tree) =>
+        ProgramRun.ReadOutput(
+                "git",
+                "-C",
+                tree,
+                "-c",
+                "core.quotePath=false",
+                "diff",
+                "--name-only",
+                "--diff-filter=U")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
     private static ICheckResult RunCheck(string tree, string log)
     {
@@ -163,7 +148,7 @@ internal static class CheckOpenPrs
         {
             WorkingDirectory = tree,
         };
-        Outcome check = Start(start);
+        ProgramRun check = ProgramRun.Start(start);
         if (check.ExitCode == 0)
         {
             return new Passed();
@@ -182,35 +167,6 @@ internal static class CheckOpenPrs
             Directory.Delete(folder, recursive: true);
         }
     }
-
-    private static string Run(string program, params string[] arguments)
-    {
-        Outcome outcome = Start(program, arguments);
-        return outcome.ExitCode == 0
-            ? outcome.Output
-            : throw new InvalidOperationException($"{program} failed: {FirstLine(outcome.Errors)}");
-    }
-
-    private static Outcome Start(string program, params string[] arguments) =>
-        Start(new ProcessStartInfo(program, arguments));
-
-    private static Outcome Start(ProcessStartInfo start)
-    {
-        start.RedirectStandardInput = true;
-        start.RedirectStandardOutput = true;
-        start.RedirectStandardError = true;
-        using Process process = Process.Start(start)
-            ?? throw new InvalidOperationException($"{start.FileName} did not start.");
-        process.StandardInput.Close();
-        Task<string> errors = process.StandardError.ReadToEndAsync();
-        string output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit();
-        return new Outcome(process.ExitCode, output, errors.GetAwaiter().GetResult());
-    }
-
-    private static string FirstLine(string text) => text.Trim().Split('\n')[0].Trim();
-
-    private sealed record Outcome(int ExitCode, string Output, string Errors);
 
     private sealed record PullRequest(int Number, bool IsDraft, bool IsFork);
 

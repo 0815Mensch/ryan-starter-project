@@ -12,6 +12,7 @@ A coding assistant does the coding. Who accepts a pull request is written in the
 | [Coding guidelines](../../.claude/skills/coding-guidelines/SKILL.md) | How code looks and how work is split into pull requests |
 | [Clean C#](../../.claude/skills/coding-guidelines/clean-csharp.md) | The strict C# standards, each with a bad and a good example |
 | [Clean shell](../../.claude/skills/coding-guidelines/clean-shell.md) | The same standards for shell scripts and hooks |
+| [Clean Python](../../.claude/skills/coding-guidelines/clean-python.md) | The same standards for Python, with PEP 8 names |
 | [Brainstorming](../../.claude/skills/brainstorming/SKILL.md) | Agree a design with the user before a spec |
 | [Debugging](../../.claude/skills/debugging/SKILL.md) | Find and prove the root cause before fixing |
 | [Writing plans](../../.claude/skills/writing-plans/SKILL.md) | The format of an implementation plan |

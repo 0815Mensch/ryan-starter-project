@@ -7,6 +7,10 @@ description: Use when responding to review comments or review threads on a pull 
 
 Each review thread that needs a change gets exactly one commit of its own, and the reply in that thread links it.
 
+## Watching the PR
+
+A session watches its PR (subscribed with `subscribe_pr_activity`) only while it works on it. It unsubscribes just before its READY line (coordinating-subagents, "Messages and reports"). Comments that come later are read at the coordinating session's daily check, or when the user says they commented; a comment that needs a change goes to a small fresh session, which follows this skill.
+
 ## Per thread
 
 1. Make only the change this thread asks for.
