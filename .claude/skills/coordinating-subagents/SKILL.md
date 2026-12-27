@@ -113,7 +113,7 @@ The user merges, except for two kinds of PR that the coordinating session, and o
 | Sweep over many files or long logs, only the answer needed | Agent, haiku |
 | Unclear cause, or sonnet failed twice | Agent, opus |
 | Running a check with long output | Agent `check-runner` (writing-code-well) |
-| Tracker updates and lookups, more than 3 calls | Session, which makes them itself (handling-tickets) |
+| Tracker updates and lookups, any number | Session, which makes them itself (handling-tickets) |
 | Any review | Fresh subagent (reviewing-work) |
 
 - Stories sharing a file go to one worker, in sequence.
