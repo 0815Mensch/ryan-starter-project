@@ -178,11 +178,12 @@ public sealed class CommandLine(
 
     private async Task<ExitCode> ReportAsync(string resultsFolder, RepositoryFiles files)
     {
-        Dictionary<string, string> ticketKeys = Ticket.ReadAll(files.BenchFolder).ToDictionary(
-            ticket => ticket.Name,
-            ticket => RunKey.HashTicket(files, ticket),
-            StringComparer.Ordinal);
-        string report = Report.Write(new ResultStore(resultsFolder).ReadAll(), ticketKeys);
+        IReadOnlyList<RunResult> results = new ResultStore(resultsFolder).ReadAll();
+        HashSet<string> ran = results.Select(result => result.Ticket).ToHashSet(StringComparer.Ordinal);
+        Dictionary<string, string> ticketKeys = Ticket.ReadAll(files.BenchFolder)
+            .Where(ticket => ran.Contains(ticket.Name))
+            .ToDictionary(ticket => ticket.Name, ticket => RunKey.HashTicket(files, ticket), StringComparer.Ordinal);
+        string report = Report.Write(results, ticketKeys);
         Directory.CreateDirectory(resultsFolder);
         await File.WriteAllTextAsync(Path.Combine(resultsFolder, Report.FileName), report);
         await output.WriteAsync(report);

@@ -124,6 +124,21 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_ticket_without_results_does_not_stop_the_report()
+    {
+        string broken = Path.Combine(_repository.Files.BenchFolder, "tickets", "3-1-broken");
+        Directory.CreateDirectory(broken);
+        await File.WriteAllTextAsync(
+            Path.Combine(broken, "start.diff"),
+            "not a diff",
+            TestContext.Current.CancellationToken);
+
+        ExitCode exitCode = await RunAsync("session.jsonl", "--report");
+
+        Assert.Equal(ExitCode.Done, exitCode);
+    }
+
+    [Fact]
     public async Task Assert_a_stop_ends_all_further_runs()
     {
         MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("not-logged-in.jsonl"));

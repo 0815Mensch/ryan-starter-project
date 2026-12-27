@@ -15,6 +15,10 @@ public static class Report
 
     private const string NoneNamed = "none";
 
+    private const string WholeTokens = "N0";
+
+    private const string Dollars = "0.0000";
+
     private const string CostNote =
         "Cost is Claude Code's figure at API prices: a measure of usage, not money paid.";
 
@@ -142,8 +146,7 @@ public static class Report
 
     private static string FormatCost(TokenLine line)
     {
-        decimal total = line.Total.CostUsd;
-        string mean = (total / line.Row.Runs.Count).ToString("0.0000", CultureInfo.InvariantCulture);
+        string mean = line.FormatMean(line.Total.CostUsd, Dollars);
         return (ModelChoice.IsLocalName(line.Model), line.HoldsCutOffRun) switch
         {
             (true, _) => NoneNamed,
@@ -187,7 +190,9 @@ public static class Report
         public bool HoldsCutOffRun =>
             Row.Runs.SelectMany(run => run.Usage).Any(usage => usage.Role == Role && !usage.Tokens.IsCostComplete);
 
-        public string FormatMean(long total) =>
-            ((decimal)total / Row.Runs.Count).ToString("N0", CultureInfo.InvariantCulture);
+        public string FormatMean(long total) => FormatMean(total, WholeTokens);
+
+        public string FormatMean(decimal total, string format) =>
+            (total / Row.Runs.Count).ToString(format, CultureInfo.InvariantCulture);
     }
 }
