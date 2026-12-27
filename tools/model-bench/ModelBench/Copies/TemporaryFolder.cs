@@ -4,12 +4,11 @@ public sealed class TemporaryFolder : IDisposable
 {
     private const string ResultsFolder = "bench-results";
 
+    private const string RunnerFolder = "modelbench";
+
     private TemporaryFolder(string path) => Path = path;
 
     public string Path { get; }
-
-    private static string RunnerTemp =>
-        System.IO.Path.Combine(System.IO.Path.GetFullPath(System.IO.Path.GetTempPath()), "modelbench");
 
     public static TemporaryFolder Create(string label)
     {
@@ -38,22 +37,27 @@ public sealed class TemporaryFolder : IDisposable
         }
     }
 
-    private static bool IsRunnerFolder(DirectoryInfo folder)
-    {
-        for (DirectoryInfo current = folder; current.Parent is not null && !IsLink(current); current = current.Parent)
-        {
-            if (current.Parent.Name == ResultsFolder || current.Parent.FullName == RunnerTemp)
-            {
-                return true;
-            }
-        }
+    private static string RunnerTemp =>
+        System.IO.Path.Combine(System.IO.Path.GetFullPath(System.IO.Path.GetTempPath()), RunnerFolder);
 
-        return false;
+    private static bool IsRunnerFolder(DirectoryInfo folder) =>
+        ListWithParents(folder)
+            .TakeWhile(current => !IsLink(current))
+            .Any(current => current.Parent is { Name: ResultsFolder } || current.Parent?.FullName == RunnerTemp);
+
+    private static IEnumerable<DirectoryInfo> ListWithParents(DirectoryInfo folder)
+    {
+        for (DirectoryInfo? current = folder; current is not null; current = current.Parent)
+        {
+            yield return current;
+        }
     }
 
     // A missing folder has every attribute set.
-    private static bool IsLink(FileSystemInfo entry) =>
-        entry.Exists && entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
+    private static bool IsLink(FileSystemInfo entry) => entry.Exists && HasLinkAttribute(entry);
+
+    private static bool HasLinkAttribute(FileSystemInfo entry) =>
+        entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
 
     private static void DeleteContents(DirectoryInfo folder)
     {
@@ -65,7 +69,7 @@ public sealed class TemporaryFolder : IDisposable
 
     private static void Delete(FileSystemInfo entry)
     {
-        if (!entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+        if (!HasLinkAttribute(entry))
         {
             entry.Attributes = FileAttributes.Normal; // git writes its objects read-only
             if (entry is DirectoryInfo folder)

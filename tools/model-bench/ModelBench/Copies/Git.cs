@@ -5,6 +5,10 @@ namespace ModelBench.Copies;
 
 public static class Git
 {
+    private const string VariablePrefix = "GIT_";
+
+    private const string SwitchedOn = "1";
+
     public static string Run(
         string folder,
         IReadOnlyDictionary<string, string> environment,
@@ -25,22 +29,20 @@ public static class Git
 
     public static IReadOnlyDictionary<string, string> CreateBenchEnvironment(TemporaryFolder work)
     {
-        string emptyFile = Path.Combine(work.Path, "git-empty");
-        File.WriteAllText(emptyFile, "");
-        string settingsFile = Path.Combine(work.Path, "git-settings");
-        File.WriteAllText(settingsFile, FormatSettings(emptyFile));
+        string emptyFile = WriteFile(work, name: "git-empty", text: "");
+        string settingsFile = WriteFile(work, name: "git-settings", text: FormatSettings(emptyFile));
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["GIT_CONFIG_GLOBAL"] = settingsFile,
-            ["GIT_CONFIG_NOSYSTEM"] = "1",
-            ["GIT_ATTR_NOSYSTEM"] = "1",
+            ["GIT_CONFIG_NOSYSTEM"] = SwitchedOn,
+            ["GIT_ATTR_NOSYSTEM"] = SwitchedOn,
         };
     }
 
     private static void SetEnvironment(ProcessStartInfo start, IReadOnlyDictionary<string, string> environment)
     {
         string[] inherited = [.. start.Environment.Keys];
-        foreach (string name in inherited.Where(name => name.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)))
+        foreach (string name in inherited.Where(IsGitVariable))
         {
             start.Environment.Remove(name);
         }
@@ -49,6 +51,16 @@ public static class Git
         {
             start.Environment[variable.Key] = variable.Value;
         }
+    }
+
+    private static bool IsGitVariable(string name) =>
+        name.StartsWith(VariablePrefix, StringComparison.OrdinalIgnoreCase);
+
+    private static string WriteFile(TemporaryFolder folder, string name, string text)
+    {
+        string path = Path.Combine(folder.Path, name);
+        File.WriteAllText(path, text);
+        return path;
     }
 
     private static string FormatSettings(string emptyFile)
