@@ -1,3 +1,4 @@
 .claude/hooks/*.sh text eol=lf
 .githooks/* text eol=lf
 .github/*.sh text eol=lf
+tools/model-bench/** text eol=lf
