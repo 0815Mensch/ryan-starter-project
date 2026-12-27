@@ -315,6 +315,21 @@ public sealed partial class WorkspaceTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_diff_attribute_of_the_model_does_not_change_the_heading_of_a_change()
+    {
+        const string file = "src/Loan.cs";
+        const string start = "class Loan\n{\n    public void Extend()\n    {\n        // one\n\n\n";
+        TestFile.Write(path: Path.Combine(_repository.Files.ProjectFolder, file), text: start);
+        Workspace workspace = CreateWorkspace();
+        WriteInCopy(workspace, file: ".gitattributes", text: "*.cs diff=csharp\n");
+        WriteInCopy(workspace, file: file, text: start + "        // added\n");
+
+        string diff = workspace.DiffFromStart();
+
+        Assert.Contains("@@ class Loan\n", diff, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Assert_an_overwritten_start_object_cannot_hide_a_change()
     {
         Workspace workspace = CreateWorkspace();

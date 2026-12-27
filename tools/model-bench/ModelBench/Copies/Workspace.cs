@@ -7,7 +7,7 @@ public sealed class Workspace
     private const string GitFolder = ".git";
 
     // Not GIT_ATTR_SOURCE: git before 2.41 ignores it without a word and follows the model's attributes.
-    private const string AttributesSwitchedOff = "* !text !crlf !eol !ident !working-tree-encoding\n";
+    private const string AttributesSwitchedOff = "* !text !crlf !eol !ident !working-tree-encoding !diff\n";
 
     private static ReadOnlySpan<byte> WindowsLineEnd => "\r\n"u8;
 
