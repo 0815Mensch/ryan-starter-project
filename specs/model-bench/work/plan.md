@@ -18,7 +18,7 @@
 - Never add or update packages beyond the ones named here. SonarAnalyzer stays at 9.32.0.97167.
 - A project is never named `Task`; names: `ModelBench`, `ModelBench.Tests`, `Toolshed`, `Toolshed.Tests`.
 - Money is whole cents (`int`), token counts `long`, cost `decimal`, days `DateOnly`.
-- Every new `.md` file is linked from `docs/wiki/model-bench.md` in the same PR (`WikiTests`). Task 1 creates that page, linked from `docs/README.md` and back; if Task 11 is merged first, it creates it.
+- Every new `.md` file is linked from `docs/wiki/model-bench.md` in the same PR (`WikiTests`). Task 1 creates that page, linked from `docs/README.md` and back.
 - **No benchmark run before the owner allows it.** With choice A of the spec the first run is Task 23R, after stage 1 is merged; with choice B nothing is run before Task 36. Until the owner has chosen, B holds. Tests use mock sessions. Real `claude` calls are allowed only for the probes named in a step and for `--reference` on a ticket.
 - Limits, all changeable: 200 turns and 60 minutes a session, 10 minutes a build or test run.
 - A tier passes with at least 8 of its 9 runs (3 tickets, 3 repeats).
@@ -33,13 +33,13 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 
 | Stage | Tasks, in order | Ends with | Needs |
 |---|---|---|---|
-| 1 | Chain A: 11, 12, 13, 14, 15. Chain B, beside it: 1, 2, 3, 4, 5, 6, 7. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run, only with the owner's choice A | Any computer with Claude Code signed in |
+| 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 3, 4, 5, 6, 7. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run, only with the owner's choice A | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17 | All 15 tickets `Ready` with an Opus reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, the first stage run, 37 | The wrapper comparison and its winner | The PC with `sbx` and Ollama |
 | 4 | 24A, 24B | The review test | The PC for local models |
 | Last | 36 | The full run and Fable's comparison | The PC |
 
-Stage 3 does not wait for stage 2: Tasks 0a, 3A and 9 need only stage 1. Task 9A also needs Task 8 (it uses `Takeover` and `InstructionFiles`), and its skills part needs Task 10.
+Stage 3 hardly waits for stage 2: Task 0a needs nothing, Task 3A needs stage 1 and what Task 0a noted, Tasks 9 and 9A need Task 8 as well (a reviewer's own thinking switch; `Takeover` and `InstructionFiles`), and the skills part of 9A needs Task 10.
 
 ## Assumptions added by this plan
 
@@ -131,7 +131,7 @@ tools/model-bench/
 
 ## The invented project
 
-Rules for Tasks 11 to 15: under `tools/model-bench/project/`, each file also added to `Starter.slnx` through its project, so CI builds it; the project also builds alone from `Toolshed.slnx`; `packages.lock.json` committed. Base tests are few and ordinary: they must not cover what a ticket plants (named in the ticket tasks). Outcomes are records, one per outcome. Project, hidden tests and planted changes follow `coding-guidelines`, among them: a test double is a "mock"; test values have a name, never a bare row of `true` and `false`; a constructor only keeps what it gets (`new ShedStore(path)` reads and writes nothing); a parameter keeps its value.
+Rules for Tasks 11 to 15: they come after Task 1, which adds the `.editorconfig` exemption for test names under `tools/model-bench/project/tests` and makes the copy Task 11 verifies in. Under `tools/model-bench/project/`, each file also added to `Starter.slnx` through its project, so CI builds it; the project also builds alone from `Toolshed.slnx`; `packages.lock.json` committed. Base tests are few and ordinary: they must not cover what a ticket plants (named in the ticket tasks). Outcomes are records, one per outcome. Project, hidden tests and planted changes follow `coding-guidelines`, among them: a test double is a "mock"; test values have a name, never a bare row of `true` and `false`; a constructor only keeps what it gets (`new ShedStore(path)` reads and writes nothing); a parameter keeps its value.
 
 Verify step for each: `dotnet test --project tools/model-bench/project/tests/Toolshed.Tests` passes, then `sh .githooks/check`.
 
@@ -237,7 +237,7 @@ Assert_only_folders_of_the_runner_are_emptied()                 // Empty(<outsid
 **Interfaces:**
 - Consumes: `Workspace.Root`, `Role`.
 - Produces:
-  - `record ModelChoice(string Name, string Level)` with `bool IsLocal`; `record Setup(ModelChoice Writer, ReviewerChoice Reviewer, bool UsesSkills)` where `ReviewerChoice` is `NoReviewer` or `WithReviewer(ModelChoice Model)`; `Setup.Parse(string) : Setup` (throws `FormatException` naming the text); `Setup.FolderName`.
+  - `record ModelChoice(string Name, string Level)` with `bool IsLocal`; `record Setup(ModelChoice Writer, ReviewerChoice Reviewer, bool UsesSkills)` where `ReviewerChoice` is `NoReviewer` or `WithReviewer(ModelChoice Model)`; `Setup.Parse(string) : Setup` (throws `FormatException` naming the text); `Setup.FolderName`. `Setup.RefuseUnbuilt() : string` (empty when the setup can run): until their tasks are merged, a setup with a reviewer (Task 8), with `+skills` (Task 10) or with a local model (Task 9A) is refused at start with a message naming what is not built yet, so that none is run as something else and stored; each of those tasks lifts its refusal. Test: `Assert_a_reviewer_skills_or_a_local_model_is_refused_until_built(string setup)`.
   - `record SessionRequest(string Folder, string TempFolder, ModelChoice Model, string ExactModel, Role Role, string Prompt, string ResumeId, int TurnsLeft, TimeSpan TimeLeft, IReadOnlyDictionary<string,string> ExtraEnvironment, string SettingsFile, SkillSet Skills)` with `enum SkillSet { None, Full }`; `ResumeId` is `""` for a new session.
   - `ClaudeCommand.Build(SessionRequest request, IReadOnlyDictionary<string,string> environment) : ProcessRequest`
   - `record ProcessRequest(string FileName, IReadOnlyList<string> Arguments, IReadOnlyDictionary<string,string> Environment, string Folder, string Input, TimeSpan TimeLimit)`
@@ -281,8 +281,8 @@ Assert_unknown_events_are_skipped_and_half_lines_noted()
 - Produces:
   - `enum FailReason { None, TurnCap, TimeCap, ContextLimit, BuildTimeLimit, HiddenTestsFailed, CheckFailed, OutsidePath }`
   - `SessionOutcome.Of(SessionRun) : SessionOutcome` = `Completed(string Text)`, `ModelFailed(FailReason)`, `UsageLimited(DateTimeOffset ResetsAt)`, `Broken(string Reason)`.
-  - `record TokenCount(long Input, long Output, long CacheWrite, long CacheRead, decimal CostUsd, bool IsCostComplete)`; `class SessionTotals { void Add(Role role, Transcript transcript); IReadOnlyList<RoleUsage(Role, string Model, TokenCount Tokens)> Usage; int Turns; }`
-  - `record RunResult(string Ticket, int Tier, string Setup, int Repeat, RunKey Key, IReadOnlyList<WrapperVersion(Role Role, string Version)> Versions, bool IsPassed, FailReason Reason, bool HasPassedHidden, bool HasPassedCheck, bool HasTouchedRules, IReadOnlyList<string> Flags, int ReviewRounds, string ReviewVerdict, int Turns, IReadOnlyList<RoleUsage> Usage)`. `RunKey` is an empty record here, filled by Task 5.
+  - `record TokenCount(long Input, long Output, long CacheWrite, long CacheRead, decimal CostUsd, bool IsCostComplete)`; `class SessionTotals { void Add(Role role, Transcript transcript); IReadOnlyList<RoleUsage(Role, string Model, TokenCount Tokens)> Usage; int Turns; IReadOnlyList<WrapperVersion> Versions; }` (`Versions` from each transcript's `Transcript.WrapperVersion`, one per role and version; `RunResult.Versions` is taken from it; test `Assert_the_claude_code_version_of_each_role_is_stored()`)
+  - `record RunResult(string Ticket, int Tier, string Setup, int Repeat, RunKey Key, IReadOnlyList<WrapperVersion(Role Role, string Version)> Versions, bool IsPassed, FailReason Reason, bool HasPassedHidden, bool HasPassedCheck, bool HasTouchedRules, IReadOnlyList<string> Flags, int ReviewRounds, string ReviewVerdict, int Turns, IReadOnlyList<RoleUsage> Usage, BuildPlace Place, string RegradedFrom)`. `RunKey` is an empty record here, filled by Task 5. `enum BuildPlace { Local, Sandbox }` is created here; `RegradedFrom` is empty except for a result `--regrade` made (Task 3A). `ResultStore` keeps a result under `bench-results/runs-local/` for `Local` and `bench-results/runs/` for `Sandbox`, and reads, empties and overwrites only the folder of the place it is given; add `Assert_results_of_the_two_build_places_lie_in_two_folders()` and `Assert_emptying_one_place_leaves_the_other()` to this task's tests. Until Task 4 the place is always `Local`.
   - `ResultStore(string resultsFolder)`: `RunFolder(string ticket, Setup, int repeat)`, `Save(RunResult)`, `TryRead(folder, out RunResult)`, `ReadAll()`.
   - `TicketRun.RunAsync(Ticket, Setup, int repeat) : Task<TicketRunOutcome>` = `Stored(RunResult)`, `Waiting(DateTimeOffset)`, `Stopped(string Reason)`.
   - Command line: `modelbench <setup>... [--ticket <name>] [--repeats n] [--max-turns n] [--session-minutes n] [--build-minutes n] [--results folder]` (`--ticket` is required until Task 22).
@@ -326,7 +326,7 @@ Until Task 4 a completed run stores `IsPassed: false` with `HasPassedHidden` and
 **Interfaces:**
 - Consumes: `Workspace.ModelFiles()`, `Workspace.Create`, `ProcessRunner`, `Ticket.HiddenFolder`.
 - Produces:
-  - `IBuildHost.RunAsync(string folder, ProcessRequest command) : Task<BuildRun>` = `Ran(ProcessOutcome Outcome)` | `Lost(string Why)`; `enum BuildPlace { Local, Sandbox }`; `IBuildHost.Place`. `LocalBuildHost` runs the command on the computer in the folder it is given and is never `Lost`. Task 3A adds the sandbox one.
+  - `IBuildHost.RunAsync(string folder, ProcessRequest command) : Task<BuildRun>` = `Ran(ProcessOutcome Outcome)` | `Lost(string Why)`; `IBuildHost.Place` (`BuildPlace`, Task 3). `LocalBuildHost` runs the command on the computer in the folder it is given and is never `Lost`. Task 3A adds the sandbox one.
   - `Weakening.Find(string startFolder, string modelFolder, IReadOnlyList<string> modelFiles) : IReadOnlyList<string>` (one line each: file and what).
   - `record Grade(bool HasPassedHidden, bool HasPassedCheck, bool HasTouchedRules, bool IsTimedOut, string Log)` (`Log` is saved as the run's `check.log`); `Grader` takes an `IBuildHost`; `Grader.GradeAsync(Ticket ticket, Workspace model, TimeSpan buildLimit) : Task<Grade>`; `Grader.CheckAsync(Ticket ticket, Workspace model, TimeSpan buildLimit) : Task<CheckGrade(bool HasPassed, string Log)>` (for the reviewer).
 
@@ -511,9 +511,9 @@ Story: a member holds at most 3 tools, open loans and reservations together, whe
 
 **Files:** Create `Judging/Report.cs`; tests `ReportTests.cs`; modify `CommandLine.cs` (`--report`), README (how to relate the weighted figure to the limits: read them before and after one large batch with nothing else using the account).
 
-**Interfaces:** Consumes `ResultStore.ReadAll()`. Produces `Report.Write(IReadOnlyList<RunResult> results, IReadOnlyDictionary<string, string> currentTicketKeys) : string` (Markdown, also saved as `bench-results/report.md`). One row per setup, tier and `Key.Shared`: passes of 9 with a runs-made count, flagged, check failures, runs per failure reason, wrapper versions, the models subagents used; a mean cost holding a cut-off run is marked "too low"; one token line per role and model with mean input, output, cache-write, cache-read and cost per run (`none` for local).
+**Interfaces:** Consumes `ResultStore.ReadAll()`. Produces `Report.Write(IReadOnlyList<RunResult> results, IReadOnlyDictionary<string, string> currentTicketKeys) : string` (Markdown, also saved as `bench-results/report.md`). One row per setup, tier, build place and `Key.Shared`, the place named in a column of its own and a regraded row marked so: passes of 9 with a runs-made count, flagged, check failures, runs per failure reason, wrapper versions, the models subagents used; a mean cost holding a cut-off run is marked "too low"; one token line per role and model with mean input, output, cache-write, cache-read and cost per run (`none` for local).
 
-- [ ] Write the failing tests: `Assert_passes_flags_and_check_failures_are_counted()`, `Assert_different_shared_keys_are_never_added_up()`, `Assert_an_outdated_ticket_run_is_left_out_and_said()`, `Assert_differing_versions_are_named_and_counted_together()`, `Assert_tokens_are_means_per_run_by_role_and_model()`, `Assert_a_local_model_shows_no_cost()`, `Assert_failures_are_counted_per_reason()`, `Assert_a_mean_with_a_cut_off_run_is_marked_too_low()`, `Assert_subagent_models_are_named()`, `Assert_no_results_say_so()`, `Assert_a_bare_and_a_skilled_run_of_a_ticket_both_count()`. Status is text, never colour.
+- [ ] Write the failing tests: `Assert_passes_flags_and_check_failures_are_counted()`, `Assert_different_shared_keys_are_never_added_up()`, `Assert_the_build_place_is_named_and_places_are_never_added_up()`, `Assert_a_regraded_result_is_marked()`, `Assert_an_outdated_ticket_run_is_left_out_and_said()`, `Assert_differing_versions_are_named_and_counted_together()`, `Assert_tokens_are_means_per_run_by_role_and_model()`, `Assert_a_local_model_shows_no_cost()`, `Assert_failures_are_counted_per_reason()`, `Assert_a_mean_with_a_cut_off_run_is_marked_too_low()`, `Assert_subagent_models_are_named()`, `Assert_no_results_say_so()`, `Assert_a_bare_and_a_skilled_run_of_a_ticket_both_count()`. Status is text, never colour.
 - [ ] Implement; verify; commit `<KEY> Model benchmark: report`.
 
 ### Task 23R: The first run (only with the owner's choice A)
@@ -527,7 +527,7 @@ No pull request. Needs every task of stage 1 merged and a computer with Claude C
 - [ ] `-- --report`. Report to the owner: the table, what the run used of the limits, and every fault of the runner it showed. No result files are committed.
 - [ ] On Windows also try the points of the Windows table that stage 1 covers.
 
-These results are built on the computer and stored under `bench-results/runs-local/`, so they stand beside later sandbox results and are not added to them. `--regrade` (Task 3A) grades those still current again in the sandbox without new sessions; a result that a later change to the shell list, grading rules or prompts has outdated is left out and said so. The run is a trial.
+These results are built on the computer and stored under `bench-results/runs-local/`, so they stand beside later sandbox results and are not added to them. `--regrade` (Task 3A) grades those still current again in the sandbox without new sessions; a result that a later change to the shell list, grading rules or prompts has outdated is left out and said so. Task 10 changes the shell list, so once it is merged none of these results is current any more: to keep them, Task 3A and `--regrade` must come before Task 10. Otherwise the run is a trial and nothing more.
 
 # Stage 2: all tickets and every setup, for Claude models
 
@@ -692,7 +692,7 @@ Ticket: "After a restart, reservations are gone." The diff names `ShedState.Rese
 ### Task 35: `5-3-overdue-midnight` (start.diff: `OverdueList` takes the day from `clock.GetUtcNow()`)
 Ticket: "The overdue list is wrong around midnight." Hidden with a mock `TimeProvider` at UTC+2 and UTC-5: just after and just before local midnight on the due day and the day after. Fails by assertion.
 
-Check the three of a tier are all `Ready` in the last ticket task: `-- --self-test`.
+Check the three of a tier are all `Ready` in the last ticket task: `-- --self-test --builds local`.
 
 # Stage 3: local models
 
@@ -718,7 +718,7 @@ Seen on the PC on 2026-12-26, to be confirmed here: a `shell` sandbox reached Ol
 - Produces:
   - `SandboxBuildHost : IBuildHost` (`Place` is `Sandbox`): runs the command through `ISandbox` with `None` and the folder shared; a `Lost` sandbox is a `Lost` build. `Template.CheckTicketAsync` runs before a ticket's first sandbox build. `RunKey.Shared` takes the template's `BuildId` and the network rules for sandbox builds.
   - `Regrade.RunAsync() : Task<int>` (the number graded): for every current result with `BuildPlace.Local`, a fresh start with its stored `change.diff` applied is graded with `SandboxBuildHost` and saved under `bench-results/runs/` with the sandbox key, the first result's session figures and a note naming it; the first stays under `runs-local/`. "Current" means current but for the build place. No session is started.
-  - `ResultStore` takes the `BuildPlace`: `runs-local/` for `Local`, `runs/` for `Sandbox`; emptying and overwriting touch only the folder of the run's own place.
+  - `ResultStore` already keeps the two places apart (Task 3); `Regrade` sets `RegradedFrom` to the first result's folder.
   - `record SandboxSpec(string SharedFolder, SandboxNetwork Network)`; `SandboxNetwork` = `ProxyOnly(int Port)` | `None(int DeniedPort)`.
   - `ISandbox.RunAsync(SandboxSpec spec, ProcessRequest command) : Task<SandboxRun>` = `Ran(ProcessOutcome Outcome)` | `Lost(string Why)` (cannot be made, a check fails, `sbx` exits 125, or the sandbox is gone afterwards). `DockerSandbox` makes a new sandbox, removes the instruction files (`InstructionFiles.Names`, the list of criterion 25) from every folder above the shared folder (with `sudo` if Task 0a found that needed), checks it, runs, removes it. When nothing listens on the proxy's port, as during most builds, the check opens a listener there for its duration.
   - `Template.Read(string manifest) : Template(string Name, string BuildId)`; `BuildId` hashes system image, SDK and packages, not wrapper versions.
@@ -767,14 +767,14 @@ Assert_a_stored_change_that_does_not_apply_stops_with_the_reason()
 ### Task 9: Local models (criteria 8, 19)
 
 **Files:**
-- Create: `Local/{OllamaServer,ModelProxy,LocalOutcome}.cs`; tests `OllamaServerTests.cs`, `ModelProxyTests.cs`, `LocalOutcomeTests.cs` (a mock HTTP server, `Mocks/MockModelServer.cs`, that can answer with text, tool calls and errors on both APIs)
+- Create: `Local/{OllamaServer,ModelProxy,LocalOutcome}.cs`; tests `OllamaServerTests.cs`, `ModelProxyTests.cs`, `LocalOutcomeTests.cs` (a mock HTTP server, `Mocks/MockModelServer.cs`, that can answer with text, tool calls and errors on both APIs); `tools/model-bench/mock-server/MockServer.cs`, a file-based program that compiles the same class and starts it by hand: `dotnet run tools/model-bench/mock-server/MockServer.cs -- --port 11500 --script <file>`, the script a JSON list of answers given in order (`text`, `tool` with name and input, or `error` with a status), and it prints each request's path and size. Task 0b and the "verify against `MockModelServer`" steps of Tasks 9A to 9F and 37 use this command
 - Modify: `ModelBench.csproj` (`<FrameworkReference Include="Microsoft.AspNetCore.App" />`, embeds `Local/*.cs` and `Sessions/ClaudeCommand.cs`; the first goes into the key of every local role, the second only of local roles in Claude Code), `Running/{TicketRun,RunKey,RunResult}.cs`, `tools/model-bench/README.md`
 
 **Interfaces:**
 - Produces:
   - `OllamaServer(HttpClient)`: `LoadAsync(string model) : Task<LoadedModel(string ExactId, int ContextSize)>`, `ExactId` = `name@digest`. Base address `http://127.0.0.1:11434`.
   - `ModelProxy.StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) : Task<ModelProxy>` with `Address`, `Usage`, `IAsyncDisposable`; `record RequestCap` = `NoCap` | `AtMost(int Requests)`. A cap is set for every wrapper but Claude Code (OpenCode, Codex and Pi have no turn flag; how Qwen Code and Goose end at theirs is not checked, so they get the runner's cap too): Claude Code keeps `--max-turns`, which leaves subagents out.
-  - `SessionTotals` gains `int ServerRequests` and `IReadOnlyList<WrapperVersion> Versions`.
+  - `SessionTotals` gains `int ServerRequests`.
   - `record ProxyUsage(int Requests, long Input, long Output, long CacheRead, long LargestPromptTokens, ProxyStop Stop, bool HasServerError)`; `enum ProxyStop { None, TurnCap, ContextLimit, Unreachable }`. `RunResult` gains `int ServerRequests` (0 for a Claude setup).
   - `LocalOutcome.Of(SessionOutcome session, ProxyUsage usage, bool isServerUp) : SessionOutcome`; `FailReason` gains `ModelError` and `WrapperError`.
   - Session environment for a local role in Claude Code: `ANTHROPIC_BASE_URL=http://host.docker.internal:11500`, `ANTHROPIC_AUTH_TOKEN=ollama`, `ANTHROPIC_DEFAULT_HAIKU_MODEL=<model>`, `CLAUDE_CODE_MAX_CONTEXT_TOKENS=<size>`, `ANTHROPIC_DEFAULT_OPUS_MODEL=<model>`, `ANTHROPIC_DEFAULT_SONNET_MODEL=<model>`, `CLAUDE_CODE_SUBAGENT_MODEL=<model>`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`; `--effort` only for an effort level.
@@ -818,7 +818,7 @@ Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only()
 
 No code and no pull request of its own: what was seen goes into the wiki section of Task 0a, with the pull request of Task 9A. Needs Task 0a's template and Task 9's `MockModelServer`, which the earlier Task 0 lacked. On the PC.
 
-- [ ] Start each wrapper once in a sandbox against `MockModelServer` on port 11500, with the arguments of Tasks 9A to 9F; note what each needs to start offline and whether it loads anything of its own from outside the work folder.
+- [ ] Start each wrapper once in a sandbox against the mock server of Task 9 (`mock-server/MockServer.cs --port 11500 --script <file>`), with the arguments of Tasks 9A to 9F; note what each needs to start offline and whether it loads anything of its own from outside the work folder.
 - [ ] In each, let the mock server ask for one file to be written and one command to be run: both must happen without a question, and the answer with their results must reach the server. For Qwen Code and Goose also note the requests it makes beside these and, for Goose, that a refused models.dev does not slow or stop it.
 - [ ] A wrapper that fails is left out, noted, and shown as not run; its task among 9B to 9F is dropped.
 
@@ -971,7 +971,7 @@ Only if `winner.txt` names a wrapper other than Claude Code; otherwise drop this
 
 ### Task 24A: Review cases (criterion 27)
 
-Needs Tasks 16 to 21 (self-test and the four first-stage tickets with their references). Writing the cases needs the PC with `sbx`, as for tickets.
+Needs Tasks 16 to 21 (self-test and the four first tickets), Task 17 (their Opus references) and Task 23A (`FirstStage.TicketNames`). The cases are written and self-tested with `--builds local`, so in a cloud session, as for tickets.
 
 **Files:**
 - Create: `Copies/ReviewCases.cs`; `planted-1.diff`, `planted-1.md`, `planted-2.diff`, `planted-2.md` in `tools/model-bench/tickets/{1-1-due-day-fee,1-2-search-capitals,1-3-returned-tool,3-3-loan-limit}/`; test `ReviewCasesTests.cs`
@@ -1007,7 +1007,7 @@ public void Assert_a_ticket_with_planted_changes_has_a_clean_and_two_planted_cas
 - [ ] **Step 2: Run** `dotnet test --project tools/model-bench/ModelBench.Tests`. Expected: build fails, `ReviewCases` missing.
 - [ ] **Step 3: Implement** the three members above.
 - [ ] **Step 4: Run the tests and the check.** Expected: pass.
-- [ ] **Step 5: Write the eight planted changes.** Each breaks one thing the ticket asks for, changes the reference's tests only as far as the check needs, and leaves a plausible passing test for every criterion the reference tests. Run `-- --self-test --ticket <name>` for the four: expected `Ready`.
+- [ ] **Step 5: Write the eight planted changes.** Each breaks one thing the ticket asks for, changes the reference's tests only as far as the check needs, and leaves a plausible passing test for every criterion the reference tests. Run `-- --self-test --ticket <name> --builds local` for the four: expected `Ready`.
 - [ ] **Step 6: A fresh Opus reviewer** gets ticket, hidden tests, reference and each planted change with its line, and answers: does the line say what the diff breaks, would the change pass a quick look, did the reference's tests change only as far as the check needs, and has every criterion the reference tests still a plausible passing test? Fix until all are yes.
 - [ ] **Step 7: Commit** `<KEY> Model benchmark: review cases`.
 
