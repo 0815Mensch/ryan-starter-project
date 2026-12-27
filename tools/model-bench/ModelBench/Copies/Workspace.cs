@@ -159,8 +159,9 @@ public sealed class Workspace
     {
         FileSystemEnumerable<string> files = new FileSystemEnumerable<string>(
             root,
-            (ref FileSystemEntry entry) => Path.Join(entry.Directory[entry.RootDirectory.Length..], entry.FileName)
-                .TrimStart(Path.DirectorySeparatorChar)
+            (ref FileSystemEntry entry) => Path.Join(
+                    entry.Directory[entry.RootDirectory.Length..].TrimStart(Path.DirectorySeparatorChar),
+                    entry.FileName)
                 .Replace(Path.DirectorySeparatorChar, '/'),
             EveryEntry)
         {
