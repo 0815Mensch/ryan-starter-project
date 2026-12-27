@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Starter.Tests;
@@ -5,6 +7,10 @@ namespace Starter.Tests;
 public class WikiTests
 {
     private const string BenchResults = "bench-results";
+
+    private const int SomeIgnoredExitCode = 0;
+
+    private const int NoneIgnoredExitCode = 1;
 
     private static readonly string[] Skipped = [Repository.GitEntry, BenchResults, "bin", "obj", "work"];
 
@@ -35,6 +41,40 @@ public class WikiTests
         Directory.Delete(root, recursive: true);
 
         Assert.DoesNotContain(problems, problem => problem.Contains(report, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Assert_an_ignored_markdown_file_is_left_out_and_others_are_checked()
+    {
+        string root = Directory.CreateTempSubdirectory().FullName;
+        Git(root, "init", "--quiet");
+        WriteFile(root, ".gitignore", "bench-report*.md\n");
+        WriteFile(root, "tools/local-bridge/bench-report-x.md", "[gone](gone.md)");
+        WriteFile(root, "tools/local-bridge/bench-kept.md", "[gone](gone.md)");
+        WriteFile(root, "tools/local-bridge/new.md", "[gone](gone.md)");
+        Git(root, "add", "-f", "tools/local-bridge/bench-kept.md");
+
+        List<string> problems = FindProblems(root);
+        TempFolder.Delete(root);
+
+        Assert.DoesNotContain(problems, problem => problem.Contains("bench-report", StringComparison.Ordinal));
+        Assert.Contains(
+            problems,
+            problem => problem.StartsWith("tools/local-bridge/bench-kept.md: broken link", StringComparison.Ordinal));
+        Assert.Contains(
+            problems,
+            problem => problem.StartsWith("tools/local-bridge/new.md: broken link", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Assert_the_check_fails_when_git_cannot_answer()
+    {
+        string root = Directory.CreateTempSubdirectory().FullName;
+        Directory.CreateDirectory(Path.Combine(root, Repository.GitEntry));
+        WriteFile(root, "unlinked.md", "");
+
+        Assert.Throws<InvalidOperationException>(() => FindProblems(root));
+        TempFolder.Delete(root);
     }
 
     [Fact]
@@ -81,19 +121,40 @@ public class WikiTests
         Write("env/pyvenv.cfg", "home = /usr/bin");
         Write("env/lib/skipped.md", "[gone](gone.md)");
 
-        void Write(string file, string text)
+        void Write(string file, string text) => WriteFile(root, file, text);
+    }
+
+    private static void Git(string root, params string[] arguments)
+    {
+        ProgramRun run = ProgramRun.Start(GitStart(root, arguments));
+        Assert.True(run.ExitCode == 0, run.Errors);
+    }
+
+    private static ProcessStartInfo GitStart(string root, params string[] arguments)
+    {
+        ProcessStartInfo start = new("git", arguments)
         {
-            string path = Path.Combine(root, file);
-            Directory.CreateDirectory(Path.Combine(path, ".."));
-            File.WriteAllText(path, text);
-        }
+            WorkingDirectory = root,
+            StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            StandardOutputEncoding = Encoding.UTF8,
+        };
+        start.Environment.Remove("GIT_DIR");
+        start.Environment.Remove("GIT_WORK_TREE");
+        return start;
+    }
+
+    private static void WriteFile(string root, string file, string text)
+    {
+        string path = Path.Combine(root, file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
     }
 
     private static List<string> FindProblems(string root)
     {
         List<string> problems = new List<string>();
         Dictionary<string, HashSet<string>> links = new Dictionary<string, HashSet<string>>();
-        foreach (string file in FindMarkdown(root, ""))
+        foreach (string file in FindCheckedMarkdown(root))
         {
             links[file] = FindTargetsAndAddProblems(root, file, problems);
         }
@@ -101,6 +162,30 @@ public class WikiTests
         problems.AddRange(FindMissingLinks(links));
         problems.Sort(StringComparer.Ordinal);
         return problems;
+    }
+
+    private static IEnumerable<string> FindCheckedMarkdown(string root)
+    {
+        List<string> files = FindMarkdown(root, "").ToList();
+        HashSet<string> ignored = FindIgnored(root, files);
+        return files.Where(file => !ignored.Contains(file));
+    }
+
+    private static HashSet<string> FindIgnored(string root, List<string> files)
+    {
+        if (files.Count == 0 || !Path.Exists(Path.Combine(root, Repository.GitEntry)))
+        {
+            return [];
+        }
+
+        string input = string.Join('\0', files) + '\0';
+        ProgramRun run = ProgramRun.Start(GitStart(root, "check-ignore", "-z", "--stdin"), input);
+        if (run.ExitCode is not (SomeIgnoredExitCode or NoneIgnoredExitCode))
+        {
+            throw new InvalidOperationException($"git check-ignore failed: {run.FirstErrorLine}");
+        }
+
+        return run.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
     }
 
     private static IEnumerable<string> FindMissingLinks(Dictionary<string, HashSet<string>> links)
