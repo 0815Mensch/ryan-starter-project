@@ -3,6 +3,7 @@ namespace Toolshed.Tests;
 public class LoanRegisterTests
 {
     private const string DrillId = "drill-1";
+    private const string LadderId = "ladder-2";
     private const string FirstMemberId = "member-1";
     private const string SecondMemberId = "member-2";
     private const string UnknownToolId = "saw-9";
@@ -17,6 +18,7 @@ public class LoanRegisterTests
     {
         ToolCatalogue catalogue = new ToolCatalogue();
         catalogue.Add(new Tool(Id: DrillId, Name: "Cordless Drill"));
+        catalogue.Add(new Tool(Id: LadderId, Name: "Ladder"));
         MemberList members = new MemberList();
         members.Add(new Member(Id: FirstMemberId, Name: "Ada"));
         members.Add(new Member(Id: SecondMemberId, Name: "Ben"));
@@ -76,5 +78,17 @@ public class LoanRegisterTests
         ReturnResult result = _register.Return(DrillId, Today);
 
         Assert.IsType<ReturnResult.NotOnLoan>(result);
+    }
+
+    [Fact]
+    public void Assert_a_loan_leaves_another_tool_free()
+    {
+        _register.Borrow(toolId: DrillId, memberId: FirstMemberId, Today);
+
+        ReturnResult returnOfOtherTool = _register.Return(LadderId, Today);
+        BorrowResult borrowOfOtherTool = _register.Borrow(toolId: LadderId, memberId: SecondMemberId, Today);
+
+        Assert.IsType<ReturnResult.NotOnLoan>(returnOfOtherTool);
+        Assert.IsType<BorrowResult.Borrowed>(borrowOfOtherTool);
     }
 }
