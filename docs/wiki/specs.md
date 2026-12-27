@@ -9,11 +9,12 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | [Greeting](../../specs/greeting/spec.md) | The sample feature |
 | [PR status](../../specs/pr-status/spec.md) | One script prints the state of every open pull request |
 | [Build rules](../../specs/build-rules/spec.md) | Warnings, wrong format, wrongly formed names, missing braces, `var` instead of a type, and long, complicated or leftover code fail the build |
-| [Check open PRs](../../specs/check-open-prs/spec.md) | Every open pull request is checked against current main in one call |
+| [Check open PRs](../../specs/check-open-prs/spec.md) | Every open pull request that is ready and not from a fork is checked against current main in one call |
 | [Docs wiki](../../specs/docs-wiki/spec.md) | This wiki and its check |
 | [Pre-push hook](../../specs/pre-push-hook/spec.md) | A push that would fail in CI is refused locally |
 | [Wait job](../../specs/wait-job/spec.md) | A long job runs without a session watching all its output |
 | [Install](../../specs/install/spec.md) | One script sets up a fresh Linux machine |
+| [Jira script](../../specs/jira/spec.md) | Search, move and comment Jira tickets in one line each |
 | [Upstream skills](../../specs/upstream-skills/spec.md) | A monthly check says when superpowers changed a copied skill |
 | [Agent instructions](../../specs/agent-instructions/spec.md) | Instructions for any coding assistant live in `AGENTS.md` |
 

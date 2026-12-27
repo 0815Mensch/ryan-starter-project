@@ -13,9 +13,9 @@ Reviews are done by fresh subagents, never by the author. Everything needed is i
 |---|---|---|
 | Spec | A spec or design document is written | The document and the documents it builds on |
 | Plan | The implementation plan is written, before any code | Spec, plan |
-| Code | All slices are implemented | Spec, git range, coding-guidelines |
+| Code | The change is implemented, or one slice of a multi-slice spec | Spec, git range, coding-guidelines |
 | Security | Together with or after the code review | Spec, git range |
-| Final | The spec is finalized | Finalized spec, branch, PR link |
+| Final | The spec is finalized (for several slices, in the last slice's PR) | Finalized spec, branch, PR link |
 
 Two more kinds: `combined` ("Small changes") and `fix` ("The loop").
 
@@ -23,13 +23,13 @@ Two more kinds: `combined` ("Small changes") and `fix` ("The loop").
 
 1. Take model and effort from your brief; without them, pick them from coordinating-subagents, "Model and effort".
 2. Start one new subagent of type `reviewer` ([reviewer.md](../../agents/reviewer.md): no edit or subagent tools) with that `model` and `effort`, and wait for it. If the type is not loaded, start a `general-purpose` one the same way (not a fork), and add to the review line in the PR that it ran without the tool block. The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `fix`, add `Findings: <the findings>`. Do not add your own conclusions or say what you expect.
-3. If there is no subagent tool, do not review your own work and do not call it ready. Commit what you have, and report which reviews are missing to whoever gave you the task, who runs them. Write no code against a spec, plan or design that had no clean review and was not accepted or waived.
+3. If there is no subagent tool, do not review your own work and do not call it ready. Commit what you have, and end with `BLOCKED` naming the reviews that are missing, for whoever gave you the task, who runs them. Write no code against a spec, plan or design that had no clean review and was not accepted or waived.
 4. Apply the findings. If one is wrong, answer it with proof in the PR instead of dropping it silently. If one changes something the user decided, ask the user first.
 5. In the PR description, the result is one line: see writing-pr-descriptions.
 
 ## Small changes
 
-Under about 200 changed lines, tests not counted, one reviewer does code, security and final together after finalize: kind `combined`. Larger changes get separate reviews.
+Under about 200 changed lines, tests not counted, one reviewer does code, security and final together after finalize: kind `combined`. Larger changes get separate reviews. An earlier slice of a multi-slice spec is not finalized yet: its PR gets code and security on its own diff, as one `combined` pass under the same size, with no final part. Larger slices get separate code and security reviews.
 
 ## The loop
 
@@ -37,14 +37,14 @@ Under about 200 changed lines, tests not counted, one reviewer does code, securi
 - **Clean pass:** no Critical or Important findings. Minor ones are fixed or left, without a new pass.
 - **After a fix:** a new pass of kind `fix` gets the diff of the fix and, after it, the findings. It checks that they are solved, that nothing else broke, and the criteria the fix touches. No full round again.
 - **Later commits,** also from PR feedback: the same, only for the new diff. Collect feedback commits and review them together.
-- **At most 3 passes** of one kind. Then stop and tell the coordinating session what is still open. It decides: fix, split, simplify or accept. Without one, ask the user.
+- **At most 3 passes** of one kind. Then stop and end with `BLOCKED` and what is still open. The coordinating session decides: fix, split, simplify or accept. Without one, ask the user.
 - A fix adds no new behavior. A criterion that describes behavior already needed is fine. If a finding asks for more than that, it is an idea for later.
 
 ## Before calling a PR ready
 
 The state of all open pull requests in one call: `dotnet run tools/pr-status/PrStatus.cs`. It reads the review result by the commit it names: after a clean fix pass, post the review table comment again with the new commit.
 
-The final or combined review is clean, and its table with one row per criterion is a comment on the PR. A design document without code gets only the spec review: it must be clean, and there is no table.
+The final or combined review is clean, and its table with one row per criterion is a comment on the PR. A design document without code gets only the spec review: it must be clean, and there is no table. An earlier slice's PR is ready after its clean combined pass; its boxes stay `[ ]` until the last slice's PR.
 
 Every PR also needs a comment **Proof of testing** for its last commit. The user does not want untested PRs. The author runs it and posts a new comment, also when a coordinating session finishes the PR. It says:
 
@@ -56,7 +56,7 @@ Every PR also needs a comment **Proof of testing** for its last commit. The user
 
 Never claim a run that did not happen. Anything that could run here but was not run, or failed, means not ready. After a new commit the proof is run again; main moving on alone does not make it stale, except while CI is skipped (coordinating-subagents, "Pull requests and branches"). A coordinator who passes "ready" on checks for the table and the proof first.
 
-When the session reports the PR ready, it unsubscribes from the PR right after that report (coordinating-subagents, "Messages and reports").
+Just before its `READY` line, the session unsubscribes from the PR (coordinating-subagents, "Messages and reports").
 
 ## Excuses
 
