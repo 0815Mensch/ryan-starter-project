@@ -6,9 +6,6 @@ public sealed class Workspace
 {
     private const string GitFolder = ".git";
 
-    // Not GIT_ATTR_SOURCE: git before 2.41 ignores it without a word and follows the model's attributes.
-    private const string AttributesSwitchedOff = "* !text !crlf !eol !ident !working-tree-encoding !diff\n";
-
     private static ReadOnlySpan<byte> WindowsLineEnd => "\r\n"u8;
 
     private static readonly EnumerationOptions EveryEntry = new EnumerationOptions
@@ -58,7 +55,9 @@ public sealed class Workspace
     public static Workspace Create(RepositoryFiles files, Ticket ticket, TemporaryFolder workFolder)
     {
         ThrowIfOtherRulesApply(workFolder.Path);
-        string startTree = CommitStart(files, ticket, workFolder, Git.CreateBenchEnvironment(workFolder));
+        IReadOnlyDictionary<string, string> bench = Git.CreateBenchEnvironment(workFolder);
+        Git.ThrowIfTooOld(Git.Run(workFolder.Path, bench, "--version"));
+        string startTree = CommitStart(files, ticket, workFolder, bench);
         Workspace workspace = new Workspace(files, ticket, workFolder: workFolder.Path, startTree: startTree);
         Directory.CreateDirectory(workspace.TempFolder);
         return workspace;
@@ -75,12 +74,11 @@ public sealed class Workspace
             throw new InvalidOperationException($"The start of {_ticket.Name} changed since the copy was made.");
         }
 
-        string gitFolder = Path.Combine(LocateCopyFolder(diffFolder.Path), GitFolder);
-        SwitchAttributesOff(gitFolder);
         Dictionary<string, string> environment = new Dictionary<string, string>(bench, StringComparer.Ordinal);
-        environment["GIT_DIR"] = gitFolder;
+        environment["GIT_DIR"] = Path.Combine(LocateCopyFolder(diffFolder.Path), GitFolder);
         environment["GIT_WORK_TREE"] = Root;
         environment["GIT_INDEX_FILE"] = Path.Combine(diffFolder.Path, "model-index");
+        environment["GIT_ATTR_SOURCE"] = StartTree;
         AddToIndex(ListModelFiles(), environment);
         return Git.Run(Root, environment, "diff", "--cached", "--text", "--no-ext-diff", "--no-textconv", StartTree);
     }
@@ -178,13 +176,6 @@ public sealed class Workspace
 
     private static bool IsEntered(ref FileSystemEntry entry) =>
         entry.IsDirectory && !FileSystemEntries.IsLink(entry.Attributes);
-
-    private static void SwitchAttributesOff(string gitFolder)
-    {
-        string infoFolder = Path.Combine(gitFolder, "info");
-        Directory.CreateDirectory(infoFolder);
-        File.WriteAllText(Path.Combine(infoFolder, "attributes"), AttributesSwitchedOff);
-    }
 
     private void AddToIndex(IReadOnlyList<string> files, IReadOnlyDictionary<string, string> environment)
     {
