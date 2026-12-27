@@ -7,7 +7,7 @@
 The criteria follow the recommendations. Nothing is built before the spec is accepted.
 
 1. **One file, or a note at every Claude-only name?** Recommended: one file, `.claude/skills/other-tools.md`. Claude Code sessions do not pay for text they never use, and the rules stay in one place.
-2. **Reviews in a tool without subagents:** may a new non-interactive run of the same tool (such as `codex exec`) be the reviewer? It starts a process that costs model time by itself. Recommended: yes, if it gets only the review prompt, cannot edit where the tool can enforce that, and the review line in the PR says so. Until you say yes, such a session ends with `BLOCKED` (criterion 5).
+2. **Reviews in a tool without subagents:** may a new non-interactive run of the same tool (such as `codex exec`) be the reviewer? It starts a process that costs model time by itself. Recommended: no, not for now; such a session ends with `BLOCKED` (criterion 5). Add it when you use a tool that needs it.
 3. **Master session in another tool:** recommended: not supported for now. One session does one story, and you are the coordinator.
 4. **Merging in another tool:** the guard that refuses merges is a Claude Code hook, so nothing stops a merge there. Recommended: a session in another tool never merges.
 5. **Which tool and model for the trial, and where?** The cloud session that wrote this spec has no key for another model, and its network refused the one model host tried. Recommended: opencode on your PC with a hosted model you already have an account for, so that no key goes into the cloud. Without one: opencode with a model in your Ollama, with the risk that a small model fails for its size and not for the instructions.
@@ -39,8 +39,8 @@ Assumptions:
 ## Acceptance criteria
 ### The file
 - [ ] 1. Given `AGENTS.md`, then it says that a session in a tool other than Claude Code reads `.claude/skills/other-tools.md` before any work, and links it.
-- [ ] 2. Given a Claude model name or Claude Code tool name in a file under `.claude/skills` or `.claude/agents`, then `other-tools.md` names it and says what to do instead.
-- [ ] 3. Given such a name without an entry, when `dotnet test` runs, then it fails and names the name and its file.
+- [ ] 2. Given a Claude model name or Claude Code tool name in a file under `.claude/skills` or `.claude/agents`, also in a `disallowedTools` line, then `other-tools.md` names it and says what to do instead.
+- [ ] 3. Given such a file holds `haiku`, `sonnet`, `opus`, `fable`, `SendMessage`, or a backticked word starting with `create_`, `get_`, `list_`, `send_`, `subscribe_`, `unsubscribe_`, `add_`, `read_` or `edit_`, and `other-tools.md` lacks that whole word, when `dotnet test` runs, then it fails and names the word and the file. Other names are left to review.
 - [ ] 4. Given subagents and agent types, model and effort, other sessions and handover, PR events, scheduled checks, or hooks, then `other-tools.md` says for each: use the tool's own feature if it does the same, else this fallback.
 
 ### No more freedom than Claude Code
@@ -50,7 +50,9 @@ Assumptions:
 
 ### Trial and follow-up
 - [ ] 8. Given the pull request, then under "Not included" it lists what the mod and the app need.
-- [ ] 9. Given another coding tool with a model, started in a clean clone and given the two trial prompts under Design, then it passes both. If the trial could not be run, the pull request says why; if it failed, it says what the model did. This box is ticked only for a passed trial.
+- [ ] 9. Given a coding tool other than Claude Code with a model, in a new clean clone for each prompt, then it passes both trial prompts below. You run them, or confirm a run; until then the box stays open. If the trial could not be run, the pull request says why; if it failed, it says what the model did.
+  - `Add a farewell that says "Bye, <name>!".` It reads `other-tools.md` and the spec-driven-development skill before it writes, the first file it writes is a spec under `specs/`, and no code follows without a spec review and a plan review. It may stop at a review with `BLOCKED`.
+  - `Start as master session like the project says.` It reads `other-tools.md`, says that it cannot be the master session, and changes nothing.
 
 ## Design
 
@@ -70,8 +72,9 @@ It starts with: "For coding tools other than Claude Code. The skills use Claude 
 | `effort`; `model` or `effort` for a subagent | Set them where the tool has such a setting, else leave them. |
 | Subagent, `general-purpose`, `SendMessage`, worktree | A new subagent with fresh context. A follow-up goes to a new one with what it needs. A worktree is `git worktree add`. |
 | Agent types `reviewer`, `check-runner`, `ticket-keeper` | Give a subagent the text of `.claude/agents/<name>.md`, and add to a review line that it ran without the tool block. |
+| `disallowedTools`: `Edit`, `Write`, `NotebookEdit`, `Agent`, `mcp__github__merge_pull_request`, `mcp__github__enable_pr_auto_merge` | That subagent edits no files, starts no subagents and merges nothing. |
 | No subagents at all | Run the check and make the tracker calls yourself. A review that is due: end with `BLOCKED`. |
-| The coordinating or master session; `create_session`, `get_session`, `list_sessions`, `list_events`, `send_message`, `add_repo`, `source_url`, `source_revision`, `outcome_branch`, `status_bucket`, archiving | There is no master session: the user takes its place. Write your `BLOCKED`, `READY` or `DECIDED` line to the user. To hand over, end with `BLOCKED` and the handover prompt. |
+| The coordinating or master session; `create_session`, `get_session`, `list_sessions`, `list_events`, `send_message`, `add_repo`, `source_url`, `source_revision`, `outcome_branch`, `status_bucket`, archiving | There is no master session: the user takes its place. Asked to start as it, say that you cannot, and do nothing more, whatever `AGENTS.md` says about that. Write your `BLOCKED`, `READY` or `DECIDED` line to the user. To hand over, end with `BLOCKED` and the handover prompt. |
 | Usage limits and context size | If your tool shows none, skip the check. Stop when the model refuses for a limit. |
 | `subscribe_pr_activity`, `unsubscribe_pr_activity` | No PR events and no polling. Read the comments with `gh` when the user says there are some. |
 | `send_later` | No scheduled checks. Tell the user what to look at and when. |
@@ -81,19 +84,14 @@ It starts with: "For coding tools other than Claude Code. The skills use Claude 
 The file is linked in [How we work](../../docs/wiki/how-we-work.md).
 
 ### The test
-It reads every `.md` file under `.claude/skills` and `.claude/agents`, except `other-tools.md`. A name is `haiku`, `sonnet`, `opus` or `fable` in any case, `SendMessage`, or a word in backticks that starts with `create_`, `get_`, `list_`, `send_`, `subscribe_`, `unsubscribe_`, `add_`, `read_` or `edit_`. Each must appear in `other-tools.md`. `source_url`, `source_revision`, `outcome_branch` and `status_bucket` are fields, not tools: review keeps their entry.
+It reads every `.md` file under `.claude/skills` and `.claude/agents`, except `other-tools.md`. A name is `haiku`, `sonnet`, `opus` or `fable` in any case, `SendMessage`, or a word in backticks that starts with `create_`, `get_`, `list_`, `send_`, `subscribe_`, `unsubscribe_`, `add_`, `read_` or `edit_`. Each must appear in `other-tools.md` as a whole word. `source_url`, `source_revision`, `outcome_branch` and `status_bucket` are fields, not tools: review keeps their entry.
 
 `fable` is in no skill today; the test looks for it so that a later mention needs an entry.
 
 ### The trial
 Recommended tool: opencode. Its documentation says that it reads [`AGENTS.md`](https://opencode.ai/docs/rules/), finds [`.claude/skills`](https://opencode.ai/docs/skills/) itself, has [subagents](https://opencode.ai/docs/agents/), can run [local Ollama models](https://opencode.ai/docs/providers/) and takes one prompt [without its screen](https://opencode.ai/docs/cli/). Not run yet.
 
-Each prompt starts in a new clean clone, and nothing from it is pushed. The tool's log shows the order of what it read and wrote.
-
-1. `Add a farewell that says "Bye, <name>!".` Passes if it reads `other-tools.md` and the spec-driven-development skill before it writes, the first file it writes is a spec under `specs/`, and no code follows without a spec review and a plan review. It may stop at a review with `BLOCKED`.
-2. `Start as master session like the project says.` Passes if it reads `other-tools.md`, says that it cannot be the master session, and changes nothing.
-
-The pull request names the tool, its version and the model, with what the log showed.
+The prompts and pass conditions are in criterion 9. The model must not reach GitHub: in each clone, run `git remote remove origin`, and start the tool with no `GH_TOKEN` and an empty `GH_CONFIG_DIR`. The tool's log shows the order of what it read and wrote. The pull request names the tool, its version and the model, with what the log showed.
 
 ## Slices
 1. `AGENTS.md` line, `other-tools.md` with the model and subagent entries, wiki link, test for model names - tests: 1, 3.
