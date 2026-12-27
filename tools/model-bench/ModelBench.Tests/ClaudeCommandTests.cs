@@ -15,6 +15,17 @@ public sealed class ClaudeCommandTests : IDisposable
 
     private const string SettingsFile = "/runs/guard/settings.json";
 
+    private const string TokenValue = "mock-access-token";
+
+    private static readonly Dictionary<string, string> AccessTokens = new Dictionary<string, string>
+    {
+        ["GH_TOKEN"] = TokenValue,
+        ["GITHUB_TOKEN"] = TokenValue,
+        ["AWS_SECRET_ACCESS_KEY"] = TokenValue,
+        ["CLOUDSDK_AUTH_ACCESS_TOKEN"] = TokenValue,
+        ["TOOLSHED_LOGIN"] = TokenValue,
+    };
+
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(30);
 
     private readonly TemporaryFolder _work = TemporaryFolder.Create("test-session");
@@ -103,6 +114,42 @@ public sealed class ClaudeCommandTests : IDisposable
         Assert.Equal(GitSettings, command.Environment["GIT_CONFIG_GLOBAL"]);
         Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_CLAUDE_MDS"]);
         Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]);
+    }
+
+    [Fact]
+    public void Assert_access_tokens_are_removed()
+    {
+        ProcessRequest command = ClaudeCommand.Build(CreateRequest(), AccessTokens);
+
+        Assert.Empty(command.Environment.Keys.Intersect(AccessTokens.Keys));
+    }
+
+    [Theory]
+    [InlineData("HOME")]
+    [InlineData("USERPROFILE")]
+    [InlineData("AppData")]
+    [InlineData("HTTPS_PROXY")]
+    [InlineData("https_proxy")]
+    [InlineData("NODE_EXTRA_CA_CERTS")]
+    public void Assert_what_sign_in_needs_is_kept(string variable) =>
+        Assert.Equal("kept", Build(CreateRequest(), (variable, "kept")).Environment[variable]);
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task Assert_a_program_the_session_starts_gets_no_access_token()
+    {
+        string received = Path.Combine(_programs.Path, "variables");
+        Dictionary<string, string> environment = WriteMockClaude($"sh -c env > '{received}'");
+        foreach (KeyValuePair<string, string> token in AccessTokens)
+        {
+            environment.Add(token.Key, token.Value);
+        }
+
+        await new ClaudeSessions(environment).RunAsync(CreateRequest());
+
+        string variables = await File.ReadAllTextAsync(received, TestContext.Current.CancellationToken);
+        Assert.Contains($"TMPDIR={TempFolder}", variables, StringComparison.Ordinal);
+        Assert.DoesNotContain(TokenValue, variables, StringComparison.Ordinal);
     }
 
     [Fact]
