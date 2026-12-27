@@ -23,6 +23,28 @@ Test the model on your PC before you hand it work, in the repository folder, wit
 
     uv run --directory tools/local-bridge --locked bench.py <model>
 
+## Worker environment (optional, cloud sessions only)
+
+For a cloud environment whose workers load fewer tools: the coordinating session starts a worker there when its work does not need the blocked tools ([coordinating-subagents](../../.claude/skills/coordinating-subagents/SKILL.md), "Worker environments").
+
+In the environment's setup script, after the `install.sh` step, add this. It adds the unused servers to `permissions.deny` in `$HOME/.claude/settings.json` and keeps what is already there:
+
+```sh
+mkdir -p "$HOME/.claude"
+python3 -I - <<'EOF'
+import json, os, pathlib
+path = pathlib.Path(os.environ["HOME"], ".claude", "settings.json")
+settings = json.loads(path.read_text()) if path.exists() else {}
+deny = settings.setdefault("permissions", {}).setdefault("deny", [])
+unused = ["mcp__claude-artifacts", "mcp__Claude_Docs"]
+deny += [name for name in unused if name not in deny]
+path.write_text(json.dumps(settings, indent=2))
+EOF
+```
+
+- Add a tracker connector to the list only for work that never uses the tracker. A connector can also appear under an ID name, which then needs its own entry; put no real ID in the repository.
+- Verify with a new session that lists its tools: the blocked servers must be missing.
+
 ## Jira script (optional, cloud sessions only)
 
 For a project whose tickets are in Jira Cloud: [the script](../../specs/jira/spec.md) searches, moves and comments them. It needs the address of your site and a login: the e-mail address of your Atlassian account and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). Create it without scopes: a token with scopes does not work on the site's own address. Yours can do all that your account can, so let it expire soon.
