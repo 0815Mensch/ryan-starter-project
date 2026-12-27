@@ -84,7 +84,7 @@ public sealed class JiraProblemTests : IDisposable
 
         ProgramRun run = RunSearch(
             site: "https://menu.example",
-            proxy: _server.Address.Replace("//", $"//cook:{ProxyPassword}@"));
+            proxy: BuildProxyAddress(user: "cook", password: ProxyPassword));
 
         AssertProblem(run, expected);
         Assert.DoesNotContain(ProxyPassword, run.Output + run.Errors);
@@ -93,7 +93,7 @@ public sealed class JiraProblemTests : IDisposable
     [Fact]
     public void Assert_a_proxy_that_gives_no_answer_is_a_problem()
     {
-        string proxyWithoutIpv6 = _server.Address.Replace("http:", "socks4:");
+        string proxyWithoutIpv6 = BuildProxyAddress(scheme: "socks4");
 
         ProgramRun run = RunSearch(site: "https://[2001:db8::1]", proxy: proxyWithoutIpv6);
 
@@ -103,6 +103,9 @@ public sealed class JiraProblemTests : IDisposable
     private static ProgramRun RunSearch(string site, string? proxy = null) =>
         JiraScript.SearchForSoup(
             new JiraSettings(Site: site, Email: JiraScript.Email, Token: JiraScript.Token, Proxy: proxy));
+
+    private string BuildProxyAddress(string scheme = "http", string user = "", string password = "") =>
+        new UriBuilder(_server.Address) { Scheme = scheme, UserName = user, Password = password }.Uri.AbsoluteUri;
 
     private static void AssertProblem(ProgramRun run, string expected)
     {
