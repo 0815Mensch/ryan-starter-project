@@ -7,6 +7,12 @@ public sealed class CheckOpenPrsTests : IDisposable
 {
     private const string Repository = "acme/menu";
 
+    private const string ToolFile = "check-open-prs/CheckOpenPrs.cs";
+
+    private const string CheckFile = ".githooks/check";
+
+    private const string CheckThatRefusesInput = "typed=$(timeout 10 cat) && [ -z \"$typed\" ]\n";
+
     private const string FileThatFailsTheCheck = "burnt";
 
     private const string Menu = "menu.txt";
@@ -43,7 +49,7 @@ public sealed class CheckOpenPrsTests : IDisposable
         RunGit(_folder, "init", "-q", "--bare", "-b", "main", origin);
         RunGit(_folder, "clone", "-q", origin, _clone);
         RunGit(_clone, "checkout", "-q", "-b", "main");
-        Commit(".githooks/check", Check);
+        Commit(file: CheckFile, content: Check);
         Commit(Menu, "soup\n");
         RunGit(_clone, "push", "-q", "origin", "main");
     }
@@ -200,6 +206,21 @@ public sealed class CheckOpenPrsTests : IDisposable
         Assert.Equal(1, run.ExitCode);
     }
 
+    [Fact]
+    public void Assert_a_check_that_asks_for_input_gets_none()
+    {
+        ChangeMain(file: CheckFile, content: CheckThatRefusesInput);
+        OpenPullRequest(number: 4, file: "bread.txt", content: "rye\n");
+        AnswerList(page: 1, _pulls);
+        ProcessStartInfo start = ToolLauncher.PrepareStartWithTypedInput(toolFile: ToolFile, workingFolder: _clone);
+        _gh.PutFirstOnPath(start);
+
+        ProgramRun run = ProgramRun.Start(start);
+
+        Assert.EndsWith(": all pass.\n", run.Output);
+        Assert.Equal(0, run.ExitCode);
+    }
+
     private void OpenPullRequest(
         int number,
         string file,
@@ -272,7 +293,7 @@ public sealed class CheckOpenPrsTests : IDisposable
             AnswerList(page: 1, _pulls);
         }
 
-        ProcessStartInfo start = ProgramRun.PrepareScript("check-open-prs/CheckOpenPrs.cs", _clone);
+        ProcessStartInfo start = ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _clone);
         _gh.PutFirstOnPath(start);
         return ProgramRun.Start(start);
     }
