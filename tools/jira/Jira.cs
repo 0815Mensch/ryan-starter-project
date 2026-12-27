@@ -21,22 +21,24 @@ internal static class Jira
     {
         try
         {
-            foreach (string line in await RunAsync(arguments))
-            {
-                Print(line);
-            }
-
+            Print(await RunAsync(arguments));
             return (int)ExitCode.Done;
         }
         catch (ProblemException problem)
         {
-            Print(problem.Message);
+            Print([problem.Message]);
             return (int)problem.ExitCode;
         }
     }
 
-    private static void Print(string line) =>
-        Console.Write(string.Concat(line.ReplaceLineEndings(" ").EnumerateRunes().Where(IsPrintable)) + "\n");
+    private static void Print(IReadOnlyList<string> lines)
+    {
+        foreach (string line in lines)
+        {
+            string printable = string.Concat(line.ReplaceLineEndings(" ").EnumerateRunes().Where(IsPrintable));
+            Console.Write(printable + "\n");
+        }
+    }
 
     private static bool IsPrintable(Rune character) => Rune.GetUnicodeCategory(character) is not
         (UnicodeCategory.Control
