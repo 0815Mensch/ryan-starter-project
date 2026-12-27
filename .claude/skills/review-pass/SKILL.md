@@ -120,7 +120,7 @@ number | proven, not proven or waiting for the user | evidence
 
 ## Kind: combined
 
-Apply the sections code, security and final together.
+Apply the sections code, security and final together. If the spec is not finalized yet (an earlier slice of a multi-slice spec: work/ present, boxes open), apply only code and security. Then open boxes and work/ are not findings, and the table lists the criteria that slice covers.
 
 ## Kind: fix
 
