@@ -6,3 +6,4 @@ obj/
 .venv/
 __pycache__/
 tools/local-bridge/bench-report*.md
+bench-results/
