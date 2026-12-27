@@ -86,4 +86,4 @@ Do all of this yourself and fix what you find:
 - Fix the cause, and look for the same mistake elsewhere in the diff.
 - The same kind of mistake in a second pull request: propose a build rule for it, or a line in coding-guidelines if no tool can check it.
 - Keep the fix as small as the finding: no new behavior; for the exception see reviewing-work, "The loop".
-- Two reviews in a row with Critical or Important findings mean the design may be wrong or the change too big. Report it to whoever coordinates, who decides.
+- Two reviews in a row with Critical or Important findings mean the design may be wrong or the change too big. End with `BLOCKED` on it, for whoever coordinates, who decides.

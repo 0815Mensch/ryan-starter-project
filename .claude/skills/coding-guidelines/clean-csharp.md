@@ -292,3 +292,9 @@ guest = guest.Trim();                                                  // bad: t
 
 string trimmedGuest = guest.Trim();                                    // good
 ```
+
+### 29. A script tool that compiles more files carries their hash (review; `SharedCodeHashTests` in the check keeps it)
+`dotnet run tool.cs` builds only the entry file again when it is run. Changed shared code in another file runs an old build without a sign. So the entry file carries `#:property SharedHash=<hash>` of the shared folder, and a test keeps it current: `tools/pr-status/PrStatus.cs` and `tools/check-open-prs/CheckOpenPrs.cs` do it for `tools/shared`. When the shared code changes, the test names the line to write, and the check fails until it is written.
+```csharp
+#:property SharedHash=<hash>                                           // good: the entry file's hash of tools/shared
+```
