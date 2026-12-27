@@ -10,6 +10,14 @@ public sealed partial class CheckOpenPrsTests
 
     private const int SecondsACheckLingers = 2;
 
+    private const int OneProcessor = 1;
+
+    private const int OneCheckAtOnce = 1;
+
+    private const int ProcessorsBeyondTheLimit = 16;
+
+    private const int MostChecksAtOnce = 8;
+
     private const string CheckThatBlocksItsLog = """
         mkdir ../2.log
         exit 1
@@ -66,17 +74,19 @@ public sealed partial class CheckOpenPrsTests
     }
 
     [Theory]
-    [InlineData(1, 1)]
-    [InlineData(16, 8)]
-    public void Assert_as_many_checks_run_at_once_as_processors_and_never_more_than_eight(int processors, int most)
+    [InlineData(OneProcessor, OneCheckAtOnce)]
+    [InlineData(ProcessorsBeyondTheLimit, MostChecksAtOnce)]
+    public void Assert_as_many_checks_run_at_once_as_processors_and_never_more_than_eight(
+        int processors,
+        int mostAtOnce)
     {
-        ChangeMain(file: CheckFile, content: BuildCheckThatWantsAtOnce(most));
-        OpenPullRequests(most + 1);
+        ChangeMain(file: CheckFile, content: BuildCheckThatWantsAtOnce(mostAtOnce));
+        OpenPullRequests(mostAtOnce + 1);
 
         ProgramRun run = RunScriptOnProcessors(processors);
 
         Assert.Equal(
-            $"Checked {most + 1} of the open pull requests against main {ReadMain()}: all pass.\n",
+            $"Checked {mostAtOnce + 1} of the open pull requests against main {ReadMain()}: all pass.\n",
             run.Output);
     }
 
