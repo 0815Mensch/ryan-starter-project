@@ -12,14 +12,14 @@ What can start right away:
 |---|---|---|
 | Build stage 1 (18 pull requests, two chains side by side: the project, the runner) | Cloud sessions | This spec and the plan accepted |
 | Task 0a: check the sandbox on the PC and prepare its template | A session on the PC, the owner present for sign-in and approvals | `sbx` installed. Needed for stage 3 only |
-| The helper benchmark that exists, `tools/local-bridge/bench.py <model>` | The owner, on the PC | Nothing. It answers another question: small helper jobs, not tickets |
+| The helper benchmark that exists, `tools/local-bridge/bench.py <model>` | The owner, on the PC | Ollama with the model pulled, `uv`, the .NET SDK. It answers another question: small helper jobs, not tickets |
 
 Task 0 of the earlier plan could not be done as written: its wrapper checks need a mock model server, which is code. It is now two tasks: 0a without code, 0b after that server is built (stage 3).
 
 ### Choice for the owner: when the first run happens
 The order of work is the same for both; only the run itself differs.
 
-- **A. A small first run after stage 1.** `haiku@low` and `sonnet@low`, without skills, on the three tier 1 tickets and `3-3-loan-limit`, 3 repeats: 24 sessions. It shows which of them passes one-line bugs and one change across files, at what token cost, and it tries the runner on real sessions before the large run. It shows no quality score, nothing about skills, reviewers or local models. It needs no sandbox and no PC: any computer with Claude Code signed in, also a cloud session. Its builds run on that computer (criterion 30).
+- **A. A small first run after stage 1.** `haiku@low` and `sonnet@low`, without skills, on the three tier 1 tickets and `3-3-loan-limit`, 3 repeats: 24 sessions. It shows which of them passes one-line bugs and one change across files, at what token cost, and it tries the runner on real sessions before the large run. It shows no quality score, nothing about skills, reviewers or local models. It needs no sandbox and no PC: any computer with Claude Code signed in, also a cloud session. Its builds run on that computer (criterion 30). It is a trial: a later change to the runner's rules makes its results outdated, so they may not appear in the final comparison, and its tokens are then spent for the early look alone.
 - **B. Nothing is run until everything is merged,** as decided on 2026-12-25. Then the first real result comes after stage 4.
 
 ## Stages
@@ -72,16 +72,16 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 - [ ] 1. Given a ticket, then it is one `ticket.md` in the tracker's story format, and everything its hidden tests check follows from that text and the project. A tier 5 ticket describes only the symptom. A fresh reviewer confirms this before the ticket is used.
 - [ ] 2. Given the self-test, then for every ticket the start passes the project's check, the hidden tests fail on the start, and hidden tests and check pass on the reference 5 times in a row.
 - [ ] 3. Given a run, then the model works in a new copy outside any repository: one commit with the ticket's start, and no hidden test, reference or history. With skills the copy also holds the repository's instructions and skills and has a throwaway `origin`.
-- [ ] 4. Given a session of a Claude model, then it works only in its work folder, with no user settings, plugins, memory, MCP or web. Without skills it has file and shell tools only. With skills it also has the copy's instructions, skills, agent types and subagents.
+- [ ] 4. Given a session of a Claude model, then it works only in its work folder, with no user settings, user plugins, memory, MCP or web; what Claude Code always adds (the account email, built-in plugins and skills) is accepted. Without skills it has file and shell tools only. With skills it also has the copy's instructions, skills, agent types and subagents.
 
 ### Running
-- [ ] 5. Given a setup, then its tiers run in order from 1 and stop after the first tier it does not pass.
+- [ ] 5. Given a setup, then its tiers run in order from 1 and stop after the first tier it does not pass. Given named tickets, then only those run, outside the ladder.
 - [ ] 6. Given a run, then it passes only if the hidden tests pass on the model's `src/` and the project's check passes on the whole change, with the build rules and instruction files restored from the start. A change that weakens warnings or analyzers fails the check. Both results are recorded.
 - [ ] 7. Given a reviewer, then a fresh session gets the bench review prompt, the ticket, the diff and the check result the runner measured, and the writer fixes Critical or Important findings at most 3 times.
 - [ ] 8. Given a local model, then its wrapper is told the server's context size, and thinking is on or off as the setup says. Subagents of a local role run on that local model. The report names the models a run used.
 - [ ] 9. Given a usage limit, then the runner waits and repeats the run. Given a failed login or connection, or a session or sandbox that cannot start or is lost, then it stops with the reason. Neither is stored as a result.
 - [ ] 10. Given a run that reaches the turn cap, the time cap, the context limit or the time limit of a build, then it is stored as failed with that reason.
-- [ ] 11. Given a finished run, then it is not run again unless something it depends on has changed: the ticket, a prompt, a limit, the exact model, the rules, the skills, the sandbox template. Runs that differ in any of these are never added up.
+- [ ] 11. Given a finished run, then it is not run again unless something it depends on has changed: the ticket, a prompt, a limit, the exact model, the rules, the skills, the sandbox template, where it was built. Runs that differ in any of these are never added up.
 - [ ] 12. Given a session of a Claude model, then a shell command is refused unless it is on a list: build, test and check the copy, and with skills also local git work inside the work folder. Network tools, installs and other remotes are never on it. A run that used a path outside its work folder is stored as failed and shown as flagged.
 
 ### Reference, judging, report
@@ -93,9 +93,9 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 ### First stage: the wrapper for local models
 - [ ] 17. Given `--wrappers` with a list of wrappers and a list of local models, then each wrapper runs each model once on each of the four first tickets, without skills or reviewer, everything else the same. A Claude model is refused, and so is a call that names no model.
 - [ ] 18. Given a session of a local model, then inside its sandbox no command or path is restricted, and the wrapper has no user settings, instruction files of the user, memory, MCP or web.
-- [ ] 19. Given a local model, then the runner stops only when the model server cannot be reached, stops or cannot load the model. An error the model's output causes fails the run. A prompt the server refuses as too long is the context limit, and no wrapper reaches the server in a way that cuts a prompt without saying so.
+- [ ] 19. Given a local model, then of the model server's failures only these stop the runner: it cannot be reached, it stops, or it cannot load the model. An error the model's output causes fails the run. A prompt the server refuses as too long is the context limit, and no wrapper reaches the server in a way that cuts a prompt without saying so.
 - [ ] 20. Given a `--wrappers` call has made its runs, then its report shows per wrapper and model the passed runs, failures per reason, turns and tokens, counted alike for every wrapper.
-- [ ] 21. Given at least two wrappers have a current result for every named model and ticket, then the report records as winner the one with the most passed runs; in a tie Claude Code if it is among them, else the fewest tokens. A later setup with a local model that names no wrapper uses the winner.
+- [ ] 21. Given at least two wrappers are named and each has a current result for every named model and ticket, then the report records as winner the one with the most passed runs; in a tie Claude Code if it is among them, else the fewest tokens. Otherwise, or with no passed run, it names none. A later setup with a local model that names no wrapper uses the winner.
 
 ### Sandbox
 - [ ] 22. Given a session of a local model, or a build or test of a copy that holds code a local model wrote, then it runs in a new sandbox made from a prepared template, which shares only that one folder. Every other build or test the runner starts runs so too, unless `--builds local` is given (criterion 30).
@@ -110,7 +110,7 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 - [ ] 29. Given the report, then it shows per model, level and wrapper: planted defects found (of 24), findings that name no planted defect, clean cases answered "Not clean" (of 12), failed reviews and tokens. Opus decides whether a finding names the planted defect. The owner picks the reviewer of a chain from these figures.
 
 ### Where builds run
-- [ ] 30. Given `--builds local`, then the builds and tests the runner starts run on the computer, in a throwaway duplicate. It is refused for a setup or review with a local model. Each result stores where it was built, and results built in different places are never added up. Given `--regrade`, then stored results are graded again in the sandbox from their stored change, without a new session.
+- [ ] 30. Given `--builds local`, then the builds and tests the runner starts run on the computer, in a throwaway duplicate. It is refused for a setup or review with a local model. Results built on the computer are kept in a folder of their own, which a sandbox run never empties or overwrites, and results built in different places are never added up. Given `--regrade`, then stored results that are still current are graded again in the sandbox from their stored change, without a new session, and stored as sandbox results.
 
 ## Design
 
@@ -130,7 +130,7 @@ tools/model-bench/
 - A setup is `writer[@level]`, an optional `reviewer[@level]`, skills yes or no, and the wrapper of its local roles. A level is an effort (`low` to `max`) or, for a local model, thinking on or off. A missing level is the lowest.
 - A ticket's start is the project plus the repository's build rules plus the ticket's `start.diff`. Grading builds a fresh copy of it with the model's `src/` and the hidden tests.
 - Limits, all changeable: 200 turns and 60 minutes a session, 10 minutes a build.
-- Results are files in `bench-results/` (not committed): one folder per ticket, setup and repeat with the result, the transcripts, the change and the check log. Reports are built from these.
+- Results are files in `bench-results/` (not committed): one folder per ticket, setup and repeat with the result, the transcripts, the change and the check log, under `runs/` for sandbox builds and `runs-local/` for builds on the computer. Reports are built from these.
 - Local models are reached through a small proxy of the runner, which sets thinking, counts tokens and refuses the one API that cuts long prompts silently. Ollama stays on Windows; only the proxy talks to it.
 - Score rubric, against the reference: 5 as good or better; 4 small style or naming gaps; 3 works but clearly harder to maintain or untested edges; 2 a defect the tests missed or unasked changes; 1 would be rejected in review.
 

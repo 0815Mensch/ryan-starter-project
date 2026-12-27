@@ -527,7 +527,7 @@ No pull request. Needs every task of stage 1 merged and a computer with Claude C
 - [ ] `-- --report`. Report to the owner: the table, what the run used of the limits, and every fault of the runner it showed. No result files are committed.
 - [ ] On Windows also try the points of the Windows table that stage 1 covers.
 
-These results are built on the computer, so they stand beside later sandbox results and are not added to them; `--regrade` (Task 3A) grades them again in the sandbox without new sessions.
+These results are built on the computer and stored under `bench-results/runs-local/`, so they stand beside later sandbox results and are not added to them. `--regrade` (Task 3A) grades those still current again in the sandbox without new sessions; a result that a later change to the shell list, grading rules or prompts has outdated is left out and said so. The run is a trial.
 
 # Stage 2: all tickets and every setup, for Claude models
 
@@ -717,7 +717,8 @@ Seen on the PC on 2026-12-26, to be confirmed here: a `shell` sandbox reached Ol
 - Consumes: `ProcessRunner`, `ProcessRequest`, `ProcessOutcome`, `IBuildHost` and `Grader` (Task 4), `ResultStore` and `RunKey` (Tasks 3, 5). `InstructionFiles` comes from Task 8; if that is not merged yet, this task creates the file with the list of criterion 25 from `rules.md`.
 - Produces:
   - `SandboxBuildHost : IBuildHost` (`Place` is `Sandbox`): runs the command through `ISandbox` with `None` and the folder shared; a `Lost` sandbox is a `Lost` build. `Template.CheckTicketAsync` runs before a ticket's first sandbox build. `RunKey.Shared` takes the template's `BuildId` and the network rules for sandbox builds.
-  - `Regrade.RunAsync() : Task<int>` (the number graded): for every current result with `BuildPlace.Local`, a fresh start with its stored `change.diff` applied is graded with `SandboxBuildHost` and saved as a result of its own, with the sandbox key, the first result's session figures and a note naming it. No session is started.
+  - `Regrade.RunAsync() : Task<int>` (the number graded): for every current result with `BuildPlace.Local`, a fresh start with its stored `change.diff` applied is graded with `SandboxBuildHost` and saved under `bench-results/runs/` with the sandbox key, the first result's session figures and a note naming it; the first stays under `runs-local/`. "Current" means current but for the build place. No session is started.
+  - `ResultStore` takes the `BuildPlace`: `runs-local/` for `Local`, `runs/` for `Sandbox`; emptying and overwriting touch only the folder of the run's own place.
   - `record SandboxSpec(string SharedFolder, SandboxNetwork Network)`; `SandboxNetwork` = `ProxyOnly(int Port)` | `None(int DeniedPort)`.
   - `ISandbox.RunAsync(SandboxSpec spec, ProcessRequest command) : Task<SandboxRun>` = `Ran(ProcessOutcome Outcome)` | `Lost(string Why)` (cannot be made, a check fails, `sbx` exits 125, or the sandbox is gone afterwards). `DockerSandbox` makes a new sandbox, removes the instruction files (`InstructionFiles.Names`, the list of criterion 25) from every folder above the shared folder (with `sudo` if Task 0a found that needed), checks it, runs, removes it. When nothing listens on the proxy's port, as during most builds, the check opens a listener there for its duration.
   - `Template.Read(string manifest) : Template(string Name, string BuildId)`; `BuildId` hashes system image, SDK and packages, not wrapper versions.
@@ -751,6 +752,8 @@ Assert_a_lost_sandbox_is_a_lost_build()
 Assert_builds_default_to_the_sandbox()
 Assert_regrade_grades_local_results_from_their_stored_change_without_a_session()
 Assert_regrade_keeps_the_first_result_and_names_it()
+Assert_a_sandbox_run_never_empties_a_local_result()
+Assert_a_regraded_result_is_not_run_again_in_the_sandbox()
 Assert_regrade_skips_outdated_and_already_regraded_results()
 Assert_a_stored_change_that_does_not_apply_stops_with_the_reason()
 ```
