@@ -1,0 +1,161 @@
+using System.Diagnostics;
+
+namespace Starter.Tests;
+
+public sealed class ToolFolderTests
+{
+    private const string PrStatusFolder = "pr-status";
+
+    private const string PrStatusFile = "PrStatus.cs";
+
+    private const string SharedCodeSwitchLine = "#:property UsesSharedTools=true";
+
+    public ToolFolderTests() => Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock gh is a shell script.");
+
+    [Fact]
+    public void Assert_pr_status_starts_from_its_folder_under_a_root_that_would_break_it()
+    {
+        using ForeignRepository repository = ForeignRepository.CreateFor(PrStatusFolder);
+        MockGh gh = new MockGh(Path.Combine(repository.Root, "bin"));
+        gh.CreateFolderAndWriteScript();
+        gh.Answer("repos/acme/menu/pulls?state=open&per_page=100&page=1", "[]");
+        ProcessStartInfo start = repository.PrepareStartInToolFolder(PrStatusFile);
+        gh.PutFirstOnPath(start);
+
+        ProgramRun run = ProgramRun.Start(start);
+
+        Assert.True(run.ExitCode == 0, run.Output + run.Errors);
+        Assert.Equal("No open pull request in acme/menu.\n", run.Output);
+    }
+
+    [Theory]
+    [InlineData(PrStatusFolder, PrStatusFile)]
+    public void Assert_a_tool_keeps_the_build_rules_of_the_starter(string toolFolder, string toolFile)
+    {
+        ProgramRun build = BuildWithTheStarterRules(toolFolder, toolFile, brokenFile: null);
+
+        Assert.True(build.ExitCode == 0, build.Output);
+    }
+
+    [Fact]
+    public void Assert_a_broken_rule_in_a_second_file_fails_the_build_of_a_tool()
+    {
+        ProgramRun build = BuildWithTheStarterRules(PrStatusFolder, PrStatusFile, brokenFile: "Broken.cs");
+
+        Assert.NotEqual(0, build.ExitCode);
+        Assert.Contains("IDE0011", build.Output);
+    }
+
+    [Theory]
+    [InlineData(PrStatusFolder)]
+    public void Assert_every_document_starts_a_helper_from_its_folder(string toolFolder)
+    {
+        string startFromRoot = $"dotnet run tools/{toolFolder}/";
+
+        IEnumerable<string> documentsThatStartFromRoot = FindDocumentsThatStartHelpers(toolFolder)
+            .Where(document => File.ReadAllText(document).Contains(startFromRoot, StringComparison.Ordinal));
+
+        Assert.Empty(documentsThatStartFromRoot);
+    }
+
+    private static IEnumerable<string> FindDocumentsThatStartHelpers(string toolFolder)
+    {
+        string root = Repository.FindRoot();
+        string[] skillFolders = ["skills", ".claude/skills", ".agents/skills"];
+        return skillFolders
+            .Select(folder => Path.Combine(root, folder))
+            .Where(Directory.Exists)
+            .SelectMany(folder => Directory.EnumerateFiles(folder, "*.md", SearchOption.AllDirectories))
+            .Append(Path.Combine(root, ".claude", "agents", "check-runner.md"))
+            .Append(Path.Combine(root, "specs", toolFolder, "spec.md"));
+    }
+
+    private static ProgramRun BuildWithTheStarterRules(string toolFolder, string toolFile, string? brokenFile)
+    {
+        string folder = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            CopyStarterRules(folder);
+            CopyToolCode(toolFolder, toolFile, folder);
+            if (brokenFile is not null)
+            {
+                WriteFileWithMissingBraces(Path.Combine(folder, brokenFile));
+            }
+
+            ProcessStartInfo build = new ProcessStartInfo(
+                "dotnet",
+                ["build", toolFile, "--verbosity", "quiet", "--nologo"])
+            {
+                WorkingDirectory = folder,
+            };
+            return ProgramRun.Start(build);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static void CopyStarterRules(string target)
+    {
+        string[] ruleFiles =
+        [
+            "Directory.Build.props",
+            ".editorconfig",
+            "CodeMetricsConfig.txt",
+            "SonarLint.xml",
+            "global.json",
+        ];
+        foreach (string ruleFile in ruleFiles)
+        {
+            File.Copy(Path.Combine(Repository.FindRoot(), ruleFile), Path.Combine(target, ruleFile));
+        }
+    }
+
+    private static void CopyToolCode(string toolFolder, string toolFile, string target)
+    {
+        string toolsFolder = Path.Combine(Repository.FindRoot(), "tools");
+        string source = Path.Combine(toolsFolder, toolFolder);
+        CopyCodeFiles(source, target);
+        if (File.ReadAllLines(Path.Combine(source, toolFile)).Contains(SharedCodeSwitchLine, StringComparer.Ordinal))
+        {
+            CopyCodeFiles(Path.Combine(toolsFolder, "shared"), target);
+        }
+
+        File.WriteAllText(
+            Path.Combine(target, "Directory.Build.targets"),
+            $"""
+            <Project>
+              <ItemGroup>
+                <Compile Include="$(MSBuildThisFileDirectory)*.cs" Exclude="$(MSBuildThisFileDirectory){toolFile}" />
+              </ItemGroup>
+            </Project>
+            """);
+    }
+
+    private static void CopyCodeFiles(string source, string target)
+    {
+        foreach (string file in Directory.GetFiles(source, "*.cs"))
+        {
+            File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+        }
+    }
+
+    private static void WriteFileWithMissingBraces(string path) =>
+        File.WriteAllText(
+            path,
+            """
+            namespace Tools;
+
+            internal static class Broken
+            {
+                public static int CountPortions(int guests)
+                {
+                    if (guests > 0)
+                        return guests;
+                    return 0;
+                }
+            }
+
+            """);
+}

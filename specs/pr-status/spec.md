@@ -1,7 +1,7 @@
 # pr-status
 
 ## Description
-A session spends many calls to learn the state of the open pull requests. `dotnet run tools/pr-status/PrStatus.cs`, run inside a clone, prints it for the repository of `origin`, one line each. It reads with `gh api` and changes nothing.
+A session spends many calls to learn the state of the open pull requests. `(cd tools/pr-status && dotnet run PrStatus.cs)`, run in the root of a clone, prints it for the repository of `origin`, one line each. It reads with `gh api` and changes nothing.
 
 ## Acceptance criteria
 
@@ -18,5 +18,5 @@ A session spends many calls to learn the state of the open pull requests. `dotne
 - [x] 6. The reviewing-work skill says to use it, and that after a clean fix pass the review table comment is posted again, naming the new commit.
 
 ### Code shared by the tools
-- [x] 7. Finding the repository of `origin`, reading all pages of a GitHub list (with the page size and the length of a short commit) and starting a program and reading its output each exist once, in `tools/shared`. Both `pr-status` and `check-open-prs` use them, and the tests start programs with the same code. Both tools still start with `dotnet run <file>` and print and exit as before; the other tools under `tools/` build as before. `wait-job` keeps its own program start and output reading, as it writes the output to a log while the program runs.
+- [x] 7. Finding the repository of `origin`, reading all pages of a GitHub list (with the page size and the length of a short commit) and starting a program and reading its output each exist once, in `tools/shared`. Both `pr-status` and `check-open-prs` use them, and the tests start programs with the same code. Both tools start from their folders and print and exit as before; the other tools under `tools/` build as before. `wait-job` keeps its own program start and output reading, as it writes the output to a log while the program runs.
 - [x] 8. Given a change in `tools/shared`, when a tool that uses it does not carry the new hash, then a test fails and names the line to write.
