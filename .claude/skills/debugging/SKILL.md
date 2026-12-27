@@ -32,4 +32,4 @@ Fix at the source, one fix, nothing "while I'm here". It goes through spec-drive
 If nothing in the code causes it (timing, an outside service), record what you checked, handle it (retry, timeout, clear message) and log enough for next time.
 
 ## Stop
-Two failed fixes: go back to step 1. After a third, the design is likely wrong: discuss it with the user, or in a dispatched session the coordinating session, before another try.
+Two failed fixes: go back to step 1. After a third, the design is likely wrong: discuss it with the user, or in a dispatched session end with `BLOCKED` for the coordinating session, before another try.

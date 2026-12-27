@@ -10,6 +10,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../../tools/shared/ProgramRun.cs" Link="ProgramRun.cs" />
+    <Using Include="Tools" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/Starter.Core/Starter.Core.csproj" />
   </ItemGroup>
 </Project>

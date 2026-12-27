@@ -55,7 +55,7 @@ This first spec is what you build from. Debugging probes and trial changes that 
 1. <smallest reviewable change, about 10 lines> - tests: <criteria covered>
 ```
 
-One slice is one PR is one story; if it needs several PRs, tell the coordinating session (handling-tickets, "Structure").
+One slice is one PR is one story; if it needs several PRs, say so in the last line (handling-tickets, "Structure").
 
 Every criterion is testable and covered by a slice. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default and list it under Scope as an assumption.
 
@@ -120,4 +120,4 @@ Final review with reviewing-work, until a clean pass. Then the Proof of testing 
 **All of these mean: create or fix the spec, then continue from the earliest skipped phase.**
 
 ## Final message
-Short summary: what changed, slice list, assumptions, every open box (phase 8) and ideas for later (writing-code-well). No process recap.
+Short summary: what changed, slice list, assumptions, every open box (phase 8) and ideas for later (writing-code-well). No process recap. A dispatched session has no final message to the user: decisions and assumptions go into the bullets of its PR description, open boxes into its Proof, ideas for later under "Not included" (writing-pr-descriptions, "Template"), and its last turn ends with its one line (coordinating-subagents, "Messages and reports").

@@ -7,6 +7,8 @@ public sealed class PrStatusTests : IDisposable
 {
     private const string Repository = "repos/acme/menu";
 
+    private const string ToolFile = "pr-status/PrStatus.cs";
+
     private const string Commit = "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d";
 
     private const string Short = "1a2b3c4";
@@ -254,7 +256,7 @@ public sealed class PrStatusTests : IDisposable
 
     private ProcessStartInfo PrepareRun()
     {
-        ProcessStartInfo start = ProgramRun.PrepareScript("pr-status/PrStatus.cs", _folder);
+        ProcessStartInfo start = ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _folder);
         _gh.PutFirstOnPath(start);
         return start;
     }
