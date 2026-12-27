@@ -7,20 +7,25 @@ public sealed record Transcript(
     string SessionId,
     string WrapperVersion,
     IReadOnlyList<ToolCall> ToolCalls,
+    IReadOnlyList<MessageUsage> Messages,
     JsonElement? ResultEvent,
     JsonElement? RateLimit,
     bool HasUnreadableLines)
 {
+    private const string NoModel = "<synthetic>"; // Claude Code names it in messages it wrote itself.
+
     public static Transcript Read(string output)
     {
         string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         JsonElement[] events = [.. lines.Select(ReadEvent).OfType<JsonElement>()];
-        JsonElement init = SelectType(events, "system").FirstOrDefault(entry => ReadText(entry, "subtype") == "init");
+        JsonElement[] messages = [.. SelectType(events, "assistant").Select(entry => entry.Find("message"))];
+        JsonElement init = SelectType(events, "system").FirstOrDefault(entry => entry.ReadText("subtype") == "init");
         return new Transcript(
-            InitModel: ReadText(init, "model"),
-            SessionId: ReadText(init, "session_id"),
-            WrapperVersion: ReadText(init, "claude_code_version"),
-            ToolCalls: [.. SelectType(events, "assistant").SelectMany(ReadToolCalls)],
+            InitModel: init.ReadText("model"),
+            SessionId: init.ReadText("session_id"),
+            WrapperVersion: init.ReadText("claude_code_version"),
+            ToolCalls: [.. messages.SelectMany(ReadToolCalls)],
+            Messages: ReadUsage(messages),
             ResultEvent: SelectType(events, "result").Cast<JsonElement?>().LastOrDefault(),
             RateLimit: SelectType(events, "rate_limit_event").Select(ReadRateLimit).LastOrDefault(),
             HasUnreadableLines: events.Length < lines.Length);
@@ -40,29 +45,70 @@ public sealed record Transcript(
     }
 
     private static IEnumerable<JsonElement> SelectType(JsonElement[] events, string type) =>
-        events.Where(entry => ReadText(entry, "type") == type);
+        events.Where(entry => entry.ReadText("type") == type);
 
-    private static IEnumerable<ToolCall> ReadToolCalls(JsonElement assistant)
+    private static IEnumerable<ToolCall> ReadToolCalls(JsonElement message) =>
+        message
+            .ReadList("content")
+            .Where(block => block.ReadText("type") == "tool_use")
+            .Select(block => new ToolCall(block.ReadText("id"), block.ReadText("name"), block.Find("input")));
+
+    private static MessageUsage[] ReadUsage(JsonElement[] messages) =>
+    [
+        .. messages
+            .Select(ReadUsage)
+            .Where(message => message.Id.Length > 0 && message.Model != NoModel)
+            .DistinctBy(message => message.Id),
+    ];
+
+    private static MessageUsage ReadUsage(JsonElement message)
     {
-        JsonElement content = Find(Find(assistant, "message"), "content");
-        IEnumerable<JsonElement> blocks = content.ValueKind == JsonValueKind.Array ? content.EnumerateArray() : [];
-        return blocks
-            .Where(block => ReadText(block, "type") == "tool_use")
-            .Select(block => new ToolCall(ReadText(block, "id"), ReadText(block, "name"), Find(block, "input")));
+        JsonElement usage = message.Find("usage");
+        TokenCount tokens = new TokenCount(
+            Input: usage.ReadInteger("input_tokens"),
+            Output: usage.ReadInteger("output_tokens"),
+            CacheWrite: usage.ReadInteger("cache_creation_input_tokens"),
+            CacheRead: usage.ReadInteger("cache_read_input_tokens"),
+            CostUsd: 0,
+            IsCostComplete: false);
+        return new MessageUsage(message.ReadText("id"), message.ReadText("model"), tokens);
     }
 
-    private static JsonElement? ReadRateLimit(JsonElement entry) => Find(entry, "rate_limit_info");
-
-    private static string ReadText(JsonElement element, string name)
-    {
-        JsonElement value = Find(element, name);
-        return value.ValueKind == JsonValueKind.String ? value.ToString() : "";
-    }
-
-    private static JsonElement Find(JsonElement element, string name) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out JsonElement value)
-            ? value
-            : default;
+    private static JsonElement? ReadRateLimit(JsonElement entry) => entry.Find("rate_limit_info");
 }
 
 public sealed record ToolCall(string Id, string Name, JsonElement Input);
+
+public sealed record MessageUsage(string Id, string Model, TokenCount Tokens);
+
+internal static class JsonReading
+{
+    public static JsonElement Find(this JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out JsonElement value)
+            ? value
+            : default;
+
+    public static string ReadText(this JsonElement element, string name)
+    {
+        JsonElement value = element.Find(name);
+        return value.ValueKind == JsonValueKind.String ? value.ToString() : "";
+    }
+
+    public static long ReadInteger(this JsonElement element, string name)
+    {
+        JsonElement value = element.Find(name);
+        return value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long number) ? number : 0;
+    }
+
+    public static decimal ReadDecimal(this JsonElement element, string name)
+    {
+        JsonElement value = element.Find(name);
+        return value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out decimal number) ? number : 0;
+    }
+
+    public static IEnumerable<JsonElement> ReadList(this JsonElement element, string name)
+    {
+        JsonElement value = element.Find(name);
+        return value.ValueKind == JsonValueKind.Array ? value.EnumerateArray() : [];
+    }
+}
