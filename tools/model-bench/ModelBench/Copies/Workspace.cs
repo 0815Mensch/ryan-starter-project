@@ -15,6 +15,8 @@ public sealed class Workspace
         "Directory.Build.rsp",
         "Directory.Build.props",
         "Directory.Build.targets",
+        "Directory.Solution.props",
+        "Directory.Solution.targets",
         "Directory.Packages.props",
         ".editorconfig",
         "global.json",

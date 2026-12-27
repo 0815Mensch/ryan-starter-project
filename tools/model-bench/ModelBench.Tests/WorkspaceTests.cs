@@ -190,6 +190,16 @@ public sealed class WorkspaceTests : IDisposable
         Assert.Contains("+// $Id: kept text $", diff, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("GIT_CONFIG_NOSYSTEM")]
+    [InlineData("GIT_ATTR_NOSYSTEM")]
+    public void Assert_git_files_of_the_system_are_switched_off(string variable)
+    {
+        IReadOnlyDictionary<string, string> environment = Git.CreateBenchEnvironment(_work);
+
+        Assert.Equal("1", environment[variable]);
+    }
+
     [Fact]
     public void Assert_the_branch_is_main()
     {
@@ -293,6 +303,8 @@ public sealed class WorkspaceTests : IDisposable
     [InlineData("Directory.Build.rsp")]
     [InlineData("Directory.Build.props")]
     [InlineData("Directory.Build.targets")]
+    [InlineData("Directory.Solution.props")]
+    [InlineData("Directory.Solution.targets")]
     [InlineData("Directory.Packages.props")]
     [InlineData(".editorconfig")]
     [InlineData("global.json")]

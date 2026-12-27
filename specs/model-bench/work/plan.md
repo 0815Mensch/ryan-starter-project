@@ -231,7 +231,7 @@ Assert_only_folders_of_the_runner_are_emptied()                 // Empty(<outsid
 ```
 
 - [ ] **Step 2: Run** `dotnet test --project tools/model-bench/ModelBench.Tests`. Expected: build fails, `Workspace` missing.
-- [ ] **Step 3: Implement.** Copy by content, turning CRLF into LF, without any `bin`, `obj` or `.git` (assert it in `WorkspaceTests`). `Git` removes every `GIT_*` variable and uses `CreateBenchEnvironment`. `Create` walks up from the temp root and refuses `.git`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `.editorconfig`, `global.json`, `NuGet.config`. `Empty` clears read-only attributes without entering reparse points, then deletes.
+- [ ] **Step 3: Implement.** Copy by content, turning CRLF into LF, without any `bin`, `obj` or `.git` (assert it in `WorkspaceTests`). `Git` removes every `GIT_*` variable and uses `CreateBenchEnvironment`. `Create` walks up from the temp root and refuses `.git`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `.editorconfig`, `global.json`, `NuGet.config`, `.globalconfig`, `Directory.Build.rsp`, `Directory.Solution.props`, `Directory.Solution.targets`. `Empty` clears read-only attributes without entering reparse points, then deletes.
 - [ ] **Step 4: Run the tests** (all pass), then `sh .githooks/check` (passes).
 - [ ] **Step 5: Commit** `<KEY> Model benchmark: build the copy a model works in`.
 
