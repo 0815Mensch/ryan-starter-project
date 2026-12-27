@@ -69,17 +69,18 @@ internal static class Jira
         return [.. lines, .. moreNote];
     }
 
-    private static JiraSite Connect()
+    private static JiraSite Connect() => new JiraSite(ReadAddress(), ReadLogin());
+
+    private static Uri ReadAddress()
     {
         string site = ReadVariable(SiteVariable);
-        bool isAddress = Uri.TryCreate(site, UriKind.Absolute, out Uri? address);
-        if (!isAddress || address is not ({ Scheme: "https" } or { Scheme: "http", IsLoopback: true }))
+        _ = Uri.TryCreate(site, UriKind.Absolute, out Uri? address);
+        return (site, address) switch
         {
-            string problem = site.Length == 0 ? "missing" : "not an https address";
-            throw new ProblemException(ExitCode.WrongUsage, $"{SiteVariable} is {problem}.");
-        }
-
-        return new JiraSite(address, ReadLogin());
+            ("", _) => throw new ProblemException(ExitCode.WrongUsage, $"{SiteVariable} is missing."),
+            (_, { Scheme: "https" } or { Scheme: "http", IsLoopback: true }) => address,
+            _ => throw new ProblemException(ExitCode.WrongUsage, $"{SiteVariable} is not an https address."),
+        };
     }
 
     private static AuthenticationHeaderValue? ReadLogin()
