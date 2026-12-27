@@ -14,6 +14,7 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | [Pre-push hook](../../specs/pre-push-hook/spec.md) | A push that would fail in CI is refused locally |
 | [Wait job](../../specs/wait-job/spec.md) | A long job runs without a session watching all its output |
 | [Install](../../specs/install/spec.md) | One script sets up a fresh Linux machine |
+| [Model benchmark](../../specs/model-bench/spec.md) | Which model can be trusted with which ticket, and what it costs (not built yet) |
 | [Jira script](../../specs/jira/spec.md) | Search, move and comment Jira tickets in one line each; cloud sessions only |
 | [Upstream skills](../../specs/upstream-skills/spec.md) | A monthly check says when superpowers changed a copied skill |
 | [Agent instructions](../../specs/agent-instructions/spec.md) | Instructions for any coding assistant live in `AGENTS.md` |
