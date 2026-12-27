@@ -10,6 +10,8 @@ public class WikiTests
 
     private const string Home = "docs/README.md";
 
+    private const string PythonEnvironmentFile = "pyvenv.cfg";
+
     [Fact]
     public void Assert_the_repo_wiki_is_complete()
     {
@@ -60,6 +62,8 @@ public class WikiTests
         Write("bin/skipped.md", "[gone](gone.md)");
         Write("copy/.git", "another checkout");
         Write("copy/skipped.md", "");
+        Write("env/pyvenv.cfg", "home = /usr/bin");
+        Write("env/lib/skipped.md", "[gone](gone.md)");
 
         void Write(string file, string text)
         {
@@ -136,7 +140,8 @@ public class WikiTests
         foreach (string subfolder in Directory.EnumerateDirectories(path))
         {
             if (Skipped.Contains(Path.GetFileName(subfolder))
-                || Path.Exists(Path.Combine(subfolder, Repository.GitEntry)))
+                || Path.Exists(Path.Combine(subfolder, Repository.GitEntry))
+                || Path.Exists(Path.Combine(subfolder, PythonEnvironmentFile)))
             {
                 continue;
             }
