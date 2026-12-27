@@ -4,6 +4,14 @@ For any coding assistant and model working in this repository.
 
 "Start as master session like the project says": load the skill `coordinating-subagents` and begin with "Starting as the master session". The rules are in `.claude/skills`.
 
+## Keep calls small
+
+- Every call re-reads the whole context, so read only the part of a file you need.
+- Trim command output at the source: `tail`, `--jq`, or `git diff --stat` first.
+- Combine independent commands in one call.
+- Do not read again what you already know.
+- Do not poll or sleep for something that will notify you.
+
 ## Skills
 
 The rules of this project are skills, one folder each in `.claude/skills`. Your tool may not find or load them by itself. Before any work a line below names, read that file and follow it; "load a skill" means the same. Files it links belong to it.
