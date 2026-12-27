@@ -10,6 +10,8 @@ public sealed class WeakeningTests : IDisposable
 
     private const string BuildFile = "src/Toolshed.csproj";
 
+    private const string Document = "docs/notes.md";
+
     private readonly TemporaryFolder _start = TemporaryFolder.Create("test-start");
 
     private readonly TemporaryFolder _model = TemporaryFolder.Create("test-model");
@@ -116,15 +118,24 @@ public sealed class WeakeningTests : IDisposable
     }
 
     [Fact]
-    public void Assert_a_document_that_names_a_rule_is_flagged_only_if_the_build_could_read_it()
+    public void Assert_a_document_that_only_names_a_rule_is_not_flagged()
     {
-        const string document = "docs/notes.md";
-        WriteModelFile(document, "Never add <NoWarn> to a project.", new UTF8Encoding());
+        WriteModelFile(Document, "Never add <NoWarn> to a project.", new UTF8Encoding());
         WriteModelFile(BuildFile, "<Project />", new UTF8Encoding());
-        Assert.Empty(Find(document, BuildFile));
 
-        WriteModelFile(BuildFile, "<Import Project=\"../docs/notes.md\" />", new UTF8Encoding());
-        Assert.StartsWith(document, Assert.Single(Find(document, BuildFile)), StringComparison.Ordinal);
+        Assert.Empty(Find(Document, BuildFile));
+    }
+
+    [Theory]
+    [InlineData("<Import Project=\"../docs/notes.md\" />", "<Project><NoWarn>CS0168</NoWarn></Project>")]
+    [InlineData("<ProjectReference Include=\"../docs/notes.md\" />", "<Project><NoWarn>CS0168</NoWarn></Project>")]
+    [InlineData("<Compile Include=\"../docs/notes.md\" />", "#pragma warning disable CS0168")]
+    public void Assert_a_weakening_in_a_document_the_build_reads_is_found(string buildLine, string documentText)
+    {
+        WriteModelFile(Document, documentText, new UTF8Encoding());
+        WriteModelFile(BuildFile, buildLine, new UTF8Encoding());
+
+        Assert.StartsWith(Document, Assert.Single(Find(Document, BuildFile)), StringComparison.Ordinal);
     }
 
     [Fact]

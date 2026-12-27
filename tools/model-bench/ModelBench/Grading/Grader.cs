@@ -42,7 +42,6 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
         return new CheckGrade(check.HasPassed, check.Log);
     }
 
-    // Read whole before any build: a build runs code of the model, which could change files on the disk.
     private Submission ReadSubmission(Ticket ticket, Workspace model)
     {
         using TemporaryFolder startFolder = TemporaryFolder.Create("grade-start");

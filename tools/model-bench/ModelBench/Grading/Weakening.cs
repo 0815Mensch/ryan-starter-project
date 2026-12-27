@@ -39,7 +39,9 @@ public static class Weakening
         $@"<PackageReference\s{InsideTag}\b(Remove|Update)\s*=[^>]*",
         Safe);
 
-    private static readonly Regex AddedBuildInput = new Regex(@"<(Import|Compile)\s", Safe);
+    private static readonly Regex CompiledFiles = new Regex(@"<Compile\s", Safe);
+
+    private static readonly Regex ProjectElement = new Regex(@"<Project\b", Safe);
 
     private static readonly Regex[] CodeLines =
     [
@@ -60,11 +62,13 @@ public static class Weakening
         string modelFolder,
         IReadOnlyList<string> modelFiles)
     {
-        ILookup<bool, string> filesByIsDocument = modelFiles.ToLookup(IsDocument);
-        bool canBuildDocuments = filesByIsDocument[false]
-            .Any(file => AddedBuildInput.IsMatch(ReadText(Path.Combine(modelFolder, file))));
-        IEnumerable<string> scanned = canBuildDocuments ? modelFiles : filesByIsDocument[false];
-        return [.. scanned.SelectMany(file => FindInFile(startFolder, modelFolder, file))];
+        bool areFilesCompiledByName = modelFiles.Any(
+            file => !IsDocument(file) && CompiledFiles.IsMatch(ReadText(Path.Combine(modelFolder, file))));
+        IEnumerable<string> read = modelFiles.Where(
+            file => areFilesCompiledByName
+                || !IsDocument(file)
+                || ProjectElement.IsMatch(ReadText(Path.Combine(modelFolder, file))));
+        return [.. read.SelectMany(file => FindInFile(startFolder, modelFolder, file))];
     }
 
     private static bool IsDocument(string file) => file.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
