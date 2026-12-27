@@ -129,9 +129,9 @@ Build time: one more analyzer package runs on every build. Not measured.
 
 ## Open points for the owner
 
-A "lost rule" is one that would stop failing the build, in whole or in part, if SonarAnalyzer were removed. All of them are listed in
-points 1 to 5; titles and partial replacements are in [rules.md](rules.md). Options for points 1 to 4, per rule or
-per group:
+A "lost rule" is one that would stop failing the build, in whole or in part, if SonarAnalyzer were removed. All of
+them are listed in points 1 to 5; titles and partial replacements are in [rules.md](rules.md). Options for points 1
+to 4, per rule or per group:
 
 - **A, keep it on 9.32 (default).** Nothing changes. The package stays, without updates.
 - **B, accept the loss.** For a partial one, switch its partial replacement on.
