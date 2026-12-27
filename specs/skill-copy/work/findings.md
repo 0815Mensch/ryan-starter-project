@@ -37,7 +37,9 @@ Tried on 27 Dec 2026: a tool folder with `Demo.cs` and `Second.cs`, added by the
 
 Main has the same problem for `tools/shared` and solves it with the line `#:property SharedHash=<hash>` in each tool's file, kept by a test (pr-status criterion 8). The spec now asks the same for this tool's own files: criterion 37.
 
-## Blocker: the code the tools share since SFGR-354
+## Decided: the code the tools share since SFGR-354
+
+The owner chose way A on 27 Dec 2026: `tools/shared` stays the one home and is copied by hand with the tool folders; SFGR-376 automates that later. The spec says so since the commit after 11f8fdd.
 
 Found on 27 Dec 2026, with main at 0816a73 merged into this branch. The spec was accepted before that merge and does not know it.
 
@@ -63,7 +65,7 @@ Tried in a scratch repository whose root pins SDK 8.0.100 without roll forward a
 | The same, with `tools/.editorconfig` with `root = true`, or with the tool's `Directory.Build.targets` naming `tools/shared/.editorconfig` as `EditorConfigFiles` | Builds and runs, both |
 | Way A and the shared code together: one `Directory.Build.targets` with a `Compile` line for the folder's other files and one for `../shared/*.cs` | Builds and runs, also started by its full path from another folder |
 
-### Ways out, for the owner
+### The ways out that the owner had
 
 | Way | What changes | |
 |---|---|---|
