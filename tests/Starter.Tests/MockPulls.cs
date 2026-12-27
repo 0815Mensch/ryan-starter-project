@@ -18,8 +18,6 @@ internal sealed class MockPulls
 
     public ListedPull First => _listed[0];
 
-    public IEnumerable<int> Numbers => _listed.Select(pull => pull.Number);
-
     public void Add(int number, bool isDraft, string? headRepository, string sha)
     {
         ListedRepository? head = headRepository is null ? null : new ListedRepository(headRepository);

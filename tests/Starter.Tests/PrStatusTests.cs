@@ -149,7 +149,6 @@ public sealed class PrStatusTests : IDisposable
         ListPullRequests(Pull(number: 4, "Add soup"));
         AnswerPullRequest(number: 4, mergeable: true);
         _comments.Add(pullNumber: 4, body: $"Proof of testing {Short}", authorAssociation: author);
-        _comments.Answer([4]);
 
         ProgramRun run = RunScript();
 
@@ -237,7 +236,6 @@ public sealed class PrStatusTests : IDisposable
         _gh.Answer($"{Repository}/pulls/{number}", JsonSerializer.Serialize(new { mergeable }));
         AnswerChecks(new { check_runs = Array.Empty<object>() }, statuses: []);
         _comments.AddAll(pullNumber: number, bodies: comments, authorAssociation: "OWNER");
-        _comments.Answer([number]);
     }
 
     private void AnswerChecks(object checkRuns, object[] statuses)

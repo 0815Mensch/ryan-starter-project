@@ -105,8 +105,9 @@ public sealed class CheckOpenPrsTests : IDisposable
         string marker = Path.Combine(_folder, "check-ran");
         ChangeMain(file: CheckFile, content: $"touch '{marker}'\n");
         OpenPullRequest(number: 4, file: "bread.txt", content: "rye\n");
+        _comments.RemoveAnswer(pullNumber: 4);
 
-        ProgramRun run = RunScript(answersComments: false);
+        ProgramRun run = RunScript();
 
         Assert.StartsWith("gh failed: ", run.Output);
         Assert.False(File.Exists(marker));
@@ -248,7 +249,7 @@ public sealed class CheckOpenPrsTests : IDisposable
     [Fact]
     public void Assert_a_pull_request_that_cannot_be_fetched_never_passes()
     {
-        _pulls.Add(number: 4, isDraft: false, headRepository: Repository, sha: UnknownCommit);
+        ListUnfetchablePullRequest(number: 4);
 
         ProgramRun run = RunScript();
 
@@ -260,11 +261,11 @@ public sealed class CheckOpenPrsTests : IDisposable
     [Fact]
     public void Assert_a_pull_request_on_the_second_page_is_checked()
     {
-        _pulls.Add(number: 101, isDraft: false, headRepository: Repository, sha: UnknownCommit);
+        ListUnfetchablePullRequest(number: 101);
         _pulls.Answer(page: 2, _pulls.All);
         _pulls.Answer(page: 1, Enumerable.Repeat(_pulls.First with { Number = 4, Draft = true }, MockGh.PageSize));
 
-        ProgramRun run = RunScript(answersList: false);
+        ProgramRun run = RunScriptWithoutAnsweringTheList();
 
         Assert.StartsWith($"#101 {UnknownCommit} check:failed review:no proof:no could not be fetched: ", run.Output);
     }
@@ -284,7 +285,7 @@ public sealed class CheckOpenPrsTests : IDisposable
     [Fact]
     public void Assert_a_failing_gh_gives_one_line_and_exit_code_1()
     {
-        ProgramRun run = RunScript(answersList: false);
+        ProgramRun run = RunScriptWithoutAnsweringTheList();
 
         Assert.StartsWith("gh failed: ", run.Output);
         Assert.Equal(1, run.ExitCode);
@@ -296,7 +297,6 @@ public sealed class CheckOpenPrsTests : IDisposable
         ChangeMain(file: CheckFile, content: CheckThatRefusesInput);
         OpenPullRequest(number: 4, file: "bread.txt", content: "rye\n");
         _pulls.Answer(page: 1, _pulls.All);
-        _comments.Answer(_pulls.Numbers);
         ProcessStartInfo start = ToolLauncher.PrepareStartWithTypedInput(toolFile: ToolFile, workingFolder: _clone);
         _gh.PutFirstOnPath(start);
 
@@ -319,6 +319,13 @@ public sealed class CheckOpenPrsTests : IDisposable
         string sha = RunGit(_clone, "rev-parse", "HEAD").Trim();
         RunGit(_clone, "checkout", "-q", "main");
         _pulls.Add(number: number, isDraft: isDraft, headRepository: headRepository, sha: sha);
+        _comments.Answer(number);
+    }
+
+    private void ListUnfetchablePullRequest(int number)
+    {
+        _pulls.Add(number: number, isDraft: false, headRepository: Repository, sha: UnknownCommit);
+        _comments.Answer(number);
     }
 
     private void ChangeMain(string file, string content)
@@ -359,18 +366,14 @@ public sealed class CheckOpenPrsTests : IDisposable
         return run.Output;
     }
 
-    private ProgramRun RunScript(bool answersList = true, bool answersComments = true)
+    private ProgramRun RunScript()
     {
-        if (answersList)
-        {
-            _pulls.Answer(page: 1, _pulls.All);
-        }
+        _pulls.Answer(page: 1, _pulls.All);
+        return RunScriptWithoutAnsweringTheList();
+    }
 
-        if (answersComments)
-        {
-            _comments.Answer(_pulls.Numbers);
-        }
-
+    private ProgramRun RunScriptWithoutAnsweringTheList()
+    {
         ProcessStartInfo start = ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _clone);
         _gh.PutFirstOnPath(start);
         return ProgramRun.Start(start);

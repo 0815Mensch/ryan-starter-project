@@ -35,12 +35,16 @@ internal sealed class MockGh
         }
     }
 
-    public void Answer(string apiPath, string json) =>
-        File.WriteAllText(Path.Combine(_folder, Regex.Replace(apiPath, "[^A-Za-z0-9]", "_")), json);
+    public void Answer(string apiPath, string json) => File.WriteAllText(FindAnswerFile(apiPath), json);
 
     public void AnswerWith<T>(string apiPath, T value) =>
         Answer(apiPath, JsonSerializer.Serialize(value, GitHubNames));
 
+    public void RemoveAnswer(string apiPath) => File.Delete(FindAnswerFile(apiPath));
+
     public void PutFirstOnPath(ProcessStartInfo start) =>
         start.Environment["PATH"] = $"{_folder}{Path.PathSeparator}{Environment.GetEnvironmentVariable("PATH")}";
+
+    private string FindAnswerFile(string apiPath) =>
+        Path.Combine(_folder, Regex.Replace(apiPath, "[^A-Za-z0-9]", "_"));
 }

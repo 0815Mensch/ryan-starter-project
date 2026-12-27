@@ -27,6 +27,7 @@ internal sealed class MockComments
     {
         _byPull.TryAdd(pullNumber, []);
         _byPull[pullNumber].AddRange(bodies.Select(body => new ListedComment(body, authorAssociation)));
+        Answer(pullNumber);
     }
 
     public void FillFirstPage(int pullNumber) =>
@@ -35,19 +36,14 @@ internal sealed class MockComments
             bodies: Enumerable.Repeat("Thanks!", MockGh.PageSize),
             authorAssociation: "MEMBER");
 
-    public void Answer(IEnumerable<int> pullNumbers)
+    public void Answer(int pullNumber)
     {
-        foreach (int pullNumber in pullNumbers)
-        {
-            AnswerPages(pullNumber, _byPull.GetValueOrDefault(pullNumber, []));
-        }
-    }
-
-    private void AnswerPages(int pullNumber, List<ListedComment> comments)
-    {
+        List<ListedComment> comments = _byPull.GetValueOrDefault(pullNumber, []);
         AnswerPage(pullNumber, page: 1, comments.Take(MockGh.PageSize));
         AnswerPage(pullNumber, page: 2, comments.Skip(MockGh.PageSize));
     }
+
+    public void RemoveAnswer(int pullNumber) => _gh.RemoveAnswer(BuildPagePath(pullNumber, page: 1));
 
     private void AnswerPage(int pullNumber, int page, IEnumerable<ListedComment> comments) =>
         _gh.AnswerWith(BuildPagePath(pullNumber, page), comments);
