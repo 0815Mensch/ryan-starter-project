@@ -31,14 +31,14 @@ Each stage ends with something that runs. A stage's tasks are in the [plan](work
 |---|---|---|---|
 | 1 | Project, runner for Claude models without skills, 4 tickets, report | Passes and tokens on 4 tickets (choice A) | No |
 | 2 | Reviewer, with skills, Opus reference, blind scores, ladder, the other 11 tickets | All 15 tickets and every setup, for Claude models | No |
-| 3 | Sandbox, local models, six wrappers, first stage | Local models; the wrapper comparison | Yes |
+| 3 | Sandbox, local models, six wrappers, first stage, second stage | Local models; the wrapper comparison, without skills and, for its two best, with skills | Yes |
 | 4 | Review test | How well each model reviews | For local models |
 | Last | The full run; Fable writes the comparison, a fresh Fable session reviews it | The answer to the question above | Yes |
 
 ## Scope
 In:
 - An invented C# project (a neighbourhood tool library, "Toolshed") and 15 tickets in 5 tiers, 3 per tier, each run 3 times. All of it is files in this repository.
-- Claude models in Claude Code on the normal login. Local models through Ollama, in one of six tools (the "wrappers"): Claude Code, OpenCode 1.19.6, Codex CLI, Pi, Qwen Code, Goose. A first stage picks the wrapper.
+- Claude models in Claude Code on the normal login. Local models through Ollama, in one of six tools (the "wrappers"): Claude Code, OpenCode 1.19.6, Codex CLI, Pi, Qwen Code, Goose. A first stage compares them without skills; a second stage compares its two best with skills.
 - A sandbox (Docker Sandboxes, `sbx`) around every session of a local model and every build of code it wrote.
 - Setups: one session; one session with self-review (a fresh session of the same model); writer plus a different reviewer. Each with or without skills.
 - With skills: the repository's full way of working (`CLAUDE.md`, `AGENTS.md`, `.claude`, the scripts its skills run, subagents). No plugin. Without skills: bare.
@@ -46,7 +46,7 @@ In:
 
 What replaces real work with skills: the ticket file is the tracker, a throwaway repository on disk replaces GitHub, nobody answers questions. So no user accepts a spec, and there is no pull request, review comment or CI.
 
-Out: a real tracker or remote, publishing results, Claude models in another wrapper, comparing wrappers with skills or with a reviewer, OpenCode 2, other sandboxes.
+Out: a real tracker or remote, publishing results, Claude models in another wrapper, comparing wrappers with a reviewer, more than two wrappers with skills, OpenCode 2, other sandboxes.
 
 Decided by the owner:
 - 15 invented tickets, 5 tiers, 3 repeats; lowest level first, a setup stops after the first tier it fails.
@@ -54,6 +54,7 @@ Decided by the owner:
 - No local model is picked before it is benchmarked: the commands take the model names, and there is no default.
 - Fable writes the comparison of the results and is its reviewer.
 - The superpowers plugin is not part of the with-skills setup.
+- After the first stage, its two best wrappers are also compared with skills (27 Dec 2026). The first run (choice A) and stages 1 and 2 stay as they are.
 - A sandbox around every local model, which reaches only the model server.
 - Everything is public, hidden tests and references included. Future models may be trained on them.
 
@@ -61,11 +62,15 @@ Assumptions, for the owner to change:
 - A setup passes a tier with at least 8 of its 9 runs.
 - The runner is C#, like the repository's other tools for builds and pull requests.
 - The four first tickets (tier 1 and `3-3-loan-limit`) serve the first run, the first stage and the review test.
-- The first stage runs once per ticket, with thinking off and a context of at least 64000 tokens.
+- The first and the second stage run once per ticket, with thinking off and a context of at least 64000 tokens, on the same four tickets. The second stage has no reviewer.
 - A Claude session builds and tests code it wrote on the computer, with the user's rights. The README says so.
 - Writing a reference (`--reference`) is not a benchmark run and may happen before everything is merged.
 - A first-run ticket starts with a reference written by its author; `--reference` replaces it in stage 2.
-- Open: how a wrapper other than Claude Code gives subagents. It is added here before a local model runs with skills in such a wrapper.
+- The two best are the first two in the first stage's order (criterion 21) that have a passed run and can give subagents. One that cannot is shown as such, and the next takes its place.
+- Each stage has its own winner: a later setup without skills uses the first stage's, one with skills the second stage's. They may differ.
+- Skills and subagents in a wrapper other than Claude Code are built only for the two best, after the first stage run. What each needs is in [work/rules.md](work/rules.md), "With skills in another wrapper"; what is not yet checked there is checked when it is built.
+- Such a wrapper uses its own general subagent; the repository's agent types are not translated, which `reviewing-work` allows.
+- With skills, the turn cap of a local session counts its subagents' requests too and is 3 times the cap, the same in every wrapper.
 
 ## Acceptance criteria
 Short here. The exact lists, flags and edge cases of each criterion are in [work/rules.md](work/rules.md) under the same number; they return to this spec when it is finalized.
@@ -92,12 +97,18 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 - [ ] 15. Given the report, then it shows per setup and tier: passes out of 9, flagged runs, failures per reason, the mean score beside the reference's, and per role and model the tokens per run with one weighted figure (cost at API prices; none for local models).
 - [ ] 16. Given resumed sessions, then their running totals are counted once.
 
-### First stage: the wrapper for local models
+### First stage: the wrappers without skills
 - [ ] 17. Given `--wrappers` with a list of wrappers and a list of local models, then each wrapper runs each model once on each of the four first tickets, without skills or reviewer, everything else the same. A Claude model is refused, and so is a call that names no model.
 - [ ] 18. Given a session of a local model, then inside its sandbox no command or path is restricted, and the wrapper has no user settings, instruction files of the user, memory, MCP or web.
 - [ ] 19. Given a local model, then of the model server's failures only these stop the runner: it cannot be reached, it stops, or it cannot load the model. An error the model's output causes fails the run. A prompt the server refuses as too long is the context limit, and no wrapper reaches the server in a way that cuts a prompt without saying so.
 - [ ] 20. Given a `--wrappers` call has made its runs, then its report shows per wrapper and model the passed runs, failures per reason, turns and tokens, counted alike for every wrapper.
-- [ ] 21. Given at least two wrappers are named and each has a current result for every named model and ticket, then the report records as winner the one with the most passed runs; in a tie Claude Code if it is among them, else the fewest tokens. Otherwise, or with no passed run, it names none. A later setup with a local model that names no wrapper uses the winner.
+- [ ] 21. Given at least two wrappers are named and each has a current result for every named model and ticket, then the report orders them by passed runs; in a tie Claude Code first if it is among them, else the fewest tokens. It records the first as winner and the two best (assumption above) for the second stage. Otherwise, or with no passed run, it names none. A later setup without skills, with a local model, that names no wrapper uses the winner.
+
+### Second stage: the two best wrappers with skills
+Numbers 31 to 33 follow criterion 30: numbers are never changed.
+- [ ] 31. Given `--wrappers-skills` with a list of local models, then each of the two recorded wrappers runs each model once on each of the four first tickets, with skills and without reviewer, everything else as in the first stage. It is refused while two are not recorded, and as criterion 17 refuses.
+- [ ] 32. Given a session of a local model with skills, in any wrapper, then it has the copy's instructions and skills, and can start subagents with a context of their own, which run on that local model in the same sandbox. A wrapper that cannot give this never runs with skills.
+- [ ] 33. Given a `--wrappers-skills` call has made its runs, then its report shows what criterion 20 shows, and with a current result of both wrappers for every named model and ticket it records the winner with skills by the order of criterion 21. Otherwise, or with no passed run, it names none. A later setup with skills, with a local model, that names no wrapper uses that winner.
 
 ### Sandbox
 - [ ] 22. Given a session of a local model, or a build or test of a copy that holds code a local model wrote, then it runs in a new sandbox made from a prepared template, which shares only that one folder. Every other build or test the runner starts runs so too, unless `--builds local` is given (criterion 30).
@@ -145,12 +156,12 @@ tools/model-bench/
 | 5 | Symptom only, find the cause | "charged twice"; "reservations vanish after a restart"; "overdue list is wrong around midnight" |
 
 ## Slices
-One slice is one task of the [plan](work/plan.md), with the same number, and one pull request. Tasks 0a, 0b and the runs are done on a computer and have none.
+One slice is one task of the [plan](work/plan.md), with the same number, and one pull request. Tasks 0a, 0b and the runs are done on a computer and have none. Task 38 is one pull request per wrapper.
 
 | Stage | Tasks | Criteria |
 |---|---|---|
 | 1 | 11 to 15 the project; 1 copy; 2 session; 3 stored result; 4 grading; 5 limits and repeats; 6 shell list; 7 outside paths; 16 self-test; 18 to 21 the four first tickets; 23 report; 23R the first run (choice A) | 1 to 4, 6, 9 to 12, 15, 16, 30 |
 | 2 | 8 reviewer; 10 with skills; 17 reference; 22 ladder; 24 scores; 25 to 35 the other tickets | 3 to 5, 7, 12 to 15 |
-| 3 | 0a sandbox check; 3A sandbox for builds, `--regrade`; 9 local models; 0b wrapper check; 9A to 9F one wrapper each; 23A first stage; 37 resume for the winner | 8, 17 to 26, 30 |
+| 3 | 0a sandbox check; 3A sandbox for builds, `--regrade`; 9 local models; 0b wrapper check; 9A to 9F one wrapper each; 23A first stage; 38 skills and subagents in the two best; 39 second stage; 37 resume for the winners | 8, 10, 17 to 26, 30 to 33 |
 | 4 | 24A review cases; 24B review test | 27 to 29 |
 | Last | 36 the full run and the comparison | all |

@@ -35,11 +35,11 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 3, 4, 5, 6, 7. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17 | All 15 tickets `Ready` with an Opus reference | The same |
-| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, the first stage run, 37 | The wrapper comparison and its winner | The PC with `sbx` and Ollama |
+| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, the first stage run, 38 (once per wrapper, side by side) and 39, the second stage run, 37 | The wrapper comparison without skills and, for its two best, with skills; a winner of each | The PC with `sbx` and Ollama |
 | 4 | 24A, 24B | The review test | The PC for local models |
 | Last | 36 | The full run and Fable's comparison | The PC |
 
-Stage 3 hardly waits for stage 2: Task 0a needs nothing, Task 3A needs stage 1 and what Task 0a noted, Tasks 9 and 9A need Task 8 as well (a reviewer's own thinking switch; `Takeover` and `InstructionFiles`), and the skills part of 9A needs Task 10.
+Stage 3 hardly waits for stage 2: Task 0a needs nothing, Task 3A needs stage 1 and what Task 0a noted, Tasks 9 and 9A need Task 8 as well (a reviewer's own thinking switch; `Takeover` and `InstructionFiles`), and the skills part of 9A and Tasks 38 and 39 need Task 10. Nothing of stage 1 or 2 waits for the second stage or is changed by it.
 
 ## Assumptions added by this plan
 
@@ -54,10 +54,13 @@ They move into the spec at finalize where they define behavior.
 - Plans are written with the repo's own `writing-plans` skill, part of the copied `.claude`. No session loads a plugin.
 - The user decided (2026-12-26): superpowers is not part of the with-skills setup.
 - The user decided (2026-12-26): Fable writes the comparison of the benchmark's results and is its reviewer.
-- The starter's skill copy change puts the skill originals in `skills/` and committed copies in `.claude/skills` and `.agents/skills`. The with-skills copy takes `.claude` only; the runner builds `.agents/skills` itself where a wrapper needs it (Task 37).
+- The starter's skill copy change puts the skill originals in `skills/` and committed copies in `.claude/skills` and `.agents/skills`. The with-skills copy takes `.claude` only; the runner builds `.agents/skills` itself where a wrapper needs it (Task 38).
 - The proxy listens on port 11500 of 127.0.0.1; a sandbox reaches it as `host.docker.internal:11500`.
 - Where builds run is `--builds local` or `--builds sandbox` (the default; before Task 3A it stops with "the sandbox is not built yet"). `local` is refused for any setup, review or copy with a local model.
-- No command has a default local model: `--wrappers` needs `--models`.
+- No command has a default local model: `--wrappers` and `--wrappers-skills` need `--models`.
+- The owner decided (27 Dec 2026, SFGR-261): after the first stage its two best wrappers are also compared with skills (`--wrappers-skills`, Tasks 38 and 39). Comparing wrappers with a reviewer stays out.
+- The first stage's records are `bench-results/winner.txt` and `bench-results/two-best.txt`; the second stage's are `bench-results/second-stage.md` and `bench-results/winner-skills.txt`.
+- A wrapper found unable to give subagents (Task 38) is added to `TwoBest.WithoutSubagents`, in code, and `--wrappers` is called again with the same lists: it starts no session and writes the report and the two best anew.
 - The first run (Task 23R) is `haiku@low` and `sonnet@low`; the owner may name others.
 
 ## Review Focus
@@ -80,7 +83,7 @@ The runner is used on Windows; CI and cloud sessions are Linux. Each PR lists it
 | Emptying folders with read-only and briefly locked files; long paths; `:` in model names | 1, 5 |
 | The hook command starts from Claude Code's shell; drive letters, `/c/...`, `\\` and case in the path check; `NUL` | 6, 7 |
 | Ollama: context size read, thinking switch obeyed, context overflow noticed | 9 |
-| Everything with `sbx`: shared folder and its path inside, deny rules, closed port, offline build, killing a sandbox at a time limit, each wrapper inside | 0a, 0b, 3A, 9A to 9F |
+| Everything with `sbx`: shared folder and its path inside, deny rules, closed port, offline build, killing a sandbox at a time limit, each wrapper inside | 0a, 0b, 3A, 9A to 9F, 38 |
 
 ## Facts checked (Claude Code 2.1.358, Linux, 2026-12-25)
 
@@ -101,6 +104,7 @@ The runner is used on Windows; CI and cloud sessions are Linux. Each PR lists it
 - Pi 1.12.0: `--print --mode json`, `models.json` with `api: "anthropic-messages"` and `contextWindow`, `PI_CODING_AGENT_DIR`, `PI_OFFLINE`.
 - Qwen Code 0.32.0 (`@qwen-code/qwen-code`; run on Linux, outside a sandbox, against a mock server, 2026-12-26): reads the prompt from stdin; `--auth-type openai-responses --openai-base-url <url>/v1` calls only `/v1/responses`; `-o json` prints an array whose last element has `result` and `session_id`; `--resume <id>` continues it; `--exclude-tools` takes `agent`, `skill`, `web_fetch`. With `QWEN_CODE_MODELS_DEV=off` and `QWEN_USAGE_STATISTICS_ENABLED=false` it asked no outside host (without them it asks models.dev and an Aliyun host). With the settings of Task 9E one prompt made one request; without them it also asked `/v1/models` and `/props` and made a second request to extract memories. It reads `QWEN.md`, `AGENTS.md`, `.qwen/skills` and `.agents/skills` (of the folder and of `HOME`), not `CLAUDE.md` or `.claude`. `--safe-mode` and `--bare` also drop `AGENTS.md`.
 - Goose 1.64.0 (npm `@aaif/goose-binary-linux-x64`, published by the Goose project; run the same way): `run -i -` reads stdin; provider `openai` with `OPENAI_HOST` and `OPENAI_BASE_PATH=v1/responses` calls `/v1/responses` (and `GET /v1/models`, which may fail); `-q --output-format json` prints `messages` and `metadata`; `-n <name>` names the session and `--resume -n <name>` continues it. It asks models.dev at start and goes on when that is refused; no setting for it was found. `--no-profile --with-builtin developer` leaves shell, file and `load_skill` tools, without subagents; two built-in skills (`web-search`, `goose-doc-guide`) stay. It reads `AGENTS.md`, `.goosehints`, `.claude/skills` and `.agents/skills`. Without `-n` it makes an extra request to name the session.
+- Read from the packages on 27 Dec 2026, nothing run: Pi 1.12.0 has no subagents of its own ("skips features like sub-agents"); its package holds `examples/extensions/subagent`, which starts `pi --mode json -p --no-session [--model <m>] [--tools <list>]` per subagent and reads agent definitions from `<PI_CODING_AGENT_DIR>/agents/*.md`; Pi reads skills from `.agents/skills` of the folder and of `HOME`. Qwen Code 0.32.0 reads subagent definitions from `.qwen/agents` of the folder and of `HOME`. The rest of what the five wrappers need with skills is in [rules.md](rules.md), "With skills in another wrapper", with what is not checked.
 - Ollama: `/v1/messages` and `/v1/responses` refuse a too long prompt, `/v1/chat/completions` cuts it silently; `thinking.type: "disabled"` and `reasoning.effort: "none"` switch thinking off, gpt-oss to `low`.
 
 ## File Structure
@@ -113,10 +117,11 @@ tools/model-bench/
     Copies/    RepositoryFiles.cs, Ticket.cs, ReviewCases.cs, Workspace.cs, TemporaryFolder.cs, Git.cs
     Sessions/  Setup.cs, ClaudeCommand.cs, ProcessRunner.cs, Transcript.cs, SessionOutcome.cs, Usage.cs
     Grading/   Grader.cs, Weakening.cs, IBuildHost.cs, LocalBuildHost.cs
-    Running/   RunKey.cs, ResultStore.cs, RunResult.cs, TicketRun.cs, ReviewLoop.cs, Ladder.cs, FirstStage.cs, ReviewTest.cs, ReviewStore.cs, UsageWait.cs, Regrade.cs
+    Running/   RunKey.cs, ResultStore.cs, RunResult.cs, TicketRun.cs, ReviewLoop.cs, Ladder.cs, FirstStage.cs, TwoBest.cs, SecondStage.cs, ReviewTest.cs, ReviewStore.cs, UsageWait.cs, Regrade.cs
     Guard/     ShellRules.cs, OutsidePaths.cs, GuardHook.cs
     Sandbox/   ISandbox.cs, DockerSandbox.cs, SandboxBuildHost.cs, SandboxChecks.cs, Template.cs, InstructionFiles.cs, Takeover.cs
     Sessions/Wrappers/ Wrapper.cs, LocalSessions.cs, {ClaudeCode,OpenCode,Codex,Pi,Qwen,Goose}Launch.cs
+    Sessions/Wrappers/Skills/ SkillsLaunches.cs, and <Name>SkillsLaunch.cs for the two best only (Task 38)
     Local/        OllamaServer.cs, ModelProxy.cs, LocalOutcome.cs
     Authoring/ SelfTest.cs, Reference.cs
     Judging/   Judge.cs, Report.cs, StageReport.cs, FindingMatches.cs
@@ -773,7 +778,7 @@ Assert_a_stored_change_that_does_not_apply_stops_with_the_reason()
 **Interfaces:**
 - Produces:
   - `OllamaServer(HttpClient)`: `LoadAsync(string model) : Task<LoadedModel(string ExactId, int ContextSize)>`, `ExactId` = `name@digest`. Base address `http://127.0.0.1:11434`.
-  - `ModelProxy.StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) : Task<ModelProxy>` with `Address`, `Usage`, `IAsyncDisposable`; `record RequestCap` = `NoCap` | `AtMost(int Requests)`. A cap is set for every wrapper but Claude Code (OpenCode, Codex and Pi have no turn flag; how Qwen Code and Goose end at theirs is not checked, so they get the runner's cap too): Claude Code keeps `--max-turns`, which leaves subagents out.
+  - `ModelProxy.StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) : Task<ModelProxy>` with `Address`, `Usage`, `IAsyncDisposable`; `record RequestCap` = `NoCap` | `AtMost(int Requests)`. A cap is set for every wrapper but Claude Code (OpenCode, Codex and Pi have no turn flag; how Qwen Code and Goose end at theirs is not checked, so they get the runner's cap too): Claude Code keeps `--max-turns`, which leaves subagents out. With skills every wrapper, Claude Code too, gets `AtMost(3 x the turn cap)` (rules, criterion 10; Task 9A).
   - `SessionTotals` gains `int ServerRequests`.
   - `record ProxyUsage(int Requests, long Input, long Output, long CacheRead, long LargestPromptTokens, ProxyStop Stop, bool HasServerError)`; `enum ProxyStop { None, TurnCap, ContextLimit, Unreachable }`. `RunResult` gains `int ServerRequests` (0 for a Claude setup).
   - `LocalOutcome.Of(SessionOutcome session, ProxyUsage usage, bool isServerUp) : SessionOutcome`; `FailReason` gains `ModelError` and `WrapperError`.
@@ -822,23 +827,23 @@ No code and no pull request of its own: what was seen goes into the wiki section
 - [ ] In each, let the mock server ask for one file to be written and one command to be run: both must happen without a question, and the answer with their results must reach the server. For Qwen Code and Goose also note the requests it makes beside these and, for Goose, that a refused models.dev does not slow or stop it.
 - [ ] A wrapper that fails is left out, noted, and shown as not run; its task among 9B to 9F is dropped.
 
-### Task 9A: Local sessions in the sandbox, with Claude Code (criteria 18, 19, 22, 25)
+### Task 9A: Local sessions in the sandbox, with Claude Code (criteria 10, 18, 19, 22, 25, 32)
 
 **Files:**
-- Create: `Sessions/Wrappers/{Wrapper,LocalSessions,ClaudeCodeLaunch}.cs`; tests `WrapperSetupTests.cs`, `LocalSessionsTests.cs`
+- Create: `Sessions/Wrappers/{Wrapper,LocalSessions,ClaudeCodeLaunch}.cs`, `Sessions/Wrappers/Skills/SkillsLaunches.cs`; tests `WrapperSetupTests.cs`, `LocalSessionsTests.cs`
 - Modify: `Sessions/Setup.cs`, `Running/{TicketRun,RunKey,RunResult,ReviewLoop}.cs`, `ModelBench.csproj` (embeds `Sessions/Wrappers/*.cs`; a run's key takes the shared wrapper files and its own launch file), README
 
 **Interfaces:**
 - Consumes: `ISandbox`, `ModelProxy`, `LocalOutcome`, `Takeover` (Task 8).
 - Produces:
-  - `enum Wrapper { ClaudeCode, OpenCode, Codex, Pi, Qwen, Goose }`; `Setup` gains `WrapperChoice Wrapper` = `NotNamed` | `Named(Wrapper Value)`; `Setup.Resolve(Wrapper recorded) : Setup`; `FolderName` ends in the wrapper when it is not Claude Code.
+  - `enum Wrapper { ClaudeCode, OpenCode, Codex, Pi, Qwen, Goose }`; `Setup` gains `WrapperChoice Wrapper` = `NotNamed` | `Named(Wrapper Value)`; `Setup.Resolve(Winners recorded) : Setup` with `record Winners(Wrapper WithoutSkills, Wrapper WithSkills)`, each `ClaudeCode` while none is recorded (the second is filled from Task 39 on); `FolderName` ends in the wrapper when it is not Claude Code.
   - `IWrapperLaunch.Prepare(SessionRequest request, string homeFolder) : ProcessRequest`: writes its settings into `<work>/home` and gives the command to run inside the sandbox.
   - `IWrapperLaunch.Read(string output) : WrapperResult(string FinalText, string SessionId)`: from that wrapper's own output, read as data. The final text is the reviewer's verdict; the session id is what a fix round resumes. Claude Code: its `result` line, and a resume is `--resume <id>` in a new sandbox with the same work folder.
   - `LocalSessions : ISessionRunner`: picks the launch, runs it through `ISandbox` with `ProxyOnly(11500)` and the session's work folder shared, saves the output as the transcript, and takes the outcome from the exit status and `ProxyUsage` with `LocalOutcome`. Turns and tokens come from the proxy, never from wrapper output.
   - `RunResult.Versions` (Task 3) is filled from the template manifest for local roles, and from their own `--version` for Claude roles on the computer.
 - Claude Code inside the sandbox: `-p --output-format stream-json --verbose --permission-mode bypassPermissions --setting-sources "" --strict-mcp-config --max-turns <left>`, without skills `--disable-slash-commands` and `--tools Bash,Read,Edit,Write,Glob,Grep`; environment as in Task 9, `CLAUDE_CONFIG_DIR=<work>/home`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and, without skills, `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`. No shell list, hook or path flag.
-- With skills, a local role in Claude Code gets Task 10's Claude Code arguments inside the sandbox, without hook or shell list. If Task 10 is not merged yet, `+skills` with any local role is refused and this part moves to Task 10's pull request.
-- Refused at start, after `Setup.Resolve`: `+skills` with a local role outside Claude Code; a reviewer with a local writer outside Claude Code (no resume until Task 37); `--builds local`.
+- With skills, `LocalSessions` takes the launch from `SkillsLaunches.For(Wrapper) : SkillsLaunch` = `Built(IWrapperLaunch)` | `NotBuilt`, in `Sessions/Wrappers/Skills/SkillsLaunches.cs`, and gives the proxy `RequestCap.AtMost(3 x turns)` in every wrapper (rules, criterion 10). The files of `Skills/` are in the key of with-skills runs only, so Task 38 can add to them after the first stage run without making its results outdated. Here only Claude Code is `Built`: Task 10's Claude Code arguments inside the sandbox, without hook, shell list or `--max-turns`. If Task 10 is not merged yet, `+skills` with any local role is refused and this part moves to Task 10's pull request.
+- Refused at start, after `Setup.Resolve`: `+skills` with a local role in a wrapper that is `NotBuilt` (all but Claude Code, until Task 38); a reviewer with a local writer outside Claude Code (no resume until Task 37); `--builds local`.
 
 - [ ] Check criterion 25's list of instruction, settings and ignore files against the pinned Claude Code; if a file it reads is missing, add it to the spec's list, `Takeover` and its test. The README says to repeat this check for a wrapper whose pinned version changes.
 - [ ] **Step 1: Write the failing tests:**
@@ -856,7 +861,9 @@ Assert_a_time_limit_ends_the_sandbox_as_time_cap()
 Assert_a_local_writers_work_is_taken_over_before_diff_and_grading()
 Assert_a_local_reviewers_verdict_is_read()
 Assert_a_local_claude_code_writer_resumes_in_a_new_sandbox()
-Assert_skills_with_a_local_role_outside_claude_code_are_refused()      // "x+skills~codex"; the message names the reason
+Assert_skills_with_a_local_role_outside_claude_code_are_refused()      // "x+skills~codex", until Task 38; the message names the reason
+Assert_a_local_session_with_skills_is_capped_at_three_times_the_turns_subagents_included()
+Assert_a_skills_file_changes_only_with_skills_keys()
 Assert_a_local_skilled_claude_code_session_gets_project_settings_and_agent_tool()
 Assert_builds_on_the_computer_are_refused_with_a_local_role()          // --builds local
 Assert_a_reviewer_for_a_local_writer_outside_claude_code_is_refused()  // "x/opus~pi", until Task 37; the message names the reason
@@ -919,15 +926,16 @@ Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 - [ ] Write `Assert_goose_gets_these_arguments_and_an_empty_home()`, `Assert_the_environment_names_the_proxy_the_responses_path_and_the_context_size()`, `Assert_the_final_text_is_read()` (fixture `goose.json`), `Assert_output_without_an_answer_is_a_wrapper_error()`; see them fail.
 - [ ] Implement; verify against `MockModelServer` that it calls no other model path than `/v1/responses`; run the tests and the check; commit `<KEY> Model benchmark: Goose`.
 
-### Task 23A: First stage, its report and the winner (criteria 17, 20, 21)
+### Task 23A: First stage, its report, the winner and the two best (criteria 17, 20, 21)
 
-**Files:** Create `Running/FirstStage.cs`, `Judging/StageReport.cs`; tests `FirstStageTests.cs`, `StageReportTests.cs`; modify `CommandLine.cs` (`--wrappers <list of claude, opencode, codex, pi, qwen, goose> --models <list>`; without `--models` it stops and says that no local model is picked by default), `Running/TicketRun.cs` (resolve a setup without a wrapper), README, the wiki page.
+**Files:** Create `Running/FirstStage.cs`, `Running/TwoBest.cs`, `Judging/StageReport.cs`; tests `FirstStageTests.cs`, `StageReportTests.cs`; modify `CommandLine.cs` (`--wrappers <list of claude, opencode, codex, pi, qwen, goose> --models <list>`; without `--models` it stops and says that no local model is picked by default), `Running/TicketRun.cs` (resolve a setup without a wrapper), README, the wiki page.
 
 **Interfaces:**
 - Consumes: `RepeatedRuns`, `Ticket.ReadAll`, `ResultStore`, `Setup`, `Wrapper`.
 - Produces:
   - `FirstStage.TicketNames` = `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool`, `3-3-loan-limit`; `FirstStage.RunAsync(IReadOnlyList<Wrapper>, IReadOnlyList<ModelChoice>) : Task<StageReportResult>`: for each pair and ticket one run of the setup `model@nothink~wrapper`, then the report.
   - `StageReport.Write(IReadOnlyList<RunResult> results, IReadOnlyList<Wrapper> wrappers, IReadOnlyList<ModelChoice> models, IReadOnlyDictionary<string, string> currentKeys) : StageReportResult(string Markdown, Winner Winner)`, `Winner` = `Chosen(Wrapper Value)` | `NoWinner(string Why)`. Saved as `bench-results/first-stage.md`; a chosen winner is written to `bench-results/winner.txt`.
+  - `StageReportResult` also has `TwoBest Best` = `Pair(Wrapper First, Wrapper Second)` | `NoPair(string Why)`; a pair is written to `bench-results/two-best.txt`, in order. `TwoBest.WithoutSubagents : IReadOnlySet<Wrapper>` starts empty and is filled by Task 38; `TwoBest.cs` is in no run's key. `StageReport.Order(...)` gives the order of criterion 21, which Task 39 uses again.
 
 - [ ] Write the failing tests:
 
@@ -947,6 +955,11 @@ Assert_candidates_not_named_are_shown_as_not_run()
 Assert_failures_requests_and_tokens_are_shown_per_wrapper_and_model()
 Assert_differing_wrapper_versions_are_named()
 Assert_a_setup_without_a_wrapper_uses_the_recorded_one_else_claude_code()
+Assert_the_first_two_in_the_order_with_a_passed_run_are_recorded_as_the_two_best()
+Assert_a_wrapper_without_subagents_is_shown_so_and_the_next_takes_its_place()
+Assert_fewer_than_two_such_wrappers_record_no_pair_and_say_why()
+Assert_no_winner_keeps_the_two_best_record()
+Assert_a_second_call_starts_no_session_and_writes_the_two_best_anew()
 ```
 
 - [ ] See them fail, implement, verify; commit `<KEY> Model benchmark: first stage`.
@@ -955,17 +968,62 @@ Assert_a_setup_without_a_wrapper_uses_the_recorded_one_else_claude_code()
 
 On the PC: set `OLLAMA_CONTEXT_LENGTH=64000` or more on the server and check `ollama ps` shows the size; then `-- --wrappers claude,opencode,codex,pi,qwen,goose --models <the models the owner names>`. Read `first-stage.md` and a transcript per wrapper. This uses no Claude account limits.
 
-### Task 37: Resume for the winner (criterion 7)
+### Task 38: Skills and subagents in one of the two best (criteria 10, 18, 32)
 
-Only if `winner.txt` names a wrapper other than Claude Code; otherwise drop this task.
+Once for each wrapper in `two-best.txt` other than Claude Code, one pull request each, side by side; Claude Code has it from Task 9A. Needs Task 10 and the first stage run. If the check below fails, the pull request instead adds the wrapper to `TwoBest.WithoutSubagents` with a test and one line in the wiki; `--wrappers` is called again, and the task is done for the wrapper that takes its place.
 
-**Files:** Modify the winner's `Sessions/Wrappers/<Name>Launch.cs` and its tests; lift the refusal of a reviewer for it.
+**Files:** Create `Sessions/Wrappers/Skills/<Name>SkillsLaunch.cs`; test `<Name>SkillsLaunchTests.cs`; modify `Sessions/Wrappers/Skills/SkillsLaunches.cs` (the wrapper becomes `Built`), README, the wiki page. No file outside `Skills/` that a run's key takes is changed, so first-stage results stay current.
+
+**Interfaces:**
+- Consumes: `IWrapperLaunch`, the wrapper's launch of Tasks 9B to 9F, `SkillSet.Full`, the with-skills copy and `writer-skills.md` (Task 10), `MockModelServer`.
+- Produces: `<Name>SkillsLaunch : IWrapperLaunch`, the launch of Tasks 9B to 9F changed as [rules.md](rules.md), "With skills in another wrapper", says for that wrapper, with web, MCP, memory and user settings still off. For Codex CLI, Pi and Qwen Code it copies the copy's `.claude/skills` to `<work>/home/.agents/skills`. For Pi it loads the package's subagent extension from the template (`-e <path>`, no other extension) and writes one general agent definition to `<work>/home/agents/`.
+
+- [ ] **Check first, against `MockModelServer`, outside a sandbox** (in one on the PC, noted in the wiki): the script asks the wrapper to load one skill and to start one subagent. Criterion 32 holds if the skill's text arrives in a request, a request arrives whose messages hold none of the session's conversation, every request names the setup's model and goes to the mock server, and no other host is asked. Try the row's "Not checked" points. If one cannot be met with settings, the wrapper is without subagents (see above).
+- [ ] Check criterion 25's list of instruction, settings and ignore files against what the wrapper reads with these settings; add what is missing to the spec's list, `Takeover` and its test.
+- [ ] Write `Assert_<name>_with_skills_gets_these_arguments()`, `Assert_instruction_files_skills_and_subagents_are_on_and_web_mcp_and_memory_off()`, `Assert_the_skills_are_copied_into_the_home_not_the_copy()` (Codex CLI, Pi, Qwen Code), `Assert_skills_in_this_wrapper_are_no_longer_refused()`; see them fail.
+- [ ] Implement; run the tests and the check; commit `<KEY> Model benchmark: skills in <wrapper>`.
+
+### Task 39: Second stage, its report and the winner with skills (criteria 31, 33)
+
+**Files:** Create `Running/SecondStage.cs`; test `SecondStageTests.cs`; modify `CommandLine.cs` (`--wrappers-skills --models <list>`), `Judging/StageReport.cs` (a title and the note that only Claude Code has the repository's agent types), `Running/TicketRun.cs` (`Winners.WithSkills` from the record), README, the wiki page. Can be built beside Task 38.
+
+**Interfaces:**
+- Consumes: `FirstStage.TicketNames`, `TwoBest` and its record, `StageReport.Write` and `Order`, `RepeatedRuns`, `ResultStore`, `Setup`.
+- Produces: `SecondStage.RunAsync(IReadOnlyList<ModelChoice>) : Task<SecondStageResult>` = `Done(StageReportResult)` | `Refused(string Why)`: for each of the two recorded wrappers, each model and each first-stage ticket one run of `model@nothink+skills~wrapper`, then the report, saved as `bench-results/second-stage.md`; a chosen winner is written to `bench-results/winner-skills.txt`.
+
+- [ ] Write the failing tests:
+
+```csharp
+Assert_each_of_the_two_best_runs_each_model_on_each_first_stage_ticket_with_skills()   // 2 x 2 models x 4 = 16 runs
+Assert_second_stage_runs_have_skills_and_no_reviewer_or_thinking()
+Assert_it_is_refused_while_no_two_best_are_recorded()
+Assert_it_is_refused_while_skills_are_not_built_for_one_of_the_two()
+Assert_a_claude_model_or_a_call_without_models_is_refused()
+Assert_the_winner_with_skills_follows_the_first_stages_order()   // passed runs, then Claude Code, then tokens
+Assert_no_passed_run_or_a_missing_result_names_none_and_keeps_the_record()
+Assert_the_first_stages_winner_record_is_untouched()
+Assert_a_setup_with_skills_uses_the_winner_with_skills_else_claude_code()
+Assert_a_setup_without_skills_still_uses_the_first_stages_winner()
+Assert_subagent_requests_and_tokens_count_to_their_session()
+```
+
+- [ ] See them fail, implement, verify; commit `<KEY> Model benchmark: second stage`.
+
+### The second stage run (after Tasks 38 and 39; no pull request)
+
+On the PC, with the server as for the first stage run: `-- --wrappers-skills --models <the models the owner names>`. Read `second-stage.md` and a transcript per wrapper: skills were loaded and subagents started. This uses no Claude account limits.
+
+### Task 37: Resume for the winners (criterion 7)
+
+Once for each wrapper other than Claude Code that `winner.txt` or `winner-skills.txt` names (at most two; if both name it, once); if none, drop this task.
+
+**Files:** Modify the winner's `Sessions/Wrappers/<Name>Launch.cs` (and its `Skills/<Name>SkillsLaunch.cs`) and their tests; lift the refusal of a reviewer for it.
 
 **Interfaces:** `SessionRequest.ResumeId` is honoured: OpenCode `--session <id>`, Codex `exec resume <id>` (without `--ephemeral`), Pi `--session <id>` with `--session-dir` in the home (without `--no-session`), Qwen Code `--resume <id>` with the same other arguments, Goose `--resume -n bench`. The work folder with its home then lives as long as the run, and the session id is read from the wrapper's output.
 
 - [ ] Write `Assert_a_fix_resumes_the_writers_session()`, `Assert_a_review_is_a_new_session()`, `Assert_the_turn_and_time_left_apply_to_the_resumed_call()`; see them fail.
 - [ ] Probe the resume against `MockModelServer` (the second request holds the first answer), implement, verify; commit `<KEY> Model benchmark: resume for the winner`.
-- [ ] With-skills setups with a local model wait for the spec change named under "Open" (subagents). That change also builds the skills copy of the spec's Design: for Codex CLI, Pi and Qwen Code, `<work>/home/.agents/skills` from the copy's `.claude/skills`.
+- [ ] Note in the README that changing a launch file makes that wrapper's stage results outdated: a stage report is read before this task, not written again after it.
 
 # Stage 4: the review test
 
@@ -1022,7 +1080,7 @@ public void Assert_a_ticket_with_planted_changes_has_a_clean_and_two_planted_cas
 - Produces:
   - `record ReviewResult(string Ticket, string Case, string Setup, int Repeat, RunKey Key, ReviewVerdict Verdict, string Findings, FailReason Reason, IReadOnlyList<RoleUsage> Usage, int ServerRequests, IReadOnlyList<WrapperVersion> Versions)`; `Usage`, `ServerRequests` and `Versions` come from the `SessionTotals` given to the loop, `Reason` from `Ended`, the transcript lies beside `result.json`.
   - `ReviewStore(string resultsFolder)`: `Folder(ReviewResult-key parts, BuildPlace place)` = `reviews/<ticket>/<case>/<setup>/<repeat>/`, or `reviews-local/...` for `Local`; `Save`, `TryRead`, `ReadAll` (both places). `ReviewResult` gains `BuildPlace Place`, the review tables name the place and never add up two places, and `--regrade` leaves reviews alone. Tests: `Assert_reviews_of_the_two_build_places_lie_in_two_folders()`, `Assert_the_review_tables_name_the_build_place()`.
-  - `ReviewTest.RunAsync(IReadOnlyList<ModelChoice> reviewers) : Task<ReviewTestResult>` = `Done(IReadOnlyList<ReviewResult>)` | `Stopped(string Reason)`: every case of every ticket, 3 times each. The `Setup` it builds has the model as writer and reviewer, no skills, and `Setup.Resolve(winner)`; the refusals of Task 9A concern ticket runs only, except that of `--builds local`, which a review test with a local reviewer gets too (test `Assert_builds_on_the_computer_are_refused_with_a_local_reviewer()`).
+  - `ReviewTest.RunAsync(IReadOnlyList<ModelChoice> reviewers) : Task<ReviewTestResult>` = `Done(IReadOnlyList<ReviewResult>)` | `Stopped(string Reason)`: every case of every ticket, 3 times each. The `Setup` it builds has the model as writer and reviewer, no skills, and `Setup.Resolve(winners)` (without skills, so the first stage's winner); the refusals of Task 9A concern ticket runs only, except that of `--builds local`, which a review test with a local reviewer gets too (test `Assert_builds_on_the_computer_are_refused_with_a_local_reviewer()`).
   - `RunKey.ForCase(RunKey run, ReviewCase reviewCase) : RunKey`: adds the case's diffs to `Ticket`, not its line (the reviewer never sees it; `FindingMatches` stores it).
   - `UsageWait.ForAsync(DateTimeOffset resetsAt)`: the wait of `RepeatedRuns` (reset + 1 min; unknown: 15 min), used by both.
   - `FindingMatches.RunAsync() : Task<MatchResult>`: `opus@high`, no tools; input is the numbered Critical and Important findings and the defect line, answer one line `<number>: yes|no` each; stored in `bench-results/scores/` with finding, defect line, judge model and session.
