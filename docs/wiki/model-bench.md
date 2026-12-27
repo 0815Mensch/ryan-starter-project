@@ -14,4 +14,65 @@ The tier is the difficulty, from 1 (a one-line bug) upwards.
 |---|---|
 | [A return on the due day is free](../../tools/model-bench/tickets/1-1-due-day-fee/ticket.md) | 1 |
 
+## Sandbox check
+
+Sessions of local models, and the builds and tests of a run, are to run in Docker Sandboxes (`sbx`). This was tried on a Windows 11 PC on 27 Dec 2026, with `sbx` 0.57.0 and the `shell` image `docker.io/sbx/shell@sha256:8c717c549fb6…` (Debian 13). Sharing, the network rules and the offline build all worked.
+
+### Shared folder
+
+- `C:\Users\<user>\…\share` appears inside as `/c/Users/<user>/…/share`, writable.
+- A file next to the shared folder on Windows was not there, and no other Windows folder was mounted.
+- Each new sandbox writes `AGENTS.md` and an empty folder `kits-agent-context` into the folder **above** the shared one. So it is `/c/AGENTS.md` only for a folder directly under `C:\`. No other instruction file was in the folders above, or anywhere else in the plain image.
+- The agent user (`agent`, which also has `sudo`) removes both without `sudo`. They did not come back after stopping and starting the sandbox.
+
+### Network
+
+The PC already had the deny-all preset, so `sbx policy init deny-all` refused to run again. `localhost:11500` was added. A rule from an earlier try allowed `localhost:11434` (Ollama); it was removed after the check, because the runner's sandbox check is to accept no allow rule but the one for 11500.
+
+| From inside | Plain sandbox | Made with `--deny-network localhost:11500` |
+|---|---|---|
+| `https://example.com`, `http://example.com` | 403 "Approval required" | the same |
+| A test server on the PC, port 11500, as `host.docker.internal:11500` | answers | 403 "Blocked by local rule" |
+| Port 11501 on the PC | 403 | 403 |
+| Direct connection, without the sandbox's proxy, to `https://1.1.1.1` | fails | fails |
+
+### Template
+
+Built in one sandbox with allow rules for that sandbox only, removed before saving:
+
+| Allowed | For |
+|---|---|
+| `dot.net:443`, `builds.dotnet.microsoft.com:443` | .NET SDK 10.0.405, by `dotnet-install.sh` |
+| `nodejs.org:443` | Node 22.24.0 |
+| `registry.npmjs.org:443` | the six wrappers |
+| `api.nuget.org:443` | NuGet packages |
+| `deb.debian.org:80`, `dhi.io:80` | `libicu76`; `apt-get update` fails without `dhi.io` |
+
+Refused, and nothing failed for it: `ci.dot.net`, `aka.ms`, and during restore the certificate check hosts `ocsp.digicert.com`, `crl3.digicert.com`, `crl4.digicert.com`, `ts-ocsp.ws.symantec.com`, `ts-crl.ws.symantec.com`, `s.symcb.com` and `s.symcd.com`.
+
+All six wrappers answered `--version`: Claude Code 2.1.358, OpenCode 1.19.6, Codex CLI 0.180.0, Pi 1.12.0, Qwen Code 0.32.0, Goose 1.64.0.
+
+What the script that prepares the template has to know:
+
+- The image has no .NET and no Node, and no `xz`: take Node's `.tar.gz`. .NET needs `libicu76`.
+- Global npm packages go to `/usr/local/share/npm-global`.
+- Goose's command is `goose-binary-linux-x64`, not `goose`.
+- Without a terminal, `sbx policy rm network` needs `--force`, and `sbx template save` asks a question for a running sandbox: run `sbx stop` first.
+- Saving took 5 min 39 s. The .NET folder is 629 MB, the npm packages 1.8 GB, the NuGet cache 65 MB.
+
+### Offline build
+
+A new sandbox from the template (`-t <tag> --pull never`), with deny rules for 11500 and 11434, so without any network target. The shared folder held the files of `main` as a git repository.
+
+| Step | Time |
+|---|---|
+| Create the sandbox | 6 s |
+| `dotnet build Starter.slnx`, restore included | 9 s, no warnings |
+| `dotnet test --solution Starter.slnx --no-build` | 34 s, 212 of 212 passed |
+
+- The tests need the shared folder to be a git repository: from a plain copy of the files, 175 of them failed.
+- The build still asks `api.nuget.org` and goes on when refused. One wrapper asked `models.dev` while printing its version.
+- The new sandbox again had the two files above its shared folder, and a `~/.codex` folder with temporary files, left by the version check in the template.
+- Node 22 prints an "experimental" warning about the proxy when npm, Codex, Pi or Qwen Code start.
+
 [Back to wiki home](../README.md)
