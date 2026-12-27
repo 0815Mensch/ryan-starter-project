@@ -15,7 +15,7 @@ public sealed partial record ExpectedArgument
     ];
 
     private static readonly Dictionary<string, Argument> GrepOptions = CreateOptions(
-        text: [.. ContextOptions, "-d", "-D", "--color", "--include", "--exclude", "--exclude-dir"],
+        text: [.. ContextOptions, "-d", "-D", "--include", "--exclude", "--exclude-dir"],
         pattern: ["-e", "--regexp"],
         path: ["-f", "--file"]);
 
