@@ -2,10 +2,7 @@ namespace Toolshed.Tests;
 
 public class ReturnDeskTests
 {
-    private const int ThreeDays = 3;
-    private const int ThreeDaysLateCents = 150;
-
-    private static readonly DateOnly Today = new DateOnly(year: 2026, month: 3, day: 2);
+    private static readonly DateOnly Today = LendingFixture.StartDay;
 
     private readonly FeeLedger _fees = new FeeLedger();
     private readonly LoanRegister _loans = LendingFixture.CreateRegister();
@@ -22,9 +19,9 @@ public class ReturnDeskTests
         _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
         DateOnly due = Today.AddDays(LoanRegister.LoanDays);
 
-        _desk.Return(LendingFixture.DrillId, due.AddDays(ThreeDays));
+        _desk.Return(LendingFixture.DrillId, due.AddDays(LendingFixture.ThreeDays));
 
-        Assert.Equal(ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.AdaId));
+        Assert.Equal(LendingFixture.ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.AdaId));
     }
 
     [Fact]
@@ -32,11 +29,13 @@ public class ReturnDeskTests
     {
         _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
         _loans.Borrow(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId, Today);
-        DateOnly returnDay = Today.AddDays(LoanRegister.LoanDays + ThreeDays);
+        DateOnly returnDay = Today.AddDays(LoanRegister.LoanDays + LendingFixture.ThreeDays);
 
         _desk.Return(LendingFixture.DrillId, returnDay);
         _desk.Return(LendingFixture.LadderId, returnDay);
 
-        Assert.Equal(ThreeDaysLateCents + ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.AdaId));
+        Assert.Equal(
+            LendingFixture.ThreeDaysLateCents + LendingFixture.ThreeDaysLateCents,
+            _fees.BalanceCents(LendingFixture.AdaId));
     }
 }

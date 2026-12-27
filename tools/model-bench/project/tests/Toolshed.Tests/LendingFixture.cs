@@ -6,6 +6,10 @@ public static class LendingFixture
     public const string LadderId = "ladder-1";
     public const string AdaId = "member-1";
     public const string BenId = "member-2";
+    public const int ThreeDays = 3;
+    public const int ThreeDaysLateCents = 150;
+
+    public static readonly DateOnly StartDay = new DateOnly(year: 2026, month: 3, day: 2);
 
     public static LoanRegister CreateRegister()
     {

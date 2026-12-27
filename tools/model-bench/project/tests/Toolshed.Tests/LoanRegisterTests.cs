@@ -5,7 +5,7 @@ public class LoanRegisterTests
     private const string UnknownToolId = "saw-9";
     private const string UnknownMemberId = "member-9";
 
-    private static readonly DateOnly Today = new DateOnly(year: 2026, month: 3, day: 2);
+    private static readonly DateOnly Today = LendingFixture.StartDay;
     private static readonly DateOnly ReturnDay = new DateOnly(year: 2026, month: 3, day: 9);
 
     private readonly LoanRegister _register = LendingFixture.CreateRegister();

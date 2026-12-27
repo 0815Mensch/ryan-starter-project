@@ -2,7 +2,7 @@ namespace Toolshed.Tests;
 
 public class OverdueListTests
 {
-    private static readonly DateOnly Borrowed = new DateOnly(year: 2026, month: 3, day: 2);
+    private static readonly DateOnly Borrowed = LendingFixture.StartDay;
     private static readonly DateTimeOffset NoonOnTheDayBorrowed = new DateTimeOffset(
         year: 2026, month: 3, day: 2, hour: 12, minute: 0, second: 0, offset: TimeSpan.Zero);
     private static readonly DateTimeOffset NoonOnTheDayAfterDue = new DateTimeOffset(
