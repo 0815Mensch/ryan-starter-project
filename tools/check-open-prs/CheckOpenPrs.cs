@@ -114,7 +114,6 @@ internal static class CheckOpenPrs
             return new CheckResult(pullRequest.HeadCommit, Fail($"could not be fetched: {fetch.FirstErrorLine}"));
         }
 
-        // The commit that is checked is the one named here, even if the pull request moved on since it was listed.
         string commit = ProgramRun.ReadOutput("git", "rev-parse", "FETCH_HEAD").Trim();
         string tree = Path.Combine(folder, "tree");
         ProgramRun.ReadOutput("git", "worktree", "add", "-q", "--detach", tree, commit);

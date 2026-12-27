@@ -2,6 +2,8 @@ namespace Starter.Tests;
 
 internal sealed class MockComments
 {
+    private const string ReviewTable = "| Criterion | Result |\n|---|---|\n| Tests pass | yes |\n";
+
     private readonly Dictionary<int, List<ListedComment>> _byPull = [];
 
     private readonly MockGh _gh;
@@ -13,6 +15,10 @@ internal sealed class MockComments
         _gh = gh;
         _repositoryPath = repositoryPath;
     }
+
+    public static string CreateReview(string commit) => $"Review result for {commit}.\n\n{ReviewTable}";
+
+    public static string CreateProof(string commit) => $"Proof of testing for {commit}: proven.\n";
 
     public void Add(int pullNumber, string body, string authorAssociation)
     {

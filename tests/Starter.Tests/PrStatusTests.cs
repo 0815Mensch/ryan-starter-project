@@ -131,7 +131,7 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_a_comment_on_the_second_page_counts()
     {
         ListPullRequests(Pull(number: 4, "Add soup"));
-        string[] comments = [.. Enumerable.Repeat("Nice soup", 100), $"Proof of testing {Short}"];
+        string[] comments = [.. Enumerable.Repeat("Nice soup", MockGh.PageSize), $"Proof of testing {Short}"];
         AnswerPullRequest(number: 4, mergeable: true, comments);
 
         ProgramRun run = RunScript();
@@ -186,7 +186,8 @@ public sealed class PrStatusTests : IDisposable
 
         ProgramRun run = RunScript();
 
-        Assert.Equal($"gh failed: gh: Not Found: {Repository}/issues/9/comments?per_page=100&page=1\n", run.Output);
+        string notFound = $"{Repository}/issues/9/comments?per_page={MockGh.PageSize}&page=1";
+        Assert.Equal($"gh failed: gh: Not Found: {notFound}\n", run.Output);
         Assert.Equal(1, run.ExitCode);
     }
 
@@ -229,7 +230,7 @@ public sealed class PrStatusTests : IDisposable
         new { number, title, draft = isDraft, head = new { sha = Commit } };
 
     private void ListPullRequests(params object[] pulls) =>
-        _gh.Answer($"{Repository}/pulls?state=open&per_page=100&page=1", JsonSerializer.Serialize(pulls));
+        _gh.Answer($"{Repository}/pulls?state=open&per_page={MockGh.PageSize}&page=1", JsonSerializer.Serialize(pulls));
 
     private void AnswerPullRequest(int number, bool? mergeable, params string[] comments)
     {
@@ -246,8 +247,8 @@ public sealed class PrStatusTests : IDisposable
     private void AnswerChecks(object checkRuns, object[] statuses)
     {
         string path = $"{Repository}/commits/{Commit}";
-        _gh.Answer($"{path}/check-runs?per_page=100&page=1", JsonSerializer.Serialize(checkRuns));
-        _gh.Answer($"{path}/status?per_page=100&page=1", JsonSerializer.Serialize(new { statuses }));
+        _gh.Answer($"{path}/check-runs?per_page={MockGh.PageSize}&page=1", JsonSerializer.Serialize(checkRuns));
+        _gh.Answer($"{path}/status?per_page={MockGh.PageSize}&page=1", JsonSerializer.Serialize(new { statuses }));
     }
 
     private void RunGit(params string[] arguments)
