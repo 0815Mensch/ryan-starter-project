@@ -1,0 +1,162 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using ModelBench.Copies;
+
+namespace ModelBench.Sessions;
+
+public static class ClaudeCommand
+{
+    private const string On = "1";
+
+    private static readonly string[] RemovedPrefixes = ["CLAUDE", "ANTHROPIC", "GIT_"];
+
+    private static readonly string[] TemporaryFolderVariables = ["TMPDIR", "TEMP", "TMP"];
+
+    private static readonly string[] ProgramNames =
+        OperatingSystem.IsWindows() ? ["claude.exe", "claude.cmd"] : ["claude"];
+
+    private static readonly StringComparer VariableNames =
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    public static ProcessRequest Build(SessionRequest request, IReadOnlyDictionary<string, string> environment)
+    {
+        if (request.Skills != SkillSet.None)
+        {
+            throw new NotSupportedException("A session with skills is not built yet.");
+        }
+
+        IReadOnlyDictionary<string, string> isolated = IsolateEnvironment(request, environment);
+        return new ProcessRequest(
+            FileName: LocateProgram(isolated),
+            Arguments: ListArguments(request),
+            Environment: isolated,
+            Folder: request.Folder,
+            Input: request.Prompt,
+            TimeLimit: request.TimeLeft);
+    }
+
+    private static Dictionary<string, string> IsolateEnvironment(
+        SessionRequest request,
+        IReadOnlyDictionary<string, string> environment)
+    {
+        Dictionary<string, string> isolated = new Dictionary<string, string>(
+            environment.Where(variable => !IsRemoved(variable.Key)),
+            VariableNames);
+        foreach (KeyValuePair<string, string> variable in request.ExtraEnvironment)
+        {
+            isolated[variable.Key] = variable.Value;
+        }
+
+        foreach (string name in TemporaryFolderVariables)
+        {
+            isolated[name] = request.TempFolder;
+        }
+
+        isolated["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = On;
+        isolated["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = On;
+        return isolated;
+    }
+
+    private static bool IsRemoved(string variable) =>
+        Array.Exists(RemovedPrefixes, prefix => variable.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+
+    private static string LocateProgram(IReadOnlyDictionary<string, string> environment)
+    {
+        string[] folders = environment
+            .GetValueOrDefault("PATH", "")
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        IEnumerable<string> candidates =
+            folders.SelectMany(folder => ProgramNames.Select(name => Path.Combine(folder, name)));
+        return candidates.FirstOrDefault(File.Exists, ProgramNames[0]);
+    }
+
+    private static string[] ListArguments(SessionRequest request) =>
+    [
+        "-p",
+        "--output-format", "stream-json",
+        "--verbose",
+        "--model", request.ExactModel,
+        "--effort", request.Model.Level,
+        "--max-turns", request.TurnsLeft.ToString(CultureInfo.InvariantCulture),
+        "--permission-mode", "acceptEdits",
+        "--setting-sources", "",
+        "--strict-mcp-config",
+        "--disable-slash-commands",
+        "--tools", "Bash,Read,Edit,Write,Glob,Grep",
+        .. ListOption("--settings", request.SettingsFile),
+        .. ListOption("--resume", request.ResumeId),
+    ];
+
+    private static string[] ListOption(string name, string value) => value.Length == 0 ? [] : [name, value];
+}
+
+public enum SkillSet
+{
+    None,
+    Full,
+}
+
+public sealed record SessionRequest(
+    string Folder,
+    string TempFolder,
+    ModelChoice Model,
+    string ExactModel,
+    Role Role,
+    string Prompt,
+    string ResumeId,
+    int TurnsLeft,
+    TimeSpan TimeLeft,
+    IReadOnlyDictionary<string, string> ExtraEnvironment,
+    string SettingsFile,
+    SkillSet Skills);
+
+public sealed record SessionRun(ProcessOutcome Process, Transcript Transcript);
+
+public interface ISessionRunner
+{
+    Task<SessionRun> RunAsync(SessionRequest request);
+}
+
+public sealed class ClaudeSessions(IReadOnlyDictionary<string, string> environment) : ISessionRunner
+{
+    public async Task<SessionRun> RunAsync(SessionRequest request)
+    {
+        ProcessOutcome outcome = await ProcessRunner.RunAsync(ClaudeCommand.Build(request, environment));
+        return new SessionRun(outcome, Transcript.Read(outcome.Output));
+    }
+}
+
+public sealed class ModelIdResolver(IReadOnlyDictionary<string, string> environment)
+{
+    private static readonly TimeSpan StartLimit = TimeSpan.FromMinutes(1);
+
+    private readonly ConcurrentDictionary<string, Lazy<Task<string>>> _exactModels =
+        new ConcurrentDictionary<string, Lazy<Task<string>>>(StringComparer.Ordinal);
+
+    public Task<string> ResolveAsync(ModelChoice model) =>
+        _exactModels.GetOrAdd(model.Name, _ => new Lazy<Task<string>>(() => AskAsync(model))).Value;
+
+    private async Task<string> AskAsync(ModelChoice model)
+    {
+        using TemporaryFolder folder = TemporaryFolder.Create("model-id");
+        SessionRequest request = new SessionRequest(
+            Folder: folder.Path,
+            TempFolder: folder.Path,
+            Model: model,
+            ExactModel: model.Name,
+            Role: Role.Writer,
+            Prompt: "Answer only: ok",
+            ResumeId: "",
+            TurnsLeft: 1,
+            TimeLeft: StartLimit,
+            ExtraEnvironment: new Dictionary<string, string>(StringComparer.Ordinal),
+            SettingsFile: "",
+            Skills: SkillSet.None);
+        ProcessOutcome outcome = await ProcessRunner.RunToFirstLineAsync(ClaudeCommand.Build(request, environment));
+        string exactModel = Transcript.Read(outcome.Output).InitModel;
+        return exactModel.Length > 0
+            ? exactModel
+            : throw new InvalidOperationException(
+                $"Claude Code did not say which model {model.Name} is: {outcome.Errors.Trim()}");
+    }
+}

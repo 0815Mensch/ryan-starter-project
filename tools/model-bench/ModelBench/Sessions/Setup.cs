@@ -1,0 +1,79 @@
+using System.Text.RegularExpressions;
+
+namespace ModelBench.Sessions;
+
+public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, bool UsesSkills)
+{
+    private const string Form = "writer[@level][/reviewer[@level]][+skills]";
+
+    public string FolderName => $"{Writer}{Reviewer.FolderPart}{(UsesSkills ? "+skills" : "")}".Replace(':', '=');
+
+    public static Setup Parse(string text)
+    {
+        Match match = SetupPattern().Match(text);
+        if (!match.Success)
+        {
+            throw new FormatException($"Not a setup: \"{text}\". It is written {Form}.");
+        }
+
+        Group reviewer = match.Groups["reviewer"];
+        return new Setup(
+            ModelChoice.Parse(match.Groups["writer"].Value),
+            reviewer.Success ? new WithReviewer(ModelChoice.Parse(reviewer.Value)) : new NoReviewer(),
+            UsesSkills: match.Groups["skills"].Success);
+    }
+
+    public string RefuseUnbuilt()
+    {
+        (bool IsUsed, string Name)[] unbuilt =
+        [
+            (Reviewer is WithReviewer, "a reviewer"),
+            (UsesSkills, "skills"),
+            (Writer.IsLocal || Reviewer.IsLocal, "a local model"),
+        ];
+        string[] used = [.. unbuilt.Where(part => part.IsUsed).Select(part => part.Name)];
+        return used.Length == 0 ? "" : $"Not built yet: a setup with {string.Join(", ", used)}.";
+    }
+
+    [GeneratedRegex(@"\A(?<writer>[^/+]+)(/(?<reviewer>[^/+]+))?(?<skills>\+skills)?\z", RegexOptions.ExplicitCapture)]
+    private static partial Regex SetupPattern();
+}
+
+public abstract record ReviewerChoice(string FolderPart, bool IsLocal);
+
+public sealed record NoReviewer() : ReviewerChoice(FolderPart: "", IsLocal: false);
+
+public sealed record WithReviewer(ModelChoice Model)
+    : ReviewerChoice(FolderPart: $",{Model}", IsLocal: Model.IsLocal);
+
+public sealed partial record ModelChoice(string Name, string Level)
+{
+    private static readonly string[] ClaudeLevels = ["low", "medium", "high", "xhigh", "max"];
+
+    private static readonly string[] LocalLevels = ["nothink", "think"];
+
+    private static readonly string[] ClaudeNames = ["haiku", "sonnet", "opus", "fable"];
+
+    public bool IsLocal => IsLocalName(Name);
+
+    public static ModelChoice Parse(string text)
+    {
+        Match match = ModelPattern().Match(text);
+        string name = match.Groups["name"].Value;
+        string[] levels = IsLocalName(name) ? LocalLevels : ClaudeLevels;
+        Group named = match.Groups["level"];
+        string level = named.Success ? named.Value : levels[0];
+        return match.Success && levels.Contains(level)
+            ? new ModelChoice(name, level)
+            : throw new FormatException(
+                $"Not a model: \"{text}\". It is written model[@level], with a level of {string.Join(", ", levels)}.");
+    }
+
+    public override string ToString() => $"{Name}@{Level}";
+
+    private static bool IsLocalName(string name) =>
+        !ClaudeNames.Contains(name) && !name.StartsWith("claude-", StringComparison.Ordinal);
+
+    [GeneratedRegex(@"\A(?<name>[A-Za-z0-9][A-Za-z0-9._:-]*)(@(?<level>[^@]+))?\z", RegexOptions.ExplicitCapture)]
+    private static partial Regex ModelPattern();
+}
