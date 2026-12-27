@@ -21,7 +21,7 @@
 
 1. A check locks or damages its own worktree: the run stops with one line, other worktrees are removed (test in Task 1).
 2. A fork or draft among the pull requests: never fetched or run, lines in list order (existing tests `Assert_a_fork_is_never_run`, `Assert_a_draft_is_not_checked`).
-3. Two fetches at once would mix up `FETCH_HEAD`: fetch and `worktree add` are one locked step (conflict and failing-check tests with two pull requests, Task 1).
+3. Two fetches at once would mix up `FETCH_HEAD`: fetch and `worktree add` are one locked step (checked by review only: a test could hit the race only by chance).
 4. `gh` fails for every pull request: the line names the first of the list, not the first to fail (test in Task 2).
 
 ---
@@ -41,13 +41,13 @@
 Helpers: `PrepareRun()` (lists `_pulls`, puts the mock first on the path), `RunScriptOnProcessors(int processors)` (sets `DOTNET_PROCESSOR_COUNT`), `OpenPullRequests(int count)` (one own file each), and `_sync`, a folder under `_folder` the check scripts leave marker files in. Each check script is committed to main with `ChangeMain(file: CheckFile, ...)` before the pull requests are opened.
 
 - `Assert_checks_run_side_by_side_and_their_lines_keep_the_order_of_the_list`: PR 4 adds `first`, PR 9 adds `second`; 2 processors. The check of `first` waits up to 30 s for the marker of `second`, sleeps 2 s, prints `saw the second` and fails; the other leaves the marker, prints `served` and fails. `Assert.Matches` on the whole output: `#4 fails ...:\nsaw the second\n#9 fails ...:\nserved\nChecked 2 ...: 2 failed.\n`. Delete the log folder.
-- `Assert_no_more_checks_run_at_once_than_processors_and_never_more_than_eight` with `[InlineData(1, 1)]`, `[InlineData(16, 8)]` (processors, most): `most + 1` pull requests; the check leaves `_sync/$$`, sleeps 2, counts `_sync`, removes its marker and fails when the count is above `most`. Expect `: all pass.\n`.
-- `Assert_a_worktree_that_cannot_be_removed_stops_the_run`: 2 processors; PR 4 adds `locks`, PR 9 `slow`, PR 12 `late`. `locks` waits for the marker of `slow` then runs `git worktree lock .`; `slow` leaves its marker and sleeps 3; else leaves `_sync/late`. Assert: one line starting `git failed: `, exit 1, no `_sync/late`, `git worktree list` has no `tree-9`. Delete the folder of the locked worktree.
+- `Assert_as_many_checks_run_at_once_as_processors_and_never_more_than_eight` with `[InlineData(1, 1)]`, `[InlineData(16, 8)]` (processors, most): `most + 1` pull requests. The check leaves a marker in `_sync/started` (kept) and one in `_sync/running`, waits up to 30 s until `started` holds `most` markers (else fails), sleeps 2, counts `running`, removes its own and fails when the count is above `most`. Expect `: all pass.\n`.
+- `Assert_a_worktree_that_cannot_be_removed_stops_the_run`: 2 processors; PR 2 adds `fails`, PR 4 `locks`, PR 9 `slow`, PR 12 `late`. `fails` prints `burnt` and fails; `locks` waits up to 30 s for the marker of `slow` and only when it saw it runs `git worktree lock .` (else fails); `slow` leaves its marker and sleeps 3; `late` leaves `_sync/late`. Assert: the output matches `#2 fails ...:\nburnt\ngit failed: <one line>\n` and nothing more, exit 1, no `_sync/late`, `git worktree list` has no `tree-9`. Delete the run's temporary folder (the parent of the locked `tree-4`).
 
 - [ ] **Step 2: Run them to see them fail**
 
 Run: `dotnet test --filter-class Starter.Tests.CheckOpenPrsTests`
-Expected: the side-by-side test and the 9-checks case fail or pass as the sequential code does (the order test fails: no `saw the second`; the worktree test fails: `tree-4` naming and `late`).
+Expected on the sequential code: the order test fails (no `saw the second`); the case (16, 8) fails (the first checks give up waiting for 8 markers); the worktree test fails (`locks` never sees `slow`, so there is no `git failed` line). The case (1, 1) passes: it guards that one processor keeps one check at a time.
 
 - [ ] **Step 3: Implement `SideBySide.Run`**
 
@@ -71,18 +71,18 @@ Expected: the side-by-side test and the 9-checks case fail or pass as the sequen
 
 **Interfaces:**
 - Consumes: `SideBySide.Run` from Task 1.
-- Produces in `MockGh`: `void HoldUntilAsked(string apiPath, string otherApiPath)` (the answer waits up to 30 s until the other path was asked, else `gh: asked alone: <path>` and exit 1), `void CountCallsAtOnce()` (each call then takes 0.5 s and notes how many run), `int ReadMostCallsAtOnce()`.
+- Produces in `MockGh`: `void HoldUntilAsked(string apiPath, params string[] otherApiPaths)` (the answer waits up to 30 s until all the other paths were asked, else `gh: asked alone: <path>` and exit 1), `void FailWhenAsked(string apiPath, string tooEarlyApiPath)` (after that wait it sleeps 1 s and exits 1 with `gh: asked too early: <path>` if the other path was asked by then).
 
 - [ ] **Step 1: Write the failing tests**
 
 - `Assert_pull_requests_are_read_side_by_side_and_listed_in_their_order`: comments of 4 held until comments of 9 are asked; output has the line of #4, then of #9.
 - `Assert_the_failure_of_the_first_pull_request_in_the_list_is_named`: the same hold, neither has comments; output is `gh failed: gh: Not Found: repos/acme/menu/issues/4/comments?per_page=100&page=1\n`, exit 1.
-- `Assert_no_more_than_eight_pull_requests_are_read_at_once`: 9 pull requests, counting on; `Assert.InRange(_gh.ReadMostCallsAtOnce(), 2, 8)`.
+- `Assert_eight_pull_requests_are_read_at_once_and_no_more`: 9 pull requests. The comments of 1 are held until the comments of 1 to 8 are all asked, and fail when those of 9 are asked too early; the comments of 2 to 8 are held until those of 9 are asked (so only 1 can free a place). Exit 0 and 9 lines prove 8 at once and no 9th. A limit below 8 fails with `asked alone`, one above 8 with `asked too early`.
 
 - [ ] **Step 2: Run them to see them fail**
 
 Run: `dotnet test --filter-class Starter.Tests.PrStatusTests`
-Expected: the three new tests fail (`asked alone`; most at once is 1).
+Expected: the three new tests fail with `gh failed: gh: asked alone: ...`.
 
 - [ ] **Step 3: Implement**
 
