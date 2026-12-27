@@ -42,14 +42,12 @@ public sealed class TemporaryFolder : IDisposable
 
     private static bool IsRunnerFolder(DirectoryInfo folder) =>
         FileSystemEntries.ListWithParents(folder)
-            .TakeWhile(current => !IsLink(current))
+            .TakeWhile(current => !IsExistingLink(current))
             .Any(current => current.Parent is { Name: ResultsFolder } || current.Parent?.FullName == RunnerTemp);
 
     // A missing folder has every attribute set.
-    private static bool IsLink(FileSystemInfo entry) => entry.Exists && HasLinkAttribute(entry);
-
-    private static bool HasLinkAttribute(FileSystemInfo entry) =>
-        entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
+    private static bool IsExistingLink(FileSystemInfo entry) =>
+        entry.Exists && FileSystemEntries.IsLink(entry.Attributes);
 
     private static void DeleteContents(DirectoryInfo folder)
     {
@@ -61,7 +59,7 @@ public sealed class TemporaryFolder : IDisposable
 
     private static void Delete(FileSystemInfo entry)
     {
-        if (!HasLinkAttribute(entry))
+        if (!FileSystemEntries.IsLink(entry.Attributes))
         {
             entry.Attributes = FileAttributes.Normal; // git writes its objects read-only
             if (entry is DirectoryInfo folder)

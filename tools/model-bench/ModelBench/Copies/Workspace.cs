@@ -1,14 +1,23 @@
+using System.IO.Enumeration;
+
 namespace ModelBench.Copies;
 
 public sealed class Workspace
 {
     private const int FilesPerGitCall = 50; // Windows limits the length of a command line.
 
-    private static readonly string[] LeftOut = ["bin", "obj", ".git"];
+    private const string GitFolder = ".git";
+
+    private static readonly EnumerationOptions EveryEntry = new EnumerationOptions
+    {
+        AttributesToSkip = FileAttributes.None,
+        IgnoreInaccessible = false,
+        RecurseSubdirectories = true,
+    };
 
     private static readonly string[] RulesTakenFromParentFolders =
     [
-        ".git",
+        GitFolder,
         ".globalconfig",
         "Directory.Build.rsp",
         "Directory.Build.props",
@@ -65,7 +74,7 @@ public sealed class Workspace
         Dictionary<string, string> environment = new Dictionary<string, string>(
             Git.CreateBenchEnvironment(diffFolder),
             StringComparer.Ordinal);
-        environment["GIT_DIR"] = Path.Combine(LocateCopyFolder(diffFolder.Path), ".git");
+        environment["GIT_DIR"] = Path.Combine(LocateCopyFolder(diffFolder.Path), GitFolder);
         environment["GIT_WORK_TREE"] = Root;
         environment["GIT_INDEX_FILE"] = Path.Combine(diffFolder.Path, "model-index");
         environment["GIT_ATTR_SOURCE"] = StartTree;
@@ -142,35 +151,25 @@ public sealed class Workspace
         }
     }
 
-    private static IReadOnlyList<string> ListFiles(string root) =>
-        [.. ListFiles(new DirectoryInfo(root), prefix: "").Order(StringComparer.Ordinal)];
-
-    private static IEnumerable<string> ListFiles(DirectoryInfo folder, string prefix)
+    private static IReadOnlyList<string> ListFiles(string root)
     {
-        foreach (FileSystemInfo entry in folder.EnumerateFileSystemInfos())
+        FileSystemEnumerable<string> files = new FileSystemEnumerable<string>(
+            root,
+            (ref FileSystemEntry entry) => Path.GetRelativePath(root, entry.ToFullPath())
+                .Replace(Path.DirectorySeparatorChar, '/'),
+            EveryEntry)
         {
-            string path = prefix + entry.Name;
-            bool isLink = entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
-            bool isFolder = entry is DirectoryInfo;
-            bool isLeftOut = LeftOut.Contains(entry.Name) && (isFolder || entry.Name == ".git");
-            if (isLeftOut)
-            {
-                continue;
-            }
-
-            if (entry is DirectoryInfo subfolder && !isLink)
-            {
-                foreach (string file in ListFiles(subfolder, path + "/"))
-                {
-                    yield return file;
-                }
-            }
-            else
-            {
-                yield return path;
-            }
-        }
+            ShouldIncludePredicate = (ref FileSystemEntry entry) => !IsLeftOut(ref entry) && !IsEntered(ref entry),
+            ShouldRecursePredicate = (ref FileSystemEntry entry) => !IsLeftOut(ref entry) && IsEntered(ref entry),
+        };
+        return [.. files.Order(StringComparer.Ordinal)];
     }
+
+    private static bool IsLeftOut(ref FileSystemEntry entry) =>
+        entry.FileName is GitFolder || (entry.IsDirectory && entry.FileName is "bin" or "obj");
+
+    private static bool IsEntered(ref FileSystemEntry entry) =>
+        entry.IsDirectory && !FileSystemEntries.IsLink(entry.Attributes);
 
     private void AddToIndex(IReadOnlyList<string> files, IReadOnlyDictionary<string, string> environment)
     {

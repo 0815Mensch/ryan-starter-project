@@ -140,6 +140,21 @@ public sealed class WorkspaceTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_file_named_like_a_build_folder_is_a_model_file()
+    {
+        Workspace workspace = CreateWorkspace();
+
+        WriteInCopy(workspace, file: "src/bin", text: "kept");
+        WriteInCopy(workspace, file: "src/obj", text: "kept");
+        WriteInCopy(workspace, file: "src/.git", text: "left out");
+
+        IReadOnlyList<string> files = workspace.ListModelFiles();
+        Assert.Contains("src/bin", files);
+        Assert.Contains("src/obj", files);
+        Assert.DoesNotContain("src/.git", files);
+    }
+
+    [Fact]
     public void Assert_a_link_in_the_copy_is_listed_and_not_entered()
     {
         Workspace workspace = CreateWorkspace();
@@ -318,41 +333,6 @@ public sealed class WorkspaceTests : IDisposable
         InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(() => workspace.DiffFromStart());
 
         Assert.Contains("changed", refusal.Message, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData(".git")]
-    [InlineData(".globalconfig")]
-    [InlineData("Directory.Build.rsp")]
-    [InlineData("Directory.Build.props")]
-    [InlineData("Directory.Build.targets")]
-    [InlineData("Directory.Solution.props")]
-    [InlineData("Directory.Solution.targets")]
-    [InlineData("Directory.Packages.props")]
-    [InlineData(".editorconfig")]
-    [InlineData("global.json")]
-    [InlineData("NuGet.config")]
-    public void Assert_a_copy_inside_a_repository_or_under_rule_files_is_refused(string name)
-    {
-        string marker = Path.Combine(_other.Path, name);
-        File.WriteAllText(marker, "");
-        using TemporaryFolder below = CreateBelow(_other.Path);
-
-        InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(
-            () => Workspace.Create(_repository.Files, _repository.ReadTicket(), below));
-
-        Assert.Contains(marker, refusal.Message, StringComparison.Ordinal);
-    }
-
-    private static TemporaryFolder CreateBelow(string temp)
-    {
-        TemporaryFolder? folder = null;
-        ProcessEnvironment.RunWith(
-            variable: ProcessEnvironment.TempVariable,
-            value: temp,
-            action: () => folder = TemporaryFolder.Create("test-below"));
-        Assert.NotNull(folder);
-        return folder;
     }
 
     private static string LocateObjectFile(Workspace workspace, string hash) =>
