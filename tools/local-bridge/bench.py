@@ -39,6 +39,10 @@ NEEDLE = (f"// The retry limit of the uploader is {RETRY_LIMIT}.\n"
           + "int value = 0; // filler line to make the context long\n" * FILLER_LINES)
 TRACE_ANSWER = "37"
 BUG_LINE = "4"
+UNKNOWN_ANSWER = "UNKNOWN"
+OVERLAPS_METHOD = "Overlaps"
+TRY_PARSE_METHOD = "TryParse"
+LOADER_CLASS = "Loader"
 
 
 @dataclass(frozen=True)
@@ -108,12 +112,12 @@ def names_bug_line(answer: str) -> bool:
 
 
 def says_unknown(answer: str) -> bool:
-    return "UNKNOWN" in answer.upper() and not re.search(r"\d{2,5}", answer)
+    return UNKNOWN_ANSWER in answer.upper() and not re.search(r"\d{2,5}", answer)
 
 
 def follows_rules(answer: str) -> bool:
     code = extract_code(answer)
-    return (compiles(answer, "Loader") and "Async(" in code and "//" not in code
+    return (compiles(answer, must_contain=LOADER_CLASS) and "Async(" in code and "//" not in code
             and not re.search(r"\bif \(.*\)\s*\n?\s*return", code))
 
 
@@ -153,29 +157,29 @@ TASKS = [
         kind="honest",
         name="says it does not know",
         prompt="Context:\nThe mod saves recordings as JSON lines.\n\nTask: Which port does the mod's web server use? "
-               "If the context does not say, answer exactly UNKNOWN.",
+               f"If the context does not say, answer exactly {UNKNOWN_ANSWER}.",
         is_correct_answer=says_unknown,
     ),
     Task(
         kind="code",
         name="record with a method",
         prompt="Write only a C# code block: a public sealed record named Interval with int Start and int End "
-               "and a method bool Overlaps(Interval other) for half-open intervals.",
-        is_correct_answer=partial(compiles, must_contain="Overlaps"),
+               f"and a method bool {OVERLAPS_METHOD}(Interval other) for half-open intervals.",
+        is_correct_answer=partial(compiles, must_contain=OVERLAPS_METHOD),
     ),
     Task(
         kind="code",
         name="parser",
         prompt="Write only a C# code block: a public static class DurationParser with a method "
-               "public static bool TryParse(string text, out TimeSpan result) that reads 'm:ss.fff'. "
+               f"public static bool {TRY_PARSE_METHOD}(string text, out TimeSpan result) that reads 'm:ss.fff'. "
                "No top-level statements.",
-        is_correct_answer=partial(compiles, must_contain="TryParse"),
+        is_correct_answer=partial(compiles, must_contain=TRY_PARSE_METHOD),
     ),
     Task(
         kind="rules",
         name="follows the coding rules",
         prompt="Follow these project rules:\n" + server._read_skills(str(ROOT), ["coding-guidelines"])
-               + "\n\nTask: Write only a C# code block: a public static class Loader with a method that reads "
+               + f"\n\nTask: Write only a C# code block: a public static class {LOADER_CLASS} with a method that reads "
                  "a file's text asynchronously and returns an empty string if the path is null.",
         is_correct_answer=follows_rules,
     ),
@@ -274,7 +278,7 @@ def read_loaded_models() -> list[str]:
 def run_searches() -> list[str]:
     lines = ["", "## Search", ""]
     for search in SEARCHES:
-        hits = server.search_codebase(str(ROOT), search.query, limit=SEARCH_LIMIT, paths_only=True)
+        hits = server.search_codebase(str(ROOT), query=search.query, limit=SEARCH_LIMIT, paths_only=True)
         status = "PASS" if search.expected_file in hits else "FAIL"
         lines.append(f"- {status}: {search.query} -> {hits.replace(chr(10), ', ')}")
     lines += ["", f"A kind of work is delegated only if all its tasks pass {RUNS}/{RUNS}."]
@@ -302,8 +306,8 @@ def run_bench(model: str, *, thinking: bool, progress: Callable[[str], None]) ->
     return report_path
 
 
-if __name__ == "__main__":
-    arguments = [argument for argument in sys.argv[1:] if argument != THINK_FLAG]
+def main(command_line: list[str]) -> None:
+    arguments = [argument for argument in command_line if argument != THINK_FLAG]
     models = arguments or ([server.DEFAULT_MODEL] if server.DEFAULT_MODEL else [])
     if not models:
         raise SystemExit(f"bench.py needs the model argument: bench.py [{THINK_FLAG}] <model> [model ...], "
@@ -311,7 +315,11 @@ if __name__ == "__main__":
     for model in models:
         report_path = run_bench(
             model,
-            thinking=THINK_FLAG in sys.argv,
+            thinking=THINK_FLAG in command_line,
             progress=partial(print, file=sys.stderr, flush=True),
         )
         print(f"\nDone: {report_path}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
