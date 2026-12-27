@@ -16,8 +16,27 @@ DEFAULT_MODEL = os.getenv("LOCAL_CODER_MODEL", "")
 EMBED_MODEL = os.getenv("LOCAL_EMBED_MODEL", "nomic-embed-text")
 # Thinking makes answers much slower; bench.py measures whether it pays off.
 THINK = os.getenv("LOCAL_CODER_THINK", "0") == "1"
-CODE_EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".cs", ".go", ".rs", ".java", ".sql", ".md", ".json",
-             ".yaml", ".yml", ".toml", ".html", ".css", ".sh", ".ps1"}
+CODE_EXTS = {
+    ".py",
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".cs",
+    ".go",
+    ".rs",
+    ".java",
+    ".sql",
+    ".md",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".html",
+    ".css",
+    ".sh",
+    ".ps1",
+}
 NUM_CTX = 32768
 TEMPERATURE = 0.2
 EMBED_TIMEOUT_SECONDS = 60
@@ -38,14 +57,20 @@ mcp = MCPServer("local-coder-bridge")
 
 def _is_text_file(root: pathlib.Path, path: pathlib.Path) -> bool:
     is_code = path.suffix.lower() in CODE_EXTS or path.parent.name == ".githooks"
-    return (is_code and not path.name.endswith(".lock.json") and path.is_file()
+    return (is_code
+            and not path.name.endswith(".lock.json")
+            and path.is_file()
             and path.resolve().is_relative_to(root.resolve()))
 
 
 def _project_files(root: pathlib.Path) -> Iterator[pathlib.Path]:
     # Git's own list, so that ignored files (build output, secrets) are never indexed.
-    out = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-                         cwd=root, capture_output=True, check=True).stdout
+    out = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=root,
+        capture_output=True,
+        check=True,
+    ).stdout
     for name in out.decode("utf-8").split("\0"):
         path = root / name
         if name and _is_text_file(root, path):
@@ -54,9 +79,11 @@ def _project_files(root: pathlib.Path) -> Iterator[pathlib.Path]:
 
 def _embed(text: str, kind: str = "search_document") -> list[float]:
     # nomic-embed-text expects to be told whether a text is stored or searched for.
-    reply = httpx.post(f"{OLLAMA_URL}/api/embeddings",
-                       json={"model": EMBED_MODEL, "prompt": f"{kind}: {text[:MAX_EMBED_CHARS]}"},
-                       timeout=EMBED_TIMEOUT_SECONDS)
+    reply = httpx.post(
+        f"{OLLAMA_URL}/api/embeddings",
+        json={"model": EMBED_MODEL, "prompt": f"{kind}: {text[:MAX_EMBED_CHARS]}"},
+        timeout=EMBED_TIMEOUT_SECONDS,
+    )
     reply.raise_for_status()
     return reply.json()["embedding"]
 
@@ -98,13 +125,14 @@ def generate(prompt: str, model: str = "", *, think: bool = THINK) -> dict[str, 
     chosen = _require_model(model)
     if len(prompt) > MAX_PROMPT_CHARS:
         raise ValueError(f"Prompt has {len(prompt)} characters, the limit is {MAX_PROMPT_CHARS}: send fewer files.")
-    reply = httpx.post(f"{OLLAMA_URL}/api/generate", json={
+    body = {
         "model": chosen,
         "prompt": prompt,
         "stream": False,
         "think": think,
-        "options": {"num_ctx": NUM_CTX, "temperature": TEMPERATURE}
-    }, timeout=GENERATE_TIMEOUT_SECONDS)
+        "options": {"num_ctx": NUM_CTX, "temperature": TEMPERATURE},
+    }
+    reply = httpx.post(f"{OLLAMA_URL}/api/generate", json=body, timeout=GENERATE_TIMEOUT_SECONDS)
     reply.raise_for_status()
     return reply.json()
 
@@ -139,8 +167,12 @@ def _chunk_rows(root: pathlib.Path) -> list[dict[str, object]]:
         for i in range(0, len(text), CHUNK_STEP):
             chunk = text[i:i + CHUNK_CHARS]
             if chunk.strip():
-                rows.append({"path": name, "line": text.count("\n", 0, i) + 1, "chunk": chunk,
-                             "vector": _embed(f"{name}\n{chunk}")})
+                rows.append({
+                    "path": name,
+                    "line": text.count("\n", 0, i) + 1,
+                    "chunk": chunk,
+                    "vector": _embed(f"{name}\n{chunk}"),
+                })
     return rows
 
 
@@ -180,8 +212,11 @@ def unload_local_llm(model: str = "") -> str:
     if chat:
         calls.insert(0, ("generate", {"model": chat}))
     for endpoint, body in calls:
-        reply = httpx.post(f"{OLLAMA_URL}/api/{endpoint}", json={**body, "keep_alive": 0},
-                           timeout=QUICK_TIMEOUT_SECONDS)
+        reply = httpx.post(
+            f"{OLLAMA_URL}/api/{endpoint}",
+            json={**body, "keep_alive": 0},
+            timeout=QUICK_TIMEOUT_SECONDS,
+        )
         reply.raise_for_status()
     if not chat:
         return (f"Unloaded {EMBED_MODEL} from VRAM. No chat model is set: "

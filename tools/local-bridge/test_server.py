@@ -82,31 +82,46 @@ class RepositoryTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = pathlib.Path(folder.name)
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
-        self.enterContext(mock.patch.object(httpx, "post", return_value=MockEmbedding()))
+        self.embed = self.enterContext(mock.patch.object(httpx, "post", return_value=MockEmbedding()))
 
     def write_file(self, name: str, text: str) -> None:
         (self.root / name).write_text(text, encoding="utf-8")
 
-    def test_long_files_are_split_into_overlapping_chunks(self) -> None:
+    def test_long_files_are_split_into_overlapping_chunks_on_their_lines(self) -> None:
         self.write_file("a.py", "x" * 4500 + "\n" + "y" * 3000)
-        lengths = [len(row["chunk"]) for row in server._chunk_rows(self.root)]
-        self.assertEqual(lengths, [2200, 2200, 2200, 1501])
+        rows = server._chunk_rows(self.root)
+        self.assertEqual([len(row["chunk"]) for row in rows], [2200, 2200, 2200, 1501])
+        self.assertEqual([row["line"] for row in rows], [1, 1, 1, 2])
 
     def test_index_then_search_returns_the_file(self) -> None:
         self.write_file("a.py", "print('a')\n")
         self.assertTrue(server.index_codebase(str(self.root)).startswith("Indexed 1 chunks"))
         self.assertEqual(server.search_codebase(str(self.root), "query", limit=1, paths_only=True), "a.py:1")
+        self.assertEqual([call.kwargs["json"]["prompt"] for call in self.embed.call_args_list],
+                         ["search_document: a.py\nprint('a')\n", "search_query: query"])
 
     def test_search_shows_the_matching_text_with_its_place(self) -> None:
         self.write_file("a.py", "print('a')\n")
         server.index_codebase(str(self.root))
-        self.assertTrue(server.search_codebase(str(self.root), "query", limit=1).startswith("File: a.py:1\n"))
+        self.assertEqual(server.search_codebase(str(self.root), "query", limit=1),
+                         "File: a.py:1\nprint('a')\n")
+
+    def test_ask_sends_the_text_of_a_file_the_repository_tracks(self) -> None:
+        self.write_file("a.py", "print('a')\n")
+        with mock.patch.object(httpx, "post", return_value=MockReply()) as post:
+            server.ask_local_llm("x", repo_path=str(self.root), files=["a.py"], model="m1")
+        self.assertIn("=== a.py\nprint('a')\n", post.call_args.kwargs["json"]["prompt"])
 
     def test_ask_refuses_a_file_that_git_ignores(self) -> None:
         self.write_file(".gitignore", "secret.py\n")
         self.write_file("secret.py", "key = 1\n")
         with self.assertRaisesRegex(ValueError, "not a text file"):
             server.ask_local_llm("x", repo_path=str(self.root), files=["secret.py"], model="m1")
+
+    def test_ask_sends_a_prompt_exactly_at_the_limit(self) -> None:
+        with mock.patch.object(httpx, "post", return_value=MockReply()) as post:
+            self.assertEqual(server.ask_local_llm("x" * server.MAX_PROMPT_CHARS, model="m1"), "ok")
+        self.assertEqual(len(post.call_args.kwargs["json"]["prompt"]), server.MAX_PROMPT_CHARS)
 
     def test_ask_refuses_a_prompt_longer_than_the_limit(self) -> None:
         with self.assertRaisesRegex(ValueError, "send fewer files"):
