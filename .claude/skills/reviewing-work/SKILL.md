@@ -13,9 +13,9 @@ Reviews are done by fresh subagents, never by the author. Everything needed is i
 |---|---|---|
 | Spec | A spec or design document is written | The document and the documents it builds on |
 | Plan | The implementation plan is written, before any code | Spec, plan |
-| Code | All slices are implemented | Spec, git range, coding-guidelines |
+| Code | The change is implemented, or one slice of a multi-slice spec | Spec, git range, coding-guidelines |
 | Security | Together with or after the code review | Spec, git range |
-| Final | The spec is finalized | Finalized spec, branch, PR link |
+| Final | The spec is finalized (for several slices, in the last slice's PR) | Finalized spec, branch, PR link |
 
 Two more kinds: `combined` ("Small changes") and `fix` ("The loop").
 
@@ -29,7 +29,7 @@ Two more kinds: `combined` ("Small changes") and `fix` ("The loop").
 
 ## Small changes
 
-Under about 200 changed lines, tests not counted, one reviewer does code, security and final together after finalize: kind `combined`. Larger changes get separate reviews.
+Under about 200 changed lines, tests not counted, one reviewer does code, security and final together after finalize: kind `combined`. Larger changes get separate reviews. An earlier slice of a multi-slice spec is not finalized yet: its PR gets code and security on its own diff, as one `combined` pass under the same size, with no final part. Larger slices get separate code and security reviews.
 
 ## The loop
 
@@ -44,7 +44,7 @@ Under about 200 changed lines, tests not counted, one reviewer does code, securi
 
 The state of all open pull requests in one call: `dotnet run tools/pr-status/PrStatus.cs`. It reads the review result by the commit it names: after a clean fix pass, post the review table comment again with the new commit.
 
-The final or combined review is clean, and its table with one row per criterion is a comment on the PR. A design document without code gets only the spec review: it must be clean, and there is no table.
+The final or combined review is clean, and its table with one row per criterion is a comment on the PR. A design document without code gets only the spec review: it must be clean, and there is no table. An earlier slice's PR is ready after its clean combined pass; its boxes stay `[ ]` until the last slice's PR.
 
 Every PR also needs a comment **Proof of testing** for its last commit. The user does not want untested PRs. The author runs it and posts a new comment, also when a coordinating session finishes the PR. It says:
 
