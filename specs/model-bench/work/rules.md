@@ -109,11 +109,11 @@ What each of the five needs for criterion 32, beside the copy with skills (crite
 
 | Wrapper | Instructions and skills | Subagents | Not checked |
 |---|---|---|---|
-| OpenCode 1.19.6 | Reads `AGENTS.md`. `OPENCODE_DISABLE_CLAUDE_CODE` is not set, so it reads `.claude/skills`; its skill tool is left on | Its task tool, left on, with its own general agent | That the task's session uses provider `bench` and the same model |
+| OpenCode 1.19.6 | Reads `AGENTS.md`. `OPENCODE_DISABLE_CLAUDE_CODE` is not set, so it reads `.claude/skills`; its skill tool is left on | Its task tool, left on, with its own general agent | That the task's session uses provider `bench` |
 | Codex CLI 0.180.0 | Reads `AGENTS.md`. Skills from `.agents/skills` of its own folder; its bundled skills stay off | Its own, without `--no-subagents` | Whether `--ignore-rules` drops `AGENTS.md`; that a subagent uses provider `bench` |
-| Pi 1.12.0 | Without `--no-context-files` and `--no-skills`: reads `AGENTS.md` and `.agents/skills` of its own folder | None of its own. The package's example extension `examples/extensions/subagent`, loaded as the only extension, starts one `pi` process per subagent, with a general agent definition the runner writes into Pi's folder | That the child process gets provider `bench`, the model, the context size and the offline settings; it is given `--model` only |
-| Qwen Code 0.32.0 | Reads `AGENTS.md` and `.agents/skills` of its own folder | Its `agent` tool: `--exclude-tools` keeps only `web_fetch` | That a subagent uses the same server and model; that nothing is written to memory |
-| Goose 1.64.0 | Reads `AGENTS.md` and `.claude/skills`; `load_skill` is already there | None with `--no-profile --with-builtin developer`. Which of its extensions gives them is not known | The extension, that it works without a profile, and that a subagent uses the same server and model |
+| Pi 1.12.0 | Without `--no-context-files` and `--no-skills`: reads `AGENTS.md` and `.agents/skills` of its own folder | None of its own. The package's example extension `examples/extensions/subagent`, loaded as the only extension, starts one `pi` process per subagent, with a general agent definition the runner writes into Pi's folder | That the child process gets provider `bench`, the context size and the offline settings; it is given `--model` only |
+| Qwen Code 0.32.0 | Reads `AGENTS.md` and `.agents/skills` of its own folder | Its `agent` tool: `--exclude-tools` keeps only `web_fetch` | That a subagent uses the same server; that nothing is written to memory |
+| Goose 1.64.0 | Reads `AGENTS.md` and `.claude/skills`; `load_skill` is already there | None with `--no-profile --with-builtin developer`. Which of its extensions gives them is not known | The extension, that it works without a profile, and that a subagent uses the same server |
 
 Claude Code needs nothing more: Task 10's arguments inside the sandbox, with `CLAUDE_CODE_SUBAGENT_MODEL` set to the local model.
 
