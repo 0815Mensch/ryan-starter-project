@@ -1,6 +1,8 @@
 # Research notes (temporary; input for spec.md)
 
-State: `../rules.md` (generated, complete) is the rule table. `spec.md` is not written yet.
+State: `rules.md` here is the rule table (generated, complete). `spec.md` is not written yet.
+When it is: move `rules.md` up beside it, link it from spec.md, and add the spec to `docs/wiki/specs.md` (WikiTests
+fails for a page the wiki does not reach, so that one row outside specs/ is needed). `work/` is skipped by that test.
 `new-ids.txt`: replacement ids to switch on that the repo does not have on today.
 
 ## How the table was verified
