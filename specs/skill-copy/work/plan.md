@@ -157,7 +157,7 @@ public void Assert_a_broken_rule_in_a_second_file_fails_the_build_of_a_tool()
 public void Assert_every_document_starts_a_helper_from_its_folder(string toolFolder)
 ```
 
-The last one reads every `.md` file under `skills`, `.claude/skills` and `.agents/skills` (those that exist), `.claude/agents/check-runner.md` and `specs/<toolFolder>/spec.md`, and asserts that none holds `dotnet run tools/<toolFolder>/`; the failure message names the files that do.
+The last one reads every `.md` file under `skills`, `.claude/skills` and `.agents/skills` (those that exist) and `specs/<toolFolder>/spec.md`, and asserts that none holds `dotnet run tools/<toolFolder>/`; the failure message names the files that do.
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
@@ -220,7 +220,7 @@ git commit -m "<KEY>: check-open-prs runs from its folder under any root"
 **Files:**
 - Create: the five folder files in `tools/wait-job` (`Directory.Build.targets`: `<Project />`)
 - Delete: `tools/wait-job/packages.lock.json`
-- Modify: `tools/wait-job/WaitJob.cs`, `specs/wait-job/spec.md` (Description; new criterion 10), the writing-code-well skill, `.claude/agents/check-runner.md`
+- Modify: `tools/wait-job/WaitJob.cs`, `specs/wait-job/spec.md` (Description; new criterion 10), the writing-code-well skill
 - Test: `tests/Starter.Tests/WaitJobTests.cs`, `tests/Starter.Tests/ToolFolderTests.cs`
 
 **Interfaces:**
@@ -249,15 +249,15 @@ public void Assert_wait_job_starts_from_its_folder_under_a_root_that_would_break
 
 which starts `WaitJob.cs -- pwd` with `PrepareStartInToolFolder`, and asserts exit code 0 and that the log holds `repository.Root`.
 
-- [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: the first names the temporary folder instead of the root; the start test fails with "Couldn't find a project to run"; the document test names the writing-code-well skill, `check-runner.md` and the spec.
+- [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: the first names the temporary folder instead of the root; the start test fails with "Couldn't find a project to run"; the document test names the writing-code-well skill and the spec.
 - [ ] **Step 3: Start the job in the root.** In `WaitJob.Run`, the `ProcessStartInfo` gets `WorkingDirectory = FindRepositoryRoot()`. Add `private static string FindRepositoryRoot()`: two folders above `(string)AppContext.GetData("EntryPointFileDirectoryPath")!`, as a full path.
 - [ ] **Step 4: Add the folder files and delete `tools/wait-job/packages.lock.json`**
-- [ ] **Step 5: Change the documents.** The command becomes `(cd tools/wait-job && dotnet run WaitJob.cs -- <program> [arguments])` in the writing-code-well skill ("While writing"), and `(cd <folder>/tools/wait-job && dotnet run WaitJob.cs -- --timeout 9 sh .githooks/check)` in `.claude/agents/check-runner.md`, whose condition becomes "Where the folder has `tools/wait-job/global.json`". In `specs/wait-job/spec.md` the Description names `(cd tools/wait-job && dotnet run WaitJob.cs -- [--timeout <minutes>] <program> [arguments])`, and "The job" gets: `- [ ] 10. The job runs in the root of the repository that the tool's folder is in, not in the tool's folder.`
+- [ ] **Step 5: Change the documents.** The command becomes `(cd tools/wait-job && dotnet run WaitJob.cs -- <program> [arguments])` in the writing-code-well skill ("While writing"), and `(cd <folder>/tools/wait-job && dotnet run WaitJob.cs -- --timeout 9 sh .githooks/check)`. In `specs/wait-job/spec.md` the Description names `(cd tools/wait-job && dotnet run WaitJob.cs -- [--timeout <minutes>] <program> [arguments])`, and "The job" gets: `- [ ] 10. The job runs in the root of the repository that the tool's folder is in, not in the tool's folder.`
 - [ ] **Step 6: Run to verify they pass.** Run: `dotnet test`. Expected: PASS.
 - [ ] **Step 7: Check and commit.** Run: `sh .githooks/check`, expected as in Task 1.
 
 ```bash
-git add -A tools/wait-job tests/Starter.Tests specs/wait-job .claude/skills .claude/agents/check-runner.md
+git add -A tools/wait-job tests/Starter.Tests specs/wait-job .claude/skills
 git commit -m "<KEY>: wait-job runs from its folder and starts its job in the root"
 ```
 
@@ -614,8 +614,7 @@ says '.claude/skills/a/SKILL.md differs from skills/a/SKILL.md'
 
 - [ ] **Step 2: Run to verify they fail.** Run: `dotnet test` and `sh .githooks/test-check.sh`. Expected: the starter test fails and lists every file of `.claude/skills` as belonging to no original; the wiki test lists two lines more than expected; the script prints `FAIL dotnet did not get: ^run SkillCopy.cs -- check` and `FAIL changed copy: want a refusal`.
 - [ ] **Step 3: Move the originals.** Run: `git mv .claude/skills skills`
-- [ ] **Step 4: Turn the three links that leave the skills into paths.** In `skills/reviewing-work/SKILL.md`, `([reviewer.md](../../agents/reviewer.md): no edit or subagent tools)` becomes ``(`.claude/agents/reviewer.md`: no edit or subagent tools)``. In `skills/writing-code-well/SKILL.md`, `([check-runner.md](../../agents/check-runner.md))` becomes ``(`.claude/agents/check-runner.md`)``.
-- [ ] **Step 5: Write the copies.** Run: `(cd tools/skill-copy && dotnet run SkillCopy.cs -- copy)`. Expected: `Skills copied into .claude/skills and .agents/skills: 12`
+- [ ] **Step 4: Turn the three links that leave the skills into paths.** In `skills/reviewing-work/SKILL.md`, `([reviewer.md](../../agents/reviewer.md): no edit or subagent tools)` becomes ``(`.claude/agents/reviewer.md`: no edit or subagent tools)``.- [ ] **Step 5: Write the copies.** Run: `(cd tools/skill-copy && dotnet run SkillCopy.cs -- copy)`. Expected: `Skills copied into .claude/skills and .agents/skills: 12`
 - [ ] **Step 6: Link the originals in the wiki.** In `docs/wiki/how-we-work.md` and `docs/wiki/testing.md`, every link that starts with `../../.claude/skills/` starts with `../../skills/`.
 - [ ] **Step 7: Free the copies from the wiki link.** In `WikiTests.FindMissingLinks`, a file whose path starts with `.claude/skills/` or `.agents/skills/` is left out of `unlinked`. In `specs/docs-wiki/spec.md`, criterion 4 gets the sentence "A copy of a skill under `.claude/skills` or `.agents/skills` needs no link." and its box becomes `[ ]` until this pull request is finalized; the last line names "`skills`, `.claude/skills` and `.agents/skills` included".
 - [ ] **Step 8: Run `check` in the repo's check.** In `.githooks/check`, after the line `sh .githooks/test-check.sh`:
@@ -1829,7 +1828,7 @@ git commit -m "<KEY>: a failed update says which step failed and where the descr
 - Consumes: `StarterCheckout`, `SkillFolder.ListFiles`, `LockFile.Needs`, `HasNothingNew`, `UpdateSetup` (Tasks 4, 15, 16 and 18).
 - Produces: `static IReadOnlyList<string> Needs.FindInStarter(StarterCheckout starter)` in `Needs.cs`, in ordinal order. A candidate is `tools/<name>` for every folder directly under the starter's `tools` that holds a `global.json`, and the path of every file below `.claude/agents`, `.claude/hooks` and `.githooks`. A candidate is a need when the text of a file of a shared skill holds its path and no letter, digit, `-` or `_` comes right after it. `const string Needs.SharedCode = "tools/shared"` is a need too, and only then, when a tool folder that is a need has a `.cs` file directly in it with a line that is exactly `#:property UsesSharedTools=true`; a skill that names `tools/shared` does not make it one. `HasNothingNew` takes the needs as a third argument and compares them too.
 
-- [ ] **Step 1: Write the failing tests.** `SkillCopyNeedsTests`. The constructor writes to the starter: `tools/pr-status/global.json`, `tools/wait-job/global.json`, `tools/shared/GitHub.cs`, `tools/local-bridge/server.py`, `.claude/agents/reviewer.md`, `.claude/agents/check-runner.md`, `.githooks/check`, each with the text "x\n"; `tools/pr-status/PrStatus.cs` and `tools/wait-job/WaitJob.cs`, each with `UsesShared`; `skills/project-rules/SKILL.md` with "Start .claude/agents/check-runner.md\n"; and `skills/cooking/SKILL.md` with `Recipe`. To the project it writes `tools/pr-status/global.json`, `tools/serve-hot/global.json`, `tools/shared/GitHub.cs`, `.claude/agents/reviewer.md` and `.githooks/check` and commits, so that `check` passes once Task 26 asks for the needs.
+- [ ] **Step 1: Write the failing tests.** `SkillCopyNeedsTests`. The constructor writes to the starter: `tools/pr-status/global.json`, `tools/wait-job/global.json`, `tools/shared/GitHub.cs`, `tools/local-bridge/server.py`, `.claude/agents/reviewer.md`, `.githooks/check`, each with the text "x\n"; `tools/pr-status/PrStatus.cs` and `tools/wait-job/WaitJob.cs`, each with `UsesShared`; `skills/project-rules/SKILL.md` with "x\n"; and `skills/cooking/SKILL.md` with `Recipe`. To the project it writes `tools/pr-status/global.json`, `tools/serve-hot/global.json`, `tools/shared/GitHub.cs`, `.claude/agents/reviewer.md` and `.githooks/check` and commits, so that `check` passes once Task 26 asks for the needs.
 
 ```csharp
 private const string Recipe =
