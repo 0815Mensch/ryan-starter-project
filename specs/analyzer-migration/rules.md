@@ -2,7 +2,7 @@
 
 One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement failed every breaking form tried. Partial: only some. None: nothing tried checks the same thing. See spec.md for what was not verified.
 
-331 rules: 109 full, 68 partial, 154 none. 22 of them report nothing with today's settings.
+331 rules: 108 full, 69 partial, 154 none. 22 of them report nothing with today's settings.
 
 | Rule | Title | Replacement | Cover | Also hits | Note |
 |---|---|---|---|---|---|
@@ -261,7 +261,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S4428 | "PartCreationPolicyAttribute" should be used with "ExportAttribute" | none | none |  | MEF project. |
 | S4433 | LDAP connections should be authenticated | none | none |  | Nothing equivalent fired. |
 | S4456 | Parameter validation in yielding methods should be wrapped | MA0050 | full | RCS1227 | Iterator and async iterator. |
-| S4487 | Unread "private" fields should be removed | IDE0052 | full | CS0414 | Instance, static, increment. |
+| S4487 | Unread "private" fields should be removed | IDE0052 | partial | CS0414 | Instance, static, increment. Misses an internal or public field that is set but never read in a private nested class. |
 | S4502 | Disabling CSRF protections is security-sensitive | CA5391 | partial |  | Misses class-level [IgnoreAntiforgeryToken]; wider: any POST without antiforgery validation. Silent today: needs a SonarLint.xml listing. |
 | S4507 | Delivering code in production with debug features activated is security-sensitive | none | none |  | UseDeveloperExceptionPage tried. Silent today: needs a SonarLint.xml listing. |
 | S4524 | "default" clauses should be first or last | none | none |  | Nothing equivalent fired. |

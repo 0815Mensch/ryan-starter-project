@@ -4,15 +4,15 @@
 
 From version 10, SonarAnalyzer.CSharp's licence forbids using it together with AI, so the build stays on 9.32 and
 never updates it. Move every build rule that has a full replacement to Meziantou.Analyzer, the compiler, the .NET
-rules or Roslynator. [rules.md](rules.md) compares all 331 Sonar rules that are on today: 109 have a full
-replacement, 68 a partial one, 154 none.
+rules or Roslynator. [rules.md](rules.md) compares all 331 Sonar rules that are on today: 108 have a full
+replacement, 69 a partial one, 154 none.
 
-With the defaults below, 104 rules move and **SonarAnalyzer 9.32 stays** for the others, until the owner decides the
+With the defaults below, 103 rules move and **SonarAnalyzer 9.32 stays** for the others, until the owner decides the
 open points.
 
 ## Scope
 
-In scope: moving the 104 rules; adding the Roslynator.Analyzers package; keeping what fails the build today failing it.
+In scope: moving the 103 rules; adding the Roslynator.Analyzers package; keeping what fails the build today failing it.
 
 Out of scope: removing SonarAnalyzer (needs open points 1 to 4); writing own analyzers; changing which rules are
 wanted; any change to a build file in the pull request that adds this spec.
@@ -24,24 +24,25 @@ Assumptions, each also an open point where the owner can say otherwise:
 - "Wherever possible to Meziantou.Analyzer" means: where it has no rule that does the same, a compiler, .NET or
   Roslynator rule may replace the Sonar rule (open point 6).
 - A replacement that is stricter than the Sonar rule is accepted (open point 7).
-- "Full" holds for the forms that were tried, a few per rule. A review of this spec found three rules where a further
+- "Full" holds for the forms that were tried, a few per rule. A review of this spec found four rules where a further
   form slipped through. So each slice tries more forms before it switches a rule off (criterion 1), and a rule with a
   gap stays on 9.32, with its row in rules.md changed to "partial".
 - Rules that report nothing today are left as they are (open point 5).
 
 ## Acceptance criteria
 
-- [ ] 1. Given each of the 104 moved rules, with examples in at least two different forms that 9.32 reports (a rule
+- [ ] 1. Given each of the 103 moved rules, with examples in at least two different forms that 9.32 reports (a rule
   with only one form has one, and the pull request says so), when built with the new settings, then every form is
   reported by a replacement id, every replacement id in the rule's row of [rules.md](rules.md) is reported, and no
   moved Sonar id is.
-- [ ] 2. Given the build settings, when the Sonar rules they switch off are listed, then they are the 104 moved rules
+- [ ] 2. Given the build settings, when the Sonar rules they switch off are listed, then they are the 103 moved rules
   plus S3267 and S2325 (off today), and no other.
 - [ ] 3. Given code with a 301-line file, a comment line of 121 characters, 6 parameters, an empty `if` block,
   commented-out code, a 4th nesting level, 4 boolean operators, an assignment inside an argument, a `ToString` that
-  throws in an internal type, an unused public method of a private nested class, a public static field in an internal
-  type, or (in a test file) code that breaks S3972 or S3973, when built, then it fails with S104, S103, S107, S108,
-  S125, S134, S1067, S1121, S3877, S1144, S1104, S3972 or S3973, as today.
+  throws in an internal type, an unused public method of a private nested class, a public field of a private nested
+  class that is set but never read, a public static field in an internal type, or (in a test file) code that breaks
+  S3972 or S3973, when built, then it fails with S104, S103, S107, S108, S125, S134, S1067, S1121, S3877, S1144, S4487,
+  S1104, S3972 or S3973, as today.
 - [ ] 4. Given a moved rule broken in `tools/shared/ProgramRun.cs`, or in a tool built from a copy of the rule files
   (as `ToolFolderTests` does), when built, then the build fails with the replacement id.
 - [ ] 5. Given a class that holds only static members (RCS1102, a Roslynator warning by default that replaces no
@@ -63,7 +64,7 @@ A new `Analyzers.globalconfig` (`is_global = true`) in the root, added in `Direc
 - Not `.editorconfig`: the `.editorconfig` files with `root = true` under `tools/` cut the root one off, so it does
   not reach the shared tool code that SonarAnalyzer checks today.
 - Not named `.globalconfig`: that name is found automatically, also by the tools that have their own build files.
-- It holds `severity = none` for the 104 moved Sonar ids and `severity = warning` for every replacement id.
+- It holds `severity = none` for the 103 moved Sonar ids and `severity = warning` for every replacement id.
 - `dotnet_analyzer_diagnostic.category-roslynator.severity = none`. Without it, 15 rules of Roslynator.Analyzers are
   warnings by default and fail builds. A line for a single id wins over this one. The package's option
   `roslynator_analyzers.enabled_by_default = false` did not switch them off in this file.
@@ -117,8 +118,8 @@ exceptions in open point 4. The replacement is the one in its row. By the last s
 - Compiler and .NET rules only (32): S112, S818, S1848, S2166, S2259, S2275, S2290, S2344, S2346, S2376, S2486,
   S2930, S2995, S2996, S3256, S3264, S3655, S3871, S3881, S3904, S3963, S3971, S3984, S3998, S4015, S4052,
   S4423, S5034, S5547, S5773, S6610, S6678
-- IDE rules, without Meziantou or Roslynator (11): S1110, S1128, S1172, S1481, S1854, S2292, S2681, S2933, S3217,
-  S4201, S4487
+- IDE rules, without Meziantou or Roslynator (10): S1110, S1128, S1172, S1481, S1854, S2292, S2681, S2933, S3217,
+  S4201
 - Meziantou, without Roslynator (46): S1006, S1048, S1116, S1117, S1118, S1123, S1135, S1155, S1163, S1210,
   S1699, S2479, S2551, S2674, S2688, S3005, S3168, S3169, S3244, S3260, S3262, S3263, S3376, S3443, S3445, S3450,
   S3451, S3889, S3897, S3903, S3928, S3993, S4035, S4070, S4220, S4260, S4456, S4581, S4830, S6607, S6608, S6612,
@@ -156,16 +157,19 @@ ignore entry and the file's copy in `ToolFolderTests` go.
 | S1144 | 15 | at least: unused non-private methods, properties, constants, indexers and constructors, and fields set but never read, in private nested types; unused private set accessors in any type |
 | S108 | 14 | empty `if`, `for`, `foreach`, `while`, `do` and `lock` blocks; only some empty blocks are still found |
 
-### 2. Other rules with a partial replacement (59)
+### 2. Other rules with a partial replacement (60)
 
 S101, S1206, S1244, S1656, S1764, S1871, S1905, S1939, S2190, S2201, S2219, S2223, S2225, S2306, S2326, S2365, S2368,
 S2372, S2386, S2583, S2589, S2629, S2701, S2737, S2743, S2761, S2925, S2971, S3236, S3247, S3329, S3415, S3433,
-S3442, S3456, S3457, S3459, S3626, S3875, S3877, S3885, S3887, S3923, S3925, S3966, S4019, S4050, S4200, S4426, S4545,
-S4663, S5344, S5542, S6422, S6580, S6588, S6603, S6605, S6674
+S3442, S3456, S3457, S3459, S3626, S3875, S3877, S3885, S3887, S3923, S3925, S3966, S4019, S4050, S4200, S4426, S4487,
+S4545, S4663, S5344, S5542, S6422, S6580, S6588, S6603, S6605, S6674
 
 Option B for S103 adds a second package, `Roslynator.Formatting.Analyzers` (see "Licences"). For S2201, option B could
 also switch on IDE0058, which also covers a little of S3241. It reports 36 places in today's tests and
 `tools/model-bench`, so it is left off.
+
+S4487 stays on 9.32 because the migration must not check less: IDE0052 misses an `internal` or `public` field that is
+set but never read in a private nested class. Option B accepts that gap.
 
 ### 3. Other rules without a replacement (134)
 
@@ -250,14 +254,14 @@ How [rules.md](rules.md) was made: every rule got its own throwaway examples (br
 10.0.116, the package versions above and the .NET analyzers; only rule descriptors and diagnostics of SonarAnalyzer
 were used, not its source.
 
-The design was built once in a throwaway copy of the repository: with the code changes above, all 212 tests passed
-once S104 was switched off for the 5 added lines in `Jira.cs`. A moved rule broken in `ProgramRun.cs` failed the
-build. That trial still moved S103, S1144 and S3877; it was not repeated with the 104.
+The design was built once in a throwaway copy of the repository: with the code changes above, all 212 tests passed once
+S104 was switched off for the 5 added lines in `Jira.cs`. A moved rule broken in `ProgramRun.cs` failed the build. That
+trial still moved S103, S1144, S3877 and S4487; it was not repeated with the 103.
 
 Not verified:
 
-- Only a few forms per rule; "full" means full for those, and other "full" rows may have gaps like S103, S1144 and
-  S3877.
+- Only a few forms per rule; "full" means full for those, and other "full" rows may have gaps like S103, S1144, S3877
+  and S4487.
 - The moved rules' examples were not rebuilt under the planned settings, only tried one rule at a time during the
   comparison. Criterion 1 is that check.
 - MSTest, NUnit, NSubstitute and EF Core rules: the repository uses none of these.
