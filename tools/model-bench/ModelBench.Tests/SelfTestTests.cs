@@ -1,4 +1,5 @@
 using ModelBench.Authoring;
+using ModelBench.Copies;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -39,7 +40,10 @@ public sealed class SelfTestTests : IDisposable
     [InlineData("CS7036")]
     public async Task Assert_a_missing_member_error_on_the_start_counts_as_missing_member(string errorCode)
     {
-        MockTicketBuilds builds = new MockTicketBuilds { HiddenOnStart = MockTicketBuilds.BuildFailed(errorCode) };
+        MockTicketBuilds builds = new MockTicketBuilds
+        {
+            HiddenOnStart = MockTicketBuilds.CreateFailedBuild(errorCode),
+        };
 
         Assert.Equal(new Ready(FailedBy.MissingMember), await RunAsync(builds));
     }
@@ -47,7 +51,7 @@ public sealed class SelfTestTests : IDisposable
     [Fact]
     public async Task Assert_a_start_that_fails_the_check_is_not_ready()
     {
-        MockTicketBuilds builds = new MockTicketBuilds { CheckOfStart = MockTicketBuilds.BuildFailed("IDE0011") };
+        MockTicketBuilds builds = new MockTicketBuilds { CheckOfStart = MockTicketBuilds.CreateFailedBuild("IDE0011") };
 
         AssertNotReady("fails the check", await RunAsync(builds));
         Assert.Contains("IDE0011", _log.ToString(), StringComparison.Ordinal);
@@ -67,7 +71,10 @@ public sealed class SelfTestTests : IDisposable
     [InlineData("NU1101", "NU1101")]
     public async Task Assert_another_build_error_on_the_start_is_not_ready(string named, params string[] errorCodes)
     {
-        MockTicketBuilds builds = new MockTicketBuilds { HiddenOnStart = MockTicketBuilds.BuildFailed(errorCodes) };
+        MockTicketBuilds builds = new MockTicketBuilds
+        {
+            HiddenOnStart = MockTicketBuilds.CreateFailedBuild(errorCodes),
+        };
 
         AssertNotReady($"do not build on the start: {named}", await RunAsync(builds));
     }
@@ -75,7 +82,7 @@ public sealed class SelfTestTests : IDisposable
     [Fact]
     public async Task Assert_a_start_without_a_failing_test_or_compile_error_is_not_ready()
     {
-        MockTicketBuilds builds = new MockTicketBuilds { HiddenOnStart = MockTicketBuilds.BuildFailed() };
+        MockTicketBuilds builds = new MockTicketBuilds { HiddenOnStart = MockTicketBuilds.CreateFailedBuild() };
 
         AssertNotReady("neither", await RunAsync(builds));
     }
@@ -98,6 +105,30 @@ public sealed class SelfTestTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_reference_that_breaks_the_check_is_not_ready()
+    {
+        MockTicketBuilds builds = new MockTicketBuilds
+        {
+            CheckOfReference = MockTicketBuilds.CreateFailedBuild("IDE0011"),
+        };
+
+        AssertNotReady("failed run 1 of 5: CheckFailed", await RunAsync(builds));
+    }
+
+    [Fact]
+    public async Task Assert_one_ticket_that_is_not_ready_fails_the_whole_run_before_a_ready_one()
+    {
+        _repository.AddTicketWithoutReference("1-1-unsolved");
+
+        bool areReady = await CreateSelfTest(new MockTicketBuilds())
+            .AreReadyAsync(Ticket.ReadAll(_repository.Files.BenchFolder));
+
+        Assert.False(areReady);
+        Assert.Contains("1-1-unsolved: Not ready: no reference", _log.ToString(), StringComparison.Ordinal);
+        Assert.Contains($"{MockRepository.TicketName}: Ready", _log.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_a_missing_reference_is_not_ready()
     {
         File.Delete(_repository.ReadTicket().ReferenceDiff);
@@ -116,6 +147,9 @@ public sealed class SelfTestTests : IDisposable
     private static void AssertNotReady(string reason, SelfTestResult result) =>
         Assert.Contains(reason, Assert.IsType<NotReady>(result).Why, StringComparison.Ordinal);
 
+    private SelfTest CreateSelfTest(MockTicketBuilds builds) =>
+        new SelfTest(_repository.Files, builds.Host, GraderFixture.Generous, _log);
+
     private Task<SelfTestResult> RunAsync(MockTicketBuilds builds) =>
-        new SelfTest(_repository.Files, builds.Host, GraderFixture.Generous, _log).RunAsync(_repository.ReadTicket());
+        CreateSelfTest(builds).RunAsync(_repository.ReadTicket());
 }

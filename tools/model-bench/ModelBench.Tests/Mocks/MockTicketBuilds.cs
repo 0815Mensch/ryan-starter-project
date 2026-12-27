@@ -22,12 +22,14 @@ internal sealed class MockTicketBuilds
 
     public ProcessOutcome HiddenOnStart { get; init; } = TestsFailed;
 
+    public ProcessOutcome CheckOfReference { get; init; } = Passed;
+
     public Queue<ProcessOutcome> HiddenOnReference { get; } =
         new Queue<ProcessOutcome>(Enumerable.Repeat(Passed, SelfTest.ReferenceRuns));
 
     public MockBuildHost Host => new MockBuildHost(command => Task.FromResult<BuildRun>(new Ran(Answer(command))));
 
-    public static ProcessOutcome BuildFailed(params string[] errorCodes) =>
+    public static ProcessOutcome CreateFailedBuild(params string[] errorCodes) =>
         new Finished(
             ExitCode: 1,
             Output: string.Concat(errorCodes.Select(code => $"Fee.cs(1,1): error {code}: broken\n")),
@@ -51,7 +53,7 @@ internal sealed class MockTicketBuilds
         {
             (true, true) => CheckOfStart,
             (true, false) => HiddenOnStart,
-            (false, true) => Passed,
+            (false, true) => CheckOfReference,
             (false, false) => HiddenOnReference.Dequeue(),
         };
 }

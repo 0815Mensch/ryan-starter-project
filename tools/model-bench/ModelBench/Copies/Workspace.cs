@@ -59,7 +59,11 @@ public sealed class Workspace
     public void Apply(string diffFile)
     {
         using TemporaryFolder applyFolder = TemporaryFolder.Create("apply");
-        ApplyDiff(diffFile, Root, applyFolder.Path, Git.CreateBenchEnvironment(applyFolder));
+        ApplyDiff(
+            diffFile: diffFile,
+            root: Root,
+            scratchFolder: applyFolder.Path,
+            environment: Git.CreateBenchEnvironment(applyFolder));
     }
 
     public string DiffFromStart()
@@ -140,7 +144,11 @@ public sealed class Workspace
     {
         if (File.Exists(ticket.StartDiff))
         {
-            ApplyDiff(ticket.StartDiff, LocateCopyFolder(workFolder.Path), workFolder.Path, environment);
+            ApplyDiff(
+                diffFile: ticket.StartDiff,
+                root: LocateCopyFolder(workFolder.Path),
+                scratchFolder: workFolder.Path,
+                environment: environment);
         }
     }
 

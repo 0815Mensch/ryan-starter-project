@@ -18,7 +18,12 @@ internal sealed class MockRepository : IDisposable
 
     private const string Project = "tools/model-bench/project/";
 
-    private const string TicketFolder = "tools/model-bench/tickets/" + TicketName + "/";
+    private const string TicketsFolder = "tools/model-bench/tickets/";
+
+    private const string TicketFolder = TicketsFolder + TicketName + "/";
+
+    private static readonly string[] ChangeToMended =
+        MockDiff.ChangeCents(from: StartLine, lineAfter: "}", to: MendedLine);
 
     private readonly TemporaryFolder _folder;
 
@@ -37,11 +42,14 @@ internal sealed class MockRepository : IDisposable
         MockRepository repository = new MockRepository(TemporaryFolder.Create("mock-repository"), lineEnd);
         repository.WriteRootFiles();
         repository.WriteProject();
-        repository.WriteTicket();
+        repository.WriteTicket(TicketFolder);
+        repository.Write(TicketFolder + "reference.diff", ChangeToMended);
         return repository;
     }
 
     public Ticket ReadTicket() => Assert.Single(Ticket.ReadAll(Files.BenchFolder));
+
+    public void AddTicketWithoutReference(string name) => WriteTicket(TicketsFolder + name + "/");
 
     public void Dispose() => _folder.Dispose();
 
@@ -73,12 +81,11 @@ internal sealed class MockRepository : IDisposable
         Write(Project + "src/.git/config", "[core]");
     }
 
-    private void WriteTicket()
+    private void WriteTicket(string folder)
     {
-        Write(TicketFolder + "ticket.md", TicketTitle);
-        Write(TicketFolder + "hidden/" + HiddenFile, "// hidden");
-        Write(TicketFolder + "start.diff", MockDiff.ChangeCents(from: MendedLine, lineAfter: "}", to: StartLine));
-        Write(TicketFolder + "reference.diff", MockDiff.ChangeCents(from: StartLine, lineAfter: "}", to: MendedLine));
+        Write(folder + "ticket.md", TicketTitle);
+        Write(folder + "hidden/" + HiddenFile, "// hidden");
+        Write(folder + "start.diff", MockDiff.ChangeCents(from: MendedLine, lineAfter: "}", to: StartLine));
     }
 
     private void Write(string file, params string[] lines)

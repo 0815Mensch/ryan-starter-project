@@ -19,6 +19,20 @@ public sealed partial class SelfTest(
 
     private readonly Grader _grader = new Grader(files, host);
 
+    public async Task<bool> AreReadyAsync(IReadOnlyList<Ticket> tickets)
+    {
+        List<SelfTestResult> results = [];
+        foreach (Ticket ticket in tickets)
+        {
+            await log.WriteLineAsync($"Self-test of {ticket.Name}");
+            SelfTestResult result = await RunAsync(ticket);
+            await log.WriteLineAsync($"{ticket.Name}: {result.Summary}");
+            results.Add(result);
+        }
+
+        return results.TrueForAll(result => result is Ready);
+    }
+
     public async Task<SelfTestResult> RunAsync(Ticket ticket)
     {
         using TemporaryFolder folder = TemporaryFolder.Create("self-test");

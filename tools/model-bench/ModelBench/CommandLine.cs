@@ -185,16 +185,7 @@ public sealed class CommandLine(
             CreateBuildHost(command.Builds),
             TimeSpan.FromMinutes(command.Limits.BuildMinutes),
             output);
-        ExitCode exitCode = ExitCode.Done;
-        foreach (Ticket ticket in tickets)
-        {
-            await output.WriteLineAsync($"Self-test of {ticket.Name}");
-            SelfTestResult result = await selfTest.RunAsync(ticket);
-            await output.WriteLineAsync($"{ticket.Name}: {result.Summary}");
-            exitCode = result is Ready ? exitCode : ExitCode.Stopped;
-        }
-
-        return exitCode;
+        return await selfTest.AreReadyAsync(tickets) ? ExitCode.Done : ExitCode.Stopped;
     }
 
     private async Task<ExitCode> RunTicketAsync(RunCommand command, RepositoryFiles files)
