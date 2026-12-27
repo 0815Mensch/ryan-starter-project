@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace Starter.Tests;
 
 public sealed class JiraSearchTests : IDisposable
@@ -21,7 +23,7 @@ public sealed class JiraSearchTests : IDisposable
     [Fact]
     public void Assert_each_issue_is_one_line_in_the_order_of_jira()
     {
-        _jira.Answer(Search, status: 200, $$"""{"issues":[{{Soup}},{{Pie}}],"isLast":true}""");
+        _jira.Answer(Search, HttpStatusCode.OK, $$"""{"issues":[{{Soup}},{{Pie}}],"isLast":true}""");
 
         ProgramRun run = RunSearch();
 
@@ -32,7 +34,7 @@ public sealed class JiraSearchTests : IDisposable
     [Fact]
     public void Assert_one_more_line_says_that_jira_has_more_issues()
     {
-        _jira.Answer(Search, status: 200, $$"""{"issues":[{{Soup}}],"nextPageToken":"dessert"}""");
+        _jira.Answer(Search, HttpStatusCode.OK, $$"""{"issues":[{{Soup}}],"nextPageToken":"dessert"}""");
 
         ProgramRun run = RunSearch();
 
@@ -43,8 +45,8 @@ public sealed class JiraSearchTests : IDisposable
     [Fact]
     public void Assert_a_search_without_a_result_says_so()
     {
-        _jira.Answer(Search, status: 200, """{"issues":[]}""");
-        _jira.Answer(JiraScript.Myself, status: 200, "{}");
+        _jira.Answer(Search, HttpStatusCode.OK, """{"issues":[]}""");
+        _jira.Answer(JiraScript.Myself, HttpStatusCode.OK, "{}");
 
         ProgramRun run = RunSearch();
 
@@ -53,13 +55,13 @@ public sealed class JiraSearchTests : IDisposable
     }
 
     [Theory]
-    [InlineData(200, """{"issues":[]}""")]
-    [InlineData(400, """{"errorMessages":["The field does not exist."]}""")]
-    [InlineData(404, "")]
-    public void Assert_a_refused_login_is_the_only_reason_given(int status, string body)
+    [InlineData(HttpStatusCode.OK, """{"issues":[]}""")]
+    [InlineData(HttpStatusCode.BadRequest, """{"errorMessages":["The field does not exist."]}""")]
+    [InlineData(HttpStatusCode.NotFound, "")]
+    public void Assert_a_refused_login_is_the_only_reason_given(HttpStatusCode status, string body)
     {
         _jira.Answer(Search, status, body);
-        _jira.Answer(JiraScript.Myself, status: 401, "");
+        _jira.Answer(JiraScript.Myself, HttpStatusCode.Unauthorized, "");
 
         ProgramRun run = RunSearch();
 
@@ -70,7 +72,7 @@ public sealed class JiraSearchTests : IDisposable
     [Fact]
     public void Assert_a_login_refused_at_once_is_not_asked_for_again()
     {
-        _jira.Answer(Search, status: 401, """{"message":"Unauthorized"}""");
+        _jira.Answer(Search, HttpStatusCode.Unauthorized, """{"message":"Unauthorized"}""");
 
         ProgramRun run = RunSearch();
 
@@ -84,7 +86,7 @@ public sealed class JiraSearchTests : IDisposable
     {
         const string soup =
             """{"key":"A-1","fields":{"summary":"\u001b[31mHot\r\nsoup\u0007\udb40\udc41","status":{"name":"Done"}}}""";
-        _jira.Answer(Search, status: 200, $$"""{"issues":[{{soup}}]}""");
+        _jira.Answer(Search, HttpStatusCode.OK, $$"""{"issues":[{{soup}}]}""");
 
         ProgramRun run = RunSearch();
 
