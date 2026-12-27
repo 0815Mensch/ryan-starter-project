@@ -105,11 +105,7 @@ public sealed class CheckOpenPrsTests : IDisposable
         string marker = Path.Combine(_folder, "check-ran");
         ChangeMain(file: CheckFile, content: $"touch '{marker}'\n");
         OpenPullRequest(number: 4, file: "bread.txt", content: "rye\n");
-        _pulls.Answer(page: 1, _pulls.All);
-        ProcessStartInfo start = ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _clone);
-        _gh.PutFirstOnPath(start);
-
-        ProgramRun run = ProgramRun.Start(start);
+        ProgramRun run = RunScript(answersComments: false);
 
         Assert.StartsWith("gh failed: ", run.Output);
         Assert.False(File.Exists(marker));
@@ -198,17 +194,15 @@ public sealed class CheckOpenPrsTests : IDisposable
         OpenPullRequest(number: 4, file: FileThatFailsTheCheck, content: "");
         OpenPullRequest(number: 9, file: Menu, content: "stew\n");
         ChangeMain(file: Menu, content: "salad\n");
-        string head4 = ReadShortHead(4);
-        string head9 = ReadShortHead(9);
 
         ProgramRun run = RunScript();
 
         string[] lines = run.Output.Split('\n');
         string log = lines[0].Split("all output in ")[1].TrimEnd(':');
-        Assert.StartsWith($"#4 {head4} check:failed review:no proof:no fails the check", lines[0]);
+        Assert.StartsWith($"#4 {ReadShortHead(4)} check:failed review:no proof:no fails the check", lines[0]);
         Assert.Equal("step 6", lines[1]);
         Assert.Equal("step 20", lines[15]);
-        Assert.StartsWith($"#9 {head9} check:failed review:no proof:no conflicts", lines[16]);
+        Assert.StartsWith($"#9 {ReadShortHead(9)} check:failed review:no proof:no conflicts", lines[16]);
         Assert.EndsWith(": 2 failed.", lines[17]);
         Assert.StartsWith("step 1\n", File.ReadAllText(log));
         Directory.Delete(Path.Combine(log, ".."), recursive: true);
@@ -316,14 +310,18 @@ public sealed class CheckOpenPrsTests : IDisposable
     }
 
     private void OpenPullRequest(
-        int number, string file, string content, bool isDraft = false, string? headRepository = Repository)
+        int number,
+        string file,
+        string content,
+        bool isDraft = false,
+        string? headRepository = Repository)
     {
         RunGit(_clone, "checkout", "-q", "-b", $"pull-{number}", "main");
         Commit(file: file, content: content);
         RunGit(_clone, "push", "-q", "origin", $"HEAD:refs/pull/{number}/head");
         string sha = RunGit(_clone, "rev-parse", "HEAD").Trim();
         RunGit(_clone, "checkout", "-q", "main");
-        _pulls.Add(number, isDraft, headRepository, sha);
+        _pulls.Add(number: number, isDraft: isDraft, headRepository: headRepository, sha: sha);
     }
 
     private void ChangeMain(string file, string content)
@@ -364,14 +362,18 @@ public sealed class CheckOpenPrsTests : IDisposable
         return run.Output;
     }
 
-    private ProgramRun RunScript(bool answersList = true)
+    private ProgramRun RunScript(bool answersList = true, bool answersComments = true)
     {
         if (answersList)
         {
             _pulls.Answer(page: 1, _pulls.All);
         }
 
-        _comments.Answer(_pulls.Numbers);
+        if (answersComments)
+        {
+            _comments.Answer(_pulls.Numbers);
+        }
+
         ProcessStartInfo start = ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _clone);
         _gh.PutFirstOnPath(start);
         return ProgramRun.Start(start);
