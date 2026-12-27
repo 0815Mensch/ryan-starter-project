@@ -58,3 +58,10 @@ internal static class JiraScript
 }
 
 internal sealed record JiraSettings(string? Site, string? Email = null, string? Token = null, string? Proxy = null);
+
+internal enum JiraExitCode
+{
+    Done = 0,
+    Refused = 1,
+    WrongUsage = 2,
+}

@@ -19,6 +19,7 @@ internal static partial class Jira
         "Wrong command or arguments. Usage: search <jql> | move <key> <status> | comment <key> <file>";
     private const string SentenceMarks = ".,;:!?'";
     private const int MostIssues = 50;
+    private const int FormatVersion = 1;
 
     private static readonly UTF8Encoding StrictUtf8 =
         new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
@@ -30,17 +31,17 @@ internal static partial class Jira
     {
         try
         {
-            Print(await RunAsync(arguments));
+            PrintLinesWithoutControlCharacters(await RunAsync(arguments));
             return (int)ExitCode.Done;
         }
         catch (ProblemException problem)
         {
-            Print([problem.Message]);
+            PrintLinesWithoutControlCharacters([problem.Message]);
             return (int)problem.ExitCode;
         }
     }
 
-    private static void Print(IReadOnlyList<string> lines)
+    private static void PrintLinesWithoutControlCharacters(IReadOnlyList<string> lines)
     {
         foreach (string line in lines)
         {
@@ -114,9 +115,7 @@ internal static partial class Jira
     {
         try
         {
-            List<string> lines = File.ReadAllLines(file, StrictUtf8)
-                .Where(line => !string.IsNullOrWhiteSpace(line))
-                .ToList();
+            List<string> lines = File.ReadAllLines(file, StrictUtf8).Where(line => line.Trim().Length > 0).ToList();
             return lines.Count > 0
                 ? lines
                 : throw new ProblemException(ExitCode.WrongUsage, $"{file} holds no text.");
@@ -220,7 +219,7 @@ internal static partial class Jira
     [method: JsonConstructor]
     private readonly record struct Transition(string Id, Status To);
 
-    private sealed record Document(IReadOnlyList<Paragraph> Content, string Type = "doc", int Version = 1);
+    private sealed record Document(IReadOnlyList<Paragraph> Content, string Type = "doc", int Version = FormatVersion);
 
     private sealed record Paragraph(IReadOnlyList<TextPart> Content, string Type = "paragraph");
 
@@ -242,6 +241,7 @@ internal static partial class Jira
 internal sealed class JiraSite : IDisposable
 {
     private const int SecondsToAnswer = 30;
+    private const int RestVersion = 3;
 
     private static readonly JsonSerializerOptions Shape = new JsonSerializerOptions(JsonSerializerDefaults.Web)
     {
@@ -259,7 +259,7 @@ internal sealed class JiraSite : IDisposable
         _client = new HttpClient(
             new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = !address.IsLoopback })
         {
-            BaseAddress = new Uri($"{address.GetLeftPart(UriPartial.Path).TrimEnd('/')}/rest/api/3/"),
+            BaseAddress = new Uri($"{address.GetLeftPart(UriPartial.Path).TrimEnd('/')}/rest/api/{RestVersion}/"),
             Timeout = TimeSpan.FromSeconds(SecondsToAnswer),
         };
         _client.DefaultRequestHeaders.Authorization = login;
@@ -289,7 +289,7 @@ internal sealed class JiraSite : IDisposable
 
     private async Task<ProblemException> DescribeErrorAsync(HttpStatusCode status, byte[] body)
     {
-        if ((int)status is >= 400 and < 500)
+        if (status is >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError)
         {
             await ThrowIfLoginIsRefusedAsync();
         }

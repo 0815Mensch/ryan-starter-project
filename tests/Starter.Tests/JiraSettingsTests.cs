@@ -24,7 +24,7 @@ public sealed class JiraSettingsTests : IDisposable
         ProgramRun run = JiraScript.SearchForSoup(new JiraSettings(site));
 
         Assert.Equal($"{expected}\n", run.Output);
-        Assert.Equal(2, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.WrongUsage, run.ExitCode);
     }
 
     [Theory]
@@ -36,7 +36,7 @@ public sealed class JiraSettingsTests : IDisposable
         ProgramRun run = JiraScript.SearchForSoup(new JiraSettings(Site: _jira.Address, Email: email, Token: token));
 
         Assert.Equal($"{expected}\n", run.Output);
-        Assert.Equal(2, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.WrongUsage, run.ExitCode);
         Assert.Empty(_jira.Requests);
     }
 
@@ -60,7 +60,7 @@ public sealed class JiraSettingsTests : IDisposable
         ProgramRun run = JiraScript.SearchForSoup(new JiraSettings(_jira.Address));
 
         Assert.Null(Assert.Single(_jira.Requests).Authorization);
-        Assert.Equal(0, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
     }
 
     [Theory]
@@ -103,7 +103,7 @@ public sealed class JiraSettingsTests : IDisposable
 
         Assert.StartsWith("Wrong command or arguments. Usage: ", run.Output);
         Assert.Equal(1, run.Output.Count(character => character == '\n'));
-        Assert.Equal(2, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.WrongUsage, run.ExitCode);
         Assert.Empty(_jira.Requests);
     }
 }
