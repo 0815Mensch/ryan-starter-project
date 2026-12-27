@@ -90,25 +90,24 @@ internal static partial class Jira
         using JiraSite site = Connect();
         MovableIssue issue = await site.GetAsync<MovableIssue>($"issue/{key}?fields=status&expand=transitions");
         string oldStatus = issue.Fields.Status.Name;
-        if (oldStatus.Equals(status, StringComparison.OrdinalIgnoreCase))
+        if (IsWanted(issue.Fields.Status))
         {
             return [$"{key} is already {oldStatus}."];
         }
 
-        List<Transition> transitions = issue.Transitions
-            .Where(transition => transition.To.Name.Equals(status, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        if (transitions.Count == 0)
-        {
-            IEnumerable<string> statuses = issue.Transitions.Select(transition => transition.To.Name).Distinct();
-            throw new ProblemException(
+        IEnumerable<string> statuses = issue.Transitions.Select(transition => transition.To.Name).Distinct();
+        Transition transition = issue.Transitions
+            .Where(candidate => IsWanted(candidate.To))
+            .Select(candidate => (Transition?)candidate)
+            .FirstOrDefault()
+            ?? throw new ProblemException(
                 ExitCode.Refused,
                 $"{key} cannot go from {oldStatus} to \"{status}\"."
                 + $" It can go to: {string.Join(", ", statuses.DefaultIfEmpty("nothing"))}");
-        }
+        await site.PostAsync($"issue/{key}/transitions", new { transition = new { id = transition.Id } });
+        return [$"{key} {oldStatus} -> {transition.To.Name}"];
 
-        await site.PostAsync($"issue/{key}/transitions", new { transition = new { id = transitions[0].Id } });
-        return [$"{key} {oldStatus} -> {transitions[0].To.Name}"];
+        bool IsWanted(Status other) => other.Name.Equals(status, StringComparison.OrdinalIgnoreCase);
     }
 
     private static List<string> ReadLines(string file)
