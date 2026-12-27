@@ -39,7 +39,7 @@ public static class Weakening
         $@"<PackageReference\s{InsideTag}\b(Remove|Update)\s*=[^>]*",
         Safe);
 
-    private static readonly Regex CompiledFiles = new Regex(@"<Compile\s", Safe);
+    private static readonly Regex CompiledFiles = new Regex("""<(Compile|Csc)\s|["']Compile["']""", Safe);
 
     private static readonly Regex ProjectElement = new Regex(@"<Project\b", Safe);
 
@@ -63,7 +63,7 @@ public static class Weakening
         IReadOnlyList<string> modelFiles)
     {
         bool areFilesCompiledByName = modelFiles.Any(
-            file => !IsDocument(file) && CompiledFiles.IsMatch(ReadText(Path.Combine(modelFolder, file))));
+            file => CompiledFiles.IsMatch(ReadText(Path.Combine(modelFolder, file))));
         IEnumerable<string> read = modelFiles.Where(
             file => areFilesCompiledByName
                 || !IsDocument(file)

@@ -46,7 +46,7 @@ Both grades always run, each in a new folder that is thrown away. Only the exit 
 | Check | All files of the model, then the project's `.githooks/check` |
 
 - Rule files are always those of the start: the build rules, `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.githooks/` and the root's `tools/`. An added `Directory.Build.*`, `.editorconfig` or `.globalconfig` is left out in any folder.
-- An added line that weakens warnings or analyzers, such as `NoWarn` or `#pragma warning disable`, fails the check. So does a new file with a name analyzers skip, such as `*.g.cs`. A Markdown file is searched only if the build could read it: it holds a `Project` element, or a file of the work has a `Compile` element. Code written to hide a weakening can still get past this search.
+- An added line that weakens warnings or analyzers, such as `NoWarn` or `#pragma warning disable`, fails the check. So does a new file with a name analyzers skip, such as `*.g.cs`. A Markdown file is searched only if the build could read it: it holds a `Project` element, or any file of the work compiles files by name. Code written to hide a weakening can still get past this search.
 - `HasTouchedRules` in the result says whether the model did any of this.
 - Links in the work are left out.
 - A build gets only the variables of your computer that it needs, such as `PATH`.

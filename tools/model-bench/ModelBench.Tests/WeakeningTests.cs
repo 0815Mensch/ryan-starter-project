@@ -129,6 +129,7 @@ public sealed class WeakeningTests : IDisposable
     [Theory]
     [InlineData("<Import Project=\"../docs/notes.md\" />", "<Project><NoWarn>CS0168</NoWarn></Project>")]
     [InlineData("<ProjectReference Include=\"../docs/notes.md\" />", "<Project><NoWarn>CS0168</NoWarn></Project>")]
+    [InlineData("<Output TaskParameter=\"Include\" ItemName=\"Compile\" />", "#pragma warning disable CS0168")]
     [InlineData("<Compile Include=\"../docs/notes.md\" />", "#pragma warning disable CS0168")]
     public void Assert_a_weakening_in_a_document_the_build_reads_is_found(string buildLine, string documentText)
     {
@@ -136,6 +137,21 @@ public sealed class WeakeningTests : IDisposable
         WriteModelFile(BuildFile, buildLine, new UTF8Encoding());
 
         Assert.StartsWith(Document, Assert.Single(Find(Document, BuildFile)), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("<Import Project=\"../docs/build.md\" />")]
+    [InlineData("<ProjectReference Include=\"../docs/build.md\" />")]
+    public void Assert_a_weakening_in_a_document_that_another_document_compiles_is_found(string buildLine)
+    {
+        const string buildDocument = "docs/build.md";
+        WriteModelFile(Document, "#pragma warning disable CS0168", new UTF8Encoding());
+        WriteModelFile(buildDocument, "<Project><Compile Include=\"notes.md\" /></Project>", new UTF8Encoding());
+        WriteModelFile(BuildFile, buildLine, new UTF8Encoding());
+
+        string finding = Assert.Single(Find(Document, buildDocument, BuildFile));
+
+        Assert.StartsWith(Document, finding, StringComparison.Ordinal);
     }
 
     [Fact]
