@@ -14,4 +14,12 @@ public class LateFeeTests
 
         Assert.Equal(ThreeDaysLateCents, cents);
     }
+
+    [Fact]
+    public void Assert_a_return_before_the_due_day_costs_nothing()
+    {
+        int cents = LateFee.Cents(due: Due, returned: Due.AddDays(-ThreeDays));
+
+        Assert.Equal(0, cents);
+    }
 }
