@@ -78,7 +78,7 @@ Epic:
 
 ## Writing to the tracker
 
-- Where `JIRA_SITE_URL` is set, search, move and comment with the script, several commands in one shell call. It prints about one line per ticket, and its commands do not count as tracker calls:
+- Where `JIRA_SITE_URL` is set and the project's tracker is Jira, search, move and comment with the script, several commands in one shell call. It prints about one line per ticket, and its commands do not count as tracker calls:
 
   ```
   dotnet run tools/jira/Jira.cs -- search 'project = ABC AND status = "Human Review"'

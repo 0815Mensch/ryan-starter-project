@@ -30,7 +30,7 @@ Creating a ticket, reading or changing a description, other fields, reading comm
 - [x] 10. Given a host that the network of a cloud session does not allow, so that its proxy answers the connection with 403, then the one line names the host and says to save a network secret for it, and the exit code is 1. Any other failure of a proxy is a problem as in criterion 9.
 
 ### Use
-- [x] 11. The handling-tickets skill says: where `JIRA_SITE_URL` is set, a session searches, moves and comments with the script, several commands in one shell call, and these do not count as tracker calls. No other skill or agent file says otherwise.
+- [x] 11. The handling-tickets skill says: where `JIRA_SITE_URL` is set and the project's tracker is Jira (the owner's decision: the script is only for such projects), a session searches, moves and comments with the script, several commands in one shell call, and these do not count as tracker calls. No other skill or agent file says otherwise.
 - [x] 12. The wiki's setup page says how to set up the login. Cloud session: a network secret of type basic for the site's host, with the account's e-mail address and an API token, `JIRA_SITE_URL` as a variable of the environment, the other two variables unset. PC: all three variables in the user's environment. The token is typed only into the secret form or the PC's environment, never into a chat, a command or a file of the repository. The page names no site.
 - [ ] 13. In a cloud session with the network secret saved, the three commands work against a real Jira site. The pull request gives, for each command, the size of its output and of the connector's answer for the same job.
 - [ ] 14. On a PC with the three variables set, the three commands work against a real Jira site.
