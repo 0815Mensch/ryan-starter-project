@@ -591,7 +591,7 @@ Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  /
 
 Not copied: `skills/` and `.agents/skills` (the skill copy change's originals and second copy), `install.sh`, `tools/check-open-prs` (the coordinating session's), `tools/local-bridge` (needs MCP) and `tools/skill-copy`; the copy's check script is `project/.githooks/check` and calls none of them. `tools/pr-status` and `tools/shared` are copied, so that the skills' files are complete (`tools/pr-status` compiles `tools/shared`), but it calls GitHub with the user's login: the shell list refuses it, directly and through `wait-job`, so a session skips it. Before Step 2, search the skills for scripts they run; one not listed here is added to the copy or named above.
 
-`writer-skills.md` is the brief of criterion 35: the Prompt template of `coordinating-subagents`, each line filled from the ticket as rules.md says. Its first paragraph names what replaces real work (the ticket is the tracker entry, `origin` is all there is of GitHub, nobody answers, temporary clones in the temporary folder, finished work left in the copy), and its last line asks for `READY` or `BLOCKED`. It has no review line of its own: the reviews are the setup's reviewer, after the reply.
+`writer-skills.md` is the brief of criterion 35: the Prompt template of `coordinating-subagents`, each line filled from the ticket as rules.md says. Its first paragraph names what replaces real work (the ticket is the tracker entry and the spec, the skills' reviews are waived, `origin` is all there is of GitHub, nobody answers, temporary clones in the temporary folder, finished work left in the copy), and its last line asks for `READY` or `BLOCKED`. Its `Reviews` line is `none`, and the reviews its skills ask for are waived, as rules.md says: the reviews are the setup's reviewer, after the reply.
 
 Local models come later (Task 9A): until then a setup with a local role is refused whatever else it names. Takeover and `CanBuild: false` are tested here with mock sessions.
 
@@ -623,7 +623,7 @@ Assert_skilled_commands_are_refused(string command)  // theory: curl, wget, gh, 
     // a changed tools/ script, git remote add | set-url, git clone https://..., git push <other>, git config --global, sh new-script.sh, bash -c, any path outside
 Assert_subagent_tokens_count_to_the_role_that_started_them()
 Assert_an_outside_path_of_a_subagent_is_flagged()    // from the guard's log, not the transcript
-Assert_the_skilled_writer_prompt_says_what_replaces_real_work()  // ticket = tracker, origin, nobody answers, temporary folder, finished work left in the copy
+Assert_the_skilled_writer_prompt_says_what_replaces_real_work()  // ticket = tracker and spec, origin, nobody answers, skills' reviews waived, temporary folder, finished work left in the copy, no spec or plan file
 Assert_the_skilled_brief_fills_every_line_from_the_ticket()  // criterion 35's table; the Story, scope and criteria verbatim
 Assert_a_blocked_reply_is_stored_not_answered_and_graded_by_hidden_tests()
 Assert_a_skilled_fix_round_ends_with_the_reply_line()

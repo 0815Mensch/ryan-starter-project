@@ -85,7 +85,7 @@ The [spec](../spec.md) says each criterion in one or two sentences. This file ho
 
 
 ### Writer with skills
-**35.** Given a session with skills (a writer, a local writer in any wrapper (criterion 31), and its fix rounds after a review), then its prompt is `tools/model-bench/writer-skills.md`: the Prompt template of `coordinating-subagents`, each line filled from the ticket as this table says. Its first paragraph is fixed text: nobody answers questions, so decide and go on; the ticket is the tracker entry; `origin` in the copy is all there is of GitHub; temporary clones go in the temporary folder; the finished work stays in the copy, committed or not; the ticket is the spec, so the spec, plan and code reviews of spec-driven-development are waived here and no spec, plan or notes file is written; and this session is a worker of a coordinating session that is not here, so it is not the master session, whatever `AGENTS.md` says about starting as one.
+**35.** Given a session with skills (a writer, a local writer in any wrapper (criterion 31), and its fix rounds after a review), then its prompt is `tools/model-bench/writer-skills.md`: the Prompt template of `coordinating-subagents`, each line filled from the ticket as this table says. Its first paragraph is fixed text: nobody answers questions, so decide and go on; the ticket is the tracker entry; `origin` in the copy is all there is of GitHub; temporary clones go in the temporary folder; the finished work stays in the copy, committed or not; the ticket is the spec, so every review that spec-driven-development or reviewing-work asks for (spec, plan, code, security, final) is waived here, the spec is not finalized, and no spec, plan or notes file is written; and this session is a worker of a coordinating session that is not here, so it is not the master session, whatever `AGENTS.md` says about starting as one.
 
 | Line | Filled with |
 |---|---|
@@ -96,7 +96,7 @@ The [spec](../spec.md) says each criterion in one or two sentences. This file ho
 | Stop and report if | the design is ambiguous or another file must change: then the reply is `BLOCKED` |
 | Leave to master | nothing: there is no tracker and no merge |
 | Commit | `"<KEY>: <summary>"`, `<KEY>` the ticket's folder name |
-| Reviews | none: the setup's reviewer, if any, gets the work after the reply; the session does not review its own work or start a review subagent, and the reviews of its skills are waived as above |
+| Reviews | none: the setup's reviewer, if any, gets the work after the reply; the session does not review its own work or start a review subagent, and every review its skills ask for is waived as above |
 | Over 150k tokens | none: the session does not hand over; the runner's limits apply |
 | Reply | the last turn is one line alone: `READY`, or `BLOCKED <what it needs>` |
 
