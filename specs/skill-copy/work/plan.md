@@ -13,6 +13,7 @@
 ## Global Constraints
 
 - Every machine has the .NET 10 SDK. A tool uses no package, so its folder has no `packages.lock.json`.
+- One tool, one folder, one command line, and one file for each command: `CopyCommand.cs`, `CheckCommand.cs`, `UpdateCommand.cs`. Code that two commands use is in a file of neither. `update` runs `check` by calling `CheckCommand.Check`.
 - The command is `(cd tools/skill-copy && dotnet run SkillCopy.cs -- <command>)`, the same text in every repository. No file of a tool folder or of the shared code (`tools/shared`) differs between the repositories.
 - Exit code 0 when all is well or nothing is to do, 1 for every refusal and failure. Every message is one line on standard output, in plain English, with paths from the repository root and `/` between folders on every system.
 - The tool holds no name of a repository, a tracker or a branch. The remote is `origin`. The pull request is opened with `gh api`.
@@ -43,7 +44,7 @@
 tools/skill-copy/
   SkillCopy.cs           the file that is started: reads the command, prints, gives the exit code
   Layout.cs              names of the folders and files, and the repository root
-  SkillFolder.cs         lists the files below a folder
+  SkillFolder.cs         lists the files below a folder and makes one folder equal to another
   CopyCommand.cs         copy
   FileText.cs            line endings and hashes
   CheckCommand.cs        check: gathers the problems of every part
@@ -286,8 +287,8 @@ git commit -m "<KEY>: wait-job runs from its folder and starts its job in the ro
 - Consumes: `ForeignRepository`, `BuildWithTheStarterRules` (Task 1); `ToolLauncher.PrepareStart`, `ProgramRun`.
 - Produces:
   - `Layout` in `Layout.cs`: `const string Originals = "skills"`, `static readonly string[] CopyFolders = [".claude/skills", ".agents/skills"]`, `const string SkillFile = "SKILL.md"`, and `static string FindRoot(string startFolder)`: the nearest folder at or above `startFolder` that has a `.git` entry; none throws `InvalidOperationException` with `"<startFolder> is not inside a git repository."`.
-  - `SkillFolder` in `SkillFolder.cs`: `static IReadOnlyList<string> ListFiles(string folder)`: every file below `folder`, as a path from it with `/`, in ordinal order; an empty list when the folder is missing. `static IReadOnlyList<string> ListSkills(string folder)`: the names of the folders directly in it, in ordinal order; an empty list when the folder is missing.
-  - `CopyCommand` in `CopyCommand.cs`: `static string Copy(string root)` returns the line to print. `static void MakeEqual(string originalFolder, string copyFolder)` first deletes every file of the second folder that the first does not have, and the folders that this empties, then writes every file of the first to the same path in the second. Names are compared ordinally. The order matters: a file that became a folder, or a folder that became a file, is out of the way before its path is written, and on a system that ignores case a file whose name changed only in case is deleted before the new one is written, not after.
+  - `SkillFolder` in `SkillFolder.cs`: `static IReadOnlyList<string> ListFiles(string folder)`: every file below `folder`, as a path from it with `/`, in ordinal order; an empty list when the folder is missing. `static IReadOnlyList<string> ListSkills(string folder)`: the names of the folders directly in it, in ordinal order; an empty list when the folder is missing. `static void MakeEqual(string originalFolder, string copyFolder)` first deletes every file of the second folder that the first does not have, and the folders that this empties, then writes every file of the first to the same path in the second. Names are compared ordinally. The order matters: a file that became a folder, or a folder that became a file, is out of the way before its path is written, and on a system that ignores case a file whose name changed only in case is deleted before the new one is written, not after. `copy` and `update` both call it.
+  - `CopyCommand` in `CopyCommand.cs`: `static string Copy(string root)` returns the line to print.
   - `SkillCopy.Main(string[] arguments)` returns the exit code. It catches `InvalidOperationException`, `IOException`, `UnauthorizedAccessException`, `Win32Exception` and `JsonException`, prints the message and returns 1. Any other command line prints `Usage: copy | check | update <ticket> [--from <https address of the starter>]` and returns 1.
   - For the tests of Tasks 5 to 27, `internal sealed class SkillRepository : IDisposable` in `SkillRepository.cs`:
     - `SkillRepository()`: a temporary folder with `git init -q -b trunk`, `user.name` and `user.email` set in its own config, and the file `project-rules/SKILL.md` with the text `ProjectRulesText` under `skills`, `.claude/skills` and `.agents/skills`
@@ -381,7 +382,7 @@ public void Assert_skill_copy_carries_the_hash_of_its_other_files()
 
 - [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: every new test fails, because `tools/skill-copy/SkillCopy.cs` does not exist.
 - [ ] **Step 3: Write the folder files, `Layout` and `SkillFolder`**
-- [ ] **Step 4: Write `CopyCommand` and `SkillCopy.Main`.** `Copy` calls `MakeEqual` for each name of `SkillFolder.ListSkills(<root>/skills)` and each folder of `Layout.CopyFolders`. The line is `Skills copied into .claude/skills and .agents/skills: <number of skills>`. `Main` takes the root from `Layout.FindRoot(Directory.GetCurrentDirectory())`.
+- [ ] **Step 4: Write `CopyCommand` and `SkillCopy.Main`.** `Copy` calls `SkillFolder.MakeEqual` for each name of `SkillFolder.ListSkills(<root>/skills)` and each folder of `Layout.CopyFolders`. The line is `Skills copied into .claude/skills and .agents/skills: <number of skills>`. `Main` takes the root from `Layout.FindRoot(Directory.GetCurrentDirectory())`.
 - [ ] **Step 5: Write the two hash lines** that the failing tests name into `SkillCopy.cs`.
 - [ ] **Step 6: Run to verify they pass.** Run: `dotnet test`. Expected: PASS.
 - [ ] **Step 7: Check and commit.** Run: `sh .githooks/check`, expected as in Task 1.
@@ -503,11 +504,11 @@ git commit -m "<KEY>: check names a file that belongs to no original"
 
 **Files:**
 - Create: `tools/skill-copy/FileText.cs`
-- Modify: `tools/skill-copy/CheckCommand.cs`, `tools/skill-copy/CopyCommand.cs`, `tools/skill-copy/SkillCopy.cs` (the hash line)
+- Modify: `tools/skill-copy/CheckCommand.cs`, `tools/skill-copy/SkillFolder.cs`, `tools/skill-copy/SkillCopy.cs` (the hash line)
 - Test: `tests/Starter.Tests/SkillCopyCheckTests.cs`, `tests/Starter.Tests/SkillCopyCopyTests.cs`
 
 **Interfaces:**
-- Consumes: `CheckCommand`, `CopyCommand` (Tasks 4 and 5).
+- Consumes: `CheckCommand`, `SkillFolder.MakeEqual` (Tasks 4 and 5).
 - Produces, in `FileText.cs`:
   - `static byte[] FileText.ReadWithUnixLineEndings(string path)`: the file's bytes with every pair CR LF replaced by LF. A CR alone stays.
   - `static bool FileText.HaveSameText(string firstPath, string secondPath)`
@@ -550,7 +551,7 @@ public void Assert_copy_leaves_a_copy_that_differs_only_in_its_line_endings()
 ```
 
 - [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: the first and the third fail; the second passes already.
-- [ ] **Step 3: Write `FileText`; `CheckCommand` compares with `HaveSameText`; `CopyCommand` writes a file only when `HaveSameText` is false or the copy is missing**
+- [ ] **Step 3: Write `FileText`; `CheckCommand` compares with `HaveSameText`; `SkillFolder.MakeEqual` writes a file only when `HaveSameText` is false or the copy is missing**
 - [ ] **Step 4: Run to verify they pass.** Run: `dotnet test`. Expected: PASS.
 - [ ] **Step 5: Commit**
 
@@ -1011,7 +1012,7 @@ git commit -m "<KEY>: check the shared copies against the lock file"
 - Test: `tests/Starter.Tests/UpdateSetup.cs`, `tests/Starter.Tests/SkillCopyFirstUpdateTests.cs`
 
 **Interfaces:**
-- Consumes: `CopyCommand.MakeEqual`, `SkillFolder`, `FileText.ComputeHash`, `LockFile`, `Layout`, `SkillRepository` (Tasks 4 to 15); `ProgramRun.ReadOutput(string program, params string[] arguments)` from `tools/shared` (it throws `InvalidOperationException` with `<program> failed: <first error line>`).
+- Consumes: `SkillFolder` with `MakeEqual`, `FileText.ComputeHash`, `LockFile`, `Layout`, `SkillRepository` (Tasks 4 to 15); `ProgramRun.ReadOutput(string program, params string[] arguments)` from `tools/shared` (it throws `InvalidOperationException` with `<program> failed: <first error line>`).
 - Produces:
   - `internal sealed record UpdateRequest(string Ticket, string? From)` in `UpdateRequest.cs`, with `static UpdateRequest Parse(string[] arguments)`: the arguments after `update` are `<ticket>` and then, if given, `--from <address>`. Task 19 adds the rules for the ticket, Task 20 those for the address.
   - `internal sealed class StarterCheckout : IDisposable` in `StarterCheckout.cs`: `static StarterCheckout Fetch(string address)` runs `git clone --quiet --depth 1 --no-tags -- <address> <a new temporary folder>`; `string Folder { get; }`; `string Commit { get; }`, the 40 characters of `git -C <Folder> rev-parse HEAD`; `IReadOnlyList<string> SharedSkills { get; }`, the skills under `<Folder>/skills` without `project-rules`; `IReadOnlyDictionary<string, string> HashSharedFiles()`, for every file of those skills its key `skills/<skill>/<file>` and its `FileText.ComputeHash`; `Dispose()` deletes the folder, read-only files too.
@@ -1095,7 +1096,7 @@ public void Assert_from_is_refused_once_a_lock_file_names_the_starter()
 
 - [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: all four fail with the usage line as output.
 - [ ] **Step 3: Write `UpdateRequest.Parse`, `StarterCheckout` and `LockFile.Write`**
-- [ ] **Step 4: Write `UpdateCommand.Update`.** With a lock file the address is its `Source`, and `--from` is refused; without one, `--from` is needed. Then: fetch; `CopyCommand.MakeEqual` for every shared skill and both copy folders; write the lock file with the address, `Commit`, `HashSharedFiles()` and no needs; print `Shared skills written from <first 7 characters of the commit>: <number of shared skills>`. The checkout of the starter is disposed in every case.
+- [ ] **Step 4: Write `UpdateCommand.Update`.** With a lock file the address is its `Source`, and `--from` is refused; without one, `--from` is needed. Then: fetch; `SkillFolder.MakeEqual` for every shared skill and both copy folders; write the lock file with the address, `Commit`, `HashSharedFiles()` and no needs; print `Shared skills written from <first 7 characters of the commit>: <number of shared skills>`. The checkout of the starter is disposed in every case.
 - [ ] **Step 5: Run to verify they pass.** Run: `dotnet test`. Expected: PASS.
 - [ ] **Step 6: Commit**
 
@@ -1707,7 +1708,7 @@ git commit -m "<KEY>: the pull request of an update says where the skills come f
 - Test: `tests/Starter.Tests/SkillCopyUpdateFailureTests.cs`, `tests/Starter.Tests/MockGh.cs`
 
 **Interfaces:**
-- Consumes: the steps of `Update` from its first write on (`DeleteGoneFiles`, `CopyCommand.MakeEqual`, `AgentInstructions.Update`, `LockFile.Write`, the check), `Checkout.Commit`, `Checkout.Push`, `PullRequest.Open`, `UpdateSummary` (Tasks 16, 17, 21, 22 and 23); `ProgramRun.Start` from `tools/shared`.
+- Consumes: the steps of `Update` from its first write on (`DeleteGoneFiles`, `SkillFolder.MakeEqual`, `AgentInstructions.Update`, `LockFile.Write`, the check), `Checkout.Commit`, `Checkout.Push`, `PullRequest.Open`, `UpdateSummary` (Tasks 16, 17, 21, 22 and 23); `ProgramRun.Start` from `tools/shared`.
 - Produces:
   - `internal sealed class StepFailure(string step, string output) : Exception` in `StepFailure.cs`, with the properties `Step` and `Output`. The steps are named `write`, `check`, `commit`, `push` and `pull request`, and together they are everything `Update` does from its first write on. `write` is deleting the gone files and writing the copies, `AGENTS.md` and the lock file; `commit` is `git add` and `git commit`. `Checkout.Commit`, `Checkout.Push` and `PullRequest.Open` throw it with all the program printed on both streams; the check throws it with its problems.
   - `private static void RunStep(string step, Action action)` in `UpdateCommand`: runs the action and turns an `IOException`, `UnauthorizedAccessException`, `InvalidOperationException` or `Win32Exception` from it into a `StepFailure` of that step with the exception's message. Every step from the first write on runs through it, so no failure after the first write leaves `Update` without its step's name.

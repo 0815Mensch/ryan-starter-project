@@ -6,6 +6,8 @@ Tried on the cloud machine, .NET SDK 10.0.116, at spec commit e0329eb.
 
 The owner chose way A on 27 Dec 2026. The spec says so since the commit after 7415841.
 
+Later that day, in a review of this file, the owner asked to "just split into one file per tool". Decided: `skill-copy` stays one tool, with one folder and one command line, and each of `copy`, `check` and `update` has a file of its own. Way C stays rejected.
+
 The spec asks for three things that do not fit together:
 
 - The tool is a program in one file, `tools/skill-copy/SkillCopy.cs` (Description, "Decided by the user"), and its folder's `Directory.Build.props` and `Directory.Build.targets` are empty (Design, "The tool folders").
