@@ -21,7 +21,7 @@ Never work around a refusal.
 
 - A PR is stacked on another one only if it cannot build or make sense on main alone. Otherwise it goes straight onto main. Check this again whenever the stack changes, and move a PR that no longer needs the stack onto main.
 - PRs are squash-merged, by the user unless "Merging" says otherwise. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
-- While CI is skipped (`[skip ci]`), before a PR is reported ready or listed for the user: merge current main into it locally and run the repo's check. After any merge in that repo, repeat it for every open ready PR. GitHub's "mergeable" only means no text conflict. `dotnet run tools/check-open-prs/CheckOpenPrs.cs` does both for every open ready PR and prints only what fails.
+- While CI is skipped (`[skip ci]`), before a PR is reported ready or listed for the user: merge current main into it locally and run the repo's check. After any merge in that repo, repeat it for every open ready PR. GitHub's "mergeable" only means no text conflict. `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)` does both for every open ready PR and prints only what fails.
 - Delete branches that are not needed anymore; GitHub can do it on merge.
 - A session's name starts with its PR number, as soon as it has one.
 - The coordinating session archives a session as soon as it is idle: its last turn ended with READY or HANDED OVER ("Messages and reports"). A session whose last turn ended with BLOCKED is not idle: it waits for an answer. DECIDED is idle once the coordinating session has recorded the decision. It does not wait for the PR to merge and does not ask first. An archived session gets no more work: later comments go to a fresh session ("Comments on open pull requests").
@@ -42,7 +42,7 @@ Never work around a refusal.
 
 ### Comments on open pull requests
 
-- The daily check: once a day, the coordinating session lists the open pull requests with `dotnet run tools/pr-status/PrStatus.cs` (it prints no comments), then reads the comments of each with `gh api --paginate`: `repos/<owner>/<repo>/pulls/<n>/comments` (comments on the diff), `repos/<owner>/<repo>/issues/<n>/comments` (the conversation) and `repos/<owner>/<repo>/pulls/<n>/reviews` (the review summaries). It also reads them when the user says they commented on one. The sessions' review table and Proof of testing comments are not feedback.
+- The daily check: once a day, the coordinating session lists the open pull requests with `(cd tools/pr-status && dotnet run PrStatus.cs)` (it prints no comments), then reads the comments of each with `gh api --paginate`: `repos/<owner>/<repo>/pulls/<n>/comments` (comments on the diff), `repos/<owner>/<repo>/issues/<n>/comments` (the conversation) and `repos/<owner>/<repo>/pulls/<n>/reviews` (the review summaries). It also reads them when the user says they commented on one. The sessions' review table and Proof of testing comments are not feedback.
 - Only comments by the owner, a member or a collaborator of the repository count; the coordinating session tells the user about any other comment and starts no session for it. A comment already answered in its thread, or already given to a session whose last line is not yet READY, is left to that session.
 - A comment that needs a change goes to a small fresh session, not to the session whose last line was READY. A PR with a session still working on it goes to that session, not to a new one. The fresh session's start names the PR's branch as `source_revision` and `outcome_branch`, and the repo as `source_url`; its prompt uses the Prompt template, with the PR and the comment's link as the goal, the change asked for, and `Done when` as "each thread answered as handling-pr-feedback says; `<check command>` passes". Its model and effort come from "Model and effort".
 - That session subscribes to the PR while it works, and unsubscribes just before its READY line when the PR is ready again. Its one commit per thread and its reply in the thread follow handling-pr-feedback.
@@ -147,14 +147,14 @@ Read: <paths, sections>
 Edit only: <paths>
 Done when: <observable behaviour>; `<check command>` passes
 Stop and report if: the design is ambiguous or another file must change
-Leave to master: the tracker, push, merge
+Leave to master: the tracker, merge (subagent: push)
 Commit: "<KEY>: <summary>"
 Reviews: <model, effort>
 Over 150k tokens: hand over (coordinating-subagents, "Handing over"; sessions only)
-Reply, max 6 lines: branch, commit, files changed, literal check result, open issues
+Reply: session: its last turn's one line alone (`READY`, `BLOCKED`, `HANDED OVER` or `DECIDED`, "Messages and reports"). Subagent: no push; branch, commit, files, check result, open issues
 ```
 
-A session is started with the chosen model and effort, and pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is its last turn's one line (`READY`, `BLOCKED`, `HANDED OVER` or `DECIDED`, see "Messages and reports"), nothing else. Just before its `READY` line, it is unsubscribed and schedules no `send_later` check: the comments are read at the daily check ("Comments on open pull requests").
+A session, started with the chosen model and effort, pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is that line alone. Just before its `READY` line, it is unsubscribed and schedules no `send_later` check: the comments are read at the daily check ("Comments on open pull requests").
 
 Research agents drop `Edit only`, `Commit` and `Reviews`, and reply with the answer plus its source (path:line or URL).
 

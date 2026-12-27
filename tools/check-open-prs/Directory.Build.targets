@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)../shared/*.cs" />
+    <EditorConfigFiles Include="$(MSBuildThisFileDirectory)../shared/.editorconfig" />
+  </ItemGroup>
+</Project>
