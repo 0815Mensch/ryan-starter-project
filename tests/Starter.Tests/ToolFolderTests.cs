@@ -10,11 +10,10 @@ public sealed class ToolFolderTests
 
     private const string SharedCodeSwitchLine = "#:property UsesSharedTools=true";
 
-    public ToolFolderTests() => Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock gh is a shell script.");
-
     [Fact]
     public void Assert_pr_status_starts_from_its_folder_under_a_root_that_would_break_it()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock gh is a shell script.");
         using ForeignRepository repository = ForeignRepository.CreateFor(PrStatusFolder);
         MockGh gh = new MockGh(Path.Combine(repository.Root, "bin"));
         gh.CreateFolderAndWriteScript();
@@ -50,12 +49,18 @@ public sealed class ToolFolderTests
     [InlineData(PrStatusFolder)]
     public void Assert_every_document_starts_a_helper_from_its_folder(string toolFolder)
     {
-        string startFromRoot = $"dotnet run tools/{toolFolder}/";
+        IEnumerable<string> documentsWithAWrongCommand = FindDocumentsThatStartHelpers(toolFolder)
+            .Where(document => HoldsAWrongStartCommand(File.ReadAllText(document), toolFolder));
 
-        IEnumerable<string> documentsThatStartFromRoot = FindDocumentsThatStartHelpers(toolFolder)
-            .Where(document => File.ReadAllText(document).Contains(startFromRoot, StringComparison.Ordinal));
+        Assert.Empty(documentsWithAWrongCommand);
+    }
 
-        Assert.Empty(documentsThatStartFromRoot);
+    private static bool HoldsAWrongStartCommand(string text, string toolFolder)
+    {
+        string enterFolder = $"cd tools/{toolFolder} &&";
+        return text.Contains($"dotnet run tools/{toolFolder}/", StringComparison.Ordinal)
+            || text.Replace($"({enterFolder}", string.Empty, StringComparison.Ordinal)
+                .Contains(enterFolder, StringComparison.Ordinal);
     }
 
     private static IEnumerable<string> FindDocumentsThatStartHelpers(string toolFolder)
