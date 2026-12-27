@@ -10,6 +10,8 @@ internal sealed class MockRepository : IDisposable
 
     public const string StartLine = "    public const int Cents = 5;";
 
+    public const string MendedLine = "    public const int Cents = 50;";
+
     public const string HiddenFile = "HiddenFeeTests.cs";
 
     public const string TicketTitle = "# Late fee";
@@ -64,7 +66,7 @@ internal sealed class MockRepository : IDisposable
             "namespace Toolshed;",
             "public static class Fee",
             "{",
-            "    public const int Cents = 50;",
+            MendedLine,
             "}");
         Write(Project + "src/Toolshed/bin/Old.txt", "build output");
         Write(Project + "src/Toolshed/obj/Old.txt", "build output");
@@ -75,17 +77,8 @@ internal sealed class MockRepository : IDisposable
     {
         Write(TicketFolder + "ticket.md", TicketTitle);
         Write(TicketFolder + "hidden/" + HiddenFile, "// hidden");
-        Write(TicketFolder + "reference.diff", "");
-        Write(
-            TicketFolder + "start.diff",
-            $"diff --git a/{CodeFile} b/{CodeFile}",
-            $"--- a/{CodeFile}",
-            $"+++ b/{CodeFile}",
-            "@@ -3,3 +3,3 @@",
-            " {",
-            "-    public const int Cents = 50;",
-            "+" + StartLine,
-            " }");
+        Write(TicketFolder + "start.diff", MockDiff.ChangeCents(from: MendedLine, lineAfter: "}", to: StartLine));
+        Write(TicketFolder + "reference.diff", MockDiff.ChangeCents(from: StartLine, lineAfter: "}", to: MendedLine));
     }
 
     private void Write(string file, params string[] lines)

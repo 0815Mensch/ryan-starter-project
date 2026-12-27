@@ -56,6 +56,12 @@ public sealed class Workspace
 
     public IReadOnlyList<string> ListModelFiles() => ListFiles(Root);
 
+    public void Apply(string diffFile)
+    {
+        using TemporaryFolder applyFolder = TemporaryFolder.Create("apply");
+        ApplyDiff(diffFile, Root, applyFolder.Path, Git.CreateBenchEnvironment(applyFolder));
+    }
+
     public string DiffFromStart()
     {
         using TemporaryFolder diffFolder = TemporaryFolder.Create("diff");
@@ -132,14 +138,21 @@ public sealed class Workspace
         TemporaryFolder workFolder,
         IReadOnlyDictionary<string, string> environment)
     {
-        if (!File.Exists(ticket.StartDiff))
+        if (File.Exists(ticket.StartDiff))
         {
-            return;
+            ApplyDiff(ticket.StartDiff, LocateCopyFolder(workFolder.Path), workFolder.Path, environment);
         }
+    }
 
-        string diff = Path.Combine(workFolder.Path, "start.diff");
-        CopyWithLf(source: ticket.StartDiff, target: diff);
-        Git.Run(LocateCopyFolder(workFolder.Path), environment, "apply", "--whitespace=nowarn", diff);
+    private static void ApplyDiff(
+        string diffFile,
+        string root,
+        string scratchFolder,
+        IReadOnlyDictionary<string, string> environment)
+    {
+        string diff = Path.Combine(scratchFolder, "applied.diff");
+        CopyWithLf(source: diffFile, target: diff);
+        Git.Run(root, environment, "apply", "--whitespace=nowarn", diff);
         File.Delete(diff);
     }
 

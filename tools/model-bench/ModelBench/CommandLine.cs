@@ -1,4 +1,5 @@
 using System.Globalization;
+using ModelBench.Authoring;
 using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Running;
@@ -15,12 +16,16 @@ public sealed class CommandLine(
 
     private const int UsualRepeats = 3;
 
+    private const string SelfTestFlag = "--self-test";
+
     private static readonly Limits UsualLimits = new Limits(Turns: 200, SessionMinutes: 60, BuildMinutes: 10);
 
     private static readonly string Usage =
         $"""
         modelbench <setup>... --ticket <name> [options]
+        modelbench {SelfTestFlag} [--ticket <name>] [options]
           <setup>                writer[@level], such as haiku@low
+          {SelfTestFlag}            test the tickets themselves, all or the one named
           --ticket <name>        a folder of tools/model-bench/tickets
           --repeats <n>          runs of each setup, usually {UsualRepeats}
           --max-turns <n>        turns of a session, usually {UsualLimits.Turns}
@@ -60,16 +65,26 @@ public sealed class CommandLine(
             Repeats: UsualRepeats,
             Limits: UsualLimits,
             Builds: BuildPlace.Sandbox,
-            ResultsFolder: Path.Combine(files.Root, ResultStore.FolderName));
+            ResultsFolder: Path.Combine(files.Root, ResultStore.FolderName),
+            Task: BenchTask.Runs);
         Queue<string> left = new Queue<string>(arguments);
         while (left.TryDequeue(out string? argument))
         {
-            command = argument.StartsWith("--", StringComparison.Ordinal)
-                ? SetOption(command, argument, left)
-                : command with { Setups = [.. command.Setups.Append(ParseSetup(argument)).Distinct()] };
+            command = argument switch
+            {
+                SelfTestFlag => command with { Task = BenchTask.SelfTest },
+                _ when argument.StartsWith("--", StringComparison.Ordinal) => SetOption(command, argument, left),
+                _ => command with { Setups = [.. command.Setups.Append(ParseSetup(argument)).Distinct()] },
+            };
         }
 
-        return command.Setups.Count > 0 ? command : throw new FormatException("Name at least one setup.");
+        return command switch
+        {
+            { Task: BenchTask.Runs, Setups.Count: 0 } => throw new FormatException("Name at least one setup."),
+            { Task: BenchTask.SelfTest, Setups.Count: > 0 } =>
+                throw new FormatException($"{SelfTestFlag} takes no setup."),
+            _ => command,
+        };
     }
 
     public async Task<ExitCode> RunAsync(IReadOnlyList<string> arguments, string currentFolder)
@@ -77,7 +92,12 @@ public sealed class CommandLine(
         try
         {
             RepositoryFiles files = FindRepository(currentFolder);
-            return await RunAsync(Parse(arguments, files), files);
+            RunCommand command = Parse(arguments, files);
+            return command.Task switch
+            {
+                BenchTask.SelfTest => await RunSelfTestsAsync(command, files),
+                _ => await RunTicketAsync(command, files),
+            };
         }
         catch (FormatException exception)
         {
@@ -155,7 +175,29 @@ public sealed class CommandLine(
             ? new LocalBuildHost()
             : throw new InvalidOperationException("The sandbox is not built yet: call with --builds local.");
 
-    private async Task<ExitCode> RunAsync(RunCommand command, RepositoryFiles files)
+    private async Task<ExitCode> RunSelfTestsAsync(RunCommand command, RepositoryFiles files)
+    {
+        IReadOnlyList<Ticket> tickets = command.TicketName.Length == 0
+            ? Ticket.ReadAll(files.BenchFolder)
+            : [FindTicket(command.TicketName, files)];
+        SelfTest selfTest = new SelfTest(
+            files,
+            CreateBuildHost(command.Builds),
+            TimeSpan.FromMinutes(command.Limits.BuildMinutes),
+            output);
+        ExitCode exitCode = ExitCode.Done;
+        foreach (Ticket ticket in tickets)
+        {
+            await output.WriteLineAsync($"Self-test of {ticket.Name}");
+            SelfTestResult result = await selfTest.RunAsync(ticket);
+            await output.WriteLineAsync($"{ticket.Name}: {result.Summary}");
+            exitCode = result is Ready ? exitCode : ExitCode.Stopped;
+        }
+
+        return exitCode;
+    }
+
+    private async Task<ExitCode> RunTicketAsync(RunCommand command, RepositoryFiles files)
     {
         Ticket ticket = FindTicket(command.TicketName, files);
         RunOptions options = new RunOptions(
@@ -187,7 +229,14 @@ public sealed record RunCommand(
     int Repeats,
     Limits Limits,
     BuildPlace Builds,
-    string ResultsFolder);
+    string ResultsFolder,
+    BenchTask Task);
+
+public enum BenchTask
+{
+    Runs,
+    SelfTest,
+}
 
 public enum ExitCode
 {

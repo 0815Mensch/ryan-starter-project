@@ -88,18 +88,8 @@ internal static class MockProject
         TestFile.Write(
             Path.Combine(ticket.HiddenFolder, "tests/Toolshed.Tests/Hidden/HiddenTests.cs"),
             CreateTestClass("HiddenTests", "Assert.Equal(51, Fee.Cents + Fee.CountNotes());"));
-        TestFile.Write(
-            ticket.StartDiff,
-            $"""
-            --- a/{MockRepository.CodeFile}
-            +++ b/{MockRepository.CodeFile}
-            @@ -3,3 +3,3 @@
-             {"{"}
-            -    public const int Cents = 50;
-            +{MockRepository.StartLine}
-             
-
-            """);
+        WriteDiff(ticket.StartDiff, from: MockRepository.MendedLine, to: MockRepository.StartLine);
+        WriteDiff(ticket.ReferenceDiff, from: MockRepository.StartLine, to: MockRepository.MendedLine);
         await RestoreAsync(files.ProjectFolder);
     }
 
@@ -126,6 +116,9 @@ internal static class MockProject
             public void Assert_the_fee() => {{assertion}}
         }
         """;
+
+    private static void WriteDiff(string file, string from, string to) =>
+        TestFile.Write(file, string.Join('\n', MockDiff.ChangeCents(from, lineAfter: "", to)) + "\n");
 
     private static void WriteAll(string folder, Dictionary<string, string> content)
     {

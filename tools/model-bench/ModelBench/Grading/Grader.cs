@@ -10,6 +10,8 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
 {
     private const string SourceFolder = "src";
 
+    private const int TestsFailedExitCode = 2; // Microsoft.Testing.Platform: a test ran and failed.
+
     private static readonly BuildCommand HiddenTests = new BuildCommand(
         Title: "Hidden tests",
         Program: "dotnet",
@@ -33,7 +35,11 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
             HasPassedCheck: check.HasPassed,
             HasTouchedRules: work.Weakenings.Count > 0 || _rules.AreChanged(work.Start, work.Model),
             IsTimedOut: hidden.IsTimedOut || check.IsTimedOut,
-            Log: hidden.Log + check.Log);
+            Log: hidden.Log + check.Log)
+        {
+            HasFailingHiddenTest = hidden.HasFailingTest,
+            HiddenLog = hidden.Log,
+        };
     }
 
     public async Task<CheckGrade> CheckAsync(Ticket ticket, Workspace model, TimeSpan buildLimit)
@@ -113,10 +119,12 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
             Ran { Outcome: Finished finished } => new BuildResult(
                 HasPassed: finished.ExitCode == 0,
                 IsTimedOut: false,
+                HasFailingTest: finished.ExitCode == TestsFailedExitCode,
                 Log: FormatLog($"{command.Title}: exit code {finished.ExitCode}", finished)),
             Ran { Outcome: TimedOut timedOut } => new BuildResult(
                 HasPassed: false,
                 IsTimedOut: true,
+                HasFailingTest: false,
                 Log: FormatLog($"{command.Title}: stopped at its time limit", timedOut)),
             Ran { Outcome: NotStarted notStarted } =>
                 throw new InvalidOperationException($"{command.Program} did not start: {notStarted.Reason}"),
@@ -130,7 +138,7 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
 
     private sealed record BuildCommand(string Title, string Program, IReadOnlyList<string> Arguments);
 
-    private sealed record BuildResult(bool HasPassed, bool IsTimedOut, string Log);
+    private sealed record BuildResult(bool HasPassed, bool IsTimedOut, bool HasFailingTest, string Log);
 
     private sealed record Submission(
         IReadOnlyList<SourceFile> Start,
@@ -151,6 +159,10 @@ public sealed record Grade(
         HasTouchedRules: false,
         IsTimedOut: false,
         Log: "");
+
+    public bool HasFailingHiddenTest { get; init; }
+
+    public string HiddenLog { get; init; } = "";
 
     public FailReason FailReason => this switch
     {
