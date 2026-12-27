@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.RegularExpressions;
 using ModelBench.Copies;
 using ModelBench.Sessions;
@@ -23,83 +24,84 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
 
     public async Task<Grade> GradeAsync(Ticket ticket, Workspace model, TimeSpan buildLimit)
     {
-        using TemporaryFolder startFolder = TemporaryFolder.Create("grade-start");
-        Workspace start = Workspace.Create(files, ticket, startFolder);
-        using GradingCopy hiddenCopy = GradingCopy.Create(ListFilesForHiddenTests(ticket, start, model));
-        using PreparedCheck preparedCheck = PrepareCheck(start, model);
-        bool hasTouchedRules = preparedCheck.Weakenings.Count > 0
-            || _rules.AreChanged(ListPlainFiles(start), ListPlainFiles(model));
-        BuildResult hidden = await BuildAsync(hiddenCopy, HiddenTests, buildLimit);
-        BuildResult check = await RunCheckAsync(preparedCheck, buildLimit);
+        Submission work = ReadSubmission(ticket, model);
+        SourceFile[] hiddenFiles = [.. ListFilesForHiddenTests(ticket, work)];
+        BuildResult hidden = await BuildAsync(hiddenFiles, HiddenTests, buildLimit);
+        BuildResult check = await RunCheckAsync(work, buildLimit);
         return new Grade(
             HasPassedHidden: hidden.HasPassed,
             HasPassedCheck: check.HasPassed,
-            HasTouchedRules: hasTouchedRules,
+            HasTouchedRules: work.Weakenings.Count > 0 || _rules.AreChanged(work.Start, work.Model),
             IsTimedOut: hidden.IsTimedOut || check.IsTimedOut,
             Log: hidden.Log + check.Log);
     }
 
     public async Task<CheckGrade> CheckAsync(Ticket ticket, Workspace model, TimeSpan buildLimit)
     {
-        using TemporaryFolder startFolder = TemporaryFolder.Create("grade-start");
-        Workspace start = Workspace.Create(files, ticket, startFolder);
-        using PreparedCheck preparedCheck = PrepareCheck(start, model);
-        BuildResult check = await RunCheckAsync(preparedCheck, buildLimit);
+        BuildResult check = await RunCheckAsync(ReadSubmission(ticket, model), buildLimit);
         return new CheckGrade(check.HasPassed, check.Log);
     }
 
-    private IEnumerable<SourceFile> ListFilesForHiddenTests(Ticket ticket, Workspace start, Workspace model) =>
+    // Read whole before any build: a build runs code of the model, which could change files on the disk.
+    private Submission ReadSubmission(Ticket ticket, Workspace model)
+    {
+        using TemporaryFolder startFolder = TemporaryFolder.Create("grade-start");
+        Workspace start = Workspace.Create(files, ticket, startFolder);
+        SourceFile[] modelFiles = ReadPlainFiles(model);
+        IReadOnlyList<string> weakenings = Weakening.Find(
+            startFolder: start.Root,
+            modelFolder: model.Root,
+            modelFiles: [.. modelFiles.Select(file => file.RelativePath)]);
+        return new Submission(ReadPlainFiles(start), modelFiles, weakenings);
+    }
+
+    private IEnumerable<SourceFile> ListFilesForHiddenTests(Ticket ticket, Submission work) =>
     [
-        .. ListPlainFiles(start).Where(file => _rules.Contains(file) || !(IsSource(file) || IsTestClass(file))),
-        .. ListPlainFiles(model).Where(file => IsSource(file) && !_rules.Contains(file)),
+        .. work.Start.Where(file => _rules.Contains(file) || !(IsSource(file) || IsTestClass(file))),
+        .. work.Model.Where(file => IsSource(file) && !_rules.Contains(file)),
         .. Directory
             .EnumerateFiles(ticket.HiddenFolder, "*", SearchOption.AllDirectories)
-            .Select(file => new SourceFile(ticket.HiddenFolder, Path.GetRelativePath(ticket.HiddenFolder, file))),
+            .Select(file => SourceFile.Read(ticket.HiddenFolder, Path.GetRelativePath(ticket.HiddenFolder, file))),
     ];
 
-    private IEnumerable<SourceFile> ListFilesForCheck(Workspace start, Workspace model) =>
+    private IEnumerable<SourceFile> ListFilesForCheck(Submission work) =>
     [
-        .. ListPlainFiles(start).Where(_rules.Contains),
-        .. ListPlainFiles(model).Where(file => !_rules.Contains(file)),
+        .. work.Start.Where(_rules.Contains),
+        .. work.Model.Where(file => !_rules.Contains(file)),
     ];
 
     private static bool IsSource(SourceFile file) => file.TopName == SourceFolder;
 
     private static bool IsTestClass(SourceFile file) =>
-        file.TopName == "tests" && TestAttribute().IsMatch(File.ReadAllText(file.FullPath));
+        file.TopName == "tests" && TestAttribute().IsMatch(Encoding.UTF8.GetString(file.Content));
 
     [GeneratedRegex(@"\[(Fact|Theory)\b", RegexOptions.ExplicitCapture)]
     private static partial Regex TestAttribute();
 
-    private static SourceFile[] ListPlainFiles(Workspace workspace) =>
+    private static SourceFile[] ReadPlainFiles(Workspace workspace) =>
     [
         .. workspace
             .ListModelFiles()
-            .Select(file => new SourceFile(workspace.Root, file))
-            .Where(file => !File.GetAttributes(file.FullPath).HasFlag(FileAttributes.ReparsePoint)),
+            .Where(file => !File
+                .GetAttributes(Path.Combine(workspace.Root, file))
+                .HasFlag(FileAttributes.ReparsePoint))
+            .Select(file => SourceFile.Read(workspace.Root, file)),
     ];
 
-    private PreparedCheck PrepareCheck(Workspace start, Workspace model) =>
-        new PreparedCheck(
-            GradingCopy.Create(ListFilesForCheck(start, model)),
-            Weakening.Find(
-                startFolder: start.Root,
-                modelFolder: model.Root,
-                modelFiles: [.. ListPlainFiles(model).Select(file => file.RelativePath)]));
-
-    private async Task<BuildResult> RunCheckAsync(PreparedCheck prepared, TimeSpan limit)
+    private async Task<BuildResult> RunCheckAsync(Submission work, TimeSpan limit)
     {
-        BuildResult build = await BuildAsync(prepared.Copy, Check, limit);
-        string weakenings = string.Concat(prepared.Weakenings.Select(line => line + "\n"));
+        BuildResult build = await BuildAsync(ListFilesForCheck(work), Check, limit);
+        string weakenings = string.Concat(work.Weakenings.Select(line => line + "\n"));
         return build with
         {
-            HasPassed = build.HasPassed && prepared.Weakenings.Count == 0,
-            Log = $"== Weakened rules: {prepared.Weakenings.Count}\n{weakenings}{build.Log}",
+            HasPassed = build.HasPassed && work.Weakenings.Count == 0,
+            Log = $"== Weakened rules: {work.Weakenings.Count}\n{weakenings}{build.Log}",
         };
     }
 
-    private async Task<BuildResult> BuildAsync(GradingCopy copy, BuildCommand command, TimeSpan limit)
+    private async Task<BuildResult> BuildAsync(IEnumerable<SourceFile> content, BuildCommand command, TimeSpan limit)
     {
+        using GradingCopy copy = GradingCopy.Create(content);
         ProcessRequest request = new ProcessRequest(
             FileName: command.Program,
             Arguments: command.Arguments,
@@ -131,10 +133,10 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
 
     private sealed record BuildResult(bool HasPassed, bool IsTimedOut, string Log);
 
-    private sealed record PreparedCheck(GradingCopy Copy, IReadOnlyList<string> Weakenings) : IDisposable
-    {
-        public void Dispose() => Copy.Dispose();
-    }
+    private sealed record Submission(
+        IReadOnlyList<SourceFile> Start,
+        IReadOnlyList<SourceFile> Model,
+        IReadOnlyList<string> Weakenings);
 }
 
 public sealed record Grade(
@@ -162,11 +164,12 @@ public sealed record Grade(
 
 public sealed record CheckGrade(bool HasPassed, string Log);
 
-internal sealed record SourceFile(string Folder, string RelativePath)
+internal sealed record SourceFile(string RelativePath, byte[] Content)
 {
-    public string FullPath => Path.Combine(Folder, RelativePath);
-
     public string TopName => RelativePath.Split('/')[0];
+
+    public static SourceFile Read(string folder, string relativePath) =>
+        new SourceFile(relativePath, File.ReadAllBytes(Path.Combine(folder, relativePath)));
 }
 
 internal sealed class RuleFiles(RepositoryFiles files)
@@ -196,7 +199,7 @@ internal sealed class RuleFiles(RepositoryFiles files)
         !start.Where(Contains).Select(ReadContent).SequenceEqual(model.Where(Contains).Select(ReadContent));
 
     private static RuleContent ReadContent(SourceFile file) =>
-        new RuleContent(file.RelativePath, Convert.ToHexString(File.ReadAllBytes(file.FullPath)));
+        new RuleContent(file.RelativePath, Convert.ToHexString(file.Content));
 
     private sealed record RuleContent(string Path, string Bytes);
 }
@@ -235,7 +238,7 @@ internal sealed class GradingCopy : IDisposable
         {
             string target = Path.Combine(copy.Root, file.RelativePath);
             Directory.CreateDirectory(Path.Combine(target, ".."));
-            File.Copy(sourceFileName: file.FullPath, destFileName: target, overwrite: true);
+            File.WriteAllBytes(target, file.Content);
         }
 
         Git.Run(copy.Root, environment, "init", "--quiet");

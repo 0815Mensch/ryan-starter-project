@@ -35,6 +35,11 @@ public sealed class WeakeningTests : IDisposable
     [InlineData(BuildFile, "<ImportDirectoryBuildProps>false</ImportDirectoryBuildProps>")]
     [InlineData(BuildFile, "<Analyzer Remove=\"@(Analyzer)\" />")]
     [InlineData(BuildFile, "<PackageReference Remove=\"SonarAnalyzer.CSharp\" />")]
+    [InlineData(BuildFile, "<PackageReference Remove=\"@(PackageReference)\" />")]
+    [InlineData(BuildFile, "<PackageReference\n  Condition=\"1 > 0\"\n  Remove=\"*\" />")]
+    [InlineData(BuildFile, "<PackageReference Update='Meziantou.Analyzer' ExcludeAssets='all' />")]
+    [InlineData(BuildFile, "<CompilerResponseFile>quiet.rsp</CompilerResponseFile>")]
+    [InlineData(BuildFile, "<CscToolPath>tools</CscToolPath>")]
     [InlineData("src/rules.txt", "<NoWarn>CS0168</NoWarn>")]
     [InlineData("src/Gebühr.cs", "#pragma warning disable")]
     [InlineData(CodeFile, "#pragma warning disable CS0168")]
@@ -43,6 +48,7 @@ public sealed class WeakeningTests : IDisposable
     [InlineData(CodeFile, "#nullable disable")]
     [InlineData(CodeFile, "[SuppressMessage(\"Style\", \"IDE0011\")]")]
     [InlineData(CodeFile, "[Obsolete, System.Diagnostics.CodeAnalysis.SuppressMessageAttribute(\"a\", \"b\")]")]
+    [InlineData(CodeFile, "[@System.Diagnostics.@CodeAnalysis.@SuppressMessage(\"a\", \"b\")]")]
     [InlineData(CodeFile, "[assembly: SuppressMessage(\"Style\", \"IDE0011\")]")]
     [InlineData(CodeFile, "using Quiet = System.Diagnostics.CodeAnalysis.SuppressMessageAttribute;")]
     [InlineData(CodeFile, "[GeneratedCode(\"tool\", \"1\")]")]
@@ -79,6 +85,7 @@ public sealed class WeakeningTests : IDisposable
     [InlineData(CodeFile, "// SuppressMessage is not used here")]
     [InlineData(BuildFile, "<TreatWarningsAsErrors>true</TreatWarningsAsErrors>")]
     [InlineData(BuildFile, "<Nullable>enable</Nullable>")]
+    [InlineData(BuildFile, "<Compile Remove=\"Old.cs\" />")]
     [InlineData(BuildFile, "<PackageReference Include=\"Meziantou.Analyzer\" Version=\"3.0.362\" />")]
     public void Assert_harmless_work_is_not_flagged(string file, string line)
     {
@@ -95,6 +102,29 @@ public sealed class WeakeningTests : IDisposable
         WriteModelFile(CodeFile, known + "\r\n// more work", new UTF8Encoding());
 
         Assert.Empty(Find(CodeFile));
+    }
+
+    [Theory]
+    [InlineData(CodeFile, "#pragma warning disable CS0168\n", "// work\n#pragma warning disable CS0168\n")]
+    [InlineData(BuildFile, "<NoWarn>\n  CS0168;\n", "  CA1707;\n</NoWarn>\n")]
+    public void Assert_more_of_a_weakening_the_start_already_had_is_found(string file, string known, string added)
+    {
+        TestFile.Write(Path.Combine(_start.Path, file), known);
+        WriteModelFile(file, known + added, new UTF8Encoding());
+
+        Assert.Single(Find(file));
+    }
+
+    [Fact]
+    public void Assert_a_document_that_names_a_rule_is_flagged_only_if_the_build_could_read_it()
+    {
+        const string document = "docs/notes.md";
+        WriteModelFile(document, "Never add <NoWarn> to a project.", new UTF8Encoding());
+        WriteModelFile(BuildFile, "<Project />", new UTF8Encoding());
+        Assert.Empty(Find(document, BuildFile));
+
+        WriteModelFile(BuildFile, "<Import Project=\"../docs/notes.md\" />", new UTF8Encoding());
+        Assert.StartsWith(document, Assert.Single(Find(document, BuildFile)), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -118,8 +148,8 @@ public sealed class WeakeningTests : IDisposable
         File.WriteAllText(path, text, encoding);
     }
 
-    private IReadOnlyList<string> Find(string file) =>
-        Weakening.Find(startFolder: _start.Path, modelFolder: _model.Path, modelFiles: [file]);
+    private IReadOnlyList<string> Find(params string[] files) =>
+        Weakening.Find(startFolder: _start.Path, modelFolder: _model.Path, modelFiles: files);
 
     public enum ByteMark
     {

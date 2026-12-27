@@ -18,7 +18,6 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
 
     public static MockBuildHost Answering(BuildRun run) => new MockBuildHost(_ => Task.FromResult(run));
 
-    // A compiler that keeps running makes each build about three times as fast.
     public static Task<BuildRun> BuildQuicklyAsync(ProcessRequest command)
     {
         Dictionary<string, string> environment = new Dictionary<string, string>(command.Environment)

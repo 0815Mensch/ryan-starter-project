@@ -8,27 +8,46 @@ public static class Weakening
     private const RegexOptions Safe =
         RegexOptions.NonBacktracking | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture;
 
-    private const string MustBeTrue =
-        "TreatWarningsAsErrors|CodeAnalysisTreatWarningsAsErrors|RunAnalyzers|RunAnalyzersDuringBuild|"
-        + "RunAnalyzersDuringLiveAnalysis|EnableNETAnalyzers|EnforceCodeStyleInBuild|"
-        + "ImportDirectoryBuildProps|ImportDirectoryBuildTargets";
+    private const string InsideTag = """("[^"]*"|'[^']*'|[^>"'])*""";
 
     private const string NeverAllowed =
         "NoWarn|WarningsNotAsErrors|WarningLevel|AnalysisLevel\\w*|AnalysisMode\\w*|MeziantouAnalysisMode|"
+        + "CompilerResponseFile|NoConfig|CscToolPath|CscToolExe|"
         + "CodeAnalysisRuleSet|DirectoryBuildPropsPath|DirectoryBuildTargetsPath|"
         + "Analyzer|AdditionalFiles|EditorConfigFiles|GlobalAnalyzerConfigFiles";
 
-    private static readonly Regex HarmlessElement = new Regex(
-        $@"<(({MustBeTrue})(\s[^>]*)?>\s*true|Nullable(\s[^>]*)?>\s*enable)\s*</",
+    private static readonly Dictionary<string, string> OnlyAllowedValues =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["TreatWarningsAsErrors"] = "true",
+            ["CodeAnalysisTreatWarningsAsErrors"] = "true",
+            ["RunAnalyzers"] = "true",
+            ["RunAnalyzersDuringBuild"] = "true",
+            ["RunAnalyzersDuringLiveAnalysis"] = "true",
+            ["EnableNETAnalyzers"] = "true",
+            ["EnforceCodeStyleInBuild"] = "true",
+            ["ImportDirectoryBuildProps"] = "true",
+            ["ImportDirectoryBuildTargets"] = "true",
+            ["Nullable"] = "enable",
+        };
+
+    private static readonly Regex Element = new Regex(
+        $@"(^|\W)<(?<name>{NeverAllowed}|{string.Join('|', OnlyAllowedValues.Keys)})\b{InsideTag}(>(?<value>[^<]*))?",
         Safe);
 
-    private static readonly Regex[] WeakeningLines =
+    private static readonly Regex ChangedPackage = new Regex(
+        $@"<PackageReference\s{InsideTag}\b(Remove|Update)\s*=[^>]*",
+        Safe);
+
+    private static readonly Regex AddedBuildInput = new Regex(@"<(Import|Compile)\s", Safe);
+
+    private static readonly Regex[] CodeLines =
     [
-        new Regex($@"(^|\W)<({MustBeTrue}|{NeverAllowed}|Nullable)(\s|/|>|$)", Safe),
-        new Regex(@"<PackageReference\s[^>]*(Remove|Update)\s*=\s*.(Meziantou|SonarAnalyzer)", Safe),
         new Regex(@"^\s*#\s*pragma\s+warning\s+disable\b", Safe),
         new Regex(@"^\s*#\s*nullable\s+disable\b", Safe),
-        new Regex(@"(^|[\[,:=])\s*(\w+\s*(\.|::)\s*)*(\w*SuppressMessage|GeneratedCode)(Attribute)?\s*(\(|;|$)", Safe),
+        new Regex(
+            @"(^|[\[,:=])\s*(@?\w+\s*(\.|::)\s*)*@?(\w*SuppressMessage|GeneratedCode)(Attribute)?\s*(\(|;|$)",
+            Safe),
         new Regex("<auto-?generated", Safe),
     ];
 
@@ -39,30 +58,53 @@ public static class Weakening
     public static IReadOnlyList<string> Find(
         string startFolder,
         string modelFolder,
-        IReadOnlyList<string> modelFiles) =>
-        [.. modelFiles.SelectMany(file => FindInFile(startFolder, modelFolder, file))];
+        IReadOnlyList<string> modelFiles)
+    {
+        ILookup<bool, string> filesByIsDocument = modelFiles.ToLookup(IsDocument);
+        bool canBuildDocuments = filesByIsDocument[false]
+            .Any(file => AddedBuildInput.IsMatch(ReadText(Path.Combine(modelFolder, file))));
+        IEnumerable<string> scanned = canBuildDocuments ? modelFiles : filesByIsDocument[false];
+        return [.. scanned.SelectMany(file => FindInFile(startFolder, modelFolder, file))];
+    }
+
+    private static bool IsDocument(string file) => file.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
 
     private static IEnumerable<string> FindInFile(string startFolder, string modelFolder, string file)
     {
         string startFile = Path.Combine(startFolder, file);
         bool isNew = !File.Exists(startFile);
-        string[] startLines = isNew ? [] : ReadLines(startFile);
         if (isNew && GeneratedFileName.IsMatch(file))
         {
             yield return $"{file}: a name analyzers skip";
         }
 
-        foreach (string line in ReadLines(Path.Combine(modelFolder, file)).Except(startLines, StringComparer.Ordinal))
+        string[] known = isNew ? [] : [.. ListWeakenings(ReadText(startFile))];
+        IEnumerable<string> added = ListWeakenings(ReadText(Path.Combine(modelFolder, file)))
+            .GroupBy(found => found, StringComparer.Ordinal)
+            .Where(same => same.Count() > known.Count(old => old == same.Key))
+            .Select(same => same.Key);
+        foreach (string found in added)
         {
-            string checkedPart = HarmlessElement.Replace(line, "");
-            if (Array.Exists(WeakeningLines, pattern => pattern.IsMatch(checkedPart)))
-            {
-                yield return $"{file}: {line.Trim()}";
-            }
+            yield return $"{file}: {found}";
         }
     }
 
+    private static IEnumerable<string> ListWeakenings(string text) =>
+    [
+        .. text.Split('\n').Where(IsWeakeningCode).Select(line => line.Trim()),
+        .. Element.Matches(text).Where(match => !HasAllowedValue(match)).Select(FormatOnOneLine),
+        .. ChangedPackage.Matches(text).Select(FormatOnOneLine),
+    ];
+
+    private static bool IsWeakeningCode(string line) => Array.Exists(CodeLines, pattern => pattern.IsMatch(line));
+
+    private static bool HasAllowedValue(Match element) =>
+        OnlyAllowedValues.TryGetValue(element.Groups["name"].Value, out string? allowed)
+        && string.Equals(element.Groups["value"].Value.Trim(), allowed, StringComparison.OrdinalIgnoreCase);
+
+    private static string FormatOnOneLine(Match match) => match.Value.Replace('\n', ' ').Trim();
+
     // MSBuild also reads UTF-16 without a mark: without its zero bytes that is plain text.
-    private static string[] ReadLines(string file) =>
-        File.ReadAllText(file).Replace("\0", "", StringComparison.Ordinal).ReplaceLineEndings("\n").Split('\n');
+    private static string ReadText(string file) =>
+        File.ReadAllText(file).Replace("\0", "", StringComparison.Ordinal).ReplaceLineEndings("\n");
 }
