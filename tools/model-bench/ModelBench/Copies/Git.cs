@@ -23,12 +23,12 @@ public static class Git
             : throw new InvalidOperationException($"git {arguments[0]} failed in {folder}: {run.Errors.Trim()}");
     }
 
-    public static IReadOnlyDictionary<string, string> BenchEnvironment(TemporaryFolder work)
+    public static IReadOnlyDictionary<string, string> CreateBenchEnvironment(TemporaryFolder work)
     {
         string emptyFile = Path.Combine(work.Path, "git-empty");
         File.WriteAllText(emptyFile, "");
         string settingsFile = Path.Combine(work.Path, "git-settings");
-        File.WriteAllText(settingsFile, WriteSettings(emptyFile));
+        File.WriteAllText(settingsFile, FormatSettings(emptyFile));
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["GIT_CONFIG_GLOBAL"] = settingsFile,
@@ -37,7 +37,6 @@ public static class Git
         };
     }
 
-    // An inherited GIT_DIR or GIT_INDEX_FILE would make git write somewhere else.
     private static void SetEnvironment(ProcessStartInfo start, IReadOnlyDictionary<string, string> environment)
     {
         string[] inherited = [.. start.Environment.Keys];
@@ -52,8 +51,7 @@ public static class Git
         }
     }
 
-    // The two files replace the user's own ignore and attribute files in the home folder.
-    private static string WriteSettings(string emptyFile)
+    private static string FormatSettings(string emptyFile)
     {
         string quoted = $"\"{emptyFile.Replace('\\', '/')}\"";
         string[] lines =

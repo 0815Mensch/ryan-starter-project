@@ -19,5 +19,5 @@ public sealed record RepositoryFiles(string Root)
 
     public IReadOnlyList<string> BuildRules => [.. BuildRuleNames.Select(name => Path.Combine(Root, name))];
 
-    public string SkillFolder(string name) => Path.Combine(Root, ".claude", "skills", name);
+    public string LocateSkillFolder(string name) => Path.Combine(Root, ".claude", "skills", name);
 }

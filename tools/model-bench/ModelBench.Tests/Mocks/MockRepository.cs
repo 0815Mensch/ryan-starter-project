@@ -90,8 +90,7 @@ internal sealed class MockRepository : IDisposable
 
     private void Write(string file, params string[] lines)
     {
-        string path = Path.Combine(_folder.Path, file);
-        Directory.CreateDirectory(Path.Combine(path, ".."));
-        File.WriteAllText(path, string.Concat(lines.Select(line => line + _lineEnd)));
+        string text = string.Concat(lines.Select(line => line + _lineEnd));
+        TestFile.Write(path: Path.Combine(_folder.Path, file), text: text);
     }
 }

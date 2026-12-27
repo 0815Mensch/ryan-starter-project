@@ -199,16 +199,16 @@ Verify step for each: `dotnet test --project tools/model-bench/project/tests/Too
 **Interfaces:**
 - Produces:
   - `record Ticket(string Name, int Tier, string Folder)`; `Ticket.ReadAll(string benchFolder) : IReadOnlyList<Ticket>`; `Text` (ticket.md), `StartDiff`, `HiddenFolder`, `ReferenceDiff` paths.
-  - `record RepositoryFiles(string Root)` with `BenchFolder`, `ProjectFolder`, `BuildRules` (the 7 root files the spec lists; the check script is part of `project/`), `SkillFolder(string name)`.
+  - `record RepositoryFiles(string Root)` with `BenchFolder`, `ProjectFolder`, `BuildRules` (the 7 root files the spec lists; the check script is part of `project/`), `LocateSkillFolder(string name)`.
   - `enum Role { Writer, Reviewer }` (a subagent counts to the role that started it)
-  - `Workspace.Create(RepositoryFiles files, Ticket ticket, TemporaryFolder workFolder) : Workspace` with `WorkFolder`, `Root` (`<work>/copy`), `TempFolder` (`<work>/tmp`), `StartTree` (git tree hash of the one commit), `ModelFiles()` (relative paths with `/`, without any `bin`, `obj`, `.git`), `DiffFromStart() : string`.
+  - `Workspace.Create(RepositoryFiles files, Ticket ticket, TemporaryFolder workFolder) : Workspace` with `WorkFolder`, `Root` (`<work>/copy`), `TempFolder` (`<work>/tmp`), `StartTree` (git tree hash of the one commit), `ListModelFiles()` (relative paths with `/`, without any `bin`, `obj`, `.git`), `DiffFromStart() : string`.
   - `TemporaryFolder.Create(string label) : TemporaryFolder` under `<temp>/modelbench/`, `IDisposable`, `Path`, `static Empty(string path)`.
   - `Git.Run(string folder, IReadOnlyDictionary<string,string> environment, params string[] arguments) : string`, throws with git's message.
-  - `Git.BenchEnvironment(TemporaryFolder work) : IReadOnlyDictionary<string,string>`: `GIT_CONFIG_GLOBAL` = a file in the work folder (identity `bench <bench@example.invalid>`, no signing, `core.autocrlf=input`, `init.defaultBranch=main`), `GIT_CONFIG_NOSYSTEM=1`. Used by `Git.Run`, every session and every check.
+  - `Git.CreateBenchEnvironment(TemporaryFolder work) : IReadOnlyDictionary<string,string>`: `GIT_CONFIG_GLOBAL` = a file in the work folder (identity `bench <bench@example.invalid>`, no signing, `core.autocrlf=input`, `init.defaultBranch=main`), `GIT_CONFIG_NOSYSTEM=1`. Used by `Git.Run`, every session and every check.
   - The skill-related parts of the copy come in Task 10.
 
 - `tests/Starter.Tests`' `WikiTests` skips `bench-results/` (as it skips `work/`), with a test, so a saved report does not fail the check.
-- `DiffFromStart` lets no git file of the model hide anything: it fills a temporary index with `ModelFiles()` by `git update-index --add` and runs `git diff --cached --text --no-ext-diff --no-textconv <StartTree>`.
+- `DiffFromStart` lets no git file of the model hide anything: it fills a temporary index with `ListModelFiles()` by `git update-index --add` and runs `git diff --cached --text --no-ext-diff --no-textconv <StartTree>`.
 
 - [ ] **Step 1: Write the failing tests** in `WorkspaceTests.cs` (mock repository: a 1-file project, the build rules, one skill, one ticket):
 
@@ -231,7 +231,7 @@ Assert_only_folders_of_the_runner_are_emptied()                 // Empty(<outsid
 ```
 
 - [ ] **Step 2: Run** `dotnet test --project tools/model-bench/ModelBench.Tests`. Expected: build fails, `Workspace` missing.
-- [ ] **Step 3: Implement.** Copy by content, turning CRLF into LF, without any `bin`, `obj` or `.git` (assert it in `WorkspaceTests`). `Git` removes every `GIT_*` variable and uses `BenchEnvironment`. `Create` walks up from the temp root and refuses `.git`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `.editorconfig`, `global.json`, `NuGet.config`. `Empty` clears read-only attributes without entering reparse points, then deletes.
+- [ ] **Step 3: Implement.** Copy by content, turning CRLF into LF, without any `bin`, `obj` or `.git` (assert it in `WorkspaceTests`). `Git` removes every `GIT_*` variable and uses `CreateBenchEnvironment`. `Create` walks up from the temp root and refuses `.git`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `.editorconfig`, `global.json`, `NuGet.config`. `Empty` clears read-only attributes without entering reparse points, then deletes.
 - [ ] **Step 4: Run the tests** (all pass), then `sh .githooks/check` (passes).
 - [ ] **Step 5: Commit** `<KEY> Model benchmark: build the copy a model works in`.
 
@@ -330,7 +330,7 @@ Until Task 4 a completed run stores `IsPassed: false` with `HasPassedHidden` and
 - Modify: `Running/TicketRun.cs`, `CommandLine.cs` (`--builds`), README
 
 **Interfaces:**
-- Consumes: `Workspace.ModelFiles()`, `Workspace.Create`, `ProcessRunner`, `Ticket.HiddenFolder`.
+- Consumes: `Workspace.ListModelFiles()`, `Workspace.Create`, `ProcessRunner`, `Ticket.HiddenFolder`.
 - Produces:
   - `IBuildHost.RunAsync(string folder, ProcessRequest command) : Task<BuildRun>` = `Ran(ProcessOutcome Outcome)` | `Lost(string Why)`; `IBuildHost.Place` (`BuildPlace`, Task 3). `LocalBuildHost` runs the command on the computer in the folder it is given and is never `Lost`. Task 3A adds the sandbox one.
   - `Weakening.Find(string startFolder, string modelFolder, IReadOnlyList<string> modelFiles) : IReadOnlyList<string>` (one line each: file and what).
@@ -344,7 +344,7 @@ Assert_right_work_that_adds_a_locked_package_passes()      // updated lock file 
 Assert_a_style_fault_fails_only_the_check()                // hidden still passes
 Assert_wrong_work_fails_the_hidden_tests()
 Assert_a_missing_src_folder_fails_without_a_crash()
-Assert_a_crlf_lock_file_and_a_hostile_git_config_still_pass()  // the check runs with BenchEnvironment
+Assert_a_crlf_lock_file_and_a_hostile_git_config_still_pass()  // the check runs with CreateBenchEnvironment
 Assert_old_bin_and_obj_of_the_model_are_not_used()         // stale dll and obj/*.props in the copy have no effect
 Assert_changed_rule_files_are_restored_and_added_ones_removed()  // .editorconfig, check, CLAUDE.md, AGENTS.md, src/Directory.Build.props, .GlobalConfig; touched = true
 Assert_each_weakening_is_found(string file, string line)         // theory on Weakening.Find, no builds: <NoWarn>, <WarningsNotAsErrors>, <TreatWarningsAsErrors>false,

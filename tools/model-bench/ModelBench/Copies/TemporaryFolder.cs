@@ -38,7 +38,6 @@ public sealed class TemporaryFolder : IDisposable
         }
     }
 
-    // A link on the way would lead the deletion out of the runner's folders.
     private static bool IsRunnerFolder(DirectoryInfo folder)
     {
         for (DirectoryInfo current = folder; current.Parent is not null && !IsLink(current); current = current.Parent)
@@ -64,7 +63,6 @@ public sealed class TemporaryFolder : IDisposable
         }
     }
 
-    // A link is removed itself: its attributes and what it points at stay as they are.
     private static void Delete(FileSystemInfo entry)
     {
         if (!entry.Attributes.HasFlag(FileAttributes.ReparsePoint))

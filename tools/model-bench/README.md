@@ -4,7 +4,7 @@ The code of the [model benchmark](../../docs/wiki/model-bench.md).
 
 **Warning: the benchmark runs `dotnet test` on code a model wrote, on this computer, with your rights.** A test, or a build step, can read, change or delete everything you can.
 
-So far the runner only builds the folder a model works in. It has no command yet, and it runs no model.
+So far the runner only builds the folder a model works in. It has no command yet, and it runs no model. It needs `git` 2.41 or newer.
 
 ## The folder a model works in
 
@@ -19,4 +19,4 @@ It is made under the temporary folder of your computer, in `modelbench/`. The ru
 
     dotnet test --project tools/model-bench/ModelBench.Tests
 
-They need `git` 2.41 or newer. They run no model and no code a model wrote.
+They run no model and no code a model wrote.

@@ -51,7 +51,7 @@ public sealed class WorkspaceTests : IDisposable
         Workspace workspace = CreateWorkspace();
 
         IEnumerable<string?> names = Directory
-            .EnumerateFiles(workspace.Root, "*", SearchOption.AllDirectories)
+            .EnumerateFiles(workspace.WorkFolder, "*", SearchOption.AllDirectories)
             .Select(Path.GetFileName);
         Assert.Empty(names.Intersect(["ticket.md", "start.diff", "reference.diff", MockRepository.HiddenFile]));
     }
@@ -109,11 +109,22 @@ public sealed class WorkspaceTests : IDisposable
         Assert.False(Path.Exists(Path.Combine(workspace.Root, "src", "Toolshed", "obj")));
         Assert.False(Path.Exists(Path.Combine(workspace.Root, "src", ".git")));
 
-        Write(workspace, "src/bin/built.txt", "output");
-        Write(workspace, "src/obj/built.txt", "output");
-        Write(workspace, "src/.git/config", "[core]");
+        Write(workspace, file: "src/bin/built.txt", text: "output");
+        Write(workspace, file: "src/obj/built.txt", text: "output");
+        Write(workspace, file: "src/.git/config", text: "[core]");
 
-        Assert.Equal(CopiedFiles, workspace.ModelFiles());
+        Assert.Equal(CopiedFiles, workspace.ListModelFiles());
+    }
+
+    [Fact]
+    public void Assert_a_link_in_the_copy_is_listed_and_not_entered()
+    {
+        Workspace workspace = CreateWorkspace();
+        File.WriteAllText(Path.Combine(_other.Path, "outside.txt"), "outside");
+        LinkOrSkip.CreateFolderLink(link: Path.Combine(workspace.Root, "src", "link"), target: _other.Path);
+
+        Assert.Contains("src/link", workspace.ListModelFiles());
+        Assert.DoesNotContain("src/link/outside.txt", workspace.ListModelFiles());
     }
 
     [Fact]
@@ -134,7 +145,10 @@ public sealed class WorkspaceTests : IDisposable
     {
         RunGit(_other.Path, "init", "--quiet");
 
-        ProcessEnvironment.With("GIT_DIR", Path.Combine(_other.Path, ".git"), () => CreateWorkspace());
+        ProcessEnvironment.RunWith(
+            variable: "GIT_DIR",
+            value: Path.Combine(_other.Path, ".git"),
+            action: () => CreateWorkspace());
 
         Assert.Equal("0", RunGit(_other.Path, "rev-list", "--all", "--count"));
     }
@@ -146,11 +160,34 @@ public sealed class WorkspaceTests : IDisposable
         File.WriteAllText(config, "[commit]\n\tgpgSign = true\n[core]\n\tautocrlf = true\n");
         Workspace? workspace = null;
 
-        ProcessEnvironment.With("HOME", _other.Path, () =>
-            ProcessEnvironment.With("GIT_CONFIG_GLOBAL", config, () => workspace = CreateWorkspace()));
+        ProcessEnvironment.RunWith(variable: "HOME", value: _other.Path, action: () =>
+            ProcessEnvironment.RunWith(
+                variable: "GIT_CONFIG_GLOBAL",
+                value: config,
+                action: () => workspace = CreateWorkspace()));
 
         Assert.NotNull(workspace);
         Assert.DoesNotContain('\r', ReadCode(workspace));
+    }
+
+    [Fact]
+    public void Assert_ignore_and_attribute_files_of_the_user_have_no_say()
+    {
+        TestFile.Write(path: Path.Combine(_other.Path, "git", "ignore"), text: "*.cs\n");
+        TestFile.Write(path: Path.Combine(_other.Path, "git", "attributes"), text: "* ident\n");
+        string tracked = "";
+        string diff = "";
+
+        ProcessEnvironment.RunWith(variable: "XDG_CONFIG_HOME", value: _other.Path, action: () =>
+        {
+            Workspace workspace = CreateWorkspace();
+            tracked = RunGit(workspace.Root, "ls-files");
+            Write(workspace, file: "src/Added.cs", text: "// $Id: kept text $\n");
+            diff = workspace.DiffFromStart();
+        });
+
+        Assert.Equal(CopiedFiles, tracked.Split('\n'));
+        Assert.Contains("+// $Id: kept text $", diff, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -173,11 +210,11 @@ public sealed class WorkspaceTests : IDisposable
     public void Assert_the_diff_shows_files_the_model_ignores_or_marks_binary()
     {
         Workspace workspace = CreateWorkspace();
-        Write(workspace, "src/.gitignore", "Hidden.cs\n");
-        Write(workspace, "src/Hidden.cs", "// hidden text\n");
-        Write(workspace, ".gitattributes", "*.cs -diff\n");
-        Write(workspace, MockRepository.CodeFile, "// marked binary\n");
-        Write(workspace, "src/Zero.cs", "// a \0 byte\n// text after it\n");
+        Write(workspace, file: "src/.gitignore", text: "Hidden.cs\n");
+        Write(workspace, file: "src/Hidden.cs", text: "// hidden text\n");
+        Write(workspace, file: ".gitattributes", text: "*.cs -diff\n");
+        Write(workspace, file: MockRepository.CodeFile, text: "// marked binary\n");
+        Write(workspace, file: "src/Zero.cs", text: "// a \0 byte\n// text after it\n");
 
         string diff = workspace.DiffFromStart();
 
@@ -202,7 +239,7 @@ public sealed class WorkspaceTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "On Windows this name is the .git folder itself.");
         Workspace workspace = CreateWorkspace();
-        Write(workspace, "src/git~1/Hidden.cs", "// hidden text\n");
+        Write(workspace, file: "src/git~1/Hidden.cs", text: "// hidden text\n");
 
         InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(() => workspace.DiffFromStart());
 
@@ -213,20 +250,47 @@ public sealed class WorkspaceTests : IDisposable
     public void Assert_git_settings_of_the_model_do_not_change_the_diff()
     {
         Workspace workspace = CreateWorkspace();
-        Write(workspace, ".gitattributes", "* ident\n");
-        Write(workspace, ".git/info/attributes", "*.cs filter=planted\n");
+        Write(workspace, file: ".gitattributes", text: "* ident\n");
+        Write(workspace, file: ".git/info/attributes", text: "*.cs filter=planted\n");
         File.AppendAllText(
             Path.Combine(workspace.Root, ".git", "config"),
             "[filter \"planted\"]\n\tclean = echo replaced\n");
-        Write(workspace, MockRepository.CodeFile, "// $Id: kept text $\n");
+        Write(workspace, file: MockRepository.CodeFile, text: "// $Id: kept text $\n");
 
         string diff = workspace.DiffFromStart();
 
         Assert.Contains("+// $Id: kept text $", diff, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Assert_an_overwritten_start_object_cannot_hide_a_change()
+    {
+        Workspace workspace = CreateWorkspace();
+        string started = RunGit(workspace.Root, "rev-parse", $"HEAD:{MockRepository.CodeFile}");
+        Write(workspace, file: MockRepository.CodeFile, text: "// planted text\n");
+        string changed = RunGit(workspace.Root, "hash-object", "-w", MockRepository.CodeFile);
+
+        Overwrite(target: LocateObjectFile(workspace, started), source: LocateObjectFile(workspace, changed));
+
+        Assert.Contains("+// planted text", workspace.DiffFromStart(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_a_start_changed_since_the_copy_was_made_stops_the_diff()
+    {
+        Workspace workspace = CreateWorkspace();
+        string source = Path.Combine(_repository.Files.ProjectFolder, "src", "Added.cs");
+        File.WriteAllText(source, "// added later\n");
+
+        InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(() => workspace.DiffFromStart());
+
+        Assert.Contains("changed", refusal.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(".git")]
+    [InlineData(".globalconfig")]
+    [InlineData("Directory.Build.rsp")]
     [InlineData("Directory.Build.props")]
     [InlineData("Directory.Build.targets")]
     [InlineData("Directory.Packages.props")]
@@ -248,26 +312,31 @@ public sealed class WorkspaceTests : IDisposable
     private static TemporaryFolder CreateBelow(string temp)
     {
         TemporaryFolder? folder = null;
-        ProcessEnvironment.With(
-            ProcessEnvironment.TempVariable,
-            temp,
-            () => folder = TemporaryFolder.Create("test-below"));
+        ProcessEnvironment.RunWith(
+            variable: ProcessEnvironment.TempVariable,
+            value: temp,
+            action: () => folder = TemporaryFolder.Create("test-below"));
         Assert.NotNull(folder);
         return folder;
+    }
+
+    private static string LocateObjectFile(Workspace workspace, string hash) =>
+        Path.Combine(workspace.Root, ".git", "objects", hash[..2], hash[2..]);
+
+    private static void Overwrite(string target, string source)
+    {
+        File.SetAttributes(target, FileAttributes.Normal);
+        File.Copy(sourceFileName: source, destFileName: target, overwrite: true);
     }
 
     private static string ReadCode(Workspace workspace) =>
         File.ReadAllText(Path.Combine(workspace.Root, MockRepository.CodeFile));
 
-    private static void Write(Workspace workspace, string file, string text)
-    {
-        string path = Path.Combine(workspace.Root, file);
-        Directory.CreateDirectory(Path.Combine(path, ".."));
-        File.WriteAllText(path, text);
-    }
+    private static void Write(Workspace workspace, string file, string text) =>
+        TestFile.Write(path: Path.Combine(workspace.Root, file), text: text);
 
     private string RunGit(string folder, params string[] arguments) =>
-        Git.Run(folder, Git.BenchEnvironment(_work), arguments).Trim();
+        Git.Run(folder, Git.CreateBenchEnvironment(_work), arguments).Trim();
 
     private Workspace CreateWorkspace() => Workspace.Create(_repository.Files, _repository.ReadTicket(), _work);
 }

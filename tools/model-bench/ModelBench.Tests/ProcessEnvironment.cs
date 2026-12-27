@@ -7,7 +7,7 @@ public static class ProcessEnvironment
 
     public static string TempVariable => OperatingSystem.IsWindows() ? "TMP" : "TMPDIR";
 
-    public static void With(string variable, string value, Action action)
+    public static void RunWith(string variable, string value, Action action)
     {
         string? before = Environment.GetEnvironmentVariable(variable);
         Environment.SetEnvironmentVariable(variable, value);
