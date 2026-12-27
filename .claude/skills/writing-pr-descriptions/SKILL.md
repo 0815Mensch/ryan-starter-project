@@ -1,32 +1,27 @@
 ---
 name: writing-pr-descriptions
-description: Use when opening a pull request in this repo, updating its description after a push, a test by the user or a review, or writing test instructions for a human in a PR or an issue.
+description: Use when opening a pull request in this repo, updating its description after a push, a test by the user or a review, writing a commit message, or writing test instructions for a human in a PR or an issue.
 ---
 
-# Writing PR descriptions and test instructions
+# Writing PR descriptions, commit messages and test instructions
 
-The reader is the user. They decide whether to merge and know the product, not the code. Short, plain, simple English. No review diary.
+The reader is a person on the product side, who decides whether to merge and knows the product, not the code. Plain, short English. No review diary, no proof log, no tool output.
 
-Title: the ticket's key or number first (`ABC-13 Add an export button`). If there is none, end the turn with `BLOCKED` so that the coordinating session supplies one.
+## Title
+
+The ticket's key, a colon, then one plain sentence saying what the PR does for the user: `ABC-13: Add an export button`. If there is no key, end the turn with `BLOCKED` so that the coordinating session supplies one.
 
 ## Template
 
 ```markdown
-<What changes for the user and why, 1 to 3 sentences.>
-
-- <only what a reviewer needs: notable decisions, stacked on #n>
-
-## Included / Not included (where it comes)
-- Included: <what this PR does>
-- Not included: <what a reader might expect> (comes in <#n or ticket>, or "not planned")
+<What changes for the user, and why. 1 to 3 plain sentences.>
 
 ## How to test
 <the block from how-to-test.md, or this one line:>
-Nothing to test by hand: <why>. To approve, look at <what: the criteria table in the comments, CI, the diff of which paths>.
+Nothing to test by hand: <why>.
 
-## Proof
-- <what was run or seen, by whom, on which system>: <log line, output or picture>
-- Not tested: <what>
+## Not included
+- <what a reader might expect> (comes in <#n or ticket>, or "not planned")
 
 Review: <kind> clean.
 Merge: <user | coordinating session may>, because <reason>.
@@ -34,22 +29,48 @@ Merge: <user | coordinating session may>, because <reason>.
 <footer lines from your session's instructions, each once: GitHub tools may already add one>
 ```
 
-Every pull request uses this template, design and docs ones too.
+Filled in, for a PR nobody tests by hand:
 
-**Included / Not included** is in every description, updated after each push. Name what comes later and where. If nothing is left out, write "Not included: nothing".
+```markdown
+Pull request descriptions and commit messages are now written for the product team, not for tools: one plain title, what changes and why, and nothing that only a reviewer needs.
+
+## How to test
+Nothing to test by hand: this changes only the instructions that the coding sessions follow.
+
+## Not included
+- A check that rejects descriptions with the old headings (not planned).
+
+Review: combined clean.
+Merge: user, because it changes how sessions write text.
+```
+
+Drop any section that would be empty: "How to test" and "Not included" are only there when they have something to say. Every PR uses this template, design and docs ones too.
+
+## Squash merge
+
+The repo squash-merges with "PR title and description". GitHub then makes the title the commit subject and the description the commit body, as written. So both become history that people read later, without the PR:
+
+- The title is updated when the PR's content changes, not only the description.
+- The first paragraph says what changed and why. The rest stays short.
+- The `Review:`, `Merge:` and footer lines end up in that history too. Keep them as the template says and add nothing else.
+
+## Commit messages
+
+- Subject: the ticket key, a colon, and one plain sentence saying what is different now, starting with a capital letter: `ABC-13: The export button saves a CSV file`.
+- Body: only when the why is not obvious from the subject, in plain words.
+- Session attribution trailers stay as the session instructions say.
 
 ## Rules
 
 - **Download link**, if CI uploads a build: the newest green run of the PR's last commit. Update it after each push.
   `gh api "repos/<owner>/<repo>/actions/runs?head_sha=<sha>&status=success" --jq '.workflow_runs[].id'`
   `gh api repos/<owner>/<repo>/actions/runs/<run id>/artifacts --jq '.artifacts[]|"\(.name) \(.id)"'`
-- **Proof:** only what really happened. Nothing staged or made up, never "tested" for what was not. A test in CI is not seen by hand.
+- **Proof:** the description has no proof section. The proof is the "Proof of testing" comment (reviewing-work), with only what really happened: never "tested" for what was not, and a test in CI is not seen by hand.
 - **User confirms a step** (only the user's own test ticks a box): tick its box and add "confirmed by you" with the sha.
-- **Proof of testing:** "Proof" in the description is its short summary; the full one is the comment (reviewing-work, "Before calling a PR ready").
-- **New push:** renew the proof, or mark it `old, from <sha>`; a PR is not ready while its proof is old. A tick stays only with that note.
+- **New push:** renew the "Proof of testing" comment, as reviewing-work says, and change the description only where what it says changed. A PR is not ready while its proof is old.
 - **Merge:** "coordinating session may" only where [merging.md](../coordinating-subagents/merging.md) allows it. Otherwise, or if unsure, "user".
 - **Review:** one line with the result. The table stays in its comment.
-- **Edit:** `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<file>`
+- **Edit:** `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<file>`, and `-f title=<title>` for the title.
 
 ## How to test
 
