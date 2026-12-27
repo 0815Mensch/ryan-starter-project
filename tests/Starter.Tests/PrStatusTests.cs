@@ -236,11 +236,7 @@ public sealed class PrStatusTests : IDisposable
     {
         _gh.Answer($"{Repository}/pulls/{number}", JsonSerializer.Serialize(new { mergeable }));
         AnswerChecks(new { check_runs = Array.Empty<object>() }, statuses: []);
-        foreach (string body in comments)
-        {
-            _comments.Add(pullNumber: number, body: body, authorAssociation: "OWNER");
-        }
-
+        _comments.AddAll(pullNumber: number, bodies: comments, authorAssociation: "OWNER");
         _comments.Answer([number]);
     }
 

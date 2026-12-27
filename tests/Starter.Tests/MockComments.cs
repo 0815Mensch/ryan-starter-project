@@ -20,11 +20,20 @@ internal sealed class MockComments
 
     public static string CreateProof(string commit) => $"Proof of testing for {commit}: proven.\n";
 
-    public void Add(int pullNumber, string body, string authorAssociation)
+    public void Add(int pullNumber, string body, string authorAssociation) =>
+        AddAll(pullNumber: pullNumber, bodies: [body], authorAssociation: authorAssociation);
+
+    public void AddAll(int pullNumber, IEnumerable<string> bodies, string authorAssociation)
     {
         _byPull.TryAdd(pullNumber, []);
-        _byPull[pullNumber].Add(new ListedComment(body, authorAssociation));
+        _byPull[pullNumber].AddRange(bodies.Select(body => new ListedComment(body, authorAssociation)));
     }
+
+    public void FillFirstPage(int pullNumber) =>
+        AddAll(
+            pullNumber: pullNumber,
+            bodies: Enumerable.Repeat("Thanks!", MockGh.PageSize),
+            authorAssociation: "MEMBER");
 
     public void Answer(IEnumerable<int> pullNumbers)
     {
@@ -36,14 +45,15 @@ internal sealed class MockComments
 
     private void AnswerPages(int pullNumber, List<ListedComment> comments)
     {
-        ListedComment[][] pages = comments.Chunk(MockGh.PageSize).Append(Array.Empty<ListedComment>()).ToArray();
-        for (int index = 0; index < pages.Length; index++)
-        {
-            _gh.AnswerWith(
-                $"{_repositoryPath}/issues/{pullNumber}/comments?per_page={MockGh.PageSize}&page={index + 1}",
-                pages[index]);
-        }
+        AnswerPage(pullNumber, page: 1, comments.Take(MockGh.PageSize));
+        AnswerPage(pullNumber, page: 2, comments.Skip(MockGh.PageSize));
     }
+
+    private void AnswerPage(int pullNumber, int page, IEnumerable<ListedComment> comments) =>
+        _gh.AnswerWith(BuildPagePath(pullNumber, page), comments);
+
+    private string BuildPagePath(int pullNumber, int page) =>
+        $"{_repositoryPath}/issues/{pullNumber}/comments?per_page={MockGh.PageSize}&page={page}";
 
     private sealed record ListedComment(string Body, string AuthorAssociation);
 }

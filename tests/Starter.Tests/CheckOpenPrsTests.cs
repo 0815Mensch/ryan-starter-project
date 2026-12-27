@@ -152,11 +152,7 @@ public sealed class CheckOpenPrsTests : IDisposable
     public void Assert_a_proof_on_a_later_page_of_comments_counts()
     {
         OpenPullRequest(number: 4, file: "bread.txt", content: "rye\n");
-        for (int count = 0; count < MockGh.PageSize; count++)
-        {
-            _comments.Add(pullNumber: 4, body: "Thanks!", authorAssociation: "MEMBER");
-        }
-
+        _comments.FillFirstPage(pullNumber: 4);
         _comments.Add(pullNumber: 4, body: MockComments.CreateProof(ReadShortHead(4)), authorAssociation: "OWNER");
 
         ProgramRun run = RunScript();
