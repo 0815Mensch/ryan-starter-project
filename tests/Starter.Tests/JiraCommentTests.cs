@@ -103,9 +103,9 @@ public sealed class JiraCommentTests : IDisposable
         JsonArray texts = Assert.IsType<JsonArray>(PostLine(line));
 
         JsonNode? link = Assert.Single(texts, text => text?["marks"] is not null);
-        Assert.Equal(expected, link?["text"]?.GetValue<string>());
-        Assert.Equal(expected, link?["marks"]?[0]?["attrs"]?["href"]?.GetValue<string>());
-        List<string?> written = texts.Select(text => text?["text"]?.GetValue<string>()).ToList();
+        Assert.Equal(expected, ReadText(link));
+        Assert.Equal(expected, ReadHref(link));
+        List<string?> written = texts.Select(ReadText).ToList();
         Assert.Equal(line, string.Concat(written));
         Assert.DoesNotContain("", written);
     }
@@ -182,6 +182,10 @@ public sealed class JiraCommentTests : IDisposable
         Assert.Equal("Jira's answer cannot be understood.\n", run.Output);
         Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
     }
+
+    private static string? ReadText(JsonNode? node) => node?["text"]?.GetValue<string>();
+
+    private static string? ReadHref(JsonNode? node) => node?["marks"]?[0]?["attrs"]?["href"]?.GetValue<string>();
 
     private JsonNode? PostLine(string line) => PostFile(Encoding.UTF8.GetBytes(line));
 
