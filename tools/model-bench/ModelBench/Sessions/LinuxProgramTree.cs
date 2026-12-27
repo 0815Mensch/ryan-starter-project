@@ -56,7 +56,9 @@ public sealed class LinuxProgramTree(Action<int> kill, TimeSpan timeForStopping)
 
     private int[] ListMarked()
     {
-        IEnumerable<string> folders = Directory.Exists(ProcessFolder) ? Directory.EnumerateDirectories(ProcessFolder) : [];
+        IEnumerable<string> folders = Directory.Exists(ProcessFolder)
+            ? Directory.EnumerateDirectories(ProcessFolder)
+            : [];
         return [.. folders.Select(ReadId).Where(id => id > 0 && IsMarked(id))];
     }
 

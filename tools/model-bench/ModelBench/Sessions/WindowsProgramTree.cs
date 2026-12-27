@@ -77,7 +77,9 @@ public sealed class WindowsProgramTree(TimeSpan timeForStopping) : IProgramTree
             out JobAccounting accounting,
             (uint)Marshal.SizeOf<JobAccounting>(),
             IntPtr.Zero);
-        return isRead ? accounting.ActiveProcesses : throw CreateFailure("The programs left running could not be counted");
+        return isRead
+            ? accounting.ActiveProcesses
+            : throw CreateFailure("The programs left running could not be counted");
     }
 
     // The layout of JOBOBJECT_BASIC_ACCOUNTING_INFORMATION.
