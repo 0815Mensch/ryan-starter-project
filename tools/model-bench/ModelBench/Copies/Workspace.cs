@@ -4,8 +4,6 @@ namespace ModelBench.Copies;
 
 public sealed class Workspace
 {
-    private const int FilesPerGitCall = 50; // Windows limits the length of a command line.
-
     private const string GitFolder = ".git";
 
     private static ReadOnlySpan<byte> WindowsLineEnd => "\r\n"u8;
@@ -179,11 +177,8 @@ public sealed class Workspace
 
     private void AddToIndex(IReadOnlyList<string> files, IReadOnlyDictionary<string, string> environment)
     {
-        foreach (string[] chunk in files.Chunk(FilesPerGitCall))
-        {
-            Git.Run(Root, environment, ["update-index", "--add", "--", .. chunk]);
-        }
-
+        string list = string.Join('\0', files);
+        Git.RunWithInput(Root, environment, input: list, "update-index", "--add", "-z", "--stdin");
         string[] indexed = Git.Run(Root, environment, "ls-files", "-z").Split('\0');
         string[] refused = [.. files.Except(indexed, StringComparer.Ordinal)];
         if (refused.Length > 0)

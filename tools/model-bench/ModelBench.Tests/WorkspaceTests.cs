@@ -4,7 +4,7 @@ using ModelBench.Tests.Mocks;
 namespace ModelBench.Tests;
 
 [Collection(ProcessEnvironment.Name)]
-public sealed class WorkspaceTests : IDisposable
+public sealed partial class WorkspaceTests : IDisposable
 {
     private const string Lf = "\n";
 
@@ -280,18 +280,6 @@ public sealed class WorkspaceTests : IDisposable
         string diff = workspace.DiffFromStart();
 
         Assert.Contains("-" + MockRepository.StartLine, diff, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Assert_a_file_git_would_leave_out_stops_the_diff()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "On Windows this name is the .git folder itself.");
-        Workspace workspace = CreateWorkspace();
-        WriteInCopy(workspace, file: "src/git~1/Hidden.cs", text: "// hidden text\n");
-
-        InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(() => workspace.DiffFromStart());
-
-        Assert.Contains("src/git~1/Hidden.cs", refusal.Message, StringComparison.Ordinal);
     }
 
     [Fact]
