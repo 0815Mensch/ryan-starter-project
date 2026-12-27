@@ -12,16 +12,24 @@ public static class Git
     public static string Run(
         string folder,
         IReadOnlyDictionary<string, string> environment,
+        params string[] arguments) =>
+        RunWithInput(folder, environment, input: "", arguments);
+
+    public static string RunWithInput(
+        string folder,
+        IReadOnlyDictionary<string, string> environment,
+        string input,
         params string[] arguments)
     {
         ProcessStartInfo start = new ProcessStartInfo("git", arguments)
         {
             WorkingDirectory = folder,
+            StandardInputEncoding = new UTF8Encoding(),
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
         SetEnvironment(start, environment);
-        ProgramRun run = ProgramRun.Start(start);
+        ProgramRun run = ProgramRun.Start(start, input);
         return run.ExitCode == 0
             ? run.Output
             : throw new InvalidOperationException($"git {arguments[0]} failed in {folder}: {run.Errors.Trim()}");
