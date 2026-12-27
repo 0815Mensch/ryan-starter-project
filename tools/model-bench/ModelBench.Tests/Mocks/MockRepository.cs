@@ -45,38 +45,38 @@ internal sealed class MockRepository : IDisposable
 
     private void WriteRootFiles()
     {
-        Write("Directory.Build.props", "<Project />");
-        Write(".editorconfig", "root = true");
-        Write(".gitignore", "bin/", "obj/");
-        Write(".gitattributes", "*.sh text eol=lf");
-        Write("CodeMetricsConfig.txt", "CA1502: 12");
-        Write("SonarLint.xml", "<AnalysisInput />");
-        Write("global.json", "{}");
-        Write("CLAUDE.md", "@AGENTS.md");
-        Write("AGENTS.md", "# Agent instructions");
-        Write(".claude/skills/coding-guidelines/SKILL.md", "# Coding guidelines");
+        WriteRepositoryFile("Directory.Build.props", "<Project />");
+        WriteRepositoryFile(".editorconfig", "root = true");
+        WriteRepositoryFile(".gitignore", "bin/", "obj/");
+        WriteRepositoryFile(".gitattributes", "*.sh text eol=lf");
+        WriteRepositoryFile("CodeMetricsConfig.txt", "CA1502: 12");
+        WriteRepositoryFile("SonarLint.xml", "<AnalysisInput />");
+        WriteRepositoryFile("global.json", "{}");
+        WriteRepositoryFile("CLAUDE.md", "@AGENTS.md");
+        WriteRepositoryFile("AGENTS.md", "# Agent instructions");
+        WriteRepositoryFile(".claude/skills/coding-guidelines/SKILL.md", "# Coding guidelines");
     }
 
     private void WriteProject()
     {
-        Write(
+        WriteRepositoryFile(
             Project + CodeFile,
             "namespace Toolshed;",
             "public static class Fee",
             "{",
             "    public const int Cents = 50;",
             "}");
-        Write(Project + "src/Toolshed/bin/Old.txt", "build output");
-        Write(Project + "src/Toolshed/obj/Old.txt", "build output");
-        Write(Project + "src/.git/config", "[core]");
+        WriteRepositoryFile(Project + "src/Toolshed/bin/Old.txt", "build output");
+        WriteRepositoryFile(Project + "src/Toolshed/obj/Old.txt", "build output");
+        WriteRepositoryFile(Project + "src/.git/config", "[core]");
     }
 
     private void WriteTicket()
     {
-        Write(TicketFolder + "ticket.md", TicketTitle);
-        Write(TicketFolder + "hidden/" + HiddenFile, "// hidden");
-        Write(TicketFolder + "reference.diff", "");
-        Write(
+        WriteRepositoryFile(TicketFolder + "ticket.md", TicketTitle);
+        WriteRepositoryFile(TicketFolder + "hidden/" + HiddenFile, "// hidden");
+        WriteRepositoryFile(TicketFolder + "reference.diff", "");
+        WriteRepositoryFile(
             TicketFolder + "start.diff",
             $"diff --git a/{CodeFile} b/{CodeFile}",
             $"--- a/{CodeFile}",
@@ -88,7 +88,7 @@ internal sealed class MockRepository : IDisposable
             " }");
     }
 
-    private void Write(string file, params string[] lines)
+    private void WriteRepositoryFile(string file, params string[] lines)
     {
         string text = string.Concat(lines.Select(line => line + _lineEnd));
         TestFile.Write(path: Path.Combine(_folder.Path, file), text: text);

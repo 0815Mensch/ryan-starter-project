@@ -15,10 +15,10 @@ public sealed record Ticket(string Name, int Tier, string Folder)
     public static IReadOnlyList<Ticket> ReadAll(string benchFolder)
     {
         IEnumerable<string> folders = Directory.EnumerateDirectories(Path.Combine(benchFolder, "tickets"));
-        return [.. folders.Order(StringComparer.Ordinal).Select(Read)];
+        return [.. folders.Order(StringComparer.Ordinal).Select(ReadFolder)];
     }
 
-    private static Ticket Read(string folder)
+    private static Ticket ReadFolder(string folder)
     {
         string name = Path.GetFileName(folder);
         bool startsWithTier = int.TryParse(name.Split('-')[0], CultureInfo.InvariantCulture, out int tier);
