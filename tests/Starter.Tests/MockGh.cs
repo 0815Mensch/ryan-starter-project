@@ -7,10 +7,35 @@ internal sealed class MockGh
 {
     private const string ProgramName = "gh";
 
-    private const string Script = $"""
+    private const string AskedSuffix = ".asked";
+
+    private const string HoldSuffix = ".hold";
+
+    private const string TooEarlySuffix = ".early";
+
+    private const string Script = $$"""
         #!/bin/sh
-        answer="$(dirname "$0")/$(printf %s "$2" | tr -c 'A-Za-z0-9' _)"
-        if [ -f "$answer" ]; then cat "$answer"; else echo "{ProgramName}: Not Found: $2" >&2; exit 1; fi
+        folder="$(dirname "$0")"
+        answer="$folder/$(printf %s "$2" | tr -c 'A-Za-z0-9' _)"
+        : > "$answer{{AskedSuffix}}"
+        if [ -f "$answer{{HoldSuffix}}" ]; then
+            while read -r other; do
+                tries=0
+                until [ -f "$folder/$other{{AskedSuffix}}" ]; do
+                    tries=$((tries+1))
+                    [ $tries -lt 300 ] || { echo "{{ProgramName}}: asked alone: $2" >&2; exit 1; }
+                    sleep 0.1
+                done
+            done < "$answer{{HoldSuffix}}"
+        fi
+        if [ -f "$answer{{TooEarlySuffix}}" ]; then
+            sleep 1
+            if [ -f "$folder/$(cat "$answer{{TooEarlySuffix}}"){{AskedSuffix}}" ]; then
+                echo "{{ProgramName}}: asked too early: $2" >&2
+                exit 1
+            fi
+        fi
+        if [ -f "$answer" ]; then cat "$answer"; else echo "{{ProgramName}}: Not Found: $2" >&2; exit 1; fi
 
         """;
 
@@ -29,9 +54,22 @@ internal sealed class MockGh
         }
     }
 
-    public void Answer(string apiPath, string json) =>
-        File.WriteAllText(Path.Combine(_folder, Regex.Replace(apiPath, "[^A-Za-z0-9]", "_")), json);
+    public void Answer(string apiPath, string json) => File.WriteAllText(BuildAnswerPath(apiPath), json);
+
+    // The answer then waits, for up to 30 seconds, until all the other paths were asked.
+    public void HoldUntilAsked(string apiPath, params string[] otherApiPaths) =>
+        File.WriteAllText(
+            BuildAnswerPath(apiPath) + HoldSuffix,
+            string.Concat(otherApiPaths.Select(other => BuildAnswerName(other) + "\n")));
+
+    // A second after any hold, the call fails if the other path was asked by then.
+    public void FailWhenAsked(string apiPath, string tooEarlyApiPath) =>
+        File.WriteAllText(BuildAnswerPath(apiPath) + TooEarlySuffix, BuildAnswerName(tooEarlyApiPath));
 
     public void PutFirstOnPath(ProcessStartInfo start) =>
         start.Environment["PATH"] = $"{_folder}{Path.PathSeparator}{Environment.GetEnvironmentVariable("PATH")}";
+
+    private static string BuildAnswerName(string apiPath) => Regex.Replace(apiPath, "[^A-Za-z0-9]", "_");
+
+    private string BuildAnswerPath(string apiPath) => Path.Combine(_folder, BuildAnswerName(apiPath));
 }
