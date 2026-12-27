@@ -89,6 +89,17 @@ public sealed class WorkspaceTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_ticket_without_a_start_diff_starts_from_the_project()
+    {
+        Ticket ticket = _repository.ReadTicket();
+        File.Delete(ticket.StartDiff);
+
+        Workspace workspace = Workspace.Create(_repository.Files, ticket, _work);
+
+        Assert.Contains(MockRepository.ProjectLine, ReadCode(workspace), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Assert_crlf_sources_give_the_same_tree_as_lf_sources()
     {
         using MockRepository windows = MockRepository.Create(Crlf);

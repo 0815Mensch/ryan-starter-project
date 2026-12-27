@@ -8,6 +8,8 @@ public sealed record Ticket(string Name, int Tier, string Folder)
 
     public string StartDiff => Path.Combine(Folder, "start.diff");
 
+    public IEnumerable<string> ExistingStartDiffs => new[] { StartDiff }.Where(File.Exists);
+
     public string HiddenFolder => Path.Combine(Folder, "hidden");
 
     public string ReferenceDiff => Path.Combine(Folder, "reference.diff");

@@ -133,15 +133,13 @@ public sealed class Workspace
         TemporaryFolder workFolder,
         IReadOnlyDictionary<string, string> environment)
     {
-        if (!File.Exists(ticket.StartDiff))
+        foreach (string startDiff in ticket.ExistingStartDiffs)
         {
-            return;
+            string diff = Path.Combine(workFolder.Path, "start.diff");
+            CopyWithLf(source: startDiff, target: diff);
+            Git.Run(LocateCopyFolder(workFolder.Path), environment, "apply", "--whitespace=nowarn", diff);
+            File.Delete(diff);
         }
-
-        string diff = Path.Combine(workFolder.Path, "start.diff");
-        CopyWithLf(source: ticket.StartDiff, target: diff);
-        Git.Run(LocateCopyFolder(workFolder.Path), environment, "apply", "--whitespace=nowarn", diff);
-        File.Delete(diff);
     }
 
     private static IReadOnlyList<string> ListFiles(string root) =>

@@ -10,6 +10,8 @@ internal sealed class MockRepository : IDisposable
 
     public const string StartLine = "    public const int Cents = 5;";
 
+    public const string ProjectLine = "    public const int Cents = 50;";
+
     public const string HiddenFile = "HiddenFeeTests.cs";
 
     public const string TicketTitle = "# Late fee";
@@ -64,7 +66,7 @@ internal sealed class MockRepository : IDisposable
             "namespace Toolshed;",
             "public static class Fee",
             "{",
-            "    public const int Cents = 50;",
+            ProjectLine,
             "}");
         WriteRepositoryFile(Project + "src/Toolshed/bin/Old.txt", "build output");
         WriteRepositoryFile(Project + "src/Toolshed/obj/Old.txt", "build output");
@@ -83,7 +85,7 @@ internal sealed class MockRepository : IDisposable
             $"+++ b/{CodeFile}",
             "@@ -3,3 +3,3 @@",
             " {",
-            "-    public const int Cents = 50;",
+            "-" + ProjectLine,
             "+" + StartLine,
             " }");
     }
