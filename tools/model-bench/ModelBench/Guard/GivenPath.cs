@@ -15,8 +15,14 @@ public sealed partial record GivenPath(string Text, string Folder, string WorkFo
             return false;
         }
 
+        // Comes first: to follow links in a network path, Windows would ask its server.
+        if (IsOnOtherDrive())
+        {
+            return true;
+        }
+
         string path = FollowLinks(Locate());
-        return IsOnOtherDrive() || !(IsInside(path, scope.WorkFolder) || IsInside(path, scope.SessionOutputFolder));
+        return !IsInside(path, scope.WorkFolder) && !IsInside(path, scope.SessionOutputFolder);
     }
 
     public string Locate()
