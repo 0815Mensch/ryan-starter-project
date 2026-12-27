@@ -1,0 +1,11 @@
+namespace Tools;
+
+internal static class Broken
+{
+    public static int CountPortions(int guests)
+    {
+        if (guests > 0)
+            return guests;
+        return 0;
+    }
+}

@@ -26,7 +26,7 @@ Copy and tick off:
 - [ ] 9. Final review (loop until clean pass)
 ```
 
-Small change: phases 6, 7 and 9 are one pass after phase 8 (reviewing-work, "Small changes").
+Small change: phases 6, 7 and 9 are one pass after phase 8 (reviewing-work, "Small changes"). An earlier slice of a multi-slice spec gets phases 6 and 7 on its own diff, as one combined pass under about 200 lines, and no phase 8 or 9.
 
 **Files:** spec at `specs/<feature>/spec.md`. Temporary material (implementation plan, findings, task lists) in `specs/<feature>/work/`.
 
@@ -75,13 +75,13 @@ Plan review with reviewing-work, until a clean pass. Write no code before it.
 - Write and update each description with writing-pr-descriptions.
 
 ## 6. Review code against spec
-Code review with reviewing-work, until a clean pass. If the code shows the spec is wrong, update the spec first, then the code.
+Code review with reviewing-work, until a clean pass. An earlier slice's PR gets this review on its own diff before it is called ready. If the code shows the spec is wrong, update the spec first, then the code.
 
 ## 7. Security review
-Security review with reviewing-work, until a clean pass. Record findings in `work/`. Fix each as its own slice with a test, then rerun all tests.
+Security review with reviewing-work, until a clean pass. Earlier slices get it on their own diff too. Record findings in `work/`. Fix each as its own slice with a test, then rerun all tests.
 
 ## 8. Finalize spec
-After implementation. The finalized spec is documentation, mainly for people.
+After implementation. A spec with several slices is finalized in the last slice's PR. Until then `specs/<feature>/work/` stays and every box stays `[ ]`. The finalized spec is documentation, mainly for people.
 
 1. Turn every assumption that defines behavior into an acceptance criterion with a test.
 2. Delete `specs/<feature>/work/`.
@@ -90,7 +90,7 @@ After implementation. The finalized spec is documentation, mainly for people.
 5. Tick `[x]` for every criterion that is fulfilled and tested. A criterion only the user can check, such as behaviour on real hardware, stays `[ ]` until they confirm it.
 
 ## 9. Final review
-Final review with reviewing-work, until a clean pass. Then the Proof of testing comment (reviewing-work). Only then call the PR ready.
+Final review with reviewing-work, until a clean pass. For a spec with several slices, only the last slice's PR gets it. Then the Proof of testing comment (reviewing-work). Only then call the PR ready.
 
 ## Rationalizations
 | Excuse | Reality |
@@ -109,8 +109,8 @@ Final review with reviewing-work, until a clean pass. Then the Proof of testing 
 - A change with no test in the same slice
 - Final message says a phase was skipped "because of urgency"
 - A security or review phase reported as "not done"
-- Finalize skipped, or `work/` still present
-- A PR called ready without a clean final review or a Proof of testing comment
+- Finalize skipped on the last slice, or `work/` still present then
+- A PR called ready without a clean review for its phase (final review, or for an earlier slice its code and security pass) or a Proof of testing comment
 - A box ticked before finalize, or without a passing test or the user's confirmation
 - A Critical or Important fix that no fresh reviewer looked at
 - A commit that no reviewer saw

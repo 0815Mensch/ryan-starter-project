@@ -14,7 +14,7 @@
 
 - One task is one PR is one story. The master session creates the story; `<KEY>` below is its key, first in commit and PR titles. No tracker links in the repo.
 - The repo is public: no private information, no real paths or account data in files or fixtures.
-- All code is C#. Rules (`writing-code-well`, `coding-guidelines` with `clean-csharp.md`): methods ≤ 30 lines, files ≤ 300, lines ≤ 120, complexity ≤ 12, test names start with `Assert_`, one result type per outcome, no `null` for success.
+- All code is C#. Rules (`writing-code-well`, `coding-guidelines` with `clean-csharp.md`): methods ≤ 30 lines, files ≤ 300, lines ≤ 120, complexity ≤ the limit in `CodeMetricsConfig.txt`, test names start with `Assert_`, one result type per outcome, no `null` for success.
 - Never add or update packages beyond the ones named here. SonarAnalyzer stays at 9.32.0.97167.
 - A project is never named `Task`; names: `ModelBench`, `ModelBench.Tests`, `Toolshed`, `Toolshed.Tests`.
 - Money is whole cents (`int`), token counts `long`, cost `decimal`, days `DateOnly`.
@@ -579,10 +579,10 @@ Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  /
 
 **Interfaces:**
 - Consumes: `SkillSet`, `ShellScope`, `PathScope`, `Workspace.Create`.
-- Produces: `Workspace.Create(..., WithOrigin)` adds `<work>/origin.git` (bare, holds the start commit, remote `origin`) and copies `CLAUDE.md`, `AGENTS.md` (which `CLAUDE.md` imports on main), `.claude/`, `.githooks/install`, `.githooks/pre-push`, `tools/wait-job/` and `tools/pr-status/` (with their lock files) into the one commit, then runs `.githooks/install`, except where the copy holds a local model's code (`CanBuild: false`): the pre-push hook would build and run that code on the computer.
+- Produces: `Workspace.Create(..., WithOrigin)` adds `<work>/origin.git` (bare, holds the start commit, remote `origin`) and copies `CLAUDE.md`, `AGENTS.md` (which `CLAUDE.md` imports on main), `.claude/`, `.githooks/install`, `.githooks/pre-push`, `tools/wait-job/` and `tools/pr-status/` (with their lock files) and `tools/shared/` into the one commit, then runs `.githooks/install`, except where the copy holds a local model's code (`CanBuild: false`): the pre-push hook would build and run that code on the computer.
 - Session with skills: `--setting-sources project`, `--tools` plus `Skill,Agent`, no `--disable-slash-commands`, `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS` not set.
 
-Not copied: `skills/` and `.agents/skills` (the skill copy change's originals and second copy), `install.sh`, `tools/check-open-prs` (the coordinating session's), `tools/local-bridge` (needs MCP) and `tools/skill-copy`; the copy's check script is `project/.githooks/check` and calls none of them. `tools/pr-status` is copied, so that the skills' files are complete, but it calls GitHub with the user's login: the shell list refuses it, directly and through `wait-job`, so a session skips it. Before Step 2, search the skills for scripts they run; one not listed here is added to the copy or named above.
+Not copied: `skills/` and `.agents/skills` (the skill copy change's originals and second copy), `install.sh`, `tools/check-open-prs` (the coordinating session's), `tools/local-bridge` (needs MCP) and `tools/skill-copy`; the copy's check script is `project/.githooks/check` and calls none of them. `tools/pr-status` and `tools/shared` are copied, so that the skills' files are complete (`tools/pr-status` compiles `tools/shared`), but it calls GitHub with the user's login: the shell list refuses it, directly and through `wait-job`, so a session skips it. Before Step 2, search the skills for scripts they run; one not listed here is added to the copy or named above.
 
 `writer-skills.md` names what replaces real work (the ticket is the tracker entry, `origin` is all there is of GitHub, nobody answers, temporary clones in the temporary folder, finished work merged and checked out) and, for the review and reporting skills: there is no coordinating session, so review model and effort come from `coordinating-subagents`, "Model and effort"; the last reply has at most 6 lines.
 

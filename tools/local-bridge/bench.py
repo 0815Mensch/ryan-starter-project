@@ -47,7 +47,7 @@ def main(model, thinking):
     sdks = subprocess.run(["dotnet", "--list-sdks"], capture_output=True, text=True).stdout if shutil.which("dotnet") else ""
     if not any(line.startswith("10.") for line in sdks.splitlines()):
         raise SystemExit("The code tasks need the .NET 10 SDK: winget install Microsoft.DotNet.SDK.10, then open a new terminal.")
-    out = [f"# Local model test, {time.strftime('%Y-%m-%d %H:%M')}", f"Model {server.DEFAULT_MODEL}, context {server.NUM_CTX}", ""]
+    out = [f"# Local model test, {time.strftime('%Y-%m-%d %H:%M')}", f"Model {server.DEFAULT_MODEL}, context {server.CONTEXT_TOKENS}", ""]
     for think in (False, True) if thinking else (False,):
         out += [f"## Thinking {'on' if think else 'off'}", "", "| Kind | Task | Passed | Seconds | Tokens/s |", "|---|---|---|---|---|"]
         wrong = []
