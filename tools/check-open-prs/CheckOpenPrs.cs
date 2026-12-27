@@ -34,6 +34,22 @@ internal static class CheckOpenPrs
         string repository = GitHub.FindRepository();
         List<PullRequest> pullRequests = ReadOpenPullRequests(repository);
         string folder = Directory.CreateTempSubdirectory("check-open-prs-").FullName;
+        try
+        {
+            return CheckEach(pullRequests, repository: repository, mainCommit: mainCommit, folder: folder);
+        }
+        finally
+        {
+            DeleteUnlessItHoldsLogs(folder);
+        }
+    }
+
+    private static int CheckEach(
+        List<PullRequest> pullRequests,
+        string repository,
+        string mainCommit,
+        string folder)
+    {
         int checkedCount = 0;
         int failedCount = 0;
         foreach (PullRequest pullRequest in pullRequests.Where(pullRequest => !pullRequest.IsDraft))
@@ -45,10 +61,14 @@ internal static class CheckOpenPrs
             }
 
             checkedCount++;
-            failedCount += CheckAndReport(pullRequest, repository, mainCommit, folder) == Outcome.Failed ? 1 : 0;
+            Verdict verdict = CheckAndReport(
+                pullRequest,
+                repository: repository,
+                mainCommit: mainCommit,
+                folder: folder);
+            failedCount += verdict is Failed ? 1 : 0;
         }
 
-        DeleteUnlessItHoldsLogs(folder);
         string summary = failedCount == 0 ? "all pass" : $"{failedCount} failed";
         Console.WriteLine(
             $"Checked {checkedCount} of the open pull requests against main {mainCommit[..GitHub.ShortCommitLength]}:"
@@ -56,16 +76,16 @@ internal static class CheckOpenPrs
         return failedCount == 0 ? 0 : 1;
     }
 
-    private static Outcome CheckAndReport(
+    private static Verdict CheckAndReport(
         PullRequest pullRequest,
         string repository,
         string mainCommit,
         string folder)
     {
         List<string> comments = PullRequestComments.ReadTrusted(repository, pullRequest.Number);
-        CheckResult check = FetchAndCheck(pullRequest, mainCommit, folder);
+        CheckResult check = FetchAndCheck(pullRequest, mainCommit: mainCommit, folder: folder);
         Console.WriteLine(Describe(pullRequest, check, comments));
-        return check.Verdict.Outcome;
+        return check.Verdict;
     }
 
     private static string Describe(PullRequest pullRequest, CheckResult check, List<string> comments)
@@ -73,10 +93,9 @@ internal static class CheckOpenPrs
         string commit = check.Commit;
         bool isReviewFound = PullRequestComments.AnyNamesCommit(comments.Where(PullRequestComments.IsReview), commit);
         bool isProofFound = PullRequestComments.AnyNamesCommit(comments.Where(PullRequestComments.IsProof), commit);
-        string state = check.Verdict.Outcome.ToString().ToLowerInvariant();
-        string line = $"#{pullRequest.Number} {commit[..GitHub.ShortCommitLength]} check:{state}"
+        string line = $"#{pullRequest.Number} {commit[..GitHub.ShortCommitLength]} check:{check.Verdict.State}"
             + $" review:{FormatYesOrNo(isReviewFound)} proof:{FormatYesOrNo(isProofFound)}";
-        return string.Join(" ", line, check.Verdict.Report).TrimEnd();
+        return check.Verdict is Failed failed ? $"{line} {failed.Report}".TrimEnd() : line;
     }
 
     private static string FormatYesOrNo(bool isFound) => isFound ? "yes" : "no";
@@ -111,7 +130,7 @@ internal static class CheckOpenPrs
         ProgramRun fetch = ProgramRun.Start("git", "fetch", "-q", GitHub.Remote, pullRef);
         if (fetch.ExitCode != 0)
         {
-            return new CheckResult(pullRequest.HeadCommit, Fail($"could not be fetched: {fetch.FirstErrorLine}"));
+            return new CheckResult(pullRequest.HeadCommit, new Failed($"could not be fetched: {fetch.FirstErrorLine}"));
         }
 
         string commit = ProgramRun.ReadOutput("git", "rev-parse", "FETCH_HEAD").Trim();
@@ -119,9 +138,9 @@ internal static class CheckOpenPrs
         ProgramRun.ReadOutput("git", "worktree", "add", "-q", "--detach", tree, commit);
         try
         {
-            Verdict taken = TakeMain(tree, mainCommit);
+            Verdict taken = TakeMain(tree: tree, mainCommit: mainCommit);
             string log = Path.Combine(folder, $"{pullRequest.Number}{LogExtension}");
-            return new CheckResult(commit, taken.Outcome == Outcome.Passed ? RunCheck(tree, log) : taken);
+            return new CheckResult(commit, taken is Passed ? RunCheck(tree: tree, log: log) : taken);
         }
         finally
         {
@@ -147,13 +166,13 @@ internal static class CheckOpenPrs
             mainCommit);
         if (merge.ExitCode == 0)
         {
-            return Pass();
+            return new Passed();
         }
 
         string[] conflicts = ReadConflictingFiles(tree);
         return conflicts.Length > 0
-            ? Fail($"conflicts with main: {string.Join(", ", conflicts)}")
-            : Fail($"cannot take main: {merge.FirstErrorLine}");
+            ? new Failed($"conflicts with main: {string.Join(", ", conflicts)}")
+            : new Failed($"cannot take main: {merge.FirstErrorLine}");
     }
 
     private static string[] ReadConflictingFiles(string tree) =>
@@ -177,13 +196,13 @@ internal static class CheckOpenPrs
         ProgramRun check = ProgramRun.Start(start);
         if (check.ExitCode == 0)
         {
-            return Pass();
+            return new Passed();
         }
 
         File.WriteAllText(log, check.Output);
         IEnumerable<string> lastLines = check.Output.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n')
             .TakeLast(ShownLines);
-        return Fail($"fails the check with main, all output in {log}:\n{string.Join("\n", lastLines)}");
+        return new Failed($"fails the check with main, all output in {log}:\n{string.Join("\n", lastLines)}");
     }
 
     private static void DeleteUnlessItHoldsLogs(string folder)
@@ -194,19 +213,13 @@ internal static class CheckOpenPrs
         }
     }
 
-    private static Verdict Pass() => new Verdict(Outcome.Passed, "");
-
-    private static Verdict Fail(string report) => new Verdict(Outcome.Failed, report);
-
     private sealed record PullRequest(int Number, string HeadCommit, bool IsDraft, bool IsFork);
 
-    private enum Outcome
-    {
-        Passed,
-        Failed,
-    }
+    private abstract record Verdict(string State);
 
-    private sealed record Verdict(Outcome Outcome, string Report);
+    private sealed record Passed() : Verdict(State: "passed");
+
+    private sealed record Failed(string Report) : Verdict(State: "failed");
 
     private sealed record CheckResult(string Commit, Verdict Verdict);
 }

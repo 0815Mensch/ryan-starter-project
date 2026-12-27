@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using static Starter.Tests.GitCommand;
 
 namespace Starter.Tests;
 
@@ -35,6 +36,8 @@ public sealed class CheckOpenPrsTests : IDisposable
 
     private readonly string _clone;
 
+    private readonly string _temporary;
+
     private readonly MockGh _gh;
 
     private readonly MockComments _comments;
@@ -50,6 +53,7 @@ public sealed class CheckOpenPrsTests : IDisposable
         _pulls = new MockPulls(_gh, Repository);
         string origin = Path.Combine(_folder, "acme", "menu.git");
         _clone = Path.Combine(_folder, "clone");
+        _temporary = Directory.CreateDirectory(Path.Combine(_folder, "temporary")).FullName;
         RunGit(_folder, "init", "-q", "--bare", "-b", "main", origin);
         RunGit(_folder, "clone", "-q", origin, _clone);
         RunGit(_clone, "checkout", "-q", "-b", "main");
@@ -113,6 +117,7 @@ public sealed class CheckOpenPrsTests : IDisposable
         Assert.StartsWith("gh failed: ", run.Output);
         Assert.False(File.Exists(marker));
         Assert.DoesNotContain("#9", run.Output);
+        Assert.Empty(Directory.EnumerateDirectories(_temporary, "check-open-prs-*"));
         Assert.Equal(1, run.ExitCode);
     }
 
@@ -355,17 +360,6 @@ public sealed class CheckOpenPrsTests : IDisposable
         + RunGit(_clone, "status", "--porcelain")
         + RunGit(_clone, "worktree", "list");
 
-    private static string RunGit(string folder, params string[] arguments)
-    {
-        ProcessStartInfo start = new ProcessStartInfo(
-            "git",
-            ["-c", "user.name=Cook", "-c", "user.email=cook@localhost", "-c", "commit.gpgsign=false", .. arguments])
-        { WorkingDirectory = folder };
-        ProgramRun run = ProgramRun.Start(start);
-        Assert.True(run.ExitCode == 0, run.Errors);
-        return run.Output;
-    }
-
     private ProgramRun RunScript()
     {
         _pulls.Answer(page: 1, _pulls.All);
@@ -376,6 +370,7 @@ public sealed class CheckOpenPrsTests : IDisposable
     {
         ProcessStartInfo start = ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _clone);
         _gh.PutFirstOnPath(start);
+        start.Environment["TMPDIR"] = _temporary;
         return ProgramRun.Start(start);
     }
 }
