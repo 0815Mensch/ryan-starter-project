@@ -1,7 +1,7 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
 #:property UsesSharedTools=true
-#:property SharedHash=da2ad68f6429
+#:property SharedHash=2ea891a0eca5
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
@@ -13,6 +13,10 @@ internal static class CheckOpenPrs
     private const int ShownLines = 15;
     private const string MainRef = $"refs/remotes/{GitHub.Remote}/main";
     private const string LogExtension = ".log";
+    private const int MostChecksAtOnce = 8;
+
+    // Fetching and changing worktrees write state the whole clone shares, such as FETCH_HEAD.
+    private static readonly Lock SharedGitState = new Lock();
 
     public static int Main()
     {
@@ -31,33 +35,46 @@ internal static class CheckOpenPrs
     {
         ProgramRun.ReadOutput("git", "fetch", "-q", GitHub.Remote, $"+refs/heads/main:{MainRef}");
         string mainCommit = ProgramRun.ReadOutput("git", "rev-parse", MainRef).Trim();
-        List<PullRequest> pullRequests = ReadOpenPullRequests(GitHub.FindRepository());
+        List<PullRequest> pullRequests = ReadOpenPullRequests(GitHub.FindRepository())
+            .Where(pullRequest => !pullRequest.IsDraft)
+            .ToList();
         string folder = Directory.CreateTempSubdirectory("check-open-prs-").FullName;
-        int checkedCount = 0;
-        int failedCount = 0;
-        foreach (PullRequest pullRequest in pullRequests.Where(pullRequest => !pullRequest.IsDraft))
-        {
-            if (pullRequest.IsFork)
-            {
-                Console.WriteLine($"#{pullRequest.Number} skipped: from a fork");
-                continue;
-            }
-
-            checkedCount++;
-            if (FetchAndCheck(pullRequest.Number, mainCommit, folder) is Failed failure)
-            {
-                failedCount++;
-                Console.WriteLine($"#{pullRequest.Number} {failure.Report}");
-            }
-        }
-
+        int failedCount = CheckAndReport(pullRequests, mainCommit, folder);
         DeleteUnlessItHoldsLogs(folder);
         string summary = failedCount == 0 ? "all pass" : $"{failedCount} failed";
+        int checkedCount = pullRequests.Count(pullRequest => !pullRequest.IsFork);
         Console.WriteLine(
             $"Checked {checkedCount} of the open pull requests against main {mainCommit[..GitHub.ShortCommitLength]}:"
             + $" {summary}.");
         return failedCount == 0 ? 0 : 1;
     }
+
+    private static int CheckAndReport(List<PullRequest> pullRequests, string mainCommit, string folder)
+    {
+        IEnumerable<ICheckResult> results = SideBySide.Run(
+            items: pullRequests,
+            atOnce: Math.Min(Environment.ProcessorCount, MostChecksAtOnce),
+            work: pullRequest => Check(pullRequest, mainCommit, folder));
+        int failedCount = 0;
+        foreach ((PullRequest pullRequest, ICheckResult result) in pullRequests.Zip(results))
+        {
+            switch (result)
+            {
+                case Failed failure:
+                    failedCount++;
+                    Console.WriteLine($"#{pullRequest.Number} {failure.Report}");
+                    break;
+                case Skipped:
+                    Console.WriteLine($"#{pullRequest.Number} skipped: from a fork");
+                    break;
+            }
+        }
+
+        return failedCount;
+    }
+
+    private static ICheckResult Check(PullRequest pullRequest, string mainCommit, string folder) =>
+        pullRequest.IsFork ? new Skipped() : FetchAndCheck(pullRequest.Number, mainCommit, folder);
 
     private static List<PullRequest> ReadOpenPullRequests(string repository) =>
         GitHub.ReadList(
@@ -84,20 +101,42 @@ internal static class CheckOpenPrs
 
     private static ICheckResult FetchAndCheck(int number, string mainCommit, string folder)
     {
-        ProgramRun fetch = ProgramRun.Start("git", "fetch", "-q", GitHub.Remote, $"refs/pull/{number}/head");
-        if (fetch.ExitCode != 0)
+        string tree = Path.Combine(folder, $"tree-{number}");
+        ICheckResult added = AddTree(number, tree);
+        if (added is Failed)
         {
-            return new Failed($"could not be fetched: {fetch.FirstErrorLine}");
+            return added;
         }
 
-        string tree = Path.Combine(folder, "tree");
-        ProgramRun.ReadOutput("git", "worktree", "add", "-q", "--detach", tree, "FETCH_HEAD");
         try
         {
             ICheckResult taken = TakeMain(tree, mainCommit);
             return taken is Passed ? RunCheck(tree, Path.Combine(folder, $"{number}{LogExtension}")) : taken;
         }
         finally
+        {
+            RemoveTree(tree);
+        }
+    }
+
+    private static ICheckResult AddTree(int number, string tree)
+    {
+        lock (SharedGitState)
+        {
+            ProgramRun fetch = ProgramRun.Start("git", "fetch", "-q", GitHub.Remote, $"refs/pull/{number}/head");
+            if (fetch.ExitCode != 0)
+            {
+                return new Failed($"could not be fetched: {fetch.FirstErrorLine}");
+            }
+
+            ProgramRun.ReadOutput("git", "worktree", "add", "-q", "--detach", tree, "FETCH_HEAD");
+            return new Passed();
+        }
+    }
+
+    private static void RemoveTree(string tree)
+    {
+        lock (SharedGitState)
         {
             ProgramRun.ReadOutput("git", "worktree", "remove", "--force", tree);
         }
@@ -173,6 +212,8 @@ internal static class CheckOpenPrs
     private interface ICheckResult;
 
     private sealed class Passed : ICheckResult;
+
+    private sealed class Skipped : ICheckResult;
 
     private sealed record Failed(string Report) : ICheckResult;
 }
