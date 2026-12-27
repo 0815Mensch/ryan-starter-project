@@ -1,0 +1,152 @@
+using ModelBench.Copies;
+using ModelBench.Running;
+using ModelBench.Sessions;
+using ModelBench.Tests.Mocks;
+
+namespace ModelBench.Tests;
+
+public sealed class TicketRunTests : IDisposable
+{
+    private const string WriterPrompt = "Work on the ticket below.";
+
+    private const string MendedLine = "    public const int Cents = 7;";
+
+    private static readonly Setup Haiku = Setup.Parse("haiku@low");
+
+    private readonly MockRepository _repository = MockRepository.Create("\n");
+
+    private readonly TemporaryFolder _folder = TemporaryFolder.Create("test-runs");
+
+    private readonly ResultStore _store;
+
+    public TicketRunTests()
+    {
+        _store = new ResultStore(Path.Combine(_folder.Path, ResultStore.FolderName));
+        TestFile.Write(Path.Combine(_repository.Files.BenchFolder, "writer.md"), WriterPrompt);
+    }
+
+    private string RunFolder => _store.RunFolder(MockRepository.TicketName, Haiku, repeat: 1, BuildPlace.Local);
+
+    public void Dispose()
+    {
+        _repository.Dispose();
+        _folder.Dispose();
+    }
+
+    [Fact]
+    public async Task Assert_a_run_stores_the_diff_and_transcripts()
+    {
+        Finished recorded = MockSessions.ReadFixture("session.jsonl");
+        MockSessions sessions = new MockSessions(request => MendFee(request, recorded));
+
+        RunResult result = Assert.IsType<Stored>(await RunAsync(sessions)).Result;
+
+        Assert.Contains("+" + MendedLine, ReadRunFile("change.diff"), StringComparison.Ordinal);
+        Assert.Equal(recorded.Output, ReadRunFile("transcript-1.jsonl"));
+        Assert.True(ResultStore.TryRead(RunFolder, out RunResult? stored));
+        Assert.Equivalent(result, stored, strict: true);
+        Assert.Equal(3, result.Turns);
+        Assert.Equal(192, Assert.Single(result.Usage).Tokens.Output);
+        Assert.Equal("2.1.358", Assert.Single(result.Versions).Version);
+    }
+
+    [Fact]
+    public async Task Assert_an_ungraded_run_is_not_passed()
+    {
+        RunResult result = Assert.IsType<Stored>(await RunAsync(MockFixture("session.jsonl"))).Result;
+
+        Assert.False(result.IsPassed);
+        Assert.Equal(FailReason.None, result.Reason);
+    }
+
+    [Fact]
+    public async Task Assert_a_run_that_reached_a_limit_is_stored_with_its_reason()
+    {
+        RunResult result = Assert.IsType<Stored>(await RunAsync(MockFixture("turn-cap.jsonl"))).Result;
+
+        Assert.Equal(FailReason.TurnCap, result.Reason);
+        Assert.True(ResultStore.TryRead(RunFolder, out _));
+    }
+
+    [Fact]
+    public async Task Assert_a_timed_out_run_is_stored_with_the_tokens_it_sent()
+    {
+        TimedOut cutOff = new TimedOut(Output: TranscriptTests.ReadFixture("cut-off.jsonl"), Errors: "");
+
+        RunResult result = Assert.IsType<Stored>(await RunAsync(new MockSessions(_ => cutOff))).Result;
+
+        Assert.Equal(FailReason.TimeCap, result.Reason);
+        TokenCount tokens = Assert.Single(result.Usage).Tokens;
+        Assert.Equal(30, tokens.CacheRead);
+        Assert.False(tokens.IsCostComplete);
+    }
+
+    [Fact]
+    public async Task Assert_a_stopped_run_stores_no_result()
+    {
+        await RunAsync(MockFixture("session.jsonl"));
+
+        Stopped stopped = Assert.IsType<Stopped>(await RunAsync(MockFixture("not-logged-in.jsonl")));
+
+        Assert.Contains("Not logged in", stopped.Reason, StringComparison.Ordinal);
+        AssertOnlyTheTranscriptIsKept();
+    }
+
+    [Fact]
+    public async Task Assert_a_usage_limited_run_stores_no_result()
+    {
+        const string rejected =
+            """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1800000000}}""";
+        string output = rejected + "\n" + MockSessions.ReadFixture("too-many-requests.jsonl").Output;
+
+        TicketRunOutcome outcome = await RunAsync(new MockSessions(_ => MockSessions.Finish(output)));
+
+        Assert.Equal(new Waiting(DateTimeOffset.FromUnixTimeSeconds(1_800_000_000)), outcome);
+        AssertOnlyTheTranscriptIsKept();
+    }
+
+    [Fact]
+    public async Task Assert_the_session_gets_the_ticket_the_exact_model_and_the_limits()
+    {
+        MockSessions sessions = MockFixture("session.jsonl");
+
+        await RunAsync(sessions);
+
+        SessionRequest request = Assert.Single(sessions.Requests);
+        Assert.Equal($"{WriterPrompt}\n\n{MockRepository.TicketTitle}\n", request.Prompt);
+        Assert.Equal(MockSessions.ExactModel, request.ExactModel);
+        Assert.Equal(20, request.TurnsLeft);
+        Assert.Equal(TimeSpan.FromMinutes(5), request.TimeLeft);
+        Assert.Equal("1", request.ExtraEnvironment["GIT_CONFIG_NOSYSTEM"]);
+        Assert.False(Directory.Exists(request.Folder), "The work folder is removed after the run.");
+    }
+
+    private static MockSessions MockFixture(string name) => new MockSessions(_ => MockSessions.ReadFixture(name));
+
+    private static Finished MendFee(SessionRequest request, Finished outcome)
+    {
+        string file = Path.Combine(request.Folder, MockRepository.CodeFile);
+        string mended = File.ReadAllText(file).Replace(
+            MockRepository.StartLine,
+            MendedLine,
+            StringComparison.Ordinal);
+        File.WriteAllText(file, mended);
+        return outcome;
+    }
+
+    private Task<TicketRunOutcome> RunAsync(MockSessions sessions)
+    {
+        TicketRun run = new TicketRun(
+            _repository.Files,
+            sessions,
+            MockSessions.ResolveModelAsync,
+            _store,
+            new Limits(Turns: 20, SessionMinutes: 5, BuildMinutes: 1));
+        return run.RunAsync(_repository.ReadTicket(), Haiku, repeat: 1);
+    }
+
+    private string ReadRunFile(string name) => File.ReadAllText(Path.Combine(RunFolder, name));
+
+    private void AssertOnlyTheTranscriptIsKept() =>
+        Assert.Equal(["transcript-1.jsonl"], Directory.EnumerateFileSystemEntries(RunFolder).Select(Path.GetFileName));
+}

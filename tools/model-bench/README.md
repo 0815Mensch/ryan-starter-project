@@ -2,9 +2,52 @@
 
 The code of the [model benchmark](../../docs/wiki/model-bench.md).
 
-**Warning: the benchmark runs `dotnet test` on code a model wrote, on this computer, with your rights.** A test, or a build step, can read, change or delete everything you can.
+**Warning: the model works on this computer, with your rights.** Its shell commands, and the builds and tests it starts, can read, change or delete everything you can. Nothing limits them to its folder yet.
 
-So far the runner only builds the folder a model works in. It has no command yet, and it runs no model. It needs `git` 2.41 or newer.
+The runner gives one ticket to a Claude model, in a `claude` session without your settings, and stores what came out. It does not grade the work yet, so no run counts as passed. There are no tickets yet either. It needs `git` 2.41 or newer and a logged-in `claude`.
+
+## Run it
+
+Anywhere in the repository:
+
+    dotnet run --project tools/model-bench/ModelBench -- haiku@low --ticket <name> --repeats 1
+
+| Part | Meaning | If left out |
+|---|---|---|
+| `<setup>...` | One or more of `model[@level]`, such as `haiku@low`. Reviewers, skills and local models are refused until they are built | Refused; a missing level means `low` |
+| `--ticket <name>` | A folder of `tools/model-bench/tickets/` | Refused, with the names there are |
+| `--repeats <n>` | Runs of each setup | 3 |
+| `--max-turns <n>` | Turns of a session | 200 |
+| `--session-minutes <n>` | Time of a session | 60 |
+| `--build-minutes <n>` | Time of a build or test run. Not used yet: nothing is built | 10 |
+| `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
+
+A run that is already stored is run again and replaced.
+
+## How a run ends
+
+| End | What happens |
+|---|---|
+| The session ends by itself | Stored, not graded yet |
+| The model reaches the turn cap, the time or its context limit | Stored as failed with that reason |
+| Usage limit | Nothing is stored and the runner stops. It says when the limit resets |
+| Failed login or connection, no whole result, any other error | Nothing is stored and the runner stops with the reason |
+
+The exit code is 0 when all runs were stored, 1 after a stop and 2 for a wrong call.
+
+## What is stored
+
+In `bench-results/runs-local/<ticket>/<setup>/<repeat>/`:
+
+| File | Holds |
+|---|---|
+| `result.json` | Reason, turns, tokens per role and model, and the version of Claude Code. Missing after a stop |
+| `change.diff` | What the model changed. Missing after a stop |
+| `transcript-1.jsonl` | Everything the session printed |
+
+Tokens of a session that was cut off are counted from the messages it sent. They are too low then, and `IsCostComplete` is `false`.
+
+[writer.md](writer.md) is the prompt the model gets. The ticket follows it.
 
 ## The folder a model works in
 

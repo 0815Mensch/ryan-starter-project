@@ -9,7 +9,7 @@ public sealed class TranscriptTests
     [Fact]
     public void Assert_a_recorded_session_is_read()
     {
-        Transcript transcript = Transcript.Read(File.ReadAllText(LocateFixture("session.jsonl")));
+        Transcript transcript = Transcript.Read(ReadFixture("session.jsonl"));
 
         Assert.Equal("claude-haiku-5-5", transcript.InitModel);
         Assert.Equal("11111111-1111-1111-1111-111111111111", transcript.SessionId);
@@ -68,6 +68,24 @@ public sealed class TranscriptTests
 
         Assert.Equal("rejected", ReadText(transcript.RateLimit, "status"));
     }
+
+    [Fact]
+    public void Assert_a_message_in_several_events_is_listed_once()
+    {
+        Transcript transcript = Transcript.Read(ReadFixture("session.jsonl"));
+
+        Assert.Equal(["msg_1", "msg_2"], transcript.Messages.Select(message => message.Id));
+        TokenCount tokens = new TokenCount(
+            Input: 2,
+            Output: 16,
+            CacheWrite: 865,
+            CacheRead: 7127,
+            CostUsd: 0,
+            IsCostComplete: false);
+        Assert.Equal(new MessageUsage("msg_1", "claude-haiku-5-5", tokens), transcript.Messages[0]);
+    }
+
+    internal static string ReadFixture(string name) => File.ReadAllText(LocateFixture(name));
 
     internal static string LocateFixture(string name, [CallerFilePath] string testFile = "") =>
         Path.GetFullPath(Path.Combine(testFile, "..", "Fixtures", name));
