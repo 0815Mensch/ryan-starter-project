@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -31,7 +32,7 @@ public sealed class JiraCommentTests : IDisposable
     public void Assert_each_line_with_text_is_a_paragraph_as_written()
     {
         File.WriteAllText(_file, "Soup is \"hot\" \\ <ready>\r\n\r\n   \n  Crème brûlée 🍮\f*as* is\t\n");
-        _jira.Answer(Comment, status: 201, Added);
+        _jira.Answer(Comment, HttpStatusCode.Created, Added);
 
         ProgramRun run = RunComment();
 
@@ -161,8 +162,8 @@ public sealed class JiraCommentTests : IDisposable
     public void Assert_a_refused_login_is_the_only_reason_given()
     {
         File.WriteAllText(_file, "Soup");
-        _jira.Answer(Comment, status: 404, """{"errorMessages":["Issue does not exist."]}""");
-        _jira.Answer(JiraScript.Myself, status: 401, "");
+        _jira.Answer(Comment, HttpStatusCode.NotFound, """{"errorMessages":["Issue does not exist."]}""");
+        _jira.Answer(JiraScript.Myself, HttpStatusCode.Unauthorized, "");
 
         ProgramRun run = RunComment();
 
@@ -174,7 +175,7 @@ public sealed class JiraCommentTests : IDisposable
     public void Assert_an_answer_without_a_comment_is_a_problem()
     {
         File.WriteAllText(_file, "Soup");
-        _jira.Answer(Comment, status: 200, "<html>Welcome</html>");
+        _jira.Answer(Comment, HttpStatusCode.OK, "<html>Welcome</html>");
 
         ProgramRun run = RunComment();
 
@@ -187,7 +188,7 @@ public sealed class JiraCommentTests : IDisposable
     private JsonNode? PostFile(byte[] file)
     {
         File.WriteAllBytes(_file, file);
-        _jira.Answer(Comment, status: 201, Added);
+        _jira.Answer(Comment, HttpStatusCode.Created, Added);
         ProgramRun run = RunComment();
         Assert.Equal(0, run.ExitCode);
         return JsonNode.Parse(Assert.Single(_jira.Requests).Body)?["body"]?["content"]?[0]?["content"];

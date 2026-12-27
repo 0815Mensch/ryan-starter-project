@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace Starter.Tests;
 
 public sealed class JiraSettingsTests : IDisposable
@@ -41,7 +43,7 @@ public sealed class JiraSettingsTests : IDisposable
     [Fact]
     public void Assert_every_request_carries_the_login()
     {
-        _jira.Answer(JiraScript.SoupSearch, status: 200, """{"issues":[]}""");
+        _jira.Answer(JiraScript.SoupSearch, HttpStatusCode.OK, """{"issues":[]}""");
 
         JiraScript.SearchForSoup(
             new JiraSettings(Site: _jira.Address, Email: JiraScript.Email, Token: JiraScript.Token));
@@ -53,7 +55,7 @@ public sealed class JiraSettingsTests : IDisposable
     [Fact]
     public void Assert_no_login_is_sent_without_one()
     {
-        _jira.Answer(JiraScript.SoupSearch, status: 200, OneIssue);
+        _jira.Answer(JiraScript.SoupSearch, HttpStatusCode.OK, OneIssue);
 
         ProgramRun run = JiraScript.SearchForSoup(new JiraSettings(_jira.Address));
 
@@ -66,7 +68,7 @@ public sealed class JiraSettingsTests : IDisposable
     [InlineData("/ex/jira/kitchen/")]
     public void Assert_requests_go_below_the_path_of_the_address(string path)
     {
-        _jira.Answer($"GET /ex/jira/kitchen{JiraScript.SoupSearchPath}", status: 200, OneIssue);
+        _jira.Answer($"GET /ex/jira/kitchen{JiraScript.SoupSearchPath}", HttpStatusCode.OK, OneIssue);
 
         ProgramRun run = JiraScript.SearchForSoup(new JiraSettings(_jira.Address + path));
 
@@ -78,7 +80,7 @@ public sealed class JiraSettingsTests : IDisposable
     {
         using MockServer proxy = new MockServer();
         proxy.Start();
-        _jira.Answer(JiraScript.SoupSearch, status: 200, OneIssue);
+        _jira.Answer(JiraScript.SoupSearch, HttpStatusCode.OK, OneIssue);
 
         JiraScript.SearchForSoup(new JiraSettings(
             Site: _jira.Address,
