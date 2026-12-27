@@ -872,7 +872,7 @@ A project that takes its skills from this starter has a `skills.lock.json`: it n
 - [ ] **Step 2: Say the same in the wiki.** In `docs/wiki/how-we-work.md`, the sentence "The rules are skills in `.claude/skills`." becomes:
 
 ```markdown
-The rules are skills. Their originals are in `skills/`; `.claude/skills` and `.agents/skills` hold copies that `tools/skill-copy` writes and checks. `skills/project-rules` holds what only this repository has. A project that takes its skills from this starter has a `skills.lock.json` with the starter commit its copies came from, and updates with one command; a project started from a copy of the starter owns all its skills. `tools/skill-copy` and the code the tools share, `tools/shared`, reach a project by hand, and every tool folder that uses `tools/shared` is copied from the same starter commit. The [skill-copy spec](../../specs/skill-copy/spec.md) says how.
+The rules are skills. Their originals are in `skills/`; `.claude/skills` and `.agents/skills` hold copies that `tools/skill-copy` writes and checks. `skills/project-rules` holds what only this repository has. A project that takes its skills from this starter has a `skills.lock.json` with the starter commit its copies came from, and updates with one command; a project started from a copy of the starter owns all its skills. `tools/skill-copy` and the code the tools share, `tools/shared`, reach a project by hand, and every tool folder the project has that uses `tools/shared` is copied from the same starter commit. The [skill-copy spec](../../specs/skill-copy/spec.md) says how.
 ```
 
 The sentence on `tools/shared` is the rule of the spec's "Out of scope", kept here because that section goes when the spec is finalized.
