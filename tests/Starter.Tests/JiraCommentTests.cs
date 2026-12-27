@@ -10,6 +10,14 @@ public sealed class JiraCommentTests : IDisposable
 
     private const string Added = """{"id":"100"}""";
 
+    private const string NoSuchIssue = """{"errorMessages":["Issue does not exist."]}""";
+
+    private const string SoupPage = "https://menu.example/soup";
+
+    private const string Page = "https://menu.example/a";
+
+    private const string PlainPage = "http://menu.example/a";
+
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
 
     private readonly string _file;
@@ -31,70 +39,40 @@ public sealed class JiraCommentTests : IDisposable
     [Fact]
     public void Assert_each_line_with_text_is_a_paragraph_as_written()
     {
-        File.WriteAllText(_file, "Soup is \"hot\" \\ <ready>\r\n\r\n   \n  Crème brûlée 🍮\f*as* is\t\n");
+        const string quoted = "Soup is \"hot\" \\ <ready>";
+        const string indented = "  Crème brûlée 🍮\f*as* is\t";
+        File.WriteAllText(_file, $"{quoted}\r\n\r\n   \n{indented}\n");
 
         ProgramRun run = RunAcceptedComment();
 
         Assert.Equal("ABC-12 comment added.\n", run.Output);
         Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
-        JsonNode? expected = JsonNode.Parse("""
-            {
-              "body": {
-                "type": "doc",
-                "version": 1,
-                "content": [
-                  {
-                    "type": "paragraph",
-                    "content": [{ "type": "text", "text": "Soup is \"hot\" \\ <ready>" }]
-                  },
-                  {
-                    "type": "paragraph",
-                    "content": [{ "type": "text", "text": "  Crème brûlée 🍮\f*as* is\t" }]
-                  }
-                ]
-              }
-            }
-            """);
-        AssertSameJson(expected, ReadSentBody());
+        AssertSameJson(Body(Paragraph(Text(quoted)), Paragraph(Text(indented))), ReadSentBody());
     }
 
     [Fact]
     public void Assert_an_address_is_a_link_between_the_texts_around_it()
     {
-        JsonNode? paragraph = PostLine("Soup: https://menu.example/soup, pie: http://menu.example/pie.");
+        const string piePage = "http://menu.example/pie";
+
+        JsonNode? texts = PostLine($"Soup: {SoupPage}, pie: {piePage}.");
 
         AssertSameJson(
-            JsonNode.Parse("""
-                [
-                  { "type": "text", "text": "Soup: " },
-                  {
-                    "type": "text",
-                    "text": "https://menu.example/soup",
-                    "marks": [{ "type": "link", "attrs": { "href": "https://menu.example/soup" } }]
-                  },
-                  { "type": "text", "text": ", pie: " },
-                  {
-                    "type": "text",
-                    "text": "http://menu.example/pie",
-                    "marks": [{ "type": "link", "attrs": { "href": "http://menu.example/pie" } }]
-                  },
-                  { "type": "text", "text": "." }
-                ]
-                """),
-            paragraph);
+            new JsonArray(Text("Soup: "), Link(SoupPage), Text(", pie: "), Link(piePage), Text(".")),
+            texts);
     }
 
     [Theory]
-    [InlineData("https://menu.example/soup", "https://menu.example/soup")]
-    [InlineData("(https://menu.example/soup)", "https://menu.example/soup")]
-    [InlineData("https://menu.example/soup_(hot)", "https://menu.example/soup_(hot)")]
-    [InlineData("(https://menu.example/soup_(hot)).", "https://menu.example/soup_(hot)")]
-    [InlineData("[https://menu.example/a[1]]", "https://menu.example/a[1]")]
-    [InlineData("{https://menu.example/a}", "https://menu.example/a")]
-    [InlineData("<http://menu.example/a>", "http://menu.example/a")]
-    [InlineData("\"https://menu.example/a?b=1&c=2#d\"", "https://menu.example/a?b=1&c=2#d")]
-    [InlineData("https://menu.example/a).,;:!?'", "https://menu.example/a")]
-    [InlineData("https://menu.example/a.b,c", "https://menu.example/a.b,c")]
+    [InlineData(SoupPage, SoupPage)]
+    [InlineData($"({SoupPage})", SoupPage)]
+    [InlineData($"{SoupPage}_(hot)", $"{SoupPage}_(hot)")]
+    [InlineData($"({SoupPage}_(hot)).", $"{SoupPage}_(hot)")]
+    [InlineData($"[{Page}[1]]", $"{Page}[1]")]
+    [InlineData("{" + Page + "}", Page)]
+    [InlineData($"<{PlainPage}>", PlainPage)]
+    [InlineData($"\"{Page}?b=1&c=2#d\"", $"{Page}?b=1&c=2#d")]
+    [InlineData($"{Page}).,;:!?'", Page)]
+    [InlineData($"{Page}.b,c", $"{Page}.b,c")]
     [InlineData("HTTPS://Menu.example/Soup!", "HTTPS://Menu.example/Soup")]
     [InlineData("https://... and https://menu.example", "https://menu.example")]
     public void Assert_an_address_ends_where_a_reader_expects_it(string line, string expected)
@@ -161,7 +139,7 @@ public sealed class JiraCommentTests : IDisposable
     public void Assert_a_refused_login_is_the_only_reason_given()
     {
         File.WriteAllText(_file, "Soup");
-        _jira.Answer(Comment, HttpStatusCode.NotFound, """{"errorMessages":["Issue does not exist."]}""");
+        _jira.Answer(Comment, HttpStatusCode.NotFound, NoSuchIssue);
         _jira.Answer(JiraScript.Myself, HttpStatusCode.Unauthorized, "");
 
         ProgramRun run = RunComment();
@@ -180,6 +158,24 @@ public sealed class JiraCommentTests : IDisposable
 
         Assert.Equal("Jira's answer cannot be understood.\n", run.Output);
         Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
+    }
+
+    private static JsonObject Body(params JsonNode[] paragraphs) => new JsonObject
+    {
+        ["body"] = new JsonObject { ["type"] = "doc", ["version"] = 1, ["content"] = new JsonArray(paragraphs) },
+    };
+
+    private static JsonObject Paragraph(params JsonNode[] texts) =>
+        new JsonObject { ["type"] = "paragraph", ["content"] = new JsonArray(texts) };
+
+    private static JsonObject Text(string text) => new JsonObject { ["type"] = "text", ["text"] = text };
+
+    private static JsonObject Link(string address)
+    {
+        JsonObject link = Text(address);
+        JsonObject target = new JsonObject { ["href"] = address };
+        link["marks"] = new JsonArray(new JsonObject { ["type"] = "link", ["attrs"] = target });
+        return link;
     }
 
     private static string? ReadText(JsonNode? node) => node?["text"]?.GetValue<string>();
