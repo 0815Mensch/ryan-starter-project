@@ -35,7 +35,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S1133 | Deprecated code should be removed | none | none |  | CA1041/MA0070 flag only missing messages, not deprecated code. |
 | S1134 | Track uses of "FIXME" tags | none | none |  | MA0026 flags TODO only, not FIXME. |
 | S1135 | Track uses of "TODO" tags | MA0026 | full |  |  |
-| S1144 | Unused private types or members should be removed | IDE0051, MA0182 | partial | RCS1213,CA1823 | MA0182 adds private nested class and delegate. Also flags unused internal types. Misses unused methods, properties, constants and indexers that are not private, in private nested types. |
+| S1144 | Unused private types or members should be removed | IDE0051, MA0182 | partial | RCS1213,CA1823 | MA0182 adds private nested class and delegate. Also flags unused internal types. Misses, at least: unused non-private methods, properties, constants, indexers and constructors, and fields set but never read, in private nested types; unused private set accessors in any type. |
 | S1155 | "Any()" should be used to test for emptiness | MA0031 | full | CA1827,RCS1077 |  |
 | S1163 | Exceptions should not be thrown in finally blocks | MA0072 | full | CA2219 |  |
 | S1168 | Empty arrays and collections should be returned instead of null | none | none |  | Sonar fires only with nullable disabled; no candidate fired. |

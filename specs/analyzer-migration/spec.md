@@ -153,7 +153,7 @@ ignore entry and the file's copy in `ToolFolderTests` go.
 | S1067 | 13 | more than 3 boolean operators; CA1502 counts per method, not per expression |
 | S1121 | 13 | assignments inside expressions; no replacement |
 | S125 | 15 | commented-out code; no replacement |
-| S1144 | 15 | unused methods, properties, constants and indexers that are not private, in private nested types; private ones are still found |
+| S1144 | 15 | at least: unused non-private methods, properties, constants, indexers and constructors, and fields set but never read, in private nested types; unused private set accessors in any type |
 | S108 | 14 | empty `if`, `for`, `foreach`, `while`, `do` and `lock` blocks; only some empty blocks are still found |
 
 ### 2. Other rules with a partial replacement (59)
