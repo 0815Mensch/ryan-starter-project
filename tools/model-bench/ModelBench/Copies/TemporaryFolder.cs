@@ -41,17 +41,9 @@ public sealed class TemporaryFolder : IDisposable
         System.IO.Path.Combine(System.IO.Path.GetFullPath(System.IO.Path.GetTempPath()), RunnerFolder);
 
     private static bool IsRunnerFolder(DirectoryInfo folder) =>
-        ListWithParents(folder)
+        FileSystemEntries.ListWithParents(folder)
             .TakeWhile(current => !IsLink(current))
             .Any(current => current.Parent is { Name: ResultsFolder } || current.Parent?.FullName == RunnerTemp);
-
-    private static IEnumerable<DirectoryInfo> ListWithParents(DirectoryInfo folder)
-    {
-        for (DirectoryInfo? current = folder; current is not null; current = current.Parent)
-        {
-            yield return current;
-        }
-    }
 
     // A missing folder has every attribute set.
     private static bool IsLink(FileSystemInfo entry) => entry.Exists && HasLinkAttribute(entry);

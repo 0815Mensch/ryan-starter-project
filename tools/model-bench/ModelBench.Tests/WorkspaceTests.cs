@@ -102,6 +102,18 @@ public sealed class WorkspaceTests : IDisposable
     }
 
     [Fact]
+    public void Assert_the_copy_changes_no_byte_but_the_carriage_return_of_a_line_end()
+    {
+        byte[] source = [0xFF, (byte)'\r', (byte)'\r', (byte)'\n', 0x00, (byte)'\n', (byte)'\r'];
+        byte[] expected = [0xFF, (byte)'\r', (byte)'\n', 0x00, (byte)'\n', (byte)'\r'];
+        File.WriteAllBytes(Path.Combine(_repository.Files.ProjectFolder, "bytes.bin"), source);
+
+        Workspace workspace = CreateWorkspace();
+
+        Assert.Equal(expected, File.ReadAllBytes(Path.Combine(workspace.Root, "bytes.bin")));
+    }
+
+    [Fact]
     public void Assert_build_output_and_git_folders_are_neither_copied_nor_model_files()
     {
         Workspace workspace = CreateWorkspace();

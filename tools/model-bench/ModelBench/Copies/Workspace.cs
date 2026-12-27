@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace ModelBench.Copies;
 
 public sealed class Workspace
@@ -91,15 +89,12 @@ public sealed class Workspace
 
     private static void ThrowIfOtherRulesApply(string workFolder)
     {
-        for (DirectoryInfo? folder = new DirectoryInfo(workFolder); folder is not null; folder = folder.Parent)
+        string? found = FileSystemEntries.ListWithParents(new DirectoryInfo(workFolder))
+            .SelectMany(folder => RulesTakenFromParentFolders.Select(name => Path.Combine(folder.FullName, name)))
+            .FirstOrDefault(Path.Exists);
+        if (found is not null)
         {
-            IEnumerable<string> candidates =
-                RulesTakenFromParentFolders.Select(name => Path.Combine(folder.FullName, name));
-            string? found = candidates.FirstOrDefault(Path.Exists);
-            if (found is not null)
-            {
-                throw new InvalidOperationException($"No copy below a repository or build rules: {found}");
-            }
+            throw new InvalidOperationException($"No copy below a repository or build rules: {found}");
         }
     }
 
@@ -119,12 +114,18 @@ public sealed class Workspace
         }
     }
 
-    // Latin-1 keeps every byte, so only the line ends change.
     private static void CopyWithLf(string source, string target)
     {
-        string content = Encoding.Latin1.GetString(File.ReadAllBytes(source));
+        ReadOnlySpan<byte> rest = File.ReadAllBytes(source);
         Directory.CreateDirectory(Path.Combine(target, ".."));
-        File.WriteAllBytes(target, Encoding.Latin1.GetBytes(content.Replace("\r\n", "\n", StringComparison.Ordinal)));
+        using FileStream copy = File.Create(target);
+        for (int end = rest.IndexOf("\r\n"u8); end >= 0; end = rest.IndexOf("\r\n"u8))
+        {
+            copy.Write(rest[..end]);
+            rest = rest[(end + 1)..];
+        }
+
+        copy.Write(rest);
     }
 
     private static void ApplyStartDiff(
