@@ -33,7 +33,7 @@ Assumptions: a check does not depend on being the only one on the machine. The l
 - `tools/shared/SideBySide.cs`: `static IEnumerable<TResult> Run<TItem, TResult>(IEnumerable<TItem> items, int atOnce, Func<TItem, TResult> work)` runs `work` on `atOnce` threads of its own, takes the items in order and gives the results in that order, each as soon as it and all before it are done. When `work` throws, no further item starts, and the enumeration throws that exception at the item's place after the running ones have ended.
 - `CheckOpenPrs` gives it the pull requests that are not drafts; `atOnce` is the smaller of `Environment.ProcessorCount` and 8. Each has the worktree `tree-<number>` and the log `<number>.log` in the run's temporary folder.
 - Git's shared state (`FETCH_HEAD`, the list of worktrees) is used by one thread at a time: fetch together with `worktree add`, and `worktree remove`.
-- Performance: on 4 cores one check takes 45 s alone and 4 side by side take 77 s together, without using much memory (about 2 GB).
+- Performance, measured on 4 cores, every check passing: one check takes 45 s alone; 4 side by side take 77 s together and about 2 GB of memory; 8 side by side take 148 s and about 3.6 GB.
 
 ## Slices
 1. `SideBySide` and `CheckOpenPrs` use it - tests: 5, 10, 11, 12.

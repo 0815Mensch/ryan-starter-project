@@ -9,7 +9,7 @@ A session spends many calls to learn the state of the open pull requests. `(cd t
 - [x] 1. Given open pull requests, then one line each: number, "draft" if it is one, mergeable (yes, no, unknown), checks on the last commit (passed, failed, running, none), review (yes, old, no), proof (yes, old, no), title.
 
 ### Speed
-- [ ] 9. Given several open pull requests, then several are read at the same time. The lines, their order and the line for a failure are those of reading one after the other.
+- [ ] 9. Given several open pull requests, then up to 8 are read at the same time. The lines, their order and the line for a failure are those of reading one after the other.
 
 ### Review and proof
 - [x] 2. They are read from the pull request's conversation comments. A proof comment contains "Proof of testing". A review comment contains the word "review" and a table whose first column is headed "Criterion", "#" or "number". One comment can be both. Each is "yes" when such a comment names the last commit (its first 7 characters), "old" when there is one but none names it, else "no". Upper or lower case does not matter.
@@ -28,7 +28,7 @@ A session spends many calls to learn the state of the open pull requests. `(cd t
 In: reading pull requests side by side. Out: other or fewer requests to GitHub. Assumption: 8 pull requests at once stay far within GitHub's limits for requests at the same time (at most 100).
 
 ## Design
-`PrStatus` gives the pull requests to `tools/shared/SideBySide.Run` (specs/check-open-prs/spec.md, Design) with 8 at once; the requests for one pull request stay one after the other, so the first failure in the order of the list is reported, as before.
+`PrStatus` gives the pull requests to `SideBySide.Run` in `tools/shared` with 8 at once. It runs them on 8 threads, takes them in the order of the list and gives the results in that order; when one throws, no further one starts, and the exception of the first failed one in the list comes out after the running ones have ended. the requests for one pull request stay one after the other, so the first failure in the order of the list is reported, as before.
 
 ## Slices
 2. `PrStatus` uses `SideBySide` - tests: 9.
