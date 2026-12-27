@@ -4,10 +4,9 @@ namespace Toolshed;
 
 public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<string, int> countOpenLoans)
 {
-    /// <summary>The loan limit needs the count of open loans.</summary>
-    public Func<string, int> CountOpenLoans { get; } = countOpenLoans;
-
     private readonly OrderedDictionary<string, Reservation> _reservations = [];
+
+    public Func<string, int> CountOpenLoans { get; } = countOpenLoans;
 
     public IReadOnlyList<Reservation> All => [.. _reservations.Values];
 

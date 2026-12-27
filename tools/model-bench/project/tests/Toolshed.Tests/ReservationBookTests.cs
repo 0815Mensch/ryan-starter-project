@@ -35,6 +35,28 @@ public class ReservationBookTests
     }
 
     [Fact]
+    public void Assert_an_unknown_tool_cannot_be_reserved()
+    {
+        ReserveResult result = _reservations.Reserve(
+            toolId: LendingFixture.UnknownToolId,
+            memberId: LendingFixture.AdaId,
+            Today);
+
+        Assert.IsType<ReserveResult.ToolUnknown>(result);
+    }
+
+    [Fact]
+    public void Assert_an_unknown_member_cannot_reserve()
+    {
+        ReserveResult result = _reservations.Reserve(
+            toolId: LendingFixture.DrillId,
+            memberId: LendingFixture.UnknownMemberId,
+            Today);
+
+        Assert.IsType<ReserveResult.MemberUnknown>(result);
+    }
+
+    [Fact]
     public void Assert_a_second_reservation_is_refused()
     {
         ReserveResult first = _reservations.Reserve(

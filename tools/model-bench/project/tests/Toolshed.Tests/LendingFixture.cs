@@ -6,6 +6,8 @@ public static class LendingFixture
     public const string LadderId = "ladder-1";
     public const string AdaId = "member-1";
     public const string BenId = "member-2";
+    public const string UnknownToolId = "saw-9";
+    public const string UnknownMemberId = "member-9";
     public const int ThreeDays = 3;
     public const int ThreeDaysLateCents = 150;
     public const int NoOpenLoans = 0;
