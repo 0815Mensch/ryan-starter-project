@@ -24,7 +24,7 @@ Three repositories use the same skills: this starter and two projects started fr
 - The first copy into each of the two projects, as stories in those repositories.
 
 ### Out of scope
-- Copying anything but skills. Tools, hooks, `.claude/settings.json`, `.claude/agents`, CI and the analyzers stay where they are. A project that lacks one a skill names lists it (criteria 27 and 28) and brings it with a story of its own. That holds for this tool's folder and the shared code too: a project copies them from the starter by hand, the first time and when they changed.
+- Copying anything but skills. Tools, hooks, `.claude/settings.json`, `.claude/agents`, CI and the analyzers stay where they are. A project that lacks one a skill names lists it (criteria 27 and 28) and brings it with a story of its own. That holds for this tool's folder and the shared code too: a project copies them from the starter by hand, the first time and when they changed. Whenever it copies the shared code, it copies every tool folder it has that uses the shared code from the same starter commit: they are written for one another.
 - `AGENTS.md`, apart from the line of a shared skill that is new or gone (criterion 22). Each repository keeps its own.
 - A new project that wants to follow the starter. One started from a copy of the starter owns all its skills, as the starter does. How it starts to follow comes with the first such project.
 - A job that notices by itself that a project is behind: `update` is run by hand.
@@ -177,7 +177,7 @@ tools/shared/.editorconfig             root = true; a tool that uses the shared 
 
 A tool uses no package, so its folder has no `packages.lock.json`.
 
-pr-status, check-open-prs and skill-copy use the shared code: for starting a program, and for the repository of `origin`. The `Directory.Build.targets` of such a tool has one `Compile` line that adds `../shared/*.cs`, and one line that names `tools/shared/.editorconfig` as `EditorConfigFiles`. `tools/Directory.Build.targets`, which adds the shared code on main today, goes with the second of the two helpers: no tool reads it then. The hash line that makes a tool build again after a change in the shared code stays as it is (pr-status, criterion 8).
+pr-status, check-open-prs and skill-copy use the shared code: for starting a program, and for the repository of `origin`. The `Directory.Build.targets` of such a tool has one `Compile` line that adds `../shared/*.cs`, and one line that names `tools/shared/.editorconfig` as `EditorConfigFiles`. `tools/Directory.Build.targets`, which adds the shared code on main today, goes with the second of the two helpers: no tool reads it then. Each tool that uses the shared code keeps the line `#:property UsesSharedTools=true` in the file that is started: the build no longer reads it, but it is how criterion 26 and the test of the hash line know such a tool. The hash line that makes a tool build again after a change in the shared code stays as it is (pr-status, criterion 8).
 
 `tools/skill-copy` holds more code files than `SkillCopy.cs`, the one that is started, because one file would have more than 300 lines of code. Its `Directory.Build.targets` is therefore not empty: one `Compile` line adds the folder's other code files to the program. The root's file still does not reach the tool, and no file of the folder differs between the repositories.
 
@@ -185,7 +185,7 @@ pr-status, check-open-prs and skill-copy use the shared code: for starting a pro
 
 What starting from the folder changes for each helper: nothing for pr-status and check-open-prs. wait-job starts its job in the repository root (criterion 3); it knows its own folder, the root is two above. The helpers' other tests go on starting a helper by its full path from a temporary folder, which has no pin.
 
-The starter's build rules no longer reach the tools' code by themselves. A test keeps them (criterion 2): the last two rows of the table are how; the rest is for the plan.
+The starter's build rules no longer reach the tools' code by themselves. A test keeps them (criterion 2). The rows "A helper's file beside a copy of the starter's rule files" and "A second code file in a tool folder" are how: the test builds the tool's code files and those of the shared code it uses beside copies of the root's rule files. It does not take `tools/shared/.editorconfig` along: that file says `root = true` and would keep the starter's rules from the shared code. The rest is for the plan.
 
 A project that has a helper as a project file of its own, as the one that pins .NET 8 has today, replaces it with the starter's folder in that helper's story there. Until then the shared skill's command does not work there, so the helper counts as not there and is listed (criteria 27 and 28).
 
@@ -277,7 +277,7 @@ A need that is new in the starter and that the project neither has nor lists mak
 ### First copy into a project
 Two pull requests per project, by a session in that project:
 
-1. **Its own rules.** Compare each of its skill files with the starter's (`git diff --no-index`). Sort every difference into a kind, in a table in the pull request for the user to approve (criterion 35). Copy the tool's folder and `tools/shared` from the starter by hand, write `skills/project-rules/` with facts, sections, "Not here yet" and "To the starter", move skills only this project has to `skills/`, run `copy`, and add the line for `project-rules` to `AGENTS.md`. Make ready what the second pull request needs: the .NET 10 SDK on the machine and in CI, and, if the project has the wiki test, the change of criterion 30 in it. The old adapted files stay for now, and `check` is not yet part of the project's check.
+1. **Its own rules.** Compare each of its skill files with the starter's (`git diff --no-index`). Sort every difference into a kind, in a table in the pull request for the user to approve (criterion 35). Copy the tool's folder and `tools/shared` from the starter by hand, and with them, from the same starter commit, every other tool folder the project has that uses the shared code. Write `skills/project-rules/` with facts, sections, "Not here yet" and "To the starter", move skills only this project has to `skills/`, run `copy`, and add the line for `project-rules` to `AGENTS.md`. Make ready what the second pull request needs: the .NET 10 SDK on the machine and in CI, and, if the project has the wiki test, the change of criterion 30 in it. The old adapted files stay for now, and `check` is not yet part of the project's check.
 2. **The copy.** `update <ticket> --from <starter>`, then in the same pull request: run `check` from the project's check script (criterion 36).
 
 Rules found for "To the starter" become tickets for the starter. Each entry under "Not here yet" gets its story in the project's tracker.
