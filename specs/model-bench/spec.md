@@ -17,10 +17,12 @@ What can start right away:
 Task 0 of the earlier plan could not be done as written: its wrapper checks need a mock model server, which is code. It is now two tasks: 0a without code, 0b after that server is built (stage 3).
 
 ### Choice for the owner: when the first run happens
+**Decided: A.** The owner chose it on 27 Dec 2026 (SFGR-261).
+
 The order of work is the same for both; only the run itself differs.
 
 - **A. A small first run after stage 1.** `haiku@low` and `sonnet@low`, without skills, on the three tier 1 tickets and `3-3-loan-limit`, 3 repeats: 24 sessions. It shows which of them passes one-line bugs and one change across files, at what token cost, and it tries the runner on real sessions before the large run. It shows no quality score, nothing about skills, reviewers or local models. It needs no sandbox and no PC: any computer with Claude Code signed in, also a cloud session. Its builds run on that computer (criterion 30). It is a trial: a later change to the runner's rules makes its results outdated, so they may not appear in the final comparison, and its tokens are then spent for the early look alone.
-- **B. Nothing is run until everything is merged,** as decided on 2026-12-25. Then the first real result comes after stage 4.
+- **B. Nothing is run until everything is merged** (the position of 2026-12-25). Not chosen.
 
 ## Stages
 Each stage ends with something that runs. A stage's tasks are in the [plan](work/plan.md).

@@ -19,7 +19,7 @@
 - A project is never named `Task`; names: `ModelBench`, `ModelBench.Tests`, `Toolshed`, `Toolshed.Tests`.
 - Money is whole cents (`int`), token counts `long`, cost `decimal`, days `DateOnly`.
 - Every new `.md` file is linked from `docs/wiki/model-bench.md` in the same PR (`WikiTests`). Task 1 creates that page, linked from `docs/README.md` and back.
-- **No benchmark run before the owner allows it.** With choice A of the spec the first run is Task 23R, after stage 1 is merged; with choice B nothing is run before Task 36. Until the owner has chosen, B holds. Tests use mock sessions. Real `claude` calls are allowed only for the probes named in a step and for `--reference` on a ticket.
+- **No benchmark run before the owner allows it.** The owner chose A on 27 Dec 2026 (SFGR-261): the first run is Task 23R, after stage 1 is merged. Tests use mock sessions. Real `claude` calls are allowed only for the probes named in a step and for `--reference` on a ticket.
 - Limits, all changeable: 200 turns and 60 minutes a session, 10 minutes a build or test run.
 - A tier passes with at least 8 of its 9 runs (3 tickets, 3 repeats).
 - The check command for every task is `sh .githooks/check`; all runner tests run with `dotnet test --project tools/model-bench/ModelBench.Tests`.
@@ -33,7 +33,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 
 | Stage | Tasks, in order | Ends with | Needs |
 |---|---|---|---|
-| 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 3, 4, 5, 6, 7. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run, only with the owner's choice A | Any computer with Claude Code signed in |
+| 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 3, 4, 5, 6, 7. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17 | All 15 tickets `Ready` with an Opus reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, the first stage run, 37 | The wrapper comparison and its winner | The PC with `sbx` and Ollama |
 | 4 | 24A, 24B | The review test | The PC for local models |
@@ -516,7 +516,7 @@ Story: a member holds at most 3 tools, open loans and reservations together, whe
 - [ ] Write the failing tests: `Assert_passes_flags_and_check_failures_are_counted()`, `Assert_different_shared_keys_are_never_added_up()`, `Assert_the_build_place_is_named_and_places_are_never_added_up()`, `Assert_a_regraded_result_is_marked()`, `Assert_an_outdated_ticket_run_is_left_out_and_said()`, `Assert_differing_versions_are_named_and_counted_together()`, `Assert_tokens_are_means_per_run_by_role_and_model()`, `Assert_a_local_model_shows_no_cost()`, `Assert_failures_are_counted_per_reason()`, `Assert_a_mean_with_a_cut_off_run_is_marked_too_low()`, `Assert_subagent_models_are_named()`, `Assert_no_results_say_so()`, `Assert_a_bare_and_a_skilled_run_of_a_ticket_both_count()`. Status is text, never colour.
 - [ ] Implement; verify; commit `<KEY> Model benchmark: report`.
 
-### Task 23R: The first run (only with the owner's choice A)
+### Task 23R: The first run (choice A, decided 27 Dec 2026)
 
 No pull request. Needs every task of stage 1 merged and a computer with Claude Code signed in, the .NET SDK and git: the PC or a cloud session. Builds run on that computer, on code Claude models wrote.
 
