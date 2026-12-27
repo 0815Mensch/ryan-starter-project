@@ -134,6 +134,22 @@ public sealed class RunKeyTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_changed_shell_list_gives_a_new_key()
+    {
+        IReadOnlyList<RuleSource> sources = RuleSource.ReadEmbedded();
+        RuleSource shellRules = Assert.Single(
+            sources,
+            source => source.Name.EndsWith("ShellRules.cs", StringComparison.Ordinal));
+        RuleSource changed = shellRules with { Text = shellRules.Text + "// changed" };
+        RunInputs inputs = CreateInputs(Bare) with { RuleSources = sources };
+
+        RunKey after = RunKey.Of(inputs with { RuleSources = [.. sources.Except([shellRules]), changed] });
+
+        Assert.Contains("class ShellRules", shellRules.Text, StringComparison.Ordinal);
+        Assert.NotEqual(RunKey.Of(inputs), after);
+    }
+
+    [Fact]
     public async Task Assert_the_key_of_a_run_is_built_from_its_limits_and_grading_sources()
     {
         Limits limits = new Limits(Turns: 7, SessionMinutes: 3, BuildMinutes: 2);

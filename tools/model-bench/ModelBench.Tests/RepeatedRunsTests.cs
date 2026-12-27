@@ -114,19 +114,20 @@ public sealed class RepeatedRunsTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_a_killed_run_leaves_its_work_folder_on_record()
+    public async Task Assert_a_killed_run_leaves_its_work_and_guard_folders_on_record()
     {
         List<string> recorded = [];
         MockSessions sessions = new MockSessions(request =>
         {
             recorded.AddRange(File.ReadAllLines(RunFolder + ".work-folders"));
-            Assert.StartsWith(recorded[0] + Path.DirectorySeparatorChar, request.Folder, StringComparison.Ordinal);
+            string[] used = [request.Folder, request.SettingsFile];
+            Assert.Equal(recorded, used.Select(path => Path.GetFullPath(Path.Combine(path, ".."))));
             return MockSessions.ReadFixture("session.jsonl");
         });
 
         await RunOnceAsync(sessions);
 
-        Assert.Single(recorded);
+        Assert.Equal(2, recorded.Count);
     }
 
     [Fact]

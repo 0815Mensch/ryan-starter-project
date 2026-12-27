@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Guard;
 using ModelBench.Sessions;
 
 namespace ModelBench.Running;
@@ -28,18 +29,20 @@ public sealed class TicketRun(
     {
         PlannedRun planned = new PlannedRun(ticket, setup, repeat, await CreateKeyAsync(ticket, setup));
         using TemporaryFolder workFolder = TemporaryFolder.Create("run");
-        ResultStore.RecordWorkFolder(
-            options.Store.RunFolder(ticket.Name, setup, repeat, options.BuildHost.Place),
-            workFolder.Path);
+        using TemporaryFolder guardFolder = TemporaryFolder.Create("guard");
+        string runFolder = options.Store.RunFolder(ticket.Name, setup, repeat, options.BuildHost.Place);
+        ResultStore.RecordWorkFolder(runFolder, workFolder.Path);
+        ResultStore.RecordWorkFolder(runFolder, guardFolder.Path);
         Workspace workspace = Workspace.Create(files, ticket, workFolder);
+        GuardFiles guard = GuardHook.WriteSettings(guardFolder.Path, CreateShellScope(workspace));
         SessionRequest request = CreateRequest(
             ticket,
             setup.Writer,
             await resolveModelAsync(setup.Writer),
             workspace,
             Git.CreateBenchEnvironment(workFolder));
-        SessionRun run = await sessions.RunAsync(request);
-        return SessionOutcome.Of(run) switch
+        SessionRun run = await sessions.RunAsync(request with { SettingsFile = guard.SettingsFile });
+        return ReadOutcome(run, guard) switch
         {
             Completed => await StoreAsync(planned, run, await GradeAsync(ticket, workspace)),
             ModelFailed failed => await StoreAsync(
@@ -51,6 +54,22 @@ public sealed class TicketRun(
             _ => throw new UnreachableException(),
         };
     }
+
+    private static SessionOutcome ReadOutcome(SessionRun run, GuardFiles guard)
+    {
+        IReadOnlyList<string> unguarded = GuardHook.FindUnguarded(run.Transcript, guard.LogFile);
+        return unguarded.Count == 0
+            ? SessionOutcome.Of(run)
+            : new Broken($"The guard did not see these shell calls: {string.Join(", ", unguarded)}");
+    }
+
+    private static ShellScope CreateShellScope(Workspace workspace) =>
+        new ShellScope(
+            Copy: workspace.Root,
+            WorkFolder: workspace.WorkFolder,
+            Skills: SkillSet.None,
+            StartTree: workspace.StartTree,
+            CanBuild: true);
 
     private async Task<ModelIds> ResolveModelsAsync(Setup setup) =>
         new ModelIds(

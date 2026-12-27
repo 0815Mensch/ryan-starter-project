@@ -412,7 +412,7 @@ For sessions of Claude models on the computer only; a local session has its sand
 **Interfaces:**
 - Produces:
   - `ShellRules.Judge(string command, ShellScope scope) : ShellDecision` with `record ShellScope(string Copy, string WorkFolder, SkillSet Skills, string StartTree, bool CanBuild)` = `Allowed` or `Refused(string Why)`.
-  - `modelbench --guard <scope file> <log file>` (the scope file holds `ShellScope` as JSON): reads the hook JSON on stdin, appends one JSON line (`tool_use_id`, tool, input) to the log, so that `OutsidePaths` sees every call, subagents' too, also when the transcript does not, prints the deny JSON of the docs for a refused command; any exception exits 2.
+  - `modelbench --guard <scope file> <log file>` (the scope file holds `ShellScope` as JSON): reads the hook JSON on stdin, appends one JSON line (`tool_use_id`, tool, input) to the log, so that `OutsidePaths` sees every call, subagents' too, also when the transcript does not, prints the deny JSON of the docs for a refused command and the allow JSON for one on the list (without it a headless `acceptEdits` session answers "This command requires approval"); any exception exits 2.
   - `GuardHook.WriteSettings(string folder /* a new temporary folder for each run, beside and never inside the work folder */, ShellScope scope) : GuardFiles(string SettingsFile, string LogFile)`; matcher `Bash`, `"onFailure": "block"`.
   - A call counts as unguarded only if it has a tool result that is not an input validation error and its id is not in the log.
   - `GuardHook.FindUnguarded(Transcript, string logFile) : IReadOnlyList<string>`.

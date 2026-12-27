@@ -2,7 +2,7 @@
 
 The code of the [model benchmark](../../docs/wiki/model-bench.md).
 
-**Warning: the model works on this computer, with your rights.** Its shell commands, the builds and tests it starts, and the builds and tests that grade its work can read, change or delete everything you can. Nothing limits them to its folder yet.
+**Warning: the model works on this computer, with your rights.** Its shell runs only the commands on [a short list](#what-its-shell-may-run), but the builds and tests it starts, and those that grade its work, run code it wrote. They can read, change or delete everything you can. Its file tools are not limited to its folder yet either.
 
 The runner gives one ticket to a Claude model, in a `claude` session without your settings, grades the work with hidden tests and the project's own check, and stores what came out. There are no tickets yet, so for now every call stops. It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`.
 
@@ -23,7 +23,7 @@ From the repository root:
 | `--builds <place>` | Where those builds run: `local`, on this computer, or `sandbox`. The sandbox is not built yet, so a call without `--builds local` stops | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
 
-A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules and the build place. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
+A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list and the build place. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## How a run ends
 
@@ -32,9 +32,21 @@ A stored run is not run again while nothing it depends on has changed: the ticke
 | The session ends by itself | Graded, then stored as passed or as failed: `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
-| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start | Nothing is stored and the runner stops with the reason |
+| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a shell command the guard did not see | Nothing is stored and the runner stops with the reason |
 
 The exit code is 0 when every run has a stored result, 1 after a stop and 2 for a wrong call.
+
+## What its shell may run
+
+A hook (the guard) sees each shell command before it runs and refuses all but these:
+
+- `dotnet build`, `dotnet test` and `dotnet restore`, with a project inside the copy, `-c`, `-v`, `--no-restore`, `--no-build`, `--nologo`, `--solution`, `--filter-class` or `--filter-method`
+- `sh .githooks/check` or `bash .githooks/check`, while that file is the same as at the start
+- `cd` to the copy itself, alone or before one of these with `&&`
+
+After a command, `2>&1`, output to `/dev/null` and pipes to `head` or `tail` with a number are allowed. A refusal tells the model what is on the list. If the guard fails, the command is refused.
+
+The settings of the hook and its log lie in `modelbench/guard-…` of the temporary folder, not in the work folder, and are removed after the run.
 
 ## How work is graded
 
@@ -63,7 +75,7 @@ In `bench-results/runs-local/<ticket>/<setup>/<repeat>/`:
 | `transcript-1.jsonl` | The standard output of the session |
 | `stopped.jsonl` | The same of a session that stored no result. The next attempt removes it |
 
-`<repeat>.work-folders`, beside the folder of a run, lists the work folders of its last attempts. The next attempt empties those that a killed runner left behind.
+`<repeat>.work-folders`, beside the folder of a run, lists the work and guard folders of its last attempts. The next attempt empties those that a killed runner left behind.
 
 Tokens of a session that was cut off are counted from the messages it sent. They are too low then, and `IsCostComplete` is `false`.
 

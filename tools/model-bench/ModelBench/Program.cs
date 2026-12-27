@@ -1,6 +1,12 @@
 using System.Collections;
 using ModelBench;
+using ModelBench.Guard;
 using ModelBench.Sessions;
+
+if (args is [GuardHook.Option, string scopeFile, string logFile])
+{
+    return GuardHook.Run(scopeFile: scopeFile, logFile: logFile);
+}
 
 Dictionary<string, string> environment = Environment
     .GetEnvironmentVariables()
