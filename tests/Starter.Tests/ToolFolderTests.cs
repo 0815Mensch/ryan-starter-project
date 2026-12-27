@@ -8,6 +8,12 @@ public sealed class ToolFolderTests
 
     private const string PrStatusFile = "PrStatus.cs";
 
+    private const string CheckOpenPrsFolder = "check-open-prs";
+
+    private const string CheckOpenPrsFile = "CheckOpenPrs.cs";
+
+    private const string OpenPullsPath = "repos/acme/menu/pulls?state=open&per_page=100&page=1";
+
     private const string SharedCodeSwitchLine = "#:property UsesSharedTools=true";
 
     private const string BrokenCodeFixture = "ToolBuild/Broken.cs";
@@ -23,7 +29,7 @@ public sealed class ToolFolderTests
         using ForeignRepository repository = ForeignRepository.CreateFor(PrStatusFolder);
         MockGh gh = new MockGh(Path.Combine(repository.Root, "bin"));
         gh.CreateFolderAndWriteScript();
-        gh.Answer("repos/acme/menu/pulls?state=open&per_page=100&page=1", "[]");
+        gh.Answer(OpenPullsPath, "[]");
         ProcessStartInfo start = repository.PrepareStartInToolFolder(PrStatusFile);
         gh.PutFirstOnPath(start);
 
@@ -33,8 +39,27 @@ public sealed class ToolFolderTests
         Assert.Equal("No open pull request in acme/menu.\n", run.Output);
     }
 
+    [Fact]
+    public void Assert_check_open_prs_starts_from_its_folder_under_a_root_that_would_break_it()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock gh is a shell script.");
+        using ForeignRepository repository = ForeignRepository.CreateFor(CheckOpenPrsFolder);
+        MockGh gh = new MockGh(Path.Combine(repository.Root, "bin"));
+        gh.CreateFolderAndWriteScript();
+        gh.Answer(OpenPullsPath, "[]");
+        repository.PublishOneCommitToLocalOrigin();
+        ProcessStartInfo start = repository.PrepareStartInToolFolder(CheckOpenPrsFile);
+        gh.PutFirstOnPath(start);
+
+        ProgramRun run = ProgramRun.Start(start);
+
+        Assert.True(run.ExitCode == 0, run.Output + run.Errors);
+        Assert.Matches(@"^Checked 0 of the open pull requests against main [0-9a-f]{7}: all pass\.\n$", run.Output);
+    }
+
     [Theory]
     [InlineData(PrStatusFolder, PrStatusFile)]
+    [InlineData(CheckOpenPrsFolder, CheckOpenPrsFile)]
     public void Assert_a_tool_keeps_the_build_rules_of_the_starter(string toolFolder, string toolFile)
     {
         ProgramRun build = BuildWithTheStarterRules(toolFolder, toolFile, brokenFile: null);
@@ -53,6 +78,7 @@ public sealed class ToolFolderTests
 
     [Theory]
     [InlineData(PrStatusFolder)]
+    [InlineData(CheckOpenPrsFolder)]
     public void Assert_every_document_starts_a_helper_from_its_folder(string toolFolder)
     {
         IEnumerable<string> documentsWithAWrongCommand = FindDocumentsThatStartHelpers(toolFolder)
