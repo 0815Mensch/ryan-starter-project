@@ -14,6 +14,7 @@
 - The earlier one-off benchmark and its results: deleted on the user's order.
 - 2026-12-26: superpowers is not part of the with-skills setup; the repository's own skills replace it.
 - 2026-12-26, relayed by the master: the spec update is fine for now and is redone later with Fable; Fable writes the benchmark comparison and reviews it.
+- 2026-12-27, relayed by the master: no local model is picked before it is benchmarked. Spec and plan were rewritten in stages; the spec offers a small first run after stage 1 as a choice, not decided.
 - Relayed by the master: nothing is benchmarked until merged; ticket key in commit and PR titles, no tracker links in the starter.
 - My assumptions, not the user's: a tier passes at 8 of 9; runner in C# (starter rule); tickets independent on one base project.
 
