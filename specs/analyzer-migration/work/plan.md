@@ -47,7 +47,7 @@ Files this plan changes that open pull requests also change (merge these first, 
 1. A copy of the rule files without `Analyzers.globalconfig` builds green with fewer rules. Expected: every list of copied rule files holds it, the benchmark's too (Task 1).
 2. One key stands twice in the global config, as several Sonar rules share a replacement (CA1806, CA1711, IDE0059, RCS1068, MA0053, MA0031). The compiler then drops the key. Expected: each key once (Task 1).
 3. An `.editorconfig` line for a moved or replacement id wins over the global file. Expected: no such line with another severity (Task 1).
-4. The benchmark's guard hook meets an unforeseen exception after its catch-all is narrowed for CA1031. An exit code other than "blocked" lets the call run. Expected: still blocked (Task 2).
+4. The benchmark's guard hook meets an unforeseen exception after its catch is changed for CA1031. An exit code other than "blocked" lets the call run. Expected: still blocked (Task 2).
 5. Explicit enum values (RCS1161) differ from the implicit ones, so `default` or a comparison changes meaning without an error. Expected: 0, 1, 2 … in the order written (Task 5).
 
 ## Test design
