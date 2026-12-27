@@ -9,4 +9,5 @@
 | [Testing](wiki/testing.md) | Tests and CI checks |
 | [Setup](wiki/setup.md) | Build and install |
 | [Local model](wiki/local-model.md) | Hand routine work to a model on your GPU |
+| [Model benchmark](wiki/model-bench.md) | Which model can be trusted with which ticket |
 | [How we work](wiki/how-we-work.md) | Rules and skills for Claude |
