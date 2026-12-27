@@ -8,6 +8,10 @@ public sealed class ToolFolderTests
 
     private const string PrStatusFile = "PrStatus.cs";
 
+    private const string CheckOpenPrsFolder = "check-open-prs";
+
+    private const string CheckOpenPrsFile = "CheckOpenPrs.cs";
+
     private const string SharedCodeSwitchLine = "#:property UsesSharedTools=true";
 
     private const string BrokenCodeFixture = "ToolBuild/Broken.cs";
@@ -33,8 +37,35 @@ public sealed class ToolFolderTests
         Assert.Equal("No open pull request in acme/menu.\n", run.Output);
     }
 
+    [Fact]
+    public void Assert_check_open_prs_starts_from_its_folder_under_a_root_that_would_break_it()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock gh is a shell script.");
+        using ForeignRepository repository = ForeignRepository.CreateFor(CheckOpenPrsFolder);
+        string origin = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            MockGh gh = new MockGh(Path.Combine(repository.Root, "bin"));
+            gh.CreateFolderAndWriteScript();
+            gh.Answer("repos/acme/menu/pulls?state=open&per_page=100&page=1", "[]");
+            PublishOneCommitToOrigin(repository.Root, Path.Combine(origin, "acme", "menu.git"));
+            ProcessStartInfo start = repository.PrepareStartInToolFolder(CheckOpenPrsFile);
+            gh.PutFirstOnPath(start);
+
+            ProgramRun run = ProgramRun.Start(start);
+
+            Assert.True(run.ExitCode == 0, run.Output + run.Errors);
+            Assert.Matches(@"^Checked 0 of the open pull requests against main [0-9a-f]{7}: all pass\.\n$", run.Output);
+        }
+        finally
+        {
+            DeleteFolder(origin);
+        }
+    }
+
     [Theory]
     [InlineData(PrStatusFolder, PrStatusFile)]
+    [InlineData(CheckOpenPrsFolder, CheckOpenPrsFile)]
     public void Assert_a_tool_keeps_the_build_rules_of_the_starter(string toolFolder, string toolFile)
     {
         ProgramRun build = BuildWithTheStarterRules(toolFolder, toolFile, brokenFile: null);
@@ -53,6 +84,7 @@ public sealed class ToolFolderTests
 
     [Theory]
     [InlineData(PrStatusFolder)]
+    [InlineData(CheckOpenPrsFolder)]
     public void Assert_every_document_starts_a_helper_from_its_folder(string toolFolder)
     {
         IEnumerable<string> documentsWithAWrongCommand = FindDocumentsThatStartHelpers(toolFolder)
@@ -136,6 +168,33 @@ public sealed class ToolFolderTests
         File.WriteAllText(
             Path.Combine(target, "Directory.Build.targets"),
             FixtureFiles.ReadText(TargetsFixture).Replace(ToolFilePlaceholder, toolFile));
+    }
+
+    private static void PublishOneCommitToOrigin(string folder, string origin)
+    {
+        File.WriteAllText(Path.Combine(folder, "menu.txt"), "soup\n");
+        RunGit(folder, "init", "-q", "--bare", "-b", "main", origin);
+        RunGit(folder, "remote", "set-url", "origin", origin);
+        RunGit(folder, "checkout", "-q", "-b", "main");
+        RunGit(folder, "add", "menu.txt");
+        RunGit(folder, "-c", "user.name=test", "-c", "user.email=test@localhost", "commit", "-q", "-m", "soup");
+        RunGit(folder, "push", "-q", "origin", "main");
+    }
+
+    private static void RunGit(string folder, params string[] arguments)
+    {
+        ProgramRun run = ProgramRun.Start(new ProcessStartInfo("git", arguments) { WorkingDirectory = folder });
+        Assert.True(run.ExitCode == 0, run.Errors);
+    }
+
+    private static void DeleteFolder(string folder)
+    {
+        foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(folder, recursive: true);
     }
 
     private static void CopyCodeFiles(string source, string target)
