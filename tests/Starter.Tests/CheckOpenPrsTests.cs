@@ -105,6 +105,7 @@ public sealed class CheckOpenPrsTests : IDisposable
         string marker = Path.Combine(_folder, "check-ran");
         ChangeMain(file: CheckFile, content: $"touch '{marker}'\n");
         OpenPullRequest(number: 4, file: "bread.txt", content: "rye\n");
+
         ProgramRun run = RunScript(answersComments: false);
 
         Assert.StartsWith("gh failed: ", run.Output);
