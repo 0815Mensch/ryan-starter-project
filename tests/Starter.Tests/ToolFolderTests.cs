@@ -12,8 +12,6 @@ public sealed class ToolFolderTests
 
     private const string CheckOpenPrsFile = "CheckOpenPrs.cs";
 
-    private const string OpenPullsPath = "repos/acme/menu/pulls?state=open&per_page=100&page=1";
-
     private const string SharedCodeSwitchLine = "#:property UsesSharedTools=true";
 
     private const string BrokenCodeFixture = "ToolBuild/Broken.cs";
@@ -21,6 +19,9 @@ public sealed class ToolFolderTests
     private const string TargetsFixture = "ToolBuild/Directory.Build.targets";
 
     private const string ToolFilePlaceholder = "{toolFile}";
+
+    private static readonly string OpenPullsPath =
+        MockGh.BuildPagePath("repos/acme/menu/pulls?state=open&", page: 1);
 
     [Fact]
     public void Assert_pr_status_starts_from_its_folder_under_a_root_that_would_break_it()
