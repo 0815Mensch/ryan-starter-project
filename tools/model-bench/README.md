@@ -64,7 +64,7 @@ It is made under the temporary folder of your computer, in `modelbench/`. The ru
 Only the variables listed in [PassedVariables.cs](ModelBench/Sessions/PassedVariables.cs) are handed to a model's session and to what it builds: where programs and your home are, .NET's folders, the proxy and its certificates. Every other one is left out, such as `GH_TOKEN`, `GITHUB_TOKEN`, `AWS_*` and `CLOUDSDK_*`.
 
 - A login to Claude Code that depends on another variable, such as `ANTHROPIC_API_KEY`, does not work in the benchmark.
-- A password inside the proxy address (`HTTP_PROXY`, `HTTPS_PROXY`) is passed on to the model's session.
+- A password inside the proxy address (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) is passed on to the model's session.
 - The session has your rights: it can still read logins kept in files, and the environment of your other programs.
 
 ## Its tests
