@@ -57,20 +57,16 @@ internal static class Jira
         using JiraSite site = Connect();
         SearchPage page = await site.GetAsync<SearchPage>(
             $"search/jql?jql={Uri.EscapeDataString(query)}&maxResults={MostIssues}&fields=summary,status");
-        List<string> lines =
-            page.Issues.Select(issue => $"{issue.Key} [{issue.Fields.Status.Name}] {issue.Fields.Summary}").ToList();
-        if (page.NextPageToken is not null)
-        {
-            lines.Add("There are more: narrow the search.");
-        }
-
-        if (lines.Count == 0)
+        if (page is { Issues: [], NextPageToken: null })
         {
             await site.ThrowIfLoginIsRefusedAsync();
-            lines.Add("No issue found.");
+            return ["No issue found."];
         }
 
-        return lines;
+        IEnumerable<string> lines =
+            page.Issues.Select(issue => $"{issue.Key} [{issue.Fields.Status.Name}] {issue.Fields.Summary}");
+        string[] moreNote = page.NextPageToken is null ? [] : ["There are more: narrow the search."];
+        return [.. lines, .. moreNote];
     }
 
     private static JiraSite Connect()
