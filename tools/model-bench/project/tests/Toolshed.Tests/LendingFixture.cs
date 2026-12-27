@@ -8,6 +8,7 @@ public static class LendingFixture
     public const string BenId = "member-2";
     public const int ThreeDays = 3;
     public const int ThreeDaysLateCents = 150;
+    public const int NoOpenLoans = 0;
 
     public static readonly DateOnly StartDay = new DateOnly(year: 2026, month: 3, day: 2);
 
@@ -19,13 +20,22 @@ public static class LendingFixture
         return members;
     }
 
-    public static LoanRegister CreateRegister() => CreateRegister(CreateMembers());
-
-    public static LoanRegister CreateRegister(MemberList members)
+    public static ToolCatalogue CreateCatalogue()
     {
         ToolCatalogue catalogue = new ToolCatalogue();
         catalogue.Add(new Tool(Id: DrillId, Name: "Cordless Drill"));
         catalogue.Add(new Tool(Id: LadderId, Name: "Folding Ladder"));
-        return new LoanRegister(catalogue, members);
+        return catalogue;
+    }
+
+    public static ReservationBook CreateReservations(ToolCatalogue catalogue, MemberList members) =>
+        new ReservationBook(catalogue, members, countOpenLoans: _ => NoOpenLoans);
+
+    public static LoanRegister CreateRegister() => CreateRegister(CreateMembers());
+
+    public static LoanRegister CreateRegister(MemberList members)
+    {
+        ToolCatalogue catalogue = CreateCatalogue();
+        return new LoanRegister(catalogue, members, CreateReservations(catalogue, members));
     }
 }
