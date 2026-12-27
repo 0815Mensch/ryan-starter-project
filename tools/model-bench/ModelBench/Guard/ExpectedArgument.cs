@@ -6,8 +6,16 @@ public sealed partial record ExpectedArgument
 {
     private static readonly Dictionary<string, Argument> NoOptions = [];
 
+    private static readonly string[] ContextOptions =
+    [
+        "-A", "--after-context",
+        "-B", "--before-context",
+        "-C", "--context",
+        "-m", "--max-count",
+    ];
+
     private static readonly Dictionary<string, Argument> GrepOptions = CreateOptions(
-        text: ["-A", "-B", "-C", "-m", "--include", "--exclude", "--exclude-dir"],
+        text: [.. ContextOptions, "-d", "-D", "--color", "--include", "--exclude", "--exclude-dir"],
         pattern: ["-e", "--regexp"],
         path: ["-f", "--file"]);
 
@@ -25,9 +33,17 @@ public sealed partial record ExpectedArgument
             ["egrep"] = new ProgramArguments(Argument.Pattern, GrepOptions),
             ["fgrep"] = new ProgramArguments(Argument.Pattern, GrepOptions),
             ["rg"] = new ProgramArguments(Argument.Pattern, CreateOptions(
-                text: ["-A", "-B", "-C", "-m", "-t", "-T", "-g", "--type", "--glob"],
+                text:
+                [
+                    .. ContextOptions,
+                    "-t", "-T", "--type", "--type-not",
+                    "-g", "--glob", "--iglob",
+                    "-M", "--max-columns", "-d", "--max-depth",
+                    "-r", "--replace", "--color", "--sort",
+                ],
                 pattern: ["-e", "--regexp"],
-                path: ["-f", "--file", "--files"])),
+                path: ["-f", "--file"],
+                noPattern: "--files")),
             ["sed"] = new ProgramArguments(Argument.Pattern, CreateOptions(
                 text: [],
                 pattern: ["-e", "--expression"],
@@ -43,7 +59,11 @@ public sealed partial record ExpectedArgument
                 pattern: [],
                 path: [])),
             ["dotnet"] = new ProgramArguments(Argument.Path, CreateOptions(
-                text: ["--filter", "--filter-query", "--filter-class", "--filter-method", "--filter-namespace"],
+                text:
+                [
+                    "--filter", "--filter-query", "--treenode-filter", "--filter-trait",
+                    "--filter-class", "--filter-method", "--filter-namespace",
+                ],
                 pattern: [],
                 path: [])),
             ["git"] = new ProgramArguments(Argument.Path, CreateOptions(
@@ -81,22 +101,34 @@ public sealed partial record ExpectedArgument
             OptionValue = Argument.None,
             Positional = Argument.Path,
         },
-        _ when IsOption(word) => this with { OptionValue = HasValue(word) ? Argument.None : FindOption(word) },
+        _ when IsOption(word) => AfterOption(FindOption(word), HasValue(word)),
         { Positional: Argument.Text } => this,
         { Positional: Argument.Path } when Programs.TryGetValue(word, out ProgramArguments? program) =>
             this with { Program = program, Positional = program.First },
         _ => this with { Positional = Argument.Path },
     };
 
-    private static Dictionary<string, Argument> CreateOptions(string[] text, string[] pattern, string[] path) =>
+    private static Dictionary<string, Argument> CreateOptions(
+        string[] text,
+        string[] pattern,
+        string[] path,
+        params string[] noPattern) =>
         text.Select(name => KeyValuePair.Create(name, Argument.Text))
             .Concat(pattern.Select(name => KeyValuePair.Create(name, Argument.Pattern)))
             .Concat(path.Select(name => KeyValuePair.Create(name, Argument.Path)))
+            .Concat(noPattern.Select(name => KeyValuePair.Create(name, Argument.NoPattern)))
             .ToDictionary(StringComparer.Ordinal);
 
     private static bool IsOption(string word) => word.StartsWith('-');
 
     private static bool HasValue(string word) => OptionParts().Match(word).Groups["value"].Success;
+
+    private ExpectedArgument AfterOption(Argument kind, bool hasValue) => kind switch
+    {
+        Argument.NoPattern => this with { Positional = Argument.Path },
+        Argument.Pattern or Argument.Path when hasValue => this with { Positional = Argument.Path },
+        _ => this with { OptionValue = hasValue ? Argument.None : kind },
+    };
 
     private Argument FindOption(string word)
     {
@@ -120,5 +152,6 @@ public enum Argument
     Path,
     Folder,
     Pattern,
+    NoPattern,
     Text,
 }

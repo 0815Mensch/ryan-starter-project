@@ -58,7 +58,8 @@ public sealed partial record GivenPath(string Text, string Folder, PathScope Sco
             ? null
             : TemporaryFolder
                 .ListWithParents(new DirectoryInfo(path))
-                .LastOrDefault(folder => ReadLink(folder).Length > 0);
+                .Reverse() // From the root down: Windows would ask the server for what is below a link to it.
+                .FirstOrDefault(folder => ReadLink(folder).Length > 0);
 
     private static string ReadLink(DirectoryInfo folder)
     {
