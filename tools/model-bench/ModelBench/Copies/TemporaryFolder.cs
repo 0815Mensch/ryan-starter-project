@@ -28,6 +28,14 @@ public sealed class TemporaryFolder : IDisposable
         DeleteContents(folder);
     }
 
+    public static IEnumerable<DirectoryInfo> ListWithParents(DirectoryInfo folder)
+    {
+        for (DirectoryInfo? current = folder; current is not null; current = current.Parent)
+        {
+            yield return current;
+        }
+    }
+
     public void Dispose()
     {
         DirectoryInfo folder = new DirectoryInfo(Path);
@@ -44,14 +52,6 @@ public sealed class TemporaryFolder : IDisposable
         ListWithParents(folder)
             .TakeWhile(current => !IsLink(current))
             .Any(current => current.Parent is { Name: ResultsFolder } || current.Parent?.FullName == RunnerTemp);
-
-    private static IEnumerable<DirectoryInfo> ListWithParents(DirectoryInfo folder)
-    {
-        for (DirectoryInfo? current = folder; current is not null; current = current.Parent)
-        {
-            yield return current;
-        }
-    }
 
     // A missing folder has every attribute set.
     private static bool IsLink(FileSystemInfo entry) => entry.Exists && HasLinkAttribute(entry);

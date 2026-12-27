@@ -10,28 +10,27 @@ public static class GuardHook
 
     public const string ScopeFileName = "scope.json";
 
-    private const string GuardedTool = "Bash";
+    public const string LogFileName = "guard.jsonl";
 
     private const string HookEvent = "PreToolUse";
 
-    private const string CallId = "tool_use_id";
+    // Claude Code refuses such a call before it asks the guard.
+    private const string InvalidCall = "<tool_use_error>";
 
-    private const string InvalidCall = "<tool_use_error>InputValidationError";
+    private const string LeftToClaudeCode = "";
 
     private const int Answered = 0;
 
     private const int Blocked = 2; // Claude Code refuses the call on this exit code only.
 
-    private static readonly TimeSpan LogWait = TimeSpan.FromSeconds(10);
-
-    private static readonly TimeSpan LogRetryPause = TimeSpan.FromMilliseconds(10);
+    private static readonly string[] GuardedTools = Enum.GetNames<SessionTool>();
 
     public static GuardFiles WriteSettings(string folder, ShellScope scope)
     {
         string scopeFile = Path.Combine(folder, ScopeFileName);
         GuardFiles files = new GuardFiles(
             SettingsFile: Path.Combine(folder, "settings.json"),
-            LogFile: Path.Combine(folder, "guard.jsonl"));
+            LogFile: Path.Combine(folder, LogFileName));
         File.WriteAllText(scopeFile, JsonSerializer.Serialize(scope));
         File.WriteAllText(files.SettingsFile, FormatSettings(scopeFile: scopeFile, logFile: files.LogFile));
         return files;
@@ -42,12 +41,19 @@ public static class GuardHook
         try
         {
             using StreamReader input = new StreamReader(Console.OpenStandardInput(), Encoding.UTF8);
-            JsonElement call = JsonElement.Parse(input.ReadToEnd());
+            JsonElement request = JsonElement.Parse(input.ReadToEnd());
+            ToolCall call = new ToolCall(
+                Id: ReadRequired(request, "tool_use_id"),
+                Name: ReadRequired(request, "tool_name"),
+                Input: request.GetProperty("tool_input"));
             ShellScope scope = JsonSerializer.Deserialize<ShellScope>(File.ReadAllText(scopeFile))
                 ?? throw new JsonException("The scope is empty.");
-            AppendToLog(logFile, call);
-            string command = ReadRequired(call.Find("tool_input"), "command");
-            Console.Out.Write(FormatAnswer(ShellRules.Judge(command, scope)));
+            string outputFolder = LocateSessionOutput(request.ReadText("transcript_path"));
+            IReadOnlyList<string> outsidePaths = OutsidePaths.Find(
+                [call],
+                new PathScope(WorkFolder: scope.WorkFolder, SessionOutputFolder: outputFolder));
+            GuardLog.Append(logFile, new GuardedCall(call, outputFolder, outsidePaths));
+            Console.Out.Write(Answer(call, outsidePaths, scope));
             return Answered;
         }
         catch (Exception exception)
@@ -59,15 +65,27 @@ public static class GuardHook
 
     public static IReadOnlyList<string> FindUnguarded(Transcript transcript, string logFile)
     {
-        IEnumerable<string> guarded = File.Exists(logFile)
-            ? File.ReadLines(logFile).Select(line => JsonElement.Parse(line).ReadText(CallId))
-            : [];
+        IEnumerable<string> guarded = GuardLog.Read(logFile).Select(entry => entry.Call.Id);
         IEnumerable<string> started = transcript.ToolResults
             .Where(result => !result.Text.StartsWith(InvalidCall, StringComparison.Ordinal))
             .Select(result => result.CallId);
-        IEnumerable<string> shellCalls =
-            transcript.ToolCalls.Where(call => call.Name == GuardedTool).Select(call => call.Id);
-        return [.. shellCalls.Intersect(started).Except(guarded)];
+        IEnumerable<string> calls =
+            transcript.ToolCalls.Where(call => GuardedTools.Contains(call.Name)).Select(call => call.Id);
+        return [.. calls.Intersect(started).Except(guarded)];
+    }
+
+    public static IReadOnlyList<string> FindOutsidePaths(Transcript transcript, string logFile, string workFolder)
+    {
+        IReadOnlyList<GuardedCall> guarded = GuardLog.Read(logFile);
+        PathScope scope = new PathScope(
+            WorkFolder: workFolder,
+            SessionOutputFolder: guarded.Select(call => call.SessionOutputFolder).LastOrDefault(""));
+        return
+        [
+            .. guarded
+                .SelectMany(call => call.OutsidePaths)
+                .Union(OutsidePaths.Find(transcript.ToolCalls, scope), StringComparer.Ordinal),
+        ];
     }
 
     private static string FormatSettings(string scopeFile, string logFile)
@@ -84,38 +102,31 @@ public static class GuardHook
         {
             hooks = new Dictionary<string, object[]>
             {
-                [HookEvent] = [new { matcher = GuardedTool, hooks = new[] { hook } }],
+                [HookEvent] = [new { matcher = string.Join('|', GuardedTools), hooks = new[] { hook } }],
             },
         });
     }
 
-    private static void AppendToLog(string logFile, JsonElement call)
+    private static string LocateSessionOutput(string transcriptFile) =>
+        transcriptFile.Length == 0
+            ? ""
+            : Path.Combine(Path.ChangeExtension(transcriptFile, extension: null), "tool-results");
+
+    private static string Answer(ToolCall call, IReadOnlyList<string> outsidePaths, ShellScope scope)
     {
-        string line = JsonSerializer.Serialize(new Dictionary<string, JsonElement>
+        ShellDecision byPath = outsidePaths.Count == 0
+            ? new Allowed()
+            : new Refused($"Outside your folder: {string.Join(", ", outsidePaths)}. Stay in {scope.WorkFolder}.");
+        return (call.Name, byPath) switch
         {
-            [CallId] = call.GetProperty(CallId),
-            ["tool_name"] = call.GetProperty("tool_name"),
-            ["tool_input"] = call.GetProperty("tool_input"),
-        });
-        using FileStream log = OpenAlone(logFile);
-        log.Write(Encoding.UTF8.GetBytes(line + "\n"));
+            (nameof(SessionTool.Bash), _) => FormatAnswer(JudgeCommand(call, byPath, scope)),
+            (_, Refused) => FormatAnswer(byPath),
+            _ => LeftToClaudeCode,
+        };
     }
 
-    private static FileStream OpenAlone(string logFile)
-    {
-        DateTime giveUpAt = DateTime.UtcNow + LogWait;
-        while (true)
-        {
-            try
-            {
-                return new FileStream(logFile, FileMode.Append, FileAccess.Write, FileShare.None);
-            }
-            catch (IOException) when (DateTime.UtcNow < giveUpAt)
-            {
-                Thread.Sleep(LogRetryPause);
-            }
-        }
-    }
+    private static ShellDecision JudgeCommand(ToolCall call, ShellDecision byPath, ShellScope scope) =>
+        ShellRules.Judge(ReadRequired(call.Input, "command"), scope) is Refused refused ? refused : byPath;
 
     private static string ReadRequired(JsonElement element, string name) =>
         element.GetProperty(name).GetString() ?? throw new JsonException($"{name} is empty.");

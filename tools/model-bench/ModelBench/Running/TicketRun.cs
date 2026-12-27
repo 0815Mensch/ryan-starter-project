@@ -42,13 +42,15 @@ public sealed class TicketRun(
             workspace,
             Git.CreateBenchEnvironment(workFolder));
         SessionRun run = await sessions.RunAsync(request with { SettingsFile = guard.SettingsFile });
+        IReadOnlyList<string> flags =
+            GuardHook.FindOutsidePaths(run.Transcript, guard.LogFile, workspace.WorkFolder);
         return ReadOutcome(run, guard) switch
         {
-            Completed => await StoreAsync(planned, run, await GradeAsync(ticket, workspace)),
+            Completed => await StoreAsync(planned, run, await GradeAsync(ticket, workspace, flags)),
             ModelFailed failed => await StoreAsync(
                 planned,
                 run,
-                new Work(workspace.DiffFromStart(), Grade.NotGraded, failed.Reason)),
+                new Work(workspace.DiffFromStart(), Grade.NotGraded, failed.Reason, flags)),
             UsageLimited limited => await KeepTranscriptAsync(planned, run, new Waiting(limited.ResetsAt)),
             Broken broken => await KeepTranscriptAsync(planned, run, new Stopped(broken.Reason)),
             _ => throw new UnreachableException(),
@@ -60,7 +62,7 @@ public sealed class TicketRun(
         IReadOnlyList<string> unguarded = GuardHook.FindUnguarded(run.Transcript, guard.LogFile);
         return unguarded.Count == 0
             ? SessionOutcome.Of(run)
-            : new Broken($"The guard did not see these shell calls: {string.Join(", ", unguarded)}");
+            : new Broken($"The guard did not see these calls: {string.Join(", ", unguarded)}");
     }
 
     private static ShellScope CreateShellScope(Workspace workspace) =>
@@ -106,12 +108,12 @@ public sealed class TicketRun(
             Skills: SkillSet.None);
     }
 
-    private async Task<Work> GradeAsync(Ticket ticket, Workspace workspace)
+    private async Task<Work> GradeAsync(Ticket ticket, Workspace workspace, IReadOnlyList<string> flags)
     {
         string diff = workspace.DiffFromStart();
         TimeSpan buildLimit = TimeSpan.FromMinutes(options.Limits.BuildMinutes);
         Grade grade = await _grader.GradeAsync(ticket, workspace, buildLimit);
-        return new Work(diff, grade, grade.FailReason);
+        return new Work(diff, grade, flags.Count == 0 ? grade.FailReason : FailReason.OutsidePath, flags);
     }
 
     private async Task<Stored> StoreAsync(PlannedRun planned, SessionRun run, Work work)
@@ -160,7 +162,7 @@ public sealed class TicketRun(
             HasPassedHidden: work.Grade.HasPassedHidden,
             HasPassedCheck: work.Grade.HasPassedCheck,
             HasTouchedRules: work.Grade.HasTouchedRules,
-            Flags: [],
+            Flags: work.Flags,
             ReviewRounds: 0,
             ReviewVerdict: "",
             Turns: totals.Turns,
@@ -171,7 +173,7 @@ public sealed class TicketRun(
 
     private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat, RunKey Key);
 
-    private sealed record Work(string Diff, Grade Grade, FailReason Reason);
+    private sealed record Work(string Diff, Grade Grade, FailReason Reason, IReadOnlyList<string> Flags);
 }
 
 public sealed record RunOptions(ResultStore Store, Limits Limits, IBuildHost BuildHost);

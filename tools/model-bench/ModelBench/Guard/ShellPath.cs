@@ -17,7 +17,7 @@ public static partial class ShellPath
             || Resolve(path, copy).StartsWith(folder + Path.DirectorySeparatorChar, PathComparison);
     }
 
-    private static string Resolve(string path, string copy)
+    public static string Resolve(string path, string copy)
     {
         // The shell of Git for Windows writes C:\ as /c/.
         string native = OperatingSystem.IsWindows() ? DriveFolder().Replace(path, "${drive}:/") : path;

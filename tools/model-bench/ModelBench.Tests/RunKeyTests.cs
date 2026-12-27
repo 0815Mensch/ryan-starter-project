@@ -1,4 +1,5 @@
 using ModelBench.Copies;
+using ModelBench.Guard;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
@@ -133,19 +134,21 @@ public sealed class RunKeyTests : IDisposable
         Assert.Contains(sources, source => source.Name.EndsWith("Grader.cs", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Assert_a_changed_shell_list_gives_a_new_key()
+    [Theory]
+    [InlineData(nameof(ShellRules))]
+    [InlineData(nameof(OutsidePaths))]
+    public void Assert_changed_shell_or_path_rules_give_a_new_key(string rules)
     {
         IReadOnlyList<RuleSource> sources = RuleSource.ReadEmbedded();
-        RuleSource shellRules = Assert.Single(
+        RuleSource source = Assert.Single(
             sources,
-            source => source.Name.EndsWith("ShellRules.cs", StringComparison.Ordinal));
-        RuleSource changed = shellRules with { Text = shellRules.Text + "// changed" };
+            entry => entry.Name.EndsWith($".{rules}.cs", StringComparison.Ordinal));
+        RuleSource changed = source with { Text = source.Text + "// changed" };
         RunInputs inputs = CreateInputs(Bare) with { RuleSources = sources };
 
-        RunKey after = RunKey.Of(inputs with { RuleSources = [.. sources.Except([shellRules]), changed] });
+        RunKey after = RunKey.Of(inputs with { RuleSources = [.. sources.Except([source]), changed] });
 
-        Assert.Contains("class ShellRules", shellRules.Text, StringComparison.Ordinal);
+        Assert.Contains($"class {rules}", source.Text, StringComparison.Ordinal);
         Assert.NotEqual(RunKey.Of(inputs), after);
     }
 
