@@ -298,6 +298,22 @@ public sealed partial class WorkspaceTests : IDisposable
         Assert.Contains("+// $Id: kept text $", diff, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("-text", "// Windows line\r\n", "+// Windows line\n")]
+    [InlineData("-crlf", "// Windows line\r\n", "+// Windows line\n")]
+    [InlineData("eol=lf", "// a \0 byte\r\n", "+// a \0 byte\r\n")]
+    [InlineData("working-tree-encoding=UTF-16LE", "// plain line\n", "+// plain line\n")]
+    public void Assert_an_attribute_of_the_model_does_not_change_the_diff(string attribute, string text, string shown)
+    {
+        Workspace workspace = CreateWorkspace();
+        WriteInCopy(workspace, file: "src/.gitattributes", text: $"*.cs {attribute}\n");
+        WriteInCopy(workspace, file: MockRepository.CodeFile, text: text);
+
+        string diff = workspace.DiffFromStart();
+
+        Assert.Contains(shown, diff, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Assert_an_overwritten_start_object_cannot_hide_a_change()
     {

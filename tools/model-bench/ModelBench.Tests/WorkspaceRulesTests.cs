@@ -37,7 +37,8 @@ public sealed class WorkspaceRulesTests : IDisposable
         InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(
             () => Workspace.Create(_repository.Files, _repository.ReadTicket(), below));
 
-        Assert.Contains(marker, refusal.Message, StringComparison.Ordinal);
+        // Windows finds NuGet.config under the name nuget.config too, and the message then says that name.
+        Assert.Contains(marker, refusal.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     private static TemporaryFolder CreateBelow(string temp)

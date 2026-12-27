@@ -208,7 +208,7 @@ Verify step for each: `dotnet test --project tools/model-bench/project/tests/Too
   - The skill-related parts of the copy come in Task 10.
 
 - `tests/Starter.Tests`' `WikiTests` skips `bench-results/` (as it skips `work/`), with a test, so a saved report does not fail the check.
-- `DiffFromStart` lets no git file of the model hide anything: it fills a temporary index with `ListModelFiles()` by `git update-index --add` and runs `git diff --cached --text --no-ext-diff --no-textconv <StartTree>`.
+- `DiffFromStart` lets no git file of the model hide anything: it fills a temporary index with `ListModelFiles()` by `git update-index --add` and runs `git diff --cached --text --no-ext-diff --no-textconv <StartTree>`. The attributes that change what git reads (`text`, `crlf`, `eol`, `ident`, `working-tree-encoding`) are switched off in `info/attributes` of its own git folder, which git ranks above every `.gitattributes`. This works from git 2.34 on; `GIT_ATTR_SOURCE` needs 2.41, and older git ignores it silently.
 
 - [ ] **Step 1: Write the failing tests** in `WorkspaceTests.cs` (mock repository: a 1-file project, the build rules, one skill, one ticket):
 
