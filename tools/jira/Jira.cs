@@ -113,6 +113,7 @@ internal static class Jira
 internal sealed class JiraSite : IDisposable
 {
     private const int SecondsToAnswer = 30;
+    private const int RestVersion = 3;
 
     private static readonly JsonSerializerOptions Shape = new JsonSerializerOptions(JsonSerializerDefaults.Web)
     {
@@ -129,7 +130,7 @@ internal sealed class JiraSite : IDisposable
         _client = new HttpClient(
             new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = !address.IsLoopback })
         {
-            BaseAddress = new Uri($"{address.GetLeftPart(UriPartial.Path).TrimEnd('/')}/rest/api/3/"),
+            BaseAddress = new Uri($"{address.GetLeftPart(UriPartial.Path).TrimEnd('/')}/rest/api/{RestVersion}/"),
             Timeout = TimeSpan.FromSeconds(SecondsToAnswer),
         };
         _client.DefaultRequestHeaders.Authorization = login;
@@ -151,7 +152,7 @@ internal sealed class JiraSite : IDisposable
 
     private async Task<ProblemException> DescribeErrorAsync(HttpStatusCode status, byte[] body)
     {
-        if ((int)status is >= 400 and < 500)
+        if (status is >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError)
         {
             await ThrowIfLoginIsRefusedAsync();
         }

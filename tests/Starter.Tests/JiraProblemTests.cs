@@ -20,7 +20,7 @@ public sealed class JiraProblemTests : IDisposable
     {
         _server.Answer(JiraScript.SoupSearch, HttpStatusCode.BadRequest, body);
 
-        AssertProblem(RunSearch(_server.Address), $"Jira answered 400: {expected}");
+        AssertProblem(RunSearch(_server.Address), $"Jira answered {(int)HttpStatusCode.BadRequest}: {expected}");
     }
 
     [Theory]
@@ -57,7 +57,7 @@ public sealed class JiraProblemTests : IDisposable
         other.Start();
         _server.Answer(JiraScript.SoupSearch, HttpStatusCode.Found, "", location: $"{other.Address}/soup");
 
-        AssertProblem(RunSearch(_server.Address), "Jira answered 302.");
+        AssertProblem(RunSearch(_server.Address), $"Jira answered {(int)HttpStatusCode.Found}.");
         Assert.Empty(other.Requests);
     }
 
@@ -72,7 +72,7 @@ public sealed class JiraProblemTests : IDisposable
         ProgramRun run = RunSearch(address);
 
         Assert.Matches("^Cannot reach 127.0.0.1: .+\n$", run.Output);
-        Assert.Equal(1, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
     }
 
     [Theory]
@@ -110,7 +110,7 @@ public sealed class JiraProblemTests : IDisposable
     private static void AssertProblem(ProgramRun run, string expected)
     {
         Assert.Equal($"{expected}\n", run.Output);
-        Assert.Equal(1, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
         Assert.DoesNotContain(JiraScript.Token, run.Errors);
         Assert.DoesNotContain(JiraScript.EncodedLogin, run.Errors);
     }

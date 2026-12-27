@@ -28,7 +28,7 @@ public sealed class JiraSearchTests : IDisposable
         ProgramRun run = RunSearch();
 
         Assert.Equal("ABC-12 [In Progress] Add soup\nABC-3 [Done] Add pie\n", run.Output);
-        Assert.Equal(0, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class JiraSearchTests : IDisposable
         ProgramRun run = RunSearch();
 
         Assert.Equal("ABC-12 [In Progress] Add soup\nThere are more: narrow the search.\n", run.Output);
-        Assert.Equal(0, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class JiraSearchTests : IDisposable
         ProgramRun run = RunSearch();
 
         Assert.Equal("No issue found.\n", run.Output);
-        Assert.Equal(0, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
     }
 
     [Theory]
@@ -66,7 +66,7 @@ public sealed class JiraSearchTests : IDisposable
         ProgramRun run = RunSearch();
 
         Assert.Equal(JiraScript.LoginProblem, run.Output);
-        Assert.Equal(1, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class JiraSearchTests : IDisposable
         ProgramRun run = RunSearch();
 
         Assert.Equal(JiraScript.LoginProblem, run.Output);
-        Assert.Equal(1, run.ExitCode);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
         Assert.Single(_jira.Requests);
     }
 
