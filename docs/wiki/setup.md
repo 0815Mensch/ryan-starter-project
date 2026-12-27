@@ -36,6 +36,6 @@ Type the token only where the steps below say so, never into a chat, a command o
 
 The network then adds the login to each request to that host, and no session sees the token. Every session of the environment can use it, other people's too if the environment is shared.
 
-**PC:** set `JIRA_SITE_URL`, `JIRA_EMAIL` and `JIRA_API_TOKEN` as environment variables of your user, then start Claude Code again.
+**PC:** set `JIRA_SITE_URL`, `JIRA_EMAIL` and `JIRA_API_TOKEN` as environment variables of your user, then start Claude Code again. Every program you run, Claude Code sessions too, can then read the token.
 
 Try it: `dotnet run tools/jira/Jira.cs -- search 'assignee = currentUser()'`.
