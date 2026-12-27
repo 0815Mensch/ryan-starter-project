@@ -51,7 +51,6 @@ public sealed class ResultStore(string resultsFolder)
         }
     }
 
-    // The list lies beside the run folder, so that emptying the folder keeps it.
     public static void RecordWorkFolder(string runFolder, string workFolder)
     {
         Directory.CreateDirectory(Path.Combine(runFolder, ".."));

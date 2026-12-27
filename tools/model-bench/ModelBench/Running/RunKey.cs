@@ -64,7 +64,6 @@ public sealed record RunKey(string Ticket, string Shared)
             ]);
     }
 
-    // The path names a file, a folder with all it holds, or nothing.
     private static IEnumerable<KeyFile> ReadFiles(string root, string path)
     {
         string full = Path.Combine(root, path);

@@ -133,6 +133,30 @@ public sealed class RunKeyTests : IDisposable
         Assert.Contains(sources, source => source.Name.EndsWith("Grader.cs", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task Assert_the_key_of_a_run_is_built_from_its_limits_and_grading_sources()
+    {
+        Limits limits = new Limits(Turns: 7, SessionMinutes: 3, BuildMinutes: 2);
+        TicketRun run = new TicketRun(
+            _repository.Files,
+            new MockSessions(_ => MockSessions.ReadFixture("session.jsonl")),
+            MockSessions.ResolveModelAsync,
+            new RunOptions(new ResultStore(_repository.Files.Root), limits, MockBuildHost.Passing));
+        RunInputs expected = CreateInputs(Bare) with
+        {
+            Models = new ModelIds(
+                Writer: MockSessions.ExactModel,
+                Reviewer: MockSessions.ExactModel,
+                Subagents: SubagentIds.None),
+            Limits = limits,
+            RuleSources = RuleSource.ReadEmbedded(),
+        };
+
+        RunKey key = await run.CreateKeyAsync(expected.Ticket, expected.Setup);
+
+        Assert.Equal(RunKey.Of(expected), key);
+    }
+
     private static Dictionary<Change, Func<RunInputs, RunInputs>> ListFileChanges() =>
         new Dictionary<Change, Func<RunInputs, RunInputs>>
         {

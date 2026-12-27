@@ -289,7 +289,6 @@ public sealed class RepeatedRunsTests : IDisposable
 
         public override DateTimeOffset GetUtcNow() => _now;
 
-        // The clock jumps to when the timer is due, so it fires at once.
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             _now += dueTime;
