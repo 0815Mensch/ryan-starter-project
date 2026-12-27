@@ -10,12 +10,10 @@
 
 **Spec:** [specs/skill-copy/spec.md](../spec.md). What was tried: [findings.md](findings.md).
 
-> **Open, do not start Tasks 1 to 4 before it is answered:** [findings.md](findings.md), "Blocker: the code the tools share since SFGR-354". Tasks 1 to 4 and every "Consumes: `ProgramRun`, `GitHub`" line are written for way A there (`tools/shared` travels with the tool folders). The spec does not say way A yet.
-
 ## Global Constraints
 
 - Every machine has the .NET 10 SDK. A tool uses no package, so its folder has no `packages.lock.json`.
-- The command is `(cd tools/skill-copy && dotnet run SkillCopy.cs -- <command>)`, the same text in every repository. No file of a tool folder differs between the repositories.
+- The command is `(cd tools/skill-copy && dotnet run SkillCopy.cs -- <command>)`, the same text in every repository. No file of a tool folder or of the shared code (`tools/shared`) differs between the repositories.
 - Exit code 0 when all is well or nothing is to do, 1 for every refusal and failure. Every message is one line on standard output, in plain English, with paths from the repository root and `/` between folders on every system.
 - The tool holds no name of a repository, a tracker or a branch. The remote is `origin`. The pull request is opened with `gh api`.
 - Addresses and names reach `git` and `gh` as arguments, never through a shell, and after `--` where the program takes one.
@@ -75,6 +73,8 @@ All code of the tool is `namespace Tools;` and `internal static` unless a task s
 
 Task 1 comes first: it creates `ForeignRepository.cs`, `ToolFolderTests.cs` and `tools/shared/.editorconfig`. Task 2 comes after Task 1, because it removes `tools/Directory.Build.targets`, which nothing reads once both tools that share code have a file of their own. Tasks 3 and 4 need only Task 1.
 
+The commit commands of Tasks 1 to 3 name `.claude/skills`. When Task 8 is in main, name `skills .claude/skills .agents/skills` instead: the skill is edited under `skills/` then, and `copy` writes the other two.
+
 The files of a tool folder, the same text in all four unless a task says otherwise:
 
 | File | Content |
@@ -112,7 +112,7 @@ The line `#:property UsesSharedTools=true` stays in the tool's file: `SharedCode
   - `internal sealed class ForeignRepository : IDisposable` in `ForeignRepository.cs`. `ForeignRepository(string toolFolder)` makes a temporary folder with `git init -q`, the remote `origin` set to `git@github.com:acme/menu.git`, and copies of the starter's `tools/<toolFolder>` and `tools/shared` at the same places. Its root holds: `global.json` with `{ "sdk": { "version": "8.0.100", "rollForward": "disable" } }`; `Directory.Build.props` with a `PackageReference` to `No.Such.Package` version `1.0.0`; `Directory.Build.targets` with a target before `Build` that raises `<Error Text="The root reached the tool." />`; `Directory.Packages.props` with `ManagePackageVersionsCentrally` set to `true`; `.editorconfig` with `root = true` and, for `[*.cs]`, `dotnet_diagnostic.CA2007.severity = error` and `dotnet_diagnostic.CA2000.severity = error`. Tried: under this root wait-job fails without its own `.editorconfig` and passes with it; pr-status and check-open-prs break no rule that a root file can turn on today, so their file guards later code.
   - `string Root { get; }`
   - `ProcessStartInfo PrepareStartInToolFolder(string toolFile, params string[] arguments)`: `dotnet run <toolFile> -- <arguments>` with `tools/<toolFolder>` as the working folder.
-  - In `ToolFolderTests`: `private static ProgramRun BuildWithTheStarterRules(string toolFolder, string toolFile, string? brokenFile)`. It copies into a temporary folder the root's `Directory.Build.props`, `.editorconfig`, `CodeMetricsConfig.txt`, `SonarLint.xml` and `global.json`, every `.cs` file of `tools/<toolFolder>`, every `.cs` file of `tools/shared` when the tool's file holds the line `#:property UsesSharedTools=true`, and a `Directory.Build.targets` with `<Compile Include="$(MSBuildThisFileDirectory)*.cs" Exclude="$(MSBuildThisFileDirectory)<toolFile>" />`; with `brokenFile`, also a file of that name with a class whose one method has an `if` without braces. It runs `dotnet build <toolFile> --verbosity quiet --nologo` there (`-v q -nologo` fails with MSB4025) and deletes the folder.
+  - In `ToolFolderTests`: `private static ProgramRun BuildWithTheStarterRules(string toolFolder, string toolFile, string? brokenFile)`. It copies into a temporary folder the root's `Directory.Build.props`, `.editorconfig`, `CodeMetricsConfig.txt`, `SonarLint.xml` and `global.json`, every `.cs` file of `tools/<toolFolder>`, every `.cs` file of `tools/shared` when the tool's file holds the line `#:property UsesSharedTools=true`, and a `Directory.Build.targets` with `<Compile Include="$(MSBuildThisFileDirectory)*.cs" Exclude="$(MSBuildThisFileDirectory)<toolFile>" />`; with `brokenFile`, also a file of that name with a class whose one method has an `if` without braces. It does not take `tools/shared/.editorconfig` along, which would keep the starter's rules from the shared code. It runs `dotnet build <toolFile> --verbosity quiet --nologo` there (`-v q -nologo` fails with MSB4025) and deletes the folder.
 
 - [ ] **Step 1: Write the failing tests** in `ToolFolderTests` (the class skips on Windows: the mock `gh` is a shell script)
 
@@ -260,7 +260,7 @@ git add -A tools/wait-job tests/Starter.Tests specs/wait-job .claude/skills .cla
 git commit -m "<KEY>: wait-job runs from its folder and starts its job in the root"
 ```
 
-### Task 4: `copy`, in a tool folder that is complete in itself
+### Task 4: `copy`, in a tool folder that starts under any root
 
 **Files:**
 - Create: `tools/skill-copy/SkillCopy.cs`, `Layout.cs`, `SkillFolder.cs`, `CopyCommand.cs`, and the five folder files
@@ -287,7 +287,7 @@ git commit -m "<KEY>: wait-job runs from its folder and starts its job in the ro
 - Produces:
   - `Layout` in `Layout.cs`: `const string Originals = "skills"`, `static readonly string[] CopyFolders = [".claude/skills", ".agents/skills"]`, `const string SkillFile = "SKILL.md"`, and `static string FindRoot(string startFolder)`: the nearest folder at or above `startFolder` that has a `.git` entry; none throws `InvalidOperationException` with `"<startFolder> is not inside a git repository."`.
   - `SkillFolder` in `SkillFolder.cs`: `static IReadOnlyList<string> ListFiles(string folder)`: every file below `folder`, as a path from it with `/`, in ordinal order; an empty list when the folder is missing. `static IReadOnlyList<string> ListSkills(string folder)`: the names of the folders directly in it, in ordinal order; an empty list when the folder is missing.
-  - `CopyCommand` in `CopyCommand.cs`: `static string Copy(string root)` returns the line to print. `static void MakeEqual(string originalFolder, string copyFolder)` writes every file of the first folder to the same path in the second, then deletes every file of the second that the first does not have, and the folders that this empties.
+  - `CopyCommand` in `CopyCommand.cs`: `static string Copy(string root)` returns the line to print. `static void MakeEqual(string originalFolder, string copyFolder)` first deletes every file of the second folder that the first does not have, and the folders that this empties, then writes every file of the first to the same path in the second. Names are compared ordinally. The order matters: a file that became a folder, or a folder that became a file, is out of the way before its path is written, and on a system that ignores case a file whose name changed only in case is deleted before the new one is written, not after.
   - `SkillCopy.Main(string[] arguments)` returns the exit code. It catches `InvalidOperationException`, `IOException`, `UnauthorizedAccessException`, `Win32Exception` and `JsonException`, prints the message and returns 1. Any other command line prints `Usage: copy | check | update <ticket> [--from <https address of the starter>]` and returns 1.
   - For the tests of Tasks 5 to 27, `internal sealed class SkillRepository : IDisposable` in `SkillRepository.cs`:
     - `SkillRepository()`: a temporary folder with `git init -q -b trunk`, `user.name` and `user.email` set in its own config, and the file `project-rules/SKILL.md` with the text `ProjectRulesText` under `skills`, `.claude/skills` and `.agents/skills`
@@ -337,6 +337,22 @@ public void Assert_copy_leaves_the_folder_of_a_skill_that_has_no_original_here()
     _repository.RunTool("copy");
 
     Assert.Equal("serve\n", _repository.Read(".claude/skills/serving/SKILL.md"));
+}
+
+[Fact]
+public void Assert_copy_follows_a_file_that_became_a_folder_and_a_folder_that_became_a_file()
+{
+    _repository.Write("skills/cooking/SKILL.md", "boil\n");
+    _repository.Write("skills/cooking/recipes", "one list\n");
+    _repository.Write("skills/cooking/knives/paring.md", "sharp\n");
+    _repository.Write(".claude/skills/cooking/recipes/soup.md", "leek\n");
+    _repository.Write(".claude/skills/cooking/knives", "all knives\n");
+
+    ProgramRun run = _repository.RunTool("copy");
+
+    Assert.Equal(0, run.ExitCode);
+    Assert.Equal("one list\n", _repository.Read(".claude/skills/cooking/recipes"));
+    Assert.Equal("sharp\n", _repository.Read(".claude/skills/cooking/knives/paring.md"));
 }
 ```
 
@@ -856,8 +872,10 @@ A project that takes its skills from this starter has a `skills.lock.json`: it n
 - [ ] **Step 2: Say the same in the wiki.** In `docs/wiki/how-we-work.md`, the sentence "The rules are skills in `.claude/skills`." becomes:
 
 ```markdown
-The rules are skills. Their originals are in `skills/`; `.claude/skills` and `.agents/skills` hold copies that `tools/skill-copy` writes and checks. `skills/project-rules` holds what only this repository has. A project that takes its skills from this starter has a `skills.lock.json` with the starter commit its copies came from, and updates with one command; a project started from a copy of the starter owns all its skills. The [skill-copy spec](../../specs/skill-copy/spec.md) says how.
+The rules are skills. Their originals are in `skills/`; `.claude/skills` and `.agents/skills` hold copies that `tools/skill-copy` writes and checks. `skills/project-rules` holds what only this repository has. A project that takes its skills from this starter has a `skills.lock.json` with the starter commit its copies came from, and updates with one command; a project started from a copy of the starter owns all its skills. `tools/skill-copy` and the code the tools share, `tools/shared`, reach a project by hand, and every tool folder that uses `tools/shared` is copied from the same starter commit. The [skill-copy spec](../../specs/skill-copy/spec.md) says how.
 ```
+
+The sentence on `tools/shared` is the rule of the spec's "Out of scope", kept here because that section goes when the spec is finalized.
 
 - [ ] **Step 3: Verify.** Run: `dotnet test && sh .githooks/check`. Expected: PASS (the links), `all pass` three times.
 - [ ] **Step 4: Commit**
@@ -880,7 +898,7 @@ git commit -m "<KEY>: README and wiki say what the skill folders and the lock fi
 - Consumes: `CheckCommand`, `FileText.ReadWithUnixLineEndings`, `SkillRepository` (Tasks 4 to 7).
 - Produces:
   - `static string FileText.ComputeHash(string path)`: SHA-256 of `ReadWithUnixLineEndings(path)`, 64 lower-case hex characters.
-  - `internal sealed record LockFile(string Source, string Commit, IReadOnlyDictionary<string, string> Files, IReadOnlyList<string> Needs)` in `LockFile.cs`, with `const string Name = "skills.lock.json"`, `static bool Exists(string root)` and `static LockFile Read(string root)`. A key of `Files` is a path in the starter, such as `skills/cooking/SKILL.md`. `Read` throws `InvalidOperationException` with `skills.lock.json cannot be read: it is not JSON.`, with `skills.lock.json cannot be read: it has no "<name>".` for a missing `source`, `commit` or `files`, and with `skills.lock.json names a path outside skills/: <key>` for a key of `files` that does not start with `skills/`, or that has an empty part, a `.` or `..` part or a `\`. A missing `needs` reads as none.
+  - `internal sealed record LockFile(string Source, string Commit, IReadOnlyDictionary<string, string> Files, IReadOnlyList<string> Needs)` in `LockFile.cs`, with `const string Name = "skills.lock.json"`, `static bool Exists(string root)` (true when `skills.lock.json` is a file) and `static LockFile Read(string root)`. A key of `Files` is a path in the starter, such as `skills/cooking/SKILL.md`. `Read` throws `InvalidOperationException` with `skills.lock.json cannot be read: it is not JSON.`, with `skills.lock.json cannot be read: it has no "<name>".` for a missing `source`, `commit` or `files`, and with `skills.lock.json names a path outside skills/: <key>` for a key of `files` that does not start with `skills/`, or that has an empty part, a `.` or `..` part or a `\`. A missing `needs` reads as none.
   - `static string LockFile.FindCopy(string copyFolder, string lockedPath)`: the copy's path from the root, such as `.agents/skills/cooking/SKILL.md`.
   - `private static IEnumerable<string> FindProblemsOfSharedFiles(string root, LockFile lockFile)` in `CheckCommand`. `Check` reads the lock file once, when there is one.
   - In `SkillRepository`: `void WriteCopies(string skillFile, string text)` writes under both copy folders; `void WriteLock(string[] needs, params (string SkillFile, string Text)[] sharedFiles)` writes `skills.lock.json` with `"source": "https://github.com/acme/starter"`, `"commit": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"`, under `files` the key `skills/<SkillFile>` with the SHA-256 of the text's bytes after every CRLF became LF, and `needs`.
@@ -1003,7 +1021,7 @@ git commit -m "<KEY>: check the shared copies against the lock file"
     - `const string StarterAddress = "https://github.com/acme/starter"`, `const string PullRequestAddress = "https://github.com/acme/menu/pull/7"`
     - `UpdateSetup()`: skips on Windows (the mock `gh` is a shell script). In one temporary folder: `starter`, a repository on branch `main` with one commit that holds `skills/project-rules/SKILL.md` with "starter rules\n"; `acme/menu.git`, a bare repository whose branch is `trunk`; a `MockGh` in `bin` that answers `repos/acme/menu/pulls` with `{"html_url":"https://github.com/acme/menu/pull/7"}`. `Project` is a new `SkillRepository` with `AGENTS.md` ("# Menu\n"), the remote `origin` set to `acme/menu.git`, everything committed and pushed with `git push -q -u origin trunk`, and then the branch `skills-update` checked out.
     - `SkillRepository Project { get; }`, `MockGh Gh { get; }`
-    - `void WriteToStarter(string file, string text)` and `void DeleteFromStarter(string file)`: each changes the file and commits
+    - `void WriteToStarter(string file, string text)` and `void DeleteFromStarter(string file)`: each changes the file and commits; the second also removes the folders that this empties
     - `string StarterCommit { get; }`: the id of the starter's newest commit
     - `ProgramRun RunUpdate(params string[] arguments)`: starts `Project.PrepareTool(["update", .. arguments])` with the mock `gh` first on `PATH` and the environment `GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=url.file://<folder of starter>.insteadOf`, `GIT_CONFIG_VALUE_0=https://github.com/acme/starter`, so that no test reaches the network
     - `void CommitProject()`: `git add -A` and `git commit -q --allow-empty -m "kitchen work"` in the project
@@ -1094,7 +1112,7 @@ git commit -m "<KEY>: update --from writes the shared skills and the lock file o
 
 **Interfaces:**
 - Consumes: `UpdateCommand`, `LockFile`, `LockFile.FindCopy`, `StarterCheckout`, `UpdateSetup` (Tasks 15 and 16).
-- Produces: `private static void DeleteGoneFiles(string root, LockFile before, IReadOnlyDictionary<string, string> filesNow)` in `UpdateCommand`: for each key of `before.Files` that `filesNow` lacks, the copy in both copy folders is deleted, and the folders that this empties.
+- Produces: `private static void DeleteGoneFiles(string root, LockFile before, IReadOnlyDictionary<string, string> filesNow)` in `UpdateCommand`: for each key of `before.Files` that `filesNow` lacks, the copy in both copy folders is deleted, and the folders that this empties. `Update` calls it before it writes a copy, for the reason `MakeEqual` deletes first (Task 4): a skill whose name changed only in case would else lose its new files on a system that ignores case.
 
 - [ ] **Step 1: Write the failing tests.** `SkillCopyUpdateTests`. Its constructor writes to the starter `skills/cooking/SKILL.md` ("boil\n"), `skills/cooking/recipes/soup.md` ("leek\n") and `skills/serving/SKILL.md` ("serve\n"), runs `_setup.RunUpdate("ABC-12", "--from", UpdateSetup.StarterAddress)` and calls `_setup.CommitProject()`:
 
@@ -1150,10 +1168,23 @@ public void Assert_an_update_leaves_the_originals_of_the_project_alone()
     Assert.Equal("plate\n", _setup.Project.Read("skills/plating/SKILL.md"));
     Assert.Equal("plate\n", _setup.Project.Read(".agents/skills/plating/SKILL.md"));
 }
+
+[Fact]
+public void Assert_an_update_follows_a_folder_that_became_a_file()
+{
+    _setup.DeleteFromStarter("skills/cooking/recipes/soup.md");
+    _setup.WriteToStarter("skills/cooking/recipes", "one list\n");
+
+    ProgramRun run = _setup.RunUpdate("ABC-13");
+
+    Assert.Equal(0, run.ExitCode);
+    Assert.Equal("one list\n", _setup.Project.Read(".claude/skills/cooking/recipes"));
+    Assert.Equal("one list\n", _setup.Project.Read(".agents/skills/cooking/recipes"));
+}
 ```
 
-- [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: the first fails, `soup.md` and `serving` are still there; the other two pass already and stay as guards.
-- [ ] **Step 3: Write `DeleteGoneFiles` and call it before the lock file is written**
+- [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: the first fails, `soup.md` and `serving` are still there; the other three pass already and stay as guards (the last one because `MakeEqual` deletes first).
+- [ ] **Step 3: Write `DeleteGoneFiles` and call it before the first copy is written**
 - [ ] **Step 4: Run to verify they pass.** Run: `dotnet test`. Expected: PASS.
 - [ ] **Step 5: Commit**
 
@@ -1676,10 +1707,11 @@ git commit -m "<KEY>: the pull request of an update says where the skills come f
 - Test: `tests/Starter.Tests/SkillCopyUpdateFailureTests.cs`, `tests/Starter.Tests/MockGh.cs`
 
 **Interfaces:**
-- Consumes: the last step of `Update`, `Checkout.Commit`, `Checkout.Push`, `PullRequest.Open` (Task 22); `ProgramRun.Start` from `tools/shared`.
+- Consumes: the steps of `Update` from its first write on (`DeleteGoneFiles`, `CopyCommand.MakeEqual`, `AgentInstructions.Update`, `LockFile.Write`, the check), `Checkout.Commit`, `Checkout.Push`, `PullRequest.Open`, `UpdateSummary` (Tasks 16, 17, 21, 22 and 23); `ProgramRun.Start` from `tools/shared`.
 - Produces:
-  - `internal sealed class StepFailure(string step, string output) : Exception` in `StepFailure.cs`, with the properties `Step` and `Output`. The steps are named `check`, `commit`, `push` and `pull request`. `Checkout.Commit`, `Checkout.Push` and `PullRequest.Open` throw it with all the program printed on both streams; the check throws it with its problems.
-  - `Update` catches it, writes the title, an empty line and the description to `<temporary folder of the system>/skill-update-<first 7 of the starter commit>.md`, prints the three parts below and returns 1. It undoes nothing.
+  - `internal sealed class StepFailure(string step, string output) : Exception` in `StepFailure.cs`, with the properties `Step` and `Output`. The steps are named `write`, `check`, `commit`, `push` and `pull request`, and together they are everything `Update` does from its first write on. `write` is deleting the gone files and writing the copies, `AGENTS.md` and the lock file; `commit` is `git add` and `git commit`. `Checkout.Commit`, `Checkout.Push` and `PullRequest.Open` throw it with all the program printed on both streams; the check throws it with its problems.
+  - `private static void RunStep(string step, Action action)` in `UpdateCommand`: runs the action and turns an `IOException`, `UnauthorizedAccessException`, `InvalidOperationException` or `Win32Exception` from it into a `StepFailure` of that step with the exception's message. Every step from the first write on runs through it, so no failure after the first write leaves `Update` without its step's name.
+  - `Update` catches `StepFailure`, writes the title, an empty line and the description to `<temporary folder of the system>/skill-update-<first 7 of the starter commit>.md`, prints the three parts below and returns 1. It undoes nothing. The summary is built before the first write; its `CheckLine` is `not run` until the check ran.
   - In the tests: `void MockGh.RemoveAnswer(string apiPath)`.
 
 ```
@@ -1742,13 +1774,41 @@ public void Assert_a_pull_request_that_cannot_be_opened_stops_update_and_keeps_t
         _setup.Project.RunGit("rev-parse", "HEAD"),
         _setup.Project.RunGit("rev-parse", "origin/skills-update"));
 }
+
+[Fact]
+public void Assert_a_file_that_cannot_be_written_stops_update_and_names_the_step()
+{
+    _setup.Project.Write("skills.lock.json/keep.md", "a folder where the lock file goes\n");
+    _setup.CommitProject();
+
+    ProgramRun run = _setup.RunUpdate("ABC-12", "--from", UpdateSetup.StarterAddress);
+
+    Assert.StartsWith("write failed:\n", run.Output);
+    Assert.Equal(1, run.ExitCode);
+    Assert.Contains("- `check`, run by `update` on this branch: not run\n", File.ReadAllText(FindNamedFile(run)));
+    Assert.Equal("boil\n", _setup.Project.Read(".claude/skills/cooking/SKILL.md"));
+}
+
+[Fact]
+public void Assert_a_commit_that_is_refused_stops_update_and_names_the_step()
+{
+    _setup.Project.WriteScript(".git/hooks/pre-commit", "#!/bin/sh\necho 'no commits today' >&2\nexit 1\n");
+
+    ProgramRun run = _setup.RunUpdate("ABC-12", "--from", UpdateSetup.StarterAddress);
+
+    Assert.StartsWith("commit failed:\n", run.Output);
+    Assert.Contains("no commits today", run.Output);
+    Assert.Equal(1, run.ExitCode);
+    Assert.True(File.Exists(FindNamedFile(run)));
+    Assert.True(_setup.Project.Exists("skills.lock.json"));
+}
 ```
 
-Each test deletes the named file at its end.
+In the fourth test `skills.lock.json` is a folder, so the project has no lock file (`LockFile.Exists` asks for a file), the copies are written, and writing the lock file fails for every user, root too. Each test deletes the named file at its end.
 
 - [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: no line names a file.
-- [ ] **Step 3: Write `StepFailure` and `RemoveAnswer`; the four steps throw it**
-- [ ] **Step 4: Catch it in `Update`, write the file and print the three parts**
+- [ ] **Step 3: Write `StepFailure`, `RemoveAnswer` and `RunStep`;** the check, `Checkout.Commit`, `Checkout.Push` and `PullRequest.Open` throw `StepFailure`, and every step of `Update` from `DeleteGoneFiles` on runs through `RunStep`
+- [ ] **Step 4: Build the summary before the first write, catch `StepFailure` in `Update`, write the file and print the three parts**
 - [ ] **Step 5: Run to verify they pass.** Run: `dotnet test`. Expected: PASS.
 - [ ] **Step 6: Commit**
 
@@ -1766,18 +1826,30 @@ git commit -m "<KEY>: a failed update says which step failed and where the descr
 
 **Interfaces:**
 - Consumes: `StarterCheckout`, `SkillFolder.ListFiles`, `LockFile.Needs`, `HasNothingNew`, `UpdateSetup` (Tasks 4, 15, 16 and 18).
-- Produces: `static IReadOnlyList<string> Needs.FindInStarter(StarterCheckout starter)` in `Needs.cs`, in ordinal order. A candidate is `tools/<name>` for every folder directly under the starter's `tools` that holds a `global.json`, and the path of every file below `.claude/agents`, `.claude/hooks` and `.githooks`. A candidate is a need when the text of a file of a shared skill holds its path and no letter, digit, `-` or `_` comes right after it. `HasNothingNew` takes the needs as a third argument and compares them too.
+- Produces: `static IReadOnlyList<string> Needs.FindInStarter(StarterCheckout starter)` in `Needs.cs`, in ordinal order. A candidate is `tools/<name>` for every folder directly under the starter's `tools` that holds a `global.json`, and the path of every file below `.claude/agents`, `.claude/hooks` and `.githooks`. A candidate is a need when the text of a file of a shared skill holds its path and no letter, digit, `-` or `_` comes right after it. `const string Needs.SharedCode = "tools/shared"` is a need too, and only then, when a tool folder that is a need has a `.cs` file directly in it with a line that is exactly `#:property UsesSharedTools=true`; a skill that names `tools/shared` does not make it one. `HasNothingNew` takes the needs as a third argument and compares them too.
 
-- [ ] **Step 1: Write the failing tests.** `SkillCopyNeedsTests`. The constructor writes to the starter: `tools/pr-status/global.json`, `tools/wait-job/global.json`, `tools/local-bridge/server.py`, `.claude/agents/reviewer.md`, `.claude/agents/check-runner.md`, `.githooks/check`, each with the text "x\n"; `skills/project-rules/SKILL.md` with "Start .claude/agents/check-runner.md\n"; and `skills/cooking/SKILL.md` with `Recipe`. To the project it writes `tools/pr-status/global.json`, `tools/serve-hot/global.json`, `.claude/agents/reviewer.md` and `.githooks/check` and commits, so that `check` passes once Task 26 asks for the needs.
+- [ ] **Step 1: Write the failing tests.** `SkillCopyNeedsTests`. The constructor writes to the starter: `tools/pr-status/global.json`, `tools/wait-job/global.json`, `tools/shared/GitHub.cs`, `tools/local-bridge/server.py`, `.claude/agents/reviewer.md`, `.claude/agents/check-runner.md`, `.githooks/check`, each with the text "x\n"; `tools/pr-status/PrStatus.cs` and `tools/wait-job/WaitJob.cs`, each with `UsesShared`; `skills/project-rules/SKILL.md` with "Start .claude/agents/check-runner.md\n"; and `skills/cooking/SKILL.md` with `Recipe`. To the project it writes `tools/pr-status/global.json`, `tools/serve-hot/global.json`, `tools/shared/GitHub.cs`, `.claude/agents/reviewer.md` and `.githooks/check` and commits, so that `check` passes once Task 26 asks for the needs.
 
 ```csharp
 private const string Recipe =
     "Run tools/pr-status/PrStatus.cs, then ask `.claude/agents/reviewer.md`. "
     + "Not tools/wait-job-old, not tools/local-bridge, later tools/serve-hot. Last: sh .githooks/check.\n";
 
+private const string UsesShared = "#:property PublishAot=false\n#:property UsesSharedTools=true\n";
+
 [Fact]
-public void Assert_update_records_the_needs_that_a_shared_skill_names()
+public void Assert_update_records_the_needs_that_a_shared_skill_names_and_the_shared_code_they_use()
 {
+    _setup.RunUpdate("ABC-12", "--from", UpdateSetup.StarterAddress);
+
+    Assert.Equal([".claude/agents/reviewer.md", ".githooks/check", "tools/pr-status", "tools/shared"], ReadNeeds());
+}
+
+[Fact]
+public void Assert_the_shared_code_is_no_need_when_only_a_tool_that_is_no_need_uses_it()
+{
+    _setup.WriteToStarter("tools/pr-status/PrStatus.cs", "#:property PublishAot=false\n");
+
     _setup.RunUpdate("ABC-12", "--from", UpdateSetup.StarterAddress);
 
     Assert.Equal([".claude/agents/reviewer.md", ".githooks/check", "tools/pr-status"], ReadNeeds());
@@ -1793,7 +1865,9 @@ public void Assert_a_need_that_is_new_in_the_starter_alone_makes_an_update()
     ProgramRun run = _setup.RunUpdate("ABC-13");
 
     Assert.Equal(0, run.ExitCode);
-    Assert.Equal([".claude/agents/reviewer.md", ".githooks/check", "tools/pr-status", "tools/serve-hot"], ReadNeeds());
+    Assert.Equal(
+        [".claude/agents/reviewer.md", ".githooks/check", "tools/pr-status", "tools/serve-hot", "tools/shared"],
+        ReadNeeds());
     Assert.Contains(_setup.StarterCommit, _setup.Project.Read("skills.lock.json"));
 }
 
@@ -1806,14 +1880,14 @@ public void Assert_a_need_that_is_gone_in_the_starter_alone_makes_an_update()
 
     _setup.RunUpdate("ABC-13");
 
-    Assert.Equal([".githooks/check", "tools/pr-status"], ReadNeeds());
+    Assert.Equal([".githooks/check", "tools/pr-status", "tools/shared"], ReadNeeds());
 }
 ```
 
-`ReadNeeds()` gives the strings under `needs` of the project's `skills.lock.json`.
+In the second test wait-job still holds the line, but no skill names `tools/wait-job` (only `tools/wait-job-old`), so it is no need and its use does not count. `ReadNeeds()` gives the strings under `needs` of the project's `skills.lock.json`.
 
-- [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: `needs` is empty; the second and third run print `Nothing to update`.
-- [ ] **Step 3: Write `Needs.FindInStarter`;** `Update` writes its result into the lock file and gives it to `HasNothingNew`
+- [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: `needs` is empty in the first two; in the last two the second run prints `Nothing to update`.
+- [ ] **Step 3: Write `Needs.FindInStarter`,** with the shared code as the last rule; `Update` writes its result into the lock file and gives it to `HasNothingNew`
 - [ ] **Step 4: Run to verify they pass.** Run: `dotnet test`. Expected: PASS.
 - [ ] **Step 5: Commit**
 
@@ -1831,7 +1905,7 @@ git commit -m "<KEY>: update records what the shared skills need"
 **Interfaces:**
 - Consumes: `LockFile.Needs`, `ProjectRules.ReadEntries`, `SkillRepository.WriteLock` (Tasks 15 and 23).
 - Produces:
-  - `static bool Needs.IsThere(string root, string need)`: a need that starts with `tools/` is there when `<need>/global.json` is a file; any other when it is a file.
+  - `static bool Needs.IsThere(string root, string need)`: `Needs.SharedCode` is there when it is a folder, which has no `global.json`; any other need that starts with `tools/` when `<need>/global.json` is a file; any other when it is a file.
   - `static bool Needs.IsNamedBy(string entry, string need)`: the entry starts with the need between two backticks.
   - `private static IEnumerable<string> FindMissingNeeds(string root, LockFile lockFile)` in `CheckCommand`.
 
@@ -1867,11 +1941,23 @@ public void Assert_a_need_that_is_here_or_listed_passes()
 
     Assert.Equal(0, _repository.RunTool("check").ExitCode);
 }
+
+[Fact]
+public void Assert_the_shared_code_is_here_when_its_folder_is()
+{
+    _repository.WriteLock(needs: ["tools/shared"]);
+
+    Assert.Equal("tools/shared" + Missing, _repository.RunTool("check").Output);
+
+    _repository.Write("tools/shared/GitHub.cs", "x\n");
+
+    Assert.Equal(0, _repository.RunTool("check").ExitCode);
+}
 ```
 
 The first test runs with the `ProjectRulesText` of the repository, which has no heading: the entries read as none.
 
-- [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: the first two fail with the line of a clean check; the third passes already.
+- [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: the first, the second and the last fail with the line of a clean check; the third passes already.
 - [ ] **Step 3: Write `Needs.IsThere`, `Needs.IsNamedBy` and `FindMissingNeeds`, and join it in `Check`**
 - [ ] **Step 4: Run to verify they pass.** Run: `dotnet test`. Expected: PASS, the tests of Task 25 too.
 - [ ] **Step 5: Commit**
@@ -1914,6 +2000,19 @@ public void Assert_check_asks_every_entry_for_its_ticket_and_for_a_thing_that_is
 
     Assert.Equal(expected.Length == 0 ? "Skills checked, every copy as it should be: 1\n" : expected, run.Output);
 }
+
+[Fact]
+public void Assert_check_names_an_entry_for_the_shared_code_that_is_here()
+{
+    _repository.WriteLock(needs: ["tools/shared"]);
+    _repository.Write("tools/shared/GitHub.cs", "x\n");
+    WriteRules("- `tools/shared` (ABC-12): copy it with the tools.\n");
+
+    ProgramRun run = _repository.RunTool("check");
+
+    Assert.Equal("\"Not here yet\" names tools/shared, which is here. Remove the entry.\n", run.Output);
+    Assert.Equal(1, run.ExitCode);
+}
 ```
 
 with
@@ -1921,10 +2020,10 @@ with
 ```csharp
 private const string NoTicket =
     "\"Not here yet\" has an entry without a ticket in parentheses directly before its first colon, "
-    + "such as (ABC-12) or (#12): ";
+    + "such as (ABC-12) or (#12). Add the ticket or remove the entry: ";
 ```
 
-- [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: the rows with a problem fail with the line of a clean check.
+- [ ] **Step 2: Run to verify they fail.** Run: `dotnet test`. Expected: the rows with a problem and the new test fail with the line of a clean check.
 - [ ] **Step 3: Write `ProjectRules.HasTicket` and `FindProblemsOfEntries`, and join it in `Check`.** An entry that `Needs.IsNamedBy` one of the needs that `Needs.IsThere` gives the first line; an entry without a ticket gives `NoTicket` and the entry.
 - [ ] **Step 4: Say in the wiki that it is built.** In `docs/wiki/specs.md`, the row of skill-copy loses "Not built yet: " and starts with a capital letter.
 - [ ] **Step 5: Run to verify they pass.** Run: `dotnet test && sh .githooks/check`. Expected: PASS; `all pass` three times.
@@ -1942,14 +2041,14 @@ These run in the project's repository, as stories there, by a session in that pr
 ### Task 28: First copy into the first project
 
 **Files:**
-- In the project: `tools/skill-copy/` (copied by hand from the starter, with `tools/shared`), `skills/project-rules/SKILL.md`, `skills/<skills only this project has>/`, `.claude/skills`, `.agents/skills`, `AGENTS.md`, `skills.lock.json`, its check script and CI
+- In the project: `tools/skill-copy/`, `tools/shared/` and every other tool folder the project has that uses the shared code (all copied by hand from one starter commit), `skills/project-rules/SKILL.md`, `skills/<skills only this project has>/`, `.claude/skills`, `.agents/skills`, `AGENTS.md`, `skills.lock.json`, its check script and CI
 
 **Interfaces:**
 - Consumes: the starter with Tasks 1 to 27 in its default branch.
 - Produces: nothing.
 
 - [ ] **Step 1: List every difference.** For each skill file of the project, run `git diff --no-index <starter>/skills/<file> .claude/skills/<file>`. Put every difference into a table with its kind (spec, "Kinds of difference") and where it goes.
-- [ ] **Step 2: First pull request, its own rules.** Copy `tools/skill-copy` and `tools/shared` from the starter. Write `skills/project-rules/SKILL.md` with "Facts", a section per skill, "Not here yet" (each entry with its ticket) and "To the starter". Move the skills only this project has to `skills/`. Run `(cd tools/skill-copy && dotnet run SkillCopy.cs -- copy)`. Add the line for `project-rules` to `AGENTS.md`. Make the .NET 10 SDK ready on the machine and in CI, and if the project has the wiki test, change it as Task 8, step 7 does. The table of step 1 is in the description, for the user to approve (criterion 35).
+- [ ] **Step 2: First pull request, its own rules.** Copy `tools/skill-copy` and `tools/shared` from the starter, and from the same starter commit every other tool folder the project has that uses the shared code: a folder under `tools` with a `.cs` file directly in it that holds the line `#:property UsesSharedTools=true` (`grep -l '^#:property UsesSharedTools=true' tools/*/*.cs`). They are written for one another, so a folder left at an older commit can stop building against the new shared code. Name that starter commit in the description. Then build each copied tool (`(cd tools/<folder> && dotnet build <File>.cs)`) and run the project's check: all pass. Write `skills/project-rules/SKILL.md` with "Facts", a section per skill, "Not here yet" (each entry with its ticket) and "To the starter". Move the skills only this project has to `skills/`. Run `(cd tools/skill-copy && dotnet run SkillCopy.cs -- copy)`. Add the line for `project-rules` to `AGENTS.md`. Make the .NET 10 SDK ready on the machine and in CI, and if the project has the wiki test, change it as Task 8, step 7 does. The table of step 1 is in the description, for the user to approve (criterion 35).
 - [ ] **Step 3: Second pull request, the copy.** On a new branch, run `(cd tools/skill-copy && dotnet run SkillCopy.cs -- update <ticket> --from <https address of the starter>)`. In the same pull request, add `(cd tools/skill-copy && dotnet run SkillCopy.cs -- check)` to the project's check script, which CI runs.
 - [ ] **Step 4: Verify (criterion 36).** Run: `(cd tools/skill-copy && dotnet run SkillCopy.cs -- check)` and the project's check. Expected: `Skills checked, every copy as it should be: <number>` and a passing check. Then `git diff --no-index <starter at the commit of skills.lock.json>/skills/<skill> .claude/skills/<skill>` for every shared skill. Expected: no output.
 
