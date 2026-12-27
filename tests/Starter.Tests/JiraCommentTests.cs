@@ -32,9 +32,8 @@ public sealed class JiraCommentTests : IDisposable
     public void Assert_each_line_with_text_is_a_paragraph_as_written()
     {
         File.WriteAllText(_file, "Soup is \"hot\" \\ <ready>\r\n\r\n   \n  Crème brûlée 🍮\f*as* is\t\n");
-        _jira.Answer(Comment, HttpStatusCode.Created, Added);
 
-        ProgramRun run = RunComment();
+        ProgramRun run = RunAcceptedComment();
 
         Assert.Equal("ABC-12 comment added.\n", run.Output);
         Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
@@ -56,7 +55,7 @@ public sealed class JiraCommentTests : IDisposable
               }
             }
             """);
-        AssertSameJson(expected, JsonNode.Parse(Assert.Single(_jira.Requests).Body));
+        AssertSameJson(expected, ReadSentBody());
     }
 
     [Fact]
@@ -117,7 +116,7 @@ public sealed class JiraCommentTests : IDisposable
 
         JsonNode? texts = PostFile(file);
 
-        Assert.Equal("Soup", texts?[0]?["text"]?.GetValue<string>());
+        Assert.Equal("Soup", ReadText(texts?[0]));
     }
 
     [Theory]
@@ -192,14 +191,21 @@ public sealed class JiraCommentTests : IDisposable
     private JsonNode? PostFile(byte[] file)
     {
         File.WriteAllBytes(_file, file);
-        _jira.Answer(Comment, HttpStatusCode.Created, Added);
-        ProgramRun run = RunComment();
+        ProgramRun run = RunAcceptedComment();
         Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
-        return JsonNode.Parse(Assert.Single(_jira.Requests).Body)?["body"]?["content"]?[0]?["content"];
+        return ReadSentBody()?["body"]?["content"]?[0]?["content"];
+    }
+
+    private ProgramRun RunAcceptedComment()
+    {
+        _jira.Answer(Comment, HttpStatusCode.Created, Added);
+        return RunComment();
     }
 
     private ProgramRun RunComment(string? file = null) =>
         JiraScript.Run(new JiraSettings(_jira.Address), "comment", "ABC-12", file ?? _file);
+
+    private JsonNode? ReadSentBody() => JsonNode.Parse(Assert.Single(_jira.Requests).Body);
 
     private void AssertNothingSent(ProgramRun run, string expectedStart)
     {
