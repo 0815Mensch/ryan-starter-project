@@ -6,12 +6,12 @@ internal sealed class MockComments
 
     private readonly MockGh _gh;
 
-    private readonly string _repository;
+    private readonly string _repositoryPath;
 
-    public MockComments(MockGh gh, string repository)
+    public MockComments(MockGh gh, string repositoryPath)
     {
         _gh = gh;
-        _repository = repository;
+        _repositoryPath = repositoryPath;
     }
 
     public void Add(int pullNumber, string body, string authorAssociation)
@@ -34,7 +34,7 @@ internal sealed class MockComments
         for (int index = 0; index < pages.Length; index++)
         {
             _gh.AnswerWith(
-                $"repos/{_repository}/issues/{pullNumber}/comments?per_page={MockGh.PageSize}&page={index + 1}",
+                $"{_repositoryPath}/issues/{pullNumber}/comments?per_page={MockGh.PageSize}&page={index + 1}",
                 pages[index]);
         }
     }

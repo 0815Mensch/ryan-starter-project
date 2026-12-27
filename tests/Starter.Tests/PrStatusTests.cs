@@ -19,11 +19,14 @@ public sealed class PrStatusTests : IDisposable
 
     private readonly MockGh _gh;
 
+    private readonly MockComments _comments;
+
     public PrStatusTests()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock gh is a shell script.");
         _gh = new MockGh(Path.Combine(_folder, "bin"));
         _gh.CreateFolderAndWriteScript();
+        _comments = new MockComments(_gh, Repository);
         RunGit("init", "-q");
         RunGit("remote", "add", "origin", "git@github.com:acme/menu.git");
     }
@@ -128,8 +131,8 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_a_comment_on_the_second_page_counts()
     {
         ListPullRequests(Pull(number: 4, "Add soup"));
-        AnswerPullRequest(number: 4, mergeable: true, [.. Enumerable.Repeat("Nice soup", 100)]);
-        AnswerComments(number: 4, page: 2, "OWNER", $"Proof of testing {Short}");
+        string[] comments = [.. Enumerable.Repeat("Nice soup", 100), $"Proof of testing {Short}"];
+        AnswerPullRequest(number: 4, mergeable: true, comments);
 
         ProgramRun run = RunScript();
 
@@ -145,7 +148,8 @@ public sealed class PrStatusTests : IDisposable
     {
         ListPullRequests(Pull(number: 4, "Add soup"));
         AnswerPullRequest(number: 4, mergeable: true);
-        AnswerComments(number: 4, page: 1, author, $"Proof of testing {Short}");
+        _comments.Add(pullNumber: 4, body: $"Proof of testing {Short}", authorAssociation: author);
+        _comments.Answer([4]);
 
         ProgramRun run = RunScript();
 
@@ -231,7 +235,12 @@ public sealed class PrStatusTests : IDisposable
     {
         _gh.Answer($"{Repository}/pulls/{number}", JsonSerializer.Serialize(new { mergeable }));
         AnswerChecks(new { check_runs = Array.Empty<object>() }, statuses: []);
-        AnswerComments(number, page: 1, "OWNER", comments);
+        foreach (string body in comments)
+        {
+            _comments.Add(pullNumber: number, body: body, authorAssociation: "OWNER");
+        }
+
+        _comments.Answer([number]);
     }
 
     private void AnswerChecks(object checkRuns, object[] statuses)
@@ -240,11 +249,6 @@ public sealed class PrStatusTests : IDisposable
         _gh.Answer($"{path}/check-runs?per_page=100&page=1", JsonSerializer.Serialize(checkRuns));
         _gh.Answer($"{path}/status?per_page=100&page=1", JsonSerializer.Serialize(new { statuses }));
     }
-
-    private void AnswerComments(int number, int page, string author, params string[] comments) =>
-        _gh.Answer(
-            $"{Repository}/issues/{number}/comments?per_page=100&page={page}",
-            JsonSerializer.Serialize(comments.Select(body => new { author_association = author, body })));
 
     private void RunGit(params string[] arguments)
     {

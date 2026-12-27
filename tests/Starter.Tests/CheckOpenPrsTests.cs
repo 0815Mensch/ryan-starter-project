@@ -41,14 +41,15 @@ public sealed class CheckOpenPrsTests : IDisposable
 
     private readonly MockComments _comments;
 
-    private readonly List<ListedPull> _pulls = [];
+    private readonly MockPulls _pulls;
 
     public CheckOpenPrsTests()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock gh is a shell script.");
         _gh = new MockGh(Path.Combine(_folder, "bin"));
         _gh.CreateFolderAndWriteScript();
-        _comments = new MockComments(_gh, Repository);
+        _comments = new MockComments(_gh, $"repos/{Repository}");
+        _pulls = new MockPulls(_gh, Repository);
         string origin = Path.Combine(_folder, "acme", "menu.git");
         _clone = Path.Combine(_folder, "clone");
         RunGit(_folder, "init", "-q", "--bare", "-b", "main", origin);
@@ -79,56 +80,71 @@ public sealed class CheckOpenPrsTests : IDisposable
         ProgramRun run = RunScript();
 
         Assert.Equal(
-            $"#4 {ShortHead(4)} check:passed review:no proof:no\n"
-            + $"#9 {ShortHead(9)} check:passed review:no proof:no\n"
+            $"#4 {ReadShortHead(4)} check:passed review:no proof:no\n"
+            + $"#9 {ReadShortHead(9)} check:passed review:no proof:no\n"
             + $"Checked 2 of the open pull requests against main {ReadMain()}: all pass.\n",
             run.Output);
         Assert.Equal(0, run.ExitCode);
     }
 
     [Fact]
-    public void Assert_a_review_and_a_proof_naming_the_head_commit_are_found()
+    public void Assert_the_commit_named_is_the_one_checked()
     {
         OpenPullRequest(number: 4, "bread.txt", "rye\n");
-        _comments.Add(4, ReviewOf(ShortHead(4)), "MEMBER");
-        _comments.Add(4, ProofOf(ShortHead(4)), "OWNER");
+        RunGit(_clone, "checkout", "-q", "pull-4");
+        Commit(FileThatFailsTheCheck, "");
+        RunGit(_clone, "push", "-q", "origin", "HEAD:refs/pull/4/head");
+        RunGit(_clone, "checkout", "-q", "main");
 
         ProgramRun run = RunScript();
 
-        Assert.StartsWith($"#4 {ShortHead(4)} check:passed review:yes proof:yes\n", run.Output);
+        Assert.StartsWith($"#4 {ReadShortHead(4)} check:failed", run.Output);
+    }
+
+    [Fact]
+    public void Assert_a_review_and_a_proof_naming_the_head_commit_are_found()
+    {
+        OpenPullRequest(number: 4, "bread.txt", "rye\n");
+        _comments.Add(pullNumber: 4, body: CreateReviewComment(ReadShortHead(4)), authorAssociation: "MEMBER");
+        _comments.Add(pullNumber: 4, body: CreateProofComment(ReadShortHead(4)), authorAssociation: "OWNER");
+
+        ProgramRun run = RunScript();
+
+        Assert.StartsWith($"#4 {ReadShortHead(4)} check:passed review:yes proof:yes\n", run.Output);
     }
 
     [Fact]
     public void Assert_a_comment_from_someone_else_does_not_count()
     {
         OpenPullRequest(number: 4, "bread.txt", "rye\n");
-        _comments.Add(4, ProofOf(ShortHead(4)), "CONTRIBUTOR");
+        _comments.Add(pullNumber: 4, body: CreateProofComment(ReadShortHead(4)), authorAssociation: "CONTRIBUTOR");
 
         ProgramRun run = RunScript();
 
-        Assert.StartsWith($"#4 {ShortHead(4)} check:passed review:no proof:no\n", run.Output);
+        Assert.StartsWith($"#4 {ReadShortHead(4)} check:passed review:no proof:no\n", run.Output);
     }
 
     [Fact]
     public void Assert_a_comment_naming_another_commit_does_not_count()
     {
         OpenPullRequest(number: 4, "bread.txt", "rye\n");
-        _comments.Add(4, ProofOf(UnknownCommit), "MEMBER");
+        _comments.Add(pullNumber: 4, body: CreateProofComment(UnknownCommit), authorAssociation: "MEMBER");
 
         ProgramRun run = RunScript();
 
-        Assert.StartsWith($"#4 {ShortHead(4)} check:passed review:no proof:no\n", run.Output);
+        Assert.StartsWith($"#4 {ReadShortHead(4)} check:passed review:no proof:no\n", run.Output);
     }
 
     [Fact]
     public void Assert_a_review_without_a_table_does_not_count()
     {
         OpenPullRequest(number: 4, "bread.txt", "rye\n");
-        _comments.Add(4, $"Review result for {ShortHead(4)}: clean.\n", "MEMBER");
+        string review = $"Review result for {ReadShortHead(4)}: clean.\n";
+        _comments.Add(pullNumber: 4, body: review, authorAssociation: "MEMBER");
 
         ProgramRun run = RunScript();
 
-        Assert.StartsWith($"#4 {ShortHead(4)} check:passed review:no proof:no\n", run.Output);
+        Assert.StartsWith($"#4 {ReadShortHead(4)} check:passed review:no proof:no\n", run.Output);
     }
 
     [Fact]
@@ -137,14 +153,14 @@ public sealed class CheckOpenPrsTests : IDisposable
         OpenPullRequest(number: 4, "bread.txt", "rye\n");
         for (int count = 0; count < MockGh.PageSize; count++)
         {
-            _comments.Add(4, "Thanks!", "MEMBER");
+            _comments.Add(pullNumber: 4, body: "Thanks!", authorAssociation: "MEMBER");
         }
 
-        _comments.Add(4, ProofOf(ShortHead(4)), "OWNER");
+        _comments.Add(pullNumber: 4, body: CreateProofComment(ReadShortHead(4)), authorAssociation: "OWNER");
 
         ProgramRun run = RunScript();
 
-        Assert.StartsWith($"#4 {ShortHead(4)} check:passed review:no proof:yes\n", run.Output);
+        Assert.StartsWith($"#4 {ReadShortHead(4)} check:passed review:no proof:yes\n", run.Output);
     }
 
     [Fact]
@@ -152,7 +168,7 @@ public sealed class CheckOpenPrsTests : IDisposable
     {
         OpenPullRequest(number: 4, Menu, "stew\n");
         ChangeMain(Menu, "salad\n");
-        string head = ShortHead(4);
+        string head = ReadShortHead(4);
 
         ProgramRun run = RunScript();
 
@@ -165,7 +181,7 @@ public sealed class CheckOpenPrsTests : IDisposable
     {
         OpenPullRequest(number: 4, Dessert, "vanilla\n");
         ChangeMain(Dessert, "coffee\n");
-        string head = ShortHead(4);
+        string head = ReadShortHead(4);
 
         ProgramRun run = RunScript();
 
@@ -178,8 +194,8 @@ public sealed class CheckOpenPrsTests : IDisposable
         OpenPullRequest(number: 4, FileThatFailsTheCheck, "");
         OpenPullRequest(number: 9, Menu, "stew\n");
         ChangeMain(Menu, "salad\n");
-        string head4 = ShortHead(4);
-        string head9 = ShortHead(9);
+        string head4 = ReadShortHead(4);
+        string head9 = ReadShortHead(9);
 
         ProgramRun run = RunScript();
 
@@ -237,7 +253,7 @@ public sealed class CheckOpenPrsTests : IDisposable
     [Fact]
     public void Assert_a_pull_request_that_cannot_be_fetched_never_passes()
     {
-        ListPullRequest(number: 4, isDraft: false, Repository, sha: UnknownCommit);
+        _pulls.Add(number: 4, isDraft: false, Repository, sha: UnknownCommit);
 
         ProgramRun run = RunScript();
 
@@ -249,10 +265,9 @@ public sealed class CheckOpenPrsTests : IDisposable
     [Fact]
     public void Assert_a_pull_request_on_the_second_page_is_checked()
     {
-        ListPullRequest(number: 101, isDraft: false, Repository, sha: UnknownCommit);
-        AnswerList(page: 2, _pulls);
-        ListedPull draft = _pulls[0] with { Number = 4, Draft = true };
-        AnswerList(page: 1, Enumerable.Repeat(draft, MockGh.PageSize));
+        _pulls.Add(number: 101, isDraft: false, Repository, sha: UnknownCommit);
+        _pulls.Answer(page: 2, _pulls.All);
+        _pulls.Answer(page: 1, Enumerable.Repeat(_pulls.First with { Number = 4, Draft = true }, MockGh.PageSize));
 
         ProgramRun run = RunScript(answersList: false);
 
@@ -285,8 +300,8 @@ public sealed class CheckOpenPrsTests : IDisposable
     {
         ChangeMain(file: CheckFile, content: CheckThatRefusesInput);
         OpenPullRequest(number: 4, file: "bread.txt", content: "rye\n");
-        AnswerList(page: 1, _pulls);
-        _comments.Answer(_pulls.Select(pull => pull.Number));
+        _pulls.Answer(page: 1, _pulls.All);
+        _comments.Answer(_pulls.Numbers);
         ProcessStartInfo start = ToolLauncher.PrepareStartWithTypedInput(toolFile: ToolFile, workingFolder: _clone);
         _gh.PutFirstOnPath(start);
 
@@ -296,9 +311,9 @@ public sealed class CheckOpenPrsTests : IDisposable
         Assert.Equal(0, run.ExitCode);
     }
 
-    private static string ReviewOf(string commit) => $"Review result for {commit}.\n\n{ReviewTable}";
+    private static string CreateReviewComment(string commit) => $"Review result for {commit}.\n\n{ReviewTable}";
 
-    private static string ProofOf(string commit) => $"Proof of testing for {commit}: proven.\n";
+    private static string CreateProofComment(string commit) => $"Proof of testing for {commit}: proven.\n";
 
     private void OpenPullRequest(
         int number,
@@ -312,21 +327,8 @@ public sealed class CheckOpenPrsTests : IDisposable
         RunGit(_clone, "push", "-q", "origin", $"HEAD:refs/pull/{number}/head");
         string sha = RunGit(_clone, "rev-parse", "HEAD").Trim();
         RunGit(_clone, "checkout", "-q", "main");
-        ListPullRequest(number, isDraft, headRepository, sha);
+        _pulls.Add(number, isDraft, headRepository, sha);
     }
-
-    private void ListPullRequest(int number, bool isDraft, string? headRepository, string sha)
-    {
-        ListedRepository? head = headRepository is null ? null : new ListedRepository(headRepository);
-        _pulls.Add(new ListedPull(
-            number,
-            isDraft,
-            new ListedBranch(head, sha),
-            new ListedBranch(new ListedRepository(Repository), Sha: "")));
-    }
-
-    private void AnswerList(int page, IEnumerable<ListedPull> pulls) =>
-        _gh.AnswerWith($"repos/{Repository}/pulls?state=open&per_page={MockGh.PageSize}&page={page}", pulls);
 
     private void ChangeMain(string file, string content)
     {
@@ -345,7 +347,7 @@ public sealed class CheckOpenPrsTests : IDisposable
 
     private string ReadMain() => RunGit(_clone, "rev-parse", "main")[..ShortCommitLength];
 
-    private string ShortHead(int number) => RunGit(_clone, "rev-parse", $"pull-{number}")[..ShortCommitLength];
+    private string ReadShortHead(int number) => RunGit(_clone, "rev-parse", $"pull-{number}")[..ShortCommitLength];
 
     private string DescribeCheckout() =>
         RunGit(_clone, "for-each-ref", "refs/heads")
@@ -370,18 +372,12 @@ public sealed class CheckOpenPrsTests : IDisposable
     {
         if (answersList)
         {
-            AnswerList(page: 1, _pulls);
+            _pulls.Answer(page: 1, _pulls.All);
         }
 
-        _comments.Answer(_pulls.Select(pull => pull.Number));
+        _comments.Answer(_pulls.Numbers);
         ProcessStartInfo start = ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _clone);
         _gh.PutFirstOnPath(start);
         return ProgramRun.Start(start);
     }
-
-    private sealed record ListedRepository(string FullName);
-
-    private sealed record ListedBranch(ListedRepository? Repo, string Sha);
-
-    private sealed record ListedPull(int Number, bool Draft, ListedBranch Head, ListedBranch Base);
 }
