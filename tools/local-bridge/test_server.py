@@ -1,3 +1,6 @@
+import pathlib
+import subprocess
+import tempfile
 import unittest
 from dataclasses import dataclass
 from unittest import mock
@@ -20,6 +23,14 @@ class MockReply:
 
     def json(self) -> dict[str, str]:
         return {"response": "ok"}
+
+
+class MockEmbedding:
+    def raise_for_status(self) -> None:
+        pass
+
+    def json(self) -> dict[str, list[float]]:
+        return {"embedding": [1.0, 0.0, 0.0, 0.0]}
 
 
 class LocalModelTests(unittest.TestCase):
@@ -58,6 +69,48 @@ class LocalModelTests(unittest.TestCase):
         server.unload_local_llm()
         self.assertEqual([post.url.rsplit("/", 1)[1] for post in self.posts], ["generate", "embed"])
         self.assertEqual(self.posts[0].body["model"], "m2")
+
+    def test_unload_asks_for_the_model_to_leave_memory_at_once(self) -> None:
+        self.enterContext(mock.patch.object(server, "DEFAULT_MODEL", ""))
+        server.unload_local_llm()
+        self.assertEqual(self.posts[0].body["keep_alive"], 0)
+
+
+class RepositoryTests(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = pathlib.Path(folder.name)
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        self.enterContext(mock.patch.object(httpx, "post", return_value=MockEmbedding()))
+
+    def write_file(self, name: str, text: str) -> None:
+        (self.root / name).write_text(text, encoding="utf-8")
+
+    def test_long_files_are_split_into_overlapping_chunks(self) -> None:
+        self.write_file("a.py", "x" * 4500 + "\n" + "y" * 3000)
+        lengths = [len(row["chunk"]) for row in server._chunk_rows(self.root)]
+        self.assertEqual(lengths, [2200, 2200, 2200, 1501])
+
+    def test_index_then_search_returns_the_file(self) -> None:
+        self.write_file("a.py", "print('a')\n")
+        self.assertTrue(server.index_codebase(str(self.root)).startswith("Indexed 1 chunks"))
+        self.assertEqual(server.search_codebase(str(self.root), "query", limit=1, paths_only=True), "a.py:1")
+
+    def test_search_shows_the_matching_text_with_its_place(self) -> None:
+        self.write_file("a.py", "print('a')\n")
+        server.index_codebase(str(self.root))
+        self.assertTrue(server.search_codebase(str(self.root), "query", limit=1).startswith("File: a.py:1\n"))
+
+    def test_ask_refuses_a_file_that_git_ignores(self) -> None:
+        self.write_file(".gitignore", "secret.py\n")
+        self.write_file("secret.py", "key = 1\n")
+        with self.assertRaisesRegex(ValueError, "not a text file"):
+            server.ask_local_llm("x", repo_path=str(self.root), files=["secret.py"], model="m1")
+
+    def test_ask_refuses_a_prompt_longer_than_the_limit(self) -> None:
+        with self.assertRaisesRegex(ValueError, "send fewer files"):
+            server.ask_local_llm("x" * (server.MAX_PROMPT_CHARS + 1), model="m1")
 
 
 if __name__ == "__main__":
