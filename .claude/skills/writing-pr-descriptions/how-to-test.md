@@ -27,9 +27,6 @@ As few as the check needs:
 ```markdown
 The new **Dark mode** option darkens the window, so it is easier on the eyes at night. It is off by default.
 
-## Not included
-- Following the system's setting (comes in ABC-14).
-
 ## How to test
 [Download](https://github.com/<owner>/<repo>/actions/runs/<run id>/artifacts/<artifact id>) (bf5065b), GitHub sign-in needed, expires after 90 days.
 Install: unpack the whole zip, start `App.exe`. Start: the main window. Right build: Help, About reads `0.1.0+bf5065b`.
@@ -38,6 +35,9 @@ If a step fails, send the log and a screenshot.
 - [ ] 2. Close and start the app: it opens dark. Failure: it opens light.
 
 Undo: set **Dark mode** to Off.
+
+## Not included
+- Following the system's setting (comes in ABC-14).
 
 Review: combined clean.
 Merge: user, because it changes product code.

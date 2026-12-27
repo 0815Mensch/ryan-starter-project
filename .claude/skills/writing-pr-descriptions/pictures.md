@@ -1,7 +1,7 @@
 # Pictures for a pull request
 
 A screenshot for anything visible. A GIF only when movement or a sequence matters: short, small, under 5 MB.
-- A desktop app can run in the cloud container on a virtual display (`xvfb-run`, then `import -window root shot.png`, or `ffmpeg -f x11grab` for a GIF). A web app: use Playwright. Say in Proof that it was the container, not the user's machine.
+- A desktop app can run in the cloud container on a virtual display (`xvfb-run`, then `import -window root shot.png`, or `ffmpeg -f x11grab` for a GIF). A web app: use Playwright. Say in the Proof of testing comment that it was the container, not the user's machine.
 - What cannot run in the container: use the user's recording if they give one. Do not ask for one without need.
 
 Never add proof pictures to main or to the PR's branch. Put them on the branch `pr-media`, which is never merged and never deleted:

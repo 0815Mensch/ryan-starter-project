@@ -9,7 +9,7 @@ The reader is a person on the product side, who decides whether to merge and kno
 
 ## Title
 
-The ticket's key, a colon, then one plain sentence saying what the PR does for the user: `ABC-13: Add an export button`. If there is no key, end the turn with `BLOCKED` so that the coordinating session supplies one.
+The ticket's key, a colon, then one plain sentence saying what is different for the user now, starting with a capital letter: `ABC-13: The export button saves a CSV file`. It is the same rule as a commit subject (below), because the squash merge makes it one. If there is no key, end the turn with `BLOCKED` so that the coordinating session supplies one.
 
 ## Template
 
@@ -44,7 +44,7 @@ Review: combined clean.
 Merge: user, because it changes how sessions write text.
 ```
 
-Drop any section that would be empty: "How to test" and "Not included" are only there when they have something to say. Every PR uses this template, design and docs ones too.
+Drop "Not included" when nothing is left out. "How to test" always stays: when nothing is tested by hand, it holds the "Nothing to test by hand" line. Every PR uses this template, design and docs ones too.
 
 ## Squash merge
 
@@ -67,7 +67,7 @@ The repo squash-merges with "PR title and description". GitHub then makes the ti
   `gh api repos/<owner>/<repo>/actions/runs/<run id>/artifacts --jq '.artifacts[]|"\(.name) \(.id)"'`
 - **Proof:** the description has no proof section. The proof is the "Proof of testing" comment (reviewing-work), with only what really happened: never "tested" for what was not, and a test in CI is not seen by hand.
 - **User confirms a step** (only the user's own test ticks a box): tick its box and add "confirmed by you" with the sha.
-- **New push:** renew the "Proof of testing" comment, as reviewing-work says, and change the description only where what it says changed. A PR is not ready while its proof is old.
+- **New push:** renew the "Proof of testing" comment, as reviewing-work says, and change the description only where what it says changed. A PR is not ready while its proof is old. A ticked step keeps its sha; after a new push it is marked `old, from <sha>` until the user confirms it again.
 - **Merge:** "coordinating session may" only where [merging.md](../coordinating-subagents/merging.md) allows it. Otherwise, or if unsure, "user".
 - **Review:** one line with the result. The table stays in its comment.
 - **Edit:** `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<file>`, and `-f title=<title>` for the title.
@@ -78,4 +78,4 @@ If a person has something to test by hand, read [how-to-test.md](how-to-test.md)
 
 ## Pictures
 
-Anything visible needs a picture: for screenshot or GIF, and how to take and embed one, read [pictures.md](pictures.md).
+Anything visible needs a picture, in the "Proof of testing" comment, not in the description: for screenshot or GIF, and how to take and embed one, read [pictures.md](pictures.md).
