@@ -59,8 +59,8 @@ Assumption: the computer has the memory and processors for both test runs at onc
   fails with a message.
 - [ ] 34. Given a checkout that builds, when the check runs, then the Python tests of `tools/local-bridge` run at the
   same time as the .NET tests. It ends only after both have ended, and fails if either fails. Ctrl-C stops both.
-- [ ] 35. Given the ModelBench tests, when they run, then those that build a project run beside each other and beside
-  the other tests. Only the tests that change the process environment run apart from all others.
+- [ ] 35. Given the ModelBench tests, when they run, then the classes of tests that build a project run beside each
+  other and beside the other tests. Only the tests that change the process environment run apart from all others.
 
 ### Shellcheck
 
@@ -90,8 +90,11 @@ A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
   project-building classes one after another, apart from all other tests, is removed. Each class keeps its own
   `GraderFixture`, so no two classes share files. The collection of the tests that change the
   process environment still runs alone.
+- Proof of 35: a ModelBench test refuses a second collection that runs alone, and a `[Collection]` on any class that
+  has the `GraderFixture`, so those classes share no collection.
 - Performance: the measure is the time of a warm check, per step, before and after, in the PR.
 
 ## Slices
 1. The Python tests run beside the .NET tests - tests: 34 (and 22) in `.githooks/test-check.sh`.
-2. The ModelBench tests that build run side by side - tests: 35, and the same ModelBench tests as before.
+2. The ModelBench tests that build run side by side - tests: 35 (`ParallelTests` in ModelBench.Tests); the other
+   ModelBench tests are the same as before.
