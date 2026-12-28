@@ -117,7 +117,7 @@ and downloads, secrets in code or logs, too broad CI permissions.
 ## Kind: final
 
 The spec is finalized. Trust no box: prove every criterion yourself.
-- Prove each criterion with the documented steps or the test that covers it, from a clean clone. The full check's passing result for the commit (see Kind: code) counts as the build and test proof.
+- A criterion covered by a test in the full check is proven by that check's passing result for the commit (writing-code-well, "The full check"; none found is Important) and the test at file:line. Otherwise run the documented steps from a clean clone.
 - An open box is Critical, unless only the user can check it.
 - A ticked box without evidence is Critical.
 - Behavior a user would notice and no criterion covers is Important.

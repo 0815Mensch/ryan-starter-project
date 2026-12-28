@@ -36,8 +36,8 @@ The full check is `sh .githooks/check`. It runs once per commit, and the pre-pus
 - Do not run the full check by hand before a push. Push with the output saved to a file (`git push -u origin <branch> > <file> 2>&1; echo $?`), and read only the failing lines if it fails.
 - The Proof of testing quotes that push: its row is `sh .githooks/check` (pre-push, with `origin/main` merged in, its SHA from `git rev-parse origin/main` after the push), its result is `passed, push exit 0`, and the saved push output is in its logs (reviewing-work, comment-layouts).
 - Only where the hook did not run it for that push (no pre-push hook, or it skipped the commit for lack of `global.json`): run it once yourself, with `tools/wait-job` where the repo has it, else with its output in a file. Quote that result instead.
-- A subagent does not push, so it runs nothing here. The master runs the full check once on its commit (coordinating-subagents, "On report").
-- A reviewer finds the passing result in the Proof of testing comment for that commit or in the saved push output. None found is an Important finding, not a reason to run the check.
+- A subagent does not push: the master pushes its branch, and that push is the run (coordinating-subagents, "On report").
+- Push before a review that reads the result: the review starts after the push, and it finds the result in the saved push output or the Proof of testing comment for that commit. None found is an Important finding, not a reason to run the check.
 - A commit with a passing result is not run again for the same commit and the same `origin/main`, not by a reviewer, not by the master. Exception: while CI is skipped and main has moved, coordinating-subagents, "Pull requests and branches", applies. A changed commit gets its own push.
 
 ## Accessibility
