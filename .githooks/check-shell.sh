@@ -56,7 +56,6 @@ download_shellcheck() (
 list_shell_scripts() {
   git -c core.quotePath=false ls-files --cached --others --exclude-standard -- '*.sh'
   # This file is a match, so a failing git grep is always an error.
-  # The flags overrule git settings of the user that would change the output or refuse --untracked.
   git -c core.quotePath=false grep --untracked -I --line-number --extended-regexp \
     --no-color --no-column --no-recurse-submodules "$shebang_pattern" >"$tmp/shebangs"
   sed -n 's/:1:#!.*//p' "$tmp/shebangs"

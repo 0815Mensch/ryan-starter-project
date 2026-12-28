@@ -142,11 +142,24 @@ for setting in color.ui=always grep.column=true submodule.recurse=true; do
   git config --global --unset "${setting%=*}"
 done
 
-write_script 'tests/a"b.sh' '#!/bin/sh'
+# Windows allows no such file name, so a mock git prints it.
+mkdir "$tmp/quoting"
+cat >"$tmp/quoting/git" <<'MOCK'
+#!/bin/sh
+case " $* " in
+  *' ls-files '*) printf '%s\n' '"tests/a\"b.sh"' ;;
+  *) exec "$REAL_GIT" "$@" ;;
+esac
+MOCK
+chmod +x "$tmp/quoting/git"
+REAL_GIT=$(command -v git)
+export REAL_GIT
+path_without_mock_git=$PATH
+PATH="$tmp/quoting:$PATH"
 run green
+PATH=$path_without_mock_git
 refuses 'a name git can only print quoted'
 says 'check-shell: cannot check'
-rm 'tests/a"b.sh'
 
 echo 'disable=SC2164' >.shellcheckrc
 export SHELLCHECK_OPTS=--exclude=SC2164
