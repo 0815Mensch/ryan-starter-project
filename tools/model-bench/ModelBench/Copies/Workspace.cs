@@ -15,6 +15,12 @@ public sealed class Workspace
         RecurseSubdirectories = true,
     };
 
+    private static readonly EnumerationOptions ExactCase = new EnumerationOptions
+    {
+        AttributesToSkip = FileAttributes.None,
+        MatchCasing = MatchCasing.CaseSensitive,
+    };
+
     private static readonly string[] RulesTakenFromParentFolders =
     [
         GitFolder,
@@ -197,7 +203,26 @@ public sealed class Workspace
     }
 
     private static bool IsLeftOut(ref FileSystemEntry entry) =>
-        entry.FileName is GitFolder || (entry.IsDirectory && entry.FileName is "bin" or "obj");
+        IsOpenedAs(ref entry, GitFolder)
+        || (entry.IsDirectory && (IsOpenedAs(ref entry, "bin") || IsOpenedAs(ref entry, "obj")));
+
+    private static bool IsOpenedAs(ref FileSystemEntry entry, string name)
+    {
+        if (!entry.FileName.Equals(name, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (entry.FileName.SequenceEqual(name))
+        {
+            return true;
+        }
+
+        // Where names ignore case, a build opens `Obj` as `obj`, though no folder is listed as `obj`.
+        string folder = entry.Directory.ToString();
+        return Path.Exists(Path.Combine(folder, name))
+            && !Directory.EnumerateFileSystemEntries(folder, name, ExactCase).Any();
+    }
 
     private static bool IsEntered(ref FileSystemEntry entry) =>
         entry.IsDirectory && !FileSystemEntries.IsLink(entry.Attributes);

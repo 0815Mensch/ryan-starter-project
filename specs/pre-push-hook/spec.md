@@ -3,6 +3,8 @@
 ## Description
 A push that does not build fails in CI and costs minutes. A git pre-push hook finds that out before the push. The merge guard, a Claude Code hook, refuses a merge of a pull request by any session but the coordinating one. It guards against mistakes, not against intent.
 
+The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.
+
 ## Acceptance criteria
 - [x] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI.
 - [x] 2. Given a commit whose build or tests fail after that merge, when it is pushed, then the push is refused.
@@ -23,6 +25,12 @@ A push that does not build fails in CI and costs minutes. A git pre-push hook fi
 - [x] 12. Given a failing test, when the check runs, then it fails and prints the test's name and message.
 - [x] 13. Given a package missing from or left over in a `packages.lock.json`, when the check runs, then it fails with a message.
 - [x] 14. Given a broken git hook or merge guard, when the check runs, also in CI, then it fails.
+- [x] 22. Given a failing Python test in `tools/local-bridge`, when the check runs, also in CI, then it fails and prints
+  the test's name and message.
+- [x] 23. Given a machine without `uv`, when the check runs, then it fails with a message that says `uv` is missing and
+  how to get it: `./install.sh` on Ubuntu, elsewhere the uv installation page.
+- [x] 24. Given a `tools/local-bridge/uv.lock` that does not match its `pyproject.toml`, when the check runs, then it
+  fails with a message.
 
 ### The merge guard
 
