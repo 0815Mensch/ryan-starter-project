@@ -25,8 +25,14 @@ internal sealed class MockPulls
         _listed.Add(new ListedPull(
             number,
             isDraft,
-            Head: new ListedBranch(head, sha),
-            Base: new ListedBranch(origin, Sha: "")));
+            Head: new ListedBranch(head, sha, Ref: $"pull-{number}"),
+            Base: new ListedBranch(origin, Sha: "", Ref: "main")));
+    }
+
+    public void ChangeBase(int number, string baseBranch)
+    {
+        int index = _listed.FindIndex(pull => pull.Number == number);
+        _listed[index] = _listed[index] with { Base = _listed[index].Base with { Ref = baseBranch } };
     }
 
     public void Answer(int page, IEnumerable<ListedPull> pulls) =>
@@ -34,7 +40,7 @@ internal sealed class MockPulls
 
     internal sealed record ListedRepository(string FullName);
 
-    internal sealed record ListedBranch(ListedRepository? Repo, string Sha);
+    internal sealed record ListedBranch(ListedRepository? Repo, string Sha, string Ref);
 
     internal sealed record ListedPull(int Number, bool Draft, ListedBranch Head, ListedBranch Base);
 }

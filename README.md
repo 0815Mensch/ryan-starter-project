@@ -1,6 +1,6 @@
 # Starter project
 
-A starting point for C#/.NET projects worked on with a coding assistant: instructions in [AGENTS.md](AGENTS.md), skills, hooks, a pre-push check, CI, a docs wiki, specs and a small sample solution. The hooks are for Claude Code.
+A starting point for projects worked on with a coding assistant, set up for C#/.NET (the setup can [switch it to another language](docs/setup-guide.md#another-language)): instructions in [AGENTS.md](AGENTS.md), skills, hooks, a pre-push check, CI, a docs wiki, specs and a small sample solution. The hooks are for Claude Code.
 
 All documents: [wiki](docs/README.md).
 

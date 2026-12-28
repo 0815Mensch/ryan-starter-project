@@ -20,6 +20,21 @@ public sealed class ToolFolderTests
 
     private const string ToolFilePlaceholder = "{toolFile}";
 
+    private const string SharedFile = "ProgramRun.cs";
+
+    private const string CodeWithAnEmptyStatement = """
+
+        internal static class Pantry
+        {
+            public static int CountShelves()
+            {
+                int shelves = 3;
+                ;
+                return shelves;
+            }
+        }
+        """;
+
     private static readonly string OpenPullsPath =
         MockGh.BuildPagePath("repos/acme/menu/pulls?state=open&", page: 1);
 
@@ -63,7 +78,7 @@ public sealed class ToolFolderTests
     [InlineData(CheckOpenPrsFolder, CheckOpenPrsFile)]
     public void Assert_a_tool_keeps_the_build_rules_of_the_starter(string toolFolder, string toolFile)
     {
-        ProgramRun build = BuildWithTheStarterRules(toolFolder, toolFile, brokenFile: null);
+        ProgramRun build = BuildWithTheStarterRules(toolFolder, toolFile);
 
         Assert.True(build.ExitCode == 0, build.Output);
     }
@@ -71,10 +86,25 @@ public sealed class ToolFolderTests
     [Fact]
     public void Assert_a_broken_rule_in_a_second_file_fails_the_build_of_a_tool()
     {
-        ProgramRun build = BuildWithTheStarterRules(PrStatusFolder, PrStatusFile, brokenFile: "Broken.cs");
+        ProgramRun build = BuildWithTheStarterRules(
+            PrStatusFolder,
+            PrStatusFile,
+            folder => FixtureFiles.CopyTo(BrokenCodeFixture, Path.Combine(folder, "Broken.cs")));
 
         Assert.NotEqual(0, build.ExitCode);
         Assert.Contains("IDE0011", build.Output);
+    }
+
+    [Fact]
+    public void Assert_a_moved_rule_broken_in_shared_code_fails_the_build_of_a_tool()
+    {
+        ProgramRun build = BuildWithTheStarterRules(
+            CheckOpenPrsFolder,
+            CheckOpenPrsFile,
+            folder => File.AppendAllText(Path.Combine(folder, SharedFile), CodeWithAnEmptyStatement));
+
+        Assert.NotEqual(0, build.ExitCode);
+        Assert.Contains("MA0037", build.Output);
     }
 
     [Theory]
@@ -107,47 +137,17 @@ public sealed class ToolFolderTests
             .Append(Path.Combine(root, "specs", toolFolder, "spec.md"));
     }
 
-    private static ProgramRun BuildWithTheStarterRules(string toolFolder, string toolFile, string? brokenFile)
-    {
-        string folder = Directory.CreateTempSubdirectory().FullName;
-        try
-        {
-            CopyStarterRules(folder);
-            CopyToolCode(toolFolder, toolFile, folder);
-            if (brokenFile is not null)
+    private static ProgramRun BuildWithTheStarterRules(
+        string toolFolder,
+        string toolFile,
+        Action<string>? breakCode = null) =>
+        StarterRules.BuildInNewFolder(
+            folder =>
             {
-                FixtureFiles.CopyTo(BrokenCodeFixture, Path.Combine(folder, brokenFile));
-            }
-
-            ProcessStartInfo build = new ProcessStartInfo(
-                "dotnet",
-                ["build", toolFile, "--verbosity", "quiet", "--nologo"])
-            {
-                WorkingDirectory = folder,
-            };
-            return ProgramRun.Start(build);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-    }
-
-    private static void CopyStarterRules(string target)
-    {
-        string[] ruleFiles =
-        [
-            "Directory.Build.props",
-            ".editorconfig",
-            "CodeMetricsConfig.txt",
-            "SonarLint.xml",
-            "global.json",
-        ];
-        foreach (string ruleFile in ruleFiles)
-        {
-            File.Copy(Path.Combine(Repository.FindRoot(), ruleFile), Path.Combine(target, ruleFile));
-        }
-    }
+                CopyToolCode(toolFolder, toolFile, folder);
+                breakCode?.Invoke(folder);
+            },
+            toolFile);
 
     private static void CopyToolCode(string toolFolder, string toolFile, string target)
     {

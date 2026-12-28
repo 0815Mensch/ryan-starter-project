@@ -1,7 +1,7 @@
 # check-open-prs
 
 ## Description
-While CI is skipped, every open pull request that is ready (not a draft) and not from a fork is checked against current main after each merge. `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)`, run inside a clone, does it: it brings current main into each pull request in a temporary worktree of its own, runs `sh .githooks/check`, several pull requests side by side, and prints one line for each pull request it checks: its number, the commit checked, the result, and whether its review result and Proof of testing comments name that commit. Pull request numbers after `--` check only those. It never pushes, comments or fixes.
+While CI is skipped, every open pull request that is ready (not a draft) and not from a fork is checked against current main after each merge. `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)`, run inside a clone, does it: it brings current main into each pull request in a temporary worktree of its own, runs `sh .githooks/check`, several pull requests side by side, and prints one line for each pull request it checks: its number, the commit checked, the result, and whether its review result and Proof of testing comments name that commit. Pull request numbers after `--` check only those. With `--update` and numbers, it also brings those branches up to date: it merges current main into each and pushes the result, and each check runs at most once: for a pushed branch, the run is the one of the pre-push hook. It never comments or fixes, and without `--update` it never pushes.
 
 ## Acceptance criteria
 
@@ -17,15 +17,26 @@ While CI is skipped, every open pull request that is ready (not a draft) and not
 - [x] 15. Given an argument that is no positive whole number, then one line names every such argument, nothing is checked and it exits with 1.
 
 ### Speed
-- [x] 10. Given several open pull requests, then their checks run side by side: as many at once as the machine has processors, at most 8.
+- [x] 10. Given several open pull requests and no `--update`, then their checks run side by side: as many at once as the machine has processors, at most 8. With `--update` they are handled one at a time.
 - [x] 11. Given checks that end in another order than GitHub lists the pull requests, then the lines still come in the order of the list, as if one ran after the other.
 - [x] 12. Given a problem that stops the whole run, such as a worktree that cannot be removed, then it starts no further check, waits for the running ones so that their worktrees are removed, prints the reason after the lines of the pull requests listed before, and exits with 1.
 
+### Updating
+- [x] 16. Given `--update` and the numbers of pull requests whose branches merge with current `origin/main` and pass the check, then main is merged into each branch with a merge commit under the user's own git name and pushed to it, never by force. `--update` may stand anywhere among the arguments. Its line has the fields of criterion 1 for the head before the update, then `pushed <first 7 characters of the new head>`.
+- [x] 17. Given one that conflicts with main or fails the check, also when the conflict appears only because main moved during the run, then its branch is not pushed and its line says which, after `check:failed`: `not pushed, conflicts with main` with the files where the tool's own merge found them, or `not pushed, fails the check with main` with the last lines and log of criterion 3. The other fields are those of the head before the update, as in criterion 16. It exits with 1, and the other named ones are still updated.
+- [x] 18. With `--update`, the check runs at most once for each pull request, the pre-push hook's run included: a push leaves the run to the hook, which is never bypassed or changed. A conflict found before the push runs none.
+- [x] 19. Given a branch that already has current main, then the tool runs the check itself and pushes nothing. A passing line ends with `has main already, nothing pushed`.
+- [x] 20. Given a push that does not happen for another reason (git, the server or the hook refuses it, or the merged branch has no `global.json`, without which the hook checks nothing), then the line says `check:unknown`, `not pushed` and why, and it exits with 1. Such a line has the other fields of criterion 16, and the last line counts it in `<m> failed`.
+- [x] 21. Given that the pre-push hook git would run is missing, not executable or not the one on `origin/main`, then one line says so and how to install it from an up-to-date `main`, nothing is updated and it exits with 1.
+- [x] 22. Given `--update` without numbers, then one line says it needs them, nothing is checked or pushed and it exits with 1.
+- [x] 23. Given `--update` and a named pull request whose base is not `main`, then it is neither checked nor updated: a line names it as skipped, with its base. That alone does not change the exit code.
+- [x] 24. The update merges into what the branch holds when it is fetched. A branch deleted by then is reported as in criterion 6 and not created again.
+
 ### What it leaves alone
-- [x] 4. A pull request from a fork, or whose source repository is deleted, is never checked out or run: a line names it as skipped. That alone does not change the exit code.
-- [x] 5. The checkout, its branches and uncommitted files stay unchanged, and the temporary worktree is removed. The temporary folder stays only when it holds a log, also when a failure stops the run.
+- [x] 4. A pull request from a fork, or whose source repository is deleted, is never checked out, run or updated: a line names it as skipped. That alone does not change the exit code.
+- [x] 5. The checkout, its local branches and uncommitted files stay unchanged, without `--update` nothing is pushed, and the temporary worktree is removed. The temporary folder stays only when it holds a log, also when a failure stops the run.
 - [x] 8. Draft pull requests are not checked.
 - [x] 9. A check gets an empty standard input: reading from it ends at once.
 
 ### Use
-- [x] 7. The coordinating-subagents skill says to use it.
+- [x] 7. The coordinating-subagents skill says to use it, and that `--update` with numbers pushes main into those branches, after which no review result or Proof of testing comment names the new head.

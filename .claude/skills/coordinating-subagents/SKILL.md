@@ -21,7 +21,7 @@ Never work around a refusal.
 
 - A PR is stacked on another one only if it cannot build or make sense on main alone. Otherwise it goes straight onto main. Check this again whenever the stack changes, and move a PR that no longer needs the stack onto main.
 - PRs are squash-merged, by the user unless "Merging" says otherwise. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
-- While CI is skipped (`[skip ci]`), before a PR is reported ready or listed for the user: merge current main into it locally and run the repo's check. After any merge in that repo, repeat it for every open ready PR. GitHub's "mergeable" only means no text conflict. `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)` does both for every open ready PR and prints one line per PR (number, head commit, check result, whether its review and proof comments name that commit), with the last lines of each failure. Give pull request numbers after `--` (`dotnet run CheckOpenPrs.cs -- 4 9`) to check only those; a number that is no open ready pull request, or an argument that is no number, exits with 1.
+- While CI is skipped (`[skip ci]`), before a PR is reported ready or listed for the user: merge current main into it locally and run the repo's check. After any merge in that repo, repeat it for every open ready PR. GitHub's "mergeable" only means no text conflict. `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)` does both for every open ready PR and prints one line per PR (number, head commit, check result, whether its review and proof comments name that commit), with the last lines of each failure. Give pull request numbers after `--` (`dotnet run CheckOpenPrs.cs -- 4 9`) to check only those; a number that is no open ready pull request, or an argument that is no number, exits with 1. With `--update` before the numbers it also merges main into those branches and pushes each one that passes, so no review or proof comment names their new head.
 - Delete branches that are not needed anymore; GitHub can do it on merge.
 - A session's name starts with its PR number, as soon as it has one.
 - The coordinating session archives a session as soon as it is idle: its last turn ended with READY ("Messages and reports"). A session whose last turn ended with BLOCKED is not idle: it waits for an answer. DECIDED is idle once the coordinating session has recorded the decision. It does not wait for the PR to merge and does not ask first. An archived session gets no more work: later comments go to a fresh session ("Comments on open pull requests").
@@ -44,7 +44,7 @@ Never work around a refusal.
 
 - The daily check: once a day, the coordinating session lists the open pull requests with `(cd tools/pr-status && dotnet run PrStatus.cs)` (it prints no comments; pull request numbers after `--` list only those, and a number that is no open pull request, or an argument that is no number, exits with 1), then reads the comments of each with `gh api --paginate`: `repos/<owner>/<repo>/pulls/<n>/comments` (comments on the diff), `repos/<owner>/<repo>/issues/<n>/comments` (the conversation) and `repos/<owner>/<repo>/pulls/<n>/reviews` (the review summaries). It also reads them when the user says they commented on one. The sessions' review table and Proof of testing comments are not feedback.
 - Only comments by the owner, a member or a collaborator of the repository count; the coordinating session tells the user about any other comment and starts no session for it. A comment already answered in its thread, or already given to a session whose last line is not yet READY, is left to that session.
-- A comment that needs a change goes to a small fresh session, not to the session whose last line was READY. A PR with a session still working on it goes to that session, not to a new one. The fresh session's start names the PR's branch as `source_revision` and `outcome_branch`, and the repo as `source_url`; its prompt uses the Prompt template, with the PR and the comment's link as the goal, the change asked for, and `Done when` as "each thread answered as handling-pr-feedback says; `<check command>` passes". Its model and effort come from "Model and effort".
+- A comment that needs a change goes to a small fresh session, not to the session whose last line was READY. A PR with a session still working on it goes to that session, not to a new one. The fresh session's start names the PR's branch as `source_revision` and `outcome_branch`, and the repo as `source_url`; its prompt uses the Prompt template, with the PR and the comment's link as the goal, the change asked for, and `Done when` as "each thread answered as handling-pr-feedback says; the full check passes at its push (writing-code-well, \"The full check\")". Its model and effort come from "Model and effort".
 - That session subscribes to the PR while it works, and unsubscribes just before its READY line when the PR is ready again. Its one commit per thread and its reply in the thread follow handling-pr-feedback.
 - A question-only comment goes to a small fresh session too, started with the same repo and branch as above (or to the session still working on the PR), which answers it in the thread with no commit (handling-pr-feedback). A comment that needs no reply at all is left as it is.
 
@@ -119,28 +119,28 @@ A session's brief carries the model and effort for its reviews. A session withou
 
 ## Prompt
 
-Send the block as written: fill every `<>`, drop no line. The worker knows only this, so point to files instead of pasting them, but write out what no file holds.
+Send the block as written: fill every `<>` except those in its last line, which the worker fills in; drop no line. The worker knows only this, so point to files instead of pasting them, but write out what no file holds.
 
 ```
 Goal: <one sentence> (<story key>)
-Read: <paths and sections; the spec, if there is one>
+Read: <paths and sections; the spec, if there is one>; `.claude/skills/writing-code-well/SKILL.md` ("The full check") and `.claude/skills/reviewing-work/SKILL.md`
 Edit only: <paths>
 Done when: <yes/no criteria; written out if no file holds them, the worker may not reach the tracker>
-Check: `<command>` passes
+Check: the full check passes at its push, as writing-code-well's "The full check" says (subagent: at the push by the session that started it; do not run it)
 Commit: "<KEY>: <summary>"
-Reviews: <model, effort>
-PR: open it yourself; assignee <the session's user>, reviewer <reviewer>
-Before READY: two comments on the PR for its head commit, the review table (none for a design document) and "Proof of testing" (reviewing-work). The PR rules require them, so post them without asking. Then unsubscribe from the PR.
-Stop and report if: the design is ambiguous, or a file outside "Edit only" must change
+Reviews: <model, effort>, for every review (reviewing-work)
+PR: push it and open it yourself; subscribe to it (`subscribe_pr_activity`); assign it and request <reviewer> as reviewing-work says
+Before READY: on the PR, for its head commit, the **Review** comment (the review result, with its criteria table; a design document has no table) and the **Proof of testing** comment, which quotes its push (reviewing-work, comment-layouts.md). The PR rules require them, so post them without asking. Then unsubscribe from the PR.
+Stop and end with `BLOCKED` if: the design is ambiguous, or a file outside "Edit only" must change
 Leave to master: the tracker, merge
 Your last message is this one line alone, with no report before it: `READY <PR URL>; <what matters, if anything>`, `BLOCKED <what you need>` or `DECIDED <what the user decided>`
 ```
 
-The session gets model, effort, repo and branch through `create_session`. It schedules no `send_later` check: comments are read at the daily check ("Comments on open pull requests").
+The session gets model, effort, repo and branch through `create_session`. It pushes and opens its PR itself. Right before its `READY` line it unsubscribes, and it schedules no `send_later` check: comments are read at the daily check ("Comments on open pull requests").
 
-A subagent: drop `PR`, `Before READY` and the last line; `Leave to master` adds push; it replies with branch, commit, files, check result and open issues.
+A subagent: drop `PR`, `Before READY` and the last line. Its `Leave to master` adds the push, which the session that started it makes (writing-code-well, "The full check"); it replies with branch, commit, files and open issues.
 
-Research: `Goal`, `Read`, and the answer with its source (path:line or URL).
+Research: drop `Edit only`, `Check`, `Commit`, `Reviews`, `PR`, `Before READY` and the last line; it replies with the answer and its source (path:line or URL).
 
 ## On report
 
@@ -149,8 +149,8 @@ A session's PR: archive the session at once, as it is idle ("Pull requests and b
 A subagent's work:
 
 1. Compare `git status --short` and `git diff --stat` with `Edit only`; revert anything outside it.
-2. Run the check again (long output: to a file, read only the failing lines); do not take the worker's result.
-3. One fresh reviewer (reviewing-work) gets `Done when` and the git range.
+2. Push its branch (the session that started it does this); the push is its full check (writing-code-well, "The full check"). Output to a file, read only the failing lines; do not take the worker's result.
+3. One fresh reviewer (reviewing-work) gets `Done when`, the git range and the push output file.
 4. Comment commit and result on the story. Statuses: see handling-tickets.
 
 ## To the user
