@@ -258,7 +258,6 @@ done
 
 mkdir "$tmp/without-uv"
 printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v sh)" >"$tmp/without-uv/sh"
-# A tool may itself be a script that needs the whole PATH.
 for tool in git grep rm; do
   printf '#!/bin/sh\nPATH="%s" exec "%s" "$@"\n' "$PATH" "$(command -v "$tool")" >"$tmp/without-uv/$tool"
 done
