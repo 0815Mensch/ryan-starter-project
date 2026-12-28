@@ -46,9 +46,9 @@ The state of all open pull requests in one call: `(cd tools/pr-status && dotnet 
 
 The final or combined review is clean, and its **review result** comment is on the PR, with the acceptance criteria table (one row per criterion). A design document without code gets only the spec review: it must be clean, and there is no table. An earlier slice's PR is ready after its clean combined pass; its boxes stay `[ ]` until the last slice's PR.
 
-Every PR also needs a **Proof of testing** comment for its last commit. The user does not want untested PRs. The author runs it and posts a new comment, also when a coordinating session finishes the PR. Its parts, its rules, and the layouts of both comments with filled examples are in [comment-layouts.md](comment-layouts.md).
+Every PR also needs a **Proof of testing** comment for its last commit. The user does not want untested PRs. The author posts a new comment with the result of its push (writing-code-well, "The full check"), also when a coordinating session finishes the PR. Its parts, its rules, and the layouts of both comments with filled examples are in [comment-layouts.md](comment-layouts.md).
 
-Never claim a run that did not happen. Anything that could run here but was not run, or failed, means not ready. After a new commit the proof is run again; main moving on alone does not make it stale, except while CI is skipped (coordinating-subagents, "Pull requests and branches"). A coordinator who passes "ready" on checks for the table and the proof first.
+Never claim a run that did not happen. Anything that could run here but was not run, or failed, means not ready. After a new commit the proof is renewed from its own push; main moving on alone does not make it stale, except while CI is skipped (coordinating-subagents, "Pull requests and branches"). A coordinator who passes "ready" on checks for the table and the proof first.
 
 Just before its `READY` line, the session unsubscribes from the PR (coordinating-subagents, "Messages and reports").
 

@@ -103,7 +103,7 @@ Code:
   "Accessibility", and check each line: if broken, Important
 - these two are the user's standing requirements: they apply where the spec
   says nothing
-- build, tests and CI pass, and docs match the code
+- the full check has a passing result for this commit (writing-code-well, "The full check"): do not run it again. Run only the tests the diff touches, in the temporary clone. CI is green on this commit, and docs match the code
 - in the temporary clone, break the changed code once on purpose: a test must
   fail. If none does: Important, unless only the user can check that code and
   the PR says so
