@@ -7,6 +7,7 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | Spec | Feature |
 |---|---|
 | [Greeting](../../specs/greeting/spec.md) | The sample feature |
+| [Project setup](../../specs/project-setup/spec.md) | The first session sets up a copied project, in C# or another language |
 | [PR status](../../specs/pr-status/spec.md) | One script prints the state of every open pull request, or of those named by number |
 | [Build rules](../../specs/build-rules/spec.md) | Warnings, wrong format, wrongly formed names, missing braces, `var` instead of a type, and long, complicated or leftover code fail the build |
 | [Check open PRs](../../specs/check-open-prs/spec.md) | Every open pull request that is ready and not from a fork, or those named by number, is checked against current main in one call |
