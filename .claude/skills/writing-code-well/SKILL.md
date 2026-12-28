@@ -23,7 +23,7 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 - All code is C# and .NET, throwaway scripts too; git hooks, setup scripts and CI scripts may be shell.
 - A design that is on main is approved: never leave it marked draft or not approved.
 - Push only through the pre-push hook, which runs the full check with `origin/main` merged in ("The full check" below). `./install.sh` installs it; run it if `$(git rev-parse --git-path hooks)/pre-push` is missing. Never `--no-verify`: fix what it refuses.
-- A pull request that adds a document (`.md`, also under `specs/`), docs-only ones too, links it in `docs/README.md` or `docs/wiki/`. Before it is ready, and always when CI is skipped, run the tests with `origin/main` merged in.
+- A pull request that adds a document (`.md`, also under `specs/`), docs-only ones too, links it in `docs/README.md` or `docs/wiki/`. Its check is the full check, as "The full check" says.
 - Wait for a long job with `dotnet run tools/wait-job/WaitJob.cs -- <program> [arguments]`, started in the background, and read its short result when it ends. For a `--timeout` above 25 minutes give the background command a longer limit than that, at most 120 minutes.
 - Fail loudly at the edge with a clear message. Never swallow an exception.
 - In hot paths: no needless allocation, file access or waiting.
@@ -33,7 +33,7 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 
 The full check is `sh .githooks/check`. It runs once per commit, and the pre-push hook is that run. This section is the only rule for it; other skills point here.
 
-- Do not run the full check by hand before a push. Push with the output saved to a file (`git push -u origin <branch> > <file> 2>&1; echo $?`), and read only the failing lines if it fails.
+- Do not run the full check by hand before a push. Push with the output saved to a file, ending with the exit status, the commit and the `origin/main` SHA: `{ git push -u origin <branch>; echo "exit $? $(git rev-parse HEAD) main $(git rev-parse origin/main)"; } > <file> 2>&1`. Read only the failing lines if it fails.
 - The Proof of testing quotes that push: its row is `sh .githooks/check` (pre-push, with `origin/main` merged in, its SHA from `git rev-parse origin/main` after the push), its result is `passed, push exit 0`, and the saved push output is in its logs (reviewing-work, comment-layouts).
 - Only where the hook did not run it for that push (no pre-push hook, or it skipped the commit for lack of `global.json`): run it once yourself, with `tools/wait-job` where the repo has it, else with its output in a file. Quote that result instead.
 - A subagent does not push: the master pushes its branch, and that push is the run (coordinating-subagents, "On report").

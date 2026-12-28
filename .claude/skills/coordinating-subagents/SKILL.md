@@ -125,7 +125,7 @@ Fill every line. Point to files; do not paste them.
 Goal: <one sentence, story key>
 Read: <paths, sections>
 Edit only: <paths>
-Done when: <observable behaviour>; the full check passes on its commit at its push (writing-code-well, "The full check"); for work ending in a PR, its review result and Proof of testing comments are on the PR for its head commit
+Done when: <observable behaviour>; the full check passes on its commit at its push (writing-code-well, "The full check"; subagent: at the master's push, do not run it); for work ending in a PR, its review result and Proof of testing comments are on the PR for its head commit
 Stop and report if: the design is ambiguous or another file must change
 Leave to master: the tracker, merge (subagent: push)
 Commit: "<KEY>: <summary>"
