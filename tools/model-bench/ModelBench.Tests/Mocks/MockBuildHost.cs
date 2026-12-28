@@ -24,7 +24,13 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
         {
             ["UseSharedCompilation"] = "true",
         };
-        return new LocalBuildHost().RunAsync(command.Folder, command with { Environment = environment });
+        foreach (string name in ClaudeCommand.TemporaryFolderVariables)
+        {
+            environment[name] = Path.GetTempPath();
+        }
+
+        LocalBuildHost host = new LocalBuildHost(UserEnvironment.Read());
+        return host.RunAsync(command.Folder, command with { Environment = environment });
     }
 
     public Task<BuildRun> RunAsync(string folder, ProcessRequest command) => build(command);
