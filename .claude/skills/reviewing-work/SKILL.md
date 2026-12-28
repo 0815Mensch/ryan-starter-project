@@ -22,7 +22,7 @@ Two more kinds: `combined` ("Small changes") and `fix` ("The loop").
 ## One pass
 
 1. Take model and effort from your brief; without them, pick them from coordinating-subagents, "Model and effort".
-2. Start one new subagent of type `reviewer` ([reviewer.md](../../agents/reviewer.md): no edit or subagent tools) with that `model` and `effort`, and wait for it. If the type is not loaded, start a `general-purpose` one the same way (not a fork), and add to the review line in the PR that it ran without the tool block. The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `fix`, add `Findings: <the findings>`. Do not add your own conclusions or say what you expect.
+2. Before starting the reviewer, note `git rev-parse HEAD`, `git status --porcelain` and `git diff | sha256sum`. Start one new subagent of type `reviewer` ([reviewer.md](../../agents/reviewer.md): no edit or subagent tools) with that `model` and `effort`, and wait for it. If the type is not loaded, start a `general-purpose` one the same way (not a fork), and add to the review line in the PR that it ran without the tool block. The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `fix`, add `Findings: <the findings>`. Do not add your own conclusions or say what you expect. When it ends, compare all three again. If any differs, the reviewer changed the work: do not count this pass, report to the coordinating session what changed, and look at each change before discarding it, since some may be yours.
 3. If there is no subagent tool, do not review your own work and do not call it ready. Commit what you have, and end with `BLOCKED` naming the reviews that are missing, for whoever gave you the task, who runs them. Write no code against a spec, plan or design that had no clean review and was not accepted or waived.
 4. Apply the findings. If one is wrong, answer it with proof in the PR instead of dropping it silently. If one changes something the user decided, ask the user first.
 5. In the PR description, the result is one line: see writing-pr-descriptions.
@@ -42,17 +42,11 @@ Under about 200 changed lines, tests not counted, one reviewer does code, securi
 
 ## Before calling a PR ready
 
-The state of all open pull requests in one call: `(cd tools/pr-status && dotnet run PrStatus.cs)`. It reads the review result by the commit it names: after a clean fix pass, post the review table comment again with the new commit.
+The state of all open pull requests in one call: `(cd tools/pr-status && dotnet run PrStatus.cs)`. It reads the review result by the commit it names: after a clean fix pass, post the review result comment again with the new commit.
 
-The final or combined review is clean, and its table with one row per criterion is a comment on the PR. A design document without code gets only the spec review: it must be clean, and there is no table. An earlier slice's PR is ready after its clean combined pass; its boxes stay `[ ]` until the last slice's PR.
+The final or combined review is clean, and its **review result** comment is on the PR, with the acceptance criteria table (one row per criterion). A design document without code gets only the spec review: it must be clean, and there is no table. An earlier slice's PR is ready after its clean combined pass; its boxes stay `[ ]` until the last slice's PR.
 
-Every PR also needs a comment **Proof of testing** for its last commit. The user does not want untested PRs. The author runs it and posts a new comment, also when a coordinating session finishes the PR. It says:
-
-- the commit, and for a branch behind main the result with main merged in locally, naming that main commit
-- what was run here (build, tests, scripts, the program itself, edge cases), each with its literal result. CI alone is not enough. A docs-only PR says how it was checked
-- screenshots or GIFs wherever applicable ([pictures.md](../writing-pr-descriptions/pictures.md))
-- what could not be tested here, such as anything that needs a real device or account, and the steps for the user (writing-pr-descriptions, "How to test")
-- a verdict: **proven** (all of it was run), **partly** (everything that can run here passed, and only the named steps that cannot run here are left) or **failed**
+Every PR also needs a **Proof of testing** comment for its last commit. The user does not want untested PRs. The author runs it and posts a new comment, also when a coordinating session finishes the PR. Its parts, its rules, and the layouts of both comments with filled examples are in [comment-layouts.md](comment-layouts.md).
 
 Never claim a run that did not happen. Anything that could run here but was not run, or failed, means not ready. After a new commit the proof is run again; main moving on alone does not make it stale, except while CI is skipped (coordinating-subagents, "Pull requests and branches"). A coordinator who passes "ready" on checks for the table and the proof first.
 
