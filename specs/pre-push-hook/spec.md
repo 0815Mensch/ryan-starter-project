@@ -23,3 +23,27 @@ A push that does not build fails in CI and costs minutes. A git pre-push hook fi
 - [x] 12. Given a failing test, when the check runs, then it fails and prints the test's name and message.
 - [x] 13. Given a package missing from or left over in a `packages.lock.json`, when the check runs, then it fails with a message.
 - [x] 14. Given a broken git hook or merge guard, when the check runs, also in CI, then it fails.
+- [ ] 17. Given a failing Python test in `tools/local-bridge`, when the check runs, also in CI, then it fails and prints
+  the test's name and message.
+- [ ] 18. Given a machine without `uv`, when the check runs, then it fails with a message that says `uv` is missing and
+  to run `./install.sh`, which installs it.
+- [ ] 19. Given a `tools/local-bridge/uv.lock` that does not match its `pyproject.toml`, when the check runs, then it
+  fails with a message.
+
+## Scope of criteria 17 to 19
+In: the check runs the Python tests with `uv run --directory tools/local-bridge --locked python -m unittest`;
+`install.sh` installs a pinned `uv` for all users when there is none; CI runs `install.sh` before the check.
+
+Out: new automated tests for these three criteria (decided with the task: they are proven by hand), and automatic
+updates of the `uv` version.
+
+## Design
+- `.githooks/check`: a missing `uv` is refused at the start, like a missing `dotnet`. The Python tests run last; like
+  `dotnet test`, their output is shown only when they fail, so criterion 10 holds.
+- `install.sh`: without `uv`, it installs `pipx` with apt if needed, then the pinned `uv` into `/usr/local/bin`, so it
+  is on the PATH of every user. No file in the user's home may belong to root.
+- `.github/workflows/ci.yml`: a step runs `./install.sh`, so the `uv` version has one place.
+- `.githooks/test-check.sh` gets a mock `uv`, as its sample repository has no Python project.
+
+## Slices
+1. The check, `install.sh` and CI run the Python tests - tests: 17, 18, 19 (by hand)
