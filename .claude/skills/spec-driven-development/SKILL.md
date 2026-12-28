@@ -86,7 +86,7 @@ After implementation. A spec with several slices is finalized in the last slice'
 1. Turn every assumption that defines behavior into an acceptance criterion with a test.
 2. Delete `specs/<feature>/work/`.
 3. Rewrite `spec.md` to only Description and Acceptance criteria, one spec per feature. Make it quick to read: plain words, a clear order, related criteria grouped under short headings. No longer than needed, and no added sections such as "how it works". Criteria keep their numbers and are never weakened or changed in meaning.
-4. Verify each criterion maps to a passing test (the full check runs at the push, writing-code-well, "The full check"); verify each criterion maps to a passing test and the spec states nothing the code does not do.
+4. Verify each criterion maps to a passing test and the spec states nothing the code does not do (the full check runs at the push, writing-code-well, "The full check").
 5. Tick `[x]` for every criterion that is fulfilled and tested. A criterion only the user can check, such as behaviour on real hardware, stays `[ ]` until they confirm it.
 
 ## 9. Final review
