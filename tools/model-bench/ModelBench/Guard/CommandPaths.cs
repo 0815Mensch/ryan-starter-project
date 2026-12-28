@@ -25,7 +25,7 @@ public static partial class CommandPaths
         [ \t]*(\k<mark>[ \t]*(\n|\z)|\z)
         """;
 
-    public static IEnumerable<GivenPath> Read(string command, GivenPath copy)
+    public static IEnumerable<GivenPath> ReadPaths(string command, GivenPath copy)
     {
         string folder = copy.Folder;
         ExpectedArgument expected = ExpectedArgument.FirstOfCommand;
@@ -38,7 +38,7 @@ public static partial class CommandPaths
             }
 
             string word = string.Concat(part.Groups["part"].Captures);
-            Argument kind = expected.Classify(word);
+            Argument kind = expected.ClassifyWord(word);
             GivenPath path = copy with { Text = OptionNameOrMsBuildSwitch().Replace(word, ""), Folder = folder };
             if (kind is Argument.Path or Argument.Folder && !LineBreak().IsMatch(word))
             {
@@ -46,14 +46,14 @@ public static partial class CommandPaths
             }
 
             folder = kind == Argument.Folder ? path.EnterFolder() : folder;
-            expected = expected.After(word);
+            expected = expected.AdvancePast(word);
         }
     }
 
     private static ExpectedArgument PassSign(Match sign, ExpectedArgument expected) => sign switch
     {
-        _ when sign.Groups["text"].Success => expected.AfterRedirect(Argument.Text),
-        _ when sign.Groups["redirect"].Success => expected.AfterRedirect(Argument.Path),
+        _ when sign.Groups["text"].Success => expected.ExpectRedirectTarget(Argument.Text),
+        _ when sign.Groups["redirect"].Success => expected.ExpectRedirectTarget(Argument.Path),
         _ => ExpectedArgument.FirstOfCommand,
     };
 
