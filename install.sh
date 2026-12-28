@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# For Ubuntu 24.04. Safe to run again.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
 uv_version=0.11.32
+pipx=/usr/bin/pipx
 
 die() { echo "install.sh: $*" >&2; exit 1; }
 
@@ -16,8 +16,8 @@ has_sdk() {
 run_as_root() {
     local as_root=()
     if ((EUID != 0)); then
-        sudo -n true 2>/dev/null || die "run as root or with password-free sudo to run: $*"
-        as_root=(sudo -n --set-home)
+        sudo --non-interactive true 2>/dev/null || die "run as root or with password-free sudo to run: $*"
+        as_root=(sudo --non-interactive --set-home)
     fi
     "${as_root[@]}" "$@"
 }
@@ -31,8 +31,8 @@ apt_install() {
 
 # /opt and /usr/local/bin, so that every user can run it.
 install_uv() {
-    [[ -x /usr/bin/pipx ]] || apt_install ca-certificates pipx
-    run_as_root env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin /usr/bin/pipx install "uv==$uv_version" </dev/null
+    [[ -x $pipx ]] || apt_install ca-certificates pipx
+    run_as_root env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin "$pipx" install "uv==$uv_version" </dev/null
 }
 
 has_sdk || apt_install ca-certificates dotnet-sdk-10.0
