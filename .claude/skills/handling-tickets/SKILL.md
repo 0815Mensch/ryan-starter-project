@@ -87,7 +87,7 @@ Epic:
   ```
 
   The comment file is plain text in UTF-8, each line a paragraph. If a comment got no answer, look in the ticket before you send it again. Everything else, such as a new ticket or a description, goes through the tracker's own tools.
-- Up to 3 tracker calls you make yourself. Hand more to the `ticket-keeper` agent ([ticket-keeper.md](../../agents/ticket-keeper.md)): give it the keys and the exact text, for a new ticket also the parent and the label. Without a subagent tool or this agent type, do them yourself.
+- Make every tracker call yourself, however many: through the script or the tracker's own tools above. For a new ticket, give the parent and the label in the same call.
 - Jira: send descriptions as HTML (`contentFormat: html`): a markdown `- [ ]` is stored as plain text. Checkboxes:
   `<ul data-type="task-list"><li data-type="task-item"><input type="checkbox"> criterion</li></ul>`
   A ticked one has `<input type="checkbox" checked>`.
