@@ -10,7 +10,7 @@ tool is not noticed.
 The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.
 
 ## Acceptance criteria
-- [ ] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI, except as 30 says.
+- [x] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI, except as 30 says.
 - [x] 2. Given a commit whose build or tests fail after that merge, when it is pushed, then the push is refused.
 - [x] 3. Given a commit that conflicts with `origin/main`, or that has a `<<<<<<<`, `|||||||` or `>>>>>>>` conflict marker line, when it is pushed, then the push is refused and the file is named.
 - [x] 4. Given `origin/main` cannot be fetched, when a commit is pushed, then the push is refused.
@@ -24,16 +24,17 @@ The first run of the check on a machine downloads the Python packages, and Pytho
 
 ### A check that passed is not run again
 
-- [ ] 30. Given files that passed the check with the current `origin/main` merged in, when they are pushed, then the
+- [x] 30. Given files that passed the check with the current `origin/main` merged in, when they are pushed, then the
   push goes through without running the check, and a message says so. The files are those of the pushed commit once
   merged, so another commit message alone changes nothing. The pass is from an earlier push or from a check run by
   hand, in this clone or one of its worktrees. Conflict markers are still refused.
-- [ ] 31. Given the files or `origin/main` changed since that pass, when they are pushed, then the check runs.
-- [ ] 32. Given a check run by hand, it counts for a later push only if, when it starts and when it ends, the same
+- [x] 31. Given the files or `origin/main` changed since that pass, or a commit without
+  `.githooks/passed-check.sh`, when it is pushed, then the check runs.
+- [x] 32. Given a check run by hand, it counts for a later push only if, when it starts and when it ends, the same
   files are committed, the checked out commit has the last fetched `origin/main` in it (if there is one), and no file
   is changed (staged or not), untracked, or marked `skip-worktree` or `assume-unchanged`. Ignored files, such as build
   output, are no change.
-- [ ] 33. Given a check that fails or is interrupted, then it does not count. A check that starts as 32 says also
+- [x] 33. Given a check that fails or is interrupted, then it does not count. A check that starts as 32 says also
   withdraws an earlier pass of the same files with the same `origin/main`, until it passes and counts.
 
 ### The check
@@ -67,24 +68,3 @@ A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
 - [x] 19. Given the words of a merge only in the session's folder, its transcript path or the description of the command, when a command runs, then it goes through. In doubt it is refused: a path inside the command itself still counts.
 - [x] 20. Given the coordinating session, when it merges, then the guard lets it.
 - [x] 21. Given the guard cannot search the call, when a command runs, then it is refused with a message.
-
-## Scope
-In: `.githooks/`, this spec, the check's rule in writing-code-well, the README line on the hook.
-Out: making the check faster, the other repositories.
-The rule then says: where a push did not run the check again, the result is that of the run that passed, and the Proof
-of testing quotes the push's message and, where its output is at hand, that run.
-Assumptions: CI and `tools/check-open-prs` stay as they are. A commit without `.githooks/passed-check.sh` records no
-pass and is always checked.
-
-## Design
-- New `.githooks/passed-check.sh`, the one place that knows the record: an empty file
-  `<git common folder>/passed-checks/<tree of HEAD>-<origin/main commit, or "none">`.
-  - `start`: prints the record's name if the checkout counts as 32 says, else nothing; deletes that record.
-  - `record <name>`: writes the record if `<name>` is not empty and the checkout still gives the same name.
-  - `find <origin/main commit, or empty>`: succeeds if there is a record for the tree of HEAD and that commit.
-- `.githooks/check` calls `start` before its first check and `record` after its last; it exits on INT and TERM.
-- `.githooks/pre-push` pins the fetched `origin/main` commit, and after merging it and searching for conflict markers
-  calls `find` in its worktree; without the script or a record it runs the check.
-
-## Slices
-1. The check records its pass, the hook skips what is recorded, docs follow - tests: 1, 30 to 33

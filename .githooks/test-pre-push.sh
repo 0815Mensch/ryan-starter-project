@@ -35,6 +35,28 @@ says() {
   pattern=$1
   grep --quiet "$pattern" "$tmp/out" || report_failure "output lacks: $pattern"
 }
+push_and_expect_checks() {
+  wanted_count=$1 want=$2 name=$3
+  shift 3
+  : >"$CHECK_LOG"
+  check "$want" "$name" "$@"
+  got_count=$(wc -l <"$CHECK_LOG")
+  [ "$got_count" -eq "$wanted_count" ] || report_failure "$name: want $wanted_count checks, got $got_count"
+}
+expect_run() {
+  name=$1
+  shift
+  push_and_expect_checks 1 pass "$name" "$@"
+}
+expect_skip() {
+  name=$1
+  shift
+  push_and_expect_checks 0 pass "$name" "$@"
+  says 'not run again'
+}
+run_check_by_hand() {
+  sh .githooks/check >"$tmp/out" 2>&1 || report_failure 'check by hand: want a pass'
+}
 install_hook() { sh .githooks/install >"$tmp/out" 2>&1; }
 install_hook_and_capture_stdout_only() { sh .githooks/install >"$tmp/out"; }
 expect_file() {
@@ -56,10 +78,14 @@ commit global.json '{}' project
 git checkout -q main
 git merge -q old
 mkdir .githooks
-cp "$here/pre-push" "$here/install" .githooks/
-# The check expands it when it runs.
-# shellcheck disable=SC2016
-commit .githooks/check 'echo >>"$CHECK_LOG"; test ! -e broken' hooks
+cp "$here/pre-push" "$here/install" "$here/passed-check.sh" .githooks/
+cat >.githooks/check <<'MOCK'
+set -e
+record=$(sh .githooks/passed-check.sh start)
+echo >>"$CHECK_LOG"
+test ! -e broken
+sh .githooks/passed-check.sh record "$record"
+MOCK
 git add .githooks && git commit -qm hooks
 git push -q origin main
 export CHECK_LOG="$tmp/checks"
@@ -145,6 +171,52 @@ check pass 'no global.json' pictures
 [ -s "$CHECK_LOG" ] && { echo 'FAIL: built for nothing'; failed=1; }
 
 git checkout -qf good
+expect_run 'files that passed with an older main' good:refs/heads/newer-main
+expect_skip 'passed files to a second ref' good:refs/heads/again
+git commit -q --amend -m 'another message'
+expect_skip 'the same files with another commit message' good:refs/heads/reworded
+
+branch lagging 'origin/main~1'
+commit f.txt f f
+expect_run 'a branch behind main' lagging
+expect_skip 'a branch behind main, to a second ref' lagging:refs/heads/lagging-again
+
+branch by-hand
+commit g.txt g g
+run_check_by_hand
+expect_skip 'passed by hand' by-hand
+
+branch marker-by-hand
+commit n.txt "$(printf '>%.0s' 1 2 3 4 5 6 7) HEAD" marker
+run_check_by_hand
+check refuse 'conflict marker passed by hand' marker-by-hand
+says n.txt
+
+branch changed good
+commit a.txt changed changed
+expect_run 'other files' changed
+
+git checkout -q main
+git commit -q --allow-empty -m 'empty'
+git push -q --no-verify origin main
+git checkout -qf good
+expect_run 'main moved after the pass' good:refs/heads/after-main
+
+branch twice-bad
+commit broken x broken
+push_and_expect_checks 1 refuse 'a failing commit' twice-bad
+push_and_expect_checks 1 refuse 'the same failing commit again' twice-bad
+
+branch no-record
+git rm -q .githooks/passed-check.sh
+# The check expands it when it runs.
+# shellcheck disable=SC2016
+commit .githooks/check 'echo >>"$CHECK_LOG"' 'check without a record'
+expect_run 'a commit without passed-check.sh' no-record
+! grep --quiet 'passed-check' "$tmp/out" || report_failure 'a commit without passed-check.sh: want no message on it'
+expect_run 'a commit without passed-check.sh, to a second ref' no-record:refs/heads/no-record-again
+
+git checkout -qf good
 check refuse 'one bad ref of two' good:refs/heads/g2 bad:refs/heads/b2
 
 branch offline
@@ -157,7 +229,11 @@ git init -q --bare "$tmp/empty.git"
 git remote set-url origin "$tmp/empty.git"
 git remote set-url --push origin "$tmp/empty.git"
 git checkout -qf good
-check pass 'first push to an empty remote' good:main
+git update-ref -d refs/remotes/origin/main
+expect_run 'first push to an empty remote' good:main
+git -C "$tmp/empty.git" update-ref -d refs/heads/main
+git update-ref -d refs/remotes/origin/main
+expect_skip 'passed files to an empty remote again' good:refs/heads/second
 git push -q --delete origin main 2>/dev/null
 git -C "$tmp/empty.git" update-ref -d refs/heads/main
 branch first-bad good

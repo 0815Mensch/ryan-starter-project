@@ -1,5 +1,7 @@
 #!/bin/sh
 set -eu
+# Bash, the sh of Git for Windows, goes on after a Ctrl-C that the running program handles itself.
+trap 'exit 1' INT TERM
 command -v dotnet >/dev/null || { echo 'No dotnet: run ./install.sh' >&2; exit 1; }
 command -v uv >/dev/null || {
   echo 'No uv: run ./install.sh (Ubuntu) or see https://docs.astral.sh/uv/getting-started/installation/' >&2
@@ -12,6 +14,7 @@ run_quietly() {
     exit 1
   }
 }
+started_record=$(sh .githooks/passed-check.sh start)
 sh .githooks/check-shell.sh
 sh .githooks/test-pre-push.sh
 sh .claude/hooks/test-block-merge.sh
@@ -26,3 +29,4 @@ git diff --name-only --exit-code -- '**/packages.lock.json' || {
 dotnet msbuild -p:Configuration=Release -v:q -nologo -clp:ErrorsOnly
 run_quietly dotnet test -c Release --no-build --no-progress --no-ansi
 run_quietly uv run --directory tools/local-bridge --locked python -m unittest
+sh .githooks/passed-check.sh record "$started_record"
