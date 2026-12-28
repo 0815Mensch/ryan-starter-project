@@ -60,7 +60,7 @@ On Windows, install the .NET 10 SDK and uv yourself, then run these in Git Bash:
     sh .githooks/install
     sh .githooks/check
 
-The check builds and tests everything. It must pass before you commit.
+The check builds and tests everything. The pre-push hook runs it on each push, so it must pass before you push.
 
 ## 6. Commit and push
 
@@ -101,7 +101,7 @@ Use this when a project is already on GitHub and someone added you, instead of c
 2. **GitHub.** Connect your GitHub account to Claude in the claude.ai settings, and install the Claude GitHub App on the repository. If the repository belongs to an organization and you cannot install it, ask an owner of the organization.
 3. **Issue tracker.** The project uses GitHub Issues unless its `AGENTS.md` names another tracker. Only if it does, connect that tracker to your Claude account in the same settings.
 4. **Autocompact.** Type `/autocompact 200k` once in a Haiku session and once in a Sonnet session. In cloud sessions, the command had no effect when typed in a session you started yourself, and took effect in a session a coordinating session started (see step 3 above). If you are not the coordinator, you may have no way to set it in cloud sessions; then leave it at the default, and do not start a coordinating session just to do this.
-5. **Local check.** On Ubuntu 24.04, run `./install.sh` once, which installs the .NET 10 SDK and uv. On Windows, install the .NET 10 SDK and uv yourself (step 5 above), then run `sh .githooks/install` in Git Bash once. Then run `sh .githooks/check` before you commit.
+5. **Local check.** On Ubuntu 24.04, run `./install.sh` once, which installs the .NET 10 SDK and uv. On Windows, install the .NET 10 SDK and uv yourself (step 5 above), then run `sh .githooks/install` in Git Bash once. Then the pre-push hook runs `sh .githooks/check` on each push.
 6. **Starting as the coordinating session.** Only the one session that coordinates the project does this. Start it in the project and tell it to start as the master session. It loads the `coordinating-subagents` skill, reads the open tickets, the open pull requests and the running sessions, checks the usage limits, and says in one line what is next. Workers do not start this way.
 
 Two things do not carry over between people:
