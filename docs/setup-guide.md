@@ -1,6 +1,6 @@
 # Setup guide
 
-Follow this once, after you copy the starter project into a repository of your own. The first Claude Code session in the copy offers to walk you through these steps; you can also follow them alone. Each step says where it runs. The commands are for Linux or Git Bash, unless a step says PowerShell.
+Follow this once, after you copy the starter project into a repository of your own. The first Claude Code session in the copy offers to walk you through these steps; you can also follow them alone. Each step says where it runs. The commands are for Linux or Git Bash, unless a step says PowerShell. Joining a project that already exists is covered in [its own section](#joining-a-project-that-already-exists) at the end.
 
 - [README](../README.md): the project and its build
 - [Wiki setup page](wiki/setup.md): the optional local model
@@ -90,7 +90,7 @@ Replace these with your own code, tests and specs, then remove what you do not n
 
 ## Joining a project that already exists
 
-Use this when a project is already on GitHub and someone added you, instead of copying the starter. Clone the repository; do not remove its `.git` folder and do not run steps 1 to 4 again.
+Use this when a project is already on GitHub and someone added you, instead of copying the starter. Clone the repository; do not remove its `.git` folder, and skip steps 1, 2 and 4 above (copying, renaming and the first commit).
 
 1. **Repository access.** Ask the project's owner for access with write permission, so you can push branches and open pull requests. Then clone it and switch to `main`:
 
@@ -99,14 +99,14 @@ Use this when a project is already on GitHub and someone added you, instead of c
        git switch main
 
 2. **GitHub.** Connect your GitHub account to Claude in the claude.ai settings, and install the Claude GitHub App on the repository. If the repository belongs to an organization and you cannot install it, ask an owner of the organization.
-3. **Issue tracker.** Connect the project's issue tracker to your Claude account in the same settings. Ask the project's coordinating session, or the person who runs the project, which tracker it uses.
-4. **Autocompact.** Do step 3 above (`/autocompact 200k`) once in a Haiku session and once in a Sonnet session. It is a setting of your own Claude Code, so each person does it.
-5. **Local check.** Run `./install.sh` (Ubuntu 24.04) or `sh .githooks/install` (Windows, in Git Bash) once, then `sh .githooks/check` before you commit.
+3. **Issue tracker.** The project uses GitHub Issues unless its `AGENTS.md` names another tracker. Only if it does, connect that tracker to your Claude account in the same settings.
+4. **Autocompact.** Type `/autocompact 200k` once in a Haiku session and once in a Sonnet session. In cloud sessions, the command only takes effect in a session that a coordinating session started; if you are not the coordinator, ask the coordinator to do it, or start the session yourself and check it. Do not start a coordinating session just to do this. It is a setting of your own Claude Code, so each person does it.
+5. **Local check.** Install the .NET 10 SDK and uv first (step 5 above; `./install.sh` on Ubuntu 24.04 does both). Then run `./install.sh` or `sh .githooks/install` (Windows, in Git Bash) once, and `sh .githooks/check` before you commit.
 6. **Starting as the coordinating session.** Only the one session that coordinates the project does this. Start it in the project and tell it to start as the master session. It loads the `coordinating-subagents` skill, reads the open tickets, the open pull requests and the running sessions, checks the usage limits, and says in one line what is next. Workers do not start this way.
 
 Two things do not carry over between people:
 
-- **Memories and personal pages.** Your Claude memory and any pages or artifacts you made are yours alone; nobody else sees or gets them. Put what the project needs to know in its files (`AGENTS.md`, the docs and the skills), so that every session reads it.
+- **Memories and personal pages.** Your Claude memory and any pages or artifacts you made stay private unless you share them, and they do not pass to the next person. Put what the project needs to know in its files (`AGENTS.md`, the docs and the skills), so that every session reads it.
 - **Settings of your own Claude Code**, such as the autocompact setting in step 4. Each person sets them.
 
-Two coordinating sessions on one project can collide. Both dispatch the same story, open competing pull requests and try to merge the same ones. Before you start a coordinating session, check the running sessions you can see; if another session is coordinating the project, ask its owner first. Only one session should hold the merge permission (`MERGE_COORDINATOR_SESSION` in step 8).
+Two coordinating sessions on one project can collide. Both dispatch the same story, open competing pull requests and try to merge the same ones. You cannot see other people's sessions from your account. Before you start a coordinating session, ask the project's owner whether someone is already coordinating it, and start one only if no one is. Only one session should hold the merge permission (`MERGE_COORDINATOR_SESSION` in step 8).
