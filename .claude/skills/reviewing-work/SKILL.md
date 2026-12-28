@@ -37,7 +37,7 @@ Under about 200 changed lines, tests not counted, one reviewer does code, securi
 - **Clean pass:** no Critical or Important findings. Minor ones are fixed or left, without a new pass.
 - **After a fix:** a new pass of kind `fix` gets the diff of the fix and, after it, the findings. It checks that they are solved, that nothing else broke, and the criteria the fix touches. No full round again.
 - **Later commits,** also from PR feedback: the same, only for the new diff. Collect feedback commits and review them together.
-- **At most 3 passes** of one kind. Then stop and end with `BLOCKED` and what is still open. The coordinating session decides: fix, split, simplify or accept. Without one, ask the user.
+- **At most 5 passes** of one kind. Then stop and end with `BLOCKED` and what is still open. The coordinating session decides: fix, split, simplify or accept. Without one, ask the user.
 - A fix adds no new behavior. A criterion that describes behavior already needed is fine. If a finding asks for more than that, it is an idea for later.
 
 ## Before calling a PR ready
