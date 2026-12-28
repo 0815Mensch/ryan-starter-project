@@ -105,7 +105,7 @@ def _read_files(repo_path: str, files: list[str]) -> str:
     for name in files:
         path = (root / name).resolve()
         if path not in allowed:
-            raise ValueError(f"{name}: not a text file of this repository (ignored files are never read).")
+            raise ToolError(f"{name}: not a text file of this repository (ignored files are never read).")
         text = path.read_text(encoding="utf-8", errors="ignore")
         parts.append(f"=== {name}\n{text}")
     return "\n\n".join(parts)
@@ -117,7 +117,7 @@ def _read_skills(repo_path: str, skills: list[str]) -> str:
     parts = []
     for name in skills:
         if name not in known:
-            raise ValueError(f"No skill {name}. Known: {', '.join(known)}")
+            raise ToolError(f"No skill {name}. Known: {', '.join(known)}")
         parts += [path.read_text(encoding="utf-8") for path in sorted((folder / name).glob("*.md"))]
     return "\n\n".join(parts)
 
@@ -134,7 +134,7 @@ def _require_model(model: str) -> str:
 def generate(prompt: str, model: str = "", *, think: bool = THINK) -> dict[str, Any]:
     chosen = _require_model(model)
     if len(prompt) > MAX_PROMPT_CHARS:
-        raise ValueError(f"Prompt has {len(prompt)} characters, the limit is {MAX_PROMPT_CHARS}: send fewer files.")
+        raise ToolError(f"Prompt has {len(prompt)} characters, the limit is {MAX_PROMPT_CHARS}: send fewer files.")
     body = {
         "model": chosen,
         "prompt": prompt,
