@@ -13,7 +13,7 @@ While CI is skipped, every open pull request that is ready (not a draft) and not
 
 ### Named pull requests
 - [ ] 13. Given pull request numbers as arguments, then only those are checked and get a line, in the order of the list, each once however often it is named, and the last line counts only them. A named fork is skipped as in criterion 4. Without numbers every one is checked, as before.
-- [ ] 14. Given a number that is no open ready pull request (closed, unknown or a draft), then a line before the others says so, the other named ones are still checked, and it exits with 1. The last line does not count it as checked or failed but ends with `<n> not checked`: `all pass`, `<m> failed`, `<n> not checked` or `<m> failed, <n> not checked`.
+- [ ] 14. Given a number that is no open ready pull request (closed, unknown or a draft), then a line before the others says so, the other named ones are still checked, and it exits with 1. The last line counts it neither as checked nor as failed: when a number is missing it ends with `<n> not checked`, or `<m> failed, <n> not checked` when a checked one failed; otherwise with `all pass` or `<m> failed`, as before.
 - [ ] 15. Given an argument that is no positive whole number, then one line names every such argument, nothing is checked and it exits with 1.
 
 ### Speed

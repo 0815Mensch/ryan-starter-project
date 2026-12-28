@@ -22,7 +22,7 @@ A session spends many calls to learn the state of the open pull requests. `(cd t
 
 ### Title, problems and use
 - [x] 4. A title is printed without control characters and cut at 80 characters.
-- [x] 5. With no open pull request it says so. When `gh` or `git` fails, it prints one line with the reason and exits with 1.
+- [ ] 5. With no open pull request and no numbers it says so. When `gh` or `git` fails, it prints one line with the reason and exits with 1.
 - [x] 6. The reviewing-work skill says to use it, and that after a clean fix pass the review table comment is posted again, naming the new commit.
 
 ### Code shared by the tools
