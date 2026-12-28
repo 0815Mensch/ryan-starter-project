@@ -23,7 +23,7 @@ PowerShell:
 
 ## 2. Open the project in Claude Code
 
-Start Claude Code in the `myproject` folder. Its first reply links this guide, and the session offers to do the rest of the steps with you, one at a time. If you decline, follow the steps here, and delete the section "First session (delete when setup is done)" from `AGENTS.md` before step 6.
+Start Claude Code in the `myproject` folder. Its first reply links this guide, and the session offers to do the rest of the steps with you, one at a time. It first asks for your language and framework; for another language than C#, see [Another language](#another-language). If you decline, follow the steps here, and delete the section "First session (delete when setup is done)" from `AGENTS.md` before step 6.
 
 ## 3. One-time step: autocompact
 
@@ -64,11 +64,35 @@ The check builds and tests everything. It must pass before you commit.
 
 ## 6. Commit and push
 
-Use the repository URL you created in step 1.
+Use the repository URL you created in step 1. For another language than C#, only commit here: the push comes at the end of [Another language](#another-language).
 
     git add -A && git commit -m "Start from the starter project"
     git remote add origin <your repository's URL>
     git push -u origin main
+
+## Another language
+
+For C#, skip this section. For another language, do it after the commit of step 6 and before you push. The starter's helper scripts stay in C#, so the .NET 10 SDK and uv stay needed.
+
+1. **Tools.** Choose a formatter, a linter and a test runner for your language and framework. A Claude session proposes them and waits for your yes before it changes any file.
+2. **Keep in the new check**, `.githooks/check`: the shell check, the three tests of the hooks and the check, the .NET lines (restore, lock files, build and tests of the helper scripts) and the Python tests. **Keep in the new `install.sh`**: .NET, uv and the hook install.
+3. **Replace**, with pinned versions:
+   - `.githooks/check`: it also installs your language's dependencies from their lock file, then runs formatter (check only), linter (warnings fail) and tests. It runs in a fresh checkout before every push, so it needs nothing that is not committed. A command that only reports success must print nothing, as the lines in it do. Put these lines before the .NET ones, so that a mistake fails fast.
+   - `install.sh`: it also installs your language's toolchain.
+   - `.github/workflows/ci.yml`: keep the job name `build`, which runs `./install.sh` and then the check. Add your language's entry to `.github/dependabot.yml` and keep the two that are there.
+   - The coding guidelines in `.claude/skills/coding-guidelines`: add `clean-<language>.md`, point `SKILL.md` to it and link it in `docs/wiki/how-we-work.md`: the wiki test fails for a document that no wiki page links. Change the lines of `SKILL.md` that are only true for C#, such as the casing rules and what the build refuses. Keep `clean-csharp.md`, now for the helper scripts only.
+   - The line of the writing-code-well skill that says all code is C#, and the line of `clean-shell.md` that hands code to C#.
+   - The sample: remove `src/*.Core`, `GreetingTests.cs`, the project's line in the `.slnx` file and the reference to it in the tests' `.csproj`. Write a sample in your language that does what `specs/greeting/spec.md` says, with tests.
+   - The documents that describe the C# sample or check: the build part of `README.md`, and `overview.md`, `architecture.md` and `testing.md` in `docs/wiki`.
+4. **So that it keeps working:**
+   - Keep `global.json`: the pre-push hook lets a commit without it through unchecked.
+   - Add your language's dependency and build folders to `.gitignore` before you install anything. The wiki test and the shell check read every file that Git does not ignore.
+   - `.githooks/test-check.sh` runs the check with mocked programs. Add an empty mock, like the one for `uv`, for each new program the check calls.
+   - `tools/local-bridge/bench.py` and `test_bench.py` name the sample's source file: name the new one. Add your language's extension to `CODE_EXTENSIONS` in `server.py` if it is missing.
+   - Removing the C# sample changes a lock file: run `dotnet restore --force-evaluate`, then `git add -A`, before the check.
+5. **Model benchmark (optional).** It works with C# only. To remove it, delete `tools/model-bench`, `specs/model-bench` and `docs/wiki/model-bench.md`, their rows in `docs/README.md` and `docs/wiki/specs.md`, its projects in the `.slnx` file and its entries in `.editorconfig` and `.gitattributes`.
+6. **Check it.** Run `./install.sh` (on Windows, install the toolchain yourself), `git add -A` and `sh .githooks/check`: it must pass. Then break one line of the new sample three times, once with a wrong format, once with a lint finding and once with a failing test. Each time the check must fail. Undo the line.
+7. **Commit, review, push.** Commit with the message `Replace the C# sample and check`. Have a fresh reviewer do a code review and a security review of that commit, as the reviewing-work skill says, with this section as the spec. Fix what they find until both are clean. Then push, and see that the `build` run on GitHub passes.
 
 ## 7. Replace the sample with your own work
 
