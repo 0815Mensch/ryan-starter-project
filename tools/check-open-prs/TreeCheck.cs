@@ -20,7 +20,7 @@ internal static class TreeCheck
             "-q",
             "--no-ff",
             "--no-commit");
-        return taken is Passed ? Check(tree, log) : taken;
+        return taken is Passed ? RunCheck(tree, log) : taken;
     }
 
     public static Verdict TakeMain(string tree, string mainCommit, params string[] mergeCommand)
@@ -37,7 +37,7 @@ internal static class TreeCheck
             : new MergeRefused($"cannot take main: {merge.FirstErrorLine}");
     }
 
-    public static Verdict Check(string tree, string log)
+    public static Verdict RunCheck(string tree, string log)
     {
         ProcessStartInfo start = new ProcessStartInfo("sh", ["-c", "exec sh .githooks/check 2>&1"])
         {
@@ -76,7 +76,6 @@ internal sealed record Passed(string Report = "") : Verdict(State: "passed", Rep
 
 internal sealed record Failed(string Report) : Verdict(State: "failed", Report);
 
-// Git stopped the merge although no file conflicts, such as for a hook that refuses it.
 internal sealed record MergeRefused(string Report) : Verdict(State: "failed", Report);
 
 internal sealed record Unknown(string Report) : Verdict(State: "unknown", Report);

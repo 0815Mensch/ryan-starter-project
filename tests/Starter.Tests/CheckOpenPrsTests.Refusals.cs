@@ -93,6 +93,56 @@ public sealed partial class CheckOpenPrsTests
     }
 
     [Fact]
+    public void Assert_a_failing_branch_that_has_main_is_not_reported_as_passed()
+    {
+        PrepareUpdates(CountingCheck);
+        OpenBranch(number: 4, file: FileThatFailsTheCheck, content: "");
+
+        ProgramRun run = RunUpdate(UpdateOption, "4");
+
+        Assert.StartsWith(
+            $"#4 {ReadShortHead(4)} check:failed review:no proof:no not pushed, fails the check with main, ",
+            run.Output);
+        Assert.Equal(1, run.ExitCode);
+    }
+
+    [Fact]
+    public void Assert_a_check_that_fails_in_the_middle_of_a_line_is_read_as_failed()
+    {
+        PrepareUpdates("printf 'half a line'\nexit 1\n");
+        OpenBranch(number: 4, file: Bread, content: "rye\n");
+        ChangeMain(file: "drinks.txt", content: "tea\n");
+
+        ProgramRun run = RunUpdate(UpdateOption, "4");
+
+        Assert.StartsWith(
+            $"#4 {ReadShortHead(4)} check:failed review:no proof:no not pushed, fails the check with main, ",
+            run.Output);
+    }
+
+    [Fact]
+    public void Assert_a_branch_that_moved_during_the_run_is_not_overwritten()
+    {
+        PrepareUpdates(CountingCheck);
+        OpenBranch(number: 4, file: Bread, content: "rye\n");
+        ChangeMain(file: "drinks.txt", content: "tea\n");
+        RunGit(_clone, "checkout", "-q", "-b", "later", "pull-4");
+        Commit(file: Menu, content: "salad\n");
+        RunGit(_clone, "push", "-q", "origin", "later");
+        RunGit(_clone, "checkout", "-q", "main");
+        WriteHook(
+            Path.Combine(_clone, ".git", "hooks", "post-merge"),
+            $"git --git-dir='{Origin}' update-ref refs/heads/pull-4 refs/heads/later");
+
+        ProgramRun run = RunUpdate(UpdateOption, "4");
+
+        Assert.StartsWith(
+            $"#4 {ReadShortHead(4)} check:unknown review:no proof:no not pushed, the push was refused, ",
+            run.Output);
+        Assert.Equal(RunGit(_clone, "rev-parse", "later"), RunGit(Origin, "rev-parse", "pull-4"));
+    }
+
+    [Fact]
     public void Assert_main_moving_during_the_run_is_reported_as_a_conflict()
     {
         PrepareUpdates(CountingCheck);

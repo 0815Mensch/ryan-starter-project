@@ -49,7 +49,7 @@ internal static class BranchUpdate
                 $"not pushed, without {FileTheHookAsksFor} the pre-push hook would not check it"));
     }
 
-    // The pre-push hook of this push runs the check. No force option: git refuses a branch that moved.
+    // No force option: git refuses a branch that moved.
     public static Verdict Push(string commit, string branch, string log)
     {
         ProgramRun push = ProgramRun.Start(
@@ -65,15 +65,19 @@ internal static class BranchUpdate
 
         string[] errorLines = push.Errors.ReplaceLineEndings("\n").Split('\n');
         string output = push.Output + push.Errors;
-        if (errorLines.Contains($"{HookRefusal}{commit} does not pass with origin/main merged"))
+        if (IsRefused(errorLines, commit, "does not pass with origin/main merged"))
         {
             return new Failed(TreeCheck.WriteLog("not pushed, fails the check with main", output, log));
         }
 
-        return errorLines.Contains($"{HookRefusal}{commit} does not merge with origin/main")
+        return IsRefused(errorLines, commit, "does not merge with origin/main")
             ? new Failed(TreeCheck.WriteLog("not pushed, conflicts with main", output, log))
             : new Unknown(TreeCheck.WriteLog("not pushed, the push was refused", output, log));
     }
+
+    // The hook's line starts in the middle of another one when the check's last line has no end.
+    private static bool IsRefused(string[] errorLines, string commit, string reason) =>
+        Array.Exists(errorLines, line => line.EndsWith($"{HookRefusal}{commit} {reason}", StringComparison.Ordinal));
 
     private static bool IsExecutable(string path) =>
         OperatingSystem.IsWindows() || File.GetUnixFileMode(path).HasFlag(UnixFileMode.UserExecute);
@@ -89,7 +93,7 @@ internal static class BranchUpdate
 
     private static Verdict CheckWithoutPush(string tree, string log)
     {
-        Verdict check = TreeCheck.Check(tree, log);
+        Verdict check = TreeCheck.RunCheck(tree, log);
         return check is Passed ? new Passed("has main already, nothing pushed") : MarkNotPushed(check);
     }
 
@@ -98,7 +102,6 @@ internal static class BranchUpdate
         : new Failed($"not pushed, {verdict.Report}");
 }
 
-// What is left to do for a pull request once its worktree is gone.
 internal interface IPreparation
 {
     Verdict Finish();

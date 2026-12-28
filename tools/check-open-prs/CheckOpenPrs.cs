@@ -2,7 +2,7 @@
 #:property RestoreLockedMode=true
 #:property UsesSharedTools=true
 #:property SharedHash=0eaa0a47e702
-#:property ToolHash=f9fd56cbf3a5
+#:property ToolHash=028f20576d70
 using System.ComponentModel;
 using System.Text.Json;
 
@@ -105,7 +105,6 @@ internal static class CheckOpenPrs
             Console.WriteLine($"#{number} is not an open ready pull request: not checked");
         }
 
-        // Each push runs the pre-push hook, which fetches into the clone and adds a worktree of its own.
         IEnumerable<IOutcome> outcomes = SideBySide.Run(
             items: choice.Chosen,
             atOnce: run.IsUpdate ? 1 : Math.Min(Environment.ProcessorCount, MostChecksAtOnce),
@@ -186,7 +185,6 @@ internal static class CheckOpenPrs
     private static CheckResult FetchAndCheck(PullRequest pullRequest, CheckRun run)
     {
         string tree = Path.Combine(run.Folder, $"tree-{pullRequest.Number}");
-        // An update merges into what the branch holds now, and never creates a deleted one again.
         string source = run.IsUpdate
             ? $"refs/heads/{pullRequest.Branch}"
             : $"refs/pull/{pullRequest.Number}/head";

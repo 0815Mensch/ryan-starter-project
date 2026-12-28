@@ -14,8 +14,6 @@ public sealed partial class CheckOpenPrsTests
 
     private const string Bread = "bread.txt";
 
-    private string Origin => Path.Combine(_folder, "acme", "menu.git");
-
     private string CheckRuns => Path.Combine(_markers, "checks");
 
     private string CountingCheck => $"""
@@ -219,7 +217,6 @@ public sealed partial class CheckOpenPrsTests
         RunGit(_clone, "checkout", "-q", "main");
     }
 
-    // Installed only now: the hook would also run the check for every push that sets a test up.
     private void InstallHook() =>
         WriteExecutable(InstalledHook, File.ReadAllText(Path.Combine(_clone, HookFile)));
 
