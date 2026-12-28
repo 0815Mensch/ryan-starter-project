@@ -59,6 +59,8 @@ Assumption: the computer has the memory and processors for both test runs at onc
   fails with a message.
 - [ ] 34. Given a checkout that builds, when the check runs, then the Python tests of `tools/local-bridge` run at the
   same time as the .NET tests. It ends only after both have ended, and fails if either fails. Ctrl-C stops both.
+- [ ] 35. Given the ModelBench tests, when they run, then those that build a project run beside each other and beside
+  the other tests. Only the tests that change the process environment run apart from all others.
 
 ### Shellcheck
 
@@ -81,7 +83,9 @@ A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
 ## Design
 - `.githooks/check`: after the build, the Python tests start as a background job of the script and `dotnet test`
   runs in front of it. The check then waits for the job, whether `dotnet test` passed or not. A background job of a
-  script ignores Ctrl-C, so the job resets that. Each run prints only when it fails, as before.
+  script ignores Ctrl-C, and `trap` in `dash` cannot undo that, so the job starts `uv` through
+  `env --default-signal=INT`. The test sends Ctrl-C to a check run by `sh`. Each run prints only when it fails,
+  as before.
 - ModelBench tests: `GraderTests` is split by subject into several classes, and the collection that ran the
   project-building classes one after another, apart from all other tests, is removed. Each class keeps its own
   `GraderFixture`, so no two classes share files. The collection of the tests that change the
@@ -90,4 +94,4 @@ A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
 
 ## Slices
 1. The Python tests run beside the .NET tests - tests: 34 (and 22) in `.githooks/test-check.sh`.
-2. The ModelBench tests that build run side by side - tests: the same ModelBench tests, the same number of them.
+2. The ModelBench tests that build run side by side - tests: 35, and the same ModelBench tests as before.
