@@ -40,7 +40,7 @@ The full check is `sh .githooks/check`. It runs once per commit, and the pre-pus
 - A push that says `running only the docs tests` counts as the passing result too: all other files passed the whole check before. The Proof of testing names `sh .githooks/check-docs.sh` and quotes that line.
 - `origin/main` moving on is no reason to merge it into your branch: the hook merges it in for the check. Merge it only on a conflict, when the change needs something new from it, or where coordinating-subagents, "Pull requests and branches", says so.
 - A subagent does not push: the session that started it pushes its branch, and that push is the run (coordinating-subagents, "On report").
-- Push before a review that reads the result (every kind but text, reviewing-work, "Text changes"): the review starts after the push, and it finds the result in the saved push output or the Proof of testing comment for that commit. None found is an Important finding, not a reason to run the check.
+- Push before a code, final or combined review, and before a `fix` pass after one of them: the review starts after the push, and it finds the result in the saved push output or the Proof of testing comment for that commit. None found is an Important finding, not a reason to run the check.
 - A commit with a passing result is not run again for the same commit and the same `origin/main`, not by a reviewer, not by the master. Exception: while CI is skipped and main has moved, coordinating-subagents, "Pull requests and branches", applies. A changed commit gets its own push.
 
 ## Accessibility

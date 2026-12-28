@@ -15,7 +15,7 @@ Reviews are done by fresh subagents, never by the author. Everything needed is i
 | Plan | The implementation plan is written, before any code | Spec, plan |
 | Code | The change is implemented, or one slice of a multi-slice spec | Spec, git range, coding-guidelines |
 | Security | Together with or after the code review | Spec, git range |
-| Text | Only `.md` files changed, none of them a spec, plan or design document | The criteria from the brief, git range |
+| Text | Only `.md` files changed, none of them a spec, plan or design document, or under `tools` or `tests` | The criteria from the brief, git range |
 | Final | The spec is finalized (for several slices, in the last slice's PR) | Finalized spec, branch, PR link |
 
 Two more kinds: `combined` ("Small changes") and `fix` ("The loop").
@@ -23,7 +23,7 @@ Two more kinds: `combined` ("Small changes") and `fix` ("The loop").
 ## One pass
 
 1. Take model and effort from your brief; without them, pick them from coordinating-subagents, "Model and effort".
-2. Before starting the reviewer, note `git rev-parse HEAD`, `git status --porcelain` and `git diff | sha256sum`. Start one new subagent of type `reviewer` ([reviewer.md](../../agents/reviewer.md): no edit or subagent tools) with that `model` and `effort`, and wait for it. If the type is not loaded, start a `general-purpose` one the same way (not a fork), and add to the review line in the PR that it ran without the tool block. The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `text`, write `Criteria: <the brief's Done when, word for word>` instead of `Spec:`. For kind `fix`, add `Findings: <the findings>`. For kinds code, final, combined and fix, add `Push output: <file of the push's output, or none yet>` (writing-code-well, "The full check"). Do not add your own conclusions or say what you expect. When it ends, compare all three again. If any differs, the reviewer changed the work: do not count this pass, report to the coordinating session what changed, and look at each change before discarding it, since some may be yours.
+2. Before starting the reviewer, note `git rev-parse HEAD`, `git status --porcelain` and `git diff | sha256sum`. Start one new subagent of type `reviewer` ([reviewer.md](../../agents/reviewer.md): no edit or subagent tools) with that `model` and `effort`, and wait for it. If the type is not loaded, start a `general-purpose` one the same way (not a fork), and add to the review line in the PR that it ran without the tool block. The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `text`, and a `fix` pass after it, write `Criteria: <the brief's Done when, word for word>` instead of `Spec:`, and no `Push output`. For kind `fix`, add `Findings: <the findings>`. For kinds code, final, combined and fix, add `Push output: <file of the push's output, or none yet>` (writing-code-well, "The full check"). Do not add your own conclusions or say what you expect. When it ends, compare all three again. If any differs, the reviewer changed the work: do not count this pass, report to the coordinating session what changed, and look at each change before discarding it, since some may be yours.
 3. If there is no subagent tool, do not review your own work and do not call it ready. Commit what you have, and end with `BLOCKED` naming the reviews that are missing, for whoever gave you the task, who runs them. Write no code against a spec, plan or design that had no clean review and was not accepted or waived.
 4. Apply the findings. If one is wrong, answer it with proof in the PR instead of dropping it silently. If one changes something the user decided, ask the user first.
 5. In the PR description, the result is one line: see writing-pr-descriptions.
@@ -54,7 +54,7 @@ A change of kind Text gets one `text` pass in place of code, security and final:
 
 The state of all open pull requests in one call: `(cd tools/pr-status && dotnet run PrStatus.cs)`. It reads both comments by the commit they name.
 
-Post both comments once, when the review is clean and the push of the last commit has passed. A pass that is not clean gets no comment of its own: its findings go into that one table with their status. Only a commit after that needs new comments. Each result stands in one place: the criteria in the review comment, the runs in the proof, neither in the description.
+Post both comments once, when the review is clean and the push of the last commit has passed. A pass that is not clean gets no comment of its own: its findings go into that one table with their status. Only a commit after that needs new comments. Each result stands in one of them: the criteria in the review comment, the runs in the proof.
 
 The final, combined or text review is clean, and its **review result** comment is on the PR, with the acceptance criteria table (one row per criterion). A design document without code gets only the spec review: it must be clean, and there is no table. An earlier slice's PR is ready after its clean combined pass; its boxes stay `[ ]` until the last slice's PR.
 
