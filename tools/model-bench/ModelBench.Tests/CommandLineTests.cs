@@ -83,6 +83,8 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("a local model", "gpt-oss:20b", "--builds", "local")]
     [InlineData("takes no setup", "haiku", "--report")]
     [InlineData("takes no setup", "--self-test", "haiku")]
+    [InlineData("cannot be used together", "--report", "--self-test")]
+    [InlineData("cannot be used together", "--self-test", "--report")]
     public void Assert_a_wrong_call_is_refused_with_the_reason(string reason, params string[] arguments)
     {
         FormatException refusal =

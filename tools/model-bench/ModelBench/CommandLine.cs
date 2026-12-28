@@ -76,8 +76,8 @@ public sealed class CommandLine(
         {
             command = argument switch
             {
-                "--report" => command with { Task = BenchTask.Report },
-                SelfTestFlag => command with { Task = BenchTask.SelfTest },
+                "--report" => WithTask(command, BenchTask.Report),
+                SelfTestFlag => WithTask(command, BenchTask.SelfTest),
                 _ when argument.StartsWith("--", StringComparison.Ordinal) => SetOption(command, argument, left),
                 _ => command with { Setups = [.. command.Setups.Append(ParseSetup(argument)).Distinct()] },
             };
@@ -122,6 +122,11 @@ public sealed class CommandLine(
             ? set(command, value)
             : throw new FormatException($"{name} needs a value.");
     }
+
+    private static RunCommand WithTask(RunCommand command, BenchTask task) =>
+        command.Task is BenchTask.Runs || command.Task == task
+            ? command with { Task = task }
+            : throw new FormatException($"--report and {SelfTestFlag} cannot be used together.");
 
     private static RunCommand CheckSetups(RunCommand command)
     {
