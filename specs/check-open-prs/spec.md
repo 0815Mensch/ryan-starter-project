@@ -12,9 +12,9 @@ While CI is skipped, every open pull request that is ready (not a draft) and not
 - [x] 6. When main, the list or a pull request cannot be fetched, it says so and exits with 1; it never reports that one as passed. When the comments of a pull request cannot be read, it says so, exits with 1 and starts no further check, as criterion 12 says.
 
 ### Named pull requests
-- [ ] 13. Given pull request numbers as arguments, then only those are checked and get a line, in the order of the list, each once however often it is named, and the last line counts only them. A named fork is skipped as in criterion 4. Without numbers every one is checked, as before.
-- [ ] 14. Given a number that is no open ready pull request (closed, unknown or a draft), then a line before the others says so, the other named ones are still checked, and it exits with 1. The last line counts it neither as checked nor as failed: when a number is missing it ends with `<n> not checked`, or `<m> failed, <n> not checked` when a checked one failed; otherwise with `all pass` or `<m> failed`, as before.
-- [ ] 15. Given an argument that is no positive whole number, then one line names every such argument, nothing is checked and it exits with 1.
+- [x] 13. Given pull request numbers as arguments, then only those are checked and get a line, in the order of the list, each once however often it is named, and the last line counts only them. A named fork is skipped as in criterion 4. Without numbers every one is checked, as before.
+- [x] 14. Given a number that is no open ready pull request (closed, unknown or a draft), then a line before the others says so, the other named ones are still checked, and it exits with 1. The last line counts it neither as checked nor as failed: when a number is missing it ends with `<n> not checked`, or `<m> failed, <n> not checked` when a checked one failed; otherwise with `all pass` or `<m> failed`, as before.
+- [x] 15. Given an argument that is no positive whole number, then one line names every such argument, nothing is checked and it exits with 1.
 
 ### Speed
 - [x] 10. Given several open pull requests, then their checks run side by side: as many at once as the machine has processors, at most 8.
@@ -29,9 +29,3 @@ While CI is skipped, every open pull request that is ready (not a draft) and not
 
 ### Use
 - [x] 7. The coordinating-subagents skill says to use it.
-
-## Design
-As in [pr-status](../pr-status/spec.md), "Design": both tools share the rule for the numbers. This tool chooses from the list after the drafts are left out.
-
-## Slices
-1. Both tools take pull request numbers - tests: criteria 13 to 15 here; 7 and 10 to 12 of pr-status

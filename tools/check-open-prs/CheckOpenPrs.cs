@@ -1,10 +1,9 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
 #:property UsesSharedTools=true
-#:property SharedHash=95730a47d48f
+#:property SharedHash=8dc4887448a7
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.Text.Json;
 
 namespace Tools;
@@ -21,16 +20,9 @@ internal static class CheckOpenPrs
 
     public static int Main(string[] arguments)
     {
-        string[] notNumbers = arguments.Where(argument => !IsPullRequestNumber(argument)).ToArray();
-        if (notNumbers.Length > 0)
-        {
-            Console.WriteLine($"Not a pull request number: {string.Join(", ", notNumbers)}");
-            return 1;
-        }
-
         try
         {
-            return CheckAll(arguments.Select(ParseNumber).Distinct().ToList());
+            return PullRequestNumbers.Run(arguments, report: CheckAll);
         }
         catch (Exception failure) when (IsFromAProgram(failure) || IsFromAFile(failure))
         {
@@ -39,17 +31,11 @@ internal static class CheckOpenPrs
         }
     }
 
-    private static bool IsPullRequestNumber(string argument) =>
-        int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out int number) && number > 0;
-
-    private static int ParseNumber(string argument) => int.Parse(argument, CultureInfo.InvariantCulture);
-
     private static bool IsFromAProgram(Exception failure) =>
         failure is InvalidOperationException or Win32Exception or JsonException;
 
     private static bool IsFromAFile(Exception failure) => failure is IOException or UnauthorizedAccessException;
 
-    // With no numbers, every open ready pull request is checked; with numbers, only those.
     private static int CheckAll(List<int> numbers)
     {
         ProgramRun.ReadOutput("git", "fetch", "-q", GitHub.Remote, $"+refs/heads/main:{MainRef}");
@@ -58,53 +44,54 @@ internal static class CheckOpenPrs
         List<PullRequest> readyPullRequests = ReadOpenPullRequests(repository)
             .Where(pullRequest => !pullRequest.IsDraft)
             .ToList();
-        List<PullRequest> pullRequests = ChooseChecked(readyPullRequests, numbers);
-        List<int> notReady = NotReady(numbers, pullRequests);
+        PullRequestChoice<PullRequest> choice = PullRequestNumbers.Choose(
+            listed: readyPullRequests,
+            numbers: numbers,
+            readNumber: pullRequest => pullRequest.Number);
         string folder = Directory.CreateTempSubdirectory("check-open-prs-").FullName;
         int failedCount;
         try
         {
-            failedCount = CheckAndReport(pullRequests, notReady, repository, mainCommit, folder);
+            failedCount = CheckAndReport(choice, repository, mainCommit, folder);
         }
         finally
         {
             DeleteUnlessItHoldsLogs(folder);
         }
 
-        string summary = failedCount == 0 ? "all pass" : $"{failedCount} failed";
-        int checkedCount = pullRequests.Count(pullRequest => !pullRequest.IsFork);
+        int checkedCount = choice.Chosen.Count(pullRequest => !pullRequest.IsFork);
+        int missingCount = choice.Missing.Count;
         Console.WriteLine(
             $"Checked {checkedCount} of the open pull requests against main {mainCommit[..GitHub.ShortCommitLength]}:"
-            + $" {summary}.");
-        return failedCount == 0 ? 0 : 1;
+            + $" {Summarize(failedCount, missingCount)}.");
+        return failedCount == 0 && missingCount == 0 ? 0 : 1;
     }
 
-    private static List<PullRequest> ChooseChecked(List<PullRequest> readyPullRequests, List<int> numbers) =>
-        numbers.Count == 0
-            ? readyPullRequests
-            : readyPullRequests.Where(pullRequest => numbers.Contains(pullRequest.Number)).ToList();
-
-    private static List<int> NotReady(List<int> numbers, List<PullRequest> pullRequests) =>
-        numbers.Where(number => !pullRequests.Exists(pullRequest => pullRequest.Number == number)).ToList();
+    private static string Summarize(int failedCount, int missingCount) => (failedCount, missingCount) switch
+    {
+        (0, 0) => "all pass",
+        (_, 0) => $"{failedCount} failed",
+        (0, _) => $"{missingCount} not checked",
+        _ => $"{failedCount} failed, {missingCount} not checked",
+    };
 
     private static int CheckAndReport(
-        List<PullRequest> pullRequests,
-        List<int> notReady,
+        PullRequestChoice<PullRequest> choice,
         string repository,
         string mainCommit,
         string folder)
     {
-        foreach (int number in notReady)
+        foreach (int number in choice.Missing)
         {
             Console.WriteLine($"#{number} is not an open ready pull request: not checked");
         }
 
         IEnumerable<IOutcome> outcomes = SideBySide.Run(
-            items: pullRequests,
+            items: choice.Chosen,
             atOnce: Math.Min(Environment.ProcessorCount, MostChecksAtOnce),
             work: pullRequest => CheckUnlessFromFork(pullRequest, repository, mainCommit, folder));
-        int failedCount = notReady.Count;
-        foreach ((PullRequest pullRequest, IOutcome outcome) in pullRequests.Zip(outcomes))
+        int failedCount = 0;
+        foreach ((PullRequest pullRequest, IOutcome outcome) in choice.Chosen.Zip(outcomes))
         {
             switch (outcome)
             {
