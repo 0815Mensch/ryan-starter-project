@@ -40,6 +40,7 @@ The commands are for Linux or Git Bash.
 
 Needs the .NET 10 SDK and [uv](https://docs.astral.sh/uv/). On Ubuntu 24.04, `./install.sh` sets up both.
 It also installs a pre-push hook that builds and tests each pushed commit with `origin/main` merged in (`sh .githooks/install` alone elsewhere).
+The check (`sh .githooks/check`) also runs [shellcheck](https://www.shellcheck.net) over every shell script and hook. It downloads a pinned version on first use, with `curl`; there is one for Linux x86_64 and for Git Bash on Windows, and on other systems the check fails.
 
     dotnet build
     dotnet test
