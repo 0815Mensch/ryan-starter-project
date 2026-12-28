@@ -7,16 +7,15 @@ die() {
 }
 
 name_record() {
-  main_commit=$1
+  merged_main=$1
   tree=$(git rev-parse 'HEAD^{tree}')
-  printf '%s-%s\n' "$tree" "${main_commit:-none}"
+  printf '%s-%s\n' "$tree" "${merged_main:-none}"
 }
 
 has_only_committed_files() {
   changes=$(git status --porcelain --untracked-files=normal --ignore-submodules=none) || return 1
   [ -z "$changes" ] || return 1
   marked_files=$(git ls-files -v) || return 1
-  # Any tag but H, such as of skip-worktree or assume-unchanged, is a file git may not compare.
   ! printf '%s\n' "$marked_files" | grep --quiet '^[^H]'
 }
 
@@ -28,25 +27,27 @@ print_countable_record() {
   name_record "$checked_main"
 }
 
-action=${1-} argument=${2-}
-records=$(git rev-parse --git-common-dir)/passed-checks
+action=${1-}
+started_record=${2-}
+wanted_main=${2-}
+records_folder=$(git rev-parse --git-common-dir)/passed-checks
 case $action in
   start)
     record=$(print_countable_record)
     if [ -n "$record" ]; then
-      rm -f -- "${records:?}/$record"
+      rm -f -- "${records_folder:?}/$record"
     fi
     printf '%s\n' "$record"
     ;;
   record)
-    if [ -n "$argument" ] && [ "$(print_countable_record)" = "$argument" ]; then
-      mkdir -p "$records"
-      : >"$records/$argument"
+    if [ -n "$started_record" ] && [ "$(print_countable_record)" = "$started_record" ]; then
+      mkdir -p "$records_folder"
+      : >"$records_folder/$started_record"
     fi
     ;;
   find)
-    record=$(name_record "$argument")
-    [ -f "$records/$record" ]
+    record=$(name_record "$wanted_main")
+    [ -f "$records_folder/$record" ]
     ;;
   *) die "unknown action '$action'" ;;
 esac

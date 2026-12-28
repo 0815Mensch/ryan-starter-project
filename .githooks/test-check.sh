@@ -170,23 +170,26 @@ PATH=$path_without_mock_git
 refuses 'a name git can only print quoted'
 says 'check-shell: cannot check'
 
-records=.git/passed-checks
-forget_passes() { rm -rf "$records"; }
-print_head_record() { printf '%s/%s-%s' "$records" "$(git rev-parse 'HEAD^{tree}')" "$1"; }
+records_folder=.git/passed-checks
+forget_passes() { rm -rf "$records_folder"; }
 expect_recorded() {
-  [ -f "$(print_head_record "$2")" ] || fail "$1: want a recorded pass"
+  case_name=$1 main_commit=$2
+  record=$records_folder/$(git rev-parse 'HEAD^{tree}')-$main_commit
+  [ -f "$record" ] || fail "$case_name: want a recorded pass"
 }
 expect_not_recorded() {
-  [ -z "$(find "$records" -type f 2>/dev/null)" ] || fail "$1: want no recorded pass"
-}
-check_clean_checkout() {
-  git checkout -q -- .
-  forget_passes
-  run_as_is "${1:-green}"
+  case_name=$1
+  [ -z "$(find "$records_folder" -type f 2>/dev/null)" ] || fail "$case_name: want no recorded pass"
 }
 check_checkout_as_is() {
+  mock_case=${1:-green}
   forget_passes
-  run_as_is "${1:-green}"
+  run_as_is "$mock_case"
+}
+check_clean_checkout() {
+  mock_case=${1:-green}
+  git checkout -q -- .
+  check_checkout_as_is "$mock_case"
 }
 
 check_clean_checkout
@@ -252,6 +255,21 @@ for failure in build test; do
   refuses "$failure after a pass"
   expect_not_recorded "a failed $failure after a pass"
 done
+
+mkdir "$tmp/without-uv"
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v sh)" >"$tmp/without-uv/sh"
+# A tool may itself be a script that needs the whole PATH.
+for tool in git grep rm; do
+  printf '#!/bin/sh\nPATH="%s" exec "%s" "$@"\n' "$PATH" "$(command -v "$tool")" >"$tmp/without-uv/$tool"
+done
+cp "$tmp/bin/dotnet" "$tmp/without-uv/dotnet"
+chmod +x "$tmp/without-uv"/*
+check_clean_checkout
+PATH="$tmp/without-uv" sh .githooks/check >"$tmp/out" 2>&1
+got=$?
+refuses 'a check without uv after a pass'
+says 'No uv'
+expect_not_recorded 'a check without uv after a pass'
 
 forget_passes
 : >"$DOTNET_LOG"
