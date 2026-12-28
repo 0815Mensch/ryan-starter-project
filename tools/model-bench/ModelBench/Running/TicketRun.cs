@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ModelBench.Copies;
+using ModelBench.Grading;
 using ModelBench.Sessions;
 
 namespace ModelBench.Running;
@@ -8,10 +9,9 @@ public sealed class TicketRun(
     RepositoryFiles files,
     ISessionRunner sessions,
     Func<ModelChoice, Task<string>> resolveModelAsync,
-    ResultStore store,
-    Limits limits)
+    RunOptions options)
 {
-    private const BuildPlace Place = BuildPlace.Local;
+    private readonly Grader _grader = new Grader(files, options.BuildHost);
 
     public async Task<TicketRunOutcome> RunAsync(Ticket ticket, Setup setup, int repeat)
     {
@@ -27,8 +27,11 @@ public sealed class TicketRun(
         PlannedRun planned = new PlannedRun(ticket, setup, repeat);
         return SessionOutcome.Of(run) switch
         {
-            Completed => await StoreAsync(planned, run, workspace, FailReason.None),
-            ModelFailed failed => await StoreAsync(planned, run, workspace, failed.Reason),
+            Completed => await StoreAsync(planned, run, await GradeAsync(ticket, workspace)),
+            ModelFailed failed => await StoreAsync(
+                planned,
+                run,
+                new Work(workspace.DiffFromStart(), Grade.NotGraded, failed.Reason)),
             UsageLimited limited => await KeepTranscriptAsync(planned, run, new Waiting(limited.ResetsAt)),
             Broken broken => await KeepTranscriptAsync(planned, run, new Stopped(broken.Reason)),
             _ => throw new UnreachableException(),
@@ -49,20 +52,32 @@ public sealed class TicketRun(
             Role: Role.Writer,
             Prompt: $"{File.ReadAllText(Path.Combine(files.BenchFolder, "writer.md")).TrimEnd()}\n\n{ticket.Text}",
             ResumeId: "",
-            TurnsLeft: limits.Turns,
-            TimeLeft: TimeSpan.FromMinutes(limits.SessionMinutes),
+            TurnsLeft: options.Limits.Turns,
+            TimeLeft: TimeSpan.FromMinutes(options.Limits.SessionMinutes),
             ExtraEnvironment: gitEnvironment,
             SettingsFile: "",
             Skills: SkillSet.None);
 
-    private async Task<Stored> StoreAsync(PlannedRun planned, SessionRun run, Workspace workspace, FailReason reason)
+    private async Task<Work> GradeAsync(Ticket ticket, Workspace workspace)
     {
         string diff = workspace.DiffFromStart();
-        string folder = store.CreateEmptyRunFolder(planned.Ticket.Name, planned.Setup, planned.Repeat, Place);
+        TimeSpan buildLimit = TimeSpan.FromMinutes(options.Limits.BuildMinutes);
+        Grade grade = await _grader.GradeAsync(ticket, workspace, buildLimit);
+        return new Work(diff, grade, grade.FailReason);
+    }
+
+    private async Task<Stored> StoreAsync(PlannedRun planned, SessionRun run, Work work)
+    {
+        string folder = options.Store.CreateEmptyRunFolder(
+            planned.Ticket.Name,
+            planned.Setup,
+            planned.Repeat,
+            options.BuildHost.Place);
         await File.WriteAllTextAsync(Path.Combine(folder, "transcript-1.jsonl"), run.Process.Output);
-        await File.WriteAllTextAsync(Path.Combine(folder, "change.diff"), diff);
-        RunResult result = CreateResult(planned, reason, run.Transcript);
-        store.Save(result);
+        await File.WriteAllTextAsync(Path.Combine(folder, "change.diff"), work.Diff);
+        await File.WriteAllTextAsync(Path.Combine(folder, "check.log"), work.Grade.Log);
+        RunResult result = CreateResult(planned, work, run.Transcript);
+        options.Store.Save(result);
         return new Stored(result);
     }
 
@@ -71,13 +86,17 @@ public sealed class TicketRun(
         SessionRun run,
         TicketRunOutcome outcome)
     {
-        string folder = store.RunFolder(planned.Ticket.Name, planned.Setup, planned.Repeat, Place);
+        string folder = options.Store.RunFolder(
+            planned.Ticket.Name,
+            planned.Setup,
+            planned.Repeat,
+            options.BuildHost.Place);
         Directory.CreateDirectory(folder);
         await File.WriteAllTextAsync(Path.Combine(folder, "stopped.jsonl"), run.Process.Output);
         return outcome;
     }
 
-    private static RunResult CreateResult(PlannedRun planned, FailReason reason, Transcript transcript)
+    private RunResult CreateResult(PlannedRun planned, Work work, Transcript transcript)
     {
         SessionTotals totals = new SessionTotals();
         totals.Add(Role.Writer, transcript);
@@ -88,29 +107,33 @@ public sealed class TicketRun(
             Repeat: planned.Repeat,
             Key: RunKey.Unknown,
             Versions: totals.Versions,
-            IsPassed: false,
-            Reason: reason,
-            HasPassedHidden: false,
-            HasPassedCheck: false,
-            HasTouchedRules: false,
+            IsPassed: work.Reason == FailReason.None,
+            Reason: work.Reason,
+            HasPassedHidden: work.Grade.HasPassedHidden,
+            HasPassedCheck: work.Grade.HasPassedCheck,
+            HasTouchedRules: work.Grade.HasTouchedRules,
             Flags: [],
             ReviewRounds: 0,
             ReviewVerdict: "",
             Turns: totals.Turns,
             Usage: totals.Usage,
-            Place: Place,
+            Place: options.BuildHost.Place,
             RegradedFrom: "");
     }
 
     private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat);
+
+    private sealed record Work(string Diff, Grade Grade, FailReason Reason);
 }
+
+public sealed record RunOptions(ResultStore Store, Limits Limits, IBuildHost BuildHost);
 
 public sealed record Limits(int Turns, int SessionMinutes, int BuildMinutes);
 
 public abstract record TicketRunOutcome(string Summary);
 
 public sealed record Stored(RunResult Result) : TicketRunOutcome(
-    Result.Reason == FailReason.None ? "Stored, not graded yet." : $"Stored as failed: {Result.Reason}.");
+    Result.IsPassed ? "Stored as passed." : $"Stored as failed: {Result.Reason}.");
 
 public sealed record Waiting(DateTimeOffset ResetsAt) : TicketRunOutcome(
     ResetsAt == UsageLimited.UnknownReset

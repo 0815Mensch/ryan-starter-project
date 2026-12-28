@@ -1,4 +1,5 @@
 using ModelBench.Copies;
+using ModelBench.Grading;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
@@ -49,12 +50,40 @@ public sealed class TicketRunTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_an_ungraded_run_is_not_passed()
+    public async Task Assert_a_run_that_passes_both_grades_is_stored_as_passed()
     {
         RunResult result = Assert.IsType<Stored>(await RunAsync(MockFixture("session.jsonl"))).Result;
 
-        Assert.False(result.IsPassed);
+        Assert.True(result.IsPassed);
         Assert.Equal(FailReason.None, result.Reason);
+        Assert.True(result is { HasPassedHidden: true, HasPassedCheck: true, HasTouchedRules: false });
+        Assert.Contains("built", ReadRunFile("check.log"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_run_that_fails_a_grade_is_stored_as_failed()
+    {
+        MockBuildHost host = MockBuildHost.Answering(new Ran(MockSessions.Finish("a red test")));
+
+        TicketRunOutcome outcome = await RunAsync(MockFixture("session.jsonl"), host);
+
+        RunResult result = Assert.IsType<Stored>(outcome).Result;
+
+        Assert.False(result.IsPassed);
+        Assert.Equal(FailReason.HiddenTestsFailed, result.Reason);
+        Assert.Contains("a red test", ReadRunFile("check.log"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_lost_build_host_stops_and_stores_nothing()
+    {
+        MockBuildHost host = MockBuildHost.Answering(new Lost("the sandbox is gone"));
+
+        InvalidOperationException stop = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => RunAsync(MockFixture("session.jsonl"), host));
+
+        Assert.Contains("the sandbox is gone", stop.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(RunFolder));
     }
 
     [Fact]
@@ -63,6 +92,7 @@ public sealed class TicketRunTests : IDisposable
         RunResult result = Assert.IsType<Stored>(await RunAsync(MockFixture("turn-cap.jsonl"))).Result;
 
         Assert.Equal(FailReason.TurnCap, result.Reason);
+        Assert.False(result.IsPassed);
         Assert.True(ResultStore.TryRead(RunFolder, out _));
     }
 
@@ -105,12 +135,14 @@ public sealed class TicketRunTests : IDisposable
         await RunAsync(MockFixture("session.jsonl"));
         await RunAsync(MockFixture("not-logged-in.jsonl"));
 
-        Assert.Equal(["change.diff", "result.json", "stopped.jsonl", "transcript-1.jsonl"], ListRunFiles());
+        Assert.Equal(
+            ["change.diff", "check.log", "result.json", "stopped.jsonl", "transcript-1.jsonl"],
+            ListRunFiles());
         Assert.Equal(Fixture.Read("session.jsonl"), ReadRunFile("transcript-1.jsonl"));
 
         await RunAsync(MockFixture("turn-cap.jsonl"));
 
-        Assert.Equal(["change.diff", "result.json", "transcript-1.jsonl"], ListRunFiles());
+        Assert.Equal(["change.diff", "check.log", "result.json", "transcript-1.jsonl"], ListRunFiles());
     }
 
     [Fact]
@@ -142,14 +174,17 @@ public sealed class TicketRunTests : IDisposable
         return outcome;
     }
 
-    private Task<TicketRunOutcome> RunAsync(MockSessions sessions)
+    private Task<TicketRunOutcome> RunAsync(MockSessions sessions) =>
+        RunAsync(sessions, MockBuildHost.Passing);
+
+    private Task<TicketRunOutcome> RunAsync(MockSessions sessions, MockBuildHost host)
     {
+        Limits limits = new Limits(Turns: 20, SessionMinutes: 5, BuildMinutes: 1);
         TicketRun run = new TicketRun(
             _repository.Files,
             sessions,
             MockSessions.ResolveModelAsync,
-            _store,
-            new Limits(Turns: 20, SessionMinutes: 5, BuildMinutes: 1));
+            new RunOptions(_store, limits, host));
         return run.RunAsync(_repository.ReadTicket(), Haiku, repeat: 1);
     }
 
