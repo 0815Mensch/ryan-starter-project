@@ -10,6 +10,7 @@ namespace ModelBench;
 public sealed class CommandLine(
     ISessionRunner sessions,
     Func<ModelChoice, Task<string>> resolveModelAsync,
+    IReadOnlyDictionary<string, string> environment,
     TextWriter output)
 {
     private const int LargestNumber = 10_000;
@@ -170,9 +171,9 @@ public sealed class CommandLine(
                 $"--ticket needs one of: {string.Join(", ", tickets.Select(ticket => ticket.Name))}");
     }
 
-    private static LocalBuildHost CreateBuildHost(BuildPlace place) =>
+    private LocalBuildHost CreateBuildHost(BuildPlace place) =>
         place == BuildPlace.Local
-            ? new LocalBuildHost()
+            ? new LocalBuildHost(environment)
             : throw new InvalidOperationException("The sandbox is not built yet: call with --builds local.");
 
     private async Task<ExitCode> RunSelfTestsAsync(RunCommand command, RepositoryFiles files)
