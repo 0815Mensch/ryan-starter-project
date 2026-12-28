@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up Ubuntu 24.04, with the .NET SDK and uv, to build and test this repo. Safe to run again.
+# For Ubuntu 24.04. Safe to run again.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
@@ -17,7 +17,7 @@ run_as_root() {
     local as_root=()
     if ((EUID != 0)); then
         sudo -n true 2>/dev/null || die "run as root or with password-free sudo to run: $*"
-        as_root=(sudo -n -H)
+        as_root=(sudo -n --set-home)
     fi
     "${as_root[@]}" "$@"
 }
@@ -31,8 +31,8 @@ apt_install() {
 
 # /opt and /usr/local/bin, so that every user can run it.
 install_uv() {
-    command -v pipx >/dev/null || apt_install ca-certificates pipx
-    run_as_root env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install "uv==$uv_version" </dev/null
+    [[ -x /usr/bin/pipx ]] || apt_install ca-certificates pipx
+    run_as_root env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin /usr/bin/pipx install "uv==$uv_version" </dev/null
 }
 
 has_sdk || apt_install ca-certificates dotnet-sdk-10.0

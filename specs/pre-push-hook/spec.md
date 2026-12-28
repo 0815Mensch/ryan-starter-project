@@ -25,9 +25,9 @@ The first run of the check on a machine downloads the Python packages, and Pytho
 - [x] 12. Given a failing test, when the check runs, then it fails and prints the test's name and message.
 - [x] 13. Given a package missing from or left over in a `packages.lock.json`, when the check runs, then it fails with a message.
 - [x] 14. Given a broken git hook or merge guard, when the check runs, also in CI, then it fails.
-- [ ] 17. Given a failing Python test in `tools/local-bridge`, when the check runs, also in CI, then it fails and prints
+- [x] 17. Given a failing Python test in `tools/local-bridge`, when the check runs, also in CI, then it fails and prints
   the test's name and message.
-- [ ] 18. Given a machine without `uv`, when the check runs, then it fails with a message that says `uv` is missing and
+- [x] 18. Given a machine without `uv`, when the check runs, then it fails with a message that says `uv` is missing and
   how to get it: `./install.sh` on Ubuntu, elsewhere the uv installation page.
-- [ ] 19. Given a `tools/local-bridge/uv.lock` that does not match its `pyproject.toml`, when the check runs, then it
+- [x] 19. Given a `tools/local-bridge/uv.lock` that does not match its `pyproject.toml`, when the check runs, then it
   fails with a message.
