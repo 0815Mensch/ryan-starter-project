@@ -6,6 +6,12 @@ Which model, effort level and way of working can be trusted with which kind of t
 
 It is being built: [the runner](../../tools/model-bench/README.md) can run a model on a ticket with [this prompt](../../tools/model-bench/writer.md), store the result, grade it, refuse shell commands that are not on its list and flag paths outside its folder, but there are no tickets yet.
 
+## Bubblewrap, for runs in the cloud
+
+With `--builds bwrap` on Linux, each build, test and shell command of a model runs in a [bubblewrap](https://github.com/containers/bubblewrap) sandbox: no network, and of the computer's files only its programs, the NuGet packages and the copy the model works on. Claude Code itself runs outside. How to use it and what it does not hold back: [the runner's README](../../tools/model-bench/README.md).
+
+Tried in a cloud session on 28 Dec 2026, bubblewrap 0.9.0, .NET SDK 10.0.116: the project's check took 27 s inside, and 11 s with NuGet's audit switched off, which waits for the network.
+
 ## Sandbox check
 
 Sessions of local models, and the builds and tests of a run, are to run in Docker Sandboxes (`sbx`). This was tried on a Windows 11 PC on 27 Dec 2026, with `sbx` 0.57.0 and the `shell` image `docker.io/sbx/shell@sha256:8c717c549fb6…` (Debian 13). Sharing, the network rules and the offline build all worked.

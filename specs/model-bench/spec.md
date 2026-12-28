@@ -21,7 +21,7 @@ Task 0 of the earlier plan could not be done as written: its wrapper checks need
 
 The order of work is the same for both; only the run itself differs.
 
-- **A. A small first run after stage 1.** `haiku@low` and `sonnet@low`, without skills, on the three tier 1 tickets and `3-3-loan-limit`, 3 repeats: 24 sessions. It shows which of them passes one-line bugs and one change across files, at what token cost, and it tries the runner on real sessions before the large run. It shows no quality score, nothing about skills, reviewers or local models. It needs no sandbox and no PC: any computer with Claude Code signed in, also a cloud session. Its builds run on that computer (criterion 30). It is a trial: a later change to the runner's rules makes its results outdated, so they may not appear in the final comparison, and its tokens are then spent for the early look alone.
+- **A. A small first run after stage 1.** `haiku@low` and `sonnet@low`, without skills, on the three tier 1 tickets and `3-3-loan-limit`, 3 repeats: 24 sessions. It shows which of them passes one-line bugs and one change across files, at what token cost, and it tries the runner on real sessions before the large run. It shows no quality score, nothing about skills, reviewers or local models. It needs no sandbox and no PC: any computer with Claude Code signed in, also a cloud session. Its builds run on that computer (criterion 30) or, in a cloud session, in bubblewrap there (criterion 36). It is a trial: a later change to the runner's rules makes its results outdated, so they may not appear in the final comparison, and its tokens are then spent for the early look alone.
 - **B. Nothing is run until everything is merged** (the position of 2026-12-25). Not chosen.
 
 ## Stages
@@ -40,13 +40,14 @@ In:
 - An invented C# project (a neighbourhood tool library, "Toolshed") and 15 tickets in 5 tiers, 3 per tier, each run 3 times. All of it is files in this repository.
 - Claude models in Claude Code on the normal login. Local models through Ollama, in one of six tools (the "wrappers"): Claude Code, OpenCode 1.19.6, Codex CLI, Pi, Qwen Code, Goose. A first stage compares them without skills; a second stage compares its two best with skills.
 - A sandbox (Docker Sandboxes, `sbx`) around every session of a local model and every build of code it wrote.
+- For runs of Claude models on Linux, such as a cloud session: a smaller sandbox (bubblewrap) around every build, test and shell command, not around Claude Code itself (criterion 36).
 - Setups: one session; one session with self-review (a fresh session of the same model); writer plus a different reviewer. Each with or without skills.
 - With skills: the repository's full way of working (`CLAUDE.md`, `AGENTS.md`, `.claude`, the scripts its skills run, subagents). No plugin. Without skills: bare.
 - A review test: every model reviews the same fixed changes, some clean, some with a planted defect, without skills and with skills.
 
 What replaces real work with skills: the ticket file is the tracker, a throwaway repository on disk replaces GitHub, nobody answers questions. So no user accepts a spec, and there is no pull request, review comment or CI.
 
-Out: a real tracker or remote, publishing results, Claude models in another wrapper, comparing wrappers with a reviewer, more than two wrappers with skills, OpenCode 2, other sandboxes.
+Out: a real tracker or remote, publishing results, Claude models in another wrapper, comparing wrappers with a reviewer, more than two wrappers with skills, OpenCode 2, sandboxes other than these two, Claude Code itself inside bubblewrap, limits on CPU, memory or disk there.
 
 Decided by the owner:
 - 15 invented tickets, 5 tiers, 3 repeats; lowest level first, a setup stops after the first tier it fails.
@@ -59,6 +60,7 @@ Decided by the owner:
 - Between wrappers with the same number of passed runs, a free, open-source wrapper comes before Claude Code; then the fewest tokens decide (27 Dec 2026).
 - The review test runs with skills too, and reports the two apart (27 Dec 2026).
 - A sandbox around every local model, which reaches only the model server.
+- `--builds bwrap` for cloud runs, with the limits criterion 36 names (28 Dec 2026).
 - Everything is public, hidden tests and references included. Future models may be trained on them.
 
 Assumptions, for the owner to change:
@@ -66,7 +68,9 @@ Assumptions, for the owner to change:
 - The runner is C#, like the repository's other tools for builds and pull requests.
 - The four first tickets (tier 1 and `3-3-loan-limit`) serve the first run, the first stage and the review test.
 - The first and the second stage run once per ticket, with thinking off and a context of at least 64000 tokens, on the same four tickets. The second stage has no reviewer.
-- A Claude session builds and tests code it wrote on the computer, with the user's rights. The README says so.
+- A Claude session builds and tests code it wrote on the computer, with the user's rights, unless `--builds bwrap` is given. The README says so.
+- With `--builds bwrap`, builds use the packages already in the computer's NuGet folder. A change that needs another package fails its build, as in the other sandbox.
+- With `--builds bwrap`, the list of allowed shell commands (criterion 12) stays as it is.
 - Writing a reference (`--reference`) is not a benchmark run and may happen before everything is merged.
 - A first-run ticket starts with a reference written by its author; `--reference` replaces it in stage 2.
 - The two best are the first two in the first stage's order (criterion 21) that have a passed run and can give subagents. One that cannot is shown as such, and the next takes its place.
@@ -114,7 +118,7 @@ Numbers 31 to 33 follow criterion 30: numbers are never changed.
 - [ ] 33. Given a `--wrappers-skills` call has made its runs, then its report shows what criterion 20 shows, and with a current result of both wrappers for every named model and ticket it records the winner with skills by the order of criterion 21. Otherwise, or with no passed run, it names none. A later setup with skills, with a local model, that names no wrapper uses that winner.
 
 ### Sandbox
-- [ ] 22. Given a session of a local model, or a build or test of a copy that holds code a local model wrote, then it runs in a new sandbox made from a prepared template, which shares only that one folder. Every other build or test the runner starts runs so too, unless `--builds local` is given (criterion 30).
+- [ ] 22. Given a session of a local model, or a build or test of a copy that holds code a local model wrote, then it runs in a new sandbox made from a prepared template, which shares only that one folder. Every other build or test the runner starts runs so too, unless `--builds local` (criterion 30) or `--builds bwrap` (criterion 36) is given. Criteria 23, 24 and 26 are about this sandbox; criterion 36 says what holds in bubblewrap instead.
 - [ ] 23. Given such a sandbox, then a session's only network target is the runner's model proxy, which passes only the two model calls, and a build or test has no network target.
 - [ ] 24. Given the runner has made a sandbox, then before using it, it removes the instruction files above the shared folder and checks that the sandbox is closed as criteria 22 and 23 say. If a check fails, it stops and stores nothing.
 - [ ] 25. Given a session of a local model has ended, then the runner trusts nothing in a folder the sandbox could write: it takes only the plain files into a fresh repository, with every instruction and settings file as in the start, and never runs anything on the computer in such a folder.
@@ -127,7 +131,8 @@ Numbers 31 to 33 follow criterion 30: numbers are never changed.
 - [ ] 34. Given `--review-test`, then each model also reviews each of the 12 cases 3 times with skills, as a reviewer with skills does in a run: 72 reviews per model, 36 without skills and 36 with. The two are never added up. A local model reviews with skills in the wrapper of the second stage's winner. (Number 34 follows criterion 33.)
 
 ### Where builds run
-- [ ] 30. Given `--builds local`, then the builds and tests the runner starts run on the computer, in a throwaway duplicate. It is refused for a setup or review with a local model. Results and reviews built on the computer are kept in folders of their own, which a sandbox run never empties or overwrites, and results built in different places are never added up. Given `--regrade`, then stored results that are still current are graded again in the sandbox from their stored change, without a new session, and stored as sandbox results; reviews are not.
+- [ ] 30. Given `--builds local`, then the builds and tests the runner starts run on the computer, in a throwaway duplicate. It is refused for a setup or review with a local model. Results and reviews are kept in folders of their own for each place (the computer, the sandbox, bubblewrap), which a run elsewhere never empties or overwrites, and results built in different places are never added up. Given `--regrade`, then stored results built on the computer that are still current are graded again in the sandbox from their stored change, without a new session, and stored as sandbox results; reviews are not.
+- [ ] 36. (The number follows criterion 35.) Given `--builds bwrap`, on Linux, then every build and test the runner starts, and every shell command a Claude model gives, runs in a new bubblewrap sandbox; Claude Code and its file tools stay outside. Inside there is no network (no proxy, no loopback of the computer, no DNS), and of the computer's files only the system's programs, the NuGet packages and the copy; only the copy, without its `.git`, can be written. No variable of the user is handed in, and nothing a command starts outlives it. The project's check and `dotnet test` pass inside. Before a session and before each build the runner checks from inside that this holds, and before a ticket's first session that its unchanged start builds there; if not, it stops and stores nothing. It is refused for a setup or review with a local model, and on another system than Linux. Known limits, which the README states: the kernel is shared with the computer; CPU, memory and disk are not limited; Read, Edit, Write, Glob and Grep are held only by the guard of criterion 12.
 
 ## Design
 
@@ -147,7 +152,7 @@ tools/model-bench/
 - A setup is `writer[@level]`, an optional `reviewer[@level]`, skills yes or no, and the wrapper of its local roles. A level is an effort (`low` to `max`) or, for a local model, thinking on or off. A missing level is the lowest.
 - A ticket's start is the project plus the repository's build rules plus the ticket's `start.diff`. Grading builds a fresh copy of it with the model's `src/` and the hidden tests.
 - Limits, all changeable: 200 turns and 60 minutes a session, 10 minutes a build.
-- Results are files in `bench-results/` (not committed): one folder per ticket, setup and repeat with the result, the transcripts, the change and the check log, under `runs/` for sandbox builds and `runs-local/` for builds on the computer. Reports are built from these.
+- Results are files in `bench-results/` (not committed): one folder per ticket, setup and repeat with the result, the transcripts, the change and the check log, under `runs/` for sandbox builds, `runs-local/` for builds on the computer and `runs-bwrap/` for builds in bubblewrap. Reports are built from these.
 - Local models are reached through a small proxy of the runner, which sets thinking, counts tokens and refuses the one API that cuts long prompts silently. Ollama stays on Windows; only the proxy talks to it.
 - Score rubric, against the reference: 5 as good or better; 4 small style or naming gaps; 3 works but clearly harder to maintain or untested edges; 2 a defect the tests missed or unasked changes; 1 would be rejected in review.
 
@@ -164,7 +169,7 @@ One slice is one task of the [plan](work/plan.md), with the same number, and one
 
 | Stage | Tasks | Criteria |
 |---|---|---|
-| 1 | 11 to 15 the project; 1 copy; 2 session; 2A no access tokens; 3 stored result; 4 grading; 5 limits and repeats; 6 shell list; 7 outside paths; 16 self-test; 18 to 21 the four first tickets; 23 report; 23R the first run (choice A) | 1 to 4, 6, 9 to 12, 15, 16, 30 |
+| 1 | 3B bubblewrap for cloud runs; 11 to 15 the project; 1 copy; 2 session; 2A no access tokens; 3 stored result; 4 grading; 5 limits and repeats; 6 shell list; 7 outside paths; 16 self-test; 18 to 21 the four first tickets; 23 report; 23R the first run (choice A) | 1 to 4, 6, 9 to 12, 15, 16, 30, 36 |
 | 2 | 8 reviewer; 10 with skills; 17 reference; 22 ladder; 24 scores; 25 to 35 the other tickets | 3 to 5, 7, 12 to 15 |
 | 3 | 0a sandbox check; 3A sandbox for builds, `--regrade`; 9 local models; 0b wrapper check; 9A to 9F one wrapper each; 23A first stage; 38 skills and subagents in the two best; 39 second stage; 37 resume for the winners | 8, 10, 17 to 26, 30 to 33 |
 | 4 | 24A review cases; 24B review test | 27 to 29, 34 |
