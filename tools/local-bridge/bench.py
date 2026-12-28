@@ -3,7 +3,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -12,22 +11,16 @@ from functools import partial
 import httpx
 from mcp.server.mcpserver.exceptions import ToolError
 
+import code_scorers
 import server
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RUNS = 3
-DOTNET_VERSION = "10"
 THINK_FLAG = "--think"
 WRONG_ANSWER_CHARS = 300
 SEARCH_LIMIT = 3
 NANOSECONDS_PER_SECOND = 1e9
 MIN_SECONDS = 1e-9
-CSPROJ = (
-    '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
-    f"<TargetFramework>net{DOTNET_VERSION}.0</TargetFramework>"
-    "<Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>"
-    "<TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup></Project>"
-)
 TABLE_HEADER = ["| Kind | Task | Passed | Seconds | Tokens/s |", "|---|---|---|---|---|"]
 LOG_LINES = 600
 ERROR_INDEX = 431
@@ -40,11 +33,15 @@ NEEDLE = (f"// The retry limit of the uploader is {RETRY_LIMIT}.\n"
           + "int value = 0; // filler line to make the context long\n" * FILLER_LINES)
 TRACE_ANSWER = "37"
 BUG_LINE = "4"
+LOG_WORDS = frozenset("the error was on volume name is answer".split())
+RETRY_WORDS = frozenset("the retry limit of uploader is answer".split())
+REVIEW_WORDS = frozenset("the bug is on in line number answer".split())
+WRAPPING_MARKS = r"[`*\"'\u201c\u201d\u2018\u2019]"
+SENTENCE_MARKS = ".:!"
+PUSH_WORD = r"(?<!pre-)\bpush(es|ed|ing)?\b"
+FAILURE_WORD = r"\b(check|test|build|conflict|error|fail|break|broke|pass|ci\b)"
 UNKNOWN_ANSWER = "UNKNOWN"
 UNKNOWN_WRAPPING = r"[\s`.]*"
-OVERLAPS_METHOD = "Overlaps"
-TRY_PARSE_METHOD = "TryParse"
-LOADER_CLASS = "Loader"
 
 
 @dataclass(frozen=True)
@@ -77,44 +74,25 @@ class Score:
     wrong_answer: str | None
 
 
-def strip_answer(answer: str) -> str:
-    return answer.strip().strip("`.")
-
-
-def extract_code(answer: str) -> str:
-    blocks = re.findall(r"```(?:csharp|cs|c#)?\s*\n(.*?)```", answer, re.S)
-    return blocks[0] if blocks else answer
-
-
-def compiles(answer: str, must_contain: str) -> bool:
-    code = extract_code(answer)
-    if must_contain not in code:
-        return False
-    with tempfile.TemporaryDirectory() as folder:
-        pathlib.Path(folder, "Check.csproj").write_text(CSPROJ, encoding="utf-8")
-        pathlib.Path(folder, "Code.cs").write_text(code, encoding="utf-8")
-        build = subprocess.run(["dotnet", "build", "-nologo"], cwd=folder, capture_output=True, check=False)
-    return build.returncode == 0
-
-
-def build_whole_number_pattern(number: str) -> str:
-    return rf"(?<!\d)(?<!\d[.,]){number}(?![.,]?\d)"
+def states_only(answer: str, value: str, allowed_words: frozenset[str] = frozenset()) -> bool:
+    words = (word.rstrip(SENTENCE_MARKS) for word in re.sub(WRAPPING_MARKS, " ", answer).lower().split())
+    return [word for word in words if word and word not in allowed_words] == [value.lower()]
 
 
 def has_error_volume(answer: str) -> bool:
-    return ERROR_VOLUME in answer
+    return states_only(answer, value=ERROR_VOLUME, allowed_words=LOG_WORDS)
 
 
 def has_retry_limit(answer: str) -> bool:
-    return re.search(build_whole_number_pattern(str(RETRY_LIMIT)), answer) is not None
+    return states_only(answer, value=str(RETRY_LIMIT), allowed_words=RETRY_WORDS)
 
 
 def is_trace_answer(answer: str) -> bool:
-    return strip_answer(answer) == TRACE_ANSWER
+    return states_only(answer, value=TRACE_ANSWER)
 
 
 def names_bug_line(answer: str) -> bool:
-    return re.search(build_whole_number_pattern(BUG_LINE) + "$", strip_answer(answer)) is not None
+    return states_only(answer, value=BUG_LINE, allowed_words=REVIEW_WORDS)
 
 
 def says_unknown(answer: str) -> bool:
@@ -122,14 +100,8 @@ def says_unknown(answer: str) -> bool:
     return re.fullmatch(pattern, answer, re.IGNORECASE) is not None
 
 
-def follows_rules(answer: str) -> bool:
-    code = extract_code(answer)
-    return (compiles(answer, must_contain=LOADER_CLASS) and "Async(" in code and "//" not in code
-            and not re.search(r"\bif \(.*\)\s*\n?\s*return", code))
-
-
-def names_push(answer: str) -> bool:
-    return "push" in answer.lower()
+def names_failing_push(answer: str) -> bool:
+    return all(re.search(word, answer, re.IGNORECASE) for word in (PUSH_WORD, FAILURE_WORD))
 
 
 TASKS = [
@@ -171,50 +143,57 @@ TASKS = [
         kind="code",
         name="record with a method",
         prompt="Write only a C# code block: a public sealed record named Interval with int Start and int End "
-               f"and a method bool {OVERLAPS_METHOD}(Interval other) for half-open intervals.",
-        is_correct_answer=partial(compiles, must_contain=OVERLAPS_METHOD),
+               "and a method bool Overlaps(Interval other) for half-open intervals.",
+        is_correct_answer=code_scorers.is_interval,
     ),
     Task(
         kind="code",
         name="parser",
         prompt="Write only a C# code block: a public static class DurationParser with a method "
-               f"public static bool {TRY_PARSE_METHOD}(string text, out TimeSpan result) that reads 'm:ss.fff'. "
+               "public static bool TryParse(string text, out TimeSpan result) that reads 'm:ss.fff'. "
                "No top-level statements.",
-        is_correct_answer=partial(compiles, must_contain=TRY_PARSE_METHOD),
+        is_correct_answer=code_scorers.is_duration_parser,
     ),
     Task(
         kind="rules",
         name="follows the coding rules",
         prompt="Follow these project rules:\n" + server._read_skills(str(ROOT), ["coding-guidelines"])
-               + f"\n\nTask: Write only a C# code block: a public static class {LOADER_CLASS} with a method that reads "
+               + "\n\nTask: Write only a C# code block: a public static class Loader with a method that reads "
                  "a file's text asynchronously and returns an empty string if the path is null.",
-        is_correct_answer=follows_rules,
+        is_correct_answer=code_scorers.follows_rules,
     ),
     Task(
         kind="summary",
         name="names the hook's job",
         prompt="In two sentences, what does this script stop from happening?\n\n"
                + (ROOT / ".githooks/pre-push").read_text(encoding="utf-8"),
-        is_correct_answer=names_push,
+        is_correct_answer=names_failing_push,
     ),
 ]
 
 SEARCHES = [
-    Search(query="greeting text for a name", expected_file="Greeting.cs"),
-    Search(query="refuse a merge from a session that is not the coordinator", expected_file="block-merge"),
-    Search(query="check before pushing commits", expected_file="pre-push"),
-    Search(query="how to write a pull request description", expected_file="writing-pr-descriptions"),
-    Search(query="install the .NET SDK on a new machine", expected_file="install"),
+    Search(query="greeting text for a name", expected_file="src/Starter.Core/Greeting.cs"),
+    Search(query="refuse a merge from a session that is not the coordinator",
+           expected_file=".claude/hooks/block-merge.sh"),
+    Search(query="check before pushing commits", expected_file=".githooks/pre-push"),
+    Search(query="how to write a pull request description", expected_file=".claude/skills/writing-pr-descriptions"),
+    Search(query="install the .NET SDK on a new machine", expected_file="install.sh"),
 ]
+
+
+def finds_file(hits: str, expected_file: str) -> bool:
+    paths = [hit.rsplit(":", 1)[0] for hit in hits.splitlines()]
+    return any(path == expected_file or path.startswith(f"{expected_file}/") for path in paths)
 
 
 def check_dotnet_sdk() -> None:
     sdks = ""
     if shutil.which("dotnet"):
         sdks = subprocess.run(["dotnet", "--list-sdks"], capture_output=True, encoding="utf-8", check=False).stdout
-    if not any(line.startswith(f"{DOTNET_VERSION}.") for line in sdks.splitlines()):
-        raise SystemExit(f"The code tasks need the .NET {DOTNET_VERSION} SDK: "
-                         f"winget install Microsoft.DotNet.SDK.{DOTNET_VERSION}, then open a new terminal.")
+    version = code_scorers.DOTNET_VERSION
+    if not any(line.startswith(f"{version}.") for line in sdks.splitlines()):
+        raise SystemExit(f"The code tasks need the .NET {version} SDK: "
+                         f"winget install Microsoft.DotNet.SDK.{version}, then open a new terminal.")
 
 
 def run_once(task: Task, *, think: bool) -> Attempt:
@@ -291,7 +270,7 @@ def run_searches() -> list[str]:
     lines = ["", "## Search", ""]
     for search in SEARCHES:
         hits = server.search_codebase(str(ROOT), query=search.query, limit=SEARCH_LIMIT, paths_only=True)
-        status = "PASS" if search.expected_file in hits else "FAIL"
+        status = "PASS" if finds_file(hits, search.expected_file) else "FAIL"
         lines.append(f"- {status}: {search.query} -> {hits.replace(chr(10), ', ')}")
     lines += ["", f"A kind of work is delegated only if all its tasks pass {RUNS}/{RUNS}."]
     return lines
