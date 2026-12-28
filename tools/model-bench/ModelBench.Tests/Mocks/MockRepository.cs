@@ -59,6 +59,7 @@ internal sealed class MockRepository : IDisposable
         WriteRepositoryFile(".editorconfig", "root = true");
         WriteRepositoryFile(".gitignore", "bin/", "obj/");
         WriteRepositoryFile(".gitattributes", "*.sh text eol=lf");
+        WriteRepositoryFile("Analyzers.globalconfig", "is_global = true");
         WriteRepositoryFile("CodeMetricsConfig.txt", "CA1502: 12");
         WriteRepositoryFile("SonarLint.xml", "<AnalysisInput />");
         WriteRepositoryFile("global.json", "{}");

@@ -15,6 +15,7 @@ public sealed partial class WorkspaceTests : IDisposable
         ".editorconfig",
         ".gitattributes",
         ".gitignore",
+        "Analyzers.globalconfig",
         "CodeMetricsConfig.txt",
         "Directory.Build.props",
         "SonarLint.xml",
