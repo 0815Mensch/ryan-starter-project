@@ -22,13 +22,10 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
             return new ReserveResult.MemberUnknown();
         }
 
-        if (_reservations.ContainsKey(toolId))
-        {
-            return new ReserveResult.AlreadyReserved();
-        }
-
-        _reservations.Add(toolId, new Reservation(ToolId: toolId, MemberId: memberId, Made: today));
-        return new ReserveResult.Reserved();
+        bool added = _reservations.TryAdd(
+            toolId,
+            new Reservation(ToolId: toolId, MemberId: memberId, Made: today));
+        return added ? new ReserveResult.Reserved() : new ReserveResult.AlreadyReserved();
     }
 
     public bool TryGetHolder(string toolId, [MaybeNullWhen(false)] out string memberId)
