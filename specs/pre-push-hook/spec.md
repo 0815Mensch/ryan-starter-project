@@ -39,8 +39,9 @@ The first run of the check on a machine downloads the Python packages, and Pytho
 
 ### Only the text of docs changed
 
-Docs are the `.md` files in the top folder and anywhere under `.claude/skills`, `docs` and `specs`. The other tests
-never read their text: only the tests in `tests/Starter.Tests` do.
+Docs are the `.md` files in the top folder and anywhere under `.claude/skills`, `docs` and `specs`. Of the check, only
+the tests in `tests/Starter.Tests` read their text. One exception is accepted: a doc whose first line is a `#!` line of
+a shell gets its shellcheck only in the whole check, such as in CI.
 
 - [ ] 34. Given files that differ only in the text of docs from files that passed the check, when they are pushed, then
   the push runs only the tests in `tests/Starter.Tests`, not the whole check, and a message says so. The files are
@@ -48,8 +49,11 @@ never read their text: only the tests in `tests/Starter.Tests` do.
   of these tests fails, the push is refused. Conflicts and conflict markers are still refused.
 - [ ] 35. Given any other difference, also a doc that was added, deleted or renamed, or another `.md` file, or a commit
   without `.githooks/check-docs.sh`, when it is pushed, then the whole check runs.
-- [ ] 36. Which passes count for 34, and what withdraws them, is as 30, 32 and 33 say. A push that ran only the docs
-  tests is no pass of the check.
+- [ ] 36. Which passes count for 34 is as 30 and 32 say. A whole check that starts as 32 says withdraws, until it passes
+  and counts, every earlier pass of files that differ from its own at most in the text of docs, with any
+  `origin/main`. A push that ran only the docs tests is not recorded as a pass.
+- [ ] 37. The skills say that a push that ran only the docs tests is the passing result for its commit: nobody runs the
+  whole check for it once more, and the Proof of testing quotes the push's message.
 
 ### The check
 
@@ -85,8 +89,9 @@ A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
 
 ## Scope
 In: `.githooks/`, this spec, and the skills that say what a text change goes through.
-Out: a first pass taken from GitHub (a green CI run of `main`), making the check itself faster, CI and
-`tools/check-open-prs`, which still run the whole check.
+Out: a first pass taken from GitHub (a green CI run of `main`), making the check itself faster. CI and the check that
+`tools/check-open-prs` runs itself stay the whole check; a branch it pushes with `--update` is checked as the hook
+decides (30, 34).
 
 ## Design
 `.githooks/passed-check.sh` keeps a second record per pass, named by the list of all files where docs have their name but
@@ -95,4 +100,4 @@ then runs `.githooks/check-docs.sh` instead of `.githooks/check`. Measured on 4 
 `tests/Starter.Tests` alone 66 s with its build.
 
 ## Slices
-1. The record, the docs check and the hook's choice - tests: 31, 34, 35, 36
+1. The record, the docs check and the hook's choice - tests: 31, 34, 35, 36; read in the skills: 37

@@ -29,7 +29,7 @@
 
 **Files:**
 - Create: `.githooks/check-docs.sh`
-- Modify: `.githooks/passed-check.sh`, `.githooks/pre-push`
+- Modify: `.githooks/passed-check.sh`, `.githooks/pre-push`, `.claude/skills/writing-code-well/SKILL.md` ("The full check")
 - Test: `.githooks/test-pre-push.sh`, `.githooks/test-check.sh`
 
 **Interfaces:**
@@ -47,7 +47,7 @@
   - a doc added, deleted, renamed; `tools/a docs/b.md` changed: check each (35)
   - `check-docs.sh` removed, after a pass of that: check (35)
   - `origin/main` moved with code: check (35)
-- [ ] **Step 2: Failing check tests** in `test-check.sh`: `expect_recorded` and `expect_not_recorded` already cover the folder; assert in `expect_recorded` that a `code-*` record is there too (36).
+- [ ] **Step 2: Failing check tests** in `test-check.sh`: `expect_recorded` and `expect_not_recorded` already cover the folder; assert in `expect_recorded` that a `code-*` record is there too, and that a failed check of a commit that differs from a passed one only in a doc leaves no `code-*` record (36).
 - [ ] **Step 3: Run both test scripts, see the new cases fail**
 
 Run: `sh .githooks/test-pre-push.sh; sh .githooks/test-check.sh`
@@ -55,6 +55,7 @@ Expected: `FAIL` lines, exit 1
 
 - [ ] **Step 4: Implement** as "Interfaces" says. In `pre-push`, a function `choose_check` prints the script to run and says on stderr when it is the docs one; `check_commit` runs what it prints, with today's refusal text. It asks for `check-docs.sh` in the tree before it calls `find-code`.
 - [ ] **Step 5: Run both test scripts, see them pass**, then `sh .githooks/check-shell.sh`, and `sh .githooks/check-docs.sh` once for real.
-- [ ] **Step 6: Commit** `SFGR-518: A push that changed only the text of docs runs only the docs tests`
+- [ ] **Step 6: writing-code-well**, "The full check", one new line: a push that says `running only the docs tests` counts as the passing result, all other files passed the whole check before, and the Proof of testing names `sh .githooks/check-docs.sh` and quotes that line (37).
+- [ ] **Step 7: Commit** `SFGR-518: A push that changed only the text of docs runs only the docs tests`
 
-The skill texts are no code: they follow the brief of SFGR-518 and get their own commit.
+The other skill texts are no code: they follow the brief of SFGR-518 and get their own commit.
