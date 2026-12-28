@@ -64,22 +64,33 @@ index 597b5c2..ec5bd8d 100644
          loan.ToolId == toolId && loan.State is ReturnState.Open;
  }
 diff --git a/src/Toolshed/ReservationBook.cs b/src/Toolshed/ReservationBook.cs
-index 0c3d0df..083e17d 100644
+index df709fc..083e17d 100644
 --- a/src/Toolshed/ReservationBook.cs
 +++ b/src/Toolshed/ReservationBook.cs
-@@ -27,6 +27,11 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
-             return new ReserveResult.AlreadyReserved();
+@@ -22,10 +22,18 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
+             return new ReserveResult.MemberUnknown();
          }
  
+-        bool added = _reservations.TryAdd(
+-            toolId,
+-            new Reservation(ToolId: toolId, MemberId: memberId, Made: today));
+-        return added ? new ReserveResult.Reserved() : new ReserveResult.AlreadyReserved();
++        if (_reservations.ContainsKey(toolId))
++        {
++            return new ReserveResult.AlreadyReserved();
++        }
++
 +        if (IsAtLoanLimit(memberId, toolId))
 +        {
 +            return new ReserveResult.LoanLimitReached();
 +        }
 +
-         _reservations.Add(toolId, new Reservation(ToolId: toolId, MemberId: memberId, Made: today));
-         return new ReserveResult.Reserved();
++        _reservations.Add(toolId, new Reservation(ToolId: toolId, MemberId: memberId, Made: today));
++        return new ReserveResult.Reserved();
      }
-@@ -39,6 +44,12 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
+ 
+     public bool TryGetHolder(string toolId, [MaybeNullWhen(false)] out string memberId)
+@@ -36,6 +44,12 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
      }
  
      public void Cancel(string toolId) => _reservations.Remove(toolId);
