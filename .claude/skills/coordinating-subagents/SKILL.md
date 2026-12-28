@@ -122,23 +122,28 @@ A session's brief carries the model and effort for its reviews. A session withou
 
 ## Prompt
 
-Fill every line. Point to files; do not paste them.
+Send the block as written: fill every `<>` except those in its last line, which the worker fills in; drop no line. The worker knows only this, so point to files instead of pasting them, but write out what no file holds.
 
 ```
-Goal: <one sentence, story key>
-Read: <paths, sections>
+Goal: <one sentence> (<story key>)
+Read: <paths and sections; the spec, if there is one>; `.claude/skills/writing-code-well/SKILL.md` ("The full check") and `.claude/skills/reviewing-work/SKILL.md`
 Edit only: <paths>
-Done when: <observable behaviour>; the full check passes on its commit at its push (writing-code-well, "The full check"; subagent: at the push by the session that started it, do not run it); for work ending in a PR, its review result and Proof of testing comments are on the PR for its head commit
-Stop and report if: the design is ambiguous or another file must change
-Leave to master: the tracker, merge (subagent: the session that started it pushes)
+Done when: <yes/no criteria, written out in full>
+Check: the full check passes at its push, as writing-code-well's "The full check" says (subagent: at the push by the session that started it; do not run it)
 Commit: "<KEY>: <summary>"
-Reviews: <model, effort>
-Reply: session: its last turn's one line alone (`READY`, `BLOCKED` or `DECIDED`, "Messages and reports"). Subagent: no push (the session that started it pushes it); branch, commit, files, open issues
+Reviews: <model, effort>, for every review (reviewing-work)
+PR: push it and open it yourself; subscribe to it (`subscribe_pr_activity`); assign it, and request the reviewer `<reviewer>` (the login the coordinating session names, or none) as reviewing-work says
+Before READY: on the PR, for its head commit, the **Review** comment (the review result, with its criteria table; a design document has no table) and the **Proof of testing** comment, which quotes its push (reviewing-work, comment-layouts.md). The PR rules require them, so post them without asking. Then unsubscribe from the PR.
+Stop and end with `BLOCKED` if: the design is ambiguous, or a file outside "Edit only" must change
+Leave to master: the tracker, merge
+Your last message is this one line alone, with no report before it: `READY <PR URL>; <what matters, if anything>`, `BLOCKED <what you need>` or `DECIDED <what the user decided>`
 ```
 
-A session, started with the chosen model and effort, pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is that line alone. Just before its `READY` line, it is unsubscribed and schedules no `send_later` check: the comments are read at the daily check ("Comments on open pull requests").
+The session gets model, effort, repo and branch through `create_session`. It pushes and opens its PR itself. Right before its `READY` line it unsubscribes, and it schedules no `send_later` check: comments are read at the daily check ("Comments on open pull requests").
 
-Research agents drop `Edit only`, `Commit` and `Reviews`, and reply with the answer plus its source (path:line or URL).
+A subagent: drop `PR`, `Before READY` and the last line. Its `Leave to master` adds the push, which the session that started it makes (writing-code-well, "The full check"); it replies with branch, commit, files and open issues.
+
+Research: drop `Edit only`, `Check`, `Commit`, `Reviews`, `PR`, `Before READY` and the last line; it replies with the answer and its source (path:line or URL).
 
 ## On report
 
