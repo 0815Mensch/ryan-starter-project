@@ -122,13 +122,13 @@ internal static partial class Jira
 
     private static async Task<AssignableUser> FindAssignableAsync(JiraSite site, string key, string person)
     {
-        List<AssignableUser> named = await LookUpAsync(site, key, "query", person);
+        List<AssignableUser> named = await LookUpAsync(site, key, Lookup.ByName, person);
         List<AssignableUser> matches = named
             .Where(user => user.DisplayName.Equals(person, StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (matches.Count == 0)
         {
-            List<AssignableUser> byId = await LookUpAsync(site, key, "accountId", person);
+            List<AssignableUser> byId = await LookUpAsync(site, key, Lookup.ByAccountId, person);
             matches = byId.Where(user => user.AccountId == person).ToList();
         }
 
@@ -144,10 +144,16 @@ internal static partial class Jira
         };
     }
 
-    private static async Task<List<AssignableUser>> LookUpAsync(JiraSite site, string key, string field, string value)
+    private static async Task<List<AssignableUser>> LookUpAsync(
+        JiraSite site,
+        string key,
+        Lookup lookup,
+        string value)
     {
+        string parameter = lookup == Lookup.ByName ? "query" : "accountId";
+        string path = $"user/assignable/search?issueKey={key}&maxResults={MostAssignable}";
         List<AssignableUser> users = await site.GetAsync<List<AssignableUser>>(
-            $"user/assignable/search?issueKey={key}&maxResults={MostAssignable}&{field}={Uri.EscapeDataString(value)}");
+            $"{path}&{parameter}={Uri.EscapeDataString(value)}");
         return users.Count < MostAssignable
             ? users
             : throw new ProblemException(
@@ -282,6 +288,12 @@ internal static partial class Jira
     private sealed record AddedComment(string Id);
 
     private sealed record AssignableUser(string AccountId, string DisplayName);
+
+    private enum Lookup
+    {
+        ByName,
+        ByAccountId,
+    }
 
     [GeneratedRegex("""https?://[^\s<>"]+""", RegexOptions.IgnoreCase)]
     private static partial Regex Address();

@@ -8,18 +8,13 @@ public sealed class JiraAssignTests : IDisposable
 
     private const string OtherLenaId = "6c21bd9e93f16c33dd8e5f06";
 
+    private const string LenaName = "Lena Stove";
+
     private const string Assign = "PUT /rest/api/3/issue/ABC-12/assignee";
 
-    private const string Lena = """
-        [{"accountId":"5b10ac8d82e05b22cc7d4ef5","displayName":"Lena Stove","active":true}]
-        """;
+    private static readonly string Lena = Users(UserJson(LenaId, LenaName));
 
-    private const string TwoLenas = """
-        [
-          {"accountId":"5b10ac8d82e05b22cc7d4ef5","displayName":"Lena Stove","active":true},
-          {"accountId":"6c21bd9e93f16c33dd8e5f06","displayName":"Lena Stove","active":true}
-        ]
-        """;
+    private static readonly string TwoLenas = Users(UserJson(LenaId, LenaName), UserJson(OtherLenaId, LenaName));
 
     private readonly MockServer _jira = new MockServer();
 
@@ -57,6 +52,21 @@ public sealed class JiraAssignTests : IDisposable
     }
 
     [Fact]
+    public void Assert_an_account_id_in_other_letter_case_changes_nothing()
+    {
+        string upperId = LenaId.ToUpperInvariant();
+        _jira.Answer(ByName(upperId), HttpStatusCode.OK, "[]");
+        _jira.Answer(ByAccountId(upperId), HttpStatusCode.OK, Lena);
+        _jira.Answer(JiraScript.Myself, HttpStatusCode.OK, "{}");
+
+        ProgramRun run = RunAssign(upperId);
+
+        Assert.Equal($"No user can be assigned to ABC-12 as \"{upperId}\".\n", run.Output);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
+        Assert.DoesNotContain(_jira.Requests, IsAssign);
+    }
+
+    [Fact]
     public void Assert_a_part_of_a_display_name_changes_nothing()
     {
         _jira.Answer(ByName("Lena"), HttpStatusCode.OK, Lena);
@@ -75,7 +85,7 @@ public sealed class JiraAssignTests : IDisposable
     {
         _jira.Answer(ByName("Lena%20Stove"), HttpStatusCode.OK, TwoLenas);
 
-        ProgramRun run = RunAssign("Lena Stove");
+        ProgramRun run = RunAssign(LenaName);
 
         Assert.Equal(
             $"\"Lena Stove\" is the name of 2 users who can be assigned to ABC-12: "
@@ -100,18 +110,31 @@ public sealed class JiraAssignTests : IDisposable
     }
 
     [Fact]
-    public void Assert_a_full_answer_of_1000_users_is_refused_before_matching()
+    public void Assert_a_full_answer_of_1000_users_is_refused_before_matching_even_with_a_match()
     {
-        string users = "[" + string.Join(",", Enumerable.Range(0, 1000).Select(UserJson)) + "]";
-        _jira.Answer(ByName("Lena%20Stove"), HttpStatusCode.OK, users);
+        string[] others = OtherUsers(999);
+        _jira.Answer(ByName("Lena%20Stove"), HttpStatusCode.OK, Users([.. others, UserJson(LenaId, LenaName)]));
 
-        ProgramRun run = RunAssign("Lena Stove");
+        ProgramRun run = RunAssign(LenaName);
 
         Assert.Equal(
             "Too many users match \"Lena Stove\" for ABC-12 to decide: give the account id instead.\n",
             run.Output);
         Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
         Assert.DoesNotContain(_jira.Requests, IsAssign);
+    }
+
+    [Fact]
+    public void Assert_an_answer_of_999_users_still_matches_and_assigns()
+    {
+        string[] others = OtherUsers(998);
+        _jira.Answer(ByName("Lena%20Stove"), HttpStatusCode.OK, Users([.. others, UserJson(LenaId, LenaName)]));
+        _jira.Answer(Assign, HttpStatusCode.NoContent, "");
+
+        ProgramRun run = RunAssign(LenaName);
+
+        Assert.Equal("ABC-12 assigned to Lena Stove.\n", run.Output);
+        Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
     }
 
     [Fact]
@@ -145,8 +168,7 @@ public sealed class JiraAssignTests : IDisposable
     public void Assert_an_account_id_whose_user_has_another_id_assigns_nothing()
     {
         _jira.Answer(ByName(LenaId), HttpStatusCode.OK, "[]");
-        string otherUser = $$"""[{"accountId":"{{OtherLenaId}}","displayName":"Lena Stove"}]""";
-        _jira.Answer(ByAccountId(LenaId), HttpStatusCode.OK, otherUser);
+        _jira.Answer(ByAccountId(LenaId), HttpStatusCode.OK, Users(UserJson(OtherLenaId, LenaName)));
         _jira.Answer(JiraScript.Myself, HttpStatusCode.OK, "{}");
 
         ProgramRun run = RunAssign(LenaId);
@@ -160,9 +182,10 @@ public sealed class JiraAssignTests : IDisposable
     public void Assert_an_assignment_refused_by_jira_shows_its_message()
     {
         _jira.Answer(ByName("Lena%20Stove"), HttpStatusCode.OK, Lena);
-        _jira.Answer(Assign, HttpStatusCode.BadRequest, """{"errors":{"assignee":"The user cannot be assigned."}}""");
+        string refusal = """{"errors":{"assignee":"The user cannot be assigned."}}""";
+        _jira.Answer(Assign, HttpStatusCode.BadRequest, refusal);
 
-        ProgramRun run = RunAssign("Lena Stove");
+        ProgramRun run = RunAssign(LenaName);
 
         Assert.Equal($"Jira answered {(int)HttpStatusCode.BadRequest}: The user cannot be assigned.\n", run.Output);
         Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
@@ -175,7 +198,7 @@ public sealed class JiraAssignTests : IDisposable
     [InlineData("ABC-1/../2")]
     public void Assert_a_wrong_key_is_refused_before_anything_is_sent(string key)
     {
-        ProgramRun run = RunAssign("Lena Stove", key: key);
+        ProgramRun run = RunAssign(LenaName, key: key);
 
         Assert.EndsWith("is not an issue key like ABC-12.\n", run.Output);
         Assert.Equal((int)JiraExitCode.WrongUsage, run.ExitCode);
@@ -206,8 +229,13 @@ public sealed class JiraAssignTests : IDisposable
     private static string ByAccountId(string accountId) =>
         $"GET /rest/api/3/user/assignable/search?issueKey=ABC-12&maxResults=1000&accountId={accountId}";
 
-    private static string UserJson(int number) =>
-        $$"""{"accountId":"id-{{number}}","displayName":"User {{number}}","active":true}""";
+    private static string UserJson(string accountId, string displayName) =>
+        $$"""{"accountId":"{{accountId}}","displayName":"{{displayName}}","active":true}""";
+
+    private static string Users(params string[] users) => "[" + string.Join(",", users) + "]";
+
+    private static string[] OtherUsers(int count) =>
+        Enumerable.Range(0, count).Select(number => UserJson($"id-{number}", $"User {number}")).ToArray();
 
     private static bool IsAssign(ReceivedRequest request) => request.Line == Assign;
 }
