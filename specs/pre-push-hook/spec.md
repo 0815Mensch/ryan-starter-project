@@ -51,7 +51,8 @@ a shell gets its shellcheck only in the whole check, such as in CI.
   without `.githooks/check-docs.sh`, when it is pushed, then the whole check runs.
 - [x] 36. Which passes count for 34 is as 30 and 32 say. A whole check that starts as 32 says withdraws for 34, until it
   passes and counts, every earlier pass of files that differ from its own at most in the text of docs, with any
-  `origin/main`. For 30, what is withdrawn stays as 33 says. A push that ran only the docs tests is not recorded as a pass.
+  `origin/main`. For 30, what is withdrawn stays as 33 says. A push that ran only the docs tests is not recorded as a
+  pass.
 - [x] 37. The skills say that a push that ran only the docs tests is the passing result for its commit: nobody runs the
   whole check for it once more, and the Proof of testing quotes the push's message.
 

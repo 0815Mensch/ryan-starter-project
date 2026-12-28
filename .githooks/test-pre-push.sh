@@ -255,26 +255,23 @@ expect_docs_check pass 'only the text of docs changed' docs
 expect_docs_check pass 'a docs check is no recorded pass' docs:refs/heads/docs-again
 
 branch docs-broken docs
-write_document docs/a.md broken-doc
-commit_all 'broken document'
+commit docs/a.md broken-doc 'broken document'
 expect_docs_check refuse 'a failing docs test' docs-broken
 expect_docs_check refuse 'the same failing docs test again' docs-broken
 
 branch docs-marker docs
-write_document docs/a.md "$(printf '<%.0s' 1 2 3 4 5 6 7) HEAD"
-commit_all 'marker'
+commit docs/a.md "$(printf '<%.0s' 1 2 3 4 5 6 7) HEAD" 'marker'
 push_and_expect_checks 0 refuse 'a conflict marker in a document' docs-marker
 says docs/a.md
 
 branch docs-and-code docs
 write_document docs/a.md newer
-write_document code.txt new
-commit_all 'document and code'
+git add docs/a.md
+commit code.txt new 'document and code'
 expect_run 'a document and another file changed' docs-and-code
 
 branch docs-added docs
-write_document docs/added.md new
-commit_all 'added'
+commit docs/added.md new 'added'
 expect_run 'a document added' docs-added
 branch docs-deleted docs
 git rm --quiet docs/a.md
@@ -285,31 +282,26 @@ git mv docs/a.md docs/renamed.md
 commit_all 'renamed'
 expect_run 'a document renamed' docs-renamed
 branch docs-elsewhere docs
-write_document 'tools/a docs/b.md' new
-commit_all 'elsewhere'
+commit 'tools/a docs/b.md' new 'elsewhere'
 expect_run 'a markdown file outside the docs folders' docs-elsewhere
 
 branch docs-unsupported docs
 git rm --quiet .githooks/check-docs.sh
 commit_all 'no docs check'
 expect_run 'a commit without check-docs.sh' docs-unsupported
-write_document docs/a.md newest
-commit_all 'new text'
+commit docs/a.md newest 'new text'
 expect_run 'new text without check-docs.sh' docs-unsupported
 
 git checkout -q main
 git merge --quiet docs
 git push -q --no-verify origin main
 branch docs-main-moved
-write_document docs/a.md mine
-commit_all 'my text'
+commit docs/a.md mine 'my text'
 git checkout -q main
-write_document README.md theirs
-commit_all 'their text'
+commit README.md theirs 'their text'
 git push -q --no-verify origin main
 expect_docs_check pass 'main moved with the text of docs only' docs-main-moved
-write_document code.txt theirs
-commit_all 'their code'
+commit code.txt theirs 'their code'
 git push -q --no-verify origin main
 expect_run 'main moved with code' docs-main-moved:refs/heads/docs-main-code
 
