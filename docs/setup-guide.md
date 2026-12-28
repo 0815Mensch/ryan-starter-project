@@ -90,7 +90,7 @@ Replace these with your own code, tests and specs, then remove what you do not n
 
 ## Joining a project that already exists
 
-Use this when a project is already on GitHub and someone added you, instead of copying the starter. Clone the repository; do not remove its `.git` folder, and skip steps 1, 2 and 4 above (copying, renaming and the first commit).
+Use this when a project is already on GitHub and someone added you, instead of copying the starter. Clone the repository; do not remove its `.git` folder, and skip steps 1, 2, 4, 6 and 7 above (copying, the setup offer, renaming, the first commit and replacing the sample).
 
 1. **Repository access.** Ask the project's owner for access with write permission, so you can push branches and open pull requests. Then clone it and switch to `main`:
 
@@ -100,7 +100,7 @@ Use this when a project is already on GitHub and someone added you, instead of c
 
 2. **GitHub.** Connect your GitHub account to Claude in the claude.ai settings, and install the Claude GitHub App on the repository. If the repository belongs to an organization and you cannot install it, ask an owner of the organization.
 3. **Issue tracker.** The project uses GitHub Issues unless its `AGENTS.md` names another tracker. Only if it does, connect that tracker to your Claude account in the same settings.
-4. **Autocompact.** Type `/autocompact 200k` once in a Haiku session and once in a Sonnet session. In cloud sessions, the command only takes effect in a session that a coordinating session started; if you are not the coordinator, ask the coordinator to do it, or start the session yourself and check it. Do not start a coordinating session just to do this. It is a setting of your own Claude Code, so each person does it.
+4. **Autocompact.** Type `/autocompact 200k` once in a Haiku session and once in a Sonnet session. In cloud sessions, the command had no effect when typed in a session you started yourself, and took effect in a session a coordinating session started (see step 3 above). If you are not the coordinator, you may have no way to set it in cloud sessions; then leave it at the default, and do not start a coordinating session just to do this.
 5. **Local check.** Install the .NET 10 SDK and uv first (step 5 above; `./install.sh` on Ubuntu 24.04 does both). Then run `./install.sh` or `sh .githooks/install` (Windows, in Git Bash) once, and `sh .githooks/check` before you commit.
 6. **Starting as the coordinating session.** Only the one session that coordinates the project does this. Start it in the project and tell it to start as the master session. It loads the `coordinating-subagents` skill, reads the open tickets, the open pull requests and the running sessions, checks the usage limits, and says in one line what is next. Workers do not start this way.
 
