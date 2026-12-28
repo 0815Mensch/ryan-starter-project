@@ -10,6 +10,7 @@ namespace ModelBench;
 public sealed class CommandLine(
     ISessionRunner sessions,
     Func<ModelChoice, Task<string>> resolveModelAsync,
+    IReadOnlyDictionary<string, string> environment,
     TextWriter output)
 {
     private const int LargestNumber = 10_000;
@@ -170,9 +171,9 @@ public sealed class CommandLine(
                 $"--ticket needs one of: {string.Join(", ", tickets.Select(ticket => ticket.Name))}");
     }
 
-    private static LocalBuildHost CreateBuildHost(BuildPlace place) =>
+    private LocalBuildHost CreateBuildHost(BuildPlace place) =>
         place == BuildPlace.Local
-            ? new LocalBuildHost()
+            ? new LocalBuildHost(environment)
             : throw new InvalidOperationException("The sandbox is not built yet: call with --builds local.");
 
     private async Task<ExitCode> RunSelfTestsAsync(RunCommand command, RepositoryFiles files)
@@ -196,17 +197,13 @@ public sealed class CommandLine(
             command.Limits,
             CreateBuildHost(command.Builds));
         TicketRun run = new TicketRun(files, sessions, resolveModelAsync, options);
+        RepeatedRuns runs = new RepeatedRuns(run, options, TimeProvider.System, output);
         foreach (Setup setup in command.Setups)
         {
-            foreach (int repeat in Enumerable.Range(1, command.Repeats))
+            IReadOnlyList<RunResult> results = await runs.RunAsync(ticket, setup, command.Repeats);
+            if (results.Count < command.Repeats)
             {
-                await output.WriteLineAsync($"{setup.FolderName} on {ticket.Name}, repeat {repeat}");
-                TicketRunOutcome outcome = await run.RunAsync(ticket, setup, repeat);
-                await output.WriteLineAsync($"  {outcome.Summary}");
-                if (outcome is not Stored)
-                {
-                    return ExitCode.Stopped;
-                }
+                return ExitCode.Stopped;
             }
         }
 

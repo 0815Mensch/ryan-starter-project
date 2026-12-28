@@ -22,11 +22,6 @@ public sealed record RunResult(
     BuildPlace Place,
     string RegradedFrom);
 
-public sealed record RunKey(string Ticket, string Shared)
-{
-    public static readonly RunKey Unknown = new RunKey(Ticket: "", Shared: "");
-}
-
 public enum BuildPlace
 {
     Local,
