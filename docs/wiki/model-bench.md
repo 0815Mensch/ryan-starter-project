@@ -13,6 +13,7 @@ The tier is the difficulty, from 1 (a one-line bug) upwards.
 | Ticket | Tier |
 |---|---|
 | [A return on the due day is free](../../tools/model-bench/tickets/1-1-due-day-fee/ticket.md) | 1 |
+| [Search finds a tool whatever the capitals](../../tools/model-bench/tickets/1-2-search-capitals/ticket.md) | 1 |
 
 ## Sandbox check
 
