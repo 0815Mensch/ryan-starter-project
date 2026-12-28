@@ -46,7 +46,8 @@ cd "$tmp/work" || exit 1
 git init -q
 mkdir -p .githooks .claude/hooks tests
 cp "$here/check" "$here/check-shell.sh" "$here/passed-check.sh" .githooks/
-hook_tests='.githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh .githooks/test-check.sh'
+hook_tests='.githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh .githooks/test-check.sh
+.githooks/test-check-side-by-side.sh'
 for t in $hook_tests; do
   # The mock expands them when it runs.
   # shellcheck disable=SC2016
