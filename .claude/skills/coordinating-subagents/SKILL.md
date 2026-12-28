@@ -132,7 +132,7 @@ Done when: <yes/no criteria; written out if no file holds them, the worker may n
 Check: the full check passes at its push, as writing-code-well's "The full check" says (subagent: at the push by the session that started it; do not run it)
 Commit: "<KEY>: <summary>"
 Reviews: <model, effort>, for every review (reviewing-work)
-PR: push it and open it yourself; subscribe to it (`subscribe_pr_activity`); assign it and request <reviewer> as reviewing-work says
+PR: push it and open it yourself; subscribe to it (`subscribe_pr_activity`); assign it, and request the reviewer `<reviewer>` (the login the coordinating session names, or none) as reviewing-work says
 Before READY: on the PR, for its head commit, the **Review** comment (the review result, with its criteria table; a design document has no table) and the **Proof of testing** comment, which quotes its push (reviewing-work, comment-layouts.md). The PR rules require them, so post them without asking. Then unsubscribe from the PR.
 Stop and end with `BLOCKED` if: the design is ambiguous, or a file outside "Edit only" must change
 Leave to master: the tracker, merge
