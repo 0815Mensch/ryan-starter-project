@@ -34,7 +34,7 @@ The first run of the check on a machine downloads the Python packages, and Pytho
   is changed (staged or not), untracked, or marked `skip-worktree` or `assume-unchanged`. Ignored files, such as build
   output, are no change.
 - [ ] 33. Given a check that fails or is interrupted, then it does not count. A check that starts as 32 says also
-  withdraws an earlier pass of the same files with the same `origin/main`, until it passes itself.
+  withdraws an earlier pass of the same files with the same `origin/main`, until it passes and counts.
 
 ### The check
 
@@ -72,7 +72,7 @@ A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
 In: `.githooks/`, this spec, the check's rule in writing-code-well, the README line on the hook.
 Out: making the check faster, the other repositories.
 The rule then says: where a push did not run the check again, the result is that of the run that passed, and the Proof
-of testing quotes that run and the push's message.
+of testing quotes the push's message and, where its output is at hand, that run.
 Assumptions: CI and `tools/check-open-prs` stay as they are. A commit without `.githooks/passed-check.sh` records no
 pass and is always checked.
 
