@@ -1,7 +1,7 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
 #:property UsesSharedTools=true
-#:property SharedHash=95730a47d48f
+#:property SharedHash=0eaa0a47e702
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
@@ -18,11 +18,11 @@ internal static class CheckOpenPrs
     // Fetching and changing worktrees write state the whole clone shares, such as FETCH_HEAD.
     private static readonly Lock SharedGitState = new Lock();
 
-    public static int Main()
+    public static int Main(string[] arguments)
     {
         try
         {
-            return CheckAll();
+            return PullRequestNumbers.Run(arguments, report: CheckAll);
         }
         catch (Exception failure) when (IsFromAProgram(failure) || IsFromAFile(failure))
         {
@@ -36,45 +36,62 @@ internal static class CheckOpenPrs
 
     private static bool IsFromAFile(Exception failure) => failure is IOException or UnauthorizedAccessException;
 
-    private static int CheckAll()
+    private static int CheckAll(List<int> numbers)
     {
         ProgramRun.ReadOutput("git", "fetch", "-q", GitHub.Remote, $"+refs/heads/main:{MainRef}");
         string mainCommit = ProgramRun.ReadOutput("git", "rev-parse", MainRef).Trim();
         string repository = GitHub.FindRepository();
-        List<PullRequest> pullRequests = ReadOpenPullRequests(repository)
+        List<PullRequest> readyPullRequests = ReadOpenPullRequests(repository)
             .Where(pullRequest => !pullRequest.IsDraft)
             .ToList();
+        PullRequestChoice<PullRequest> choice = PullRequestNumbers.Choose(
+            listed: readyPullRequests,
+            numbers: numbers,
+            readNumber: pullRequest => pullRequest.Number);
         string folder = Directory.CreateTempSubdirectory("check-open-prs-").FullName;
         int failedCount;
         try
         {
-            failedCount = CheckAndReport(pullRequests, repository: repository, mainCommit: mainCommit, folder: folder);
+            failedCount = CheckAndReport(choice, repository: repository, mainCommit: mainCommit, folder: folder);
         }
         finally
         {
             DeleteUnlessItHoldsLogs(folder);
         }
 
-        string summary = failedCount == 0 ? "all pass" : $"{failedCount} failed";
-        int checkedCount = pullRequests.Count(pullRequest => !pullRequest.IsFork);
+        int checkedCount = choice.Chosen.Count(pullRequest => !pullRequest.IsFork);
+        int missingCount = choice.Missing.Count;
         Console.WriteLine(
             $"Checked {checkedCount} of the open pull requests against main {mainCommit[..GitHub.ShortCommitLength]}:"
-            + $" {summary}.");
-        return failedCount == 0 ? 0 : 1;
+            + $" {Summarize(failedCount, missingCount)}.");
+        return failedCount == 0 && missingCount == 0 ? 0 : 1;
     }
 
+    private static string Summarize(int failedCount, int missingCount) => (failedCount, missingCount) switch
+    {
+        (0, 0) => "all pass",
+        (_, 0) => $"{failedCount} failed",
+        (0, _) => $"{missingCount} not checked",
+        _ => $"{failedCount} failed, {missingCount} not checked",
+    };
+
     private static int CheckAndReport(
-        List<PullRequest> pullRequests,
+        PullRequestChoice<PullRequest> choice,
         string repository,
         string mainCommit,
         string folder)
     {
+        foreach (int number in choice.Missing)
+        {
+            Console.WriteLine($"#{number} is not an open ready pull request: not checked");
+        }
+
         IEnumerable<IOutcome> outcomes = SideBySide.Run(
-            items: pullRequests,
+            items: choice.Chosen,
             atOnce: Math.Min(Environment.ProcessorCount, MostChecksAtOnce),
             work: pullRequest => CheckUnlessFromFork(pullRequest, repository, mainCommit, folder));
         int failedCount = 0;
-        foreach ((PullRequest pullRequest, IOutcome outcome) in pullRequests.Zip(outcomes))
+        foreach ((PullRequest pullRequest, IOutcome outcome) in choice.Chosen.Zip(outcomes))
         {
             switch (outcome)
             {
