@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 namespace Starter.Tests;
@@ -15,17 +14,12 @@ internal static class ExampleProject
 
     public static IReadOnlyList<Finding> Build(params string[] properties)
     {
-        string folder = Directory.CreateTempSubdirectory().FullName;
-        try
-        {
-            StarterRules.CopyTo(folder);
-            CopyFixtures(folder);
-            return ReadFindings(BuildProject(folder, properties));
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        ProgramRun build = StarterRules.BuildInNewFolder(
+            CopyFixtures,
+            [ProjectFile, "-p:TreatWarningsAsErrors=false", .. properties.Select(property => $"-p:{property}")]);
+        return build.ExitCode == 0
+            ? ReadFindings(build.Output)
+            : throw new InvalidOperationException($"The example project did not build:\n{build.Output}");
     }
 
     public static IEnumerable<string> FindForms(MovedRule rule) =>
@@ -42,28 +36,6 @@ internal static class ExampleProject
     private static IEnumerable<string> ListFixtures() => Directory
         .EnumerateFiles(Path.Combine(Repository.FindRoot(), FixturesFolder, ExampleFolder))
         .Select(path => Path.GetFileNameWithoutExtension(path));
-
-    private static string BuildProject(string folder, string[] properties)
-    {
-        ProcessStartInfo start = new ProcessStartInfo(
-            "dotnet",
-            [
-                "build",
-                ProjectFile,
-                "--verbosity",
-                "quiet",
-                "--nologo",
-                "-p:TreatWarningsAsErrors=false",
-                .. properties.Select(property => $"-p:{property}"),
-            ])
-        {
-            WorkingDirectory = folder,
-        };
-        ProgramRun build = ProgramRun.Start(start);
-        return build.ExitCode == 0
-            ? build.Output
-            : throw new InvalidOperationException($"The example project did not build:\n{build.Output}");
-    }
 
     private static List<Finding> ReadFindings(string output) => Regex
         .Matches(output, @"^\s*(?<origin>.+?)(\(\d+,\d+\))?\s*: warning (?<id>\w+):", RegexOptions.Multiline)

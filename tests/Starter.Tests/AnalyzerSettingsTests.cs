@@ -55,11 +55,9 @@ public sealed class AnalyzerSettingsTests
     public void Assert_no_editorconfig_gives_a_moved_or_replacement_rule_another_severity()
     {
         Dictionary<string, string> expected = FindReplacementIds()
-            .ToDictionary(id => id, _ => FailsTheBuild);
-        foreach (MovedRule rule in MovedRules.All)
-        {
-            expected.Add(rule.SonarId, SwitchedOff);
-        }
+            .Select(id => new RuleSeverity(id, FailsTheBuild))
+            .Concat(MovedRules.All.Select(rule => new RuleSeverity(rule.SonarId, SwitchedOff)))
+            .ToDictionary(severity => severity.Id, severity => severity.Value);
 
         IEnumerable<RuleSeverity> contradictions = ReadEditorConfigs()
             .SelectMany(ReadSeverities)

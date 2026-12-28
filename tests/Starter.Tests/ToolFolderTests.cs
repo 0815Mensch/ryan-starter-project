@@ -140,28 +140,14 @@ public sealed class ToolFolderTests
     private static ProgramRun BuildWithTheStarterRules(
         string toolFolder,
         string toolFile,
-        Action<string>? breakCode = null)
-    {
-        string folder = Directory.CreateTempSubdirectory().FullName;
-        try
-        {
-            StarterRules.CopyTo(folder);
-            CopyToolCode(toolFolder, toolFile, folder);
-            breakCode?.Invoke(folder);
-
-            ProcessStartInfo build = new ProcessStartInfo(
-                "dotnet",
-                ["build", toolFile, "--verbosity", "quiet", "--nologo"])
+        Action<string>? breakCode = null) =>
+        StarterRules.BuildInNewFolder(
+            folder =>
             {
-                WorkingDirectory = folder,
-            };
-            return ProgramRun.Start(build);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-    }
+                CopyToolCode(toolFolder, toolFile, folder);
+                breakCode?.Invoke(folder);
+            },
+            toolFile);
 
     private static void CopyToolCode(string toolFolder, string toolFile, string target)
     {
