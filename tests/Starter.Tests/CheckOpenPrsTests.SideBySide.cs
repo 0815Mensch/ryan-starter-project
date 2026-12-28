@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using static Starter.Tests.GitCommand;
 
 namespace Starter.Tests;
 
@@ -66,8 +67,10 @@ public sealed partial class CheckOpenPrsTests
 
         Match report = Regex.Match(
             run.Output,
-            "^#4 fails the check with main, all output in (.+):\nsaw the pie\n"
-            + "#9 fails the check with main, all output in .+:\nserved\n"
+            "^#4 [0-9a-f]{7} check:failed review:no proof:no "
+            + "fails the check with main, all output in (.+):\nsaw the pie\n"
+            + "#9 [0-9a-f]{7} check:failed review:no proof:no "
+            + "fails the check with main, all output in .+:\nserved\n"
             + $"Checked 2 of the open pull requests against main {ReadMain()}: 2 failed\\.\n$");
         Assert.True(report.Success, run.Output);
         Directory.Delete(Path.Combine(report.Groups[1].Value, ".."), recursive: true);
@@ -86,6 +89,9 @@ public sealed partial class CheckOpenPrsTests
         ProgramRun run = RunScriptOnProcessors(processors);
 
         Assert.Equal(
+            mostAtOnce + 1,
+            Regex.Count(run.Output, "^#\\d+ [0-9a-f]{7} check:passed ", RegexOptions.Multiline));
+        Assert.EndsWith(
             $"Checked {mostAtOnce + 1} of the open pull requests against main {ReadMain()}: all pass.\n",
             run.Output);
     }
@@ -102,7 +108,8 @@ public sealed partial class CheckOpenPrsTests
         ProgramRun run = RunScriptOnProcessors(2);
 
         Assert.Matches(
-            "^#2 fails the check with main, all output in .+:\nburnt\ngit failed: .+\n$",
+            "^#2 [0-9a-f]{7} check:failed review:no proof:no "
+            + "fails the check with main, all output in .+:\nburnt\ngit failed: .+\n$",
             run.Output);
         Assert.Equal(1, run.ExitCode);
         Assert.False(File.Exists(Path.Combine(_markers, "waiting")));
@@ -150,7 +157,7 @@ public sealed partial class CheckOpenPrsTests
 
     private ProgramRun RunScriptOnProcessors(int processors)
     {
-        AnswerList(page: 1, _pulls);
+        _pulls.Answer(page: 1, _pulls.All);
         ProcessStartInfo start = PrepareRun();
         start.Environment["DOTNET_PROCESSOR_COUNT"] = processors.ToString(CultureInfo.InvariantCulture);
         return ProgramRun.Start(start);

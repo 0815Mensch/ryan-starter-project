@@ -8,9 +8,11 @@ from functools import partial
 from unittest import mock
 
 import httpx
+from mcp import Client
 from mcp.server.mcpserver.exceptions import ToolError
 
 import server
+from repository_test_case import RepositoryTestCase
 
 
 @dataclass(frozen=True)
@@ -93,12 +95,6 @@ class LocalModelTests(unittest.TestCase):
         self.assertEqual(server.ask_local_llm(longest_prompt, model="chat-model"), "ok")
         self.assertEqual(self.posts[-1].body["prompt"], longest_prompt)
 
-    def test_ask_refuses_a_prompt_longer_than_the_limit(self) -> None:
-        too_long_prompt = "x" * (server.MAX_PROMPT_CHARS + 1)
-        with self.assertRaisesRegex(ValueError, "send fewer files"):
-            server.ask_local_llm(too_long_prompt, model="chat-model")
-        self.assertEqual(self.posts, [])
-
     def test_unload_without_a_model_frees_only_the_embedding_model(self) -> None:
         self.enterContext(mock.patch.object(server, "DEFAULT_MODEL", ""))
         message = server.unload_local_llm()
@@ -117,19 +113,10 @@ class LocalModelTests(unittest.TestCase):
         self.assertEqual(self.posts[0].body["keep_alive"], 0)
 
 
-class RepositoryTests(unittest.TestCase):
+class RepositoryTests(RepositoryTestCase):
     def setUp(self) -> None:
-        self.root = self.create_folder()
-        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        super().setUp()
         self.embed = self.enterContext(mock.patch.object(httpx, "post", return_value=MockEmbedding()))
-
-    def create_folder(self) -> pathlib.Path:
-        return pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
-
-    def write_file(self, name: str, text: str) -> None:
-        path = self.root / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
 
     def write_greeting(self) -> None:
         self.write_file("greeting.py", text="print('hello')\n")
@@ -229,11 +216,35 @@ class RepositoryTests(unittest.TestCase):
         prompt = self.ask_and_get_prompt("Name the method", skills=["naming"])
         self.assertEqual(prompt, "Follow these project rules:\nSpell every name out.\n\nName the method")
 
-    def test_ask_refuses_a_file_that_git_ignores(self) -> None:
+
+class ClientTests(RepositoryTestCase, unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        super().setUp()
         self.write_file(".gitignore", text="secret.py\n")
         self.write_file("secret.py", text="key = 1\n")
-        with self.assertRaisesRegex(ValueError, "not a text file"):
-            self.ask_and_get_prompt("Summarise the file", files=["secret.py"])
+        self.write_file(".claude/skills/naming/SKILL.md", text="Spell every name out.")
+        self.post = self.enterContext(mock.patch.object(httpx, "post"))
+
+    async def call_refused_ask_async(self, **arguments: object) -> str:
+        async with Client(server.mcp) as client:
+            result = await client.call_tool(
+                "ask_local_llm", {"prompt": "Summarise", "model": "chat-model", **arguments})
+        self.assertTrue(result.is_error)
+        self.post.assert_not_called()
+        return result.content[0].text
+
+    async def test_client_is_told_which_file_may_not_be_read(self) -> None:
+        message = await self.call_refused_ask_async(repo_path=str(self.root), files=["secret.py"])
+        self.assertIn("secret.py: not a text file of this repository", message)
+
+    async def test_client_is_told_which_skills_exist(self) -> None:
+        message = await self.call_refused_ask_async(repo_path=str(self.root), skills=["unknown"])
+        self.assertIn("No skill unknown. Known: naming", message)
+
+    async def test_client_is_told_that_the_prompt_is_too_long(self) -> None:
+        message = await self.call_refused_ask_async(prompt="x" * (server.MAX_PROMPT_CHARS + 1))
+        self.assertIn(f"Prompt has {server.MAX_PROMPT_CHARS + 1} characters, the limit is {server.MAX_PROMPT_CHARS}: "
+                      "send fewer files.", message)
 
 
 if __name__ == "__main__":
