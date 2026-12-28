@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Toolshed/Toolshed.csproj" />
+  <Project Path="tests/Toolshed.Tests/Toolshed.Tests.csproj" />
+</Solution>

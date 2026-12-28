@@ -15,6 +15,8 @@ public sealed class PrStatusTests : IDisposable
 
     private const string Table = "| Criterion | Result |\n|---|---|\n| 1 | proven |";
 
+    private const int ReadAtOnce = 8;
+
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
 
     private readonly MockGh _gh;
@@ -191,6 +193,46 @@ public sealed class PrStatusTests : IDisposable
     }
 
     [Fact]
+    public void Assert_pull_requests_are_read_side_by_side_and_listed_in_their_order()
+    {
+        ListPullRequests(Pull(number: 4, "Add soup"), Pull(number: 9, "Add pie"));
+        AnswerPullRequest(number: 4, mergeable: true);
+        AnswerPullRequest(number: 9, mergeable: false);
+        _gh.HoldUntilAsked(BuildCommentsPath(number: 4, page: 1), BuildCommentsPath(number: 9, page: 1));
+
+        ProgramRun run = RunScript();
+
+        Assert.Equal(
+            "#4 mergeable:yes checks:none review:no proof:no Add soup\n"
+            + "#9 mergeable:no checks:none review:no proof:no Add pie\n",
+            run.Output);
+    }
+
+    [Fact]
+    public void Assert_the_failure_of_the_first_pull_request_in_the_list_is_named()
+    {
+        ListPullRequests(Pull(number: 4, "Add soup"), Pull(number: 9, "Add pie"));
+        _gh.HoldUntilAsked(BuildCommentsPath(number: 4, page: 1), BuildCommentsPath(number: 9, page: 1));
+
+        ProgramRun run = RunScript();
+
+        Assert.Equal($"gh failed: gh: Not Found: {BuildCommentsPath(number: 4, page: 1)}\n", run.Output);
+        Assert.Equal(1, run.ExitCode);
+    }
+
+    [Fact]
+    public void Assert_eight_pull_requests_are_read_at_once_and_no_more()
+    {
+        AnswerNumberedPullRequests(ReadAtOnce + 1);
+        LetOnlyTheFirstFinishBeforeTheNinthIsAsked();
+
+        ProgramRun run = RunScript();
+
+        Assert.Equal(ReadAtOnce + 1, run.Output.Count(character => character == '\n'));
+        Assert.Equal(0, run.ExitCode);
+    }
+
+    [Fact]
     public void Assert_an_https_origin_names_the_repository_too()
     {
         RunGit("remote", "set-url", "origin", "https://github.com/acme/menu");
@@ -245,6 +287,34 @@ public sealed class PrStatusTests : IDisposable
         string path = $"{Repository}/commits/{Commit}";
         _gh.Answer(MockGh.BuildPagePath($"{path}/check-runs?", page: 1), JsonSerializer.Serialize(checkRuns));
         _gh.Answer(MockGh.BuildPagePath($"{path}/status?", page: 1), JsonSerializer.Serialize(new { statuses }));
+    }
+
+    private static string BuildCommentsPath(int number, int page) =>
+        $"{Repository}/issues/{number}/comments?per_page=100&page={page}";
+
+    private void AnswerNumberedPullRequests(int count)
+    {
+        List<int> numbers = Enumerable.Range(1, count).ToList();
+        ListPullRequests(numbers.Select(number => Pull(number, "Add soup")).ToArray());
+        foreach (int number in numbers)
+        {
+            AnswerPullRequest(number, mergeable: true);
+        }
+    }
+
+    private void LetOnlyTheFirstFinishBeforeTheNinthIsAsked()
+    {
+        List<string> paths = Enumerable.Range(1, ReadAtOnce + 1)
+            .Select(number => BuildCommentsPath(number, page: 1))
+            .ToList();
+        string[] firstEight = paths.Take(ReadAtOnce).ToArray();
+        string ninth = paths[ReadAtOnce];
+        _gh.HoldUntilAsked(firstEight[0], firstEight);
+        _gh.FailIfAlsoAsked(firstEight[0], ninth);
+        foreach (string path in firstEight.Skip(1))
+        {
+            _gh.HoldUntilAsked(path, ninth);
+        }
     }
 
     private void RunGit(params string[] arguments)

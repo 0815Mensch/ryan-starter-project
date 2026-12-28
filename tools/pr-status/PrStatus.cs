@@ -1,7 +1,7 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
 #:property UsesSharedTools=true
-#:property SharedHash=643fca1e2444
+#:property SharedHash=95730a47d48f
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -11,6 +11,7 @@ namespace Tools;
 internal static class PrStatus
 {
     private const int TitleLength = 80;
+    private const int PullRequestsAtOnce = 8;
 
     private static readonly string[] FailedConclusions =
         ["failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale"];
@@ -51,7 +52,11 @@ internal static class PrStatus
                 findItems: page => page);
         IEnumerable<string> lines = pullRequests.Count == 0
             ? [$"No open pull request in {repository}."]
-            : pullRequests.Select(pullRequest => Describe(repository, pullRequest)).ToList();
+            : SideBySide.Run(
+                    items: pullRequests,
+                    atOnce: PullRequestsAtOnce,
+                    work: pullRequest => Describe(repository, pullRequest))
+                .ToList();
         return string.Concat(lines.Select(line => line + "\n"));
     }
 

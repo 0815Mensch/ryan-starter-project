@@ -3,7 +3,7 @@ using static Starter.Tests.GitCommand;
 
 namespace Starter.Tests;
 
-public sealed class CheckOpenPrsTests : IDisposable
+public sealed partial class CheckOpenPrsTests : IDisposable
 {
     private const string Repository = "acme/menu";
 
@@ -37,6 +37,7 @@ public sealed class CheckOpenPrsTests : IDisposable
     private readonly string _clone;
 
     private readonly string _temporary;
+    private readonly string _markers;
 
     private readonly MockGh _gh;
 
@@ -54,6 +55,7 @@ public sealed class CheckOpenPrsTests : IDisposable
         string origin = Path.Combine(_folder, "acme", "menu.git");
         _clone = Path.Combine(_folder, "clone");
         _temporary = Directory.CreateDirectory(Path.Combine(_folder, "temporary")).FullName;
+        _markers = Directory.CreateDirectory(Path.Combine(_folder, "markers")).FullName;
         RunGit(_folder, "init", "-q", "--bare", "-b", "main", origin);
         RunGit(_folder, "clone", "-q", origin, _clone);
         RunGit(_clone, "checkout", "-q", "-b", "main");
@@ -272,7 +274,7 @@ public sealed class CheckOpenPrsTests : IDisposable
         _pulls.Answer(page: 2, _pulls.All);
         _pulls.Answer(page: 1, Enumerable.Repeat(_pulls.First with { Number = 4, Draft = true }, MockGh.PageSize));
 
-        ProgramRun run = RunScriptWithoutAnsweringTheList();
+        ProgramRun run = RunScript(answersList: false);
 
         Assert.StartsWith($"#101 {UnknownCommit} check:failed review:no proof:no could not be fetched: ", run.Output);
     }
@@ -292,7 +294,7 @@ public sealed class CheckOpenPrsTests : IDisposable
     [Fact]
     public void Assert_a_failing_gh_gives_one_line_and_exit_code_1()
     {
-        ProgramRun run = RunScriptWithoutAnsweringTheList();
+        ProgramRun run = RunScript(answersList: false);
 
         Assert.StartsWith("gh failed: ", run.Output);
         Assert.Equal(1, run.ExitCode);
@@ -363,14 +365,24 @@ public sealed class CheckOpenPrsTests : IDisposable
     private ProgramRun RunScript()
     {
         _pulls.Answer(page: 1, _pulls.All);
-        return RunScriptWithoutAnsweringTheList();
+        return RunScript(answersList: false);
     }
 
-    private ProgramRun RunScriptWithoutAnsweringTheList()
+    private ProgramRun RunScript(bool answersList = true)
+    {
+        if (answersList)
+        {
+            AnswerList(page: 1, _pulls);
+        }
+
+        return ProgramRun.Start(PrepareRun());
+    }
+
+    private ProcessStartInfo PrepareRun()
     {
         ProcessStartInfo start = ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _clone);
         _gh.PutFirstOnPath(start);
         start.Environment["TMPDIR"] = _temporary;
-        return ProgramRun.Start(start);
+        return start;
     }
 }
