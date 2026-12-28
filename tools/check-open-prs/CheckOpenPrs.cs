@@ -98,7 +98,6 @@ internal static class CheckOpenPrs
         string folder) =>
         pullRequest.IsFork ? new Skipped() : CheckAndDescribe(pullRequest, repository, mainCommit, folder);
 
-    // Reading the comments throws when GitHub cannot be read: the run then stops, as a failed check does.
     private static Reported CheckAndDescribe(
         PullRequest pullRequest,
         string repository,

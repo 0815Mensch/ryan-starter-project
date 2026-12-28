@@ -48,6 +48,7 @@ public sealed partial class CheckOpenPrsTests
 
         Assert.StartsWith($"#4 {ReadShortHead(4)} check:passed review:no proof:yes\n", run.Output);
     }
+
     [Fact]
     public void Assert_a_failing_comment_read_keeps_the_lines_of_the_pull_requests_before_it()
     {

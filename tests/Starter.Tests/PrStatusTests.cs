@@ -198,7 +198,9 @@ public sealed class PrStatusTests : IDisposable
         ListPullRequests(Pull(number: 4, "Add soup"), Pull(number: 9, "Add pie"));
         AnswerPullRequest(number: 4, mergeable: true);
         AnswerPullRequest(number: 9, mergeable: false);
-        _gh.HoldUntilAsked(BuildCommentsPath(number: 4, page: 1), BuildCommentsPath(number: 9, page: 1));
+        _gh.HoldUntilAsked(
+            _comments.BuildPagePath(pullNumber: 4, page: 1),
+            _comments.BuildPagePath(pullNumber: 9, page: 1));
 
         ProgramRun run = RunScript();
 
@@ -212,11 +214,13 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_the_failure_of_the_first_pull_request_in_the_list_is_named()
     {
         ListPullRequests(Pull(number: 4, "Add soup"), Pull(number: 9, "Add pie"));
-        _gh.HoldUntilAsked(BuildCommentsPath(number: 4, page: 1), BuildCommentsPath(number: 9, page: 1));
+        _gh.HoldUntilAsked(
+            _comments.BuildPagePath(pullNumber: 4, page: 1),
+            _comments.BuildPagePath(pullNumber: 9, page: 1));
 
         ProgramRun run = RunScript();
 
-        Assert.Equal($"gh failed: gh: Not Found: {BuildCommentsPath(number: 4, page: 1)}\n", run.Output);
+        Assert.Equal($"gh failed: gh: Not Found: {_comments.BuildPagePath(pullNumber: 4, page: 1)}\n", run.Output);
         Assert.Equal(1, run.ExitCode);
     }
 
@@ -289,9 +293,6 @@ public sealed class PrStatusTests : IDisposable
         _gh.Answer(MockGh.BuildPagePath($"{path}/status?", page: 1), JsonSerializer.Serialize(new { statuses }));
     }
 
-    private static string BuildCommentsPath(int number, int page) =>
-        MockGh.BuildPagePath($"{Repository}/issues/{number}/comments?", page);
-
     private void AnswerNumberedPullRequests(int count)
     {
         List<int> numbers = Enumerable.Range(1, count).ToList();
@@ -305,7 +306,7 @@ public sealed class PrStatusTests : IDisposable
     private void LetOnlyTheFirstFinishBeforeTheNinthIsAsked()
     {
         List<string> paths = Enumerable.Range(1, ReadAtOnce + 1)
-            .Select(number => BuildCommentsPath(number, page: 1))
+            .Select(number => _comments.BuildPagePath(pullNumber: number, page: 1))
             .ToList();
         string[] firstEight = paths.Take(ReadAtOnce).ToArray();
         string ninth = paths[ReadAtOnce];
