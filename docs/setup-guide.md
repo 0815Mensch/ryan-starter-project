@@ -1,6 +1,6 @@
 # Setup guide
 
-Follow this once, after you copy the starter project into a repository of your own. The first Claude Code session in the copy offers to walk you through these steps; you can also follow them alone. Each step says where it runs. The commands are for Linux or Git Bash, unless a step says PowerShell.
+Follow this once, after you copy the starter project into a repository of your own. The first Claude Code session in the copy offers to walk you through these steps; you can also follow them alone. Each step says where it runs. The commands are for Linux or Git Bash, unless a step says PowerShell. Joining a project that already exists is covered in [its own section](#joining-a-project-that-already-exists) at the end.
 
 - [README](../README.md): the project and its build
 - [Wiki setup page](wiki/setup.md): the optional local model
@@ -87,3 +87,26 @@ Replace these with your own code, tests and specs, then remove what you do not n
 - To let one Claude session merge pull requests (see its coordinating-subagents skill), set `MERGE_COORDINATOR_SESSION` to that session's ID. Without it, the hook refuses every merge.
 - For a project whose tickets are in Jira, see the [Jira script](../specs/jira/spec.md).
 - To hand routine work to a model on your own GPU, see the [local model](wiki/local-model.md#what-to-hand-over) page and the [setup page](wiki/setup.md#local-model-optional).
+
+## Joining a project that already exists
+
+Use this when a project is already on GitHub and someone added you, instead of copying the starter. Clone the repository; do not remove its `.git` folder, and skip steps 1, 2, 4, 6 and 7 above (copying, the setup offer, renaming, the first commit and replacing the sample).
+
+1. **Repository access.** Ask the project's owner for access with write permission, so you can push branches and open pull requests. Then clone it and switch to `main`:
+
+       git clone <the project's repository URL> myproject
+       cd myproject
+       git switch main
+
+2. **GitHub.** Connect your GitHub account to Claude in the claude.ai settings, and install the Claude GitHub App on the repository. If the repository belongs to an organization and you cannot install it, ask an owner of the organization.
+3. **Issue tracker.** The project uses GitHub Issues unless its `AGENTS.md` names another tracker. Only if it does, connect that tracker to your Claude account in the same settings.
+4. **Autocompact.** Type `/autocompact 200k` once in a Haiku session and once in a Sonnet session. In cloud sessions, the command had no effect when typed in a session you started yourself, and took effect in a session a coordinating session started (see step 3 above). If you are not the coordinator, you may have no way to set it in cloud sessions; then leave it at the default, and do not start a coordinating session just to do this.
+5. **Local check.** On Ubuntu 24.04, run `./install.sh` once, which installs the .NET 10 SDK and uv. On Windows, install the .NET 10 SDK and uv yourself (step 5 above), then run `sh .githooks/install` in Git Bash once. Then run `sh .githooks/check` before you commit.
+6. **Starting as the coordinating session.** Only the one session that coordinates the project does this. Start it in the project and tell it to start as the master session. It loads the `coordinating-subagents` skill, reads the open tickets, the open pull requests and the running sessions, checks the usage limits, and says in one line what is next. Workers do not start this way.
+
+Two things do not carry over between people:
+
+- **Memories and personal pages.** Your Claude memory and any pages or artifacts you made stay private unless you share them, and they do not pass to the next person. Put what the project needs to know in its files (`AGENTS.md`, the docs and the skills), so that every session reads it.
+- **Settings of your own Claude Code**, such as the autocompact setting in step 4. Each person sets them.
+
+Two coordinating sessions on one project can collide. Both dispatch the same story, open competing pull requests and try to merge the same ones. You cannot see other people's sessions from your account. Before you start a coordinating session, ask the project's owner whether someone is already coordinating it, and start one only if no one is. Only one session should hold the merge permission (`MERGE_COORDINATOR_SESSION` in step 8).
