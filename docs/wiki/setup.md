@@ -3,6 +3,7 @@
 # Setup
 
 - [README](../../README.md): start a project, build and test.
+- [Setup guide](../setup-guide.md): the steps after copying the starter, for a new project.
 - [Install spec](../../specs/install/spec.md): what `install.sh` sets up.
 
 [Back to wiki home](../README.md)
