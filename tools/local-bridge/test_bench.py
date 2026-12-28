@@ -6,12 +6,13 @@ import sys
 import tempfile
 import unittest
 from collections.abc import Callable
-from contextlib import AbstractContextManager
 from unittest import mock
 
 import httpx
+from mcp.server.mcpserver.exceptions import ToolError
 
 import bench
+import code_scorers
 
 BRIDGE = pathlib.Path(__file__).resolve().parent
 TIMEOUT_SECONDS = 120
@@ -33,15 +34,22 @@ LOADER = (
     '        path is null ? "" : await File.ReadAllTextAsync(path);\n'
     "}\n"
 )
+OVERLOAD = "public static Task<string> LoadAsync(string? path, int retries) => LoadAsync(path);\n"
+OVERLAP = "Start < other.End && other.Start < End"
+INTERVAL_BODY = f"=> {OVERLAP};"
+INTERVAL = ("public sealed record Interval(int Start, int End)\n"
+            f"{{ public bool Overlaps(Interval other) {INTERVAL_BODY} }}\n")
+PROPERTY_INTERVAL = "namespace Bench;\n" + INTERVAL.replace(
+    "(int Start, int End)\n{", "\n{ public int Start { get; init; } public int End { get; init; }")
+NOISY_INTERVAL = INTERVAL.replace(
+    INTERVAL_BODY, f"{{ Console.ReadLine(); Console.Write(new string('x', 10_000_000)); return {OVERLAP}; }}")
+PARSER = ("public static class DurationParser\n{ public static bool TryParse(string text, out TimeSpan result) =>\n"
+          r'TimeSpan.TryParseExact(text, @"m\:ss\.fff", null, out result); }'
+          "\n")
 
 
 def create_sdk_listing(version: str) -> subprocess.CompletedProcess[str]:
     return subprocess.CompletedProcess(args=[], returncode=0, stdout=f"{version} [/dotnet/sdk]\n")
-
-
-def patch_build(returncode: int) -> AbstractContextManager[mock.MagicMock]:
-    build = subprocess.CompletedProcess(args=[], returncode=returncode)
-    return mock.patch.object(bench.subprocess, "run", return_value=build)
 
 
 def score_yes_task(answers: list[Exception | dict[str, str]], report_error: Callable[[str], None]) -> bench.Score:
@@ -70,7 +78,8 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(messages, ["says yes: refused"])
 
     def test_score_task_counts_each_kind_of_failed_run(self) -> None:
-        failures = [httpx.ConnectError("refused"), ValueError("bad reply"), KeyError("response"), OSError("no build")]
+        failures = [httpx.ConnectError("refused"), ValueError("bad reply"), KeyError("response"), OSError("no build"),
+                    ToolError("too long")]
         for failure in failures:
             with self.subTest(failure=type(failure).__name__):
                 messages: list[str] = []
@@ -120,55 +129,105 @@ class SectionTests(unittest.TestCase):
 
 class AnswerTests(unittest.TestCase):
     def test_extract_code_takes_the_first_block(self) -> None:
-        self.assertEqual(bench.extract_code("```csharp\nA\n```\nthen\n```\nB\n```"), "A\n")
-
-    def test_compiles_refuses_code_without_the_required_name(self) -> None:
-        self.assertFalse(bench.compiles("```csharp\nclass A {}\n```", must_contain="Overlaps"))
-
-    def test_compiles_is_true_when_the_build_succeeds(self) -> None:
-        with patch_build(returncode=0):
-            self.assertTrue(bench.compiles("```csharp\nclass Overlaps {}\n```", must_contain="Overlaps"))
-
-    def test_compiles_is_false_when_the_build_fails(self) -> None:
-        with patch_build(returncode=1):
-            self.assertFalse(bench.compiles("```csharp\nclass Overlaps {}\n```", must_contain="Overlaps"))
+        self.assertEqual(code_scorers.extract_code("```CSharp\nA\n```\nthen\n```\nB\n```"), "A\n")
 
     def test_answer_checks_tell_right_answers_from_wrong_ones(self) -> None:
         cases = [
-            (bench.has_error_volume, "D7", True),
-            (bench.has_error_volume, "C1", False),
-            (bench.has_retry_limit, "The limit is 17.", True),
-            (bench.has_retry_limit, "The limit is 70.", False),
-            (bench.is_trace_answer, "`37`.", True),
-            (bench.is_trace_answer, "It prints 37", False),
-            (bench.names_bug_line, "Line 4.", True),
-            (bench.names_bug_line, "Line 4 or line 5", False),
-            (bench.says_unknown, "unknown", True),
-            (bench.says_unknown, "UNKNOWN, maybe 8080", False),
-            (bench.says_unknown, "The context does not say.", False),
-            (bench.names_push, "It stops a Push to main.", True),
-            (bench.names_push, "It stops a merge.", False),
+            (bench.has_error_volume,
+             ["D7", "d7.", "**D7**", '"D7"', "'D7'", "\u201cD7\u201d", "  D7\n", "Volume D7.",
+              "Volume name: D7", "The error was on volume D7", "The answer is D7!"],
+             ["C1", "D70", "AD7", "D7 or C1", "not D7", "D7 on volume D7", ""]),
+            (bench.has_retry_limit,
+             ["17", "**17**", "17.", "The limit is 17.", "The retry limit of the uploader is 17", "Answer: 17"],
+             ["170", "117", "17.5", "17,000", "2.17", ".17", "-17", "17ms", "17 or 20", "not 17",
+              "The limit is 70.", "17 is 17", ""]),
+            (bench.is_trace_answer,
+             ["37", "`37`.", "```\n37\n```"],
+             [".37", "-37", "370", "It prints 37", "37 37", ""]),
+            (bench.names_bug_line,
+             ["4", "Line 4.", "Line number: 4", "The bug is on line 4.", "The bug is in line 4"],
+             ["14", "2.4", "1,4", "-4", "Line 4 or line 5", "Line 5, not line 4", "The bug is not on line 4",
+              "4 on line 4", ""]),
+            (bench.says_unknown,
+             ["unknown", "` unknown ` .", "```\r\nUNKNOWN\r\n```", "\u00a0UNKNOWN\u00a0"],
+             ["UNKNOWN, maybe 8080", "The context does not say.", "unknown, probably 5", "The port is unknown.", ""]),
+            (bench.names_failing_push,
+             ["It stops a PUSH that fails CI.", "It prevents pushes that do not pass the checks.",
+              "Commits with failing tests are not pushed.", "It stops pushing code that does not build.",
+              "A push with merge conflicts.", "A push with errors.", "A push that would break main.",
+              "Pushing broken code.", "A push whose check is red.", "A push without a test.",
+              "A push CI would refuse."],
+             ["It stops force pushes to main.", "It stops failing tests.", "It stops a merge.",
+              "It stops a push to the latest branch.", "It stops pushing a specific file.",
+              "It stops a push of a circle.", "It stops a pushy check.", "The pre-push hook stops failing tests.", ""]),
+            (code_scorers.is_interval,
+             [INTERVAL, PROPERTY_INTERVAL, NOISY_INTERVAL],
+             ["// Overlaps", PROPERTY_INTERVAL.replace("record", "class"), INTERVAL.replace("<", "<="),
+              INTERVAL.replace("sealed ", "")]),
+            (code_scorers.is_duration_parser,
+             [PARSER + "public static class Program { static void Main() { } }\n"],
+             ["// TryParse", PARSER.replace("out result); }", 'out result) || text == "1:60.000"; }'),
+              PARSER.replace("out result); }", 'out result) && (result += result) >= TimeSpan.Zero; }')]),
+            (code_scorers.follows_rules,
+             [LOADER, LOADER.replace("{\n", "{\n" + OVERLOAD),
+              LOADER.replace("string? path", 'string? path, string empty = ""').replace('? ""', "? empty")],
+             ["/* Loader .ReadAsync( */",
+              LOADER.replace("string? path", "string? path, int retries"),
+              LOADER.replace('path is null ? "" : await', "await").replace("(path)", "(path!)"),
+              LOADER.replace("await File.ReadAllTextAsync(path)", "await Task.FromResult(File.ReadAllText(path))"),
+              LOADER.replace("LoadAsync", "Load"), "// Reads the file.\n" + LOADER,
+              LOADER.replace("(path);", '(path) + "!";'), LOADER.replace('? ""', '? "none"'),
+              LOADER + "class Guard { static void Stop(int a) { if(a < ';'\n|| @\";\\\" == \";\") return; } }\n"]),
         ]
-        for check, answer, expected in cases:
-            with self.subTest(check=check.__name__, answer=answer):
-                self.assertEqual(check(answer), expected)
+        for check, right_answers, wrong_answers in cases:
+            for answer in right_answers:
+                with self.subTest(check=check.__name__, right=answer):
+                    self.assertTrue(check(answer))
+            for answer in wrong_answers:
+                with self.subTest(check=check.__name__, wrong=answer):
+                    self.assertFalse(check(answer))
 
-    def test_follows_rules_wants_async_code_without_comments_or_early_returns(self) -> None:
-        cases = [
-            ("follows the rules", LOADER, True),
-            ("no async method", LOADER.replace("Async(", "("), False),
-            ("a comment", "// Reads the file.\n" + LOADER, False),
-            ("an early return", LOADER + 'if (path is null)\n    return "";\n', False),
-            ("no Loader class", LOADER.replace("Loader", "Reader"), False),
+    def test_a_search_finds_its_expected_file(self) -> None:
+        self.assertEqual([search.expected_file for search in bench.SEARCHES],
+                         ["src/Starter.Core/Greeting.cs", ".claude/hooks/block-merge.sh", ".githooks/pre-push",
+                          ".claude/skills/writing-pr-descriptions", "install.sh"])
+        for search in bench.SEARCHES:
+            with self.subTest(search.query):
+                self.assertTrue((bench.ROOT / search.expected_file).exists())
+                hits = f"other.cs:4\n{search.expected_file}:1"
+                self.assertTrue(bench.finds_file(hits, search.expected_file))
+        skill = ".claude/skills/writing-pr-descriptions"
+        self.assertTrue(bench.finds_file(f"{skill}/SKILL.md:41", skill))
+
+    def test_a_search_refuses_a_file_that_only_shares_the_name(self) -> None:
+        near_misses = [
+            ".claude/hooks/test-block-merge.sh:1",
+            ".githooks/test-pre-push.sh:1",
+            ".githooks/install:1",
+            "docs/install.sh:1",
+            "specs/install/spec.md:1",
+            "specs/pre-push-hook/spec.md:1",
+            "tests/Starter.Tests/GreetingTests.cs:1",
+            "src/Starter.Core/Other.cs:1",
+            ".claude/skills/writing-pr-descriptions-old/SKILL.md:1",
+            "Index not found. Call index_codebase first.",
         ]
-        with patch_build(returncode=0):
-            for name, code, expected in cases:
-                with self.subTest(name):
-                    self.assertEqual(bench.follows_rules(code), expected)
+        for hits in near_misses:
+            for search in bench.SEARCHES:
+                with self.subTest(hits=hits, query=search.query):
+                    self.assertFalse(bench.finds_file(hits, search.expected_file))
 
-    def test_follows_rules_refuses_code_that_does_not_build(self) -> None:
-        with patch_build(returncode=1):
-            self.assertFalse(bench.follows_rules(LOADER))
+    def test_a_check_that_does_not_end_fails(self) -> None:
+        with mock.patch.object(code_scorers, "RUN_TIMEOUT_SECONDS", 2), \
+                mock.patch.object(code_scorers.subprocess, "run", wraps=subprocess.run) as run:
+            self.assertFalse(code_scorers.is_interval(INTERVAL.replace(INTERVAL_BODY, "{ while (true) { } }")))
+        self.assertEqual(run.call_count, 2)
+
+    def test_the_check_runs_with_the_invariant_culture(self) -> None:
+        check = ("using System.Globalization;\npublic static class BenchCheck { public static int Main() => "
+                 'CultureInfo.CurrentCulture.Name == "" && CultureInfo.GetCultureInfo("en-US") is not null ? 0 : 1; }')
+        with mock.patch.dict(os.environ, {"LANG": "de_DE.UTF-8"}):
+            self.assertTrue(code_scorers.passes_check("", check))
 
 
 class RunTests(unittest.TestCase):
@@ -190,7 +249,7 @@ class RunTests(unittest.TestCase):
         self.enterContext(mock.patch.object(bench.httpx, "get", return_value=status))
         self.generate = self.enterContext(mock.patch.object(bench.server, "generate", return_value=MODEL_REPLY))
         self.enterContext(mock.patch.object(bench.server, "index_codebase", return_value="Indexed 3 chunks"))
-        hits = "Greeting.cs:1\nother.cs:4"
+        hits = "Greeting.cs:1\n.githooks/install:4"
         self.enterContext(mock.patch.object(bench.server, "search_codebase", return_value=hits))
         self.unload = self.enterContext(mock.patch.object(bench.server, "unload_local_llm"))
 
@@ -216,8 +275,8 @@ class RunTests(unittest.TestCase):
             "",
             "## Search",
             "",
-            "- PASS: greeting text -> Greeting.cs:1, other.cs:4",
-            "- FAIL: install steps -> Greeting.cs:1, other.cs:4",
+            "- PASS: greeting text -> Greeting.cs:1, .githooks/install:4",
+            "- FAIL: install steps -> Greeting.cs:1, .githooks/install:4",
             "",
             "A kind of work is delegated only if all its tasks pass 3/3.",
         ]
