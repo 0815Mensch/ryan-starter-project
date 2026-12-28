@@ -2,12 +2,15 @@
 
 # Testing
 
-Run all tests with `dotnet test`. CI and the pre-push hook run [the same check](../../.githooks/check).
+Run the .NET tests with `dotnet test` and the Python tests with
+`uv run --directory tools/local-bridge --locked python -m unittest`. CI and the pre-push hook run
+[the same check](../../.githooks/check), which runs both.
 
 | Check | Where |
 |---|---|
 | Unit tests | [tests/Starter.Tests](../../tests/Starter.Tests) |
-| Shell scripts, hooks, lock files, build, tests | [CI workflow](../../.github/workflows/ci.yml) |
+| Python tests | [tools/local-bridge](../../tools/local-bridge), run by the check |
+| Shell scripts, hooks, lock files, build, .NET and Python tests | [CI workflow](../../.github/workflows/ci.yml) |
 | Wiki: no broken relative link, every `.md` file listed | [WikiTests](../../tests/Starter.Tests/WikiTests.cs), [spec](../../specs/docs-wiki/spec.md) |
 | `CLAUDE.md` only imports `AGENTS.md`, which links every skill | [AgentInstructionsTests](../../tests/Starter.Tests/AgentInstructionsTests.cs), [spec](../../specs/agent-instructions/spec.md) |
 | Copied superpowers skills unchanged upstream: monthly, or started by hand. GitHub turns the schedule off after 60 days without activity. After a red run, review the changes and update `reviewed` in the script | [workflow](../../.github/workflows/upstream-skills.yml), [script](../../.github/check-superpowers.sh), [spec](../../specs/upstream-skills/spec.md) |
