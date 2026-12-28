@@ -1,6 +1,7 @@
 #!/bin/sh
 set -u
-unset $(git rev-parse --local-env-vars)
+# git prints one variable name per line: the split is meant.
+for variable in $(git rev-parse --local-env-vars); do unset "$variable"; done
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -9,7 +10,7 @@ git config --global user.name test
 git config --global user.email test@localhost
 git config --global init.defaultBranch main
 failed=0
-cd "$tmp"
+cd "$tmp" || exit 1
 hook=.git/hooks/pre-push
 older_hook='echo "pre-push: refused, $*" >&2'
 lint_hook='echo "pre-push: refused: lint failed" >&2'
@@ -47,7 +48,7 @@ expect_our_hook() {
 
 git init -q --bare origin.git
 git clone -q origin.git work 2>/dev/null
-cd work
+cd work || exit 1
 commit file.txt base base
 git push -q origin main
 branch old
@@ -56,6 +57,8 @@ git checkout -q main
 git merge -q old
 mkdir .githooks
 cp "$here/pre-push" "$here/install" .githooks/
+# The check expands it when it runs.
+# shellcheck disable=SC2016
 commit .githooks/check 'echo >>"$CHECK_LOG"; test ! -e broken' hooks
 git add .githooks && git commit -qm hooks
 git push -q origin main

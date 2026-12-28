@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)JiraSite.cs" />
+  </ItemGroup>
+</Project>

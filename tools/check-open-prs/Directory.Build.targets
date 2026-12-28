@@ -1,5 +1,6 @@
 <Project>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" Exclude="$(MSBuildThisFileDirectory)CheckOpenPrs.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../shared/*.cs" />
     <EditorConfigFiles Include="$(MSBuildThisFileDirectory)../shared/.editorconfig" />
   </ItemGroup>

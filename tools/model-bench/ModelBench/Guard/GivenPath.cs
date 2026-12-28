@@ -32,7 +32,7 @@ public sealed partial record GivenPath(string Text, string Folder, PathScope Sco
     private string Locate()
     {
         string expanded = StartVariable().Replace(CleanText, ExpandVariable);
-        return ShellPath.Resolve(expanded.Replace('\\', '/'), Folder);
+        return ShellPath.ResolveFullPath(expanded.Replace('\\', '/'), Folder);
     }
 
     private static bool IsInside(string path, string folder) =>

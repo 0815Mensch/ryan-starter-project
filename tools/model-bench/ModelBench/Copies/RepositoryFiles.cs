@@ -8,6 +8,7 @@ public sealed record RepositoryFiles(string Root)
         ".editorconfig",
         ".gitignore",
         ".gitattributes",
+        "Analyzers.globalconfig",
         "CodeMetricsConfig.txt",
         "SonarLint.xml",
         "global.json",
