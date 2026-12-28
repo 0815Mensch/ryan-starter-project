@@ -2,16 +2,17 @@
 #:property RestoreLockedMode=true
 #:property UsesSharedTools=true
 #:property SharedHash=0eaa0a47e702
+#:property ToolHash=0ed6670a5502
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Text.Json;
 
 namespace Tools;
 
 internal static class CheckOpenPrs
 {
-    private const int ShownLines = 15;
-    private const string MainRef = $"refs/remotes/{GitHub.Remote}/main";
+    private const string UpdateOption = "--update";
+    private const string MainBranch = "main";
+    private const string MainRef = $"refs/remotes/{GitHub.Remote}/{MainBranch}";
     private const string LogExtension = ".log";
     private const int MostChecksAtOnce = 8;
 
@@ -22,7 +23,10 @@ internal static class CheckOpenPrs
     {
         try
         {
-            return PullRequestNumbers.Run(arguments, report: CheckAll);
+            bool isUpdate = arguments.Contains(UpdateOption);
+            return PullRequestNumbers.Run(
+                arguments.Where(argument => argument != UpdateOption).ToArray(),
+                report: numbers => CheckAll(numbers, isUpdate));
         }
         catch (Exception failure) when (IsFromAProgram(failure) || IsFromAFile(failure))
         {
@@ -36,10 +40,29 @@ internal static class CheckOpenPrs
 
     private static bool IsFromAFile(Exception failure) => failure is IOException or UnauthorizedAccessException;
 
-    private static int CheckAll(List<int> numbers)
+    private static int CheckAll(List<int> numbers, bool isUpdate)
     {
-        ProgramRun.ReadOutput("git", "fetch", "-q", GitHub.Remote, $"+refs/heads/main:{MainRef}");
+        if (isUpdate && numbers.Count == 0)
+        {
+            Console.WriteLine($"{UpdateOption} needs pull request numbers");
+            return 1;
+        }
+
+        ProgramRun.ReadOutput("git", "fetch", "-q", GitHub.Remote, $"+refs/heads/{MainBranch}:{MainRef}");
         string mainCommit = ProgramRun.ReadOutput("git", "rev-parse", MainRef).Trim();
+        if (isUpdate && !BranchUpdate.IsHookInstalled(mainCommit))
+        {
+            Console.WriteLine(
+                "Nothing updated: the pre-push hook git would run is not main's, so a push would not be checked."
+                + " On an up-to-date main, run: sh .githooks/install");
+            return 1;
+        }
+
+        return CheckChosen(numbers, mainCommit: mainCommit, isUpdate: isUpdate);
+    }
+
+    private static int CheckChosen(List<int> numbers, string mainCommit, bool isUpdate)
+    {
         string repository = GitHub.FindRepository();
         List<PullRequest> readyPullRequests = ReadOpenPullRequests(repository)
             .Where(pullRequest => !pullRequest.IsDraft)
@@ -49,17 +72,17 @@ internal static class CheckOpenPrs
             numbers: numbers,
             readNumber: pullRequest => pullRequest.Number);
         string folder = Directory.CreateTempSubdirectory("check-open-prs-").FullName;
-        int failedCount;
+        Tally tally;
         try
         {
-            failedCount = CheckAndReport(choice, repository: repository, mainCommit: mainCommit, folder: folder);
+            tally = CheckAndReport(choice, new CheckRun(repository, mainCommit, folder, isUpdate));
         }
         finally
         {
             DeleteUnlessItHoldsLogs(folder);
         }
 
-        int checkedCount = choice.Chosen.Count(pullRequest => !pullRequest.IsFork);
+        (int checkedCount, int failedCount) = tally;
         int missingCount = choice.Missing.Count;
         Console.WriteLine(
             $"Checked {checkedCount} of the open pull requests against main {mainCommit[..GitHub.ShortCommitLength]}:"
@@ -75,11 +98,7 @@ internal static class CheckOpenPrs
         _ => $"{failedCount} failed, {missingCount} not checked",
     };
 
-    private static int CheckAndReport(
-        PullRequestChoice<PullRequest> choice,
-        string repository,
-        string mainCommit,
-        string folder)
+    private static Tally CheckAndReport(PullRequestChoice<PullRequest> choice, CheckRun run)
     {
         foreach (int number in choice.Missing)
         {
@@ -88,42 +107,41 @@ internal static class CheckOpenPrs
 
         IEnumerable<IOutcome> outcomes = SideBySide.Run(
             items: choice.Chosen,
-            atOnce: Math.Min(Environment.ProcessorCount, MostChecksAtOnce),
-            work: pullRequest => CheckUnlessFromFork(pullRequest, repository, mainCommit, folder));
+            atOnce: run.IsUpdate ? 1 : Math.Min(Environment.ProcessorCount, MostChecksAtOnce),
+            work: pullRequest => CheckUnlessLeftAlone(pullRequest, run));
+        int checkedCount = 0;
         int failedCount = 0;
         foreach ((PullRequest pullRequest, IOutcome outcome) in choice.Chosen.Zip(outcomes))
         {
             switch (outcome)
             {
                 case Reported reported:
+                    checkedCount++;
                     failedCount += reported.IsFailed ? 1 : 0;
                     Console.WriteLine(reported.Line);
                     break;
-                case Skipped:
-                    Console.WriteLine($"#{pullRequest.Number} skipped: from a fork");
+                case Skipped skipped:
+                    Console.WriteLine($"#{pullRequest.Number} skipped: {skipped.Reason}");
                     break;
             }
         }
 
-        return failedCount;
+        return new Tally(checkedCount, failedCount);
     }
 
-    private static IOutcome CheckUnlessFromFork(
-        PullRequest pullRequest,
-        string repository,
-        string mainCommit,
-        string folder) =>
-        pullRequest.IsFork ? new Skipped() : CheckAndDescribe(pullRequest, repository, mainCommit, folder);
-
-    private static Reported CheckAndDescribe(
-        PullRequest pullRequest,
-        string repository,
-        string mainCommit,
-        string folder)
+    private static IOutcome CheckUnlessLeftAlone(PullRequest pullRequest, CheckRun run) => pullRequest switch
     {
-        List<string> comments = PullRequestComments.ReadTrusted(repository, pullRequest.Number);
-        CheckResult check = FetchAndCheck(pullRequest, mainCommit: mainCommit, folder: folder);
-        return new Reported(Describe(pullRequest, check, comments), check.Verdict is Failed);
+        { IsFork: true } => new Skipped("from a fork"),
+        { BaseBranch: not MainBranch } when run.IsUpdate =>
+            new Skipped($"its base is {pullRequest.BaseBranch}, not {MainBranch}"),
+        _ => CheckAndDescribe(pullRequest, run),
+    };
+
+    private static Reported CheckAndDescribe(PullRequest pullRequest, CheckRun run)
+    {
+        List<string> comments = PullRequestComments.ReadTrusted(run.Repository, pullRequest.Number);
+        CheckResult check = FetchAndCheck(pullRequest, run);
+        return new Reported(Describe(pullRequest, check, comments), check.Verdict is not Passed);
     }
 
     private static string Describe(PullRequest pullRequest, CheckResult check, List<string> comments)
@@ -133,7 +151,7 @@ internal static class CheckOpenPrs
         bool isProofFound = PullRequestComments.AnyNamesCommit(comments.Where(PullRequestComments.IsProof), commit);
         string line = $"#{pullRequest.Number} {commit[..GitHub.ShortCommitLength]} check:{check.Verdict.State}"
             + $" review:{FormatYesOrNo(isReviewFound)} proof:{FormatYesOrNo(isProofFound)}";
-        return check.Verdict is Failed failed ? $"{line} {failed.Report}".TrimEnd() : line;
+        return $"{line} {check.Verdict.Report}".TrimEnd();
     }
 
     private static string FormatYesOrNo(bool isFound) => isFound ? "yes" : "no";
@@ -149,7 +167,9 @@ internal static class CheckOpenPrs
         Number: pullRequest.GetProperty("number").GetInt32(),
         HeadCommit: GitHub.ReadText(pullRequest.GetProperty("head"), "sha"),
         IsDraft: pullRequest.GetProperty("draft").GetBoolean(),
-        IsFork: IsFromFork(pullRequest));
+        IsFork: IsFromFork(pullRequest),
+        Branch: GitHub.ReadText(pullRequest.GetProperty("head"), "ref"),
+        BaseBranch: GitHub.ReadText(pullRequest.GetProperty("base"), "ref"));
 
     private static bool IsFromFork(JsonElement pullRequest)
     {
@@ -162,38 +182,41 @@ internal static class CheckOpenPrs
                 StringComparison.OrdinalIgnoreCase);
     }
 
-    private static CheckResult FetchAndCheck(PullRequest pullRequest, string mainCommit, string folder)
+    private static CheckResult FetchAndCheck(PullRequest pullRequest, CheckRun run)
     {
-        string tree = Path.Combine(folder, $"tree-{pullRequest.Number}");
-        CheckResult added = AddTree(pullRequest, tree);
+        string tree = Path.Combine(run.Folder, $"tree-{pullRequest.Number}");
+        string source = run.IsUpdate
+            ? $"refs/heads/{pullRequest.Branch}"
+            : $"refs/pull/{pullRequest.Number}/head";
+        CheckResult added = AddTree(pullRequest, source: source, tree: tree);
         if (added.Verdict is Failed)
         {
             return added;
         }
 
+        IPreparation preparation;
         try
         {
-            Verdict taken = TakeMain(tree, mainCommit);
-            string log = Path.Combine(folder, $"{pullRequest.Number}{LogExtension}");
-            return new CheckResult(added.Commit, taken is Passed ? RunCheck(tree, log) : taken);
+            string log = Path.Combine(run.Folder, $"{pullRequest.Number}{LogExtension}");
+            preparation = run.IsUpdate
+                ? BranchUpdate.Prepare(tree, added.Commit, run.MainCommit, pullRequest.Branch, log)
+                : new Settled(TreeCheck.CheckWithMain(tree, run.MainCommit, log));
         }
         finally
         {
             RemoveTree(tree);
         }
+
+        // Only now: a worktree that cannot be removed must not leave a push unreported.
+        return added with { Verdict = preparation.Finish() };
     }
 
     // The commit is read under the lock: FETCH_HEAD is shared by every check, so another one could change it.
-    private static CheckResult AddTree(PullRequest pullRequest, string tree)
+    private static CheckResult AddTree(PullRequest pullRequest, string source, string tree)
     {
         lock (SharedGitState)
         {
-            ProgramRun fetch = ProgramRun.Start(
-                "git",
-                "fetch",
-                "-q",
-                GitHub.Remote,
-                $"refs/pull/{pullRequest.Number}/head");
+            ProgramRun fetch = ProgramRun.Start("git", "fetch", "-q", GitHub.Remote, source);
             if (fetch.ExitCode != 0)
             {
                 return new CheckResult(
@@ -215,63 +238,6 @@ internal static class CheckOpenPrs
         }
     }
 
-    private static Verdict TakeMain(string tree, string mainCommit)
-    {
-        // Git asks for a name even here, where nothing gets committed.
-        ProgramRun merge = ProgramRun.Start(
-            "git",
-            "-C",
-            tree,
-            "-c",
-            "user.name=check-open-prs",
-            "-c",
-            "user.email=check-open-prs@localhost",
-            "merge",
-            "-q",
-            "--no-ff",
-            "--no-commit",
-            mainCommit);
-        if (merge.ExitCode == 0)
-        {
-            return new Passed();
-        }
-
-        string[] conflicts = ReadConflictingFiles(tree);
-        return conflicts.Length > 0
-            ? new Failed($"conflicts with main: {string.Join(", ", conflicts)}")
-            : new Failed($"cannot take main: {merge.FirstErrorLine}");
-    }
-
-    private static string[] ReadConflictingFiles(string tree) =>
-        ProgramRun.ReadOutput(
-                "git",
-                "-C",
-                tree,
-                "-c",
-                "core.quotePath=false",
-                "diff",
-                "--name-only",
-                "--diff-filter=U")
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries);
-
-    private static Verdict RunCheck(string tree, string log)
-    {
-        ProcessStartInfo start = new ProcessStartInfo("sh", ["-c", "exec sh .githooks/check 2>&1"])
-        {
-            WorkingDirectory = tree,
-        };
-        ProgramRun check = ProgramRun.Start(start);
-        if (check.ExitCode == 0)
-        {
-            return new Passed();
-        }
-
-        File.WriteAllText(log, check.Output);
-        IEnumerable<string> lastLines = check.Output.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n')
-            .TakeLast(ShownLines);
-        return new Failed($"fails the check with main, all output in {log}:\n{string.Join("\n", lastLines)}");
-    }
-
     private static void DeleteUnlessItHoldsLogs(string folder)
     {
         if (!Directory.EnumerateFileSystemEntries(folder, $"*{LogExtension}").Any())
@@ -280,19 +246,23 @@ internal static class CheckOpenPrs
         }
     }
 
-    private sealed record PullRequest(int Number, string HeadCommit, bool IsDraft, bool IsFork);
+    private sealed record PullRequest(
+        int Number,
+        string HeadCommit,
+        bool IsDraft,
+        bool IsFork,
+        string Branch,
+        string BaseBranch);
+
+    private sealed record CheckRun(string Repository, string MainCommit, string Folder, bool IsUpdate);
 
     private interface IOutcome;
 
-    private sealed class Skipped : IOutcome;
+    private sealed record Skipped(string Reason) : IOutcome;
 
     private sealed record Reported(string Line, bool IsFailed) : IOutcome;
 
-    private abstract record Verdict(string State);
-
-    private sealed record Passed() : Verdict(State: "passed");
-
-    private sealed record Failed(string Report) : Verdict(State: "failed");
+    private sealed record Tally(int CheckedCount, int FailedCount);
 
     private sealed record CheckResult(string Commit, Verdict Verdict);
 }
