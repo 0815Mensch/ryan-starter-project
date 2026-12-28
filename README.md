@@ -21,7 +21,7 @@ The commands are for Linux or Git Bash.
        for f in $(find . -depth -name '*Starter*'); do mv "$f" "$(dirname "$f")/$(basename "$f" | sed 's/Starter/MyProject/')"; done
        dotnet restore --force-evaluate   # the lock file names the projects
 
-3. Set up and check, then push (run `./install.sh` before step 2 on a machine without .NET):
+3. Set up and check, then push (run `./install.sh` before step 2 on a machine without .NET or uv):
 
        ./install.sh
        sh .githooks/check
@@ -38,8 +38,9 @@ The commands are for Linux or Git Bash.
 
 ## Build
 
-Needs the .NET 10 SDK. On Ubuntu 24.04, `./install.sh` sets up the machine.
+Needs the .NET 10 SDK and [uv](https://docs.astral.sh/uv/). On Ubuntu 24.04, `./install.sh` sets up both.
 It also installs a pre-push hook that builds and tests each pushed commit with `origin/main` merged in (`sh .githooks/install` alone elsewhere).
+The check (`sh .githooks/check`) also runs [shellcheck](https://www.shellcheck.net) over every shell script and hook. It downloads a pinned version on first use, with `curl`; there is one for Linux x86_64 and for Git Bash on Windows, and on other systems the check fails.
 
     dotnet build
     dotnet test
