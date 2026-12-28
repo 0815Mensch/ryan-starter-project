@@ -81,9 +81,7 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
     [
         .. workspace
             .ListModelFiles()
-            .Where(file => !File
-                .GetAttributes(Path.Combine(workspace.Root, file))
-                .HasFlag(FileAttributes.ReparsePoint))
+            .Where(file => !FileSystemEntries.IsLink(File.GetAttributes(Path.Combine(workspace.Root, file))))
             .Select(file => SourceFile.Read(workspace.Root, file)),
     ];
 
@@ -220,15 +218,7 @@ internal sealed class GradingCopy : IDisposable
     public static GradingCopy Create(IEnumerable<SourceFile> content)
     {
         TemporaryFolder folder = TemporaryFolder.Create("grade");
-        Dictionary<string, string> environment = new Dictionary<string, string>(
-            Git.CreateBenchEnvironment(folder),
-            StringComparer.Ordinal)
-        {
-            ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1",
-            ["TESTINGPLATFORM_TELEMETRY_OPTOUT"] = "1",
-            ["DOTNET_NOLOGO"] = "1",
-        };
-        BuildServers.TurnOff(environment);
+        Dictionary<string, string> environment = CreateEnvironment(folder);
         GradingCopy copy = new GradingCopy(folder, environment);
         Directory.CreateDirectory(copy.Root);
         foreach (SourceFile file in content)
@@ -244,4 +234,24 @@ internal sealed class GradingCopy : IDisposable
     }
 
     public void Dispose() => _folder.Dispose();
+
+    private static Dictionary<string, string> CreateEnvironment(TemporaryFolder folder)
+    {
+        Dictionary<string, string> environment = new Dictionary<string, string>(
+            Git.CreateBenchEnvironment(folder),
+            StringComparer.Ordinal)
+        {
+            ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1",
+            ["TESTINGPLATFORM_TELEMETRY_OPTOUT"] = "1",
+            ["DOTNET_NOLOGO"] = "1",
+        };
+        BuildServers.TurnOff(environment);
+        string temporaryFiles = Directory.CreateDirectory(Path.Combine(folder.Path, "temporary")).FullName;
+        foreach (string name in ClaudeCommand.TemporaryFolderVariables)
+        {
+            environment[name] = temporaryFiles;
+        }
+
+        return environment;
+    }
 }

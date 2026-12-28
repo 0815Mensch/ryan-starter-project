@@ -112,7 +112,7 @@ internal static class MockProject
             Folder: folder,
             Input: "",
             TimeLimit: RestoreLimit);
-        Ran run = Assert.IsType<Ran>(await new LocalBuildHost().RunAsync(folder, restore));
+        Ran run = Assert.IsType<Ran>(await new LocalBuildHost(UserEnvironment.Read()).RunAsync(folder, restore));
         Finished finished = Assert.IsType<Finished>(run.Outcome);
         Assert.True(finished.ExitCode == 0, finished.Output);
     }

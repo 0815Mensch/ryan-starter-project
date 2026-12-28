@@ -35,6 +35,24 @@ public sealed class GradingCopyTests(GraderFixture repository) : IClassFixture<G
     }
 
     [Fact]
+    public async Task Assert_a_build_keeps_its_temporary_files_in_a_folder_of_the_runner()
+    {
+        List<string> folders = [];
+        MockBuildHost host = new MockBuildHost(command =>
+        {
+            folders.AddRange(new[] { "TMPDIR", "TEMP", "TMP" }
+                .Select(name => command.Environment[name])
+                .Where(Directory.Exists));
+            return MockBuildHost.Passing.RunAsync(command.Folder, command);
+        });
+
+        await repository.GradeAsync(repository.CreateMendedCopy(_work), host);
+
+        Assert.Equal(6, folders.Count);
+        Assert.DoesNotContain(Path.TrimEndingDirectorySeparator(Path.GetTempPath()), folders);
+    }
+
+    [Fact]
     public async Task Assert_rule_files_reach_the_build_as_in_the_start()
     {
         Workspace model = repository.CreateMendedCopy(_work);
