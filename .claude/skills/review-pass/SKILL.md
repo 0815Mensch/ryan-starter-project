@@ -103,7 +103,7 @@ Code:
   "Accessibility", and check each line: if broken, Important
 - these two are the user's standing requirements: they apply where the spec
   says nothing
-- build, tests and CI pass, and docs match the code
+- the full check's passing result for this commit is in its Proof of testing comment or the saved push output (writing-code-well, "The full check"): take it, do not run it again. No result found is Important. Run only the tests the diff touches, in the temporary clone. CI is green on this commit, and docs match the code
 - in the temporary clone, break the changed code once on purpose: a test must
   fail. If none does: Important, unless only the user can check that code and
   the PR says so
@@ -117,7 +117,7 @@ and downloads, secrets in code or logs, too broad CI permissions.
 ## Kind: final
 
 The spec is finalized. Trust no box: prove every criterion yourself.
-- Run the test, the build or the documented steps from a clean clone.
+- A criterion covered by a test in the full check is proven by that check's passing result for the commit (writing-code-well, "The full check"; none found is Important) and the test at file:line. Otherwise run the documented steps from a clean clone.
 - An open box is Critical, unless only the user can check it.
 - A ticked box without evidence is Critical.
 - Behavior a user would notice and no criterion covers is Important.

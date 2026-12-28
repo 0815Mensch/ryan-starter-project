@@ -45,6 +45,8 @@ public sealed partial class CheckOpenPrsTests : IDisposable
 
     private readonly MockPulls _pulls;
 
+    private string Origin => Path.Combine(_folder, "acme", "menu.git");
+
     public CheckOpenPrsTests()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock gh is a shell script.");
@@ -52,12 +54,11 @@ public sealed partial class CheckOpenPrsTests : IDisposable
         _gh.CreateFolderAndWriteScript();
         _comments = new MockComments(_gh, $"repos/{Repository}");
         _pulls = new MockPulls(_gh, Repository);
-        string origin = Path.Combine(_folder, "acme", "menu.git");
         _clone = Path.Combine(_folder, "clone");
         _temporary = Directory.CreateDirectory(Path.Combine(_folder, "temporary")).FullName;
         _markers = Directory.CreateDirectory(Path.Combine(_folder, "markers")).FullName;
-        RunGit(_folder, "init", "-q", "--bare", "-b", "main", origin);
-        RunGit(_folder, "clone", "-q", origin, _clone);
+        RunGit(_folder, "init", "-q", "--bare", "-b", "main", Origin);
+        RunGit(_folder, "clone", "-q", Origin, _clone);
         RunGit(_clone, "checkout", "-q", "-b", "main");
         Commit(file: CheckFile, content: Check);
         Commit(file: Menu, content: "soup\n");

@@ -6,6 +6,8 @@ public sealed class SharedCodeHashTests : IDisposable
 {
     private const string SharedCodeSwitchLine = "#:property UsesSharedTools=true";
 
+    private const string SharedFolderName = "shared";
+
     private const string SoupFile = "soup.cs";
 
     private const string Recipe = "chop\nsimmer\n";
@@ -18,7 +20,7 @@ public sealed class SharedCodeHashTests : IDisposable
     public void Assert_each_tool_with_shared_code_carries_its_hash()
     {
         string toolsFolder = Path.Combine(Repository.FindRoot(), "tools");
-        string hashLine = $"#:property SharedHash={ComputeHash(Path.Combine(toolsFolder, "shared"))}";
+        string hashLine = $"#:property SharedHash={ComputeHash(Path.Combine(toolsFolder, SharedFolderName))}";
 
         string[] toolsWithSharedCode = Directory.GetFiles(toolsFolder, "*.cs", SearchOption.AllDirectories)
             .Where(UsesSharedCode)
@@ -28,6 +30,26 @@ public sealed class SharedCodeHashTests : IDisposable
         Assert.All(
             toolsWithSharedCode,
             tool => Assert.True(File.ReadAllLines(tool).Contains(hashLine), $"{tool} needs the line: {hashLine}"));
+    }
+
+    [Fact]
+    public void Assert_each_tool_with_more_files_carries_their_hash()
+    {
+        string toolsFolder = Path.Combine(Repository.FindRoot(), "tools");
+
+        string[][] toolsWithMoreFiles = Directory.GetDirectories(toolsFolder)
+            .Where(folder => Path.GetFileName(folder) != SharedFolderName)
+            .Select(folder => Directory.GetFiles(folder, "*.cs"))
+            .Where(files => files.Length > 1)
+            .ToArray();
+
+        Assert.NotEmpty(toolsWithMoreFiles);
+        Assert.All(toolsWithMoreFiles, files =>
+        {
+            string tool = Assert.Single(files, IsEntryFile);
+            string hashLine = $"#:property ToolHash={ComputeHash(files.Where(file => file != tool))}";
+            Assert.True(File.ReadAllLines(tool).Contains(hashLine), $"{tool} needs the line: {hashLine}");
+        });
     }
 
     [Fact]
@@ -66,10 +88,15 @@ public sealed class SharedCodeHashTests : IDisposable
     private static bool UsesSharedCode(string tool) =>
         File.ReadAllLines(tool).Contains(SharedCodeSwitchLine, StringComparer.OrdinalIgnoreCase);
 
-    private static string ComputeHash(string sharedFolder)
+    private static bool IsEntryFile(string file) =>
+        File.ReadLines(file).Any(line => line.StartsWith("#:property ", StringComparison.Ordinal));
+
+    private static string ComputeHash(string folder) => ComputeHash(Directory.GetFiles(folder, "*.cs"));
+
+    private static string ComputeHash(IEnumerable<string> files)
     {
         StringBuilder namesAndContents = new StringBuilder();
-        foreach (string file in Directory.GetFiles(sharedFolder, "*.cs").Order(StringComparer.Ordinal))
+        foreach (string file in files.Order(StringComparer.Ordinal))
         {
             namesAndContents
                 .Append(Path.GetFileName(file))

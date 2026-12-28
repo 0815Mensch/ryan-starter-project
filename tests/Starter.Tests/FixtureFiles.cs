@@ -10,6 +10,10 @@ internal static class FixtureFiles
 
     public static void CopyTo(string fixture, string target) => File.Copy(BuildPath(fixture), target);
 
+    public static IEnumerable<string> ListNames(string folder) => Directory
+        .EnumerateFiles(Path.Combine(Repository.FindRoot(), FixturesFolder, folder))
+        .Select(path => Path.GetFileNameWithoutExtension(path));
+
     private static string BuildPath(string fixture) =>
         Path.Combine(Repository.FindRoot(), FixturesFolder, fixture + FixtureEnding);
 }

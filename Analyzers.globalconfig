@@ -1,0 +1,4 @@
+is_global = true
+
+dotnet_diagnostic.S1116.severity = none
+dotnet_diagnostic.MA0037.severity = warning
