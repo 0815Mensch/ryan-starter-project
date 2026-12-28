@@ -9,4 +9,9 @@
     <Using Include="Tools" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Grading/*.cs" />
+    <EmbeddedResource Include="Guard/*.cs" />
+  </ItemGroup>
+
 </Project>
