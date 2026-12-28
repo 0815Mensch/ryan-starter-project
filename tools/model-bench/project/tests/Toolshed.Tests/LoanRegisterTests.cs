@@ -67,4 +67,19 @@ public class LoanRegisterTests
 
         Assert.IsType<ReturnResult.NotOnLoan>(result);
     }
+
+    [Fact]
+    public void Assert_a_loan_leaves_another_tool_free()
+    {
+        _register.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
+
+        ReturnResult returnOfOtherTool = _register.Return(LendingFixture.LadderId, Today);
+        BorrowResult borrowOfOtherTool = _register.Borrow(
+            toolId: LendingFixture.LadderId,
+            memberId: LendingFixture.BenId,
+            Today);
+
+        Assert.IsType<ReturnResult.NotOnLoan>(returnOfOtherTool);
+        Assert.IsType<BorrowResult.Borrowed>(borrowOfOtherTool);
+    }
 }

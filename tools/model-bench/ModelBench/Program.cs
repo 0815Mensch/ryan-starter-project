@@ -9,5 +9,6 @@ Dictionary<string, string> environment = Environment
 CommandLine commandLine = new CommandLine(
     new ClaudeSessions(environment),
     new ModelIdResolver(environment).ResolveAsync,
+    environment,
     Console.Out);
 return (int)await commandLine.RunAsync(args, Environment.CurrentDirectory);
