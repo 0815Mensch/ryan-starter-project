@@ -1,7 +1,7 @@
 # pre-push-hook
 
 ## Description
-A push that does not build fails in CI and costs minutes. A git pre-push hook finds that out before the push.
+A push that does not build fails in CI and costs minutes. A git pre-push hook finds that out before the push. The merge guard, a Claude Code hook, refuses a merge of a pull request by any session but the coordinating one. It guards against mistakes, not against intent.
 
 The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.
 
@@ -25,9 +25,19 @@ The first run of the check on a machine downloads the Python packages, and Pytho
 - [x] 12. Given a failing test, when the check runs, then it fails and prints the test's name and message.
 - [x] 13. Given a package missing from or left over in a `packages.lock.json`, when the check runs, then it fails with a message.
 - [x] 14. Given a broken git hook or merge guard, when the check runs, also in CI, then it fails.
-- [x] 17. Given a failing Python test in `tools/local-bridge`, when the check runs, also in CI, then it fails and prints
+- [x] 22. Given a failing Python test in `tools/local-bridge`, when the check runs, also in CI, then it fails and prints
   the test's name and message.
-- [x] 18. Given a machine without `uv`, when the check runs, then it fails with a message that says `uv` is missing and
+- [x] 23. Given a machine without `uv`, when the check runs, then it fails with a message that says `uv` is missing and
   how to get it: `./install.sh` on Ubuntu, elsewhere the uv installation page.
-- [x] 19. Given a `tools/local-bridge/uv.lock` that does not match its `pyproject.toml`, when the check runs, then it
+- [x] 24. Given a `tools/local-bridge/uv.lock` that does not match its `pyproject.toml`, when the check runs, then it
   fails with a message.
+
+### The merge guard
+
+A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
+
+- [x] 17. Apart from what 18 and 19 let through: given another session, when a command or tool call holds the words of a merge (`gh ... pr ... merge`, `pulls/<n>/merge`, `/merges`, `mergePullRequest`, `merge_pull_request`, `automerge` or `auto_merge`), then it is refused with a message, also when the same command holds words that criterion 18 lets through.
+- [x] 18. Given a command whose only words of a merge are a read of what is merged or can be, when it runs, then it goes through. Such reads are `is:merged`, `--state merged` or `--state=merged`, and the `gh` fields `mergeable`, `mergeStateStatus`, `mergedAt`, `mergedBy`, `mergeCommit`, `potentialMergeCommit` and `autoMergeRequest`, in a `--json` list or after a dot as in `--jq .mergeable`. The same words anywhere else, such as in a label or after `-s`, are refused as before.
+- [x] 19. Given the words of a merge only in the session's folder, its transcript path or the description of the command, when a command runs, then it goes through. In doubt it is refused: a path inside the command itself still counts.
+- [x] 20. Given the coordinating session, when it merges, then the guard lets it.
+- [x] 21. Given the guard cannot search the call, when a command runs, then it is refused with a message.

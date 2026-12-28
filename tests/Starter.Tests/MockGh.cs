@@ -1,11 +1,17 @@
 using System.Diagnostics;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Starter.Tests;
 
 internal sealed class MockGh
 {
+    public const int PageSize = 100;
+
     private const string ProgramName = "gh";
+
+    private static readonly JsonSerializerOptions GitHubNames =
+        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     private const string AskedSuffix = ".asked";
 
@@ -47,6 +53,9 @@ internal sealed class MockGh
 
     public MockGh(string folder) => _folder = folder;
 
+    public static string BuildPagePath(string pathUpToPaging, int page) =>
+        $"{pathUpToPaging}per_page={PageSize}&page={page}";
+
     public void CreateFolderAndWriteScript()
     {
         Directory.CreateDirectory(_folder);
@@ -59,6 +68,11 @@ internal sealed class MockGh
     }
 
     public void Answer(string apiPath, string json) => File.WriteAllText(BuildAnswerPath(apiPath), json);
+
+    public void AnswerWith<T>(string apiPath, T value) =>
+        Answer(apiPath, JsonSerializer.Serialize(value, GitHubNames));
+
+    public void RemoveAnswer(string apiPath) => File.Delete(BuildAnswerPath(apiPath));
 
     public void HoldUntilAsked(string apiPath, params string[] otherApiPaths) =>
         File.WriteAllText(
