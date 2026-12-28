@@ -9,7 +9,7 @@ public static class OutsidePaths
     private static readonly Dictionary<string, Func<JsonElement, GivenPath, IEnumerable<GivenPath>>> Readers =
         new Dictionary<string, Func<JsonElement, GivenPath, IEnumerable<GivenPath>>>(StringComparer.Ordinal)
         {
-            [nameof(SessionTool.Bash)] = (input, copy) => CommandPaths.Read(input.ReadText("command"), copy),
+            [nameof(SessionTool.Bash)] = (input, copy) => CommandPaths.ReadPaths(input.ReadText("command"), copy),
             [nameof(SessionTool.Read)] = ReadFile,
             [nameof(SessionTool.Edit)] = ReadFile,
             [nameof(SessionTool.Write)] = ReadFile,
@@ -17,7 +17,7 @@ public static class OutsidePaths
             [nameof(SessionTool.Grep)] = (input, copy) => [copy with { Text = input.ReadText("path") }],
         };
 
-    public static IReadOnlyList<string> Find(IReadOnlyList<ToolCall> calls, PathScope scope) =>
+    public static IReadOnlyList<string> FindInCalls(IReadOnlyList<ToolCall> calls, PathScope scope) =>
         [.. calls.SelectMany(call => FindInCall(call, scope)).Distinct(StringComparer.Ordinal)];
 
     private static IEnumerable<string> FindInCall(ToolCall call, PathScope scope)

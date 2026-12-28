@@ -12,4 +12,4 @@ Skills copied from superpowers no longer update themselves. A monthly check says
 - [x] 3. Given upstream cannot be read or lacks the reviewed commit, then it exits with a code other than 0 and does not say up to date.
 
 ### When it runs
-- [ ] 5. A workflow runs it monthly and on demand, with read-only permissions, and not on pushes or pull requests.
+- [x] 5. A workflow runs it monthly and on demand, with read-only permissions, and not on pushes or pull requests.

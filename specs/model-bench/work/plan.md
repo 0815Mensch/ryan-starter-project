@@ -477,7 +477,7 @@ Assert_a_malformed_call_or_one_without_result_does_not_stop()  // wrong paramete
 - Modify: `Running/TicketRun.cs`, `Guard/GuardHook.cs` (matcher also `Read|Edit|Write|Glob|Grep`, deny outside paths)
 
 **Interfaces:**
-- Produces: `OutsidePaths.Find(IReadOnlyList<ToolCall> calls, PathScope scope) : IReadOnlyList<string>` with `record PathScope(string WorkFolder, string SessionOutputFolder)`, the latter `<home>/.claude/projects/<folder>/<session id>/tool-results`, which the guard takes from `transcript_path`. Relative paths start at the copy inside the work folder.
+- Produces: `OutsidePaths.FindInCalls(IReadOnlyList<ToolCall> calls, PathScope scope) : IReadOnlyList<string>` with `record PathScope(string WorkFolder, string SessionOutputFolder)`, the latter `<home>/.claude/projects/<folder>/<session id>/tool-results`, which the guard takes from `transcript_path`. Relative paths start at the copy inside the work folder.
 - The guard logs what it finds at the time of the call. `GuardHook.FindOutsidePaths(Transcript, string logFile, string workFolder)` joins that with the calls in the transcript, some of which never reach the guard.
 
 - [ ] **Step 1: Probe** with `haiku`: make it Read, Glob and Grep once; write down the `tool_input` field names and use them in the tests.
