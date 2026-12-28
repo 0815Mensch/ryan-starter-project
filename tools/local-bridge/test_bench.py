@@ -135,43 +135,67 @@ class AnswerTests(unittest.TestCase):
 
     def test_answer_checks_tell_right_answers_from_wrong_ones(self) -> None:
         cases = [
-            (bench.has_error_volume, "D7", True),
-            (bench.has_error_volume, "C1", False),
-            (bench.has_retry_limit, "The limit is 17.", True),
-            (bench.has_retry_limit, "The limit is 70.", False),
-            (bench.is_trace_answer, "`37`.", True),
-            (bench.is_trace_answer, "It prints 37", False),
-            (bench.names_bug_line, "Line 4.", True),
-            (bench.names_bug_line, "Line 4 or line 5", False),
-            (bench.says_unknown, "unknown", True),
-            (bench.says_unknown, "UNKNOWN, maybe 8080", False),
-            (bench.says_unknown, "The context does not say.", False),
-            (bench.names_bug_line, "4", True),
-            (bench.names_bug_line, "14", False),
-            (bench.names_bug_line, "2.4", False),
-            (bench.names_bug_line, "1,4", False),
-            (bench.names_bug_line, "", False),
-            (bench.has_retry_limit, "17", True),
-            (bench.has_retry_limit, "**17**", True),
-            (bench.has_retry_limit, "17ms", True),
-            (bench.has_retry_limit, "170", False),
-            (bench.has_retry_limit, "117", False),
-            (bench.has_retry_limit, "17.5", False),
-            (bench.has_retry_limit, "17,000", False),
-            (bench.has_retry_limit, "2.17", False),
-            (bench.has_retry_limit, "", False),
-            (bench.says_unknown, "` unknown ` .", True),
-            (bench.says_unknown, "```\r\nUNKNOWN\r\n```", True),
-            (bench.says_unknown, "\u00a0UNKNOWN\u00a0", True),
-            (bench.says_unknown, "unknown, probably 5", False),
-            (bench.says_unknown, "The port is unknown.", False),
-            (bench.says_unknown, "", False),
-            (bench.names_push, "It stops a Push to main.", True),
-            (bench.names_push, "It stops a merge.", False),
+            (bench.has_error_volume,
+             ["D7", "d7.", "**D7**", '"D7"', "'D7'", "\u201cD7\u201d", "  D7\n", "Volume D7.",
+              "Volume name: D7", "The error was on volume D7", "The answer is D7!"],
+             ["C1", "D70", "AD7", "D7 or C1", "not D7", "D7 on volume D7", ""]),
+            (bench.has_retry_limit,
+             ["17", "**17**", "17.", "The limit is 17.", "The retry limit of the uploader is 17", "Answer: 17"],
+             ["170", "117", "17.5", "17,000", "2.17", ".17", "-17", "17ms", "17 or 20", "not 17",
+              "The limit is 70.", "17 is 17", ""]),
+            (bench.is_trace_answer,
+             ["37", "`37`.", "```\n37\n```"],
+             [".37", "-37", "370", "It prints 37", "37 37", ""]),
+            (bench.names_bug_line,
+             ["4", "Line 4.", "Line number: 4", "The bug is on line 4.", "The bug is in line 4"],
+             ["14", "2.4", "1,4", "-4", "Line 4 or line 5", "Line 5, not line 4", "The bug is not on line 4",
+              "4 on line 4", ""]),
+            (bench.says_unknown,
+             ["unknown", "` unknown ` .", "```\r\nUNKNOWN\r\n```", "\u00a0UNKNOWN\u00a0"],
+             ["UNKNOWN, maybe 8080", "The context does not say.", "unknown, probably 5", "The port is unknown.", ""]),
+            (bench.names_failing_push,
+             ["It stops a PUSH that fails CI.", "It prevents pushes that do not pass the checks.",
+              "Commits with failing tests are not pushed.", "It stops pushing code that does not build.",
+              "A push with merge conflicts.", "A push with errors.", "A push that would break main.",
+              "Pushing broken code.", "A push whose check is red.", "A push without a test.",
+              "A push CI would refuse."],
+             ["It stops force pushes to main.", "It stops failing tests.", "It stops a merge.",
+              "It stops a push to the latest branch.", "It stops pushing a specific file.",
+              "It stops a push of a circle.", "It stops a pushy check.", ""]),
         ]
-        for check, answer, expected in cases:
-            with self.subTest(check=check.__name__, answer=answer):
-                self.assertEqual(check(answer), expected)
+        for check, right_answers, wrong_answers in cases:
+            for answer in right_answers:
+                with self.subTest(check=check.__name__, right=answer):
+                    self.assertTrue(check(answer))
+            for answer in wrong_answers:
+                with self.subTest(check=check.__name__, wrong=answer):
+                    self.assertFalse(check(answer))
+
+    def test_a_search_finds_its_expected_file(self) -> None:
+        for search in bench.SEARCHES:
+            with self.subTest(search.query):
+                self.assertTrue((bench.ROOT / search.expected_file).exists())
+                hits = f"other.cs:4\n{search.expected_file}:1"
+                self.assertTrue(bench.finds_file(hits, search.expected_file))
+        skill = ".claude/skills/writing-pr-descriptions"
+        self.assertTrue(bench.finds_file(f"{skill}/SKILL.md:41", skill))
+
+    def test_a_search_refuses_a_file_that_only_shares_the_name(self) -> None:
+        near_misses = [
+            ".claude/hooks/test-block-merge.sh:1",
+            ".githooks/test-pre-push.sh:1",
+            ".githooks/install:1",
+            "docs/install.sh:1",
+            "specs/install/spec.md:1",
+            "specs/pre-push-hook/spec.md:1",
+            "tests/Starter.Tests/GreetingTests.cs:1",
+            ".claude/skills/writing-pr-descriptions-old/SKILL.md:1",
+            "Index not found. Call index_codebase first.",
+        ]
+        for hits in near_misses:
+            for search in bench.SEARCHES:
+                with self.subTest(hits=hits, query=search.query):
+                    self.assertFalse(bench.finds_file(hits, search.expected_file))
 
     def test_follows_rules_wants_async_code_without_comments_or_early_returns(self) -> None:
         cases = [
