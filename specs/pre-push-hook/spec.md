@@ -9,13 +9,6 @@ tool is not noticed.
 
 The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.
 
-## Scope
-In: the check runs the Python tests beside the .NET tests; the classes of ModelBench tests that build a project
-run beside each other and beside the other tests. Every check and test stays and runs on every run (SFGR-477).
-Out: removing, skipping or weakening a check or test; running the hook tests, restore or build side by side;
-the CI workflow.
-Assumption: the computer has the memory and processors for both test runs at once; the check is timed on 4.
-
 ## Acceptance criteria
 - [x] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI, except as 30 says.
 - [x] 2. Given a commit whose build or tests fail after that merge, when it is pushed, then the push is refused.
@@ -57,9 +50,9 @@ Assumption: the computer has the memory and processors for both test runs at onc
   how to get it: `./install.sh` on Ubuntu, elsewhere the uv installation page.
 - [x] 24. Given a `tools/local-bridge/uv.lock` that does not match its `pyproject.toml`, when the check runs, then it
   fails with a message.
-- [ ] 34. Given a checkout that builds, when the check runs, then the Python tests of `tools/local-bridge` run at the
+- [x] 34. Given a checkout that builds, when the check runs, then the Python tests of `tools/local-bridge` run at the
   same time as the .NET tests. It ends only after both have ended, and fails if either fails. Ctrl-C stops both.
-- [ ] 35. Given the ModelBench tests, when they run, then the classes of tests that build a project run beside each
+- [x] 35. Given the ModelBench tests, when they run, then the classes of tests that build a project run beside each
   other and beside the other tests. Only the tests that change the process environment run apart from all others.
 
 ### Shellcheck
@@ -79,22 +72,3 @@ A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
 - [x] 19. Given the words of a merge only in the session's folder, its transcript path or the description of the command, when a command runs, then it goes through. In doubt it is refused: a path inside the command itself still counts.
 - [x] 20. Given the coordinating session, when it merges, then the guard lets it.
 - [x] 21. Given the guard cannot search the call, when a command runs, then it is refused with a message.
-
-## Design
-- `.githooks/check`: after the build, the Python tests start as a background job of the script and `dotnet test`
-  runs in front of it. The check then waits for the job, whether `dotnet test` passed or not. A background job of a
-  script ignores Ctrl-C, and `trap` in `dash` cannot undo that, so the job starts `uv` through
-  `env --default-signal=INT`. The test sends Ctrl-C to the process group of a check run by `sh`. Each run
-  prints only when it fails, as before.
-- ModelBench tests: `GraderTests` is split by subject into several classes, and the collection that ran the
-  project-building classes one after another, apart from all other tests, is removed. Each class keeps its own
-  `GraderFixture`, so no two classes share files. The collection of the tests that change the
-  process environment still runs alone.
-- Proof of 35: a ModelBench test refuses a second collection that runs alone, and a `[Collection]` on any class that
-  has the `GraderFixture`, so those classes share no collection.
-- Performance: the measure is the time of a warm check, per step, before and after, in the PR.
-
-## Slices
-1. The Python tests run beside the .NET tests - tests: 34 (and 22) in `.githooks/test-check-side-by-side.sh`.
-2. The ModelBench tests that build run side by side - tests: 35 (`ParallelTests` in ModelBench.Tests); the other
-   ModelBench tests are the same as before.
