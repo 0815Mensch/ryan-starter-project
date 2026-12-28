@@ -23,7 +23,7 @@ PowerShell:
 
 ## 2. Open the project in Claude Code
 
-Start Claude Code in the `myproject` folder. Its first reply links this guide, and the session offers to do the rest of the steps with you, one at a time. You can decline and follow the steps here instead.
+Start Claude Code in the `myproject` folder. Its first reply links this guide, and the session offers to do the rest of the steps with you, one at a time. If you decline, follow the steps here, and delete the section "First session (delete when setup is done)" from `AGENTS.md` before step 6.
 
 ## 3. One-time step: autocompact
 
@@ -40,7 +40,7 @@ The sample is called `Starter`. Rename it to your project's name, a C# identifie
 
 By hand, on Linux or Git Bash:
 
-    grep -rIl Starter . | xargs sed -i 's/Starter/MyProject/g'
+    grep -rIl --exclude=setup-guide.md Starter . | xargs sed -i 's/Starter/MyProject/g'
     for f in $(find . -depth -name '*Starter*'); do mv "$f" "$(dirname "$f")/$(basename "$f" | sed 's/Starter/MyProject/')"; done
     dotnet restore --force-evaluate   # the lock file names the projects
 
@@ -48,9 +48,14 @@ On Windows PowerShell, use your editor's find and replace for `Starter` in all f
 
 ## 5. Install and check
 
-Needs the .NET 10 SDK and [uv](https://docs.astral.sh/uv/). On Ubuntu 24.04, `./install.sh` sets up both. On Windows, install them yourself, then run the check in Git Bash.
+Needs the .NET 10 SDK and [uv](https://docs.astral.sh/uv/). On Ubuntu 24.04, `./install.sh` sets up both:
 
     ./install.sh
+    sh .githooks/check
+
+On Windows, install the .NET 10 SDK and uv yourself, then run these in Git Bash:
+
+    sh .githooks/install
     sh .githooks/check
 
 The check builds and tests everything. It must pass before you commit.
@@ -70,7 +75,7 @@ Replace these with your own code, tests and specs, then remove what you do not n
 - `src/*/Greeting.cs` and `tests/*/GreetingTests.cs`
 - `specs/greeting/` and its row in `docs/wiki/specs.md`
 - `docs/wiki/overview.md`
-- this README, keeping its link to the wiki
+- `README.md`, keeping its link to the wiki
 - the licence: add your own and keep the notice from `LICENSE`
 
 ## 8. Optional: GitHub and claude.ai settings

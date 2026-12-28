@@ -8,9 +8,9 @@ For any coding assistant and model working in this repository.
 
 This applies only when the git remote of this repository is not `0815Mensch/ryan-starter-project` (compare without case), or when there is no remote. In the starter itself, skip this section.
 
-- In your first reply, offer the setup, unasked, and link the guide as a full GitHub URL: `https://github.com/<owner>/<repo>/blob/main/docs/setup-guide.md`, where `<owner>/<repo>` comes from `git remote get-url origin`. With no remote yet, ask for the repository's URL first.
+- In your first reply, offer the setup, unasked, and link the guide. Once the project is on GitHub, link it as a full URL: `https://github.com/<owner>/<repo>/blob/main/docs/setup-guide.md`, where `<owner>/<repo>` comes from `git remote get-url origin`. Before that (no remote, or nothing pushed yet), link the file `docs/setup-guide.md` in this repository and say that the GitHub link works after the first push.
 - If the user accepts, load the project-setup skill and follow it.
-- The project-setup skill deletes this section when setup is done.
+- The project-setup skill deletes this section before the first commit of the project, so the pushed project no longer offers setup.
 
 ## Keep calls small
 

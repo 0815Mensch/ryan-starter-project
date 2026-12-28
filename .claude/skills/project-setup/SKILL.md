@@ -18,13 +18,13 @@ The guide is [docs/setup-guide.md](../../../docs/setup-guide.md). This skill doe
 ## Steps
 
 1. **Name.** Ask for the project name: a C# identifier, such as `MyProject`. Confirm it back.
-2. **Rename.** Run the rename from guide step 4 in this session: the `sed` for the text, then the `mv` for the file and folder names. Then run `git status --short | head -40` and tell the user what changed.
-3. **Restore and check.** If this session has `dotnet` and `uv`, run `dotnet restore --force-evaluate` and then `sh .githooks/check`, and report the last lines of output. If not, ask the user to run `./install.sh` (Linux) or to install the .NET 10 SDK and uv, then run `sh .githooks/check` in Git Bash. Do not go on past a failing check; find the cause first.
+2. **Rename.** Run the rename from guide step 4 in this session: the `grep ... --exclude=setup-guide.md` with `sed` for the text, then the `mv` for the file and folder names. Then run `git status --short | head -40` and tell the user what changed.
+3. **Restore and check.** If this session has `dotnet` and `uv`, run `dotnet restore --force-evaluate` and then `sh .githooks/check`, and report the last lines of output. If not, ask the user to run `./install.sh` (Linux) or to install the .NET 10 SDK and uv, then run `sh .githooks/install` and `sh .githooks/check` in Git Bash. Run `sh .githooks/install` here too if `install.sh` was not run. Do not go on past a failing check; find the cause first.
 4. **Autocompact.** Ask whether the user has done guide step 3 (`/autocompact 200k`) in a Haiku session and in a Sonnet session. If not, give the instruction again. Only the user can do it.
 5. **Sample.** Ask whether to replace the sample now or later. Replace it only when asked, one file at a time, with the user's content. Guide step 7 lists the files.
-6. **Commit.** Ask to commit with the message `Start from the starter project`. On a yes, run `git add -A && git commit -m "Start from the starter project"`.
-7. **Remote and push.** Ask for the repository URL. If a remote already exists, show it and ask whether to keep it. On a yes to pushing, run `git remote add origin <URL>` (if none) and `git push -u origin main`.
+6. **Commit.** Delete the section "First session (delete when setup is done)" from `AGENTS.md`, including its heading. Ask to commit with the message `Start from the starter project`. On a yes, run `git add -A && git commit -m "Start from the starter project"`.
+7. **Remote and push.** Ask for the repository URL. If a remote already exists, show it and ask whether to keep it; if not, use the new URL with `git remote set-url origin <URL>`. On a yes to pushing, run `git remote add origin <URL>` (if none) and `git push -u origin main`.
 8. **Optional settings.** List the guide's step 8 items and ask which the user wants to do now. Tell them the step is theirs.
-9. **Finish.** Delete the section "First session (delete when setup is done)" from `AGENTS.md`, including its heading. Commit the change with the user's approval, as `Finish project setup`, or add it to the commit of step 6 if that has not happened yet. Then tell the user the setup is done and the guide stays in `docs/setup-guide.md`.
+9. **Finish.** If step 6 has not run, it removes the section; otherwise check that `AGENTS.md` has no "First session" section. Tell the user the setup is done and the guide stays in `docs/setup-guide.md`.
 
-If the user stops partway, stop there. The section stays in `AGENTS.md` until step 9, so the next session offers to continue.
+If the user stops partway, stop there. The section stays in `AGENTS.md` until step 6, so the next session offers to continue.
