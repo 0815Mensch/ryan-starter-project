@@ -13,6 +13,33 @@ public sealed partial class WorkspaceTests
 
     private const int LongNameLength = 80;
 
+    [Theory]
+    [InlineData("src/Obj/Toolshed.csproj.old.props", "src/obj/Toolshed.csproj.old.props")]
+    [InlineData("src/BIN/Toolshed.dll", "src/bin/Toolshed.dll")]
+    [InlineData("src/.GIT/config", "src/.git/config")]
+    public void Assert_a_folder_is_left_out_when_a_left_out_name_opens_it(string written, string opened)
+    {
+        Workspace workspace = CreateWorkspace();
+
+        WriteInCopy(workspace, file: written, text: "written by the model");
+
+        bool isOpened = File.Exists(Path.Combine(workspace.Root, opened));
+        Assert.Equal(!isOpened, workspace.ListModelFiles().Contains(written, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Assert_a_folder_beside_build_output_is_listed_where_names_keep_both_apart()
+    {
+        const string source = "src/Bin/Shelf.cs";
+        Workspace workspace = CreateWorkspace();
+
+        WriteInCopy(workspace, file: "src/bin/built.txt", text: "output");
+        WriteInCopy(workspace, file: source, text: "public static class Shelf;");
+
+        bool isBuildOutput = File.Exists(Path.Combine(workspace.Root, "src/bin/Shelf.cs"));
+        Assert.Equal(!isBuildOutput, workspace.ListModelFiles().Contains(source, StringComparer.Ordinal));
+    }
+
     [Fact]
     public void Assert_every_file_of_a_long_list_git_would_leave_out_is_named()
     {

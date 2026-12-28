@@ -50,7 +50,7 @@ They move into the spec at finalize where they define behavior.
 - For `--reference` an unreadable verdict counts as not clean.
 - Ollama already runs; the runner neither starts nor stops it.
 - A ladder stops with a message at a tier that does not have 3 tickets with a `reference.diff`.
-- `tools/model-bench/writer.md` and `writer-skills.md` hold the writer prompts, without and with skills.
+- `tools/model-bench/writer.md` and `writer-skills.md` hold the writer prompts, without and with skills. With skills, `writer-skills.md` is the brief of criterion 35, and `<KEY>` is the ticket's folder name.
 - Plans are written with the repo's own `writing-plans` skill, part of the copied `.claude`. No session loads a plugin.
 - The user decided (2026-12-26): superpowers is not part of the with-skills setup.
 - The user decided (2026-12-26): Fable writes the comparison of the benchmark's results and is its reviewer.
@@ -545,7 +545,7 @@ Story: a member holds at most 3 tools, open loans and reservations together, whe
 
 **Interfaces:** Consumes `ResultStore.ReadAll()`. Produces `Report.Write(IReadOnlyList<RunResult> results, IReadOnlyDictionary<string, string> currentTicketKeys) : string` (Markdown, also saved as `bench-results/report.md`). One row per setup, tier, build place and `Key.Shared`, the place named in a column of its own and a regraded row marked so: passes of 9 with a runs-made count, flagged, check failures, runs per failure reason, wrapper versions, the models subagents used; a mean cost holding a cut-off run is marked "too low"; one token line per role and model with mean input, output, cache-write, cache-read and cost per run (`none` for local).
 
-- [ ] Write the failing tests: `Assert_passes_flags_and_check_failures_are_counted()`, `Assert_different_shared_keys_are_never_added_up()`, `Assert_the_build_place_is_named_and_places_are_never_added_up()`, `Assert_a_regraded_result_is_marked()`, `Assert_an_outdated_ticket_run_is_left_out_and_said()`, `Assert_differing_versions_are_named_and_counted_together()`, `Assert_tokens_are_means_per_run_by_role_and_model()`, `Assert_a_local_model_shows_no_cost()`, `Assert_failures_are_counted_per_reason()`, `Assert_a_mean_with_a_cut_off_run_is_marked_too_low()`, `Assert_subagent_models_are_named()`, `Assert_no_results_say_so()`, `Assert_a_bare_and_a_skilled_run_of_a_ticket_both_count()`. Status is text, never colour.
+- [ ] Write the failing tests: `Assert_passes_flags_and_check_failures_are_counted()`, `Assert_different_shared_keys_are_never_added_up()`, `Assert_the_build_place_is_named_and_places_are_never_added_up()`, `Assert_a_regraded_result_is_marked()`, `Assert_an_outdated_ticket_run_is_left_out_and_said()`, `Assert_differing_versions_are_named_and_counted_together()`, `Assert_tokens_are_means_per_run_by_role_and_model()`, `Assert_a_local_model_shows_no_cost()`, `Assert_failures_are_counted_per_reason()`, `Assert_a_mean_with_a_cut_off_run_is_marked_too_low()`, `Assert_subagent_models_are_named()`, `Assert_no_results_say_so()`, `Assert_a_bare_and_a_skilled_run_of_a_ticket_both_count()`, `Assert_a_skilled_run_shows_its_reply_and_a_blocked_one_is_counted()`. Status is text, never colour.
 - [ ] Implement; verify; commit `<KEY> Model benchmark: report`.
 
 ### Task 23R: The first run (choice A, decided 27 Dec 2026)
@@ -599,24 +599,25 @@ Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  /
 ```
 
 - [ ] **Step 2: Run the tests.** Expected: fail.
-- [ ] **Step 3: Implement.** Before each review measure the check with `Grader.CheckAsync`; duplicate the copy into a new work folder (`origin` comes with Task 10); the fix prompt is the findings text plus "fix the Critical and Important findings".
+- [ ] **Step 3: Implement.** Before each review measure the check with `Grader.CheckAsync`; duplicate the copy into a new work folder (`origin` comes with Task 10); the fix prompt is the findings text plus "fix the Critical and Important findings"; with skills the writer's session resumes, and the fix prompt ends with the reply line of criterion 35.
 - [ ] **Step 4: Run the tests and the check.**
 - [ ] **Step 5: Commit** `<KEY> Model benchmark: reviewer and fix rounds`.
 
 ### Task 10: With skills (criteria 3, 4, 12)
 
 **Files:**
-- Create: `tools/model-bench/writer-skills.md`; tests `SkilledCopyTests.cs`, `SkilledShellRulesTests.cs`
-- Modify: `Copies/Workspace.cs`, `Sandbox/Takeover.cs`, `Running/ReviewLoop.cs`, `Sessions/ClaudeCommand.cs`, `Guard/{ShellRules,GuardHook,OutsidePaths}.cs`, `Running/TicketRun.cs`
+- Create: `tools/model-bench/writer-skills.md`, `Sessions/ReplyLine.cs`; tests `SkilledCopyTests.cs`, `SkilledShellRulesTests.cs`, `ReplyLineTests.cs`
+- Modify: `Running/RunResult.cs` (the stored reply), `Copies/Workspace.cs`, `Sandbox/Takeover.cs`, `Running/ReviewLoop.cs`, `Sessions/ClaudeCommand.cs`, `Guard/{ShellRules,GuardHook,OutsidePaths}.cs`, `Running/TicketRun.cs`
 
 **Interfaces:**
 - Consumes: `SkillSet`, `ShellScope`, `PathScope`, `Workspace.Create`.
 - Produces: `Workspace.Create(..., WithOrigin)` adds `<work>/origin.git` (bare, holds the start commit, remote `origin`) and copies `CLAUDE.md`, `AGENTS.md` (which `CLAUDE.md` imports on main), `.claude/`, `.githooks/install`, `.githooks/pre-push`, `tools/wait-job/` and `tools/pr-status/` (with their lock files) and `tools/shared/` into the one commit, then runs `.githooks/install`, except where the copy holds a local model's code (`CanBuild: false`): the pre-push hook would build and run that code on the computer.
 - Session with skills: `--setting-sources project`, `--tools` plus `Skill,Agent`, no `--disable-slash-commands`, `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS` not set.
+- `ReplyLine.Read(string finalText) : Reply` = `Ready` | `Blocked(string What)` | `Unreadable`, from the last line of the final text (criterion 35). `RunResult` stores it as `Reply`, null without skills; the last writer reply of a run is the one stored, so a fix round overwrites the first.
 
 Not copied: `skills/` and `.agents/skills` (the skill copy change's originals and second copy), `install.sh`, `tools/check-open-prs` (the coordinating session's), `tools/local-bridge` (needs MCP) and `tools/skill-copy`; the copy's check script is `project/.githooks/check` and calls none of them. `tools/pr-status` and `tools/shared` are copied, so that the skills' files are complete (`tools/pr-status` compiles `tools/shared`), but it calls GitHub with the user's login: the shell list refuses it, directly and through `wait-job`, so a session skips it. Before Step 2, search the skills for scripts they run; one not listed here is added to the copy or named above.
 
-`writer-skills.md` names what replaces real work (the ticket is the tracker entry, `origin` is all there is of GitHub, nobody answers, temporary clones in the temporary folder, finished work merged and checked out) and, for the review and reporting skills: there is no coordinating session, so review model and effort come from `coordinating-subagents`, "Model and effort"; the last reply has at most 6 lines.
+`writer-skills.md` is the brief of criterion 35: the Prompt template of `coordinating-subagents`, each line filled from the ticket as rules.md says. Its first paragraph names what replaces real work (the ticket is the tracker entry and the spec, the skills' reviews are waived, `origin` is all there is of GitHub, nobody answers, temporary clones in the temporary folder, finished work left in the copy), and its last line asks for `READY` or `BLOCKED`. Its `Reviews` line is `none`, and the reviews its skills ask for are waived, as rules.md says: the reviews are the setup's reviewer, after the reply.
 
 Local models come later (Task 9A): until then a setup with a local role is refused whatever else it names. Takeover and `CanBuild: false` are tested here with mock sessions.
 
@@ -648,7 +649,10 @@ Assert_skilled_commands_are_refused(string command)  // theory: curl, wget, gh, 
     // a changed tools/ script, git remote add | set-url, git clone https://..., git push <other>, git config --global, sh new-script.sh, bash -c, any path outside
 Assert_subagent_tokens_count_to_the_role_that_started_them()
 Assert_an_outside_path_of_a_subagent_is_flagged()    // from the guard's log, not the transcript
-Assert_the_skilled_writer_prompt_says_what_replaces_real_work()  // ticket = tracker, origin, nobody answers, temporary folder, merged and checked out
+Assert_the_skilled_writer_prompt_says_what_replaces_real_work()  // ticket = tracker and spec, origin, nobody answers, skills' reviews waived, temporary folder, finished work left in the copy, no spec or plan file
+Assert_the_skilled_brief_fills_every_line_from_the_ticket()  // criterion 35's table; the Story, scope and criteria verbatim
+Assert_a_blocked_reply_is_stored_not_answered_and_graded_by_hidden_tests()
+Assert_a_skilled_fix_round_ends_with_the_reply_line()
 ```
 
 - [ ] **Step 3: Run the tests.** Expected: fail.
@@ -662,9 +666,9 @@ Assert_the_skilled_writer_prompt_says_what_replaces_real_work()  // ticket = tra
 
 **Interfaces:**
 - Consumes: `ReviewLoop` (with `MaxReviews: 4`), `Grader`.
-- Produces: `Reference.CreateAsync(Ticket) : Task<ReferenceResult>` = `Accepted(string Diff)` (only `src/` and `tests/`, written to `reference.diff`) | `Rejected(string Why)`. Setup is fixed: `fable@high/fable@high+skills`.
+- Produces: `Reference.CreateAsync(Ticket) : Task<ReferenceResult>` = `Accepted(string Diff)` (only `src/` and `tests/`, written to `reference.diff`) | `Rejected(string Why)`. Setup is fixed: `fable@high/fable@high+skills`. Its solving session takes the brief of criterion 35: a last reply of `BLOCKED` stores nothing.
 
-- [ ] Write the failing tests: `Assert_a_clean_review_and_passing_hidden_tests_store_the_diff()`, `Assert_four_unclean_reviews_store_nothing()`, `Assert_failing_hidden_tests_store_nothing()`, `Assert_a_failing_check_stores_nothing()`, `Assert_the_solver_never_sees_the_hidden_tests()`, `Assert_an_old_reference_is_removed_when_rejected()`.
+- [ ] Write the failing tests: `Assert_a_clean_review_and_passing_hidden_tests_store_the_diff()`, `Assert_four_unclean_reviews_store_nothing()`, `Assert_failing_hidden_tests_store_nothing()`, `Assert_a_failing_check_stores_nothing()`, `Assert_the_solver_never_sees_the_hidden_tests()`, `Assert_an_old_reference_is_removed_when_rejected()`, `Assert_a_blocked_solver_stores_nothing()`.
 - [ ] Implement; a rejected ticket prints that a person has to look.
 - [ ] Run `-- --reference --builds local` for the four first tickets (Tasks 18 to 21), read each new `reference.diff`, then `-- --self-test --builds local`: all four `Ready`. Their author's references are replaced in this pull request.
 - [ ] Verify; commit `<KEY> Model benchmark: reference solutions`.

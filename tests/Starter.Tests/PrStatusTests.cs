@@ -21,11 +21,14 @@ public sealed class PrStatusTests : IDisposable
 
     private readonly MockGh _gh;
 
+    private readonly MockComments _comments;
+
     public PrStatusTests()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock gh is a shell script.");
         _gh = new MockGh(Path.Combine(_folder, "bin"));
         _gh.CreateFolderAndWriteScript();
+        _comments = new MockComments(_gh, Repository);
         RunGit("init", "-q");
         RunGit("remote", "add", "origin", "git@github.com:acme/menu.git");
     }
@@ -130,8 +133,8 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_a_comment_on_the_second_page_counts()
     {
         ListPullRequests(Pull(number: 4, "Add soup"));
-        AnswerPullRequest(number: 4, mergeable: true, [.. Enumerable.Repeat("Nice soup", 100)]);
-        AnswerComments(number: 4, page: 2, "OWNER", $"Proof of testing {Short}");
+        string[] comments = [.. Enumerable.Repeat("Nice soup", MockGh.PageSize), $"Proof of testing {Short}"];
+        AnswerPullRequest(number: 4, mergeable: true, comments);
 
         ProgramRun run = RunScript();
 
@@ -147,7 +150,7 @@ public sealed class PrStatusTests : IDisposable
     {
         ListPullRequests(Pull(number: 4, "Add soup"));
         AnswerPullRequest(number: 4, mergeable: true);
-        AnswerComments(number: 4, page: 1, author, $"Proof of testing {Short}");
+        _comments.Add(pullNumber: 4, body: $"Proof of testing {Short}", authorAssociation: author);
 
         ProgramRun run = RunScript();
 
@@ -184,7 +187,8 @@ public sealed class PrStatusTests : IDisposable
 
         ProgramRun run = RunScript();
 
-        Assert.Equal($"gh failed: gh: Not Found: {Repository}/issues/9/comments?per_page=100&page=1\n", run.Output);
+        string notFound = _comments.BuildPagePath(pullNumber: 9, page: 1);
+        Assert.Equal($"gh failed: gh: Not Found: {notFound}\n", run.Output);
         Assert.Equal(1, run.ExitCode);
     }
 
@@ -194,7 +198,9 @@ public sealed class PrStatusTests : IDisposable
         ListPullRequests(Pull(number: 4, "Add soup"), Pull(number: 9, "Add pie"));
         AnswerPullRequest(number: 4, mergeable: true);
         AnswerPullRequest(number: 9, mergeable: false);
-        _gh.HoldUntilAsked(BuildCommentsPath(number: 4, page: 1), BuildCommentsPath(number: 9, page: 1));
+        _gh.HoldUntilAsked(
+            _comments.BuildPagePath(pullNumber: 4, page: 1),
+            _comments.BuildPagePath(pullNumber: 9, page: 1));
 
         ProgramRun run = RunScript();
 
@@ -208,11 +214,13 @@ public sealed class PrStatusTests : IDisposable
     public void Assert_the_failure_of_the_first_pull_request_in_the_list_is_named()
     {
         ListPullRequests(Pull(number: 4, "Add soup"), Pull(number: 9, "Add pie"));
-        _gh.HoldUntilAsked(BuildCommentsPath(number: 4, page: 1), BuildCommentsPath(number: 9, page: 1));
+        _gh.HoldUntilAsked(
+            _comments.BuildPagePath(pullNumber: 4, page: 1),
+            _comments.BuildPagePath(pullNumber: 9, page: 1));
 
         ProgramRun run = RunScript();
 
-        Assert.Equal($"gh failed: gh: Not Found: {BuildCommentsPath(number: 4, page: 1)}\n", run.Output);
+        Assert.Equal($"gh failed: gh: Not Found: {_comments.BuildPagePath(pullNumber: 4, page: 1)}\n", run.Output);
         Assert.Equal(1, run.ExitCode);
     }
 
@@ -267,29 +275,23 @@ public sealed class PrStatusTests : IDisposable
         new { number, title, draft = isDraft, head = new { sha = Commit } };
 
     private void ListPullRequests(params object[] pulls) =>
-        _gh.Answer($"{Repository}/pulls?state=open&per_page=100&page=1", JsonSerializer.Serialize(pulls));
+        _gh.Answer(
+            MockGh.BuildPagePath($"{Repository}/pulls?state=open&", page: 1),
+            JsonSerializer.Serialize(pulls));
 
     private void AnswerPullRequest(int number, bool? mergeable, params string[] comments)
     {
         _gh.Answer($"{Repository}/pulls/{number}", JsonSerializer.Serialize(new { mergeable }));
         AnswerChecks(new { check_runs = Array.Empty<object>() }, statuses: []);
-        AnswerComments(number, page: 1, "OWNER", comments);
+        _comments.AddAll(pullNumber: number, bodies: comments, authorAssociation: "OWNER");
     }
 
     private void AnswerChecks(object checkRuns, object[] statuses)
     {
         string path = $"{Repository}/commits/{Commit}";
-        _gh.Answer($"{path}/check-runs?per_page=100&page=1", JsonSerializer.Serialize(checkRuns));
-        _gh.Answer($"{path}/status?per_page=100&page=1", JsonSerializer.Serialize(new { statuses }));
+        _gh.Answer(MockGh.BuildPagePath($"{path}/check-runs?", page: 1), JsonSerializer.Serialize(checkRuns));
+        _gh.Answer(MockGh.BuildPagePath($"{path}/status?", page: 1), JsonSerializer.Serialize(new { statuses }));
     }
-
-    private void AnswerComments(int number, int page, string author, params string[] comments) =>
-        _gh.Answer(
-            BuildCommentsPath(number, page),
-            JsonSerializer.Serialize(comments.Select(body => new { author_association = author, body })));
-
-    private static string BuildCommentsPath(int number, int page) =>
-        $"{Repository}/issues/{number}/comments?per_page=100&page={page}";
 
     private void AnswerNumberedPullRequests(int count)
     {
@@ -304,7 +306,7 @@ public sealed class PrStatusTests : IDisposable
     private void LetOnlyTheFirstFinishBeforeTheNinthIsAsked()
     {
         List<string> paths = Enumerable.Range(1, ReadAtOnce + 1)
-            .Select(number => BuildCommentsPath(number, page: 1))
+            .Select(number => _comments.BuildPagePath(pullNumber: number, page: 1))
             .ToList();
         string[] firstEight = paths.Take(ReadAtOnce).ToArray();
         string ninth = paths[ReadAtOnce];
