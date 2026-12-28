@@ -1,0 +1,11 @@
+diff --git a/src/Toolshed/LateFee.cs b/src/Toolshed/LateFee.cs
+index 9edb051..99adc17 100644
+--- a/src/Toolshed/LateFee.cs
++++ b/src/Toolshed/LateFee.cs
+@@ -5,5 +5,5 @@ public static class LateFee
+     public const int CentsPerDay = 50;
+ 
+     public static int Cents(DateOnly due, DateOnly returned) =>
+-        Math.Max(0, returned.DayNumber - due.DayNumber) * CentsPerDay;
++        returned < due ? 0 : Math.Max(1, returned.DayNumber - due.DayNumber) * CentsPerDay;
+ }

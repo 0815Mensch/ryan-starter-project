@@ -22,13 +22,23 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 - Keep logic apart from the UI and outside systems, so it can be tested without them.
 - All code is C# and .NET, throwaway scripts too; git hooks, setup scripts and CI scripts may be shell.
 - A design that is on main is approved: never leave it marked draft or not approved.
-- Push only through the pre-push hook, which builds and tests with `origin/main` merged in. `./install.sh` installs it; run it if `$(git rev-parse --git-path hooks)/pre-push` is missing. Never `--no-verify`: fix what it refuses.
-- A pull request that adds a document (`.md`, also under `specs/`), docs-only ones too, links it in `docs/README.md` or `docs/wiki/`. Before it is ready, and always when CI is skipped, run the tests with `origin/main` merged in.
+- Push only through the pre-push hook, which runs the full check with `origin/main` merged in ("The full check" below). `./install.sh` installs it; run it if `$(git rev-parse --git-path hooks)/pre-push` is missing. Never `--no-verify`: fix what it refuses.
+- A pull request that adds a document (`.md`, also under `specs/`), docs-only ones too, links it in `docs/README.md` or `docs/wiki/`. Its check is the full check, as "The full check" says.
 - Wait for a long job with `dotnet run tools/wait-job/WaitJob.cs -- <program> [arguments]`, started in the background, and read its short result when it ends. For a `--timeout` above 25 minutes give the background command a longer limit than that, at most 120 minutes.
-- Run the repo's check (`sh .githooks/check`) with `tools/wait-job` where the repo has it, else with its output in a file, and read only the failing lines.
 - Fail loudly at the edge with a clear message. Never swallow an exception.
 - In hot paths: no needless allocation, file access or waiting.
 - Build only what a criterion asks for. An idea for later goes into the PR description (or the final message, when the user is talking to the session), not into the code.
+
+## The full check
+
+The full check is `sh .githooks/check`. It runs once per commit, and the pre-push hook is that run. This section is the only rule for it; other skills point here.
+
+- Do not run the full check by hand before a push. Push with the output saved to a file, ending with the exit status, the commit and the `origin/main` SHA: `{ git push -u origin <branch>; echo "exit $? $(git rev-parse <branch>) main $(git rev-parse origin/main)"; } > <file> 2>&1`. Read only the failing lines if it fails.
+- The Proof of testing quotes that push: its row is `sh .githooks/check` (pre-push, with `origin/main` merged in, its SHA from `git rev-parse origin/main` after the push), its result is `passed, push exit 0`, and the saved push output is in its logs (reviewing-work, comment-layouts).
+- Only where the hook did not run it for that push (no pre-push hook, or it skipped the commit for lack of `global.json`): run it once yourself, with `tools/wait-job` where the repo has it, else with its output in a file. Quote that result instead.
+- A subagent does not push: the session that started it pushes its branch, and that push is the run (coordinating-subagents, "On report").
+- Push before a review that reads the result: the review starts after the push, and it finds the result in the saved push output or the Proof of testing comment for that commit. None found is an Important finding, not a reason to run the check.
+- A commit with a passing result is not run again for the same commit and the same `origin/main`, not by a reviewer, not by the master. Exception: while CI is skipped and main has moved, coordinating-subagents, "Pull requests and branches", applies. A changed commit gets its own push.
 
 ## Accessibility
 
@@ -70,7 +80,7 @@ A layer is due when the change touches what it covers. What a machine can check 
 
 Do all of this yourself and fix what you find:
 
-- [ ] The repo's check (`sh .githooks/check`) passes from a clean clone without build warnings, and all tests pass.
+- [ ] The full check passes for the commit under review, as "The full check" says.
 - [ ] Every criterion proven once, by you, with the command or test that proves it, except those only the user can check: list them as waiting for the user.
 - [ ] Whole diff read line by line as if someone else wrote it.
 - [ ] Every line serves a criterion or a failure case from step 4. Delete the rest.
