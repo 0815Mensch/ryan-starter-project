@@ -7,7 +7,7 @@ namespace ModelBench.Tests;
 
 public sealed class GraderFailureTests(GraderFixture repository) : IClassFixture<GraderFixture>, IDisposable
 {
-    private readonly TemporaryFolder _work = TemporaryFolder.Create("test-graded");
+    private readonly TemporaryFolder _work = GraderFixture.CreateWorkFolder();
 
     public void Dispose() => _work.Dispose();
 

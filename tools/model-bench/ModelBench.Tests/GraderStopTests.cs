@@ -9,7 +9,7 @@ public sealed class GraderStopTests(GraderFixture repository) : IClassFixture<Gr
 {
     private static readonly TimeSpan HangLimit = TimeSpan.FromSeconds(20);
 
-    private readonly TemporaryFolder _work = TemporaryFolder.Create("test-graded");
+    private readonly TemporaryFolder _work = GraderFixture.CreateWorkFolder();
 
     public void Dispose() => _work.Dispose();
 

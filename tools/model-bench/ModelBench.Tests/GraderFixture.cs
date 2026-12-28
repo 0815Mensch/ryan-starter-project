@@ -17,6 +17,8 @@ public sealed class GraderFixture : IAsyncLifetime
 
     public Ticket Ticket { get; }
 
+    public static TemporaryFolder CreateWorkFolder() => TemporaryFolder.Create("test-graded");
+
     public static void Write(Workspace model, string file, string text) =>
         TestFile.Write(Path.Combine(model.Root, file), text);
 

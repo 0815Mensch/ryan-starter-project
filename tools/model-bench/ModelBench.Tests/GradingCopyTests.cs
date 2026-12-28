@@ -9,7 +9,7 @@ public sealed class GradingCopyTests(GraderFixture repository) : IClassFixture<G
 {
     private const string ChangedText = "changed by the model";
 
-    private readonly TemporaryFolder _work = TemporaryFolder.Create("test-graded");
+    private readonly TemporaryFolder _work = GraderFixture.CreateWorkFolder();
 
     private readonly TemporaryFolder _home = TemporaryFolder.Create("test-home");
 
