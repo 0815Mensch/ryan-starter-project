@@ -4,7 +4,7 @@ The code of the [model benchmark](../../docs/wiki/model-bench.md).
 
 **Warning: the model works on this computer, with your rights.** Its shell runs only the commands on [a short list](#what-its-shell-may-run) and its file tools are refused [paths outside its folder](#paths-outside-its-folder), but the builds and tests it starts, and those that grade its work, run code it wrote. They can read, change or delete everything you can. On Linux, [`--builds bwrap`](#builds-in-bubblewrap) closes them in.
 
-The runner gives one ticket to a Claude model, in a `claude` session without your settings, grades the work with hidden tests and the project's own check, and stores what came out. There are no tickets yet, so for now every call stops. It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`.
+The runner gives one ticket to a Claude model, in a `claude` session without your settings, grades the work with hidden tests and the project's own check, and stores what came out. It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`.
 
 ## Run it
 
@@ -24,6 +24,18 @@ From the repository root:
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
 
 A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
+
+## Test the tickets
+
+    dotnet run --project tools/model-bench/ModelBench -- --self-test --builds local
+
+This tests the tickets themselves and runs no model. It takes no setup. It tests every ticket, or the one `--ticket` names, and uses only `--build-minutes` and `--builds` besides. A ticket is `Ready` if all of this holds:
+
+1. Its start passes the project's check, so that no visible test gives the bug away.
+2. Its hidden tests fail on that start. `Assertion` means they build and a test fails. `MissingMember` means they do not build, and every compile error says that something is not there.
+3. On a copy with `reference.diff` applied, hidden tests and check pass 5 times in a row.
+
+Else it is `Not ready`, with the first reason found. The output of the two builds of the start is printed, and that of a failed run on the reference. The exit code is 0 when every ticket tested is ready, 1 if one is not or after a stop, and 2 for a wrong call.
 
 ## How a run ends
 
@@ -139,4 +151,4 @@ Only the variables listed in [PassedVariables.cs](ModelBench/Sessions/PassedVari
 
     dotnet test --project tools/model-bench/ModelBench.Tests
 
-They run no model and no code a model wrote. The tests of the grading and of bubblewrap build small projects, which takes about three minutes. Those that need bubblewrap are skipped where it cannot start.
+They run no model and no code a model wrote. The tests of the grading, of the self-test and of bubblewrap build small projects, which takes about three minutes. Those that need bubblewrap are skipped where it cannot start.

@@ -61,6 +61,15 @@ public sealed class CommandLineTests : IDisposable
         Assert.Equal(results, command.ResultsFolder);
     }
 
+    [Fact]
+    public void Assert_a_self_test_needs_no_setup()
+    {
+        RunCommand command = CommandLine.Parse(["--self-test"], _repository.Files);
+
+        Assert.Equal(BenchTask.SelfTest, command.Task);
+        Assert.Equal("", command.TicketName);
+    }
+
     [Theory]
     [InlineData("setup")]
     [InlineData("--colour", "haiku", "--colour", "red")]
@@ -72,6 +81,7 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("local, sandbox, bwrap", "haiku", "--builds", "cloud")]
     [InlineData("a reviewer", "haiku/sonnet")]
     [InlineData("a local model", "gpt-oss:20b", "--builds", "local")]
+    [InlineData("takes no setup", "--self-test", "haiku")]
     public void Assert_a_wrong_call_is_refused_with_the_reason(string reason, params string[] arguments)
     {
         FormatException refusal =
@@ -166,6 +176,20 @@ public sealed class CommandLineTests : IDisposable
         Assert.Equal(ExitCode.WrongCall, exitCode);
         Assert.Contains(MockRepository.TicketName, _output.ToString(), StringComparison.Ordinal);
         Assert.Contains("--session-minutes", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("--ticket", MockRepository.TicketName)]
+    public async Task Assert_a_self_test_exits_with_1_for_a_ticket_that_is_not_ready(params string[] ticketOption)
+    {
+        ExitCode exitCode = await RunAsync("session.jsonl", ["--self-test", "--builds", "local", .. ticketOption]);
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.Contains(
+            $"{MockRepository.TicketName}: Not ready: the start fails the check",
+            _output.ToString(),
+            StringComparison.Ordinal);
     }
 
     [Fact]

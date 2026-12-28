@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Starter.Tests;
 
-public sealed class PrStatusTests : IDisposable
+public sealed partial class PrStatusTests : IDisposable
 {
     private const string Repository = "repos/acme/menu";
 
@@ -324,11 +324,12 @@ public sealed class PrStatusTests : IDisposable
         Assert.True(run.ExitCode == 0, run.Errors);
     }
 
-    private ProgramRun RunScript() => ProgramRun.Start(PrepareRun());
+    private ProgramRun RunScript(params string[] arguments) => ProgramRun.Start(PrepareRun(arguments));
 
-    private ProcessStartInfo PrepareRun()
+    private ProcessStartInfo PrepareRun(params string[] arguments)
     {
-        ProcessStartInfo start = ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _folder);
+        ProcessStartInfo start =
+            ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _folder, arguments);
         _gh.PutFirstOnPath(start);
         return start;
     }

@@ -18,7 +18,12 @@ internal sealed class MockRepository : IDisposable
 
     private const string Project = "tools/model-bench/project/";
 
-    private const string TicketFolder = "tools/model-bench/tickets/" + TicketName + "/";
+    private const string TicketsFolder = "tools/model-bench/tickets/";
+
+    private const string TicketFolder = TicketsFolder + TicketName + "/";
+
+    private static readonly string[] ChangeToMended =
+        MockDiff.ChangeCents(from: StartLine, lineAfter: "}", to: ProjectLine);
 
     private readonly TemporaryFolder _folder;
 
@@ -37,11 +42,14 @@ internal sealed class MockRepository : IDisposable
         MockRepository repository = new MockRepository(TemporaryFolder.Create("mock-repository"), lineEnd);
         repository.WriteRootFiles();
         repository.WriteProject();
-        repository.WriteTicket();
+        repository.WriteTicket(TicketFolder);
+        repository.WriteRepositoryFile(TicketFolder + "reference.diff", ChangeToMended);
         return repository;
     }
 
     public Ticket ReadTicket() => Assert.Single(Ticket.ReadAll(Files.BenchFolder));
+
+    public void AddTicketWithoutReference(string name) => WriteTicket(TicketsFolder + name + "/");
 
     public void Dispose() => _folder.Dispose();
 
@@ -51,6 +59,7 @@ internal sealed class MockRepository : IDisposable
         WriteRepositoryFile(".editorconfig", "root = true");
         WriteRepositoryFile(".gitignore", "bin/", "obj/");
         WriteRepositoryFile(".gitattributes", "*.sh text eol=lf");
+        WriteRepositoryFile("Analyzers.globalconfig", "is_global = true");
         WriteRepositoryFile("CodeMetricsConfig.txt", "CA1502: 12");
         WriteRepositoryFile("SonarLint.xml", "<AnalysisInput />");
         WriteRepositoryFile("global.json", "{}");
@@ -73,21 +82,13 @@ internal sealed class MockRepository : IDisposable
         WriteRepositoryFile(Project + "src/.git/config", "[core]");
     }
 
-    private void WriteTicket()
+    private void WriteTicket(string folder)
     {
-        WriteRepositoryFile(TicketFolder + "ticket.md", TicketTitle);
-        WriteRepositoryFile(TicketFolder + "hidden/" + HiddenFile, "// hidden");
-        WriteRepositoryFile(TicketFolder + "reference.diff", "");
+        WriteRepositoryFile(folder + "ticket.md", TicketTitle);
+        WriteRepositoryFile(folder + "hidden/" + HiddenFile, "// hidden");
         WriteRepositoryFile(
-            TicketFolder + "start.diff",
-            $"diff --git a/{CodeFile} b/{CodeFile}",
-            $"--- a/{CodeFile}",
-            $"+++ b/{CodeFile}",
-            "@@ -3,3 +3,3 @@",
-            " {",
-            "-" + ProjectLine,
-            "+" + StartLine,
-            " }");
+            folder + "start.diff",
+            MockDiff.ChangeCents(from: ProjectLine, lineAfter: "}", to: StartLine));
     }
 
     private void WriteRepositoryFile(string file, params string[] lines)

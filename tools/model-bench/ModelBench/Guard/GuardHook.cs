@@ -51,10 +51,10 @@ public static class GuardHook
             ShellScope scope = JsonSerializer.Deserialize<ShellScope>(File.ReadAllText(scopeFile))
                 ?? throw new JsonException("The scope is empty.");
             string outputFolder = LocateSessionOutput(request.ReadText("transcript_path"));
-            IReadOnlyList<string> outsidePaths = OutsidePaths.Find(
+            IReadOnlyList<string> outsidePaths = OutsidePaths.FindInCalls(
                 [call],
                 new PathScope(WorkFolder: scope.WorkFolder, SessionOutputFolder: outputFolder));
-            GuardLog.Append(logFile, new GuardedCall(call, outputFolder, outsidePaths));
+            GuardLog.AppendCall(logFile, new GuardedCall(call, outputFolder, outsidePaths));
             Console.Out.Write(Answer(call, outsidePaths, scope));
             return Answered;
         }
@@ -67,7 +67,7 @@ public static class GuardHook
 
     public static IReadOnlyList<string> FindUnguarded(Transcript transcript, string logFile)
     {
-        IEnumerable<string> guarded = GuardLog.Read(logFile).Select(entry => entry.Call.Id);
+        IEnumerable<string> guarded = GuardLog.ReadCalls(logFile).Select(entry => entry.Call.Id);
         IEnumerable<string> started = transcript.ToolResults
             .Where(result => !result.Text.StartsWith(RefusedBeforeTheGuard, StringComparison.Ordinal))
             .Select(result => result.CallId);
@@ -78,7 +78,7 @@ public static class GuardHook
 
     public static IReadOnlyList<string> FindOutsidePaths(Transcript transcript, string logFile, string workFolder)
     {
-        IReadOnlyList<GuardedCall> guarded = GuardLog.Read(logFile);
+        IReadOnlyList<GuardedCall> guarded = GuardLog.ReadCalls(logFile);
         PathScope scope = new PathScope(
             WorkFolder: workFolder,
             SessionOutputFolder: guarded.Select(call => call.SessionOutputFolder).LastOrDefault(""));
@@ -86,7 +86,7 @@ public static class GuardHook
         [
             .. guarded
                 .SelectMany(call => call.OutsidePaths)
-                .Union(OutsidePaths.Find(transcript.ToolCalls, scope), StringComparer.Ordinal),
+                .Union(OutsidePaths.FindInCalls(transcript.ToolCalls, scope), StringComparer.Ordinal),
         ];
     }
 

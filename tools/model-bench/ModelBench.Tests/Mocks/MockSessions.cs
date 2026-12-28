@@ -40,7 +40,7 @@ internal sealed class MockSessions(Func<SessionRequest, ProcessOutcome> work) : 
             FixturesWithCalls.SelectMany(name => Transcript.Read(Fixture.Read(name)).ToolCalls);
         foreach (ToolCall call in recorded)
         {
-            GuardLog.Append(logFile, new GuardedCall(call, SessionOutputFolder: "", OutsidePaths: []));
+            GuardLog.AppendCall(logFile, new GuardedCall(call, SessionOutputFolder: "", OutsidePaths: []));
         }
     }
 

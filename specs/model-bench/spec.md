@@ -80,7 +80,7 @@ Assumptions, for the owner to change:
 - Such a wrapper uses its own general subagent; the repository's agent types are not translated, which `reviewing-work` allows.
 - With skills, the turn cap of a local session counts its subagents' requests too and is 3 times the cap, the same in every wrapper.
 - The ticket's folder name is its key, `<KEY>`, in the brief's commit line (`3-3-loan-limit: ...`).
-- With skills, the brief's lines that name a coordinating session, a tracker, a merge, reviews or a handover say that none is here. The reviews are the setup's reviewer, run after the writer's reply.
+- With skills, the brief's lines that name a coordinating session, a tracker, a merge or reviews say that none is here. The reviews are the setup's reviewer, run after the writer's reply.
 
 ## Acceptance criteria
 Short here. The exact lists, flags and edge cases of each criterion are in [work/rules.md](work/rules.md) under the same number; they return to this spec when it is finalized.
