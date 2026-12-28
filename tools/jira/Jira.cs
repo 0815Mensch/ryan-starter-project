@@ -124,7 +124,7 @@ internal static partial class Jira
     {
         List<AssignableUser> named = await LookUpAsync(site, key, Lookup.ByName, person);
         List<AssignableUser> matches = named
-            .Where(user => string.Equals(user.DisplayName, person, StringComparison.OrdinalIgnoreCase))
+            .Where(user => user.DisplayName.Equals(person, StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (matches.Count == 0)
         {
@@ -154,7 +154,7 @@ internal static partial class Jira
         string path = $"user/assignable/search?issueKey={key}&maxResults={MostAssignable}";
         List<AssignableUser> users = await site.GetAsync<List<AssignableUser>>(
             $"{path}&{parameter}={Uri.EscapeDataString(value)}");
-        if (users.Exists(IsIncomplete))
+        if (users.Exists(user => user is null))
         {
             throw new ProblemException(ExitCode.Refused, "Jira's answer cannot be understood.");
         }
@@ -165,9 +165,6 @@ internal static partial class Jira
                 ExitCode.Refused,
                 $"Too many users match \"{value}\" for {key} to decide: give the account id instead.");
     }
-
-    private static bool IsIncomplete(AssignableUser? user) =>
-        user is null || user.AccountId is null || user.DisplayName is null;
 
     private static async Task<ProblemException> CheckLoginAndDescribeNoMatchAsync(
         JiraSite site,
@@ -298,7 +295,7 @@ internal static partial class Jira
 
     private sealed record AddedComment(string Id);
 
-    private sealed record AssignableUser(string? AccountId, string? DisplayName);
+    private sealed record AssignableUser(string AccountId, string DisplayName);
 
     private enum Lookup
     {
