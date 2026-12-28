@@ -19,7 +19,7 @@ public sealed class SelfTestBuildTests(GraderFixture repository) : IClassFixture
         string[] mendedWithTotal = MockDiff.ChangeCents(
             from: MockRepository.StartLine,
             lineAfter: "",
-            MockRepository.MendedLine,
+            MockRepository.ProjectLine,
             "    public static int Total() => Cents;");
         TestFile.Write(repository.Ticket.ReferenceDiff, string.Join('\n', mendedWithTotal) + "\n");
         using StringWriter log = new StringWriter();

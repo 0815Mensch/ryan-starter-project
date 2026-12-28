@@ -2,7 +2,7 @@
 
 The code of the [model benchmark](../../docs/wiki/model-bench.md).
 
-**Warning: the model works on this computer, with your rights.** Its shell commands, the builds and tests it starts, and the builds and tests that grade its work can read, change or delete everything you can. Nothing limits them to its folder yet.
+**Warning: the model works on this computer, with your rights.** Its shell runs only the commands on [a short list](#what-its-shell-may-run) and its file tools are refused [paths outside its folder](#paths-outside-its-folder), but the builds and tests it starts, and those that grade its work, run code it wrote. They can read, change or delete everything you can.
 
 The runner gives one ticket to a Claude model, in a `claude` session without your settings, grades the work with hidden tests and the project's own check, and stores what came out. It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`.
 
@@ -23,7 +23,7 @@ From the repository root:
 | `--builds <place>` | Where those builds run: `local`, on this computer, or `sandbox`. The sandbox is not built yet, so a call without `--builds local` stops | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
 
-A run that is already stored is run again. The new result replaces the old one only when it is stored: a stop keeps the old one.
+A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## Test the tickets
 
@@ -41,12 +41,32 @@ Else it is `Not ready`, with the first reason found. The output of the two build
 
 | End | What happens |
 |---|---|
-| The session ends by itself | Graded, then stored as passed or as failed: `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
+| The session ends by itself | Graded, then stored as passed or as failed: `OutsidePath`, `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
-| Usage limit | Nothing is stored and the runner stops. It says when the limit resets |
-| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start | Nothing is stored and the runner stops with the reason |
+| Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
+| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a tool call the guard did not see | Nothing is stored and the runner stops with the reason |
 
-The exit code is 0 when all runs were stored, 1 after a stop and 2 for a wrong call.
+The exit code is 0 when every run has a stored result, 1 after a stop and 2 for a wrong call.
+
+## What its shell may run
+
+A hook (the guard) sees each tool call before it runs. It refuses all shell commands but these:
+
+- `dotnet build`, `dotnet test` and `dotnet restore`, with a project inside the copy, `-c`, `-v`, `--no-restore`, `--no-build`, `--nologo`, `--solution`, `--filter-class` or `--filter-method`. No path holds `..`
+- `sh .githooks/check` or `bash .githooks/check`, while that file is the same as at the start
+- `cd` to the copy itself, alone or before one of these with `&&`
+
+After a command, `2>&1`, output to `/dev/null` and pipes to `head` or `tail` with a number are allowed. Commands in the background are off. A refusal tells the model what is on the list. If the guard fails, the call is refused.
+
+The settings of the hook and its log lie in `modelbench/guard-…` of the temporary folder, not in the work folder, and are removed after the run.
+
+## Paths outside its folder
+
+A run in which the model gave a tool a path outside its [work folder](#the-folder-a-model-works-in) fails with `OutsidePath`, also when the call was refused. It is graded all the same. `Flags` in the result names each tool and path; a run that reached a limit keeps that reason and has its flags too.
+
+- Checked are the paths of `Read`, `Edit`, `Write`, `Glob` and `Grep` and those in shell commands. `~`, `$HOME`, Windows paths and links are followed.
+- Allowed outside are the null device and the files in which Claude Code saves long output of the same session.
+- In a command, search patterns, text for `echo` and here-documents do not count as paths. A path inside other quoted text, such as a script for `python3 -c`, is not found. The guard refuses such a command anyway.
 
 ## How work is graded
 
@@ -69,11 +89,13 @@ In `bench-results/runs-local/<ticket>/<setup>/<repeat>/`:
 
 | File | Holds |
 |---|---|
-| `result.json` | Whether it passed, both grades, reason, turns, tokens per role and model, and the version of Claude Code |
+| `result.json` | Whether it passed, both grades, reason, flags, turns, tokens per role and model, and the version of Claude Code |
 | `change.diff` | What the model changed |
 | `check.log` | What both grades printed, and each weakened rule. Empty if the run was not graded |
 | `transcript-1.jsonl` | The standard output of the session |
-| `stopped.jsonl` | The same of a session that stopped the runner. The next stored result removes it |
+| `stopped.jsonl` | The same of a session that stored no result. The next attempt removes it |
+
+`<repeat>.work-folders`, beside the folder of a run, lists the work and guard folders of its last attempts. The next attempt empties those that a killed runner left behind.
 
 Tokens of a session that was cut off are counted from the messages it sent. They are too low then, and `IsCostComplete` is `false`.
 
@@ -87,6 +109,14 @@ Tokens of a session that was cut off are counted from the messages it sent. They
 | `tmp/` | Temporary files of the run |
 
 It is made under the temporary folder of your computer, in `modelbench/`. The runner refuses to make it inside a repository or below build rules, which git or .NET would take over.
+
+## What a session gets from your environment
+
+Only the variables listed in [PassedVariables.cs](ModelBench/Sessions/PassedVariables.cs) are handed to a model's session and to what it builds: where programs and your home are, .NET's folders, the proxy and its certificates. Every other one is left out, such as `GH_TOKEN`, `GITHUB_TOKEN`, `AWS_*` and `CLOUDSDK_*`.
+
+- A login to Claude Code that depends on another variable, such as `ANTHROPIC_API_KEY`, does not work in the benchmark.
+- A password inside the proxy address (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) is passed on to the model's session.
+- The session has your rights: it can still read logins kept in files, and the environment of your other programs.
 
 ## Its tests
 

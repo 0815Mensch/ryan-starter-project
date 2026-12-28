@@ -96,7 +96,7 @@ public sealed partial class WorkspaceTests : IDisposable
 
         Workspace workspace = Workspace.Create(_repository.Files, ticket, _work);
 
-        Assert.Contains(MockRepository.MendedLine, ReadCode(workspace), StringComparison.Ordinal);
+        Assert.Contains(MockRepository.ProjectLine, ReadCode(workspace), StringComparison.Ordinal);
     }
 
     [Fact]
