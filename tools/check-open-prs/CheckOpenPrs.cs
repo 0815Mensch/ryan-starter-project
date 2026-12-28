@@ -69,12 +69,16 @@ internal static class CheckOpenPrs
         string mainCommit,
         string folder)
     {
+        // Every comment is read before the first check starts, so a failed read checks no pull request after it.
+        List<Listing> listings = pullRequests
+            .Select(pullRequest => new Listing(pullRequest, ReadComments(pullRequest, repository)))
+            .ToList();
         IEnumerable<IOutcome> outcomes = SideBySide.Run(
-            items: pullRequests,
+            items: listings,
             atOnce: Math.Min(Environment.ProcessorCount, MostChecksAtOnce),
-            work: pullRequest => CheckUnlessFromFork(pullRequest, repository, mainCommit, folder));
+            work: listing => CheckUnlessFromFork(listing, mainCommit, folder));
         int failedCount = 0;
-        foreach ((PullRequest pullRequest, IOutcome outcome) in pullRequests.Zip(outcomes))
+        foreach ((Listing listing, IOutcome outcome) in listings.Zip(outcomes))
         {
             switch (outcome)
             {
@@ -83,7 +87,7 @@ internal static class CheckOpenPrs
                     Console.WriteLine(reported.Line);
                     break;
                 case Skipped:
-                    Console.WriteLine($"#{pullRequest.Number} skipped: from a fork");
+                    Console.WriteLine($"#{listing.PullRequest.Number} skipped: from a fork");
                     break;
             }
         }
@@ -91,23 +95,16 @@ internal static class CheckOpenPrs
         return failedCount;
     }
 
-    private static IOutcome CheckUnlessFromFork(
-        PullRequest pullRequest,
-        string repository,
-        string mainCommit,
-        string folder) =>
-        pullRequest.IsFork ? new Skipped() : CheckAndDescribe(pullRequest, repository, mainCommit, folder);
+    private static List<string> ReadComments(PullRequest pullRequest, string repository) =>
+        pullRequest.IsFork ? new List<string>() : PullRequestComments.ReadTrusted(repository, pullRequest.Number);
 
-    // Reading the comments throws when GitHub cannot be read: the run then stops, as a failed check does.
-    private static IOutcome CheckAndDescribe(
-        PullRequest pullRequest,
-        string repository,
-        string mainCommit,
-        string folder)
+    private static IOutcome CheckUnlessFromFork(Listing listing, string mainCommit, string folder) =>
+        listing.PullRequest.IsFork ? new Skipped() : CheckAndDescribe(listing, mainCommit, folder);
+
+    private static Reported CheckAndDescribe(Listing listing, string mainCommit, string folder)
     {
-        List<string> comments = PullRequestComments.ReadTrusted(repository, pullRequest.Number);
-        CheckResult check = FetchAndCheck(pullRequest, mainCommit: mainCommit, folder: folder);
-        return new Reported(Describe(pullRequest, check, comments), check.Verdict is Failed);
+        CheckResult check = FetchAndCheck(listing.PullRequest, mainCommit: mainCommit, folder: folder);
+        return new Reported(Describe(listing.PullRequest, check, listing.Comments), check.Verdict is Failed);
     }
 
     private static string Describe(PullRequest pullRequest, CheckResult check, List<string> comments)
@@ -258,13 +255,16 @@ internal static class CheckOpenPrs
 
     private static void DeleteUnlessItHoldsLogs(string folder)
     {
-        if (!Directory.EnumerateFiles(folder, $"*{LogExtension}").Any())
+        // A log that could not be written can be a directory, which still counts as a log here.
+        if (!Directory.EnumerateFileSystemEntries(folder, $"*{LogExtension}").Any())
         {
             Directory.Delete(folder, recursive: true);
         }
     }
 
     private sealed record PullRequest(int Number, string HeadCommit, bool IsDraft, bool IsFork);
+
+    private sealed record Listing(PullRequest PullRequest, List<string> Comments);
 
     private interface IOutcome;
 

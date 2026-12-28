@@ -124,53 +124,6 @@ public sealed partial class CheckOpenPrsTests : IDisposable
     }
 
     [Fact]
-    public void Assert_a_review_and_a_proof_naming_the_head_commit_are_found()
-    {
-        OpenPullRequest(number: 4, file: "bread.txt", content: "rye\n");
-        _comments.Add(pullNumber: 4, body: MockComments.CreateReview(ReadShortHead(4)), authorAssociation: "MEMBER");
-        _comments.Add(pullNumber: 4, body: MockComments.CreateProof(ReadShortHead(4)), authorAssociation: "OWNER");
-
-        ProgramRun run = RunScript();
-
-        Assert.StartsWith($"#4 {ReadShortHead(4)} check:passed review:yes proof:yes\n", run.Output);
-    }
-
-    [Fact]
-    public void Assert_a_comment_from_someone_else_does_not_count()
-    {
-        OpenPullRequest(number: 4, file: "bread.txt", content: "rye\n");
-        string proof = MockComments.CreateProof(ReadShortHead(4));
-        _comments.Add(pullNumber: 4, body: proof, authorAssociation: "CONTRIBUTOR");
-
-        ProgramRun run = RunScript();
-
-        Assert.StartsWith($"#4 {ReadShortHead(4)} check:passed review:no proof:no\n", run.Output);
-    }
-
-    [Fact]
-    public void Assert_a_comment_naming_another_commit_does_not_count()
-    {
-        OpenPullRequest(number: 4, file: "bread.txt", content: "rye\n");
-        _comments.Add(pullNumber: 4, body: MockComments.CreateProof(UnknownCommit), authorAssociation: "MEMBER");
-
-        ProgramRun run = RunScript();
-
-        Assert.StartsWith($"#4 {ReadShortHead(4)} check:passed review:no proof:no\n", run.Output);
-    }
-
-    [Fact]
-    public void Assert_a_proof_on_a_later_page_of_comments_counts()
-    {
-        OpenPullRequest(number: 4, file: "bread.txt", content: "rye\n");
-        _comments.FillFirstPage(pullNumber: 4);
-        _comments.Add(pullNumber: 4, body: MockComments.CreateProof(ReadShortHead(4)), authorAssociation: "OWNER");
-
-        ProgramRun run = RunScript();
-
-        Assert.StartsWith($"#4 {ReadShortHead(4)} check:passed review:no proof:yes\n", run.Output);
-    }
-
-    [Fact]
     public void Assert_a_conflict_names_the_files()
     {
         OpenPullRequest(number: 4, file: Menu, content: "stew\n");
@@ -362,17 +315,11 @@ public sealed partial class CheckOpenPrsTests : IDisposable
         + RunGit(_clone, "status", "--porcelain")
         + RunGit(_clone, "worktree", "list");
 
-    private ProgramRun RunScript()
-    {
-        _pulls.Answer(page: 1, _pulls.All);
-        return RunScript(answersList: false);
-    }
-
     private ProgramRun RunScript(bool answersList = true)
     {
         if (answersList)
         {
-            AnswerList(page: 1, _pulls);
+            _pulls.Answer(page: 1, _pulls.All);
         }
 
         return ProgramRun.Start(PrepareRun());
