@@ -84,8 +84,8 @@ A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
 - `.githooks/check`: after the build, the Python tests start as a background job of the script and `dotnet test`
   runs in front of it. The check then waits for the job, whether `dotnet test` passed or not. A background job of a
   script ignores Ctrl-C, and `trap` in `dash` cannot undo that, so the job starts `uv` through
-  `env --default-signal=INT`. The test sends Ctrl-C to a check run by `sh`. Each run prints only when it fails,
-  as before.
+  `env --default-signal=INT`. The test sends Ctrl-C to the process group of a check run by `sh`. Each run
+  prints only when it fails, as before.
 - ModelBench tests: `GraderTests` is split by subject into several classes, and the collection that ran the
   project-building classes one after another, apart from all other tests, is removed. Each class keeps its own
   `GraderFixture`, so no two classes share files. The collection of the tests that change the
@@ -95,6 +95,6 @@ A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
 - Performance: the measure is the time of a warm check, per step, before and after, in the PR.
 
 ## Slices
-1. The Python tests run beside the .NET tests - tests: 34 (and 22) in `.githooks/test-check.sh`.
+1. The Python tests run beside the .NET tests - tests: 34 (and 22) in `.githooks/test-check-side-by-side.sh`.
 2. The ModelBench tests that build run side by side - tests: 35 (`ParallelTests` in ModelBench.Tests); the other
    ModelBench tests are the same as before.

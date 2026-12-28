@@ -30,82 +30,41 @@ xunit can run its parts side by side.
 ### Task 1: The Python tests run beside the .NET tests
 
 **Files:**
-- Modify: `.githooks/check` (the last two `run_quietly` lines)
-- Test: `.githooks/test-check.sh`
+- Create: `.githooks/test-check-side-by-side.sh` (`test-check.sh` is over 300 lines since SFGR-514, so the new
+  cases get their own script)
+- Modify: `.githooks/check` (the last two `run_quietly` lines, and one line that runs the new script)
+- Modify: `.githooks/test-check.sh` (the new script's name in `hook_tests`, so its mock repository has it)
 
-- [ ] **Step 1: Write the failing tests.** In `test-check.sh`, replace the one-line `uv` mock with:
+- [ ] **Step 1: Time the unchanged check.** On the base commit, warm, 4 processors, each step of the check on its own;
+  keep the times for the PR. Done: shellcheck 0.6 s, hook tests 2.2 s + 0.3 s + 6.0 s, restore 2.6 s, build 1.2 s,
+  `dotnet test` 124.2 s, local-bridge 37.6 s.
+- [ ] **Step 2: Write the failing test** `.githooks/test-check-side-by-side.sh`: a mock repository with the real
+  `check` and `passed-check.sh`, empty scripts in place of the others, and mocks of `dotnet` and `uv` that leave marks.
+  One case each:
 
-```sh
-cat > "$tmp/bin/uv" <<'MOCK'
-#!/bin/sh
-case $MOCK in
-  side-by-side | test-early)
-    : >"$MARKS/python-started"
-    sh "$MARKS/await" dotnet-started || exit 1
-    sleep 1
-    : >"$MARKS/python-ended" ;;
-  python) echo 'FAIL: test_probe'; exit 1 ;;
-  ctrl-c)
-    # An ignored signal does nothing here: the mock then lives on and says so.
-    kill -INT $$
-    : >"$MARKS/python-survived" ;;
-esac
-exit 0
-MOCK
-```
+| Case | Mocks | Expected |
+|---|---|---|
+| both pass | each waits at most 10 s for the other's start mark | pass, and the pass is recorded |
+| `dotnet test` fails at once | `uv` ends 1 s later with a mark | refused, message shown, `uv` has ended, no record |
+| `uv` fails | prints `FAIL: test_probe` | refused, message shown, no record |
+| Ctrl-C | both sleep 2 s, then leave a mark | refused, neither mark, no record |
 
-`$MARKS` is `$tmp/marks`; `$MARKS/await` waits at most 10 s for a mark:
+  Ctrl-C goes to the whole process group, as a terminal sends it:
 
 ```sh
-mkdir "$tmp/marks"
-export MARKS="$tmp/marks"
-cat >"$MARKS/await" <<'MOCK'
-tries=0
-while [ ! -f "$MARKS/$1" ]; do
-  tries=$((tries + 1))
-  [ "$tries" -le 100 ] || exit 1
-  sleep 0.1
-done
-MOCK
+MOCK=ctrl-c env --default-signal=INT bash -c '
+  set -m
+  sh .githooks/check >"$1" 2>&1 &
+  job=$!
+  await-mark dotnet-started && await-mark python-started
+  kill -INT -- "-$job"
+  wait "$job"' ctrl-c "$tmp/out"
 ```
 
-In the `dotnet` mock, under `*' test '*)`:
-
-```sh
-    case $MOCK in
-      side-by-side) : >"$MARKS/dotnet-started"; sh "$MARKS/await" python-started || exit 1 ;;
-      test-early) : >"$MARKS/dotnet-started"; echo 'failed Assert_probe'; exit 2 ;;
-    esac
-```
-
-Cases, after `run test`:
-
-```sh
-run side-by-side
-[ "$got" = 0 ] || fail 'tests side by side: want a pass'
-rm -f "$MARKS"/*-started "$MARKS/python-ended"
-run test-early
-refuses 'a failing test beside slow Python tests'
-says 'failed Assert_probe'
-[ -f "$MARKS/python-ended" ] || fail 'a failing test: want an end only after the Python tests'
-run python
-refuses 'a failing Python test'
-says 'FAIL: test_probe'
-```
-
-Ctrl-C, next to the existing interrupted-check case:
-
-```sh
-MOCK=ctrl-c env --default-signal=INT sh .githooks/check >"$tmp/out" 2>&1
-[ ! -f "$MARKS/python-survived" ] || fail 'Ctrl-C: want the Python tests to get it'
-```
-
-and `python` joins the `for failure in build test` loop that expects no recorded pass.
-
-- [ ] **Step 2: Run** `sh .githooks/test-check.sh`. Expected: `FAIL tests side by side: want a pass` (the check runs
-them one after another, so the `dotnet` mock never sees `python-started`).
-
-- [ ] **Step 3: Implement.** Replace the two test lines of `.githooks/check` with:
+- [ ] **Step 3: Run** `sh .githooks/test-check-side-by-side.sh`. Expected: `FAIL both pass` (the check runs the
+  tests one after another).
+- [ ] **Step 4: Implement.** Add `sh .githooks/test-check-side-by-side.sh` after `sh .githooks/test-check.sh`, and
+  replace the two test lines of `.githooks/check` with:
 
 ```sh
 # A background job of a script ignores Ctrl-C, and dash cannot trap it again: env resets it.
@@ -117,8 +76,9 @@ wait "$python_tests"
 [ "$dotnet_failed" = 0 ] || exit 1
 ```
 
-- [ ] **Step 4: Run** `sh .githooks/test-check.sh` (expected `all pass`) and `sh .githooks/check-shell.sh`.
-- [ ] **Step 5: Commit** `SFGR-477: The Python tests run beside the .NET tests`.
+- [ ] **Step 5: Run** both test scripts (expected `all pass`) and `sh .githooks/check-shell.sh`. Without the `env`
+  words the Ctrl-C case fails.
+- [ ] **Step 6: Commit** `SFGR-477: The Python tests run beside the .NET tests`.
 
 ### Task 2: The ModelBench tests that build run side by side
 
@@ -128,7 +88,8 @@ wait "$python_tests"
 - Modify: `SelfTestBuildTests.cs`, `GradingCopyTests.cs` (remove `[Collection(BuildTests.Name)]`)
 - Split: `GraderTests.cs` into the classes below; each is
   `public sealed class X(GraderFixture repository) : IClassFixture<GraderFixture>, IDisposable` with its own
-  `_work` folder. `AssertPassed(Grade)` moves to `GraderFixture` as `public static`.
+  `_work` folder. `AssertPassed(Grade)` moves to `GraderFixture` as `public static`; the classes that call it add
+  `using static ModelBench.Tests.GraderFixture;`.
 
 | Class | Tests moved from GraderTests |
 |---|---|
@@ -161,7 +122,7 @@ public sealed class ParallelTests
 
         Assert.Equal([ProcessEnvironment.Name], runningAlone);
         Assert.NotEmpty(building);
-        Assert.All(building, type => Assert.Null(type.GetCustomAttribute<CollectionAttribute>()));
+        Assert.All(building, type => Assert.Empty(type.GetCustomAttributes().OfType<ICollectionAttribute>()));
     }
 }
 ```
@@ -171,5 +132,6 @@ Run it: it fails, naming the collection "Tests that build a project".
 - [ ] **Step 3: Move the code** as the table says.
 - [ ] **Step 4: Build and run** `dotnet build -c Release` and the ModelBench tests; compare the method list: same
   names, plus the one new one; 607 test cases instead of 606.
-- [ ] **Step 5: Run the whole check three times** and time each step; no failure.
+- [ ] **Step 5: Run the whole check three times** and time each step as in Task 1, Step 1; no failure. The PR names
+  each step's time before and after.
 - [ ] **Step 6: Commit** `SFGR-477: The ModelBench tests that build run side by side`.
