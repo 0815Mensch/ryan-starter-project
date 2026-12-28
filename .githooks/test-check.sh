@@ -30,7 +30,8 @@ case " $* " in
 esac
 exit 0
 MOCK
-chmod +x "$tmp/bin/dotnet"
+printf '#!/bin/sh\n' >"$tmp/bin/uv"
+chmod +x "$tmp/bin/dotnet" "$tmp/bin/uv"
 export PATH="$tmp/bin:$PATH" DOTNET_LOG="$tmp/dotnet.log"
 
 cd "$tmp/work"
