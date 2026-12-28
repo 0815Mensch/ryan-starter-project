@@ -29,8 +29,10 @@ Start Claude Code in the `myproject` folder. Its first reply links this guide, a
 
 Do this once for each model you use with this project. The setting is for your Claude Code, not for the repository, so nothing is committed.
 
-1. Start a session with Haiku and type `/autocompact 200k`.
-2. Start a session with Sonnet and type `/autocompact 200k`.
+1. Start a session with Haiku and type `/autocompact 200k` in it.
+2. Start a session with Sonnet and type `/autocompact 200k` in it.
+
+In cloud sessions, have the coordinating session start the Haiku and Sonnet sessions and type the command in each of them. In our observation, the command had no effect when typed in a session you started yourself, and took effect when the coordinating session started the session. Then have the coordinating session check that a newly started session of each model shows the 200k window: `get_session`, with `external_metadata.autocompact_state.source` equal to `"settings"`. Without a coordinating session (a local Claude Code), typing it once is all.
 
 Opus and Fable stay at the default: do nothing for them.
 
