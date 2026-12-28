@@ -3,7 +3,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -12,22 +11,16 @@ from functools import partial
 import httpx
 from mcp.server.mcpserver.exceptions import ToolError
 
+import code_scorers
 import server
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RUNS = 3
-DOTNET_VERSION = "10"
 THINK_FLAG = "--think"
 WRONG_ANSWER_CHARS = 300
 SEARCH_LIMIT = 3
 NANOSECONDS_PER_SECOND = 1e9
 MIN_SECONDS = 1e-9
-CSPROJ = (
-    '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
-    f"<TargetFramework>net{DOTNET_VERSION}.0</TargetFramework>"
-    "<Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>"
-    "<TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup></Project>"
-)
 TABLE_HEADER = ["| Kind | Task | Passed | Seconds | Tokens/s |", "|---|---|---|---|---|"]
 LOG_LINES = 600
 ERROR_INDEX = 431
@@ -49,9 +42,6 @@ PUSH_WORD = r"(?<!pre-)\bpush(es|ed|ing)?\b"
 FAILURE_WORD = r"\b(check|test|build|conflict|error|fail|break|broke|pass|ci\b)"
 UNKNOWN_ANSWER = "UNKNOWN"
 UNKNOWN_WRAPPING = r"[\s`.]*"
-OVERLAPS_METHOD = "Overlaps"
-TRY_PARSE_METHOD = "TryParse"
-LOADER_CLASS = "Loader"
 
 
 @dataclass(frozen=True)
@@ -84,22 +74,6 @@ class Score:
     wrong_answer: str | None
 
 
-def extract_code(answer: str) -> str:
-    blocks = re.findall(r"```(?:csharp|cs|c#)?\s*\n(.*?)```", answer, re.S)
-    return blocks[0] if blocks else answer
-
-
-def compiles(answer: str, must_contain: str) -> bool:
-    code = extract_code(answer)
-    if must_contain not in code:
-        return False
-    with tempfile.TemporaryDirectory() as folder:
-        pathlib.Path(folder, "Check.csproj").write_text(CSPROJ, encoding="utf-8")
-        pathlib.Path(folder, "Code.cs").write_text(code, encoding="utf-8")
-        build = subprocess.run(["dotnet", "build", "-nologo"], cwd=folder, capture_output=True, check=False)
-    return build.returncode == 0
-
-
 def states_only(answer: str, value: str, allowed_words: frozenset[str] = frozenset()) -> bool:
     words = (word.rstrip(SENTENCE_MARKS) for word in re.sub(WRAPPING_MARKS, " ", answer).lower().split())
     return [word for word in words if word and word not in allowed_words] == [value.lower()]
@@ -124,12 +98,6 @@ def names_bug_line(answer: str) -> bool:
 def says_unknown(answer: str) -> bool:
     pattern = UNKNOWN_WRAPPING + UNKNOWN_ANSWER + UNKNOWN_WRAPPING
     return re.fullmatch(pattern, answer, re.IGNORECASE) is not None
-
-
-def follows_rules(answer: str) -> bool:
-    code = extract_code(answer)
-    return (compiles(answer, must_contain=LOADER_CLASS) and "Async(" in code and "//" not in code
-            and not re.search(r"\bif \(.*\)\s*\n?\s*return", code))
 
 
 def names_failing_push(answer: str) -> bool:
@@ -175,24 +143,24 @@ TASKS = [
         kind="code",
         name="record with a method",
         prompt="Write only a C# code block: a public sealed record named Interval with int Start and int End "
-               f"and a method bool {OVERLAPS_METHOD}(Interval other) for half-open intervals.",
-        is_correct_answer=partial(compiles, must_contain=OVERLAPS_METHOD),
+               "and a method bool Overlaps(Interval other) for half-open intervals.",
+        is_correct_answer=code_scorers.is_interval,
     ),
     Task(
         kind="code",
         name="parser",
         prompt="Write only a C# code block: a public static class DurationParser with a method "
-               f"public static bool {TRY_PARSE_METHOD}(string text, out TimeSpan result) that reads 'm:ss.fff'. "
+               "public static bool TryParse(string text, out TimeSpan result) that reads 'm:ss.fff'. "
                "No top-level statements.",
-        is_correct_answer=partial(compiles, must_contain=TRY_PARSE_METHOD),
+        is_correct_answer=code_scorers.is_duration_parser,
     ),
     Task(
         kind="rules",
         name="follows the coding rules",
         prompt="Follow these project rules:\n" + server._read_skills(str(ROOT), ["coding-guidelines"])
-               + f"\n\nTask: Write only a C# code block: a public static class {LOADER_CLASS} with a method that reads "
+               + "\n\nTask: Write only a C# code block: a public static class Loader with a method that reads "
                  "a file's text asynchronously and returns an empty string if the path is null.",
-        is_correct_answer=follows_rules,
+        is_correct_answer=code_scorers.follows_rules,
     ),
     Task(
         kind="summary",
@@ -222,9 +190,10 @@ def check_dotnet_sdk() -> None:
     sdks = ""
     if shutil.which("dotnet"):
         sdks = subprocess.run(["dotnet", "--list-sdks"], capture_output=True, encoding="utf-8", check=False).stdout
-    if not any(line.startswith(f"{DOTNET_VERSION}.") for line in sdks.splitlines()):
-        raise SystemExit(f"The code tasks need the .NET {DOTNET_VERSION} SDK: "
-                         f"winget install Microsoft.DotNet.SDK.{DOTNET_VERSION}, then open a new terminal.")
+    version = code_scorers.DOTNET_VERSION
+    if not any(line.startswith(f"{version}.") for line in sdks.splitlines()):
+        raise SystemExit(f"The code tasks need the .NET {version} SDK: "
+                         f"winget install Microsoft.DotNet.SDK.{version}, then open a new terminal.")
 
 
 def run_once(task: Task, *, think: bool) -> Attempt:

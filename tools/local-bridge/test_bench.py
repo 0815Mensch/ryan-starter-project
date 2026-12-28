@@ -6,13 +6,13 @@ import sys
 import tempfile
 import unittest
 from collections.abc import Callable
-from contextlib import AbstractContextManager
 from unittest import mock
 
 import httpx
 from mcp.server.mcpserver.exceptions import ToolError
 
 import bench
+import code_scorers
 
 BRIDGE = pathlib.Path(__file__).resolve().parent
 TIMEOUT_SECONDS = 120
@@ -34,15 +34,22 @@ LOADER = (
     '        path is null ? "" : await File.ReadAllTextAsync(path);\n'
     "}\n"
 )
+OVERLOAD = "public static Task<string> LoadAsync(string? path, int retries) => LoadAsync(path);\n"
+OVERLAP = "Start < other.End && other.Start < End"
+INTERVAL_BODY = f"=> {OVERLAP};"
+INTERVAL = ("public sealed record Interval(int Start, int End)\n"
+            f"{{ public bool Overlaps(Interval other) {INTERVAL_BODY} }}\n")
+PROPERTY_INTERVAL = "namespace Bench;\n" + INTERVAL.replace(
+    "(int Start, int End)\n{", "\n{ public int Start { get; init; } public int End { get; init; }")
+NOISY_INTERVAL = INTERVAL.replace(
+    INTERVAL_BODY, f"{{ Console.ReadLine(); Console.Write(new string('x', 10_000_000)); return {OVERLAP}; }}")
+PARSER = ("public static class DurationParser\n{ public static bool TryParse(string text, out TimeSpan result) =>\n"
+          r'TimeSpan.TryParseExact(text, @"m\:ss\.fff", null, out result); }'
+          "\n")
 
 
 def create_sdk_listing(version: str) -> subprocess.CompletedProcess[str]:
     return subprocess.CompletedProcess(args=[], returncode=0, stdout=f"{version} [/dotnet/sdk]\n")
-
-
-def patch_build(returncode: int) -> AbstractContextManager[mock.MagicMock]:
-    build = subprocess.CompletedProcess(args=[], returncode=returncode)
-    return mock.patch.object(bench.subprocess, "run", return_value=build)
 
 
 def score_yes_task(answers: list[Exception | dict[str, str]], report_error: Callable[[str], None]) -> bench.Score:
@@ -122,18 +129,7 @@ class SectionTests(unittest.TestCase):
 
 class AnswerTests(unittest.TestCase):
     def test_extract_code_takes_the_first_block(self) -> None:
-        self.assertEqual(bench.extract_code("```csharp\nA\n```\nthen\n```\nB\n```"), "A\n")
-
-    def test_compiles_refuses_code_without_the_required_name(self) -> None:
-        self.assertFalse(bench.compiles("```csharp\nclass A {}\n```", must_contain="Overlaps"))
-
-    def test_compiles_is_true_when_the_build_succeeds(self) -> None:
-        with patch_build(returncode=0):
-            self.assertTrue(bench.compiles("```csharp\nclass Overlaps {}\n```", must_contain="Overlaps"))
-
-    def test_compiles_is_false_when_the_build_fails(self) -> None:
-        with patch_build(returncode=1):
-            self.assertFalse(bench.compiles("```csharp\nclass Overlaps {}\n```", must_contain="Overlaps"))
+        self.assertEqual(code_scorers.extract_code("```csharp\nA\n```\nthen\n```\nB\n```"), "A\n")
 
     def test_answer_checks_tell_right_answers_from_wrong_ones(self) -> None:
         cases = [
@@ -164,6 +160,23 @@ class AnswerTests(unittest.TestCase):
              ["It stops force pushes to main.", "It stops failing tests.", "It stops a merge.",
               "It stops a push to the latest branch.", "It stops pushing a specific file.",
               "It stops a push of a circle.", "It stops a pushy check.", "The pre-push hook stops failing tests.", ""]),
+            (code_scorers.is_interval,
+             [INTERVAL, PROPERTY_INTERVAL, NOISY_INTERVAL],
+             ["// Overlaps", PROPERTY_INTERVAL.replace("record", "class"), INTERVAL.replace("<", "<="),
+              INTERVAL.replace("sealed ", "")]),
+            (code_scorers.is_duration_parser,
+             [PARSER + "public static class Program { static void Main() { } }\n"],
+             ["// TryParse", PARSER.replace("out result); }", 'out result) || text == "1:60.000"; }')]),
+            (code_scorers.follows_rules,
+             [LOADER, LOADER.replace("{\n", "{\n" + OVERLOAD),
+              LOADER.replace("string? path", 'string? path, string empty = ""').replace('? ""', "? empty")],
+             ["/* Loader .ReadAsync( */",
+              LOADER.replace("string? path", "string? path, int retries"),
+              LOADER.replace('path is null ? "" : await', "await").replace("(path)", "(path!)"),
+              LOADER.replace("await File.ReadAllTextAsync(path)", "await Task.FromResult(File.ReadAllText(path))"),
+              LOADER.replace("LoadAsync", "Load"),
+              "// Reads the file.\n" + LOADER,
+              LOADER + "public static class Guard { static int Max(int a) { if (a < 0) return 0; return a; } }\n"]),
         ]
         for check, right_answers, wrong_answers in cases:
             for answer in right_answers:
@@ -203,22 +216,17 @@ class AnswerTests(unittest.TestCase):
                 with self.subTest(hits=hits, query=search.query):
                     self.assertFalse(bench.finds_file(hits, search.expected_file))
 
-    def test_follows_rules_wants_async_code_without_comments_or_early_returns(self) -> None:
-        cases = [
-            ("follows the rules", LOADER, True),
-            ("no async method", LOADER.replace("Async(", "("), False),
-            ("a comment", "// Reads the file.\n" + LOADER, False),
-            ("an early return", LOADER + 'if (path is null)\n    return "";\n', False),
-            ("no Loader class", LOADER.replace("Loader", "Reader"), False),
-        ]
-        with patch_build(returncode=0):
-            for name, code, expected in cases:
-                with self.subTest(name):
-                    self.assertEqual(bench.follows_rules(code), expected)
+    def test_a_check_that_does_not_end_fails(self) -> None:
+        with mock.patch.object(code_scorers, "RUN_TIMEOUT_SECONDS", 2), \
+                mock.patch.object(code_scorers.subprocess, "run", wraps=subprocess.run) as run:
+            self.assertFalse(code_scorers.is_interval(INTERVAL.replace(INTERVAL_BODY, "{ while (true) { } }")))
+        self.assertEqual(run.call_count, 2)
 
-    def test_follows_rules_refuses_code_that_does_not_build(self) -> None:
-        with patch_build(returncode=1):
-            self.assertFalse(bench.follows_rules(LOADER))
+    def test_the_check_runs_with_the_invariant_culture(self) -> None:
+        check = ("using System.Globalization;\npublic static class BenchCheck { public static int Main() => "
+                 'CultureInfo.CurrentCulture.Name == "" && CultureInfo.GetCultureInfo("en-US") is not null ? 0 : 1; }')
+        with mock.patch.dict(os.environ, {"LANG": "de_DE.UTF-8"}):
+            self.assertTrue(code_scorers.passes_check("", check))
 
 
 class RunTests(unittest.TestCase):
