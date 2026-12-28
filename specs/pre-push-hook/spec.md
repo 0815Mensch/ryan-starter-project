@@ -3,6 +3,8 @@
 ## Description
 A push that does not build fails in CI and costs minutes. A git pre-push hook finds that out before the push.
 
+The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.
+
 ## Acceptance criteria
 - [x] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI.
 - [x] 2. Given a commit whose build or tests fail after that merge, when it is pushed, then the push is refused.
@@ -29,26 +31,3 @@ A push that does not build fails in CI and costs minutes. A git pre-push hook fi
   how to get it: `./install.sh` on Ubuntu, elsewhere the uv installation page.
 - [ ] 19. Given a `tools/local-bridge/uv.lock` that does not match its `pyproject.toml`, when the check runs, then it
   fails with a message.
-
-## Scope of criteria 17 to 19
-In: the check runs the Python tests with `uv run --directory tools/local-bridge --locked python -m unittest`;
-`install.sh` installs a pinned `uv` for all users when there is none (criterion 6 of the
-[install spec](../install/spec.md)); CI runs `install.sh` before the check; the README says that `uv` is needed.
-
-Out: new automated tests for these three criteria (decided with the task: they are proven by hand), and automatic
-updates of the `uv` version.
-
-Assumption: the first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has
-none; a blocked download makes the check fail with `uv`'s message.
-
-## Design
-- `.githooks/check`: a missing `uv` is refused at the start, like a missing `dotnet`. The Python tests run last; like
-  `dotnet test`, their output is shown only when they fail, so criterion 10 holds.
-- `install.sh`: only without `uv`, it installs `pipx` with apt if needed, then the pinned `uv` with pipx. pipx runs as
-  root (`sudo -n -H` for another user) with `PIPX_HOME=/opt/pipx` and `PIPX_BIN_DIR=/usr/local/bin`: every user can run
-  it and no file in the user's home belongs to root. With `uv` there, it calls neither apt nor sudo.
-- `.github/workflows/ci.yml`: a step runs `./install.sh`, so the `uv` version has one place.
-- `.githooks/test-check.sh` gets a mock `uv`, as its sample repository has no Python project.
-
-## Slices
-1. The check, `install.sh` and CI run the Python tests - tests: 17, 18, 19 and install 6 (by hand)
