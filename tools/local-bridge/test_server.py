@@ -12,6 +12,7 @@ from mcp import Client
 from mcp.server.mcpserver.exceptions import ToolError
 
 import server
+from repository_test_case import RepositoryTestCase
 
 
 @dataclass(frozen=True)
@@ -112,19 +113,10 @@ class LocalModelTests(unittest.TestCase):
         self.assertEqual(self.posts[0].body["keep_alive"], 0)
 
 
-class RepositoryTests(unittest.TestCase):
+class RepositoryTests(RepositoryTestCase):
     def setUp(self) -> None:
-        self.root = self.create_folder()
-        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        super().setUp()
         self.embed = self.enterContext(mock.patch.object(httpx, "post", return_value=MockEmbedding()))
-
-    def create_folder(self) -> pathlib.Path:
-        return pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
-
-    def write_file(self, name: str, text: str) -> None:
-        path = self.root / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
 
     def write_greeting(self) -> None:
         self.write_file("greeting.py", text="print('hello')\n")
@@ -225,16 +217,15 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(prompt, "Follow these project rules:\nSpell every name out.\n\nName the method")
 
 
-class ClientTests(unittest.IsolatedAsyncioTestCase):
+class ClientTests(RepositoryTestCase, unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
-        self.root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
-        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
-        (self.root / ".gitignore").write_text("secret.py\n", encoding="utf-8")
-        (self.root / "secret.py").write_text("key = 1\n", encoding="utf-8")
-        (self.root / ".claude" / "skills" / "naming").mkdir(parents=True)
+        super().setUp()
+        self.write_file(".gitignore", text="secret.py\n")
+        self.write_file("secret.py", text="key = 1\n")
+        self.write_file(".claude/skills/naming/SKILL.md", text="Spell every name out.")
         self.post = self.enterContext(mock.patch.object(httpx, "post"))
 
-    async def call_refused_ask(self, **arguments: object) -> str:
+    async def call_refused_ask_async(self, **arguments: object) -> str:
         async with Client(server.mcp) as client:
             result = await client.call_tool(
                 "ask_local_llm", {"prompt": "Summarise", "model": "chat-model", **arguments})
@@ -243,15 +234,15 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
         return result.content[0].text
 
     async def test_client_is_told_which_file_may_not_be_read(self) -> None:
-        message = await self.call_refused_ask(repo_path=str(self.root), files=["secret.py"])
+        message = await self.call_refused_ask_async(repo_path=str(self.root), files=["secret.py"])
         self.assertIn("secret.py: not a text file of this repository", message)
 
     async def test_client_is_told_which_skills_exist(self) -> None:
-        message = await self.call_refused_ask(repo_path=str(self.root), skills=["unknown"])
+        message = await self.call_refused_ask_async(repo_path=str(self.root), skills=["unknown"])
         self.assertIn("No skill unknown. Known: naming", message)
 
     async def test_client_is_told_that_the_prompt_is_too_long(self) -> None:
-        message = await self.call_refused_ask(prompt="x" * (server.MAX_PROMPT_CHARS + 1))
+        message = await self.call_refused_ask_async(prompt="x" * (server.MAX_PROMPT_CHARS + 1))
         self.assertIn(f"Prompt has {server.MAX_PROMPT_CHARS + 1} characters, the limit is {server.MAX_PROMPT_CHARS}: "
                       "send fewer files.", message)
 
