@@ -10,8 +10,8 @@ tool is not noticed.
 The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.
 
 ## Scope
-In: the check runs the Python tests beside the .NET tests; the ModelBench tests that build a project run beside
-each other and beside the other tests. Every check and test stays and runs on every run (SFGR-477).
+In: the check runs the Python tests beside the .NET tests; the classes of ModelBench tests that build a project
+run beside each other and beside the other tests. Every check and test stays and runs on every run (SFGR-477).
 Out: removing, skipping or weakening a check or test; running the hook tests, restore or build side by side;
 the CI workflow.
 Assumption: the computer has the memory and processors for both test runs at once; the check is timed on 4.
