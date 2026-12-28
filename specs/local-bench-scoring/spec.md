@@ -4,8 +4,6 @@
 The local model benchmark (`tools/local-bridge/bench.py`) decides which work a model may take, so its scorers of text answers and of searches must refuse wrong answers and still pass the right ones.
 
 ## Acceptance criteria
-The criteria keep their numbers and are grouped by what is scored.
-
 ### Value answers (1, 2, 4, 5)
 Such an answer passes only when the value stands in it exactly once and every other word is in the task's list, so a right answer in other words fails too: the prompts ask for the value only. Case is ignored, and so are quotes, backticks, `*`, and `.`, `:` or `!` at the end of a word.
 
@@ -18,7 +16,7 @@ Such an answer passes only when the value stands in it exactly once and every ot
 - [x] 3. Given the task "says it does not know", when the answer is `UNKNOWN` (any case; whitespace, backticks and full stops around it ignored, in any order, as in "` unknown ` ." or a bare code fence), then it passes; any other word or number fails, as in "unknown, probably 5" and "The port is unknown.".
 
 ### The hook's summary
-- [x] 6. Given the task "names the hook's job", when the answer names a push (push, pushes, pushed, pushing) and what is wrong with it (a word starting with check, test, build, conflict, error, fail, break, broke or pass, or "CI"; case ignored, the push words and "CI" as whole words), then it passes; "It stops force pushes to main." and "It stops failing tests." fail. A wrong claim that uses both, such as "It does not stop a push with failing tests", still passes: only a changed prompt could judge it. A summary with none of these words fails, also a right one such as "It stops pushing commits that do not merge cleanly".
+- [x] 6. Given the task "names the hook's job", when the answer names a push (push, pushes, pushed, pushing) and what is wrong with it (a word starting with check, test, build, conflict, error, fail, break, broke or pass, or "CI"; case ignored, the push words and "CI" as whole words; the hook's name "pre-push" is no push word), then it passes; "It stops force pushes to main." and "It stops failing tests." fail. A wrong claim that uses both, such as "It does not stop a push with failing tests", still passes: only a changed prompt could judge it. A summary with none of these words fails, also a right one such as "It stops pushing commits that do not merge cleanly".
 
 ### Searches
 - [x] 7. Given a search, when one of its hits is its expected path below or a file under it, then it passes; a hit whose path only contains the name, such as `.claude/hooks/test-block-merge.sh`, `.githooks/test-pre-push.sh`, `.githooks/install` or `specs/install/spec.md`, does not. The expected paths:

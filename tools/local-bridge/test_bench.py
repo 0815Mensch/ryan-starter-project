@@ -161,7 +161,7 @@ class AnswerTests(unittest.TestCase):
               "A push CI would refuse."],
              ["It stops force pushes to main.", "It stops failing tests.", "It stops a merge.",
               "It stops a push to the latest branch.", "It stops pushing a specific file.",
-              "It stops a push of a circle.", "It stops a pushy check.", ""]),
+              "It stops a push of a circle.", "It stops a pushy check.", "The pre-push hook stops failing tests.", ""]),
         ]
         for check, right_answers, wrong_answers in cases:
             for answer in right_answers:
@@ -189,6 +189,7 @@ class AnswerTests(unittest.TestCase):
             "specs/install/spec.md:1",
             "specs/pre-push-hook/spec.md:1",
             "tests/Starter.Tests/GreetingTests.cs:1",
+            "src/Starter.Core/Other.cs:1",
             ".claude/skills/writing-pr-descriptions-old/SKILL.md:1",
             "Index not found. Call index_codebase first.",
         ]
@@ -234,7 +235,7 @@ class RunTests(unittest.TestCase):
         self.enterContext(mock.patch.object(bench.httpx, "get", return_value=status))
         self.generate = self.enterContext(mock.patch.object(bench.server, "generate", return_value=MODEL_REPLY))
         self.enterContext(mock.patch.object(bench.server, "index_codebase", return_value="Indexed 3 chunks"))
-        hits = "Greeting.cs:1\nother.cs:4"
+        hits = "Greeting.cs:1\n.githooks/install:4"
         self.enterContext(mock.patch.object(bench.server, "search_codebase", return_value=hits))
         self.unload = self.enterContext(mock.patch.object(bench.server, "unload_local_llm"))
 
@@ -260,8 +261,8 @@ class RunTests(unittest.TestCase):
             "",
             "## Search",
             "",
-            "- PASS: greeting text -> Greeting.cs:1, other.cs:4",
-            "- FAIL: install steps -> Greeting.cs:1, other.cs:4",
+            "- PASS: greeting text -> Greeting.cs:1, .githooks/install:4",
+            "- FAIL: install steps -> Greeting.cs:1, .githooks/install:4",
             "",
             "A kind of work is delegated only if all its tasks pass 3/3.",
         ]
