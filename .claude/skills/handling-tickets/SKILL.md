@@ -78,12 +78,13 @@ Epic:
 
 ## Writing to the tracker
 
-- In a cloud session, where `JIRA_SITE_URL` is set and the project's tracker is Jira, search, move and comment with the script, several commands in one shell call. It prints about one line per ticket, and its commands do not count as tracker calls. Never use it on a PC: its login would sit in an environment variable that every program there can read. On a PC, use the tracker's own tools:
+- In a cloud session, where `JIRA_SITE_URL` is set and the project's tracker is Jira, search, move, comment and assign with the script, several commands in one shell call. It prints about one line per ticket, and its commands do not count as tracker calls. Never use it on a PC: its login would sit in an environment variable that every program there can read. On a PC, use the tracker's own tools:
 
   ```
   dotnet run tools/jira/Jira.cs -- search 'project = ABC AND status = "Human Review"'
   dotnet run tools/jira/Jira.cs -- move ABC-12 "In Progress"
   dotnet run tools/jira/Jira.cs -- comment ABC-12 comment.txt
+  dotnet run tools/jira/Jira.cs -- assign ABC-12 "Lena Stove"
   ```
 
   The comment file is plain text in UTF-8, each line a paragraph. If a comment got no answer, look in the ticket before you send it again. Everything else, such as a new ticket or a description, goes through the tracker's own tools.

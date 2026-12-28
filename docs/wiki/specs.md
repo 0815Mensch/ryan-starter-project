@@ -17,7 +17,7 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | [Local bridge](../../specs/local-bridge/spec.md) | The local model server tells the client why it refuses a call |
 | [Model benchmark](../../specs/model-bench/spec.md) | Which model can be trusted with which ticket, and what it costs (not built yet) |
 | [Local benchmark scoring](../../specs/local-bench-scoring/spec.md) | The local model benchmark's scorers of text answers, code answers and searches refuse wrong answers |
-| [Jira script](../../specs/jira/spec.md) | Search, move and comment Jira tickets in one line each; cloud sessions only |
+| [Jira script](../../specs/jira/spec.md) | Search, move, comment and assign Jira tickets in one line each; cloud sessions only |
 | [Upstream skills](../../specs/upstream-skills/spec.md) | A monthly check says when superpowers changed a copied skill |
 | [Agent instructions](../../specs/agent-instructions/spec.md) | Instructions for any coding assistant live in `AGENTS.md` |
 | [Skill copy](../../specs/skill-copy/spec.md) | Not built yet: the shared skills get one original here and are copied into the projects, and the tools run under any pinned .NET SDK |
