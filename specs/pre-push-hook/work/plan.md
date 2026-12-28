@@ -49,16 +49,19 @@ xunit can run its parts side by side.
 | `uv` fails | prints `FAIL: test_probe` | refused, message shown, no record |
 | Ctrl-C | both sleep 2 s, then leave a mark | refused, neither mark, no record |
 
-  Ctrl-C goes to the whole process group, as a terminal sends it:
+  Ctrl-C goes to the whole process group, as a terminal sends it. A `uv` that ignores it lives on after the check
+  has ended, so the case sleeps longer than the mocks before it looks for their marks:
 
 ```sh
 MOCK=ctrl-c env --default-signal=INT bash -c '
   set -m
-  sh .githooks/check >"$1" 2>&1 &
-  job=$!
+  sh .githooks/check &
+  check_job=$!
   await-mark dotnet-started && await-mark python-started
-  kill -INT -- "-$job"
-  wait "$job"' ctrl-c "$tmp/out"
+  kill -INT -- "-$check_job"
+  wait "$check_job"' >"$tmp/out" 2>&1
+got=$?
+sleep 3
 ```
 
 - [ ] **Step 3: Run** `sh .githooks/test-check-side-by-side.sh`. Expected: `FAIL both pass` (the check runs the
@@ -67,7 +70,6 @@ MOCK=ctrl-c env --default-signal=INT bash -c '
   replace the two test lines of `.githooks/check` with:
 
 ```sh
-# A background job of a script ignores Ctrl-C, and dash cannot trap it again: env resets it.
 run_quietly env --default-signal=INT uv run --directory tools/local-bridge --locked python -m unittest &
 python_tests=$!
 dotnet_failed=0
@@ -89,7 +91,7 @@ wait "$python_tests"
 - Split: `GraderTests.cs` into the classes below; each is
   `public sealed class X(GraderFixture repository) : IClassFixture<GraderFixture>, IDisposable` with its own
   `_work` folder. `AssertPassed(Grade)` moves to `GraderFixture` as `public static`; the classes that call it add
-  `using static ModelBench.Tests.GraderFixture;`.
+  `using static ModelBench.Tests.GraderFixture;`, and `GraderFixture.cs` adds `using ModelBench.Sessions;`.
 
 | Class | Tests moved from GraderTests |
 |---|---|
@@ -105,6 +107,7 @@ No test method changes its body or name.
 
 ```cs
 using System.Reflection;
+using Xunit.v3;
 
 namespace ModelBench.Tests;
 
