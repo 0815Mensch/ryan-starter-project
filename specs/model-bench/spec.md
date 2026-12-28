@@ -10,7 +10,7 @@ What can start right away:
 
 | What | Who | Needs |
 |---|---|---|
-| Build stage 1 (19 pull requests, two chains side by side: the project, the runner) | Cloud sessions | This spec and the plan accepted |
+| Build stage 1 (20 pull requests, two chains side by side: the project, the runner) | Cloud sessions | This spec and the plan accepted |
 | Task 0a: check the sandbox on the PC and prepare its template | A session on the PC, the owner present for sign-in and approvals | `sbx` installed. Needed for stage 3 only |
 | The helper benchmark that exists, `tools/local-bridge/bench.py <model>` | The owner, on the PC | Ollama with the model pulled, `uv`, the .NET SDK. It answers another question: small helper jobs, not tickets |
 
@@ -70,7 +70,7 @@ Assumptions, for the owner to change:
 - The first and the second stage run once per ticket, with thinking off and a context of at least 64000 tokens, on the same four tickets. The second stage has no reviewer.
 - A Claude session builds and tests code it wrote on the computer, with the user's rights, unless `--builds bwrap` is given. The README says so.
 - With `--builds bwrap`, builds use the packages already in the computer's NuGet folder. A change that needs another package fails its build, as in the other sandbox.
-- With `--builds bwrap`, the list of allowed shell commands (criterion 12) stays as it is.
+- With `--builds bwrap`, the list of allowed shell commands without skills (criterion 12) stays as it is. Skills need a `.git` and an `origin` that can be written, which this sandbox closes, so a setup with skills is refused there until that is designed.
 - Writing a reference (`--reference`) is not a benchmark run and may happen before everything is merged.
 - A first-run ticket starts with a reference written by its author; `--reference` replaces it in stage 2.
 - The two best are the first two in the first stage's order (criterion 21) that have a passed run and can give subagents. One that cannot is shown as such, and the next takes its place.
@@ -132,7 +132,7 @@ Numbers 31 to 33 follow criterion 30: numbers are never changed.
 
 ### Where builds run
 - [ ] 30. Given `--builds local`, then the builds and tests the runner starts run on the computer, in a throwaway duplicate. It is refused for a setup or review with a local model. Results and reviews are kept in folders of their own for each place (the computer, the sandbox, bubblewrap), which a run elsewhere never empties or overwrites, and results built in different places are never added up. Given `--regrade`, then stored results built on the computer that are still current are graded again in the sandbox from their stored change, without a new session, and stored as sandbox results; reviews are not.
-- [ ] 36. (The number follows criterion 35.) Given `--builds bwrap`, on Linux, then every build and test the runner starts, and every shell command a Claude model gives, runs in a new bubblewrap sandbox; Claude Code and its file tools stay outside. Inside there is no network (no proxy, no loopback of the computer, no DNS), and of the computer's files only the system's programs, the NuGet packages and the copy; only the copy, without its `.git`, can be written. No variable of the user is handed in, and nothing a command starts outlives it. The project's check and `dotnet test` pass inside. Before a session and before each build the runner checks from inside that this holds, and before a ticket's first session that its unchanged start builds there; if not, it stops and stores nothing. It is refused for a setup or review with a local model, and on another system than Linux. Known limits, which the README states: the kernel is shared with the computer; CPU, memory and disk are not limited; Read, Edit, Write, Glob and Grep are held only by the guard of criterion 12.
+- [ ] 36. (The number follows criterion 35.) Given `--builds bwrap`, on Linux, then every build and test the runner starts, and every shell command a Claude model gives, runs in a new bubblewrap sandbox; Claude Code and its file tools stay outside. Inside there is no network (no proxy, no loopback of the computer, no DNS), and of the computer's files only the system's programs, the NuGet packages and the copy; only the copy, without its `.git`, can be written. No variable of the user is handed in, and nothing a command starts outlives it. The project's check and `dotnet test` pass inside. Before a session and before each build the runner checks from inside that this holds, and before a ticket's first session that its unchanged start builds there; if not, it stops and stores nothing. It is refused for a setup, reference or review with a local model or with skills, and on another system than Linux. Known limits, which the README states: the kernel is shared with the computer; CPU, memory and disk are not limited; Read, Edit, Write, Glob and Grep are held only by the guard of criterion 12.
 
 ## Design
 

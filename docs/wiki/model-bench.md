@@ -8,7 +8,7 @@ It is being built: [the runner](../../tools/model-bench/README.md) can run a mod
 
 ## Bubblewrap, for runs in the cloud
 
-With `--builds bwrap` on Linux, each build, test and shell command of a model runs in a [bubblewrap](https://github.com/containers/bubblewrap) sandbox: no network, and of the computer's files only its programs, the NuGet packages and the copy the model works on. Claude Code itself runs outside. How to use it and what it does not hold back: [the runner's README](../../tools/model-bench/README.md).
+With `--builds bwrap` on Linux, each build, test and shell command of a model is to run in a [bubblewrap](https://github.com/containers/bubblewrap) sandbox: no network, and of the computer's files only its programs, the NuGet packages and the copy the model works on. Claude Code itself is to stay outside.
 
 Tried in a cloud session on 28 Dec 2026, bubblewrap 0.9.0, .NET SDK 10.0.116: the project's check took 27 s inside, and 11 s with NuGet's audit switched off, which waits for the network.
 
