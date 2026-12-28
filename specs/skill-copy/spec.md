@@ -62,7 +62,7 @@ The commands of this tool are run in its folder, and work on the repository that
 - [ ] 1. Given a repository whose root `global.json` pins another SDK, such as .NET 8, or whose root `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` or `.editorconfig` sets other packages, targets or rules, on a machine that has the .NET 10 SDK, when one of the four tools is started from its folder, `(cd tools/<name> && dotnet run <Name>.cs)`, then it builds and runs as in the starter. No file of a tool folder or of the shared code has to differ between the repositories.
 - [ ] 2. Given the starter, then the code of the four tools keeps the starter's build rules, which no longer reach a tool folder: a test builds each tool with them, every code file of its folder and of the shared code it uses, and fails when one is broken.
 - [ ] 3. Given wait-job, then the job runs in the root of the repository that the tool's folder is in (the folder that holds `tools/`), not in the tool's folder, so that it finds the repository's files and builds with the SDK that root pins.
-- [ ] 4. Given the shared skills, `.claude/agents/check-runner.md` and the specs of the three helpers, then every command in them that starts a helper starts it from its folder, in parentheses as in criterion 1.
+- [ ] 4. Given the shared skills, the specs of the three helpers, then every command in them that starts a helper starts it from its folder, in parentheses as in criterion 1.
 - [ ] 37. Given a change in a code file of `tools/skill-copy` other than `SkillCopy.cs`, when `SkillCopy.cs` does not carry the new hash of those files, then a test fails and names the line to write.
 
 ### Copies of the originals (every repository)
