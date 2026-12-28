@@ -16,7 +16,7 @@ public static class GuardLog
 
     private static readonly TimeSpan LogRetryPause = TimeSpan.FromMilliseconds(10);
 
-    public static void Append(string logFile, GuardedCall guarded)
+    public static void AppendCall(string logFile, GuardedCall guarded)
     {
         string line = JsonSerializer.Serialize(new Dictionary<string, JsonElement>
         {
@@ -30,7 +30,7 @@ public static class GuardLog
         log.Write(Encoding.UTF8.GetBytes(line + "\n"));
     }
 
-    public static IReadOnlyList<GuardedCall> Read(string logFile) =>
+    public static IReadOnlyList<GuardedCall> ReadCalls(string logFile) =>
         File.Exists(logFile) ? [.. File.ReadLines(logFile).Select(ReadLine)] : [];
 
     private static GuardedCall ReadLine(string line)

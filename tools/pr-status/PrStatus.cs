@@ -1,7 +1,7 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
 #:property UsesSharedTools=true
-#:property SharedHash=95730a47d48f
+#:property SharedHash=0eaa0a47e702
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -29,12 +29,11 @@ internal static class PrStatus
         Completed,
     }
 
-    public static int Main()
+    public static int Main(string[] arguments)
     {
         try
         {
-            Console.Write(DescribeOpenPullRequests());
-            return 0;
+            return PullRequestNumbers.Run(arguments, report: Report);
         }
         catch (Exception failure) when (failure is InvalidOperationException or Win32Exception or JsonException)
         {
@@ -43,26 +42,33 @@ internal static class PrStatus
         }
     }
 
-    private static string DescribeOpenPullRequests()
+    private static int Report(List<int> numbers)
     {
         string repository = GitHub.FindRepository();
-        List<JsonElement> pullRequests =
-            GitHub.ReadList(
+        PullRequestChoice<JsonElement> choice = PullRequestNumbers.Choose(
+            listed: GitHub.ReadList(
                 GitHub.BuildApiPath(repository: repository, resource: "pulls?state=open"),
-                findItems: page => page);
-        IEnumerable<string> lines = pullRequests.Count == 0
-            ? [$"No open pull request in {repository}."]
-            : SideBySide.Run(
-                    items: pullRequests,
-                    atOnce: PullRequestsAtOnce,
-                    work: pullRequest => Describe(repository, pullRequest))
-                .ToList();
-        return string.Concat(lines.Select(line => line + "\n"));
+                findItems: page => page),
+            numbers: numbers,
+            readNumber: ReadNumber);
+        List<string> lines =
+        [
+            .. choice.Missing.Select(number => $"#{number} is not an open pull request: not listed"),
+            .. SideBySide.Run(
+                items: choice.Chosen,
+                atOnce: PullRequestsAtOnce,
+                work: pullRequest => Describe(repository, pullRequest)),
+        ];
+        IEnumerable<string> shown = lines.Count == 0 ? [$"No open pull request in {repository}."] : lines;
+        Console.Write(string.Concat(shown.Select(line => line + "\n")));
+        return choice.Missing.Count == 0 ? 0 : 1;
     }
+
+    private static int ReadNumber(JsonElement pullRequest) => pullRequest.GetProperty("number").GetInt32();
 
     private static string Describe(string repository, JsonElement pullRequest)
     {
-        int number = pullRequest.GetProperty("number").GetInt32();
+        int number = ReadNumber(pullRequest);
         string commit = GitHub.ReadText(pullRequest.GetProperty("head"), "sha");
         string draft = pullRequest.GetProperty("draft").GetBoolean() ? "draft " : "";
         List<string> comments = PullRequestComments.ReadTrusted(repository, number);

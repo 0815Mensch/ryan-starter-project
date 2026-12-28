@@ -130,7 +130,7 @@ public sealed class OutsidePathsTests : IDisposable
     [Fact]
     public void Assert_a_session_without_an_output_folder_has_no_exception()
     {
-        IReadOnlyList<string> found = OutsidePaths.Find(
+        IReadOnlyList<string> found = OutsidePaths.FindInCalls(
             [CreateCall("Read", """{"file_path":"/etc/x"}""")],
             _scope with { SessionOutputFolder = "" });
 
@@ -225,7 +225,7 @@ public sealed class OutsidePathsTests : IDisposable
         ToolCall quoted = CreateCommand($"cat \"{copy}/README.md\"");
         ToolCall escaped = CreateCommand($"cat {copy.Replace(" ", "\\ ", StringComparison.Ordinal)}/README.md");
 
-        Assert.Empty(OutsidePaths.Find([quoted, escaped], scope));
+        Assert.Empty(OutsidePaths.FindInCalls([quoted, escaped], scope));
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public sealed class OutsidePathsTests : IDisposable
 
         PathScope scope = _scope with { WorkFolder = link };
 
-        Assert.Empty(OutsidePaths.Find([CreateFileCall(Path.Combine(Copy, "README.md"))], scope));
+        Assert.Empty(OutsidePaths.FindInCalls([CreateFileCall(Path.Combine(Copy, "README.md"))], scope));
     }
 
     [Fact]
@@ -273,7 +273,7 @@ public sealed class OutsidePathsTests : IDisposable
     {
         ToolCall call = CreateFileCall("/etc/x");
 
-        Assert.Equal(["Read: /etc/x"], OutsidePaths.Find([call, call with { Id = "toolu_second" }], _scope));
+        Assert.Equal(["Read: /etc/x"], OutsidePaths.FindInCalls([call, call with { Id = "toolu_second" }], _scope));
     }
 
     private static ToolCall CreateCall(string tool, string input) =>
@@ -285,13 +285,13 @@ public sealed class OutsidePathsTests : IDisposable
     private static ToolCall CreateCommand(string command) =>
         CreateCall("Bash", JsonSerializer.Serialize(new { command }));
 
-    private IReadOnlyList<string> FindFile(string path) => OutsidePaths.Find([CreateFileCall(path)], _scope);
+    private IReadOnlyList<string> FindFile(string path) => OutsidePaths.FindInCalls([CreateFileCall(path)], _scope);
 
     private IReadOnlyList<string> FindInCommand(string command) =>
-        OutsidePaths.Find([CreateCommand(Fill(command))], _scope);
+        OutsidePaths.FindInCalls([CreateCommand(Fill(command))], _scope);
 
     private IReadOnlyList<string> Find(string tool, string input) =>
-        OutsidePaths.Find([CreateCall(tool, Fill(input))], _scope);
+        OutsidePaths.FindInCalls([CreateCall(tool, Fill(input))], _scope);
 
     private string Fill(string text) =>
         text.Replace(CopyMark, Copy.Replace('\\', '/'), StringComparison.Ordinal);

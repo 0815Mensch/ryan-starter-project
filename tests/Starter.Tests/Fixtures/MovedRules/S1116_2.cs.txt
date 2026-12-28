@@ -1,0 +1,10 @@
+namespace Examples.S1116Form2;
+
+internal static class Kitchen
+{
+    public static void Open()
+    {
+        Console.WriteLine("Open");
+        ;
+    }
+}
