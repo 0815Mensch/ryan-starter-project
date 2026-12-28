@@ -24,6 +24,14 @@ A push that does not build fails in CI and costs minutes. A git pre-push hook fi
 - [x] 13. Given a package missing from or left over in a `packages.lock.json`, when the check runs, then it fails with a message.
 - [x] 14. Given a broken git hook or merge guard, when the check runs, also in CI, then it fails.
 
+### Shellcheck
+
+- [x] 22. Given a shell script with a shellcheck finding of any severity, when the check runs, then it fails and prints the file, the line and the finding's code. A shell script is a file git tracks, or a new one it does not ignore, whose name ends in `.sh` or whose first line is a `#!` line that runs `sh`, `bash` or `dash`; so hooks without an extension count.
+- [x] 23. Given the repository's own scripts, when the check runs, then shellcheck finds nothing.
+- [ ] 24. Given a computer without the pinned shellcheck (Linux x86_64 with `curl`, `sha256sum`, `tar` and `xz`, or Windows with Git's `sh`), when the check runs, then it downloads it once into the user's cache folder, without a manual step, and uses that copy from then on. A shellcheck installed on the computer, and its settings (`.shellcheckrc`, `SHELLCHECK_OPTS`), change nothing.
+- [x] 25. Given a download that fails or does not have the pinned checksum, or a system without a pinned shellcheck, when the check runs, then it fails with a message and keeps nothing of the download.
+- [x] 26. Given `core.autocrlf` is `true`, as Git for Windows sets it, then the carriage returns of a checkout are no finding; without it they are one.
+
 ### The merge guard
 
 A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
