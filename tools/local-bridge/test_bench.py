@@ -177,7 +177,7 @@ class AnswerTests(unittest.TestCase):
               LOADER.replace("await File.ReadAllTextAsync(path)", "await Task.FromResult(File.ReadAllText(path))"),
               LOADER.replace("LoadAsync", "Load"), "// Reads the file.\n" + LOADER,
               LOADER.replace("(path);", '(path) + "!";'), LOADER.replace('? ""', '? "none"'),
-              LOADER + "class Guard { static int Max(int a) { if(a < ';'\n|| a > 9) return 0; return a; } }\n"]),
+              LOADER + "class Guard { static void Stop(int a) { if(a < ';'\n|| @\";\\\" == \";\") return; } }\n"]),
         ]
         for check, right_answers, wrong_answers in cases:
             for answer in right_answers:

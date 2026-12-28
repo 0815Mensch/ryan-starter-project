@@ -7,7 +7,8 @@ DOTNET_VERSION = "10"
 RUN_TIMEOUT_SECONDS = 30
 NAMESPACE_PATTERN = r"^\s*namespace\s+([\w.]+)"
 ASYNC_READ_PATTERN = r"\.Read\w*Async\("
-EARLY_RETURN_PATTERN = r"""\bif\s*\((?:'\\?.'|"(?:\\.|[^"\\])*"|[^;'"])*?\)\s*return"""
+LITERAL_PATTERN = r"""@"[^"]*"|"(?:\\.|[^"\\\n])*"|'\\?.'"""
+EARLY_RETURN_PATTERN = r"\bif\s*\([^;]*?\)\s*return"
 CSPROJ = (
     '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'
     f"<TargetFramework>net{DOTNET_VERSION}.0</TargetFramework><StartupObject>BenchCheck</StartupObject>"
@@ -166,5 +167,6 @@ def is_duration_parser(answer: str) -> bool:
 
 def follows_rules(answer: str) -> bool:
     code = extract_code(answer)
+    code_without_literals = re.sub(LITERAL_PATTERN, '""', code)
     return (re.search(ASYNC_READ_PATTERN, code) is not None and "//" not in code
-            and not re.search(EARLY_RETURN_PATTERN, code) and passes_check(answer, LOADER_CHECK))
+            and not re.search(EARLY_RETURN_PATTERN, code_without_literals) and passes_check(answer, LOADER_CHECK))
