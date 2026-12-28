@@ -31,17 +31,23 @@ public static class SystemCallFilter
 
     private const uint FirstNumberOfOtherConvention = 0x4000_0000;
 
-    private const uint IoUringSetup = 425; // It could open the refused sockets without the call for sockets.
+    private const uint IoUringSetup = 425;
 
     private const int StepLength = 8;
-
-    private static readonly uint[] AllowedAddressFamilies = [1, 2, 10, 16]; // Unix, IPv4, IPv6, netlink
 
     private static readonly Dictionary<Architecture, CallNumbers> Numbers = new Dictionary<Architecture, CallNumbers>
     {
         [Architecture.X64] = new CallNumbers(Platform: 0xC000_003E, Keys: [248, 249, 250], Socket: 41),
         [Architecture.Arm64] = new CallNumbers(Platform: 0xC000_00B7, Keys: [217, 218, 219], Socket: 198),
     };
+
+    private enum AllowedSocket : uint
+    {
+        Unix = 1,
+        InternetV4 = 2,
+        InternetV6 = 10,
+        Netlink = 16,
+    }
 
     public static string FormatForPrintf()
     {
@@ -64,7 +70,7 @@ public static class SystemCallFilter
         new Step(JumpIfEqual, numbers.Socket, StepsIfTrue: 1, StepsIfFalse: 0),
         new Step(Return, Allow),
         new Step(Load, FirstArgument),
-        .. AllowedAddressFamilies.SelectMany(family => ReturnIfEqual(family, Allow)),
+        .. Enum.GetValues<AllowedSocket>().SelectMany(family => ReturnIfEqual((uint)family, Allow)),
         new Step(Return, RefuseWith | AddressFamilyNotSupported),
     ];
 
