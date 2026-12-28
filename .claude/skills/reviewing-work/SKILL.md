@@ -52,6 +52,8 @@ Never claim a run that did not happen. Anything that could run here but was not 
 
 Just before its `READY` line, the session unsubscribes from the PR (coordinating-subagents, "Messages and reports").
 
+The user is the reviewer of every ready pull request. Request them with `gh api -X POST repos/<owner>/<repo>/pulls/<n>/requested_reviewers -f 'reviewers[]=<login>'`. GitHub refuses this when the user is the PR's author (cloud sessions open PRs under the user's account), so then assign the PR to them with `gh api -X POST repos/<owner>/<repo>/issues/<n>/assignees -f 'assignees[]=<login>'`.
+
 ## Excuses
 
 | Excuse | Reality |
