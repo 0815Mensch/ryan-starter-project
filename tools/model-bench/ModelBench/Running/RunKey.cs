@@ -56,7 +56,7 @@ public sealed record RunKey(string Ticket, string Shared)
             Limits: inputs.Limits,
             Place: inputs.Place,
             ContextTokens: inputs.ContextTokens,
-            RuleSources: inputs.RuleSources,
+            RuleSources: [.. inputs.RuleSources.Where(source => source.CountsFor(inputs.Place))],
             Files:
             [
                 .. rootInputs.SelectMany(path => ReadFiles(inputs.Files.Root, path)),
@@ -110,6 +110,9 @@ public sealed record SubagentIds(string Opus, string Sonnet, string Haiku)
 
 public sealed record RuleSource(string Name, string Text)
 {
+    public bool CountsFor(BuildPlace place) =>
+        place == BuildPlace.Bubblewrap || !Name.Contains(".Bubblewrap.", StringComparison.Ordinal);
+
     public static IReadOnlyList<RuleSource> ReadEmbedded()
     {
         Assembly assembly = typeof(RuleSource).Assembly;

@@ -22,7 +22,8 @@ internal sealed class GuardedCopy : IDisposable
             WorkFolder: workspace.WorkFolder,
             Skills: SkillSet.None,
             StartTree: workspace.StartTree,
-            CanBuild: true);
+            CanBuild: true,
+            Wrapper: ShellWrapper.None);
     }
 
     public ShellScope Scope { get; }

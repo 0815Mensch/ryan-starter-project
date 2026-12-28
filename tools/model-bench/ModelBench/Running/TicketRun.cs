@@ -34,13 +34,15 @@ public sealed class TicketRun(
         ResultStore.RecordWorkFolder(runFolder, workFolder.Path);
         ResultStore.RecordWorkFolder(runFolder, guardFolder.Path);
         Workspace workspace = Workspace.Create(files, ticket, workFolder);
-        GuardFiles guard = GuardHook.WriteSettings(guardFolder.Path, CreateShellScope(workspace));
+        IReadOnlyDictionary<string, string> gitEnvironment = Git.CreateBenchEnvironment(workFolder);
+        ShellWrapper wrapper = await options.BuildHost.PrepareRunAsync(ticket, workspace, gitEnvironment);
+        GuardFiles guard = GuardHook.WriteSettings(guardFolder.Path, CreateShellScope(workspace, wrapper));
         SessionRequest request = CreateRequest(
             ticket,
             setup.Writer,
             await resolveModelAsync(setup.Writer),
             workspace,
-            Git.CreateBenchEnvironment(workFolder));
+            gitEnvironment);
         SessionRun run = await sessions.RunAsync(request with { SettingsFile = guard.SettingsFile });
         IReadOnlyList<string> flags =
             GuardHook.FindOutsidePaths(run.Transcript, guard.LogFile, workspace.WorkFolder);
@@ -65,13 +67,14 @@ public sealed class TicketRun(
             : new Broken($"The guard did not see these calls: {string.Join(", ", unguarded)}");
     }
 
-    private static ShellScope CreateShellScope(Workspace workspace) =>
+    private static ShellScope CreateShellScope(Workspace workspace, ShellWrapper wrapper) =>
         new ShellScope(
             Copy: workspace.Root,
             WorkFolder: workspace.WorkFolder,
             Skills: SkillSet.None,
             StartTree: workspace.StartTree,
-            CanBuild: true);
+            CanBuild: true,
+            Wrapper: wrapper);
 
     private async Task<ModelIds> ResolveModelsAsync(Setup setup) =>
         new ModelIds(

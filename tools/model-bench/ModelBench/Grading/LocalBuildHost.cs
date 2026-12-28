@@ -1,3 +1,5 @@
+using ModelBench.Copies;
+using ModelBench.Guard;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
@@ -11,6 +13,12 @@ public sealed class LocalBuildHost(IReadOnlyDictionary<string, string> userEnvir
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     public BuildPlace Place => BuildPlace.Local;
+
+    public Task<ShellWrapper> PrepareRunAsync(
+        Ticket ticket,
+        Workspace workspace,
+        IReadOnlyDictionary<string, string> gitEnvironment) =>
+        Task.FromResult(ShellWrapper.None);
 
     public async Task<BuildRun> RunAsync(string folder, ProcessRequest command)
     {

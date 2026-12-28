@@ -12,6 +12,11 @@
   <ItemGroup>
     <EmbeddedResource Include="Grading/*.cs" />
     <EmbeddedResource Include="Guard/*.cs" />
+    <EmbeddedResource Include="Bubblewrap/*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Bubblewrap/passwd" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

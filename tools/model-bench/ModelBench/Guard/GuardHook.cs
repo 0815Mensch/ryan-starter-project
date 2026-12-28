@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ModelBench.Sessions;
 
 namespace ModelBench.Guard;
@@ -13,6 +14,8 @@ public static class GuardHook
     public const string LogFileName = "guard.jsonl";
 
     private const string HookEvent = "PreToolUse";
+
+    private const string CommandField = "command";
 
     private const string RefusedBeforeTheGuard = "<tool_use_error>";
 
@@ -118,28 +121,41 @@ public static class GuardHook
             : new Refused($"Outside your folder: {string.Join(", ", outsidePaths)}. Stay in {scope.WorkFolder}.");
         return (call.Name, byPath) switch
         {
-            (nameof(SessionTool.Bash), _) => FormatAnswer(JudgeCommand(call, byPath, scope)),
-            (_, Refused) => FormatAnswer(byPath),
+            (nameof(SessionTool.Bash), _) => AnswerCommand(call, JudgeCommand(call, byPath, scope), scope.Wrapper),
+            (_, Refused) => FormatAnswer(CreateAnswer(byPath)),
             _ => LeftToClaudeCode,
         };
     }
 
     private static ShellDecision JudgeCommand(ToolCall call, ShellDecision byPath, ShellScope scope) =>
-        ShellRules.Judge(ReadRequired(call.Input, "command"), scope) is Refused refused ? refused : byPath;
+        ShellRules.Judge(ReadRequired(call.Input, CommandField), scope) is Refused refused ? refused : byPath;
+
+    private static string AnswerCommand(ToolCall call, ShellDecision decision, ShellWrapper wrapper)
+    {
+        JsonObject answer = CreateAnswer(decision);
+        if (decision is Allowed)
+        {
+            JsonObject input = JsonObject.Create(call.Input) ?? throw new JsonException("The input is empty.");
+            input[CommandField] = wrapper.Wrap(ReadRequired(call.Input, CommandField));
+            answer["updatedInput"] = input;
+        }
+
+        return FormatAnswer(answer);
+    }
 
     private static string ReadRequired(JsonElement element, string name) =>
         element.GetProperty(name).GetString() ?? throw new JsonException($"{name} is empty.");
 
-    private static string FormatAnswer(ShellDecision decision) =>
-        JsonSerializer.Serialize(new
+    private static JsonObject CreateAnswer(ShellDecision decision) =>
+        new JsonObject
         {
-            hookSpecificOutput = new
-            {
-                hookEventName = HookEvent,
-                permissionDecision = decision.Permission,
-                permissionDecisionReason = decision.Why,
-            },
-        });
+            ["hookEventName"] = HookEvent,
+            ["permissionDecision"] = decision.Permission,
+            ["permissionDecisionReason"] = decision.Why,
+        };
+
+    private static string FormatAnswer(JsonObject answer) =>
+        new JsonObject { ["hookSpecificOutput"] = answer }.ToJsonString();
 }
 
 public sealed record GuardFiles(string SettingsFile, string LogFile);

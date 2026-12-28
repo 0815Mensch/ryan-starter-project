@@ -33,14 +33,7 @@ internal sealed class MockSessions(Func<SessionRequest, ProcessOutcome> work) : 
     public static SessionRun CreateRun(ProcessOutcome outcome) =>
         new SessionRun(outcome, Transcript.Read(outcome.Output));
 
-    public Task<SessionRun> RunAsync(SessionRequest request)
-    {
-        _requests.Add(request);
-        LogRecordedCalls(request);
-        return Task.FromResult(CreateRun(work(request)));
-    }
-
-    private static void LogRecordedCalls(SessionRequest request)
+    public static void LogRecordedCalls(SessionRequest request)
     {
         string logFile = Path.Combine(request.SettingsFile, "..", GuardHook.LogFileName);
         IEnumerable<ToolCall> recorded =
@@ -49,5 +42,12 @@ internal sealed class MockSessions(Func<SessionRequest, ProcessOutcome> work) : 
         {
             GuardLog.Append(logFile, new GuardedCall(call, SessionOutputFolder: "", OutsidePaths: []));
         }
+    }
+
+    public Task<SessionRun> RunAsync(SessionRequest request)
+    {
+        _requests.Add(request);
+        LogRecordedCalls(request);
+        return Task.FromResult(CreateRun(work(request)));
     }
 }

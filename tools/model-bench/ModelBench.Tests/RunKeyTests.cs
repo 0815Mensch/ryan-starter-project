@@ -152,6 +152,23 @@ public sealed class RunKeyTests : IDisposable
         Assert.NotEqual(RunKey.Of(inputs), after);
     }
 
+    [Theory]
+    [InlineData("BubblewrapCommand.cs")]
+    [InlineData("passwd")]
+    public void Assert_a_changed_bubblewrap_source_gives_a_new_key_only_there(string file)
+    {
+        IReadOnlyList<RuleSource> sources = RuleSource.ReadEmbedded();
+        RuleSource source = Assert.Single(
+            sources,
+            entry => entry.Name.EndsWith($".Bubblewrap.{file}", StringComparison.Ordinal));
+        RuleSource[] changed = [.. sources.Except([source]), source with { Text = source.Text + "changed" }];
+        RunInputs local = CreateInputs(Bare) with { RuleSources = [.. sources.Except([source]), source] };
+        RunInputs inBubblewrap = local with { Place = BuildPlace.Bubblewrap };
+
+        Assert.Equal(RunKey.Of(local), RunKey.Of(local with { RuleSources = changed }));
+        Assert.NotEqual(RunKey.Of(inBubblewrap), RunKey.Of(inBubblewrap with { RuleSources = changed }));
+    }
+
     [Fact]
     public async Task Assert_the_key_of_a_run_is_built_from_its_limits_and_grading_sources()
     {

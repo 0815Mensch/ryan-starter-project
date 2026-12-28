@@ -2,7 +2,7 @@
 
 The code of the [model benchmark](../../docs/wiki/model-bench.md).
 
-**Warning: the model works on this computer, with your rights.** Its shell runs only the commands on [a short list](#what-its-shell-may-run) and its file tools are refused [paths outside its folder](#paths-outside-its-folder), but the builds and tests it starts, and those that grade its work, run code it wrote. They can read, change or delete everything you can.
+**Warning: the model works on this computer, with your rights.** Its shell runs only the commands on [a short list](#what-its-shell-may-run) and its file tools are refused [paths outside its folder](#paths-outside-its-folder), but the builds and tests it starts, and those that grade its work, run code it wrote. They can read, change or delete everything you can. On Linux, [`--builds bwrap`](#builds-in-bubblewrap) closes them in.
 
 The runner gives one ticket to a Claude model, in a `claude` session without your settings, grades the work with hidden tests and the project's own check, and stores what came out. There are no tickets yet, so for now every call stops. It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`.
 
@@ -20,10 +20,10 @@ From the repository root:
 | `--max-turns <n>` | Turns of a session | 200 |
 | `--session-minutes <n>` | Time of a session | 60 |
 | `--build-minutes <n>` | Time of each of the two builds that grade a run | 10 |
-| `--builds <place>` | Where those builds run: `local`, on this computer, or `sandbox`. The sandbox is not built yet, so a call without `--builds local` stops | `sandbox` |
+| `--builds <place>` | Where those builds run: `local`, on this computer, `bwrap`, [in bubblewrap](#builds-in-bubblewrap), or `sandbox`. The sandbox is not built yet, so a call without one of the other two stops | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
 
-A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
+A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## How a run ends
 
@@ -32,7 +32,7 @@ A stored run is not run again while nothing it depends on has changed: the ticke
 | The session ends by itself | Graded, then stored as passed or as failed: `OutsidePath`, `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
-| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a tool call the guard did not see | Nothing is stored and the runner stops with the reason |
+| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason |
 
 The exit code is 0 when every run has a stored result, 1 after a stop and 2 for a wrong call.
 
@@ -69,11 +69,39 @@ Both grades always run, each in a new folder that is thrown away. Only the exit 
 - An added line that weakens warnings or analyzers, such as `NoWarn` or `#pragma warning disable`, fails the check. So does a new file with a name analyzers skip, such as `*.g.cs`. A Markdown file is searched only if the build could read it: it holds a `Project` element, or any file of the work compiles files by name. Code written to hide a weakening can still get past this search.
 - `HasTouchedRules` in the result says whether the model did any of this.
 - Links in the work are left out.
-- A build gets only the variables of your computer that it needs, such as `PATH`.
+- A build gets only the variables of your computer that it needs, such as `PATH`, and none of them in bubblewrap.
+
+## Builds in bubblewrap
+
+With `--builds bwrap`, on Linux, each build and test that grades a run, and each shell command of the model, runs in a new [bubblewrap](https://github.com/containers/bubblewrap) sandbox. It is meant for a computer in the cloud. To set it up, on Debian or Ubuntu:
+
+    apt-get update && apt-get install -y bubblewrap
+    dotnet restore tools/model-bench/project/Toolshed.slnx
+
+The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`): inside there is no network to fetch a package from. So a change that needs another package fails its build.
+
+| Inside | |
+|---|---|
+| Can be written | The copy without its `.git`, and a home and `/tmp` in memory, both empty at first and gone after the command |
+| Can be read | `/usr`, the NuGet folder, the copy's `.git` and two git settings files of the runner |
+| Is not there | The repository, your home, the results, the rest of `/etc`, other programs, any network, your variables |
+| Rights | An ordinary user without any capability, who cannot make a sandbox of its own. All it started ends with the command |
+
+- Before a session and before each build, the runner looks from inside whether this holds. Before the first session of a ticket it also builds the unchanged start. If one fails, it stops with the reason and stores nothing.
+- The temporary folder (`TMPDIR`) must not lie inside your home, the repository or the results.
+- `dotnet` and `git` must be in `/usr/bin`. A .NET SDK elsewhere is not found.
+- Setups with skills or a local model are refused.
+- [The guard](#what-its-shell-may-run) decides as before. It then hands Claude Code the same command inside the sandbox. The log and the transcript keep the command the model gave.
+
+**What it does not close:**
+
+- The kernel is your computer's own, so a hole in it is a way out.
+- CPU, memory and disk are not limited. Only the time limits end a command.
+- Claude Code itself runs outside, and so do its file tools `Read`, `Edit`, `Write`, `Glob` and `Grep`. Only the guard holds them.
 
 ## What is stored
 
-In `bench-results/runs-local/<ticket>/<setup>/<repeat>/`:
+In `bench-results/runs-local/<ticket>/<setup>/<repeat>/`, or `runs-bwrap/` instead of `runs-local/` for builds in bubblewrap:
 
 | File | Holds |
 |---|---|
@@ -110,4 +138,4 @@ Only the variables listed in [PassedVariables.cs](ModelBench/Sessions/PassedVari
 
     dotnet test --project tools/model-bench/ModelBench.Tests
 
-They run no model and no code a model wrote. The tests of the grading build small projects, which takes about two minutes.
+They run no model and no code a model wrote. The tests of the grading and of bubblewrap build small projects, which takes about three minutes. Those that need bubblewrap are skipped where it cannot start.

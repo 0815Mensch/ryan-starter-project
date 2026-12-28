@@ -15,6 +15,8 @@ public sealed class GuardHookTests : IDisposable
 
     private static readonly TimeSpan TimeForAStart = TimeSpan.FromSeconds(1);
 
+    private static readonly ShellWrapper Wrapper = new ShellWrapper(["env", "-i"]);
+
     private readonly GuardedCopy _guarded = new GuardedCopy();
 
     private readonly TemporaryFolder _folder = TemporaryFolder.Create("test-guard");
@@ -44,6 +46,44 @@ public sealed class GuardHookTests : IDisposable
         Assert.Equal(LoggedId, logged.GetProperty("tool_use_id").GetString());
         Assert.Equal("Bash", logged.GetProperty("tool_name").GetString());
         Assert.Equal(command, logged.GetProperty("tool_input").GetProperty("command").GetString());
+    }
+
+    [Fact]
+    public async Task Assert_an_allowed_command_is_handed_back_wrapped()
+    {
+        GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
+
+        Finished finished = await StartGuardAsync(JsonSerializer.Serialize(new
+        {
+            tool_use_id = LoggedId,
+            tool_name = "Bash",
+            tool_input = new { command = "dotnet build -c 'Release'", timeout = 5000, description = "Büild" },
+        }));
+
+        JsonElement input =
+            JsonElement.Parse(finished.Output).GetProperty("hookSpecificOutput").GetProperty("updatedInput");
+        Assert.Equal(
+            """'env' '-i' bash -c 'dotnet build -c '\''Release'\'''""",
+            input.GetProperty("command").GetString());
+        Assert.Equal(5000, input.GetProperty("timeout").GetInt32());
+        Assert.Equal("Büild", input.GetProperty("description").GetString());
+        JsonElement logged = JsonElement.Parse(Assert.Single(await ReadLogAsync()));
+        Assert.Equal(
+            "dotnet build -c 'Release'",
+            logged.GetProperty("tool_input").GetProperty("command").GetString());
+    }
+
+    [Theory]
+    [InlineData("ls")]
+    [InlineData("dotnet build /etc/Shed.csproj")]
+    public async Task Assert_a_refused_command_is_not_wrapped(string command)
+    {
+        GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
+
+        Finished finished = await StartGuardAsync(FormatCall(LoggedId, command));
+
+        Assert.Contains("\"deny\"", finished.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("updatedInput", finished.Output, StringComparison.Ordinal);
     }
 
     [Theory]

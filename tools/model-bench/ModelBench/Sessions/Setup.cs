@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ModelBench.Running;
 
 namespace ModelBench.Sessions;
 
@@ -23,20 +24,25 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
             UsesSkills: match.Groups["skills"].Success);
     }
 
-    public string RefuseUnbuilt()
+    public string RefuseUnbuilt() =>
+        Refuse("Not built yet", [new Part(Reviewer is WithReviewer, "a reviewer"), .. ListSpecialParts()]);
+
+    public string RefusePlace(BuildPlace place) =>
+        place == BuildPlace.Bubblewrap ? Refuse("Not possible with --builds bwrap", ListSpecialParts()) : "";
+
+    private static string Refuse(string reason, IReadOnlyList<Part> parts)
     {
-        (bool IsUsed, string Name)[] unbuilt =
-        [
-            (Reviewer is WithReviewer, "a reviewer"),
-            (UsesSkills, "skills"),
-            (Writer.IsLocal || Reviewer.IsLocal, "a local model"),
-        ];
-        string[] used = [.. unbuilt.Where(part => part.IsUsed).Select(part => part.Name)];
-        return used.Length == 0 ? "" : $"Not built yet: a setup with {string.Join(", ", used)}.";
+        string[] used = [.. parts.Where(part => part.IsUsed).Select(part => part.Name)];
+        return used.Length == 0 ? "" : $"{reason}: a setup with {string.Join(", ", used)}.";
     }
+
+    private Part[] ListSpecialParts() =>
+        [new Part(UsesSkills, "skills"), new Part(Writer.IsLocal || Reviewer.IsLocal, "a local model")];
 
     [GeneratedRegex(@"\A(?<writer>[^/+]+)(/(?<reviewer>[^/+]+))?(?<skills>\+skills)?\z", RegexOptions.ExplicitCapture)]
     private static partial Regex SetupPattern();
+
+    private sealed record Part(bool IsUsed, string Name);
 }
 
 public abstract record ReviewerChoice(string FolderPart, bool IsLocal);

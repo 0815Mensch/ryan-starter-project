@@ -1,4 +1,6 @@
+using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Guard;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
@@ -32,6 +34,12 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
         LocalBuildHost host = new LocalBuildHost(UserEnvironment.Read());
         return host.RunAsync(command.Folder, command with { Environment = environment });
     }
+
+    public Task<ShellWrapper> PrepareRunAsync(
+        Ticket ticket,
+        Workspace workspace,
+        IReadOnlyDictionary<string, string> gitEnvironment) =>
+        Task.FromResult(ShellWrapper.None);
 
     public Task<BuildRun> RunAsync(string folder, ProcessRequest command) => build(command);
 

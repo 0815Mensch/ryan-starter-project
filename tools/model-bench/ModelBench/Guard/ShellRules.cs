@@ -89,7 +89,13 @@ public static partial class ShellRules
     private static partial Regex CutsOutputOnly();
 }
 
-public sealed record ShellScope(string Copy, string WorkFolder, SkillSet Skills, string StartTree, bool CanBuild);
+public sealed record ShellScope(
+    string Copy,
+    string WorkFolder,
+    SkillSet Skills,
+    string StartTree,
+    bool CanBuild,
+    ShellWrapper Wrapper);
 
 public abstract record ShellDecision(string Permission, string Why);
 
