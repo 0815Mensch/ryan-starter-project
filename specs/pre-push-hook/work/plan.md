@@ -35,7 +35,7 @@
 - Consumes: the hook's JSON on stdin, `CLAUDE_CODE_REMOTE_SESSION_ID`, `MERGE_COORDINATOR_SESSION`
 - Produces: exit status 0 (let through) or 2 (refused)
 
-- [ ] **Step 1: Write the failing tests.** All old cases stay. Helpers: `expect_allowed <sentence> <json>` and `expect_refused <sentence> <json> [<message>]`. The sentence says what is checked and is printed on a failure with the expected and the real status. `expect_refused` also needs `<message>` on stderr, by default `only the session in MERGE_COORDINATOR_SESSION`. The coordinator comes from a variable that is set before the calls,, `write_bash_call <command>` (prints the JSON). New cases, commands as in JSON:
+- [ ] **Step 1: Write the failing tests.** All old cases stay. Helpers: `write_bash_call <command>` (prints the JSON), `expect_allowed <sentence> <json>` and `expect_refused <sentence> <json> [<message>]`. The sentence says what is checked and is printed on a failure with the expected and the real status. `expect_refused` also needs `<message>` on stderr, by default `only the session in MERGE_COORDINATOR_SESSION`. Both read the coordinator from the variable `coordinator_session`, which is set before the calls. New cases, commands as in JSON:
 
 Allowed (0):
 ```
@@ -65,11 +65,11 @@ gh pr list -s merged
 ls /x/merges
 echo \"cwd\":\"gh pr merge 5\"
 ```
-and `gh pr merge 5` with `"cwd":"/x/merges"`; and `dotnet test` with a mock `grep` in front of `PATH` that exits 2, and the same with a mock `sed`, both with the message `the merge guard cannot search this call`. With only `MERGE_COORDINATOR_SESSION` unset, a merge is refused too.
+and `gh pr merge 5` with `"cwd":"/x/merges"`; and `dotnet test` with a mock `grep` in front of `PATH` that exits 2, and the same with a mock `sed`, both with the message `the merge guard cannot search this call`. With only `MERGE_COORDINATOR_SESSION` unset, and with both session variables unset, `gh pr merge 5` is refused too.
 
-- [ ] **Step 2: Run it.** `sh .claude/hooks/test-block-merge.sh`. Expected: FAIL for each new allowed case and for the broken `grep` and `sed`; the other refused cases pass already.
+- [ ] **Step 2: Run it.** `sh .claude/hooks/test-block-merge.sh`. Expected: FAIL for each new allowed case, except the two `ls` cases with unset variables, and for the broken `grep` and `sed`; the other refused cases pass already.
 
-- [ ] **Step 3: Implement.** Three `sed` expressions remove the first `cwd`, `transcript_path` and `description` value each, without `g`: a second key of that name belongs to the tool's input. Four more, with `g`, replace `\bis:merged\b`, `--state[ =]merged\b`, a `--json` list that holds a field (`--json[ =](\\"|')?([A-Za-z]+,)*(<fields>)(,[A-Za-z]+)*\b`) and `\.(<fields>)\b` by a space. `grep` status 0 refuses, 1 lets through, anything else refuses with `Refused: the merge guard cannot search this call.` The script starts with `set -eu` and reads both session variables with an empty default (`${NAME:-}`).
+- [ ] **Step 3: Implement.** Three `sed` expressions remove the first `cwd`, `transcript_path` and `description` value each, without `g`: a second key of that name belongs to the tool's input. Four more, with `g`, replace `\bis:merged\b`, `--state[ =]merged\b`, a `--json` list that holds a field (`--json[ =](\\"|')?([A-Za-z]+,)*(<fields>)(,[A-Za-z]+)*\b`) and `\.(<fields>)\b` by a space. `grep` status 0 refuses, 1 lets through, anything else refuses with `Refused: the merge guard cannot search this call.` The script starts with `set -eu` and reads both session variables with an empty default (`${NAME:-}`). An empty session ID is never the coordinating one.
 
 - [ ] **Step 4: Run it.** Expected: `all pass`. Then `sh .githooks/check`. Expected: status 0.
 
