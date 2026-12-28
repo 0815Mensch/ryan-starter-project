@@ -25,6 +25,9 @@ internal static class GitHub
 
     public static string BuildApiPath(string repository, string resource) => $"repos/{repository}/{resource}";
 
+    public static string ReadText(JsonElement element, string property) =>
+        element.GetProperty(property).GetString() ?? "";
+
     public static JsonElement Read(string apiPath)
     {
         using JsonDocument document = JsonDocument.Parse(ProgramRun.ReadOutput("gh", "api", apiPath));
