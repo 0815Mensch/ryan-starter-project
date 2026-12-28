@@ -1,10 +1,9 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
+#:property SharedHash=bf24ddf24d4e
 using System.Globalization;
-using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
@@ -16,9 +15,11 @@ internal static partial class Jira
     private const string EmailVariable = "JIRA_EMAIL";
     private const string TokenVariable = "JIRA_API_TOKEN";
     private const string Usage =
-        "Wrong command or arguments. Usage: search <jql> | move <key> <status> | comment <key> <file>";
+        "Wrong command or arguments. Usage: search <jql> | move <key> <status> | comment <key> <file>"
+        + " | assign <key> <person>";
     private const string SentenceMarks = ".,;:!?'";
     private const int MostIssues = 50;
+    private const int MostAssignable = 1000;
     private const int FormatVersion = 1;
 
     private static readonly UTF8Encoding StrictUtf8 =
@@ -60,6 +61,7 @@ internal static partial class Jira
     {
         ["search", string query] => SearchAsync(query),
         ["move", string key, string status] => MoveAsync(ReadKey(key), status),
+        ["assign", string key, string person] when person.Trim().Length > 0 => AssignAsync(ReadKey(key), person),
         ["comment", string key, string file] => CommentAsync(ReadKey(key), ReadLines(file)),
         _ => throw new ProblemException(ExitCode.WrongUsage, Usage),
     };
@@ -108,6 +110,55 @@ internal static partial class Jira
         return [$"{key} {oldStatus} -> {transition.To.Name}"];
 
         bool IsWanted(Status other) => other.Name.Equals(status, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static async Task<IReadOnlyList<string>> AssignAsync(string key, string person)
+    {
+        using JiraSite site = Connect();
+        AssignableUser user = await FindAssignableAsync(site, key, person);
+        await site.PutAsync($"issue/{key}/assignee", new { accountId = user.AccountId });
+        return [$"{key} assigned to {user.DisplayName}."];
+    }
+
+    private static async Task<AssignableUser> FindAssignableAsync(JiraSite site, string key, string person)
+    {
+        List<AssignableUser> named = await LookUpAsync(site, key, "query", person);
+        List<AssignableUser> matches = named
+            .Where(user => user.DisplayName.Equals(person, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (matches.Count == 0)
+        {
+            List<AssignableUser> byId = await LookUpAsync(site, key, "accountId", person);
+            matches = byId.Where(user => user.AccountId == person).ToList();
+        }
+
+        string ids = string.Join(", ", matches.Select(user => user.AccountId));
+        return matches switch
+        {
+            [AssignableUser only] => only,
+            [] => throw await NoMatchAsync(site, key, person),
+            _ => throw new ProblemException(
+                ExitCode.Refused,
+                $"\"{person}\" is the name of {matches.Count} users who can be assigned to {key}: "
+                + $"account ids {ids}. Give one of them instead."),
+        };
+    }
+
+    private static async Task<List<AssignableUser>> LookUpAsync(JiraSite site, string key, string field, string value)
+    {
+        List<AssignableUser> users = await site.GetAsync<List<AssignableUser>>(
+            $"user/assignable/search?issueKey={key}&maxResults={MostAssignable}&{field}={Uri.EscapeDataString(value)}");
+        return users.Count < MostAssignable
+            ? users
+            : throw new ProblemException(
+                ExitCode.Refused,
+                $"Too many users match \"{value}\" for {key} to decide: give the account id instead.");
+    }
+
+    private static async Task<ProblemException> NoMatchAsync(JiraSite site, string key, string person)
+    {
+        await site.ThrowIfLoginIsRefusedAsync();
+        return new ProblemException(ExitCode.Refused, $"No user can be assigned to {key} as \"{person}\".");
     }
 
     private static List<string> ReadLines(string file)
@@ -230,130 +281,11 @@ internal static partial class Jira
 
     private sealed record AddedComment(string Id);
 
+    private sealed record AssignableUser(string AccountId, string DisplayName);
+
     [GeneratedRegex("""https?://[^\s<>"]+""", RegexOptions.IgnoreCase)]
     private static partial Regex Address();
 
     [GeneratedRegex(@"^[A-Z][A-Z0-9_]*-[0-9]+\z")]
     private static partial Regex IssueKey();
-}
-
-internal sealed class JiraSite : IDisposable
-{
-    private const int SecondsToAnswer = 30;
-    private const int RestVersion = 3;
-
-    private static readonly JsonSerializerOptions Shape = new JsonSerializerOptions(JsonSerializerDefaults.Web)
-    {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        RespectNullableAnnotations = true,
-        RespectRequiredConstructorParameters = true,
-    };
-
-    private readonly HttpClient _client;
-    private readonly string _host;
-
-    public JiraSite(Uri address, AuthenticationHeaderValue? login)
-    {
-        _host = address.Host;
-        _client = new HttpClient(
-            new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = !address.IsLoopback })
-        {
-            BaseAddress = new Uri($"{address.GetLeftPart(UriPartial.Path).TrimEnd('/')}/rest/api/{RestVersion}/"),
-            Timeout = TimeSpan.FromSeconds(SecondsToAnswer),
-        };
-        _client.DefaultRequestHeaders.Authorization = login;
-    }
-
-    public void Dispose() => _client.Dispose();
-
-    public static T Read<T>(byte[] answer) => Parse<T>(answer)
-        ?? throw new ProblemException(ExitCode.Refused, "Jira's answer cannot be understood.");
-
-    public async Task<T> GetAsync<T>(string path) => Read<T>(await SendAsync(HttpMethod.Get, path));
-
-    public Task<byte[]> PostAsync<T>(string path, T body) => SendAsync(
-        HttpMethod.Post,
-        path,
-        new StringContent(JsonSerializer.Serialize(body, Shape), Encoding.UTF8, "application/json"));
-
-    public async Task ThrowIfLoginIsRefusedAsync() =>
-        (await ReceiveAsync(HttpMethod.Get, "myself")).Dispose();
-
-    private async Task<byte[]> SendAsync(HttpMethod method, string path, HttpContent? content = null)
-    {
-        using HttpResponseMessage answer = await ReceiveAsync(method, path, content);
-        byte[] body = await answer.Content.ReadAsByteArrayAsync();
-        return answer.IsSuccessStatusCode ? body : throw await DescribeErrorAsync(answer.StatusCode, body);
-    }
-
-    private async Task<ProblemException> DescribeErrorAsync(HttpStatusCode status, byte[] body)
-    {
-        if (status is >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError)
-        {
-            await ThrowIfLoginIsRefusedAsync();
-        }
-
-        string message = Parse<ErrorAnswer>(body)?.JoinMessages() ?? "";
-        string end = message.Length == 0 ? "." : $": {message}";
-        return new ProblemException(ExitCode.Refused, $"Jira answered {(int)status}{end}");
-    }
-
-    private async Task<HttpResponseMessage> ReceiveAsync(HttpMethod method, string path, HttpContent? content = null)
-    {
-        using HttpRequestMessage request = new HttpRequestMessage(method, path) { Content = content };
-        try
-        {
-            HttpResponseMessage answer = await _client.SendAsync(request);
-            return answer.StatusCode != HttpStatusCode.Unauthorized
-                ? answer
-                : throw new ProblemException(ExitCode.Refused, $"The login for {_host} is missing or refused.");
-        }
-        catch (Exception failure) when (failure is HttpRequestException or TaskCanceledException)
-        {
-            throw new ProblemException(ExitCode.Refused, Describe(failure));
-        }
-    }
-
-    private string Describe(Exception failure) => failure switch
-    {
-        TaskCanceledException => $"No answer from {_host} within {SecondsToAnswer} seconds.",
-        HttpRequestException { HttpRequestError: HttpRequestError.ProxyTunnelError, StatusCode: var status } =>
-            status == HttpStatusCode.Forbidden
-                ? $"The network does not allow {_host}: save a network secret for it."
-                : $"The proxy did not connect to {_host} (its answer: {status?.ToString("D") ?? "none"}).",
-        _ => $"Cannot reach {_host}: {failure.GetBaseException().Message}",
-    };
-
-    private static T? Parse<T>(byte[] body)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<T>(body, Shape);
-        }
-        catch (JsonException)
-        {
-            return default;
-        }
-    }
-
-    private sealed record ErrorAnswer(
-        IReadOnlyList<string>? ErrorMessages = null,
-        IReadOnlyDictionary<string, string>? Errors = null,
-        string? Message = null)
-    {
-        public string JoinMessages() =>
-            string.Join(' ', [.. ErrorMessages ?? [], .. Errors?.Values ?? [], Message ?? ""]).Trim();
-    }
-}
-
-public enum ExitCode
-{
-    Done = 0,
-    Refused = 1,
-    WrongUsage = 2,
-}
-
-public sealed class ProblemException(ExitCode exitCode, string message) : Exception(message)
-{
-    public ExitCode ExitCode { get; } = exitCode;
 }

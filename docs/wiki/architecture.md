@@ -6,6 +6,6 @@
 |---|---|
 | [src/Starter.Core](../../src/Starter.Core) | Logic, without UI or outside systems |
 | [tests/Starter.Tests](../../tests/Starter.Tests) | Tests of the logic, the tools, the wiki and the naming rules |
-| [tools](../../tools) | Small programs, each a single file run with `dotnet run <file>`: [PR status](../../tools/pr-status/PrStatus.cs), [open PR check](../../tools/check-open-prs/CheckOpenPrs.cs), [wait for a long job](../../tools/wait-job/WaitJob.cs), [Jira](../../tools/jira/Jira.cs) (cloud sessions only, see [setup](setup.md#jira-script-optional-cloud-sessions-only)). [local-bridge](../../tools/local-bridge) is a Python server for a local model |
+| [tools](../../tools) | Small programs, each started with `dotnet run <file>` from its entry file; some compile in further files: [Jira](../../tools/jira/Jira.cs) (`JiraSite.cs`), [PR status](../../tools/pr-status/PrStatus.cs), [open PR check](../../tools/check-open-prs/CheckOpenPrs.cs), [wait for a long job](../../tools/wait-job/WaitJob.cs), Jira (cloud sessions only, see [setup](setup.md#jira-script-optional-cloud-sessions-only)). [local-bridge](../../tools/local-bridge) is a Python server for a local model |
 
 [Back to wiki home](../README.md)
