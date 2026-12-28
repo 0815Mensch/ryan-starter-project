@@ -290,7 +290,7 @@ public sealed class PrStatusTests : IDisposable
     }
 
     private static string BuildCommentsPath(int number, int page) =>
-        $"{Repository}/issues/{number}/comments?per_page=100&page={page}";
+        MockGh.BuildPagePath($"{Repository}/issues/{number}/comments?", page);
 
     private void AnswerNumberedPullRequests(int count)
     {

@@ -114,7 +114,7 @@ public sealed partial class CheckOpenPrsTests : IDisposable
         OpenPullRequest(number: 9, file: "pie.txt", content: "apple\n");
         _comments.RemoveAnswer(pullNumber: 4);
 
-        ProgramRun run = RunScript();
+        ProgramRun run = RunScriptOnProcessors(OneProcessor);
 
         Assert.StartsWith("gh failed: ", run.Output);
         Assert.False(File.Exists(marker));
