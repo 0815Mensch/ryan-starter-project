@@ -4,6 +4,14 @@ For any coding assistant and model working in this repository.
 
 "Start as master session like the project says": load the skill `coordinating-subagents` and begin with "Starting as the master session". The rules are in `.claude/skills`.
 
+## First session (delete when setup is done)
+
+This applies only when the git remote of this repository is not `0815Mensch/ryan-starter-project` (compare without case), or when there is no remote. In the starter itself, skip this section.
+
+- In your first reply, offer the setup, unasked, and link the guide as a full GitHub URL: `https://github.com/<owner>/<repo>/blob/main/docs/setup-guide.md`, where `<owner>/<repo>` comes from `git remote get-url origin`. With no remote yet, ask for the repository's URL first.
+- If the user accepts, load the project-setup skill and follow it.
+- The project-setup skill deletes this section when setup is done.
+
 ## Keep calls small
 
 - Every call re-reads the whole context, so read only the part of a file you need.
@@ -22,6 +30,7 @@ The rules of this project are skills, one folder each in `.claude/skills`. Your 
 - [debugging](.claude/skills/debugging/SKILL.md) (this one, not a plugin's): anything fails or behaves unexpectedly, before a fix.
 - [handling-pr-feedback](.claude/skills/handling-pr-feedback/SKILL.md): answering review comments or watching a pull request.
 - [handling-tickets](.claude/skills/handling-tickets/SKILL.md): creating, updating or moving an issue.
+- [project-setup](.claude/skills/project-setup/SKILL.md): a project copied from the starter, its first session, setup steps (see First session above).
 - [review-pass](.claude/skills/review-pass/SKILL.md): running one review pass, as reviewing-work says.
 - [reviewing-work](.claude/skills/reviewing-work/SKILL.md): anything needs a review, or before calling a pull request ready.
 - [spec-driven-development](.claude/skills/spec-driven-development/SKILL.md): building, changing or fixing code, urgent requests too.

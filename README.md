@@ -6,35 +6,14 @@ All documents: [wiki](docs/README.md).
 
 ## Start a project from it
 
-The commands are for Linux or Git Bash.
-
-1. Create an empty private repository, then copy this one into it without its history:
+1. Create an empty private repository, then copy this one into it without its history. The commands are for Linux or Git Bash:
 
        git clone <this repository's URL> myproject
        cd myproject
        rm -rf .git
        git init -b main
 
-2. Rename the sample from `Starter` to your name (a C# identifier, here `MyProject`):
-
-       grep -rIl Starter . | xargs sed -i 's/Starter/MyProject/g'
-       for f in $(find . -depth -name '*Starter*'); do mv "$f" "$(dirname "$f")/$(basename "$f" | sed 's/Starter/MyProject/')"; done
-       dotnet restore --force-evaluate   # the lock file names the projects
-
-3. Set up and check, then push (run `./install.sh` before step 2 on a machine without .NET or uv):
-
-       ./install.sh
-       sh .githooks/check
-       git add -A && git commit -m "Start from the starter project"
-       git remote add origin <your repository's URL>
-       git push -u origin main
-
-4. Optional, on GitHub and claude.ai:
-   - Require the `build` check on `main` and delete branches on merge.
-   - For cloud sessions, set the environment's setup script to run `install.sh`.
-   - To let one Claude session merge pull requests (see the coordinating-subagents skill), set `MERGE_COORDINATOR_SESSION` to its session ID. Without it, the hook refuses every merge.
-
-5. Replace the sample with your own work: `src/*/Greeting.cs`, `tests/*/GreetingTests.cs`, `specs/greeting/` and its row in `docs/wiki/specs.md`, `docs/wiki/overview.md`, and this README (keep its link to the wiki; `docs/wiki/setup.md` points here). Add your own licence and keep the notice from this `LICENSE`.
+2. Follow the [setup guide](docs/setup-guide.md). The first Claude Code session in the copy offers to walk you through it, one step at a time: renaming the sample, checking, committing and the optional settings.
 
 ## Build
 
