@@ -13,6 +13,15 @@ The [spec](../spec.md) says each criterion in one or two sentences. This file ho
 
 **4.** Given a session of a Claude model, then it works only in its work folder, with no user settings, user plugins, memory, MCP or web. Without skills it has the listed file and shell tools: no `CLAUDE.md`, skills or subagents. With skills it also has the copy's `CLAUDE.md` and `AGENTS.md`, skills, agent types and hooks, and subagents, and no plugin of the user's. What Claude Code always adds (the account email, built-in plugins and skills) is accepted.
 
+Of the user's environment variables, only these are handed to the session and what it starts, upper or lower case alike; every other one is dropped, so a token under a name nobody thought of is dropped too:
+
+- Programs and home: `PATH`, `PATHEXT`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `TERM`, `LANG`, `LC_ALL`, `LC_CTYPE`, `TZ`.
+- Windows: `USERPROFILE`, `USERNAME`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `PROGRAMDATA`, `ALLUSERSPROFILE`, `PUBLIC`, `SYSTEMROOT`, `SYSTEMDRIVE`, `WINDIR`, `COMSPEC`, `OS`, `PROGRAMFILES`, `PROGRAMFILES(X86)`, `PROGRAMW6432`, `COMMONPROGRAMFILES`, `COMMONPROGRAMFILES(X86)`, `COMMONPROGRAMW6432`, `NUMBER_OF_PROCESSORS`, `PROCESSOR_ARCHITECTURE`.
+- .NET: `DOTNET_ROOT`, `DOTNET_CLI_HOME`, `DOTNET_CLI_TELEMETRY_OPTOUT`, `DOTNET_NOLOGO`, `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT`, `NUGET_PACKAGES`.
+- Network: `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `SSL_CERT_DIR`. A password inside a proxy address passes with it: without it the session could not sign in.
+
+The runner then adds its own: the temporary folder, the git settings, the switch that turns memory off and, only without skills, the one that turns `CLAUDE.md` files off; with skills, the one that turns bundled skills off. The session has the user's rights (spec, assumptions), so it can still read a login kept in a file, such as `gh`'s or the AWS one, and the environment of the user's other programs, the runner's included. A build or test of the model's code that the runner starts on the computer (criterion 30) gets the same list, with the temporary folder and the git settings on top.
+
 
 ### Running
 **5.** Given a setup, then its tiers run in order from 1 and stop after the first tier it does not pass.
