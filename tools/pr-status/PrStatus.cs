@@ -1,7 +1,7 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
 #:property UsesSharedTools=true
-#:property SharedHash=728b013b3f01
+#:property SharedHash=0eaa0a47e702
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
