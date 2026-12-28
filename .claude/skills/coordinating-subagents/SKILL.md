@@ -59,6 +59,9 @@ Never work around a refusal.
 
 Cost is calls times context.
 
+- Read a session's state and context size with `get_session`; use `list_events` only when `get_session` does not give what is needed.
+- Load a skill from one repository only: that repository's copy, not every copy of it.
+- Read large output in parts (`offset` and `limit`, or the lines needed by search), not whole.
 - One session per story; the next story gets a fresh one.
 - A session's context is compacted automatically when it fills: no session hands over to a fresh one.
 - Combine independent commands in one call and trim output at the source (`--jq`, `tail`, `git diff --stat` before the diff).
