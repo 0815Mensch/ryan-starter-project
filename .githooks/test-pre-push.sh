@@ -54,6 +54,25 @@ expect_skip() {
   push_and_expect_checks 0 pass "$name" "$@"
   says 'not run again'
 }
+expect_docs_check() {
+  want=$1 name=$2
+  shift 2
+  : >"$DOCS_LOG"
+  push_and_expect_checks 0 "$want" "$name" "$@"
+  says 'only the docs tests'
+  docs_check_count=$(wc -l <"$DOCS_LOG")
+  [ "$docs_check_count" -eq 1 ] || report_failure "$name: want 1 docs check, got $docs_check_count"
+}
+write_document() {
+  document=$1 text=$2
+  mkdir -p "$(dirname "$document")"
+  printf '%s\n' "$text" >"$document"
+}
+commit_all() {
+  message=$1
+  git add --all
+  git commit --quiet --message "$message"
+}
 run_check_by_hand() {
   sh .githooks/check >"$tmp/out" 2>&1 || report_failure 'check by hand: want a pass'
 }
@@ -86,9 +105,13 @@ echo >>"$CHECK_LOG"
 test ! -e broken
 sh .githooks/passed-check.sh record "$record"
 MOCK
+cat >.githooks/check-docs.sh <<'MOCK'
+echo >>"$DOCS_LOG"
+! grep --quiet broken-doc docs/a.md
+MOCK
 git add .githooks && git commit -qm hooks
 git push -q origin main
-export CHECK_LOG="$tmp/checks"
+export CHECK_LOG="$tmp/checks" DOCS_LOG="$tmp/docs-checks"
 printf '%s\n' "$lint_hook" >"$hook"
 install_hook_and_capture_stdout_only || report_failure 'another hook: want the install to pass'
 says 'pre-push.old and no longer runs'
@@ -200,7 +223,7 @@ git checkout -q main
 git commit -q --allow-empty -m 'empty'
 git push -q --no-verify origin main
 git checkout -qf good
-expect_run 'main moved after the pass' good:refs/heads/after-main
+expect_docs_check pass 'main moved without a change to the files' good:refs/heads/after-main
 
 branch twice-bad
 commit broken x broken
@@ -216,6 +239,80 @@ expect_run 'a commit without passed-check.sh' no-record
 ! grep --quiet 'passed-check' "$tmp/out" || report_failure 'a commit without passed-check.sh: want no message on it'
 expect_run 'a commit without passed-check.sh, to a second ref' no-record:refs/heads/no-record-again
 
+branch docs
+documents='docs/a.md docs/ü.md .claude/skills/x/SKILL.md specs/x/spec.md README.md'
+for document in $documents 'tools/a docs/b.md'; do
+  write_document "$document" old
+done
+commit_all 'documents'
+expect_run 'new documents' docs
+
+for document in $documents; do
+  write_document "$document" new
+done
+commit_all 'new text'
+expect_docs_check pass 'only the text of docs changed' docs
+expect_docs_check pass 'a docs check is no recorded pass' docs:refs/heads/docs-again
+
+branch docs-broken docs
+write_document docs/a.md broken-doc
+commit_all 'broken document'
+expect_docs_check refuse 'a failing docs test' docs-broken
+expect_docs_check refuse 'the same failing docs test again' docs-broken
+
+branch docs-marker docs
+write_document docs/a.md "$(printf '<%.0s' 1 2 3 4 5 6 7) HEAD"
+commit_all 'marker'
+push_and_expect_checks 0 refuse 'a conflict marker in a document' docs-marker
+says docs/a.md
+
+branch docs-and-code docs
+write_document docs/a.md newer
+write_document code.txt new
+commit_all 'document and code'
+expect_run 'a document and another file changed' docs-and-code
+
+branch docs-added docs
+write_document docs/added.md new
+commit_all 'added'
+expect_run 'a document added' docs-added
+branch docs-deleted docs
+git rm --quiet docs/a.md
+commit_all 'deleted'
+expect_run 'a document deleted' docs-deleted
+branch docs-renamed docs
+git mv docs/a.md docs/renamed.md
+commit_all 'renamed'
+expect_run 'a document renamed' docs-renamed
+branch docs-elsewhere docs
+write_document 'tools/a docs/b.md' new
+commit_all 'elsewhere'
+expect_run 'a markdown file outside the docs folders' docs-elsewhere
+
+branch docs-unsupported docs
+git rm --quiet .githooks/check-docs.sh
+commit_all 'no docs check'
+expect_run 'a commit without check-docs.sh' docs-unsupported
+write_document docs/a.md newest
+commit_all 'new text'
+expect_run 'new text without check-docs.sh' docs-unsupported
+
+git checkout -q main
+git merge --quiet docs
+git push -q --no-verify origin main
+branch docs-main-moved
+write_document docs/a.md mine
+commit_all 'my text'
+git checkout -q main
+write_document README.md theirs
+commit_all 'their text'
+git push -q --no-verify origin main
+expect_docs_check pass 'main moved with the text of docs only' docs-main-moved
+write_document code.txt theirs
+commit_all 'their code'
+git push -q --no-verify origin main
+expect_run 'main moved with code' docs-main-moved:refs/heads/docs-main-code
+
 git checkout -qf good
 check refuse 'one bad ref of two' good:refs/heads/g2 bad:refs/heads/b2
 
@@ -228,12 +325,13 @@ check refuse 'origin/main cannot be fetched' offline
 git init -q --bare "$tmp/empty.git"
 git remote set-url origin "$tmp/empty.git"
 git remote set-url --push origin "$tmp/empty.git"
-git checkout -qf good
+branch first good
+commit first.txt first first
 git update-ref -d refs/remotes/origin/main
-expect_run 'first push to an empty remote' good:main
+expect_run 'first push to an empty remote' first:main
 git -C "$tmp/empty.git" update-ref -d refs/heads/main
 git update-ref -d refs/remotes/origin/main
-expect_skip 'passed files to an empty remote again' good:refs/heads/second
+expect_skip 'passed files to an empty remote again' first:refs/heads/second
 git push -q --delete origin main 2>/dev/null
 git -C "$tmp/empty.git" update-ref -d refs/heads/main
 branch first-bad good

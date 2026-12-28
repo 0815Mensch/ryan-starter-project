@@ -45,7 +45,7 @@ export PATH="$tmp/bin:$PATH" DOTNET_LOG="$tmp/dotnet.log"
 cd "$tmp/work" || exit 1
 git init -q
 mkdir -p .githooks .claude/hooks tests
-cp "$here/check" "$here/check-shell.sh" "$here/passed-check.sh" .githooks/
+cp "$here/check" "$here/check-docs.sh" "$here/check-shell.sh" "$here/passed-check.sh" .githooks/
 hook_tests='.githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh .githooks/test-check.sh'
 for t in $hook_tests; do
   # The mock expands them when it runs.
@@ -176,6 +176,7 @@ expect_recorded() {
   case_name=$1 main_commit=$2
   record=$records_folder/$(git rev-parse 'HEAD^{tree}')-$main_commit
   [ -f "$record" ] || fail "$case_name: want a recorded pass"
+  [ -n "$(find "$records_folder" -name 'code-*')" ] || fail "$case_name: want a recorded pass of the code"
 }
 expect_not_recorded() {
   case_name=$1
@@ -256,9 +257,41 @@ for failure in build test; do
   expect_not_recorded "a failed $failure after a pass"
 done
 
+expect_no_code_record() {
+  case_name=$1
+  [ -z "$(find "$records_folder" -name 'code-*')" ] || fail "$case_name: want no recorded pass of the code"
+}
+echo text >README.md
+git add README.md
+git commit --quiet --message 'a document'
+check_clean_checkout
+echo 'other text' >README.md
+git commit --quiet --message 'other text' README.md
+run test
+refuses 'a failed test after a pass with other text in a document'
+expect_no_code_record 'a failed test after a pass with other text in a document'
+git reset -q --hard "$base_commit"
+
+check_docs() {
+  forget_passes
+  : >"$DOTNET_LOG"
+  MOCK=$1 sh .githooks/check-docs.sh >"$tmp/out" 2>&1
+  got=$?
+}
+check_docs green
+[ "$got" = 0 ] || fail 'docs check: want a pass'
+ran '^restore .*--locked-mode.* tests/Starter.Tests$'
+ran '^test .*--project tests/Starter.Tests'
+! grep --quiet --invert-match 'tests/Starter.Tests' "$DOTNET_LOG" || fail 'docs check: more than its project ran'
+expect_not_recorded 'docs check'
+for failure in missing test; do
+  check_docs "$failure"
+  refuses "docs check, $failure"
+done
+
 mkdir "$tmp/without-uv"
 printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v sh)" >"$tmp/without-uv/sh"
-for tool in git grep rm; do
+for tool in git grep rm sed; do
   printf '#!/bin/sh\nPATH="%s" exec "%s" "$@"\n' "$PATH" "$(command -v "$tool")" >"$tmp/without-uv/$tool"
 done
 cp "$tmp/bin/dotnet" "$tmp/without-uv/dotnet"
