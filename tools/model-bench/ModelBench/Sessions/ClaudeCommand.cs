@@ -8,8 +8,6 @@ public static class ClaudeCommand
 {
     private const string On = "1";
 
-    private static readonly string[] RemovedPrefixes = ["CLAUDE", "ANTHROPIC", "GIT_"];
-
     private static readonly string[] TemporaryFolderVariables = ["TMPDIR", "TEMP", "TMP"];
 
     private static readonly string[] ProgramNames =
@@ -39,9 +37,8 @@ public static class ClaudeCommand
         SessionRequest request,
         IReadOnlyDictionary<string, string> environment)
     {
-        Dictionary<string, string> isolated = new Dictionary<string, string>(
-            environment.Where(variable => !IsRemoved(variable.Key)),
-            VariableNames);
+        Dictionary<string, string> isolated =
+            new Dictionary<string, string>(PassedVariables.Select(environment), VariableNames);
         foreach (KeyValuePair<string, string> variable in request.ExtraEnvironment)
         {
             isolated[variable.Key] = variable.Value;
@@ -56,9 +53,6 @@ public static class ClaudeCommand
         isolated["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = On;
         return isolated;
     }
-
-    private static bool IsRemoved(string variable) =>
-        Array.Exists(RemovedPrefixes, prefix => variable.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
     private static string LocateProgram(IReadOnlyDictionary<string, string> environment)
     {

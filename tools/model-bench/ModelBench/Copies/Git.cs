@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 
 namespace ModelBench.Copies;
@@ -9,19 +10,31 @@ public static class Git
 
     private const string SwitchedOn = "1";
 
+    private static readonly Version Oldest = new Version(major: 2, minor: 41);
+
+    private static readonly char[] VersionSeparators = [' ', '.'];
+
     public static string Run(
         string folder,
         IReadOnlyDictionary<string, string> environment,
+        params string[] arguments) =>
+        RunWithInput(folder, environment, input: "", arguments);
+
+    public static string RunWithInput(
+        string folder,
+        IReadOnlyDictionary<string, string> environment,
+        string input,
         params string[] arguments)
     {
         ProcessStartInfo start = new ProcessStartInfo("git", arguments)
         {
             WorkingDirectory = folder,
+            StandardInputEncoding = new UTF8Encoding(),
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
         SetEnvironment(start, environment);
-        ProgramRun run = ProgramRun.Start(start);
+        ProgramRun run = ProgramRun.Start(start, input);
         return run.ExitCode == 0
             ? run.Output
             : throw new InvalidOperationException($"git {arguments[0]} failed in {folder}: {run.Errors.Trim()}");
@@ -37,6 +50,19 @@ public static class Git
             ["GIT_CONFIG_NOSYSTEM"] = SwitchedOn,
             ["GIT_ATTR_NOSYSTEM"] = SwitchedOn,
         };
+    }
+
+    public static void ThrowIfTooOld(string reported)
+    {
+        bool isNewEnough = reported.Split(VersionSeparators) is [_, _, string major, string minor, ..]
+            && int.TryParse(major, CultureInfo.InvariantCulture, out int majorNumber)
+            && int.TryParse(minor, CultureInfo.InvariantCulture, out int minorNumber)
+            && new Version(major: majorNumber, minor: minorNumber) >= Oldest;
+        if (!isNewEnough)
+        {
+            throw new InvalidOperationException(
+                $"The model benchmark needs git {Oldest} or newer, found: {reported.Trim()}");
+        }
     }
 
     private static void SetEnvironment(ProcessStartInfo start, IReadOnlyDictionary<string, string> environment)
