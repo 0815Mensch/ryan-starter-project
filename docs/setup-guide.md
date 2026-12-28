@@ -64,9 +64,12 @@ The check builds and tests everything. It must pass before you commit.
 
 ## 6. Commit and push
 
-Use the repository URL you created in step 1. For another language than C#, only commit here: the push comes at the end of [Another language](#another-language).
+Use the repository URL you created in step 1.
 
     git add -A && git commit -m "Start from the starter project"
+
+Then push. For another language than C#, do not push yet: [Another language](#another-language) ends with these two commands.
+
     git remote add origin <your repository's URL>
     git push -u origin main
 
@@ -83,7 +86,7 @@ For C#, skip this section. For another language, do it after the commit of step 
    - The coding guidelines in `.claude/skills/coding-guidelines`: add `clean-<language>.md`, point `SKILL.md` to it and link it in `docs/wiki/how-we-work.md`: the wiki test fails for a document that no wiki page links. Change the lines of `SKILL.md` that are only true for C#, such as the casing rules and what the build refuses. Keep `clean-csharp.md`, now for the helper scripts only.
    - The line of the writing-code-well skill that says all code is C#, and the line of `clean-shell.md` that hands code to C#.
    - The sample: remove `src/*.Core`, `GreetingTests.cs`, the project's line in the `.slnx` file and the reference to it in the tests' `.csproj`. Write a sample in your language that does what `specs/greeting/spec.md` says, with tests.
-   - The documents that describe the C# sample or check: the build part of `README.md`, and `overview.md`, `architecture.md` and `testing.md` in `docs/wiki`.
+   - The documents that describe the C# sample or check: the first paragraph and the build part of `README.md`, and `overview.md`, `architecture.md` and `testing.md` in `docs/wiki`.
 4. **So that it keeps working:**
    - Keep `global.json`: the pre-push hook lets a commit without it through unchecked.
    - Add your language's dependency and build folders to `.gitignore` before you install anything. The wiki test and the shell check read every file that Git does not ignore.
@@ -98,7 +101,7 @@ For C#, skip this section. For another language, do it after the commit of step 
 
 Replace these with your own code, tests and specs, then remove what you do not need:
 
-- `src/*/Greeting.cs` and `tests/*/GreetingTests.cs`
+- `src/*/Greeting.cs` and `tests/*/GreetingTests.cs`; for another language, the sample and tests you wrote for it
 - `specs/greeting/` and its row in `docs/wiki/specs.md`
 - `docs/wiki/overview.md`
 - `README.md`, keeping its link to the wiki

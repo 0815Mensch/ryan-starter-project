@@ -12,7 +12,7 @@ The first session of a project copied from the starter walks the user through it
 
 ### Swapping to another language
 - [ ] 4. Given confirmed tools, then the session replaces the check script, the CI file, the install script, the coding guidelines, the lines of the skills that say all code is C#, the sample, and the documents that describe the C# sample or check. The skills, hooks and review process otherwise stay, and .NET stays installed. It adds a Dependabot entry for the new language and keeps the existing entries.
-- [ ] 11. Given another language, then the project is still renamed to a name that is a C# identifier, and the helper scripts, their .NET tests and the C# guideline stay.
+- [x] 11. Given another language, then the project is still renamed to a name that is a C# identifier, and the helper scripts, their .NET tests and the C# guideline stay.
 - [ ] 5. Given another language, then the session offers to remove the model benchmark (`tools/model-bench`, not the local model's benchmark), and removes it only on a yes.
 
 ### Done
@@ -21,5 +21,5 @@ The first session of a project copied from the starter walks the user through it
 - [ ] 8. Given a setup that stopped before it counts as done, when the user asks a new session to go on, then it asks for language and tools again and goes on at the first step not done.
 
 ### Guide
-- [ ] 9. Given a person who sets up without a session, then the setup guide gives the same steps for another language, and the README says that C# is the default.
+- [x] 9. Given a person who sets up without a session, then the setup guide gives the same steps for another language, and the README says that C# is the default.
 - [x] 10. Given the guide's steps followed for one other language, then `sh .githooks/check` passes, and fails once for each of a wrong format, a lint finding and a failing test, with the benchmark removed and with it kept.
