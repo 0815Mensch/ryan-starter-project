@@ -1,16 +1,23 @@
-using System.Text;
+using System.IO.Enumeration;
 
 namespace ModelBench.Copies;
 
 public sealed class Workspace
 {
-    private const int FilesPerGitCall = 50; // Windows limits the length of a command line.
+    private const string GitFolder = ".git";
 
-    private static readonly string[] LeftOut = ["bin", "obj", ".git"];
+    private static ReadOnlySpan<byte> WindowsLineEnd => "\r\n"u8;
+
+    private static readonly EnumerationOptions EveryEntry = new EnumerationOptions
+    {
+        AttributesToSkip = FileAttributes.None,
+        IgnoreInaccessible = false,
+        RecurseSubdirectories = true,
+    };
 
     private static readonly string[] RulesTakenFromParentFolders =
     [
-        ".git",
+        GitFolder,
         ".globalconfig",
         "Directory.Build.rsp",
         "Directory.Build.props",
@@ -48,7 +55,9 @@ public sealed class Workspace
     public static Workspace Create(RepositoryFiles files, Ticket ticket, TemporaryFolder workFolder)
     {
         ThrowIfOtherRulesApply(workFolder.Path);
-        string startTree = CommitStart(files, ticket, workFolder);
+        IReadOnlyDictionary<string, string> bench = Git.CreateBenchEnvironment(workFolder);
+        Git.ThrowIfTooOld(Git.Run(workFolder.Path, bench, "--version"));
+        string startTree = CommitStart(files, ticket, workFolder, bench);
         Workspace workspace = new Workspace(files, ticket, workFolder: workFolder.Path, startTree: startTree);
         Directory.CreateDirectory(workspace.TempFolder);
         return workspace;
@@ -69,15 +78,14 @@ public sealed class Workspace
     public string DiffFromStart()
     {
         using TemporaryFolder diffFolder = TemporaryFolder.Create("diff");
-        if (CommitStart(_files, _ticket, diffFolder) != StartTree)
+        IReadOnlyDictionary<string, string> bench = Git.CreateBenchEnvironment(diffFolder);
+        if (CommitStart(_files, _ticket, diffFolder, bench) != StartTree)
         {
             throw new InvalidOperationException($"The start of {_ticket.Name} changed since the copy was made.");
         }
 
-        Dictionary<string, string> environment = new Dictionary<string, string>(
-            Git.CreateBenchEnvironment(diffFolder),
-            StringComparer.Ordinal);
-        environment["GIT_DIR"] = Path.Combine(LocateCopyFolder(diffFolder.Path), ".git");
+        Dictionary<string, string> environment = new Dictionary<string, string>(bench, StringComparer.Ordinal);
+        environment["GIT_DIR"] = Path.Combine(LocateCopyFolder(diffFolder.Path), GitFolder);
         environment["GIT_WORK_TREE"] = Root;
         environment["GIT_INDEX_FILE"] = Path.Combine(diffFolder.Path, "model-index");
         environment["GIT_ATTR_SOURCE"] = StartTree;
@@ -87,11 +95,14 @@ public sealed class Workspace
 
     private static string LocateCopyFolder(string workFolder) => Path.Combine(workFolder, "copy");
 
-    private static string CommitStart(RepositoryFiles files, Ticket ticket, TemporaryFolder folder)
+    private static string CommitStart(
+        RepositoryFiles files,
+        Ticket ticket,
+        TemporaryFolder folder,
+        IReadOnlyDictionary<string, string> environment)
     {
         string root = LocateCopyFolder(folder.Path);
         CopyStartFiles(files, root);
-        IReadOnlyDictionary<string, string> environment = Git.CreateBenchEnvironment(folder);
         Git.Run(root, environment, "init", "--quiet");
         ApplyStartDiff(ticket, folder, environment);
         Git.Run(root, environment, "add", "--all");
@@ -101,15 +112,12 @@ public sealed class Workspace
 
     private static void ThrowIfOtherRulesApply(string workFolder)
     {
-        for (DirectoryInfo? folder = new DirectoryInfo(workFolder); folder is not null; folder = folder.Parent)
+        string? found = FileSystemEntries.ListWithParents(new DirectoryInfo(workFolder))
+            .SelectMany(folder => RulesTakenFromParentFolders.Select(name => Path.Combine(folder.FullName, name)))
+            .FirstOrDefault(Path.Exists);
+        if (found is not null)
         {
-            IEnumerable<string> candidates =
-                RulesTakenFromParentFolders.Select(name => Path.Combine(folder.FullName, name));
-            string? found = candidates.FirstOrDefault(Path.Exists);
-            if (found is not null)
-            {
-                throw new InvalidOperationException($"No copy below a repository or build rules: {found}");
-            }
+            throw new InvalidOperationException($"No copy below a repository or build rules: {found}");
         }
     }
 
@@ -129,12 +137,18 @@ public sealed class Workspace
         }
     }
 
-    // Latin-1 keeps every byte, so only the line ends change.
     private static void CopyWithLf(string source, string target)
     {
-        string content = Encoding.Latin1.GetString(File.ReadAllBytes(source));
+        ReadOnlySpan<byte> rest = File.ReadAllBytes(source);
         Directory.CreateDirectory(Path.Combine(target, ".."));
-        File.WriteAllBytes(target, Encoding.Latin1.GetBytes(content.Replace("\r\n", "\n", StringComparison.Ordinal)));
+        using FileStream copy = File.Create(target);
+        for (int end = rest.IndexOf(WindowsLineEnd); end >= 0; end = rest.IndexOf(WindowsLineEnd))
+        {
+            copy.Write(rest[..end]);
+            rest = rest[(end + 1)..];
+        }
+
+        copy.Write(rest);
     }
 
     private static void ApplyStartDiff(
@@ -142,10 +156,10 @@ public sealed class Workspace
         TemporaryFolder workFolder,
         IReadOnlyDictionary<string, string> environment)
     {
-        if (File.Exists(ticket.StartDiff))
+        foreach (string startDiff in ticket.ExistingStartDiffs)
         {
             ApplyDiff(
-                diffFile: ticket.StartDiff,
+                diffFile: startDiff,
                 root: LocateCopyFolder(workFolder.Path),
                 scratchFolder: workFolder.Path,
                 environment: environment);
@@ -164,43 +178,32 @@ public sealed class Workspace
         File.Delete(diff);
     }
 
-    private static IReadOnlyList<string> ListFiles(string root) =>
-        [.. ListFiles(new DirectoryInfo(root), prefix: "").Order(StringComparer.Ordinal)];
-
-    private static IEnumerable<string> ListFiles(DirectoryInfo folder, string prefix)
+    private static IReadOnlyList<string> ListFiles(string root)
     {
-        foreach (FileSystemInfo entry in folder.EnumerateFileSystemInfos())
+        FileSystemEnumerable<string> files = new FileSystemEnumerable<string>(
+            root,
+            (ref FileSystemEntry entry) => Path.Join(
+                    entry.Directory[entry.RootDirectory.Length..].TrimStart(Path.DirectorySeparatorChar),
+                    entry.FileName)
+                .Replace(Path.DirectorySeparatorChar, '/'),
+            EveryEntry)
         {
-            string path = prefix + entry.Name;
-            bool isLink = entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
-            bool isFolder = entry is DirectoryInfo;
-            bool isLeftOut = LeftOut.Contains(entry.Name) && (isFolder || entry.Name == ".git");
-            if (isLeftOut)
-            {
-                continue;
-            }
-
-            if (entry is DirectoryInfo subfolder && !isLink)
-            {
-                foreach (string file in ListFiles(subfolder, path + "/"))
-                {
-                    yield return file;
-                }
-            }
-            else
-            {
-                yield return path;
-            }
-        }
+            ShouldIncludePredicate = (ref FileSystemEntry entry) => !IsLeftOut(ref entry) && !IsEntered(ref entry),
+            ShouldRecursePredicate = (ref FileSystemEntry entry) => !IsLeftOut(ref entry) && IsEntered(ref entry),
+        };
+        return [.. files.Order(StringComparer.Ordinal)];
     }
+
+    private static bool IsLeftOut(ref FileSystemEntry entry) =>
+        entry.FileName is GitFolder || (entry.IsDirectory && entry.FileName is "bin" or "obj");
+
+    private static bool IsEntered(ref FileSystemEntry entry) =>
+        entry.IsDirectory && !FileSystemEntries.IsLink(entry.Attributes);
 
     private void AddToIndex(IReadOnlyList<string> files, IReadOnlyDictionary<string, string> environment)
     {
-        foreach (string[] chunk in files.Chunk(FilesPerGitCall))
-        {
-            Git.Run(Root, environment, ["update-index", "--add", "--", .. chunk]);
-        }
-
+        string list = string.Join('\0', files);
+        Git.RunWithInput(Root, environment, input: list, "update-index", "--add", "-z", "--stdin");
         string[] indexed = Git.Run(Root, environment, "ls-files", "-z").Split('\0');
         string[] refused = [.. files.Except(indexed, StringComparer.Ordinal)];
         if (refused.Length > 0)

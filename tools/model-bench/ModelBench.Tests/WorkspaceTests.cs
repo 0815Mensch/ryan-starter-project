@@ -4,7 +4,7 @@ using ModelBench.Tests.Mocks;
 namespace ModelBench.Tests;
 
 [Collection(ProcessEnvironment.Name)]
-public sealed class WorkspaceTests : IDisposable
+public sealed partial class WorkspaceTests : IDisposable
 {
     private const string Lf = "\n";
 
@@ -89,6 +89,17 @@ public sealed class WorkspaceTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_ticket_without_a_start_diff_starts_from_the_project()
+    {
+        Ticket ticket = _repository.ReadTicket();
+        File.Delete(ticket.StartDiff);
+
+        Workspace workspace = Workspace.Create(_repository.Files, ticket, _work);
+
+        Assert.Contains(MockRepository.ProjectLine, ReadCode(workspace), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Assert_crlf_sources_give_the_same_tree_as_lf_sources()
     {
         using MockRepository windows = MockRepository.Create(Crlf);
@@ -102,6 +113,18 @@ public sealed class WorkspaceTests : IDisposable
     }
 
     [Fact]
+    public void Assert_the_copy_changes_no_byte_but_the_carriage_return_of_a_line_end()
+    {
+        byte[] source = [0xFF, (byte)'\r', (byte)'\r', (byte)'\n', 0x00, (byte)'\n', (byte)'\r'];
+        byte[] expected = [0xFF, (byte)'\r', (byte)'\n', 0x00, (byte)'\n', (byte)'\r'];
+        File.WriteAllBytes(Path.Combine(_repository.Files.ProjectFolder, "bytes.bin"), source);
+
+        Workspace workspace = CreateWorkspace();
+
+        Assert.Equal(expected, File.ReadAllBytes(Path.Combine(workspace.Root, "bytes.bin")));
+    }
+
+    [Fact]
     public void Assert_build_output_and_git_folders_are_neither_copied_nor_model_files()
     {
         Workspace workspace = CreateWorkspace();
@@ -109,11 +132,26 @@ public sealed class WorkspaceTests : IDisposable
         Assert.False(Path.Exists(Path.Combine(workspace.Root, "src", "Toolshed", "obj")));
         Assert.False(Path.Exists(Path.Combine(workspace.Root, "src", ".git")));
 
-        Write(workspace, file: "src/bin/built.txt", text: "output");
-        Write(workspace, file: "src/obj/built.txt", text: "output");
-        Write(workspace, file: "src/.git/config", text: "[core]");
+        WriteInCopy(workspace, file: "src/bin/built.txt", text: "output");
+        WriteInCopy(workspace, file: "src/obj/built.txt", text: "output");
+        WriteInCopy(workspace, file: "src/.git/config", text: "[core]");
 
         Assert.Equal(CopiedFiles, workspace.ListModelFiles());
+    }
+
+    [Fact]
+    public void Assert_a_file_named_like_a_build_folder_is_a_model_file()
+    {
+        Workspace workspace = CreateWorkspace();
+
+        WriteInCopy(workspace, file: "src/bin", text: "kept");
+        WriteInCopy(workspace, file: "src/obj", text: "kept");
+        WriteInCopy(workspace, file: "src/.git", text: "left out");
+
+        IReadOnlyList<string> files = workspace.ListModelFiles();
+        Assert.Contains("src/bin", files);
+        Assert.Contains("src/obj", files);
+        Assert.DoesNotContain("src/.git", files);
     }
 
     [Fact]
@@ -182,7 +220,7 @@ public sealed class WorkspaceTests : IDisposable
         {
             Workspace workspace = CreateWorkspace();
             tracked = RunGit(workspace.Root, "ls-files");
-            Write(workspace, file: "src/Added.cs", text: "// $Id: kept text $\n");
+            WriteInCopy(workspace, file: "src/Added.cs", text: "// $Id: kept text $\n");
             diff = workspace.DiffFromStart();
         });
 
@@ -220,11 +258,11 @@ public sealed class WorkspaceTests : IDisposable
     public void Assert_the_diff_shows_files_the_model_ignores_or_marks_binary()
     {
         Workspace workspace = CreateWorkspace();
-        Write(workspace, file: "src/.gitignore", text: "Hidden.cs\n");
-        Write(workspace, file: "src/Hidden.cs", text: "// hidden text\n");
-        Write(workspace, file: ".gitattributes", text: "*.cs -diff\n");
-        Write(workspace, file: MockRepository.CodeFile, text: "// marked binary\n");
-        Write(workspace, file: "src/Zero.cs", text: "// a \0 byte\n// text after it\n");
+        WriteInCopy(workspace, file: "src/.gitignore", text: "Hidden.cs\n");
+        WriteInCopy(workspace, file: "src/Hidden.cs", text: "// hidden text\n");
+        WriteInCopy(workspace, file: ".gitattributes", text: "*.cs -diff\n");
+        WriteInCopy(workspace, file: MockRepository.CodeFile, text: "// marked binary\n");
+        WriteInCopy(workspace, file: "src/Zero.cs", text: "// a \0 byte\n// text after it\n");
 
         string diff = workspace.DiffFromStart();
 
@@ -245,31 +283,50 @@ public sealed class WorkspaceTests : IDisposable
     }
 
     [Fact]
-    public void Assert_a_file_git_would_leave_out_stops_the_diff()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "On Windows this name is the .git folder itself.");
-        Workspace workspace = CreateWorkspace();
-        Write(workspace, file: "src/git~1/Hidden.cs", text: "// hidden text\n");
-
-        InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(() => workspace.DiffFromStart());
-
-        Assert.Contains("src/git~1/Hidden.cs", refusal.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void Assert_git_settings_of_the_model_do_not_change_the_diff()
     {
         Workspace workspace = CreateWorkspace();
-        Write(workspace, file: ".gitattributes", text: "* ident\n");
-        Write(workspace, file: ".git/info/attributes", text: "*.cs filter=planted\n");
+        WriteInCopy(workspace, file: ".gitattributes", text: "* ident\n");
+        WriteInCopy(workspace, file: ".git/info/attributes", text: "*.cs filter=planted\n");
         File.AppendAllText(
             Path.Combine(workspace.Root, ".git", "config"),
             "[filter \"planted\"]\n\tclean = echo replaced\n");
-        Write(workspace, file: MockRepository.CodeFile, text: "// $Id: kept text $\n");
+        WriteInCopy(workspace, file: MockRepository.CodeFile, text: "// $Id: kept text $\n");
 
         string diff = workspace.DiffFromStart();
 
         Assert.Contains("+// $Id: kept text $", diff, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("-text", "// Windows line\r\n", "+// Windows line\n")]
+    [InlineData("-crlf", "// Windows line\r\n", "+// Windows line\n")]
+    [InlineData("eol=lf", "// a \0 byte\r\n", "+// a \0 byte\r\n")]
+    [InlineData("working-tree-encoding=UTF-16LE", "// plain line\n", "+// plain line\n")]
+    public void Assert_an_attribute_of_the_model_does_not_change_the_diff(string attribute, string text, string shown)
+    {
+        Workspace workspace = CreateWorkspace();
+        WriteInCopy(workspace, file: "src/.gitattributes", text: $"*.cs {attribute}\n");
+        WriteInCopy(workspace, file: MockRepository.CodeFile, text: text);
+
+        string diff = workspace.DiffFromStart();
+
+        Assert.Contains(shown, diff, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_a_diff_attribute_of_the_model_does_not_change_the_heading_of_a_change()
+    {
+        const string file = "src/Loan.cs";
+        const string start = "class Loan\n{\n    public void Extend()\n    {\n        // one\n\n\n";
+        TestFile.Write(path: Path.Combine(_repository.Files.ProjectFolder, file), text: start);
+        Workspace workspace = CreateWorkspace();
+        WriteInCopy(workspace, file: ".gitattributes", text: "*.cs diff=csharp\n");
+        WriteInCopy(workspace, file: file, text: start + "        // added\n");
+
+        string diff = workspace.DiffFromStart();
+
+        Assert.Contains("@@ class Loan\n", diff, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -277,10 +334,10 @@ public sealed class WorkspaceTests : IDisposable
     {
         Workspace workspace = CreateWorkspace();
         string started = RunGit(workspace.Root, "rev-parse", $"HEAD:{MockRepository.CodeFile}");
-        Write(workspace, file: MockRepository.CodeFile, text: "// planted text\n");
+        WriteInCopy(workspace, file: MockRepository.CodeFile, text: "// planted text\n");
         string changed = RunGit(workspace.Root, "hash-object", "-w", MockRepository.CodeFile);
 
-        Overwrite(target: LocateObjectFile(workspace, started), source: LocateObjectFile(workspace, changed));
+        CopyOverReadOnly(target: LocateObjectFile(workspace, started), source: LocateObjectFile(workspace, changed));
 
         Assert.Contains("+// planted text", workspace.DiffFromStart(), StringComparison.Ordinal);
     }
@@ -297,45 +354,10 @@ public sealed class WorkspaceTests : IDisposable
         Assert.Contains("changed", refusal.Message, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(".git")]
-    [InlineData(".globalconfig")]
-    [InlineData("Directory.Build.rsp")]
-    [InlineData("Directory.Build.props")]
-    [InlineData("Directory.Build.targets")]
-    [InlineData("Directory.Solution.props")]
-    [InlineData("Directory.Solution.targets")]
-    [InlineData("Directory.Packages.props")]
-    [InlineData(".editorconfig")]
-    [InlineData("global.json")]
-    [InlineData("NuGet.config")]
-    public void Assert_a_copy_inside_a_repository_or_under_rule_files_is_refused(string name)
-    {
-        string marker = Path.Combine(_other.Path, name);
-        File.WriteAllText(marker, "");
-        using TemporaryFolder below = CreateBelow(_other.Path);
-
-        InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(
-            () => Workspace.Create(_repository.Files, _repository.ReadTicket(), below));
-
-        Assert.Contains(marker, refusal.Message, StringComparison.Ordinal);
-    }
-
-    private static TemporaryFolder CreateBelow(string temp)
-    {
-        TemporaryFolder? folder = null;
-        ProcessEnvironment.RunWith(
-            variable: ProcessEnvironment.TempVariable,
-            value: temp,
-            action: () => folder = TemporaryFolder.Create("test-below"));
-        Assert.NotNull(folder);
-        return folder;
-    }
-
     private static string LocateObjectFile(Workspace workspace, string hash) =>
         Path.Combine(workspace.Root, ".git", "objects", hash[..2], hash[2..]);
 
-    private static void Overwrite(string target, string source)
+    private static void CopyOverReadOnly(string target, string source)
     {
         File.SetAttributes(target, FileAttributes.Normal);
         File.Copy(sourceFileName: source, destFileName: target, overwrite: true);
@@ -344,7 +366,7 @@ public sealed class WorkspaceTests : IDisposable
     private static string ReadCode(Workspace workspace) =>
         File.ReadAllText(Path.Combine(workspace.Root, MockRepository.CodeFile));
 
-    private static void Write(Workspace workspace, string file, string text) =>
+    private static void WriteInCopy(Workspace workspace, string file, string text) =>
         TestFile.Write(path: Path.Combine(workspace.Root, file), text: text);
 
     private string RunGit(string folder, params string[] arguments) =>

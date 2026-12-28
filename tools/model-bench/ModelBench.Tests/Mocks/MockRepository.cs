@@ -10,7 +10,7 @@ internal sealed class MockRepository : IDisposable
 
     public const string StartLine = "    public const int Cents = 5;";
 
-    public const string MendedLine = "    public const int Cents = 50;";
+    public const string ProjectLine = "    public const int Cents = 50;";
 
     public const string HiddenFile = "HiddenFeeTests.cs";
 
@@ -23,7 +23,7 @@ internal sealed class MockRepository : IDisposable
     private const string TicketFolder = TicketsFolder + TicketName + "/";
 
     private static readonly string[] ChangeToMended =
-        MockDiff.ChangeCents(from: StartLine, lineAfter: "}", to: MendedLine);
+        MockDiff.ChangeCents(from: StartLine, lineAfter: "}", to: ProjectLine);
 
     private readonly TemporaryFolder _folder;
 
@@ -43,7 +43,7 @@ internal sealed class MockRepository : IDisposable
         repository.WriteRootFiles();
         repository.WriteProject();
         repository.WriteTicket(TicketFolder);
-        repository.Write(TicketFolder + "reference.diff", ChangeToMended);
+        repository.WriteRepositoryFile(TicketFolder + "reference.diff", ChangeToMended);
         return repository;
     }
 
@@ -55,40 +55,42 @@ internal sealed class MockRepository : IDisposable
 
     private void WriteRootFiles()
     {
-        Write("Directory.Build.props", "<Project />");
-        Write(".editorconfig", "root = true");
-        Write(".gitignore", "bin/", "obj/");
-        Write(".gitattributes", "*.sh text eol=lf");
-        Write("CodeMetricsConfig.txt", "CA1502: 12");
-        Write("SonarLint.xml", "<AnalysisInput />");
-        Write("global.json", "{}");
-        Write("CLAUDE.md", "@AGENTS.md");
-        Write("AGENTS.md", "# Agent instructions");
-        Write(".claude/skills/coding-guidelines/SKILL.md", "# Coding guidelines");
+        WriteRepositoryFile("Directory.Build.props", "<Project />");
+        WriteRepositoryFile(".editorconfig", "root = true");
+        WriteRepositoryFile(".gitignore", "bin/", "obj/");
+        WriteRepositoryFile(".gitattributes", "*.sh text eol=lf");
+        WriteRepositoryFile("CodeMetricsConfig.txt", "CA1502: 12");
+        WriteRepositoryFile("SonarLint.xml", "<AnalysisInput />");
+        WriteRepositoryFile("global.json", "{}");
+        WriteRepositoryFile("CLAUDE.md", "@AGENTS.md");
+        WriteRepositoryFile("AGENTS.md", "# Agent instructions");
+        WriteRepositoryFile(".claude/skills/coding-guidelines/SKILL.md", "# Coding guidelines");
     }
 
     private void WriteProject()
     {
-        Write(
+        WriteRepositoryFile(
             Project + CodeFile,
             "namespace Toolshed;",
             "public static class Fee",
             "{",
-            MendedLine,
+            ProjectLine,
             "}");
-        Write(Project + "src/Toolshed/bin/Old.txt", "build output");
-        Write(Project + "src/Toolshed/obj/Old.txt", "build output");
-        Write(Project + "src/.git/config", "[core]");
+        WriteRepositoryFile(Project + "src/Toolshed/bin/Old.txt", "build output");
+        WriteRepositoryFile(Project + "src/Toolshed/obj/Old.txt", "build output");
+        WriteRepositoryFile(Project + "src/.git/config", "[core]");
     }
 
     private void WriteTicket(string folder)
     {
-        Write(folder + "ticket.md", TicketTitle);
-        Write(folder + "hidden/" + HiddenFile, "// hidden");
-        Write(folder + "start.diff", MockDiff.ChangeCents(from: MendedLine, lineAfter: "}", to: StartLine));
+        WriteRepositoryFile(folder + "ticket.md", TicketTitle);
+        WriteRepositoryFile(folder + "hidden/" + HiddenFile, "// hidden");
+        WriteRepositoryFile(
+            folder + "start.diff",
+            MockDiff.ChangeCents(from: ProjectLine, lineAfter: "}", to: StartLine));
     }
 
-    private void Write(string file, params string[] lines)
+    private void WriteRepositoryFile(string file, params string[] lines)
     {
         string text = string.Concat(lines.Select(line => line + _lineEnd));
         TestFile.Write(path: Path.Combine(_folder.Path, file), text: text);

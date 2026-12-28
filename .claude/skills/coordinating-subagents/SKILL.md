@@ -71,11 +71,11 @@ Cost is calls times context.
 
 A session, never the coordinating one or a subagent (`get_session` shows it its parent), checks its own size at each task boundary (a PR opened, a review or a comment handled and pushed), before the next step and with no subagent running: `get_session` without `session_id`, `external_metadata.context_usage.used_tokens`. The value is from the end of its last turn. When it reads 0, or the turn has run long, add up `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` in `message.usage` of its newest own event instead (`list_events`, own ID, `kinds: ["assistant"]`, `limit` 10; skip events with a `parent_tool_use_id`). Over 150k, it hands over:
 
-1. Commit and push. Name its scheduled tasks that are still needed in the prompt: they cannot move to another session.
+1. Commit and push. Name its scheduled tasks that are still needed in the prompt: they cannot move to another session. A worker in a lean environment has none.
 2. `unsubscribe_pr_activity` for every PR it holds: a PR's events go to one session.
 3. `create_session` with a title starting with the PR number, its own `model` and `effort` (`session_context.effort_level`; leave out if refused), the repo as `source_url`, the PR branch as `source_revision` and `outcome_branch`, and the prompt below. The repo is not inherited.
 4. `get_session` on the new one: it must not be `failed`.
-5. Delete its scheduled tasks and stop working on the PR: no commit, comment or subscription. If the new session fails later, the coordinating session sees it with `get_session`, by the ID in its line; this session does nothing more.
+5. Delete its scheduled tasks, if it has any, and stop working on the PR: no commit, comment or subscription. If the new session fails later, the coordinating session sees it with `get_session`, by the ID in its line; this session does nothing more.
 6. End its last turn with the line `HANDED OVER #<n> to <new ID>`, and nothing else. The coordinating session archives it then.
 
 The prompt, at most 15 lines, one per open point:
@@ -112,8 +112,7 @@ The user merges, except for two kinds of PR that the coordinating session, and o
 | Small edit or new file following an existing pattern, without a PR; lookup of up to 3 commands or tracker calls | Master |
 | Sweep over many files or long logs, only the answer needed | Agent, haiku |
 | Unclear cause, or sonnet failed twice | Agent, opus |
-| Running a check with long output | Agent `check-runner` (writing-code-well) |
-| Tracker updates and lookups, more than 3 calls | Agent `ticket-keeper` (handling-tickets) |
+| Tracker updates and lookups, any number | Session, which makes them itself (handling-tickets) |
 | Any review | Fresh subagent (reviewing-work) |
 
 - Stories sharing a file go to one worker, in sequence.
@@ -135,7 +134,14 @@ The coordinating session chooses both for every dispatch: session, agent or revi
 
 The small code change row is a trial. Its reviews are sonnet, medium. If haiku fails twice on the same work, it goes to sonnet, high. After a few dispatches, the coordinating session proposes the outcome to the user.
 
-`check-runner` and `ticket-keeper` run on the model in their own file: pass none. A session's brief carries the model and effort for its reviews. A session without them, or without a coordinating session, picks them from this table.
+A session's brief carries the model and effort for its reviews. A session without them, or without a coordinating session, picks them from this table.
+
+## Worker environments
+
+- A cloud environment can block tools that a kind of work does not need (setup: [docs/wiki/setup.md](../../../docs/wiki/setup.md), "Worker environment"). Blocking is per kind of work, not all or nothing: several environments are fine, one for each set of tools.
+- Start a worker in the environment that blocks the tools its work does not use. Work that uses a tool stays in an environment that has it.
+- When a kind of work could drop another set of tools, the coordinating session tells the user which tools and proposes an environment for it. The user approves it; nothing is created or changed without that approval.
+- The tools blocked in a worker environment are for workers only; the coordinating session keeps all of its tools. A worker in such an environment cannot schedule checks, so it follows its PR through its subscription and never asks for a `send_later` check.
 
 ## Prompt
 
@@ -145,7 +151,7 @@ Fill every line. Point to files; do not paste them.
 Goal: <one sentence, story key>
 Read: <paths, sections>
 Edit only: <paths>
-Done when: <observable behaviour>; `<check command>` passes
+Done when: <observable behaviour>; `<check command>` passes; for work ending in a PR, its review result and Proof of testing comments are on the PR for its head commit
 Stop and report if: the design is ambiguous or another file must change
 Leave to master: the tracker, merge (subagent: push)
 Commit: "<KEY>: <summary>"
@@ -165,7 +171,7 @@ A session's PR: archive the session at once, as it is idle ("Pull requests and b
 A subagent's work:
 
 1. Compare `git status --short` and `git diff --stat` with `Edit only`; revert anything outside it.
-2. Run the check again (long output: through `check-runner`); do not take the worker's result.
+2. Run the check again (long output: to a file, read only the failing lines); do not take the worker's result.
 3. One fresh reviewer (reviewing-work) gets `Done when` and the git range.
 4. Comment commit and result on the story. Statuses: see handling-tickets.
 
