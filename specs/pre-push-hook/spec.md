@@ -28,14 +28,28 @@ The first run of the check on a machine downloads the Python packages, and Pytho
   push goes through without running the check, and a message says so. The files are those of the pushed commit once
   merged, so another commit message alone changes nothing. The pass is from an earlier push or from a check run by
   hand, in this clone or one of its worktrees. Conflict markers are still refused.
-- [x] 31. Given the files or `origin/main` changed since that pass, or a commit without
-  `.githooks/passed-check.sh`, when it is pushed, then the check runs.
+- [ ] 31. Given the files or `origin/main` changed since that pass, or a commit without
+  `.githooks/passed-check.sh`, when it is pushed, then the check runs, except as 34 says.
 - [x] 32. Given a check run by hand, it counts for a later push only if, when it starts and when it ends, the same
   files are committed, the checked out commit has the last fetched `origin/main` in it (if there is one), and no file
   is changed (staged or not), untracked, or marked `skip-worktree` or `assume-unchanged`. Ignored files, such as build
   output, are no change.
 - [x] 33. Given a check that fails or is interrupted, then it does not count. A check that starts as 32 says also
   withdraws an earlier pass of the same files with the same `origin/main`, until it passes and counts.
+
+### Only the text of docs changed
+
+Docs are the `.md` files in the top folder and anywhere under `.claude/skills`, `docs` and `specs`. The other tests
+never read their text: only the tests in `tests/Starter.Tests` do.
+
+- [ ] 34. Given files that differ only in the text of docs from files that passed the check, when they are pushed, then
+  the push runs only the tests in `tests/Starter.Tests`, not the whole check, and a message says so. The files are
+  those of the pushed commit once merged, so a new `origin/main` that changed only the text of docs counts too. If one
+  of these tests fails, the push is refused. Conflicts and conflict markers are still refused.
+- [ ] 35. Given any other difference, also a doc that was added, deleted or renamed, or another `.md` file, or a commit
+  without `.githooks/check-docs.sh`, when it is pushed, then the whole check runs.
+- [ ] 36. Which passes count for 34, and what withdraws them, is as 30, 32 and 33 say. A push that ran only the docs
+  tests is no pass of the check.
 
 ### The check
 
@@ -68,3 +82,17 @@ A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
 - [x] 19. Given the words of a merge only in the session's folder, its transcript path or the description of the command, when a command runs, then it goes through. In doubt it is refused: a path inside the command itself still counts.
 - [x] 20. Given the coordinating session, when it merges, then the guard lets it.
 - [x] 21. Given the guard cannot search the call, when a command runs, then it is refused with a message.
+
+## Scope
+In: `.githooks/`, this spec, and the skills that say what a text change goes through.
+Out: a first pass taken from GitHub (a green CI run of `main`), making the check itself faster, CI and
+`tools/check-open-prs`, which still run the whole check.
+
+## Design
+`.githooks/passed-check.sh` keeps a second record per pass, named by the list of all files where docs have their name but
+not their content. `.githooks/check` does not change. The hook asks for the record of 30 first, then for this one, and
+then runs `.githooks/check-docs.sh` instead of `.githooks/check`. Measured on 4 cores: whole check about 220 s,
+`tests/Starter.Tests` alone 66 s with its build.
+
+## Slices
+1. The record, the docs check and the hook's choice - tests: 31, 34, 35, 36
