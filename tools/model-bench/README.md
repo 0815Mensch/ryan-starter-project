@@ -22,7 +22,7 @@ From the repository root:
 | `--build-minutes <n>` | Time of each of the two builds that grade a run | 10 |
 | `--builds <place>` | Where those builds run: `local`, on this computer, or `sandbox`. The sandbox is not built yet, so a call without `--builds local` stops | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
-| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup; of the other options only `--results` matters | Runs the setups |
+| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup or with `--self-test`; of the other options only `--results` matters | Runs the setups |
 
 A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
