@@ -172,6 +172,9 @@ class AnswerTests(unittest.TestCase):
                     self.assertFalse(check(answer))
 
     def test_a_search_finds_its_expected_file(self) -> None:
+        self.assertEqual([search.expected_file for search in bench.SEARCHES],
+                         ["src/Starter.Core/Greeting.cs", ".claude/hooks/block-merge.sh", ".githooks/pre-push",
+                          ".claude/skills/writing-pr-descriptions", "install.sh"])
         for search in bench.SEARCHES:
             with self.subTest(search.query):
                 self.assertTrue((bench.ROOT / search.expected_file).exists())
