@@ -509,6 +509,7 @@ Needs Tasks 4, 6 and 7. Nothing of it waits for Task 3A, and 3A does not change 
 - A PreToolUse hook that answers `permissionDecision: "allow"` with `updatedInput` runs the rewritten command. `updatedInput` replaces the whole input, so every other field is copied. The transcript keeps the command the model gave.
 - `--disable-userns` needs `--unshare-user` beside `--unshare-all`.
 - `--clearenv` does not clear bwrap's own variables, which a command reads in `/proc/1/environ`. bwrap started by `env -i` has none.
+- Started by root, `--proc /proc` leaves the computer's own settings under `/proc/sys` writable, `core_pattern` among them, also with another `--uid` and no capability: a way out. `--remount-ro /proc` after it closes this, and the project still builds and tests.
 - `--die-with-parent` ends the sandbox when the *thread* that started it ends. A .NET pool thread ends when idle, so a build would be killed (exit code 137) after about 20 s.
 - The check and `dotnet test` of `project/` pass offline with a read-only package folder. With NuGet's audit on, the check takes 27 s instead of 11 s.
 
@@ -521,8 +522,8 @@ Needs Tasks 4, 6 and 7. Nothing of it waits for Task 3A, and 3A does not change 
 - `Git.ListSettingsFiles(string workFolder) : IReadOnlyList<string>`: the two files `CreateBenchEnvironment` writes.
 - `IBuildHost.PrepareRunAsync(Ticket ticket, Workspace workspace, IReadOnlyDictionary<string, string> gitEnvironment) : Task<ShellWrapper>`, called by `TicketRun` before the session with the variables it gives the session. `record ShellWrapper(IReadOnlyList<string> Words)` with `None`; `Wrap(string command) : string` puts the quoted words and `bash -c '<command>'` together and leaves the command alone for `None`. `LocalBuildHost` answers `None`.
 - `ShellScope` gets `ShellWrapper Wrapper` as its last member.
-- `BubblewrapCommand(string PackageFolder)`: `ListWords(string copy, IReadOnlyDictionary<string, string> variables) : IReadOnlyList<string>`, from `env -i PATH=/usr/bin:/bin bwrap` up to `--`, with `--die-with-parent`. Inside, packages are at `/packages`, home is `/home/bench`, `TMPDIR`, `TEMP` and `TMP` are `/tmp`, `NuGetAudit` is `false`. The work folder is the copy's parent; of it only the copy and `Git.ListSettingsFiles` are shared.
-- `BubblewrapCheck(IReadOnlyList<string> hiddenPaths)`: `FindOpeningAsync(IReadOnlyList<string> words, string copy) : Task<string>`, empty when closed, else the reason. It takes the words, so a test can open one thing. A copy inside a hidden path is a reason that says to set another `TMPDIR`. A bash script inside gets the hidden paths and the port of a listener on 127.0.0.1 and prints one line for each opening: a hidden path is there; `/`, `/usr`, `/packages` or the copy's `.git` can be written, or the copy cannot; a route, or a network device other than `lo`; the port answers; `dotnet` or `git` is missing. It prints `checked` at its end; an exit code other than 0, or no `checked`, is a reason too.
+- `BubblewrapCommand(string PackageFolder)`: `ListWords(string copy, IReadOnlyDictionary<string, string> variables) : IReadOnlyList<string>`, from `env -i PATH=/usr/bin:/bin bwrap` up to `--`, with `--die-with-parent`, `--remount-ro /proc` and `--remount-ro /`. Inside, packages are at `/packages`, home is `/home/bench`, `TMPDIR`, `TEMP` and `TMP` are `/tmp`, `NuGetAudit` is `false`. The work folder is the copy's parent; of it only the copy and `Git.ListSettingsFiles` are shared.
+- `BubblewrapCheck(IReadOnlyList<string> hiddenPaths)`: `FindOpeningAsync(IReadOnlyList<string> words, string copy) : Task<string>`, empty when closed, else the reason. It takes the words, so a test can open one thing. A copy inside a hidden path is a reason that says to set another `TMPDIR`. A bash script inside gets the hidden paths and the port of a listener on 127.0.0.1 and prints one line for each opening: a hidden path is there; `/`, `/usr`, `/packages`, the copy's `.git` or a file under `/proc/sys` can be written (asked with `test -w`, never by writing), or the copy cannot; a route, or a network device other than `lo`; the port answers; `dotnet` or `git` is missing. It prints `checked` at its end; an exit code other than 0, or no `checked`, is a reason too.
 - `BubblewrapBuildHost(RepositoryFiles files, string resultsFolder, IReadOnlyDictionary<string, string> userEnvironment) : IBuildHost`. `RunAsync` checks, then runs; an opening is `Lost`. It starts bwrap on a thread of its own that waits until the command ends (`TaskCreationOptions.LongRunning`), because of `--die-with-parent`. `PrepareRunAsync` checks the session's copy and, once per ticket and host, builds a second copy of the start with `dotnet build`; either failing throws `InvalidOperationException`, which `CommandLine` prints as `Stopped: ...`. The message of a start that does not build, and of a missing package folder, says how to fill it: `dotnet restore tools/model-bench/project/Toolshed.slnx`.
 - `Setup.RefusePlace(BuildPlace place) : string`: for `Bubblewrap`, a local model (writer or reviewer) and skills are refused, by a message of its own, whatever `RefuseUnbuilt` says. `CommandLine` asks it for every setup.
 - `RunKey`: the embedded sources of `Bubblewrap/` count only for `BuildPlace.Bubblewrap`. Package folder: `NUGET_PACKAGES`, else `.nuget/packages` of the home.
@@ -532,7 +533,7 @@ Needs Tasks 4, 6 and 7. Nothing of it waits for Task 3A, and 3A does not change 
 ```csharp
 // BubblewrapBuildHostTests, each runs a real command inside
 Assert_what_lies_outside_the_copy_cannot_be_seen(string place)   // repository, home, results, /root, /etc/shadow, the work folder's tmp, another process
-Assert_only_the_copy_can_be_written()                            // copy yes; .git, /usr, /packages, git settings, / no
+Assert_only_the_copy_can_be_written()                            // copy yes; .git, /usr, /packages, git settings, /, every file under /proc/sys no; test -w only
 Assert_no_address_can_be_reached(string address)                 // a listener on the computer's loopback, 1.1.1.1:443, the user's proxy
 Assert_no_name_is_resolved()
 Assert_no_variable_of_the_user_is_handed_in()                    // a token, HTTPS_PROXY, one of PassedVariables; in env and in every /proc/*/environ, for a build and a wrapped shell command
@@ -543,7 +544,7 @@ Assert_an_exit_code_and_output_come_back()
 Assert_a_quiet_command_outlives_the_thread_that_asked_for_it()    // 30 s, after the awaited check
 Assert_the_sandbox_ends_with_the_program_that_started_it()       // a shell starts the words with a sleep and is killed
 Assert_an_opening_loses_the_build_and_nothing_runs()             // a hidden path that is visible inside: /usr
-Assert_the_check_finds_each_opening(Opening opening)             // network shared, port, packages writable, .git writable, copy not writable, repository shown, no dotnet
+Assert_the_check_finds_each_opening(Opening opening)             // network shared, port, packages writable, .git writable, copy not writable, / writable, /proc/sys writable, repository shown, no dotnet, a script that ends before `checked`
 Assert_a_temporary_folder_inside_a_hidden_folder_is_refused()
 Assert_a_missing_package_folder_loses_the_build()
 Assert_the_projects_check_and_tests_pass_inside()                // the real project/ and build rules
@@ -566,7 +567,7 @@ Assert_results_of_each_place_are_kept_apart()                    // third place
 ```
 
 - [ ] **Step 2: Run the tests.** Expected: fail to build.
-- [ ] **Step 3: Implement.** First the refusals: `Setup.RefusePlace`, then `CommandLine` refuses `bwrap` on anything but Linux with a message (tested on Windows only). `Bubblewrap/*` is embedded for `RunKey`, so a changed sandbox makes its stored results outdated.
+- [ ] **Step 3: Implement.** First the refusals: `Setup.RefusePlace`, then `CommandLine` refuses `bwrap` on anything but Linux with a message (`Assert_bubblewrap_is_refused_outside_Linux()`, skipped on Linux; the PR says whether it was run on Windows). `Bubblewrap/*` is embedded for `RunKey`, so a changed sandbox makes its stored results outdated.
 - [ ] **Step 4: Run the tests and the check.**
 - [ ] **Step 5: README:** how to install, fill the NuGet folder and call it, and the known limits of criterion 36.
 - [ ] **Step 6: Commit** `<KEY>: <summary>`.
@@ -1180,7 +1181,7 @@ public void Assert_a_ticket_with_planted_changes_has_a_clean_and_two_planted_cas
 
 ### Task 24B: Review test run, judging and report (criteria 28, 29, 34)
 
-`--builds bwrap` is refused with a local model and for the reviews with skills, and its reviews are stored under `reviews-bwrap/` (criterion 36): `Assert_reviews_in_bubblewrap_are_kept_apart()`, `Assert_reviews_with_skills_are_refused_with_bubblewrap()`.
+With `--builds bwrap` (criterion 36) a call that names a local model is refused. Otherwise it makes the 36 reviews without skills, stored under `reviews-bwrap/`, says that those with skills are not run there, and the report shows them as not run: `Assert_a_local_reviewer_is_refused_with_bubblewrap()`, `Assert_reviews_in_bubblewrap_are_kept_apart()`, `Assert_only_reviews_without_skills_run_in_bubblewrap()`.
 
 Needs Task 24A, Task 8 (the reviewer) and Task 10 (with skills). For a local model it also needs stage 3: the first stage's winner for the reviews without skills, and Tasks 38 and 39 for those with skills. Nothing of stage 1 or 2 is changed by it.
 
