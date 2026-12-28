@@ -71,4 +71,16 @@ public class ReservationBookTests
         Assert.IsType<ReserveResult.Reserved>(first);
         Assert.IsType<ReserveResult.AlreadyReserved>(second);
     }
+
+    [Fact]
+    public void Assert_a_refused_second_reservation_keeps_the_first_holder()
+    {
+        _reservations.Reserve(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
+
+        _reservations.Reserve(toolId: LendingFixture.DrillId, memberId: LendingFixture.BenId, Today);
+
+        Assert.True(_reservations.TryGetHolder(LendingFixture.DrillId, out string? holder));
+        Assert.Equal(LendingFixture.AdaId, holder);
+        Assert.Single(_reservations.All);
+    }
 }
