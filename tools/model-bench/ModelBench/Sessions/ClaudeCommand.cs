@@ -6,9 +6,9 @@ namespace ModelBench.Sessions;
 
 public static class ClaudeCommand
 {
-    private const string On = "1";
-
     public static readonly IReadOnlyList<string> TemporaryFolderVariables = ["TMPDIR", "TEMP", "TMP"];
+
+    private const string On = "1";
 
     private static readonly string[] ProgramNames =
         OperatingSystem.IsWindows() ? ["claude.exe", "claude.cmd"] : ["claude"];
@@ -51,6 +51,7 @@ public static class ClaudeCommand
 
         isolated["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = On;
         isolated["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = On;
+        isolated["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = On;
         return isolated;
     }
 
@@ -76,12 +77,22 @@ public static class ClaudeCommand
         "--setting-sources", "",
         "--strict-mcp-config",
         "--disable-slash-commands",
-        "--tools", "Bash,Read,Edit,Write,Glob,Grep",
+        "--tools", string.Join(',', Enum.GetNames<SessionTool>()),
         .. ListOption("--settings", request.SettingsFile),
         .. ListOption("--resume", request.ResumeId),
     ];
 
     private static string[] ListOption(string name, string value) => value.Length == 0 ? [] : [name, value];
+}
+
+public enum SessionTool
+{
+    Bash,
+    Read,
+    Edit,
+    Write,
+    Glob,
+    Grep,
 }
 
 public enum SkillSet

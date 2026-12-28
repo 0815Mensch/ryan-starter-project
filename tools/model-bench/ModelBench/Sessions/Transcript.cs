@@ -7,6 +7,7 @@ public sealed record Transcript(
     string SessionId,
     string WrapperVersion,
     IReadOnlyList<ToolCall> ToolCalls,
+    IReadOnlyList<ToolResult> ToolResults,
     IReadOnlyList<MessageUsage> Messages,
     JsonElement? ResultEvent,
     JsonElement? RateLimit,
@@ -18,13 +19,14 @@ public sealed record Transcript(
     {
         string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         JsonElement[] events = [.. lines.Select(ReadEvent).OfType<JsonElement>()];
-        JsonElement[] messages = [.. SelectType(events, "assistant").Select(entry => entry.Find("message"))];
+        JsonElement[] messages = [.. SelectMessages(events, "assistant")];
         JsonElement init = SelectType(events, "system").FirstOrDefault(entry => entry.ReadText("subtype") == "init");
         return new Transcript(
             InitModel: init.ReadText("model"),
             SessionId: init.ReadText("session_id"),
             WrapperVersion: init.ReadText("claude_code_version"),
             ToolCalls: [.. messages.SelectMany(ReadToolCalls)],
+            ToolResults: [.. SelectMessages(events, "user").SelectMany(ReadToolResults)],
             Messages: ReadUsage(messages),
             ResultEvent: SelectType(events, "result").Cast<JsonElement?>().LastOrDefault(),
             RateLimit: SelectType(events, "rate_limit_event").Select(ReadRateLimit).LastOrDefault(),
@@ -47,11 +49,16 @@ public sealed record Transcript(
     private static IEnumerable<JsonElement> SelectType(JsonElement[] events, string type) =>
         events.Where(entry => entry.ReadText("type") == type);
 
+    private static IEnumerable<JsonElement> SelectMessages(JsonElement[] events, string type) =>
+        SelectType(events, type).Select(entry => entry.Find("message"));
+
     private static IEnumerable<ToolCall> ReadToolCalls(JsonElement message) =>
-        message
-            .ReadList("content")
-            .Where(block => block.ReadText("type") == "tool_use")
+        SelectType([.. message.ReadList("content")], "tool_use")
             .Select(block => new ToolCall(block.ReadText("id"), block.ReadText("name"), block.Find("input")));
+
+    private static IEnumerable<ToolResult> ReadToolResults(JsonElement message) =>
+        SelectType([.. message.ReadList("content")], "tool_result")
+            .Select(block => new ToolResult(CallId: block.ReadText("tool_use_id"), Text: block.ReadText("content")));
 
     private static MessageUsage[] ReadUsage(JsonElement[] messages) =>
     [
@@ -78,6 +85,8 @@ public sealed record Transcript(
 }
 
 public sealed record ToolCall(string Id, string Name, JsonElement Input);
+
+public sealed record ToolResult(string CallId, string Text);
 
 public sealed record MessageUsage(string Id, string Model, TokenCount Tokens);
 

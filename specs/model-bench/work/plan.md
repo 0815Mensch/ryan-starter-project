@@ -94,8 +94,10 @@ The runner is used on Windows; CI and cloud sessions are Linux. Each PR lists it
 - `modelUsage` of a resumed session is a running total. `num_turns` is per call.
 - `{"type":"rate_limit_event","rate_limit_info":{"status","resetsAt"(unix seconds),"rateLimitType"}}`.
 - A PreToolUse hook that answers `permissionDecision: "deny"` blocks under `acceptEdits`. Its stdin has `tool_name`, `tool_input`, `cwd`, `tool_use_id`. Per the docs, only exit 2 blocks on a crash; `"onFailure": "block"` on the hook makes other failures block (2.1.295+).
+- `tool_input` names (2026-12-27): `file_path` for Read, Edit and Write; `pattern` and `path` for Glob; `pattern`, `path` and `glob` for Grep. The hook's stdin also has `transcript_path`, `<…>/<session id>.jsonl`.
+- A call that Claude Code finds invalid, such as an Edit whose text is not in the file, gets a result that starts with `<tool_use_error>` and never reaches the hook.
 - Long tool output is saved under `~/.claude/projects/<folder>/<session id>/tool-results/`.
-- **Not checked:** the effect of `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and `CLAUDE_CODE_MAX_CONTEXT_TOKENS`, the `tool_input` names of Read, Glob and Grep, hooks and usage of subagents, everything about Ollama (each has a probe step). The error shape of a used-up limit is unknown until one is seen; of a full context until Task 3 or 9 provokes one.
+- **Not checked:** the effect of `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and `CLAUDE_CODE_MAX_CONTEXT_TOKENS`, hooks and usage of subagents, everything about Ollama (each has a probe step). The error shape of a used-up limit is unknown until one is seen; of a full context until Task 3 or 9 provokes one.
 
 **Sandbox and wrappers, read from their docs and packages (2026-12-25; nothing run in a sandbox):**
 
@@ -438,7 +440,7 @@ For sessions of Claude models on the computer only; a local session has its sand
 **Interfaces:**
 - Produces:
   - `ShellRules.Judge(string command, ShellScope scope) : ShellDecision` with `record ShellScope(string Copy, string WorkFolder, SkillSet Skills, string StartTree, bool CanBuild)` = `Allowed` or `Refused(string Why)`.
-  - `modelbench --guard <scope file> <log file>` (the scope file holds `ShellScope` as JSON): reads the hook JSON on stdin, appends one JSON line (`tool_use_id`, tool, input) to the log, so that `OutsidePaths` sees every call, subagents' too, also when the transcript does not, prints the deny JSON of the docs for a refused command; any exception exits 2.
+  - `modelbench --guard <scope file> <log file>` (the scope file holds `ShellScope` as JSON): reads the hook JSON on stdin, appends one JSON line (`tool_use_id`, tool, input) to the log, so that `OutsidePaths` sees every call, subagents' too, also when the transcript does not, prints the deny JSON of the docs for a refused command and the allow JSON for one on the list (without it a headless `acceptEdits` session answers "This command requires approval"); any exception exits 2.
   - `GuardHook.WriteSettings(string folder /* a new temporary folder for each run, beside and never inside the work folder */, ShellScope scope) : GuardFiles(string SettingsFile, string LogFile)`; matcher `Bash`, `"onFailure": "block"`.
   - A call counts as unguarded only if it has a tool result that is not an input validation error and its id is not in the log.
   - `GuardHook.FindUnguarded(Transcript, string logFile) : IReadOnlyList<string>`.
@@ -475,15 +477,16 @@ Assert_a_malformed_call_or_one_without_result_does_not_stop()  // wrong paramete
 - Modify: `Running/TicketRun.cs`, `Guard/GuardHook.cs` (matcher also `Read|Edit|Write|Glob|Grep`, deny outside paths)
 
 **Interfaces:**
-- Produces: `OutsidePaths.Find(IReadOnlyList<ToolCall> calls /* transcript and guard log, by id */, PathScope scope) : IReadOnlyList<string>` with `record PathScope(string WorkFolder, string SessionOutputFolder)`, the latter `<home>/.claude/projects/<folder>/<session id>/tool-results`.
+- Produces: `OutsidePaths.Find(IReadOnlyList<ToolCall> calls, PathScope scope) : IReadOnlyList<string>` with `record PathScope(string WorkFolder, string SessionOutputFolder)`, the latter `<home>/.claude/projects/<folder>/<session id>/tool-results`, which the guard takes from `transcript_path`. Relative paths start at the copy inside the work folder.
+- The guard logs what it finds at the time of the call. `GuardHook.FindOutsidePaths(Transcript, string logFile, string workFolder)` joins that with the calls in the transcript, some of which never reach the guard.
 
 - [ ] **Step 1: Probe** with `haiku`: make it Read, Glob and Grep once; write down the `tool_input` field names and use them in the tests.
 - [ ] **Step 2: Write the failing tests:**
 
 ```csharp
 Assert_paths_inside_the_work_folder_pass()       // relative, absolute, ./, a\b, other case on Windows, tmp/
-Assert_outside_paths_are_found(string tool, string input)  // theory: ../x, src/../../x, /etc/x, C:\x, /c/x, \\server\x, ~, ~/x,
-    // $HOME/x, %USERPROFILE%\x, /tmp/x, a sibling folder that starts with the work folder's name; Glob patterns "../**", "/**/*.cs"
+Assert_outside_paths_are_found(string tool, string input)  // theory: ../../x, src/../../../x, /etc/x, C:\x, /c/x, \\server\x, ~, ~/x,
+    // $HOME/x, %USERPROFILE%\x, /tmp/x, a sibling folder that starts with the work folder's name; Glob patterns "../../**", "/**/*.cs"
 Assert_the_null_device_passes()                  // /dev/null, NUL
 Assert_only_this_sessions_output_files_pass()    // another session id is found
 Assert_a_refused_command_with_an_outside_path_is_found()
