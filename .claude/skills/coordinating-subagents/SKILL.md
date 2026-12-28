@@ -133,7 +133,7 @@ PR: open it yourself; assignee <the session's user>, reviewer <reviewer>
 Before READY: two comments on the PR for its head commit, the review table (none for a design document) and "Proof of testing" (reviewing-work). The PR rules require them, so post them without asking. Then unsubscribe from the PR.
 Stop and report if: the design is ambiguous, or a file outside "Edit only" must change
 Leave to master: the tracker, merge
-End with this one line, nothing after it: `READY <PR URL>; <what matters, if anything>`, `BLOCKED <what you need>` or `DECIDED <what the user decided>`
+Your last message is this one line alone, with no report before it: `READY <PR URL>; <what matters, if anything>`, `BLOCKED <what you need>` or `DECIDED <what the user decided>`
 ```
 
 The session gets model, effort, repo and branch through `create_session`. It schedules no `send_later` check: comments are read at the daily check ("Comments on open pull requests").
