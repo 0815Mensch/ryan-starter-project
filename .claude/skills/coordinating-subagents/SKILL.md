@@ -128,7 +128,7 @@ Send the block as written: fill every `<>` except those in its last line, which 
 Goal: <one sentence> (<story key>)
 Read: <paths and sections; the spec, if there is one>; `.claude/skills/writing-code-well/SKILL.md` ("The full check") and `.claude/skills/reviewing-work/SKILL.md`
 Edit only: <paths>
-Done when: <yes/no criteria; written out if no file holds them, the worker may not reach the tracker>
+Done when: <yes/no criteria, written out in full>
 Check: the full check passes at its push, as writing-code-well's "The full check" says (subagent: at the push by the session that started it; do not run it)
 Commit: "<KEY>: <summary>"
 Reviews: <model, effort>, for every review (reviewing-work)
