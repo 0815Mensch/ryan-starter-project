@@ -1,5 +1,6 @@
 using System.Globalization;
 using ModelBench.Copies;
+using ModelBench.Grading;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
@@ -8,6 +9,7 @@ namespace ModelBench;
 public sealed class CommandLine(
     ISessionRunner sessions,
     Func<ModelChoice, Task<string>> resolveModelAsync,
+    IReadOnlyDictionary<string, string> environment,
     TextWriter output)
 {
     private const int LargestNumber = 10_000;
@@ -24,9 +26,17 @@ public sealed class CommandLine(
           --repeats <n>          runs of each setup, usually {UsualRepeats}
           --max-turns <n>        turns of a session, usually {UsualLimits.Turns}
           --session-minutes <n>  time of a session, usually {UsualLimits.SessionMinutes}
-          --build-minutes <n>    time of a build or test run, usually {UsualLimits.BuildMinutes}; nothing is built yet
+          --build-minutes <n>    time of a build or test run, usually {UsualLimits.BuildMinutes}
+          --builds <place>       where builds and tests run: local or sandbox, usually sandbox, which is not built yet
           --results <folder>     where results are kept, a folder named {ResultStore.FolderName}
         """;
+
+    private static readonly Dictionary<string, BuildPlace> Places =
+        new Dictionary<string, BuildPlace>(StringComparer.Ordinal)
+        {
+            ["local"] = BuildPlace.Local,
+            ["sandbox"] = BuildPlace.Sandbox,
+        };
 
     private static readonly Dictionary<string, Func<RunCommand, string, RunCommand>> Options =
         new Dictionary<string, Func<RunCommand, string, RunCommand>>(StringComparer.Ordinal)
@@ -39,6 +49,7 @@ public sealed class CommandLine(
                 command with { Limits = command.Limits with { SessionMinutes = ParseNumber(value) } },
             ["--build-minutes"] = (command, value) =>
                 command with { Limits = command.Limits with { BuildMinutes = ParseNumber(value) } },
+            ["--builds"] = (command, value) => command with { Builds = ParsePlace(value) },
             ["--results"] = (command, value) => command with { ResultsFolder = ParseResultsFolder(value) },
         };
 
@@ -49,6 +60,7 @@ public sealed class CommandLine(
             TicketName: "",
             Repeats: UsualRepeats,
             Limits: UsualLimits,
+            Builds: BuildPlace.Sandbox,
             ResultsFolder: Path.Combine(files.Root, ResultStore.FolderName));
         Queue<string> left = new Queue<string>(arguments);
         while (left.TryDequeue(out string? argument))
@@ -104,6 +116,11 @@ public sealed class CommandLine(
             ? number
             : throw new FormatException($"Not a whole number from 1 to {LargestNumber}: {text}");
 
+    private static BuildPlace ParsePlace(string text) =>
+        Places.TryGetValue(text, out BuildPlace place)
+            ? place
+            : throw new FormatException($"--builds needs one of: {string.Join(", ", Places.Keys)}");
+
     private static string ParseResultsFolder(string text)
     {
         string folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(text));
@@ -134,11 +151,19 @@ public sealed class CommandLine(
                 $"--ticket needs one of: {string.Join(", ", tickets.Select(ticket => ticket.Name))}");
     }
 
+    private LocalBuildHost CreateBuildHost(BuildPlace place) =>
+        place == BuildPlace.Local
+            ? new LocalBuildHost(environment)
+            : throw new InvalidOperationException("The sandbox is not built yet: call with --builds local.");
+
     private async Task<ExitCode> RunAsync(RunCommand command, RepositoryFiles files)
     {
         Ticket ticket = FindTicket(command.TicketName, files);
-        ResultStore store = new ResultStore(command.ResultsFolder);
-        TicketRun run = new TicketRun(files, sessions, resolveModelAsync, store, command.Limits);
+        RunOptions options = new RunOptions(
+            new ResultStore(command.ResultsFolder),
+            command.Limits,
+            CreateBuildHost(command.Builds));
+        TicketRun run = new TicketRun(files, sessions, resolveModelAsync, options);
         foreach (Setup setup in command.Setups)
         {
             foreach (int repeat in Enumerable.Range(1, command.Repeats))
@@ -162,6 +187,7 @@ public sealed record RunCommand(
     string TicketName,
     int Repeats,
     Limits Limits,
+    BuildPlace Builds,
     string ResultsFolder);
 
 public enum ExitCode
