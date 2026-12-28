@@ -103,7 +103,6 @@ public sealed class ToolFolderTests
             .Select(folder => Path.Combine(root, folder))
             .Where(Directory.Exists)
             .SelectMany(folder => Directory.EnumerateFiles(folder, "*.md", SearchOption.AllDirectories))
-            .Append(Path.Combine(root, ".claude", "agents", "check-runner.md"))
             .Append(Path.Combine(root, "specs", toolFolder, "spec.md"));
     }
 

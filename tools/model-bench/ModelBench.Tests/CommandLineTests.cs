@@ -1,0 +1,134 @@
+using ModelBench.Copies;
+using ModelBench.Running;
+using ModelBench.Sessions;
+using ModelBench.Tests.Mocks;
+
+namespace ModelBench.Tests;
+
+public sealed class CommandLineTests : IDisposable
+{
+    private readonly MockRepository _repository = MockRepository.Create("\n");
+
+    private readonly StringWriter _output = new StringWriter();
+
+    public CommandLineTests() =>
+        MockWriterPrompt.Write(_repository.Files);
+
+    private ResultStore Store => new ResultStore(Path.Combine(_repository.Files.Root, ResultStore.FolderName));
+
+    public void Dispose()
+    {
+        _repository.Dispose();
+        _output.Dispose();
+    }
+
+    [Fact]
+    public void Assert_missing_options_get_the_usual_limits()
+    {
+        RunCommand command = CommandLine.Parse(["haiku"], _repository.Files);
+
+        Assert.Equal([Setup.Parse("haiku@low")], command.Setups);
+        Assert.Equal(3, command.Repeats);
+        Assert.Equal(new Limits(Turns: 200, SessionMinutes: 60, BuildMinutes: 10), command.Limits);
+        Assert.Equal(Path.Combine(_repository.Files.Root, "bench-results"), command.ResultsFolder);
+    }
+
+    [Fact]
+    public void Assert_each_option_is_read()
+    {
+        string results = Path.Combine(_repository.Files.Root, "other", "bench-results");
+
+        RunCommand command = CommandLine.Parse(
+            [
+                "haiku",
+                "--ticket", MockRepository.TicketName,
+                "--repeats", "2",
+                "--max-turns", "30",
+                "--session-minutes", "4",
+                "--build-minutes", "5",
+                "--results", results + Path.DirectorySeparatorChar,
+                "sonnet@high",
+            ],
+            _repository.Files);
+
+        Assert.Equal([Setup.Parse("haiku@low"), Setup.Parse("sonnet@high")], command.Setups);
+        Assert.Equal(MockRepository.TicketName, command.TicketName);
+        Assert.Equal(2, command.Repeats);
+        Assert.Equal(new Limits(Turns: 30, SessionMinutes: 4, BuildMinutes: 5), command.Limits);
+        Assert.Equal(results, command.ResultsFolder);
+    }
+
+    [Theory]
+    [InlineData("setup")]
+    [InlineData("--colour", "haiku", "--colour", "red")]
+    [InlineData("--ticket", "haiku", "--ticket")]
+    [InlineData("0", "haiku", "--repeats", "0")]
+    [InlineData("many", "haiku", "--max-turns", "many")]
+    [InlineData("10001", "haiku", "--session-minutes", "10001")]
+    [InlineData("bench-results", "haiku", "--results", "my-results")]
+    [InlineData("a reviewer", "haiku/sonnet")]
+    public void Assert_a_wrong_call_is_refused_with_the_reason(string reason, params string[] arguments)
+    {
+        FormatException refusal =
+            Assert.Throws<FormatException>(() => CommandLine.Parse(arguments, _repository.Files));
+
+        Assert.Contains(reason, refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_whole_run_from_a_subfolder_stores_each_repeat()
+    {
+        ExitCode exitCode = await RunAsync(
+            "session.jsonl",
+            "haiku",
+            "--ticket",
+            MockRepository.TicketName,
+            "--repeats",
+            "2");
+
+        Assert.Equal(ExitCode.Done, exitCode);
+        Assert.Equal([1, 2], Store.ReadAll().Select(result => result.Repeat));
+    }
+
+    [Fact]
+    public async Task Assert_a_stop_ends_all_further_runs()
+    {
+        MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("not-logged-in.jsonl"));
+
+        ExitCode exitCode = await RunAsync(sessions, "haiku", "--ticket", MockRepository.TicketName);
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.Single(sessions.Requests);
+        Assert.Contains("Not logged in", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("--ticket", "9-9-unknown")]
+    public async Task Assert_a_missing_or_unknown_ticket_names_the_known_ones(params string[] ticketOption)
+    {
+        ExitCode exitCode = await RunAsync("session.jsonl", ["haiku", .. ticketOption]);
+
+        Assert.Equal(ExitCode.WrongCall, exitCode);
+        Assert.Contains(MockRepository.TicketName, _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("--session-minutes", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_call_outside_the_repository_stops()
+    {
+        using TemporaryFolder elsewhere = TemporaryFolder.Create("test-elsewhere");
+        CommandLine commandLine = CreateCommandLine(new MockSessions(_ => MockSessions.Finish("")));
+
+        Assert.Equal(ExitCode.Stopped, await commandLine.RunAsync(["haiku"], elsewhere.Path));
+    }
+
+    private Task<ExitCode> RunAsync(string fixture, params string[] arguments) =>
+        RunAsync(new MockSessions(_ => MockSessions.ReadFixture(fixture)), arguments);
+
+    private Task<ExitCode> RunAsync(MockSessions sessions, params string[] arguments) =>
+        CreateCommandLine(sessions).RunAsync(arguments, _repository.Files.ProjectFolder);
+
+    private CommandLine CreateCommandLine(MockSessions sessions) =>
+        new CommandLine(sessions, MockSessions.ResolveModelAsync, _output);
+}
