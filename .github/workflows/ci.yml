@@ -23,5 +23,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # This image lets no ordinary user make a user namespace, and without one the tests of bubblewrap
+      # skip. The last line fails here if it still cannot start.
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --unshare-all --unshare-user --ro-bind / / true
       - run: ./install.sh
       - run: sh .githooks/check
+      # The check prints nothing when it passes, so this runs the tests of bubblewrap again and lists each.
+      - run: >
+          dotnet test --project tools/model-bench/ModelBench.Tests -c Release --no-build
+          --no-progress --no-ansi --output Detailed --filter-class '*Bubblewrap*'
