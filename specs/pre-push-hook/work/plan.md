@@ -35,11 +35,12 @@
 **Interfaces:**
 - `passed-check.sh start` also deletes the code record, `record <name>` also writes it, under the same conditions as today.
 - `passed-check.sh find-code`: exit 0 if the code record of HEAD exists, else 1. Prints nothing.
-- Code record name: `code-<git hash-object of the list>`. The list is `git ls-tree -r HEAD`; lines of regular files that are docs lose their object id and keep mode and path. A path git quotes is no doc.
+- Code record name: `code-<git hash-object of the list>`. The list is `git -c core.quotePath=false ls-tree -r HEAD`; lines of regular files that are docs lose their object id and keep mode and path.
 - `sh .githooks/check-docs.sh`: `dotnet restore --locked-mode` and `dotnet test -c Release` for `tests/Starter.Tests` only.
 
 - [ ] **Step 1: Failing hook tests** in `test-pre-push.sh`. A mock `check-docs.sh` writes one line to `$DOCS_LOG` and fails if `broken-doc` is in `docs/a.md`. Helper `expect_docs_check <pass|refuse> <name> <refs>`: no line in `$CHECK_LOG`, one in `$DOCS_LOG`, output says `only the docs tests`. Cases, after a pass of a commit that has `docs/a.md`:
-  - other text in `docs/a.md`, `.claude/skills/x/SKILL.md`, `specs/x/spec.md` and `README.md`: docs check (34)
+  - other text in `docs/a.md`, `docs/ü.md`, `.claude/skills/x/SKILL.md`, `specs/x/spec.md` and `README.md`: docs check (34)
+  - that commit again to a second ref: docs check again (36)
   - the same after `origin/main` moved with text in docs only: docs check (34)
   - `broken-doc` in `docs/a.md`, pushed twice: refused twice by the docs check (34, 36)
   - a conflict marker in `docs/a.md`: refused (34)
@@ -47,7 +48,7 @@
   - a doc added, deleted, renamed; `tools/a docs/b.md` changed: check each (35)
   - `check-docs.sh` removed, after a pass of that: check (35)
   - `origin/main` moved with code: check (35)
-- [ ] **Step 2: Failing check tests** in `test-check.sh`: `expect_recorded` and `expect_not_recorded` already cover the folder; assert in `expect_recorded` that a `code-*` record is there too, and that a failed check of a commit that differs from a passed one only in a doc leaves no `code-*` record (36).
+- [ ] **Step 2: Failing check tests** in `test-check.sh`: `expect_recorded` and `expect_not_recorded` already cover the folder; assert in `expect_recorded` that a `code-*` record is there too, and that a failed check of a commit that differs from a passed one only in a doc leaves no `code-*` record (36). `check-docs.sh` with the mock `dotnet`: it restores with `--locked-mode` and tests, both for `tests/Starter.Tests` only, writes no record, and is refused when the restore or a test fails (34, 36).
 - [ ] **Step 3: Run both test scripts, see the new cases fail**
 
 Run: `sh .githooks/test-pre-push.sh; sh .githooks/test-check.sh`

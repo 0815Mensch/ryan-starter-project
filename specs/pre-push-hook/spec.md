@@ -40,7 +40,7 @@ The first run of the check on a machine downloads the Python packages, and Pytho
 ### Only the text of docs changed
 
 Docs are the `.md` files in the top folder and anywhere under `.claude/skills`, `docs` and `specs`. Of the check, only
-the tests in `tests/Starter.Tests` read their text. One exception is accepted: a doc whose first line is a `#!` line of
+the tests in `tests/Starter.Tests` check their text. One exception is accepted: a doc whose first line is a `#!` line of
 a shell gets its shellcheck only in the whole check, such as in CI.
 
 - [ ] 34. Given files that differ only in the text of docs from files that passed the check, when they are pushed, then
@@ -49,9 +49,9 @@ a shell gets its shellcheck only in the whole check, such as in CI.
   of these tests fails, the push is refused. Conflicts and conflict markers are still refused.
 - [ ] 35. Given any other difference, also a doc that was added, deleted or renamed, or another `.md` file, or a commit
   without `.githooks/check-docs.sh`, when it is pushed, then the whole check runs.
-- [ ] 36. Which passes count for 34 is as 30 and 32 say. A whole check that starts as 32 says withdraws, until it passes
-  and counts, every earlier pass of files that differ from its own at most in the text of docs, with any
-  `origin/main`. A push that ran only the docs tests is not recorded as a pass.
+- [ ] 36. Which passes count for 34 is as 30 and 32 say. A whole check that starts as 32 says withdraws for 34, until it
+  passes and counts, every earlier pass of files that differ from its own at most in the text of docs, with any
+  `origin/main`. For 30, what is withdrawn stays as 33 says. A push that ran only the docs tests is not recorded as a pass.
 - [ ] 37. The skills say that a push that ran only the docs tests is the passing result for its commit: nobody runs the
   whole check for it once more, and the Proof of testing quotes the push's message.
 
