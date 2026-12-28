@@ -31,11 +31,16 @@ expect_refused() {
   fi
 }
 
+expect_each() {
+  expectation=$1 group_sentence=$2
+  while IFS= read -r command; do
+    "$expectation" "$group_sentence" "$(write_bash_call "$command")"
+  done
+}
+
 export CLAUDE_CODE_REMOTE_SESSION_ID=cse_A MERGE_COORDINATOR_SESSION=
 
-while IFS= read -r command; do
-  expect_refused 'a merge is refused' "$(write_bash_call "$command")"
-done <<'COMMANDS'
+expect_each expect_refused 'a merge is refused' <<'COMMANDS'
 gh pr merge 5
 gh -R o/r pr merge 5
 gh pr\tmerge 5
@@ -47,18 +52,14 @@ gh api graphql -f query=mergePullRequest
 COMMANDS
 expect_refused 'a merge tool is refused' '{"tool_name":"mcp__github__merge_pull_request"}'
 
-while IFS= read -r command; do
-  expect_refused 'a merge next to a read is refused' "$(write_bash_call "$command")"
-done <<'COMMANDS'
+expect_each expect_refused 'a merge next to a read is refused' <<'COMMANDS'
 gh pr view 5 --json mergeable && gh pr merge 5
 gh pr view 5 --json mergeable\ngh pr merge 5
 gh pr list --search is:merged; gh api -X PUT repos/o/r/pulls/5/merge
 gh pr merge 5 --subject is:merged
 COMMANDS
 
-while IFS= read -r command; do
-  expect_refused 'words of a merge outside a known read are refused' "$(write_bash_call "$command")"
-done <<'COMMANDS'
+expect_each expect_refused 'words of a merge outside a known read are refused' <<'COMMANDS'
 gh pr edit 5 --add-label mergeable
 gh pr edit 5 --add-label merged
 gh pr view 5 --json mergeable_all
@@ -67,9 +68,7 @@ ls /x/merges
 echo \"cwd\":\"gh pr merge 5\"
 COMMANDS
 
-while IFS= read -r command; do
-  expect_allowed 'a command without a merge of a pull request goes through' "$(write_bash_call "$command")"
-done <<'COMMANDS'
+expect_each expect_allowed 'a command without a merge of a pull request goes through' <<'COMMANDS'
 git merge origin/main
 git push -u origin claude/merge-hook
 gh api repos/o/r/pulls/5
@@ -77,9 +76,7 @@ gh api repos/o/r/pulls -f head=claude/merge-hook -f base=main
 dotnet test
 COMMANDS
 
-while IFS= read -r command; do
-  expect_allowed 'a read of what is merged or can be goes through' "$(write_bash_call "$command")"
-done <<'COMMANDS'
+expect_each expect_allowed 'a read of what is merged or can be goes through' <<'COMMANDS'
 gh pr view 5 --json mergeable
 gh pr view 5 --json number,mergeStateStatus,title --jq .mergeStateStatus
 gh pr view 5 --json=mergedAt,mergedBy,mergeCommit
