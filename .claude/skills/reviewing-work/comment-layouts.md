@@ -66,7 +66,7 @@ In this order:
 
 1. First line: `**Proof of testing** for <7-character commit>`
 2. Verdict: **proven**, **partly** or **not proven**, with a few words
-3. Table: **What was run** and **Result** (literal result). For a branch behind main, one row with the result with main merged in locally, naming that main commit
+3. Table: **What was run** and **Result** (literal result). For a branch behind main, one row with the result with main merged in locally, naming that main commit. The full check's row comes from its push, naming the `origin/main` SHA (writing-code-well, "The full check")
 4. **Not tested**: one bullet per step, each with who must do it (writing-pr-descriptions, "How to test", for steps a person runs)
 5. `<details>` with the logs, and screenshots or GIFs wherever applicable ([pictures.md](../writing-pr-descriptions/pictures.md))
 
@@ -84,7 +84,7 @@ Verdict: **partly**. Everything that can run here passed.
 
 | What was run | Result |
 |---|---|
-| `sh .githooks/check` | passed |
+| `sh .githooks/check` (pre-push, `origin/main` `9f8e7d6` merged in) | passed, push exit 0 |
 | Broke `Invoice.Total` once | `Total_adds_tax` failed, then passed after restore |
 | Built with main `9f8e7d6` merged in locally | passed |
 

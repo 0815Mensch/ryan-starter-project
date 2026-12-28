@@ -130,7 +130,7 @@ Stop and report if: the design is ambiguous or another file must change
 Leave to master: the tracker, merge (subagent: push)
 Commit: "<KEY>: <summary>"
 Reviews: <model, effort>
-Reply: session: its last turn's one line alone (`READY`, `BLOCKED` or `DECIDED`, "Messages and reports"). Subagent: no push; branch, commit, files, check result, open issues
+Reply: session: its last turn's one line alone (`READY`, `BLOCKED` or `DECIDED`, "Messages and reports"). Subagent: no push, no check (the master runs it); branch, commit, files, open issues
 ```
 
 A session, started with the chosen model and effort, pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is that line alone. Just before its `READY` line, it is unsubscribed and schedules no `send_later` check: the comments are read at the daily check ("Comments on open pull requests").
@@ -144,7 +144,7 @@ A session's PR: archive the session at once, as it is idle ("Pull requests and b
 A subagent's work:
 
 1. Compare `git status --short` and `git diff --stat` with `Edit only`; revert anything outside it.
-2. Run the full check once (writing-code-well, "The full check"): a subagent does not push, so its commit has no passing result yet. Long output to a file, read only the failing lines; do not take the worker's result. A session's PR already has one from its push: do not run it again.
+2. Run the full check once on its commit (writing-code-well, "The full check"): long output to a file, read only the failing lines; do not take the worker's result.
 3. One fresh reviewer (reviewing-work) gets `Done when` and the git range.
 4. Comment commit and result on the story. Statuses: see handling-tickets.
 
