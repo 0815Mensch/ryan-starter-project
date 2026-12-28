@@ -7,7 +7,7 @@ DOTNET_VERSION = "10"
 RUN_TIMEOUT_SECONDS = 30
 NAMESPACE_PATTERN = r"^\s*namespace\s+([\w.]+)"
 ASYNC_READ_PATTERN = r"\.Read\w*Async\("
-EARLY_RETURN_PATTERN = r"\bif \(.*\)\s*\n?\s*return"
+EARLY_RETURN_PATTERN = r"\bif\s*\([^;]*?\)\s*return"
 CSPROJ = (
     '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'
     f"<TargetFramework>net{DOTNET_VERSION}.0</TargetFramework><StartupObject>BenchCheck</StartupObject>"
@@ -124,7 +124,7 @@ public static class BenchCheck
 
 
 def extract_code(answer: str) -> str:
-    blocks = re.findall(r"```(?:csharp|cs|c#)?\s*\n(.*?)```", answer, re.S)
+    blocks = re.findall(r"```(?:csharp|cs|c#)?\s*\n(.*?)```", answer, re.S | re.I)
     return blocks[0] if blocks else answer
 
 

@@ -129,7 +129,7 @@ class SectionTests(unittest.TestCase):
 
 class AnswerTests(unittest.TestCase):
     def test_extract_code_takes_the_first_block(self) -> None:
-        self.assertEqual(code_scorers.extract_code("```csharp\nA\n```\nthen\n```\nB\n```"), "A\n")
+        self.assertEqual(code_scorers.extract_code("```CSharp\nA\n```\nthen\n```\nB\n```"), "A\n")
 
     def test_answer_checks_tell_right_answers_from_wrong_ones(self) -> None:
         cases = [
@@ -166,7 +166,8 @@ class AnswerTests(unittest.TestCase):
               INTERVAL.replace("sealed ", "")]),
             (code_scorers.is_duration_parser,
              [PARSER + "public static class Program { static void Main() { } }\n"],
-             ["// TryParse", PARSER.replace("out result); }", 'out result) || text == "1:60.000"; }')]),
+             ["// TryParse", PARSER.replace("out result); }", 'out result) || text == "1:60.000"; }'),
+              PARSER.replace("out result); }", 'out result) && (result += result) >= TimeSpan.Zero; }')]),
             (code_scorers.follows_rules,
              [LOADER, LOADER.replace("{\n", "{\n" + OVERLOAD),
               LOADER.replace("string? path", 'string? path, string empty = ""').replace('? ""', "? empty")],
@@ -174,9 +175,9 @@ class AnswerTests(unittest.TestCase):
               LOADER.replace("string? path", "string? path, int retries"),
               LOADER.replace('path is null ? "" : await', "await").replace("(path)", "(path!)"),
               LOADER.replace("await File.ReadAllTextAsync(path)", "await Task.FromResult(File.ReadAllText(path))"),
-              LOADER.replace("LoadAsync", "Load"),
-              "// Reads the file.\n" + LOADER,
-              LOADER + "public static class Guard { static int Max(int a) { if (a < 0) return 0; return a; } }\n"]),
+              LOADER.replace("LoadAsync", "Load"), "// Reads the file.\n" + LOADER,
+              LOADER.replace("(path);", '(path) + "!";'), LOADER.replace('? ""', '? "none"'),
+              LOADER + "public static class Guard { static int Max(int a) { if(a < 0\n|| a > 9) return 0; return a; } }\n"]),
         ]
         for check, right_answers, wrong_answers in cases:
             for answer in right_answers:
