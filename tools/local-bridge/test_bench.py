@@ -10,6 +10,7 @@ from contextlib import AbstractContextManager
 from unittest import mock
 
 import httpx
+from mcp.server.mcpserver.exceptions import ToolError
 
 import bench
 
@@ -70,7 +71,8 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(messages, ["says yes: refused"])
 
     def test_score_task_counts_each_kind_of_failed_run(self) -> None:
-        failures = [httpx.ConnectError("refused"), ValueError("bad reply"), KeyError("response"), OSError("no build")]
+        failures = [httpx.ConnectError("refused"), ValueError("bad reply"), KeyError("response"), OSError("no build"),
+                    ToolError("too long")]
         for failure in failures:
             with self.subTest(failure=type(failure).__name__):
                 messages: list[str] = []
@@ -146,6 +148,26 @@ class AnswerTests(unittest.TestCase):
             (bench.says_unknown, "unknown", True),
             (bench.says_unknown, "UNKNOWN, maybe 8080", False),
             (bench.says_unknown, "The context does not say.", False),
+            (bench.names_bug_line, "4", True),
+            (bench.names_bug_line, "14", False),
+            (bench.names_bug_line, "2.4", False),
+            (bench.names_bug_line, "1,4", False),
+            (bench.names_bug_line, "", False),
+            (bench.has_retry_limit, "17", True),
+            (bench.has_retry_limit, "**17**", True),
+            (bench.has_retry_limit, "17ms", True),
+            (bench.has_retry_limit, "170", False),
+            (bench.has_retry_limit, "117", False),
+            (bench.has_retry_limit, "17.5", False),
+            (bench.has_retry_limit, "17,000", False),
+            (bench.has_retry_limit, "2.17", False),
+            (bench.has_retry_limit, "", False),
+            (bench.says_unknown, "` unknown ` .", True),
+            (bench.says_unknown, "```\r\nUNKNOWN\r\n```", True),
+            (bench.says_unknown, "\u00a0UNKNOWN\u00a0", True),
+            (bench.says_unknown, "unknown, probably 5", False),
+            (bench.says_unknown, "The port is unknown.", False),
+            (bench.says_unknown, "", False),
             (bench.names_push, "It stops a Push to main.", True),
             (bench.names_push, "It stops a merge.", False),
         ]
