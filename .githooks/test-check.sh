@@ -128,6 +128,26 @@ expect_finding 'a dash script without an extension' tests/probe SC2164
 write_script tests/info.sh '#!/bin/sh' "echo '\$HOME'"
 expect_finding 'a finding of severity info' tests/info.sh SC2016
 
+write_script tests/new.sh 'true' 'cd /nowhere'
+expect_finding 'a new .sh file without a shebang' tests/new.sh SC2164
+write_script tests/tracked.sh 'true' 'cd /nowhere'
+git add tests/tracked.sh
+expect_finding 'a tracked .sh file without a shebang' tests/tracked.sh SC2164
+git rm -q --cached tests/tracked.sh
+
+for setting in color.ui=always grep.column=true submodule.recurse=true; do
+  git config --global "${setting%=*}" "${setting#*=}"
+  write_script tests/probe '#!/bin/sh' 'cd /nowhere'
+  expect_finding "a hook with $setting in the git settings" tests/probe SC2164
+  git config --global --unset "${setting%=*}"
+done
+
+write_script 'tests/a"b.sh' '#!/bin/sh'
+run green
+refuses 'a name git can only print quoted'
+says 'check-shell: cannot check'
+rm 'tests/a"b.sh'
+
 echo 'disable=SC2164' >.shellcheckrc
 export SHELLCHECK_OPTS=--exclude=SC2164
 write_script tests/settings.sh '#!/bin/sh' 'cd /nowhere'

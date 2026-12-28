@@ -1,5 +1,4 @@
 #!/bin/sh
-# Runs the pinned shellcheck over every shell script of the repository. Run it from the root.
 set -eu
 
 release=v0.11.0
@@ -57,7 +56,9 @@ download_shellcheck() (
 list_shell_scripts() {
   git -c core.quotePath=false ls-files --cached --others --exclude-standard -- '*.sh'
   # This file is a match, so a failing git grep is always an error.
-  git -c core.quotePath=false grep --untracked -I --line-number --extended-regexp "$shebang_pattern" >"$tmp/shebangs"
+  # The flags overrule git settings of the user that would change the output or refuse --untracked.
+  git -c core.quotePath=false grep --untracked -I --line-number --extended-regexp \
+    --no-color --no-column --no-recurse-submodules "$shebang_pattern" >"$tmp/shebangs"
   sed -n 's/:1:#!.*//p' "$tmp/shebangs"
 }
 
@@ -81,12 +82,11 @@ list_shell_scripts >"$tmp/scripts"
 sort -u "$tmp/scripts" >"$tmp/sorted_scripts"
 set --
 while IFS= read -r script; do
-  # A deleted script stays listed until the deletion is staged.
+  case $script in '"'*) die "cannot check a script with such a name: $script" ;; esac
   if [ -f "$script" ]; then
     set -- "$@" "$script"
   fi
 done <"$tmp/sorted_scripts"
-# With core.autocrlf the checkout adds carriage returns that the commit does not have.
 if [ "$(git config core.autocrlf)" = true ]; then
   copy_without_carriage_returns "$tmp/copy" "$@"
   cd "$tmp/copy"
