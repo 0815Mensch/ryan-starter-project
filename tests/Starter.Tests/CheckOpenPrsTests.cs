@@ -325,9 +325,9 @@ public sealed partial class CheckOpenPrsTests : IDisposable
         return ProgramRun.Start(PrepareRun());
     }
 
-    private ProcessStartInfo PrepareRun()
+    private ProcessStartInfo PrepareRun(params string[] arguments)
     {
-        ProcessStartInfo start = ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _clone);
+        ProcessStartInfo start = ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _clone, arguments);
         _gh.PutFirstOnPath(start);
         start.Environment["TMPDIR"] = _temporary;
         return start;
