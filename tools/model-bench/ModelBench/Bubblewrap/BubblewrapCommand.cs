@@ -17,8 +17,11 @@ public sealed record BubblewrapCommand(string PackageFolder)
     private static readonly string PasswordFile =
         Path.Combine(AppContext.BaseDirectory, nameof(Bubblewrap), "passwd");
 
+    private const string StartWithFilter = "exec \"$@\" 3< <(printf \"$0\")";
+
     private static readonly string[] Isolation =
     [
+        "--seccomp", "3",
         "--unshare-all",
         "--unshare-user",
         "--disable-userns",
@@ -45,6 +48,8 @@ public sealed record BubblewrapCommand(string PackageFolder)
         "--ro-bind", PasswordFile, "/etc/passwd",
     ];
 
+    private static readonly string[] KeyLists = ["/proc/keys", "/proc/key-users"];
+
     private static readonly string[] ReadOnlyFolders =
     [
         "--remount-ro", "/proc",
@@ -70,6 +75,7 @@ public sealed record BubblewrapCommand(string PackageFolder)
         string gitFolder = Path.Combine(copy, ".git");
         return
         [
+            "bash", "-c", StartWithFilter, SystemCallFilter.FormatForPrintf(),
             "env", "-i", $"PATH={ProgramFolders}", "bwrap",
             .. Isolation,
             .. SystemFolders,
@@ -77,6 +83,7 @@ public sealed record BubblewrapCommand(string PackageFolder)
             .. Git.ListSettingsFiles(workFolder).SelectMany(file => new[] { "--ro-bind", file, file }),
             "--bind", copy, copy,
             "--ro-bind", gitFolder, gitFolder,
+            .. KeyLists.Where(File.Exists).SelectMany(list => new[] { "--ro-bind", "/dev/null", list }),
             .. ReadOnlyFolders,
             "--chdir", copy,
             .. ListVariables(variables).SelectMany(variable => new[] { "--setenv", variable.Key, variable.Value }),

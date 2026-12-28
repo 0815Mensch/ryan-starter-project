@@ -25,6 +25,8 @@ public sealed class BubblewrapCheck(IReadOnlyList<string> hiddenPaths)
         [ "$(wc -l < /proc/net/route)" = 1 ] || echo 'there is a route'
         [ "$(sed -n '3,$s/^ *\([^:]*\):.*/\1/p' /proc/net/dev)" = lo ] || echo 'there is a network device'
         if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then echo 'a port of the computer can be reached'; fi
+        if head -c 1 /proc/keys >/dev/null 2>&1; then echo 'the keys of the computer can be seen'; fi
+        grep -q '^Seccomp:[[:space:]]*2$' /proc/self/status || echo 'system calls are not filtered'
         for program in dotnet git; do
           [ -x "$(command -v "$program")" ] || echo "$program is missing"
         done

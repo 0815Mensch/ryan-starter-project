@@ -10,6 +10,8 @@ namespace ModelBench.Tests;
 
 internal sealed class BubblewrapFixture : IDisposable
 {
+    public const string TokenOfTheUser = "token-of-the-user";
+
     public static readonly TimeSpan Generous = TimeSpan.FromMinutes(5);
 
     private readonly MockRepository _repository = MockRepository.Create("\n");
@@ -21,6 +23,9 @@ internal sealed class BubblewrapFixture : IDisposable
         Workspace = Workspace.Create(_repository.Files, _repository.ReadTicket(), _workFolder);
         GitEnvironment = Git.CreateBenchEnvironment(_workFolder);
         UserVariables = UserEnvironment.Read();
+        PackageFolder = UserVariables.GetValueOrDefault(
+            "NUGET_PACKAGES",
+            Path.Combine(UserVariables["HOME"], ".nuget", "packages"));
         Directory.CreateDirectory(ResultsFolder);
     }
 
@@ -38,20 +43,34 @@ internal sealed class BubblewrapFixture : IDisposable
 
     public string HomeFolder => UserVariables["HOME"];
 
-    public string PackageFolder =>
-        UserVariables.GetValueOrDefault("NUGET_PACKAGES", Path.Combine(HomeFolder, ".nuget", "packages"));
+    public string PackageFolder { get; }
 
     public IReadOnlyList<string> Words => new BubblewrapCommand(PackageFolder).ListWords(Copy, GitEnvironment);
 
-    public BubblewrapBuildHost CreateHost() =>
-        new BubblewrapBuildHost(_repository.Files, ResultsFolder, UserVariables);
+    public BubblewrapBuildHost CreateHost() => CreateHostThatHides(RepositoryFolder, ResultsFolder, HomeFolder);
+
+    public BubblewrapBuildHost CreateHostThatHides(string repository, string results, string home) =>
+        new BubblewrapBuildHost(
+            new RepositoryFiles(repository),
+            results,
+            new Dictionary<string, string>(UserVariables)
+            {
+                ["HOME"] = home,
+                ["NUGET_PACKAGES"] = UserVariables.GetValueOrDefault("NUGET_PACKAGES", PackageFolder),
+            });
+
+    public Task<ShellWrapper> PrepareRunAsync(BubblewrapBuildHost host) =>
+        host.PrepareRunAsync(_repository.ReadTicket(), Workspace, GitEnvironment);
 
     public BubblewrapCheck CreateCheck() => new BubblewrapCheck([RepositoryFolder, HomeFolder, ResultsFolder]);
 
     public Task<BuildRun> TryAsync(string script) => TryAsync(script, Generous);
 
     public Task<BuildRun> TryAsync(string script, TimeSpan limit) =>
-        CreateHost().RunAsync(Copy, CreateRequest("bash", ["-c", script]) with { TimeLimit = limit });
+        TryAsync(CreateHost(), script, limit);
+
+    public Task<BuildRun> TryAsync(BubblewrapBuildHost host, string script, TimeSpan limit) =>
+        host.RunAsync(Copy, CreateRequest("bash", ["-c", script]) with { TimeLimit = limit });
 
     public Task<ProcessOutcome> StartAsync(string script) =>
         BubblewrapCommand.RunAsync(Words, CreateRequest("bash", ["-c", script]));

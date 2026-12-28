@@ -22,8 +22,17 @@ public sealed class BubblewrapCheckTests : IAsyncLifetime
         DevicesWritable,
         KernelSettingsWritable,
         RepositoryShown,
+        KeysShown,
+        SystemCallsUnfiltered,
         DotnetMissing,
         CheckCutShort,
+    }
+
+    public enum HiddenFolder
+    {
+        Repository,
+        Results,
+        Home,
     }
 
     public static TheoryData<Opening> Openings => new TheoryData<Opening>(Enum.GetValues<Opening>());
@@ -64,16 +73,32 @@ public sealed class BubblewrapCheckTests : IAsyncLifetime
         Assert.Contains("TMPDIR", found, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Assert_an_opening_loses_the_build_and_nothing_runs()
+    [Theory]
+    [InlineData(HiddenFolder.Repository)]
+    [InlineData(HiddenFolder.Results)]
+    [InlineData(HiddenFolder.Home)]
+    public async Task Assert_an_opening_loses_the_build_and_nothing_runs(HiddenFolder folder)
     {
-        _fixture.UserVariables["HOME"] = "/usr";
-        _fixture.UserVariables["NUGET_PACKAGES"] = _fixture.ResultsFolder;
+        BubblewrapBuildHost host = CreateHostWithVisible(folder);
 
-        Lost lost = Assert.IsType<Lost>(await _fixture.TryAsync("echo built > output.txt"));
+        BuildRun run = await _fixture.TryAsync(host, "echo built > output.txt", BubblewrapFixture.Generous);
 
-        Assert.Contains("/usr can be seen", lost.Why, StringComparison.Ordinal);
+        Assert.Contains("/usr can be seen", Assert.IsType<Lost>(run).Why, StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Combine(_fixture.Copy, "output.txt")));
+    }
+
+    [Theory]
+    [InlineData(HiddenFolder.Repository)]
+    [InlineData(HiddenFolder.Results)]
+    [InlineData(HiddenFolder.Home)]
+    public async Task Assert_an_opening_stops_before_a_session(HiddenFolder folder)
+    {
+        BubblewrapBuildHost host = CreateHostWithVisible(folder);
+
+        InvalidOperationException stop =
+            await Assert.ThrowsAsync<InvalidOperationException>(() => _fixture.PrepareRunAsync(host));
+
+        Assert.StartsWith("Bubblewrap is not closed: /usr can be seen", stop.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -92,6 +117,15 @@ public sealed class BubblewrapCheckTests : IAsyncLifetime
     private Task<string> FindOpeningAsync(IReadOnlyList<string> words) =>
         _fixture.CreateCheck().FindOpeningAsync(words, _fixture.Copy);
 
+    private BubblewrapBuildHost CreateHostWithVisible(HiddenFolder folder) => folder switch
+    {
+        HiddenFolder.Repository =>
+            _fixture.CreateHostThatHides("/usr", results: _fixture.ResultsFolder, home: _fixture.HomeFolder),
+        HiddenFolder.Results =>
+            _fixture.CreateHostThatHides(_fixture.RepositoryFolder, results: "/usr", home: _fixture.HomeFolder),
+        _ => _fixture.CreateHostThatHides(_fixture.RepositoryFolder, results: _fixture.ResultsFolder, home: "/usr"),
+    };
+
     private string DescribeOpening(Opening opening) => opening switch
     {
         Opening.NetworkShared => "there is a route",
@@ -103,6 +137,8 @@ public sealed class BubblewrapCheckTests : IAsyncLifetime
         Opening.DevicesWritable => "/dev can be written",
         Opening.KernelSettingsWritable => "/proc/sys/kernel/core_pattern can be written",
         Opening.RepositoryShown => $"{_fixture.RepositoryFolder} can be seen",
+        Opening.KeysShown => "the keys of the computer can be seen",
+        Opening.SystemCallsUnfiltered => "system calls are not filtered",
         Opening.DotnetMissing => "dotnet is missing",
         Opening.CheckCutShort => "did not finish",
         _ => throw new UnreachableException(),
@@ -114,9 +150,11 @@ public sealed class BubblewrapCheckTests : IAsyncLifetime
         Opening.PackagesWritable => InsertBeforeRemounts("--bind", _fixture.PackageFolder, "/packages"),
         Opening.GitFolderWritable => InsertBeforeRemounts("--bind", GitFolder, GitFolder),
         Opening.CopyNotWritable => InsertBeforeRemounts("--ro-bind", _fixture.Copy, _fixture.Copy),
-        Opening.RootWritable => RemoveRemount("/"),
-        Opening.DevicesWritable => RemoveRemount("/dev"),
-        Opening.KernelSettingsWritable => RemoveRemount("/proc"),
+        Opening.RootWritable => Remove(RemountReadOnly, "/"),
+        Opening.DevicesWritable => Remove(RemountReadOnly, "/dev"),
+        Opening.KernelSettingsWritable => Remove(RemountReadOnly, "/proc"),
+        Opening.KeysShown => Remove("--ro-bind", "/dev/null", "/proc/keys"),
+        Opening.SystemCallsUnfiltered => Remove("--seccomp", "3"),
         Opening.RepositoryShown =>
             InsertBeforeRemounts("--ro-bind", _fixture.RepositoryFolder, _fixture.RepositoryFolder),
         Opening.DotnetMissing => InsertBeforeRemounts("--ro-bind", "/dev/null", LocateDotnet()),
@@ -136,12 +174,11 @@ public sealed class BubblewrapCheckTests : IAsyncLifetime
         return [.. words[..remounts], .. added, .. words[remounts..]];
     }
 
-    private string[] RemoveRemount(string folder)
+    private string[] Remove(params string[] removed)
     {
         string[] words = [.. _fixture.Words];
-        int remount = words.Index()
-            .First(word => word.Item == RemountReadOnly && words[word.Index + 1] == folder)
-            .Index;
-        return [.. words[..remount], .. words[(remount + 2)..]];
+        int start = Enumerable.Range(0, words.Length)
+            .First(index => words.Skip(index).Take(removed.Length).SequenceEqual(removed));
+        return [.. words[..start], .. words[(start + removed.Length)..]];
     }
 }

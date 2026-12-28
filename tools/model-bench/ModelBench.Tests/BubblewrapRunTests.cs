@@ -36,7 +36,7 @@ public sealed class BubblewrapRunTests(BubblewrapRun run) : IClassFixture<Bubble
         Assert.Contains("+HOME=/home/bench", change, StringComparison.Ordinal);
         Assert.Contains("+repository closed", change, StringComparison.Ordinal);
         Assert.Contains("+devices lo", change, StringComparison.Ordinal);
-        Assert.DoesNotContain(BubblewrapRun.Token, change, StringComparison.Ordinal);
+        Assert.DoesNotContain(BubblewrapFixture.TokenOfTheUser, change, StringComparison.Ordinal);
     }
 
     [Fact]

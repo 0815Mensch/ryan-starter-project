@@ -7,8 +7,6 @@ namespace ModelBench.Tests;
 
 public sealed class BubblewrapRun : IDisposable
 {
-    public const string Token = "token-of-the-user";
-
     private const string LooksAround = "src/Toolshed/Directory.Build.targets";
 
     private readonly MockRepository _repository = MockRepository.Create("\n");
@@ -23,7 +21,7 @@ public sealed class BubblewrapRun : IDisposable
 
     public BubblewrapRun()
     {
-        _userVariables["GH_TOKEN"] = Token;
+        _userVariables["GH_TOKEN"] = BubblewrapFixture.TokenOfTheUser;
         _session = new MockShellSession(MendFeeAndLookAround, command: "dotnet build", _userVariables);
         _exitCode = new Lazy<Task<ExitCode>>(StartAsync);
     }

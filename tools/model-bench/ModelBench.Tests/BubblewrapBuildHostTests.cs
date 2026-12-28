@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using ModelBench.Copies;
 using ModelBench.Sessions;
 
@@ -8,8 +9,6 @@ namespace ModelBench.Tests;
 
 public sealed class BubblewrapBuildHostTests : IAsyncLifetime
 {
-    private const string Token = "token-of-the-user";
-
     private const string ShowsEveryVariable = "env; cat /proc/[0-9]*/environ | tr '\\0' '\\n'";
 
     private readonly BubblewrapFixture _fixture = new BubblewrapFixture();
@@ -31,6 +30,14 @@ public sealed class BubblewrapBuildHostTests : IAsyncLifetime
         ProgramOnTheComputer,
         Internet,
         ProxyOfTheUser,
+    }
+
+    public enum SystemCall
+    {
+        ReadKeyring,
+        AddKey,
+        SocketToTheMachineAround,
+        IoUring,
     }
 
     public async ValueTask InitializeAsync() => await BubblewrapOrSkip.StartAsync();
@@ -71,9 +78,10 @@ public sealed class BubblewrapBuildHostTests : IAsyncLifetime
     [Fact]
     public async Task Assert_a_process_of_the_computer_cannot_be_seen()
     {
-        string commands = await _fixture.ReadAsync("cat /proc/[0-9]*/comm | sort -u");
+        string commands = await _fixture.ReadAsync(
+            "for file in /proc/[0-9]*/comm; do read -r name < $file; echo $name; done");
 
-        Assert.Equal("bash\nbwrap\ncat\nsort\n", commands);
+        Assert.Equal("bwrap\nbash\n", commands);
     }
 
     [Fact]
@@ -121,6 +129,26 @@ public sealed class BubblewrapBuildHostTests : IAsyncLifetime
     [InlineData("example.com")]
     public async Task Assert_no_name_is_resolved(string name) =>
         Assert.Equal("closed\n", await _fixture.ReadAsync($"getent hosts {name} && echo open || echo closed"));
+
+    [Theory]
+    [InlineData(SystemCall.ReadKeyring, "syscall(250, 0, -3, 0)", "Operation not permitted")]
+    [InlineData(
+        SystemCall.AddKey,
+        "syscall(248, my $type = 'user', my $name = 'shelf', my $key = 'oak', 3, -1)",
+        "Operation not permitted")]
+    [InlineData(
+        SystemCall.SocketToTheMachineAround,
+        "syscall(41, 40, 1, 0)",
+        "Address family not supported by protocol")]
+    [InlineData(SystemCall.IoUring, "syscall(425, 1, my $settings = 'empty' x 24)", "Function not implemented")]
+    public async Task Assert_what_no_namespace_closes_is_refused(SystemCall call, string script, string refusal)
+    {
+        Assert.SkipUnless(RuntimeInformation.OSArchitecture == Architecture.X64, "The numbers are those of x64.");
+
+        string answer = await _fixture.ReadAsync($"perl -e 'print {script.Replace('\'', '"')} == -1 ? $! : q(open)'");
+
+        Assert.True(answer == refusal, $"{call}: {answer}");
+    }
 
     [Fact]
     public async Task Assert_no_variable_of_the_user_is_handed_to_a_build()
@@ -174,15 +202,15 @@ public sealed class BubblewrapBuildHostTests : IAsyncLifetime
     private static void AssertNoVariableOfTheUser(string variables)
     {
         Assert.Contains("HOME=/home/bench", variables, StringComparison.Ordinal);
-        Assert.DoesNotContain(Token, variables, StringComparison.Ordinal);
+        Assert.DoesNotContain(BubblewrapFixture.TokenOfTheUser, variables, StringComparison.Ordinal);
         Assert.DoesNotContain("PROXY", variables, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("LC_ALL", variables, StringComparison.Ordinal);
     }
 
     private void SetVariablesOfTheUser()
     {
-        _fixture.UserVariables["GH_TOKEN"] = Token;
-        _fixture.UserVariables["HTTPS_PROXY"] = $"http://{Token}@proxy.invalid:3128";
+        _fixture.UserVariables["GH_TOKEN"] = BubblewrapFixture.TokenOfTheUser;
+        _fixture.UserVariables["HTTPS_PROXY"] = $"http://{BubblewrapFixture.TokenOfTheUser}@proxy.invalid:3128";
         _fixture.UserVariables["LC_ALL"] = "C";
     }
 

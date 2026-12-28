@@ -84,11 +84,12 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 |---|---|
 | Can be written | The copy without its `.git`, and a home and `/tmp` in memory, both empty at first and gone after the command |
 | Can be read | `/usr`, the NuGet folder, the copy's `.git` and two git settings files of the runner |
-| Is not there | The repository, your home, the results, the rest of `/etc`, other programs, any network, your variables |
+| Is not there | The repository, your home, the results, the rest of `/etc`, other programs, any network, your variables, the keys in the kernel's keyring |
 | Rights | An ordinary user without any capability, who cannot make a sandbox of its own. All it started ends with the command |
 
 - Before a session and before each build, the runner looks from inside whether this holds. Before the first session of a ticket it also builds the unchanged start. If one fails, it stops with the reason and stores nothing.
 - The temporary folder (`TMPDIR`) must not lie inside your home, the repository or the results.
+- The kernel refuses the calls for its keyring, for `io_uring` and for sockets other than Unix, IP and netlink ones, since no sandbox folder or network setting closes them. The runner knows the numbers of these calls for x64 and Arm64, and stops on another processor.
 - `dotnet` and `git` must be in `/usr/bin`. A .NET SDK elsewhere is not found.
 - Setups with skills or a local model are refused.
 - [The guard](#what-its-shell-may-run) decides as before. It then hands Claude Code the same command inside the sandbox. The log and the transcript keep the command the model gave.
