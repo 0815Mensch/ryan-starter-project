@@ -1,9 +1,12 @@
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Starter.Tests;
 
 public sealed class SharedCodeHashTests : IDisposable
 {
+    private const int HashCharacters = 12;
+
     private const string SharedCodeSwitchLine = "#:property UsesSharedTools=true";
 
     private const string SharedFolderName = "shared";
@@ -104,7 +107,8 @@ public sealed class SharedCodeHashTests : IDisposable
                 .Append(File.ReadAllText(file).ReplaceLineEndings("\n"));
         }
 
-        return ContentHash.OfText(namesAndContents.ToString());
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(namesAndContents.ToString()));
+        return Convert.ToHexStringLower(hash)[..HashCharacters];
     }
 
     private void WriteSharedFile(string name, string content) =>
