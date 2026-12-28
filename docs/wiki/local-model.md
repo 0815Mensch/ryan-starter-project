@@ -39,6 +39,8 @@ No model is recommended until it passes the benchmark. Test each model before yo
 
     uv run --directory tools/local-bridge --locked bench.py <model>
 
+Warning: to judge the code tasks, the benchmark builds and runs the code the model wrote on your PC, with your rights and without a sandbox.
+
 The kinds of work are in [AGENTS.md](../../AGENTS.md#local-model-only-where-its-tools-exist).
 
 ## Traps
