@@ -19,9 +19,8 @@ A coding assistant does the coding. Who accepts a pull request is written in the
 | [Writing code well](../../.claude/skills/writing-code-well/SKILL.md) | Test first, accessibility, test layers, checklist before review |
 | [Reviewing work](../../.claude/skills/reviewing-work/SKILL.md) | Who reviews what, and when a review is clean |
 | [Review pass](../../.claude/skills/review-pass/SKILL.md) | The instructions one reviewer gets |
+| [Review and proof comments](../../.claude/skills/reviewing-work/comment-layouts.md) | The layout and an example of the review and proof comments on a PR |
 | [Reviewer](../../.claude/agents/reviewer.md) | The agent type a review runs as: no edit or subagent tools |
-| [Check runner](../../.claude/agents/check-runner.md) | A small agent that runs the repo's check and returns only what failed |
-| [Ticket keeper](../../.claude/agents/ticket-keeper.md) | A small agent that updates tickets and looks them up |
 | [Handling PR feedback](../../.claude/skills/handling-pr-feedback/SKILL.md) | How review comments are answered |
 | [Handling tickets](../../.claude/skills/handling-tickets/SKILL.md) | Epics, stories and statuses |
 | [Writing PR descriptions](../../.claude/skills/writing-pr-descriptions/SKILL.md) | PR template, test steps and proof |

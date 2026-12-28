@@ -6,18 +6,18 @@ internal sealed record ProgramRun(int ExitCode, string Output, string Errors)
 {
     public string FirstErrorLine => Errors.Trim().Split('\n')[0].Trim();
 
-    public static ProgramRun Start(ProcessStartInfo start)
+    public static ProgramRun Start(ProcessStartInfo start, string input = "")
     {
         start.RedirectStandardInput = true;
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
         using Process process = Process.Start(start)
             ?? throw new InvalidOperationException($"{start.FileName} did not start.");
-        process.StandardInput.Close();
+        Task<string> output = process.StandardOutput.ReadToEndAsync();
         Task<string> errors = process.StandardError.ReadToEndAsync();
-        string output = process.StandardOutput.ReadToEnd();
+        Send(process.StandardInput, input);
         process.WaitForExit();
-        return new ProgramRun(process.ExitCode, output, errors.GetAwaiter().GetResult());
+        return new ProgramRun(process.ExitCode, output.GetAwaiter().GetResult(), errors.GetAwaiter().GetResult());
     }
 
     public static ProgramRun Start(string program, params string[] arguments) =>
@@ -29,5 +29,20 @@ internal sealed record ProgramRun(int ExitCode, string Output, string Errors)
         return run.ExitCode == 0
             ? run.Output
             : throw new InvalidOperationException($"{program} failed: {run.FirstErrorLine}");
+    }
+
+    private static void Send(StreamWriter standardInput, string input)
+    {
+        try
+        {
+            using (standardInput)
+            {
+                standardInput.Write(input);
+            }
+        }
+        catch (IOException)
+        {
+            // The program stopped reading: its exit code and errors say why.
+        }
     }
 }
