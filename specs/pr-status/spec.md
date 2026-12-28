@@ -10,7 +10,7 @@ A session spends many calls to learn the state of the open pull requests. `(cd t
 
 ### Named pull requests
 - [ ] 10. Given pull request numbers as arguments, then only those open pull requests, drafts included, get a line, in the order of the list and each once however often it is named. Nothing but the list is read about the others. Without numbers every one is printed, as before.
-- [ ] 11. Given a number that is no open pull request (closed or unknown, also when none is open), then a line before the others says so, the other named ones are still printed, and it exits with 1.
+- [ ] 11. Given a number that is no open pull request (closed or unknown), then the output is one line saying so for each such number, followed by the lines of the other named ones, and it exits with 1. With no named one open, also when no pull request is open at all, those first lines are the whole output. A failed read still gives only the line of criterion 5.
 - [ ] 12. Given an argument that is no positive whole number, then one line names every such argument, nothing is read and it exits with 1.
 
 ### Speed
@@ -33,7 +33,8 @@ A session spends many calls to learn the state of the open pull requests. `(cd t
 - `tools/shared/PullRequestNumbers.cs`, used by both tools:
   - `int Run(string[] arguments, Func<List<int>, int> report)`: with an argument that is no positive whole number it prints `Not a pull request number: <them, comma separated>` and returns 1; else it returns what `report` returns for the numbers, each once.
   - `PullRequestChoice<T> Choose<T>(List<T> listed, List<int> numbers, Func<T, int> readNumber)`: `Chosen` is all of `listed` without numbers, else the named ones in the order of `listed`; `Missing` is the numbers not in it.
-- Each tool chooses right after reading the list and prints its own line for a missing number: `#<n> is not an open pull request: not listed`, or in check-open-prs `#<n> is not an open ready pull request: not checked`.
+- Each tool chooses before it reads anything about a single pull request, from the list it would print without numbers: pr-status from all open ones, check-open-prs from the ready ones. Its own line for a missing number comes before the others: `#<n> is not an open pull request: not listed`, or in check-open-prs `#<n> is not an open ready pull request: not checked`.
+- pr-status says `No open pull request in <repository>.` only without numbers.
 
 ## Slices
-1. Both tools take pull request numbers - tests: criteria 10 to 12
+1. Both tools take pull request numbers - tests: criteria 7 and 10 to 12

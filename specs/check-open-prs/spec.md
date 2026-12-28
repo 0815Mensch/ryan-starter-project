@@ -13,7 +13,7 @@ While CI is skipped, every open pull request that is ready (not a draft) and not
 
 ### Named pull requests
 - [ ] 13. Given pull request numbers as arguments, then only those are checked and get a line, in the order of the list, each once however often it is named, and the last line counts only them. A named fork is skipped as in criterion 4. Without numbers every one is checked, as before.
-- [ ] 14. Given a number that is no open ready pull request (closed, unknown or a draft), then a line before the others says so, the last line counts it as failed, and it exits with 1. The other named ones are still checked.
+- [ ] 14. Given a number that is no open ready pull request (closed, unknown or a draft), then a line before the others says so, the other named ones are still checked, and it exits with 1. The last line does not count it as checked or failed but ends with `<n> not checked`: `all pass`, `<m> failed`, `<n> not checked` or `<m> failed, <n> not checked`.
 - [ ] 15. Given an argument that is no positive whole number, then one line names every such argument, nothing is checked and it exits with 1.
 
 ### Speed
@@ -31,7 +31,7 @@ While CI is skipped, every open pull request that is ready (not a draft) and not
 - [x] 7. The coordinating-subagents skill says to use it.
 
 ## Design
-As in [pr-status](../pr-status/spec.md), "Design": both tools share the rule for the numbers.
+As in [pr-status](../pr-status/spec.md), "Design": both tools share the rule for the numbers. This tool chooses from the list after the drafts are left out.
 
 ## Slices
-1. Both tools take pull request numbers - tests: criteria 13 to 15 here, 10 to 12 of pr-status
+1. Both tools take pull request numbers - tests: criteria 13 to 15 here; 7 and 10 to 12 of pr-status
