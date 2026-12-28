@@ -2,7 +2,7 @@
 #:property RestoreLockedMode=true
 #:property UsesSharedTools=true
 #:property SharedHash=0eaa0a47e702
-#:property ToolHash=028f20576d70
+#:property ToolHash=0ed6670a5502
 using System.ComponentModel;
 using System.Text.Json;
 

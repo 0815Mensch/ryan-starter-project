@@ -49,7 +49,6 @@ internal static class BranchUpdate
                 $"not pushed, without {FileTheHookAsksFor} the pre-push hook would not check it"));
     }
 
-    // No force option: git refuses a branch that moved.
     public static Verdict Push(string commit, string branch, string log)
     {
         ProgramRun push = ProgramRun.Start(
@@ -75,7 +74,6 @@ internal static class BranchUpdate
             : new Unknown(TreeCheck.WriteLog("not pushed, the push was refused", output, log));
     }
 
-    // The hook's line starts in the middle of another one when the check's last line has no end.
     private static bool IsRefused(string[] errorLines, string commit, string reason) =>
         Array.Exists(errorLines, line => line.EndsWith($"{HookRefusal}{commit} {reason}", StringComparison.Ordinal));
 
