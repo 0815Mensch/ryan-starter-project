@@ -15,6 +15,10 @@ All documents: [wiki](docs/README.md).
 
 2. Follow the [setup guide](docs/setup-guide.md). The first Claude Code session in the copy offers to walk you through it, one step at a time: renaming the sample, checking, committing and the optional settings.
 
+## Join a project that already exists
+
+If the project is already on GitHub and you were added to it, clone it instead and follow [Joining a project that already exists](docs/setup-guide.md#joining-a-project-that-already-exists) in the setup guide.
+
 ## Build
 
 Needs the .NET 10 SDK and [uv](https://docs.astral.sh/uv/). On Ubuntu 24.04, `./install.sh` sets up both.
