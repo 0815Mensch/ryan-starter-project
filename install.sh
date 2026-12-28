@@ -31,7 +31,7 @@ apt_install() {
 
 # /opt and /usr/local/bin, so that every user can run it.
 install_uv() {
-    [[ -x $pipx ]] || apt_install ca-certificates pipx
+    [[ -x "$pipx" ]] || apt_install ca-certificates pipx
     run_as_root env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin "$pipx" install "uv==$uv_version" </dev/null
 }
 
