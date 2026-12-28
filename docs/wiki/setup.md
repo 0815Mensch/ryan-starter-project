@@ -47,7 +47,7 @@ EOF
 ```
 
 - The `mcp__claude-code-remote__` tools are for workers only. The coordinating session needs them (scheduling, environments, archiving), so it never runs with this list.
-- A worker under these settings cannot schedule checks: `send_later` and `ScheduleWakeup` are blocked. It follows its PR through `subscribe_pr_activity` events, and names no scheduled task when it hands over.
+- A worker under these settings cannot schedule checks: `send_later` and `ScheduleWakeup` are blocked. It follows its PR through `subscribe_pr_activity` events.
 - Add a tracker connector to the list only for work that never uses the tracker. A connector can also appear under an ID name, which then needs its own entry; put no real ID in the repository.
 - Verify with a new session that lists its tools: the blocked tools must be missing. Measured: an "ok" session loads 81,913 tokens of context with the full tool set and 43,187 with this list; memory tools are absent there.
 

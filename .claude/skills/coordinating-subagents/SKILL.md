@@ -1,6 +1,6 @@
 ---
 name: coordinating-subagents
-description: Use when acting as the coordinating (master) session for this project, or asked to start as it - handing a full session over to a fresh one, splitting tracker stories, dispatching subagents or sessions, writing their prompts, handling their reports, or updating the user.
+description: Use when acting as the coordinating (master) session for this project, or asked to start as it - splitting tracker stories, dispatching subagents or sessions, writing their prompts, handling their reports, or updating the user.
 ---
 
 # Coordinating subagents
@@ -24,7 +24,7 @@ Never work around a refusal.
 - While CI is skipped (`[skip ci]`), before a PR is reported ready or listed for the user: merge current main into it locally and run the repo's check. After any merge in that repo, repeat it for every open ready PR. GitHub's "mergeable" only means no text conflict. `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)` does both for every open ready PR and prints one line per PR (number, head commit, check result, whether its review and proof comments name that commit), with the last lines of each failure. Give pull request numbers after `--` (`dotnet run CheckOpenPrs.cs -- 4 9`) to check only those; a number that is no open ready pull request, or an argument that is no number, exits with 1.
 - Delete branches that are not needed anymore; GitHub can do it on merge.
 - A session's name starts with its PR number, as soon as it has one.
-- The coordinating session archives a session as soon as it is idle: its last turn ended with READY or HANDED OVER ("Messages and reports"). A session whose last turn ended with BLOCKED is not idle: it waits for an answer. DECIDED is idle once the coordinating session has recorded the decision. It does not wait for the PR to merge and does not ask first. An archived session gets no more work: later comments go to a fresh session ("Comments on open pull requests").
+- The coordinating session archives a session as soon as it is idle: its last turn ended with READY ("Messages and reports"). A session whose last turn ended with BLOCKED is not idle: it waits for an answer. DECIDED is idle once the coordinating session has recorded the decision. It does not wait for the PR to merge and does not ask first. An archived session gets no more work: later comments go to a fresh session ("Comments on open pull requests").
 
 ### Dispatching
 
@@ -34,11 +34,11 @@ Never work around a refusal.
 
 ### Messages and reports
 
-- A session sends no messages to the coordinating session: no `send_message`, no progress, no subagent reports, no acknowledgements. Its last turn ends with one line: `READY <PR URL>; <what matters, such as a split or a decision, if any>` (once per PR, again after a later change), `BLOCKED <what it needs>` (a question it cannot go on without counts here; the answer comes by `send_message`), `HANDED OVER #<n> to <new ID>` ("Handing over"), or `DECIDED <what the user decided>`. Nothing follows that line. The one exception is a handover that cannot start its successor ("Handing over"): `BLOCKED` comes first, then the prompt, and nothing after it.
+- A session sends no messages to the coordinating session: no `send_message`, no progress, no subagent reports, no acknowledgements. Its last turn ends with one line: `READY <PR URL>; <what matters, such as a split or a decision, if any>` (once per PR, again after a later change), `BLOCKED <what it needs>` (a question it cannot go on without counts here; the answer comes by `send_message`), or `DECIDED <what the user decided>`. Nothing follows that line.
 - Sessions write only what matters: no progress, no list of what was tried. The Proof of testing and the review table stay as reviewing-work requires.
 - A session subscribes to its PR (`subscribe_pr_activity`) when it opens it, takes it over, or works on it again. Right before its READY line, it unsubscribes (`unsubscribe_pr_activity`) and stays unsubscribed: it watches its PR only while it works on it.
 - The coordinating session answers only when an answer is needed, and collects follow-ups into one message.
-- The coordinating session checks on its sessions, not on their transcripts. How: `list_sessions` with `children` true, paged with `after_id` until `has_more` is false (it lists only sessions this session created). A session a worker handed over to is found by the ID in its `HANDED OVER` line, with `get_session`. How a session's last turn ended: `list_events` with `kinds` `["result"]` and `limit` 100, which holds its line. `status_bucket` from `get_session` says working, blocked, review_ready, completed or failed. How often: before each dispatch, at the daily check, and, while any session runs, a `send_later` check about every 20 minutes, so that an idle session is archived soon after it ends. A session whose `status_bucket` is `blocked` or `failed` gets an answer or a fresh session at once, and so does a session that is not running and whose last result holds no line.
+- The coordinating session checks on its sessions, not on their transcripts. How: `list_sessions` with `children` true, paged with `after_id` until `has_more` is false (it lists only sessions this session created). How a session's last turn ended: `list_events` with `kinds` `["result"]` and `limit` 100, which holds its line. `status_bucket` from `get_session` says working, blocked, review_ready, completed or failed. How often: before each dispatch, at the daily check, and, while any session runs, a `send_later` check about every 20 minutes, so that an idle session is archived soon after it ends. A session whose `status_bucket` is `blocked` or `failed` gets an answer or a fresh session at once, and so does a session that is not running and whose last result holds no line.
 
 ### Comments on open pull requests
 
@@ -60,37 +60,11 @@ Never work around a refusal.
 Cost is calls times context.
 
 - One session per story; the next story gets a fresh one.
-- Over 150k tokens of context, a session hands over to a fresh one by itself: "Handing over". The coordinating session does not: it relies on automatic compaction.
-- Before giving a worker new work, the coordinating session reads `external_metadata.context_usage.used_tokens` with `get_session`; over 150k, it starts a fresh session instead.
+- A session's context is compacted automatically when it fills: no session hands over to a fresh one.
 - Combine independent commands in one call and trim output at the source (`--jq`, `tail`, `git diff --stat` before the diff).
 - Never load whole session lists or transcripts when one field is needed.
 - To change an artifact page, do not read all of it again: publish from its source kept as a file, with the version of your last publish as `base_version`, or read only the part (`read_artifact` with `offset` and `limit`) and use `edit_version`, then change the kept file too.
 - Leave diffs to the reviewers: the coordinating session reads one only where "Merging" requires it, once per checked commit.
-
-## Handing over
-
-A session, never the coordinating one or a subagent (`get_session` shows it its parent), checks its own size at each task boundary (a PR opened, a review or a comment handled and pushed), before the next step and with no subagent running: `get_session` without `session_id`, `external_metadata.context_usage.used_tokens`. The value is from the end of its last turn. When it reads 0, or the turn has run long, add up `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` in `message.usage` of its newest own event instead (`list_events`, own ID, `kinds: ["assistant"]`, `limit` 10; skip events with a `parent_tool_use_id`). Over 150k, it hands over:
-
-1. Commit and push. Name its scheduled tasks that are still needed in the prompt: they cannot move to another session. A worker in a lean environment has none.
-2. `unsubscribe_pr_activity` for every PR it holds: a PR's events go to one session.
-3. `create_session` with a title starting with the PR number, its own `model` and `effort` (`session_context.effort_level`; leave out if refused), the repo as `source_url`, the PR branch as `source_revision` and `outcome_branch`, and the prompt below. The repo is not inherited.
-4. `get_session` on the new one: it must not be `failed`.
-5. Delete its scheduled tasks, if it has any, and stop working on the PR: no commit, comment or subscription. If the new session fails later, the coordinating session sees it with `get_session`, by the ID in its line; this session does nothing more.
-6. End its last turn with the line `HANDED OVER #<n> to <new ID>`, and nothing else. The coordinating session archives it then.
-
-The prompt, at most 15 lines, one per open point:
-
-```
-Take over <story key>, PR #<n> in <repo>, from a full session. Follow AGENTS.md.
-Branch: <branch>. Other PRs, scheduled tasks to create again: <or none>. More repos (`add_repo`): <repos or none>
-First: `subscribe_pr_activity`, then read CI and open comments: events may have been missed.
-Open: <open points, with Done when and Edit only where still needed>
-Reviews: <model, effort>
-Report: end your last turn with one line: `READY <PR URL>; <what matters, if any>`, `BLOCKED <what you need>`, `HANDED OVER #<n> to <ID>` or `DECIDED <what>`. No `send_message`: the coordinating session checks on you.
-Leave to master: the tracker, merge. Over 150k tokens: coordinating-subagents, "Handing over"
-```
-
-**When it cannot create a session** (no such tool, refused, failed, or `get_session` shows `lineage.depth` at its `limit`): it unsubscribes and ends its last turn with `BLOCKED` on the first line and the prompt above after it (the one exception to "Messages and reports"), so that the coordinating session can start the successor, which subscribes. Once the coordinating session answers with that session's ID, it does steps 5 and 6. With no coordinating session to answer, it subscribes again and ends its last turn with `BLOCKED` for the user.
 
 ## Lead developer
 
@@ -156,8 +130,7 @@ Stop and report if: the design is ambiguous or another file must change
 Leave to master: the tracker, merge (subagent: push)
 Commit: "<KEY>: <summary>"
 Reviews: <model, effort>
-Over 150k tokens: hand over (coordinating-subagents, "Handing over"; sessions only)
-Reply: session: its last turn's one line alone (`READY`, `BLOCKED`, `HANDED OVER` or `DECIDED`, "Messages and reports"). Subagent: no push; branch, commit, files, check result, open issues
+Reply: session: its last turn's one line alone (`READY`, `BLOCKED` or `DECIDED`, "Messages and reports"). Subagent: no push; branch, commit, files, check result, open issues
 ```
 
 A session, started with the chosen model and effort, pushes and opens its PR itself: its `Leave to master` is the tracker and merge, and its `Reply` is that line alone. Just before its `READY` line, it is unsubscribed and schedules no `send_later` check: the comments are read at the daily check ("Comments on open pull requests").
