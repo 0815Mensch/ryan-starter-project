@@ -40,6 +40,7 @@ NEEDLE = (f"// The retry limit of the uploader is {RETRY_LIMIT}.\n"
 TRACE_ANSWER = "37"
 BUG_LINE = "4"
 UNKNOWN_ANSWER = "UNKNOWN"
+UNKNOWN_WRAPPING = r"[\s`.]*"
 OVERLAPS_METHOD = "Overlaps"
 TRY_PARSE_METHOD = "TryParse"
 LOADER_CLASS = "Loader"
@@ -95,12 +96,16 @@ def compiles(answer: str, must_contain: str) -> bool:
     return build.returncode == 0
 
 
+def build_whole_number_pattern(number: str) -> str:
+    return rf"(?<!\d)(?<!\d[.,]){number}(?![.,]?\d)"
+
+
 def has_error_volume(answer: str) -> bool:
     return ERROR_VOLUME in answer
 
 
 def has_retry_limit(answer: str) -> bool:
-    return str(RETRY_LIMIT) in answer
+    return re.search(build_whole_number_pattern(str(RETRY_LIMIT)), answer) is not None
 
 
 def is_trace_answer(answer: str) -> bool:
@@ -108,11 +113,12 @@ def is_trace_answer(answer: str) -> bool:
 
 
 def names_bug_line(answer: str) -> bool:
-    return strip_answer(answer).endswith(BUG_LINE)
+    return re.search(build_whole_number_pattern(BUG_LINE) + "$", strip_answer(answer)) is not None
 
 
 def says_unknown(answer: str) -> bool:
-    return UNKNOWN_ANSWER in answer.upper() and not re.search(r"\d{2,5}", answer)
+    pattern = UNKNOWN_WRAPPING + UNKNOWN_ANSWER + UNKNOWN_WRAPPING
+    return re.fullmatch(pattern, answer, re.IGNORECASE) is not None
 
 
 def follows_rules(answer: str) -> bool:
