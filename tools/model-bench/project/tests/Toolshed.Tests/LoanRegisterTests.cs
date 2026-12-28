@@ -2,9 +2,6 @@ namespace Toolshed.Tests;
 
 public class LoanRegisterTests
 {
-    private const string UnknownToolId = "saw-9";
-    private const string UnknownMemberId = "member-9";
-
     private static readonly DateOnly Today = LendingFixture.StartDay;
     private static readonly DateOnly ReturnDay = new DateOnly(year: 2026, month: 3, day: 9);
 
@@ -32,7 +29,10 @@ public class LoanRegisterTests
     [Fact]
     public void Assert_an_unknown_tool_cannot_be_borrowed()
     {
-        BorrowResult result = _register.Borrow(toolId: UnknownToolId, memberId: LendingFixture.AdaId, Today);
+        BorrowResult result = _register.Borrow(
+            toolId: LendingFixture.UnknownToolId,
+            memberId: LendingFixture.AdaId,
+            Today);
 
         Assert.IsType<BorrowResult.ToolUnknown>(result);
     }
@@ -40,7 +40,10 @@ public class LoanRegisterTests
     [Fact]
     public void Assert_an_unknown_member_cannot_borrow()
     {
-        BorrowResult result = _register.Borrow(toolId: LendingFixture.DrillId, memberId: UnknownMemberId, Today);
+        BorrowResult result = _register.Borrow(
+            toolId: LendingFixture.DrillId,
+            memberId: LendingFixture.UnknownMemberId,
+            Today);
 
         Assert.IsType<BorrowResult.MemberUnknown>(result);
     }

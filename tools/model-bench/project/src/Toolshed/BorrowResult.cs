@@ -9,4 +9,6 @@ public abstract record BorrowResult
     public sealed record MemberUnknown : BorrowResult;
 
     public sealed record ToolOnLoan : BorrowResult;
+
+    public sealed record ToolReserved : BorrowResult;
 }

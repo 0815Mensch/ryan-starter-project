@@ -1,5 +1,6 @@
 #!/bin/sh
-unset $(git rev-parse --local-env-vars)
+# git prints one variable name per line: the split is meant.
+for variable in $(git rev-parse --local-env-vars); do unset "$variable"; done
 
 refuse() {
   echo "pre-push: refused, $*" >&2
