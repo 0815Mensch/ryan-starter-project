@@ -31,7 +31,7 @@ choose_archive() {
 unpack_program() {
   download_folder=$1
   case $archive in
-    *.zip) unzip -q "$download_folder/$archive" "$program" -d "$download_folder" ;;
+    *.zip) (cd "$download_folder" && "$SYSTEMROOT/System32/tar.exe" -xf "$archive" "$program") ;;
     *)
       tar --extract --xz --file "$download_folder/$archive" --directory "$download_folder" &&
         mv "$download_folder/shellcheck-$release/$program" "$download_folder/$program"

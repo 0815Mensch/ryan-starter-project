@@ -196,7 +196,7 @@ expect_finding 'a finding with core.autocrlf' 'tests/a b.sh' SC2164
 git config --global --unset core.autocrlf
 
 # These mocks need no zip and no xz, so the cases also run in Git's sh.
-mkdir "$tmp/network" "$tmp/unpack"
+mkdir -p "$tmp/network" "$tmp/unpack/System32"
 cat >"$tmp/network/uname" <<'MOCK'
 #!/bin/sh
 case $1 in
@@ -224,18 +224,19 @@ while [ "$1" != --directory ]; do shift; done
 mkdir "$2/shellcheck-v0.11.0"
 cp "${0%/*}/mock-shellcheck" "$2/shellcheck-v0.11.0/shellcheck"
 MOCK
-cat >"$tmp/unpack/unzip" <<'MOCK'
+cat >"$tmp/unpack/System32/tar.exe" <<'MOCK'
 #!/bin/sh
-while [ "$1" != -d ]; do shift; done
-cp "${0%/*}/mock-shellcheck" "$2/shellcheck.exe"
+[ "$*" = '-xf shellcheck-v0.11.0.zip shellcheck.exe' ] && [ -f "$2" ] || exit 1
+cp "${0%/*}/../mock-shellcheck" shellcheck.exe
 MOCK
+printf '%s\n' '#!/bin/sh' 'exit 127' >"$tmp/unpack/unzip"
 printf '%s\n' '#!/bin/sh' 'exit 0' >"$tmp/unpack/sha256sum"
-chmod +x "$tmp/network"/* "$tmp/unpack"/*
+chmod +x "$tmp/network"/* "$tmp/unpack"/mock-shellcheck "$tmp/unpack"/tar "$tmp/unpack"/unzip "$tmp/unpack"/sha256sum "$tmp/unpack/System32/tar.exe"
 export DOWNLOAD_LOG="$tmp/download.log"
 base_path=$PATH
 
 use_empty_cache() {
-  export XDG_CACHE_HOME="$tmp/cache-$1" MOCK_SYSTEM="$2"
+  export XDG_CACHE_HOME="$tmp/cache $1" MOCK_SYSTEM="$2"
   : >"$DOWNLOAD_LOG"
 }
 expect_one_download() {
@@ -266,7 +267,10 @@ expect_no_copy() {
 
 PATH="$tmp/unpack:$tmp/network:$base_path"
 expect_download 'the first use on Linux' Linux shellcheck-v0.11.0.linux.x86_64.tar.xz shellcheck
+system_root=${SYSTEMROOT-}
+export SYSTEMROOT="$tmp/unpack"
 expect_download 'the first use on Windows' MINGW64_NT-10.0 shellcheck-v0.11.0.zip shellcheck.exe
+SYSTEMROOT=$system_root
 PATH="$tmp/network:$base_path"
 expect_no_copy 'a wrong checksum' Linux 'wrong checksum'
 export MOCK_NETWORK=offline

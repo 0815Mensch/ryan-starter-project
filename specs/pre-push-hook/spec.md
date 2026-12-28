@@ -36,7 +36,7 @@ The first run of the check on a machine downloads the Python packages, and Pytho
 
 - [x] 25. Given a shell script with a shellcheck finding of any severity, when the check runs, then it fails and prints the file, the line and the finding's code. A shell script is a file git tracks, or a new one it does not ignore, whose name ends in `.sh` or whose first line is a `#!` line that runs `sh`, `bash` or `dash`; so hooks without an extension count.
 - [x] 26. Given the repository's own scripts, when the check runs, then shellcheck finds nothing.
-- [ ] 27. Given a computer without the pinned shellcheck (Linux x86_64 with `curl`, `sha256sum`, `tar` and `xz`, or Windows with Git's `sh`), when the check runs, then it downloads it once into the user's cache folder, without a manual step, and uses that copy from then on. A shellcheck installed on the computer, and its settings (`.shellcheckrc`, `SHELLCHECK_OPTS`), change nothing.
+- [ ] 27. Given a computer without the pinned shellcheck (Linux x86_64 with `curl`, `sha256sum`, `tar` and `xz`, or Windows with Git's `sh` and Windows' own `tar.exe`, with or without `unzip`), when the check runs, then it downloads it once into the user's cache folder, without a manual step, and uses that copy from then on. A shellcheck installed on the computer, and its settings (`.shellcheckrc`, `SHELLCHECK_OPTS`), change nothing.
 - [x] 28. Given a download that fails or does not have the pinned checksum, or a system without a pinned shellcheck, when the check runs, then it fails with a message and keeps nothing of the download.
 - [x] 29. Given `core.autocrlf` is `true`, as Git for Windows sets it, then the carriage returns of a checkout are no finding; without it they are one.
 
