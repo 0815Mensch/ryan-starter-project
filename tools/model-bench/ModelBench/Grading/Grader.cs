@@ -69,7 +69,8 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
         .. work.Model.Where(file => !_rules.Contains(file)),
     ];
 
-    private static bool IsSource(SourceFile file) => file.TopName == SourceFolder;
+    private static bool IsSource(SourceFile file) =>
+        string.Equals(file.TopName, SourceFolder, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsTestClass(SourceFile file) =>
         file.TopName == "tests" && TestAttribute().IsMatch(Encoding.UTF8.GetString(file.Content));

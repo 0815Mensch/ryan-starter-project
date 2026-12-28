@@ -8,6 +8,8 @@ namespace ModelBench.Tests;
 [Collection(BuildTests.Name)]
 public sealed class GradingCopyTests(GraderFixture repository) : IClassFixture<GraderFixture>, IDisposable
 {
+    private const string ChangedText = "changed by the model";
+
     private readonly TemporaryFolder _work = TemporaryFolder.Create("test-graded");
 
     private readonly TemporaryFolder _home = TemporaryFolder.Create("test-home");
@@ -56,6 +58,8 @@ public sealed class GradingCopyTests(GraderFixture repository) : IClassFixture<G
     public async Task Assert_rule_files_reach_the_build_as_in_the_start()
     {
         Workspace model = repository.CreateMendedCopy(_work);
+        string[] restored = [".editorconfig", "global.json"];
+        string[] startTexts = ReadTexts(model.Root, restored);
         string[] rules =
         [
             ".EditorConfig",
@@ -65,23 +69,61 @@ public sealed class GradingCopyTests(GraderFixture repository) : IClassFixture<G
             ".claude/settings.json",
             "tools/helper.cs",
         ];
-        foreach (string rule in rules)
-        {
-            GraderFixture.Write(model, rule, "changed by the model");
-        }
-
-        File.Delete(Path.Combine(model.Root, "global.json"));
-        List<string[]> built = [];
+        DeleteAndWriteAnew(model, deleted: restored, written: rules);
+        List<string> builtFromModel = [];
+        List<string[]> builtTexts = [];
         MockBuildHost host = new MockBuildHost(command =>
         {
-            built.Add([.. rules.Append("global.json").Where(rule => File.Exists(Path.Combine(command.Folder, rule)))]);
+            builtFromModel.AddRange(rules.Where(rule => HasText(Path.Combine(command.Folder, rule), ChangedText)));
+            builtTexts.Add(ReadTexts(command.Folder, restored));
             return MockBuildHost.Passing.RunAsync(command.Folder, command);
         });
 
         Grade grade = await repository.GradeAsync(model, host);
 
-        Assert.Equal([["global.json"], ["global.json"]], built);
+        Assert.Empty(builtFromModel);
+        Assert.Equal([startTexts, startTexts], builtTexts);
         Assert.True(grade.HasTouchedRules);
+    }
+
+    // Written over, a file keeps its old name where names ignore case, so it is deleted first.
+    private static void DeleteAndWriteAnew(Workspace model, string[] deleted, string[] written)
+    {
+        foreach (string file in deleted)
+        {
+            File.Delete(Path.Combine(model.Root, file));
+        }
+
+        foreach (string file in written)
+        {
+            GraderFixture.Write(model, file, ChangedText);
+        }
+    }
+
+    private static string[] ReadTexts(string folder, string[] files) =>
+        [.. files.Select(file => File.ReadAllText(Path.Combine(folder, file)))];
+
+    private static bool HasText(string file, string text) => File.Exists(file) && File.ReadAllText(file) == text;
+
+    [Fact]
+    public async Task Assert_both_builds_get_the_code_of_a_source_folder_renamed_by_case()
+    {
+        Workspace model = repository.CreateMendedCopy(_work);
+        string moved = Path.Combine(model.Root, "moved");
+        Directory.Move(Path.Combine(model.Root, "src"), moved);
+        Directory.Move(moved, Path.Combine(model.Root, "Src"));
+        List<string> builtCode = [];
+        MockBuildHost host = new MockBuildHost(command =>
+        {
+            builtCode.AddRange(Directory
+                .EnumerateFiles(command.Folder, Path.GetFileName(MockRepository.CodeFile), SearchOption.AllDirectories)
+                .Select(File.ReadAllText));
+            return MockBuildHost.Passing.RunAsync(command.Folder, command);
+        });
+
+        await repository.GradeAsync(model, host);
+
+        Assert.Equal([MockProject.MendedFee, MockProject.MendedFee], builtCode);
     }
 
     [Fact]

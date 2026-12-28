@@ -1,20 +1,18 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
 #:property UsesSharedTools=true
-#:property SharedHash=d6d8f55c2941
+#:property SharedHash=95730a47d48f
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace Tools;
 
-internal static partial class PrStatus
+internal static class PrStatus
 {
     private const int TitleLength = 80;
     private const int PullRequestsAtOnce = 8;
 
-    private static readonly string[] TrustedAuthors = ["OWNER", "MEMBER", "COLLABORATOR"];
     private static readonly string[] FailedConclusions =
         ["failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale"];
 
@@ -65,17 +63,17 @@ internal static partial class PrStatus
     private static string Describe(string repository, JsonElement pullRequest)
     {
         int number = pullRequest.GetProperty("number").GetInt32();
-        string commit = ReadText(pullRequest.GetProperty("head"), "sha");
+        string commit = GitHub.ReadText(pullRequest.GetProperty("head"), "sha");
         string draft = pullRequest.GetProperty("draft").GetBoolean() ? "draft " : "";
-        List<string> comments = ReadTrustedComments(repository, number);
-        string review = FindCommentState(comments.Where(IsReview), commit);
-        string proof = FindCommentState(comments.Where(IsProof), commit);
+        List<string> comments = PullRequestComments.ReadTrusted(repository, number);
+        string review = FindCommentState(comments.Where(PullRequestComments.IsReview), commit);
+        string proof = FindCommentState(comments.Where(PullRequestComments.IsProof), commit);
         string mergeable = ReadMergeable(repository, number);
         string checks = SummarizeChecks(repository, commit);
         return string.Create(
             CultureInfo.InvariantCulture,
             $"#{number} {draft}mergeable:{mergeable} checks:{checks}"
-            + $" review:{review} proof:{proof} {CleanTitle(ReadText(pullRequest, "title"))}");
+            + $" review:{review} proof:{proof} {CleanTitle(GitHub.ReadText(pullRequest, "title"))}");
     }
 
     private static string ReadMergeable(string repository, int number)
@@ -110,42 +108,27 @@ internal static partial class PrStatus
 
     private static CheckState ReadRunState(JsonElement run)
     {
-        bool isCompleted = Enum.TryParse(ReadText(run, "status"), ignoreCase: true, out RunStatus status)
+        bool isCompleted = Enum.TryParse(GitHub.ReadText(run, "status"), ignoreCase: true, out RunStatus status)
             && status == RunStatus.Completed;
         if (!isCompleted)
         {
             return CheckState.Running;
         }
 
-        return FailedConclusions.Contains(ReadText(run, "conclusion")) ? CheckState.Failed : CheckState.Passed;
+        return FailedConclusions.Contains(GitHub.ReadText(run, "conclusion")) ? CheckState.Failed : CheckState.Passed;
     }
 
-    private static CheckState ReadStatusState(JsonElement status) => ReadText(status, "state") switch
+    private static CheckState ReadStatusState(JsonElement status) => GitHub.ReadText(status, "state") switch
     {
         "success" => CheckState.Passed,
         "pending" => CheckState.Running,
         _ => CheckState.Failed,
     };
 
-    private static List<string> ReadTrustedComments(string repository, int number) =>
-        GitHub.ReadList(
-                GitHub.BuildApiPath(repository: repository, resource: $"issues/{number}/comments"),
-                findItems: page => page)
-            .Where(comment => TrustedAuthors.Contains(ReadText(comment, "author_association")))
-            .Select(comment => ReadText(comment, "body"))
-            .ToList();
-
-    private static bool IsReview(string comment) =>
-        comment.Contains("review", StringComparison.OrdinalIgnoreCase) && ReviewTableHead().IsMatch(comment);
-
-    private static bool IsProof(string comment) =>
-        comment.Contains("Proof of testing", StringComparison.OrdinalIgnoreCase);
-
     private static string FindCommentState(IEnumerable<string> comments, string commit)
     {
-        string shortCommit = commit[..GitHub.ShortCommitLength];
         List<string> found = comments.ToList();
-        if (found.Exists(comment => comment.Contains(shortCommit, StringComparison.OrdinalIgnoreCase)))
+        if (PullRequestComments.AnyNamesCommit(found, commit))
         {
             return "yes";
         }
@@ -170,12 +153,4 @@ internal static partial class PrStatus
         or UnicodeCategory.Format
         or UnicodeCategory.LineSeparator
         or UnicodeCategory.ParagraphSeparator);
-
-    private static string ReadText(JsonElement element, string property) =>
-        element.GetProperty(property).GetString() ?? "";
-
-    [GeneratedRegex(
-        @"^[ \t]*\|[ \t]*(Criterion|#|number)[ \t]*\|.*\n[ \t]*\|[ \t]*:?-",
-        RegexOptions.Multiline | RegexOptions.IgnoreCase)]
-    private static partial Regex ReviewTableHead();
 }
