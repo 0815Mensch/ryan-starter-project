@@ -5,7 +5,6 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-[Collection(BuildTests.Name)]
 public sealed class GradingCopyTests(GraderFixture repository) : IClassFixture<GraderFixture>, IDisposable
 {
     private const string ChangedText = "changed by the model";

@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -18,6 +19,8 @@ public sealed class GraderFixture : IAsyncLifetime
 
     public static void Write(Workspace model, string file, string text) =>
         TestFile.Write(Path.Combine(model.Root, file), text);
+
+    public static void AssertPassed(Grade grade) => Assert.True(grade.FailReason == FailReason.None, grade.Log);
 
     public async ValueTask InitializeAsync() => await MockProject.WriteAsync(Files, Ticket);
 
