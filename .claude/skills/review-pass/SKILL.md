@@ -1,6 +1,6 @@
 ---
 name: review-pass
-description: Runs one review pass with a fresh reviewer (spec, plan, code, security, final, combined or fix). Use as described in reviewing-work.
+description: Runs one review pass with a fresh reviewer (spec, plan, code, security, final, combined, text or fix). Use as described in reviewing-work.
 disable-model-invocation: true
 ---
 
@@ -12,7 +12,8 @@ You are reviewing work you did not write. Find what is wrong with it.
 
 Your prompt gives the kind of review, the spec or design document (read it,
 and what it builds on), the range (a git range or PR; none for a spec review;
-the plan file for a plan review) and, for kind fix, the findings.
+the plan file for a plan review) and, for kind fix, the findings. Kind text
+gets criteria instead of a document.
 
 Apply only the section below for the given kind. Ignore the other kind sections.
 
@@ -136,6 +137,25 @@ number | proven, not proven or waiting for the user | evidence
 ## Kind: combined
 
 Apply the sections code, security and final together. If the spec is not finalized yet (an earlier slice of a multi-slice spec: work/ present, boxes open), apply only code and security. Then open boxes and work/ are not findings. The criteria walk covers only the criteria that slice's `tests:` part names in spec.md, instead of every criterion; the other criteria are not findings. The table (number | proven, not proven or waiting for the user | evidence, as in final) lists those criteria only.
+
+## Kind: text
+
+The change is only text in `.md` files. Read each changed section whole, not
+only the diff. No test is due and nothing is broken on purpose: a missing test
+is no finding. Do not look for the full check's result: the author waits for it.
+
+Look for:
+- a criterion the text does not fulfil: Critical
+- a safeguard or a rule of the user that is gone or weaker, or something a
+  session may now do alone, that no criterion asks for: Critical
+- a command that is unsafe, or a secret: Critical
+- another place in the skills, docs or `AGENTS.md` that now says something
+  else, or says the same a second time: search for the words of the old rule
+- a file, section, command or tool the text names that does not exist
+- a sentence that can be read in two ways, or is longer than needed
+
+Before "Findings", add a table with one row per criterion:
+number | proven or not proven | file:line
 
 ## Kind: fix
 
