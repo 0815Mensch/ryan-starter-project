@@ -55,7 +55,7 @@ public sealed partial class CheckOpenPrsTests
             $"#4 {head} check:passed review:yes proof:yes pushed {pushed}\n"
             + $"Checked 1 of the open pull requests against main {ReadMain()}: all pass.\n",
             run.Output);
-        Assert.Equal(parents, RunGit(Origin, "log", "-1", "--format=%P", "pull-4"));
+        Assert.Equal($"Cook {parents}", RunGit(Origin, "log", "-1", "--format=%an %P", "pull-4"));
         Assert.Single(ReadCheckRuns());
         Assert.Equal(before, DescribeCheckout());
         Assert.Empty(Directory.EnumerateDirectories(_temporary, "check-open-prs-*"));
