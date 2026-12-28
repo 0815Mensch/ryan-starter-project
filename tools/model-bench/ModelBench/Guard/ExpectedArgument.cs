@@ -92,7 +92,7 @@ public sealed partial record ExpectedArgument
         _ => Positional,
     };
 
-    public ExpectedArgument AdvancePast(string word) => this switch
+    public ExpectedArgument AdvancePastWord(string word) => this switch
     {
         { RedirectTarget: not Argument.None } => this with { RedirectTarget = Argument.None },
         { OptionValue: Argument.Text } => this with { OptionValue = Argument.None },

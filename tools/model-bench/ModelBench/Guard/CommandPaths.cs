@@ -46,7 +46,7 @@ public static partial class CommandPaths
             }
 
             folder = kind == Argument.Folder ? path.EnterFolder() : folder;
-            expected = expected.AdvancePast(word);
+            expected = expected.AdvancePastWord(word);
         }
     }
 
