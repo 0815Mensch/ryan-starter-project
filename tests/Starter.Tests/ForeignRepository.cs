@@ -74,8 +74,7 @@ internal sealed class ForeignRepository : IDisposable
 
     private void RunGit(params string[] arguments)
     {
-        ProgramRun run = ProgramRun.Start(new ProcessStartInfo("git", arguments) { WorkingDirectory = Root });
-        Assert.True(run.ExitCode == 0, run.Errors);
+        GitProgram.Succeed(Root, arguments);
     }
 
     private void WriteRootFiles()

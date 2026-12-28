@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Starter.Tests;
@@ -47,20 +45,23 @@ public class WikiTests
     public void Assert_an_ignored_markdown_file_is_left_out_and_others_are_checked()
     {
         string root = Directory.CreateTempSubdirectory().FullName;
-        Git(root, "init", "--quiet");
+        GitProgram.Succeed(root, "init", "--quiet");
         WriteFile(root, ".gitignore", "bench-report*.md\n");
         WriteFile(root, "tools/local-bridge/bench-report-x.md", "[gone](gone.md)");
-        WriteFile(root, "tools/local-bridge/bench-kept.md", "[gone](gone.md)");
+        WriteFile(root, "tools/local-bridge/bench-report-kept.md", "[gone](gone.md)");
         WriteFile(root, "tools/local-bridge/new.md", "[gone](gone.md)");
-        Git(root, "add", "-f", "tools/local-bridge/bench-kept.md");
+        GitProgram.Succeed(root, "add", "-f", "tools/local-bridge/bench-report-kept.md");
 
         List<string> problems = FindProblems(root);
         TempFolder.Delete(root);
 
-        Assert.DoesNotContain(problems, problem => problem.Contains("bench-report", StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            problems,
+            problem => problem.Contains("bench-report-x.md", StringComparison.Ordinal));
         Assert.Contains(
             problems,
-            problem => problem.StartsWith("tools/local-bridge/bench-kept.md: broken link", StringComparison.Ordinal));
+            problem => problem.StartsWith(
+                "tools/local-bridge/bench-report-kept.md: broken link", StringComparison.Ordinal));
         Assert.Contains(
             problems,
             problem => problem.StartsWith("tools/local-bridge/new.md: broken link", StringComparison.Ordinal));
@@ -124,25 +125,6 @@ public class WikiTests
         void Write(string file, string text) => WriteFile(root, file, text);
     }
 
-    private static void Git(string root, params string[] arguments)
-    {
-        ProgramRun run = ProgramRun.Start(GitStart(root, arguments));
-        Assert.True(run.ExitCode == 0, run.Errors);
-    }
-
-    private static ProcessStartInfo GitStart(string root, params string[] arguments)
-    {
-        ProcessStartInfo start = new("git", arguments)
-        {
-            WorkingDirectory = root,
-            StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-            StandardOutputEncoding = Encoding.UTF8,
-        };
-        start.Environment.Remove("GIT_DIR");
-        start.Environment.Remove("GIT_WORK_TREE");
-        return start;
-    }
-
     private static void WriteFile(string root, string file, string text)
     {
         string path = Path.Combine(root, file);
@@ -179,7 +161,7 @@ public class WikiTests
         }
 
         string input = string.Join('\0', files) + '\0';
-        ProgramRun run = ProgramRun.Start(GitStart(root, "check-ignore", "-z", "--stdin"), input);
+        ProgramRun run = GitProgram.Run(root, input, "check-ignore", "-z", "--stdin");
         if (run.ExitCode is not (SomeIgnoredExitCode or NoneIgnoredExitCode))
         {
             throw new InvalidOperationException($"git check-ignore failed: {run.FirstErrorLine}");
