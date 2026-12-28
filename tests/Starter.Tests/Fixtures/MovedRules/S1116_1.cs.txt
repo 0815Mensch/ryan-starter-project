@@ -1,0 +1,10 @@
+namespace Examples.S1116Form1;
+
+internal static class Bill
+{
+    public static int CountCents()
+    {
+        int total = 0;;
+        return total;
+    }
+}

@@ -21,6 +21,6 @@ A spec holds a feature's description and acceptance criteria, in `specs/<feature
 | [Upstream skills](../../specs/upstream-skills/spec.md) | A monthly check says when superpowers changed a copied skill |
 | [Agent instructions](../../specs/agent-instructions/spec.md) | Instructions for any coding assistant live in `AGENTS.md` |
 | [Skill copy](../../specs/skill-copy/spec.md) | Not built yet: the shared skills get one original here and are copied into the projects, and the tools run under any pinned .NET SDK |
-| [Analyzer migration](../../specs/analyzer-migration/spec.md) | Not built yet: moving the build rules off SonarAnalyzer, compared in the [rule table](../../specs/analyzer-migration/rules.md) |
+| [Analyzer migration](../../specs/analyzer-migration/spec.md) | Partly built: moving the build rules off SonarAnalyzer, compared in the [rule table](../../specs/analyzer-migration/rules.md) |
 
 [Back to wiki home](../README.md)
