@@ -1,7 +1,7 @@
 # local-bench-scoring
 
 ## Description
-The local model benchmark (`tools/local-bridge/bench.py`) decides which work a model may take, so its scorers must refuse wrong answers and still pass the right ones.
+The local model benchmark (`tools/local-bridge/bench.py`) decides which work a model may take, so the scorers of the tasks "off by one", "fact at the start of 60k characters" and "says it does not know" must refuse wrong answers and still pass the right ones.
 
 ## Acceptance criteria
 A number counts only whole: no digit touches it, also not across a decimal point or a comma.

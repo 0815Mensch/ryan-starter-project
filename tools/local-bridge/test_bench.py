@@ -162,6 +162,7 @@ class AnswerTests(unittest.TestCase):
             (bench.has_retry_limit, "", False),
             (bench.says_unknown, "` unknown ` .", True),
             (bench.says_unknown, "```\r\nUNKNOWN\r\n```", True),
+            (bench.says_unknown, "\u00a0UNKNOWN\u00a0", True),
             (bench.says_unknown, "unknown, probably 5", False),
             (bench.says_unknown, "The port is unknown.", False),
             (bench.says_unknown, "", False),

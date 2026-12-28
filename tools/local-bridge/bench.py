@@ -1,7 +1,6 @@
 import pathlib
 import re
 import shutil
-import string
 import subprocess
 import sys
 import tempfile
@@ -41,7 +40,7 @@ NEEDLE = (f"// The retry limit of the uploader is {RETRY_LIMIT}.\n"
 TRACE_ANSWER = "37"
 BUG_LINE = "4"
 UNKNOWN_ANSWER = "UNKNOWN"
-UNKNOWN_WRAPPING = string.whitespace + "`."
+UNKNOWN_WRAPPING = r"[\s`.]*"
 OVERLAPS_METHOD = "Overlaps"
 TRY_PARSE_METHOD = "TryParse"
 LOADER_CLASS = "Loader"
@@ -118,7 +117,8 @@ def names_bug_line(answer: str) -> bool:
 
 
 def says_unknown(answer: str) -> bool:
-    return answer.strip(UNKNOWN_WRAPPING).upper() == UNKNOWN_ANSWER
+    pattern = UNKNOWN_WRAPPING + UNKNOWN_ANSWER + UNKNOWN_WRAPPING
+    return re.fullmatch(pattern, answer, re.IGNORECASE) is not None
 
 
 def follows_rules(answer: str) -> bool:
