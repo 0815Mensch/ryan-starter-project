@@ -54,7 +54,7 @@ public sealed class Workspace
 
     public string Root => LocateCopyFolder(WorkFolder);
 
-    public string TempFolder => Path.Combine(WorkFolder, "tmp");
+    public string TempFolder => LocateTempFolder(WorkFolder);
 
     public string StartTree { get; }
 
@@ -68,6 +68,10 @@ public sealed class Workspace
         Directory.CreateDirectory(workspace.TempFolder);
         return workspace;
     }
+
+    public static string LocateCopyFolder(string workFolder) => Path.Combine(workFolder, "copy");
+
+    public static string LocateTempFolder(string workFolder) => Path.Combine(workFolder, "tmp");
 
     public IReadOnlyList<string> ListModelFiles() => ListFiles(Root);
 
@@ -98,8 +102,6 @@ public sealed class Workspace
         AddToIndex(ListModelFiles(), environment);
         return Git.Run(Root, environment, "diff", "--cached", "--text", "--no-ext-diff", "--no-textconv", StartTree);
     }
-
-    private static string LocateCopyFolder(string workFolder) => Path.Combine(workFolder, "copy");
 
     private static string CommitStart(
         RepositoryFiles files,

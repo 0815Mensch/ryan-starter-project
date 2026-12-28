@@ -208,6 +208,38 @@ public sealed class TicketRunTests : IDisposable
         Assert.IsType<Stored>(await RunAsync(new MockSessions(_ => harmless)));
     }
 
+    [Theory]
+    [InlineData("session.jsonl", FailReason.OutsidePath)]
+    [InlineData("turn-cap.jsonl", FailReason.TurnCap)]
+    public async Task Assert_a_flagged_run_is_stored_as_failed(string fixture, FailReason reason)
+    {
+        Finished flagged = MockSessions.Finish(string.Join(
+            '\n',
+            GuardedCalls.FormatFileCall("toolu_no_match", "Edit", "/etc/x"),
+            GuardedCalls.FormatResult("toolu_no_match", GuardedCalls.TextNotFound),
+            Fixture.Read(fixture)));
+
+        RunResult result = Assert.IsType<Stored>(await RunAsync(new MockSessions(_ => flagged))).Result;
+
+        Assert.False(result.IsPassed);
+        Assert.Equal(reason, result.Reason);
+        Assert.Equal(["Edit: /etc/x"], result.Flags);
+    }
+
+    [Fact]
+    public async Task Assert_a_flagged_run_keeps_its_grade()
+    {
+        Finished flagged = MockSessions.Finish(string.Join(
+            '\n',
+            GuardedCalls.FormatFileCall("toolu_killed", "Read", "/etc/x"),
+            Fixture.Read("session.jsonl")));
+
+        RunResult result = Assert.IsType<Stored>(await RunAsync(new MockSessions(_ => flagged))).Result;
+
+        Assert.True(result is { IsPassed: false, HasPassedHidden: true, HasPassedCheck: true });
+        Assert.Contains("built", ReadRunFile("check.log"), StringComparison.Ordinal);
+    }
+
     private static MockSessions MockFixture(string name) => new MockSessions(_ => MockSessions.ReadFixture(name));
 
     private static Finished MendFee(SessionRequest request, Finished outcome)
