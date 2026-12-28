@@ -65,27 +65,16 @@ internal sealed class ForeignRepository : IDisposable
 
     public void Dispose()
     {
-        DeleteFolder(Root);
+        TempFolder.Delete(Root);
         if (_origin is not null)
         {
-            DeleteFolder(_origin);
+            TempFolder.Delete(_origin);
         }
-    }
-
-    private static void DeleteFolder(string folder)
-    {
-        foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(file, FileAttributes.Normal);
-        }
-
-        Directory.Delete(folder, recursive: true);
     }
 
     private void RunGit(params string[] arguments)
     {
-        ProgramRun run = ProgramRun.Start(new ProcessStartInfo("git", arguments) { WorkingDirectory = Root });
-        Assert.True(run.ExitCode == 0, run.Errors);
+        GitProgram.Succeed(Root, arguments);
     }
 
     private void WriteRootFiles()
