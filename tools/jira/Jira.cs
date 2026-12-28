@@ -124,7 +124,7 @@ internal static partial class Jira
     {
         List<AssignableUser> named = await LookUpAsync(site, key, Lookup.ByName, person);
         List<AssignableUser> matches = named
-            .Where(user => user.DisplayName.Equals(person, StringComparison.OrdinalIgnoreCase))
+            .Where(user => string.Equals(user.DisplayName, person, StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (matches.Count == 0)
         {
@@ -136,7 +136,7 @@ internal static partial class Jira
         return matches switch
         {
             [AssignableUser only] => only,
-            [] => throw await NoMatchAsync(site, key, person),
+            [] => throw await CheckLoginAndDescribeNoMatchAsync(site, key, person),
             _ => throw new ProblemException(
                 ExitCode.Refused,
                 $"\"{person}\" is the name of {matches.Count} users who can be assigned to {key}: "
@@ -154,6 +154,11 @@ internal static partial class Jira
         string path = $"user/assignable/search?issueKey={key}&maxResults={MostAssignable}";
         List<AssignableUser> users = await site.GetAsync<List<AssignableUser>>(
             $"{path}&{parameter}={Uri.EscapeDataString(value)}");
+        if (users.Exists(IsIncomplete))
+        {
+            throw new ProblemException(ExitCode.Refused, "Jira's answer cannot be understood.");
+        }
+
         return users.Count < MostAssignable
             ? users
             : throw new ProblemException(
@@ -161,7 +166,13 @@ internal static partial class Jira
                 $"Too many users match \"{value}\" for {key} to decide: give the account id instead.");
     }
 
-    private static async Task<ProblemException> NoMatchAsync(JiraSite site, string key, string person)
+    private static bool IsIncomplete(AssignableUser? user) =>
+        user is null || user.AccountId is null || user.DisplayName is null;
+
+    private static async Task<ProblemException> CheckLoginAndDescribeNoMatchAsync(
+        JiraSite site,
+        string key,
+        string person)
     {
         await site.ThrowIfLoginIsRefusedAsync();
         return new ProblemException(ExitCode.Refused, $"No user can be assigned to {key} as \"{person}\".");
@@ -287,7 +298,7 @@ internal static partial class Jira
 
     private sealed record AddedComment(string Id);
 
-    private sealed record AssignableUser(string AccountId, string DisplayName);
+    private sealed record AssignableUser(string? AccountId, string? DisplayName);
 
     private enum Lookup
     {

@@ -220,6 +220,34 @@ public sealed class JiraAssignTests : IDisposable
         Assert.Empty(_jira.Requests);
     }
 
+    [Theory]
+    [InlineData("[null]")]
+    [InlineData("[{\"displayName\":\"Lena Stove\"}]")]
+    [InlineData("[{\"accountId\":\"" + LenaId + "\"}]")]
+    public void Assert_a_name_answer_of_another_shape_is_unreadable_and_changes_nothing(string answer)
+    {
+        _jira.Answer(ByName("Lena%20Stove"), HttpStatusCode.OK, answer);
+
+        ProgramRun run = RunAssign(LenaName);
+
+        Assert.Equal("Jira's answer cannot be understood.\n", run.Output);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
+        Assert.DoesNotContain(_jira.Requests, IsAssign);
+    }
+
+    [Fact]
+    public void Assert_an_account_id_answer_with_a_null_user_is_unreadable_and_changes_nothing()
+    {
+        _jira.Answer(ByName(LenaId), HttpStatusCode.OK, "[]");
+        _jira.Answer(ByAccountId(LenaId), HttpStatusCode.OK, "[null]");
+
+        ProgramRun run = RunAssign(LenaId);
+
+        Assert.Equal("Jira's answer cannot be understood.\n", run.Output);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
+        Assert.DoesNotContain(_jira.Requests, IsAssign);
+    }
+
     private ProgramRun RunAssign(string person, string key = "ABC-12") =>
         JiraScript.Run(new JiraSettings(_jira.Address), "assign", key, person);
 
