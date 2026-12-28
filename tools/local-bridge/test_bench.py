@@ -10,6 +10,7 @@ from contextlib import AbstractContextManager
 from unittest import mock
 
 import httpx
+from mcp.server.mcpserver.exceptions import ToolError
 
 import bench
 
@@ -70,7 +71,8 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(messages, ["says yes: refused"])
 
     def test_score_task_counts_each_kind_of_failed_run(self) -> None:
-        failures = [httpx.ConnectError("refused"), ValueError("bad reply"), KeyError("response"), OSError("no build")]
+        failures = [httpx.ConnectError("refused"), ValueError("bad reply"), KeyError("response"), OSError("no build"),
+                    ToolError("too long")]
         for failure in failures:
             with self.subTest(failure=type(failure).__name__):
                 messages: list[str] = []

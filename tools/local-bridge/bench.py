@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from functools import partial
 
 import httpx
+from mcp.server.mcpserver.exceptions import ToolError
 
 import server
 
@@ -234,7 +235,7 @@ def score_task(task: Task, *, think: bool, report_error: Callable[[str], None]) 
         started = time.time()
         try:
             attempt = run_once(task, think=think)
-        except (httpx.HTTPError, ValueError, KeyError, OSError) as error:
+        except (httpx.HTTPError, ToolError, ValueError, KeyError, OSError) as error:
             report_error(f"{task.name}: {error}")
         else:
             passed += attempt.is_correct
