@@ -30,10 +30,11 @@ The first run of the check on a machine downloads the Python packages, and Pytho
   hand, in this clone or one of its worktrees. Conflict markers are still refused.
 - [ ] 31. Given the files or `origin/main` changed since that pass, when they are pushed, then the check runs.
 - [ ] 32. Given a check run by hand, it counts for a later push only if, when it starts and when it ends, the same
-  commit is checked out, it has the last fetched `origin/main` in it, and no file is changed (staged or not),
-  untracked, or marked `skip-worktree` or `assume-unchanged`. Ignored files, such as build output, are no change.
-- [ ] 33. Given a check that fails or is interrupted, then it does not count, and if it was run as 32 says, neither
-  does an earlier pass of the same files with the same `origin/main`.
+  files are committed, the checked out commit has the last fetched `origin/main` in it (if there is one), and no file
+  is changed (staged or not), untracked, or marked `skip-worktree` or `assume-unchanged`. Ignored files, such as build
+  output, are no change.
+- [ ] 33. Given a check that fails or is interrupted, then it does not count. A check that starts as 32 says also
+  withdraws an earlier pass of the same files with the same `origin/main`, until it passes itself.
 
 ### The check
 
@@ -70,6 +71,8 @@ A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
 ## Scope
 In: `.githooks/`, this spec, the check's rule in writing-code-well, the README line on the hook.
 Out: making the check faster, the other repositories.
+The rule then says: where a push did not run the check again, the result is that of the run that passed, and the Proof
+of testing quotes that run and the push's message.
 Assumptions: CI and `tools/check-open-prs` stay as they are. A commit without `.githooks/passed-check.sh` records no
 pass and is always checked.
 
