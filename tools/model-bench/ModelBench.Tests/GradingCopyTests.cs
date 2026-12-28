@@ -106,6 +106,27 @@ public sealed class GradingCopyTests(GraderFixture repository) : IClassFixture<G
     private static bool HasText(string file, string text) => File.Exists(file) && File.ReadAllText(file) == text;
 
     [Fact]
+    public async Task Assert_both_builds_get_the_code_of_a_source_folder_renamed_by_case()
+    {
+        Workspace model = repository.CreateMendedCopy(_work);
+        string moved = Path.Combine(model.Root, "moved");
+        Directory.Move(Path.Combine(model.Root, "src"), moved);
+        Directory.Move(moved, Path.Combine(model.Root, "Src"));
+        List<string> builtCode = [];
+        MockBuildHost host = new MockBuildHost(command =>
+        {
+            builtCode.AddRange(Directory
+                .EnumerateFiles(command.Folder, Path.GetFileName(MockRepository.CodeFile), SearchOption.AllDirectories)
+                .Select(File.ReadAllText));
+            return MockBuildHost.Passing.RunAsync(command.Folder, command);
+        });
+
+        await repository.GradeAsync(model, host);
+
+        Assert.Equal([MockProject.MendedFee, MockProject.MendedFee], builtCode);
+    }
+
+    [Fact]
     public async Task Assert_code_run_by_the_hidden_tests_cannot_change_what_is_checked()
     {
         Workspace model = repository.CreateMendedCopy(_work);
