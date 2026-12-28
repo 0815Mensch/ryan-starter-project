@@ -15,7 +15,7 @@ public sealed class TranscriptTests
         Assert.Equal("2.1.358", transcript.WrapperVersion);
         Assert.Equal(["toolu_write", "toolu_read"], transcript.ToolCalls.Select(call => call.Id));
         Assert.Equal(["Write", "Read"], transcript.ToolCalls.Select(call => call.Name));
-        Assert.Equal("/work/copy/shelves.txt", ReadText(transcript.ToolCalls[1].Input, "file_path"));
+        Assert.Equal("shelves.txt", ReadText(transcript.ToolCalls[1].Input, "file_path"));
         Assert.Equal("success", ReadText(transcript.ResultEvent, "subtype"));
         Assert.Equal("allowed", ReadText(transcript.RateLimit, "status"));
         Assert.False(transcript.HasUnreadableLines);

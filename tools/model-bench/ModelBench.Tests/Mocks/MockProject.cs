@@ -88,8 +88,8 @@ internal static class MockProject
         TestFile.Write(
             Path.Combine(ticket.HiddenFolder, "tests/Toolshed.Tests/Hidden/HiddenTests.cs"),
             CreateTestClass("HiddenTests", "Assert.Equal(51, Fee.Cents + Fee.CountNotes());"));
-        WriteDiff(ticket.StartDiff, from: MockRepository.MendedLine, to: MockRepository.StartLine);
-        WriteDiff(ticket.ReferenceDiff, from: MockRepository.StartLine, to: MockRepository.MendedLine);
+        WriteDiff(ticket.StartDiff, from: MockRepository.ProjectLine, to: MockRepository.StartLine);
+        WriteDiff(ticket.ReferenceDiff, from: MockRepository.StartLine, to: MockRepository.ProjectLine);
         await RestoreAsync(files.ProjectFolder);
     }
 
@@ -102,7 +102,7 @@ internal static class MockProject
             Folder: folder,
             Input: "",
             TimeLimit: RestoreLimit);
-        Ran run = Assert.IsType<Ran>(await new LocalBuildHost().RunAsync(folder, restore));
+        Ran run = Assert.IsType<Ran>(await new LocalBuildHost(UserEnvironment.Read()).RunAsync(folder, restore));
         Finished finished = Assert.IsType<Finished>(run.Outcome);
         Assert.True(finished.ExitCode == 0, finished.Output);
     }

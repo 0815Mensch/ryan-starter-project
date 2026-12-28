@@ -1,6 +1,12 @@
 using System.Collections;
 using ModelBench;
+using ModelBench.Guard;
 using ModelBench.Sessions;
+
+if (args is [GuardHook.Option, string scopeFile, string logFile])
+{
+    return GuardHook.Run(scopeFile: scopeFile, logFile: logFile);
+}
 
 Dictionary<string, string> environment = Environment
     .GetEnvironmentVariables()
@@ -9,5 +15,6 @@ Dictionary<string, string> environment = Environment
 CommandLine commandLine = new CommandLine(
     new ClaudeSessions(environment),
     new ModelIdResolver(environment).ResolveAsync,
+    environment,
     Console.Out);
 return (int)await commandLine.RunAsync(args, Environment.CurrentDirectory);

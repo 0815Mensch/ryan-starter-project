@@ -1,3 +1,4 @@
+using ModelBench.Guard;
 using ModelBench.Sessions;
 
 namespace ModelBench.Tests.Mocks;
@@ -9,6 +10,8 @@ internal sealed class MockSessions(Func<SessionRequest, ProcessOutcome> work) : 
     public const long ResetSeconds = 1_800_000_000;
 
     public static readonly string UsedUp = $$"""{"status":"rejected","resetsAt":{{ResetSeconds}}}""";
+
+    private static readonly string[] FixturesWithCalls = ["session.jsonl", "turn-cap.jsonl", "cut-off.jsonl"];
 
     private readonly List<SessionRequest> _requests = [];
 
@@ -33,6 +36,18 @@ internal sealed class MockSessions(Func<SessionRequest, ProcessOutcome> work) : 
     public Task<SessionRun> RunAsync(SessionRequest request)
     {
         _requests.Add(request);
+        LogRecordedCalls(request);
         return Task.FromResult(CreateRun(work(request)));
+    }
+
+    private static void LogRecordedCalls(SessionRequest request)
+    {
+        string logFile = Path.Combine(request.SettingsFile, "..", GuardHook.LogFileName);
+        IEnumerable<ToolCall> recorded =
+            FixturesWithCalls.SelectMany(name => Transcript.Read(Fixture.Read(name)).ToolCalls);
+        foreach (ToolCall call in recorded)
+        {
+            GuardLog.Append(logFile, new GuardedCall(call, SessionOutputFolder: "", OutsidePaths: []));
+        }
     }
 }

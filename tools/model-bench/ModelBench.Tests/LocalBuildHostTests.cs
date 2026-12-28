@@ -5,7 +5,6 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Tests;
 
-[Collection(ProcessEnvironment.Name)]
 public sealed class LocalBuildHostTests : IDisposable
 {
     private readonly TemporaryFolder _folder = TemporaryFolder.Create("test-host");
@@ -14,6 +13,7 @@ public sealed class LocalBuildHostTests : IDisposable
 
     [Theory]
     [InlineData("ANTHROPIC_API_KEY")]
+    [InlineData("GH_TOKEN")]
     [InlineData("GIT_DIR")]
     [InlineData("NoWarn")]
     public async Task Assert_variables_a_build_does_not_need_are_kept_from_it(string variable)
@@ -25,6 +25,16 @@ public sealed class LocalBuildHostTests : IDisposable
         Assert.Contains("PATH=", output, StringComparison.Ordinal);
         Assert.Contains("SHELF=oak", output, StringComparison.Ordinal);
         Assert.DoesNotContain(variable, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_build_gets_the_variables_a_session_gets()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "env is not on the PATH of Windows.");
+
+        string output = await RunWithAsync("DOTNET_CLI_HOME", "/shelf", "env");
+
+        Assert.Contains("DOTNET_CLI_HOME=/shelf", output, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -53,12 +63,9 @@ public sealed class LocalBuildHostTests : IDisposable
             Folder: _folder.Path,
             Input: "",
             TimeLimit: TimeSpan.FromMinutes(1));
-        List<Task<BuildRun>> started = [];
-        ProcessEnvironment.RunWith(
-            variable,
-            value,
-            action: () => started.Add(new LocalBuildHost().RunAsync(_folder.Path, request)));
-        Ran run = Assert.IsType<Ran>(await Assert.Single(started));
+        Dictionary<string, string> environment = UserEnvironment.Read();
+        environment[variable] = value;
+        Ran run = Assert.IsType<Ran>(await new LocalBuildHost(environment).RunAsync(_folder.Path, request));
         return Assert.IsType<Finished>(run.Outcome).Output;
     }
 }
