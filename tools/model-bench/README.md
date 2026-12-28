@@ -25,6 +25,18 @@ From the repository root:
 
 A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
+## Test the tickets
+
+    dotnet run --project tools/model-bench/ModelBench -- --self-test --builds local
+
+This tests the tickets themselves and runs no model. It takes no setup. It tests every ticket, or the one `--ticket` names, and uses only `--build-minutes` and `--builds` besides. A ticket is `Ready` if all of this holds:
+
+1. Its start passes the project's check, so that no visible test gives the bug away.
+2. Its hidden tests fail on that start. `Assertion` means they build and a test fails. `MissingMember` means they do not build, and every compile error says that something is not there.
+3. On a copy with `reference.diff` applied, hidden tests and check pass 5 times in a row.
+
+Else it is `Not ready`, with the first reason found. The output of the two builds of the start is printed, and that of a failed run on the reference. The exit code is 0 when every ticket tested is ready, 1 if one is not or after a stop, and 2 for a wrong call.
+
 ## How a run ends
 
 | End | What happens |
@@ -110,4 +122,4 @@ Only the variables listed in [PassedVariables.cs](ModelBench/Sessions/PassedVari
 
     dotnet test --project tools/model-bench/ModelBench.Tests
 
-They run no model and no code a model wrote. The tests of the grading build small projects, which takes about two minutes.
+They run no model and no code a model wrote. The tests of the grading and the self-test build small projects, which takes about two minutes.

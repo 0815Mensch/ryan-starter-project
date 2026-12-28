@@ -1,7 +1,7 @@
 # check-open-prs
 
 ## Description
-While CI is skipped, every open pull request that is ready (not a draft) and not from a fork is checked against current main after each merge. `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)`, run inside a clone, does it: it brings current main into each pull request in a temporary worktree of its own, runs `sh .githooks/check`, several pull requests side by side, and prints one line for each pull request it checks: its number, the commit checked, the result, and whether its review result and Proof of testing comments name that commit. It never pushes, comments or fixes.
+While CI is skipped, every open pull request that is ready (not a draft) and not from a fork is checked against current main after each merge. `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)`, run inside a clone, does it: it brings current main into each pull request in a temporary worktree of its own, runs `sh .githooks/check`, several pull requests side by side, and prints one line for each pull request it checks: its number, the commit checked, the result, and whether its review result and Proof of testing comments name that commit. Pull request numbers after `--` check only those. It never pushes, comments or fixes.
 
 ## Acceptance criteria
 
@@ -10,6 +10,11 @@ While CI is skipped, every open pull request that is ready (not a draft) and not
 - [x] 2. Given one that conflicts with main, then it names the pull request and the conflicting files, and exits with 1.
 - [x] 3. Given one whose check fails after the merge, then it names the pull request, the last 15 lines of the output and a log file with all of it, and exits with 1. The others are still checked.
 - [x] 6. When main, the list or a pull request cannot be fetched, it says so and exits with 1; it never reports that one as passed. When the comments of a pull request cannot be read, it says so, exits with 1 and starts no further check, as criterion 12 says.
+
+### Named pull requests
+- [x] 13. Given pull request numbers as arguments, then only those are checked and get a line, in the order of the list, each once however often it is named, and the last line counts only them. A named fork is skipped as in criterion 4. Without numbers every one is checked, as before.
+- [x] 14. Given a number that is no open ready pull request (closed, unknown or a draft), then a line before the others says so, the other named ones are still checked, and it exits with 1. The last line counts it neither as checked nor as failed: when a number is missing it ends with `<n> not checked`, or `<m> failed, <n> not checked` when a checked one failed; otherwise with `all pass` or `<m> failed`, as before.
+- [x] 15. Given an argument that is no positive whole number, then one line names every such argument, nothing is checked and it exits with 1.
 
 ### Speed
 - [x] 10. Given several open pull requests, then their checks run side by side: as many at once as the machine has processors, at most 8.
