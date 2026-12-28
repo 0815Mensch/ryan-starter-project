@@ -28,21 +28,8 @@ A push that does not build fails in CI and costs minutes. A git pre-push hook fi
 
 A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
 
-- [ ] 17. Apart from what 18 and 19 let through: given another session, when a command or tool call holds the words of a merge (`gh ... pr ... merge`, `pulls/<n>/merge`, `/merges`, `mergePullRequest`, `merge_pull_request`, `automerge` or `auto_merge`), then it is refused with a message, also when the same command holds words that criterion 18 lets through.
-- [ ] 18. Given a command whose only words of a merge are a read of what is merged or can be, when it runs, then it goes through. Such reads are `is:merged`, `--state merged` or `--state=merged`, and the `gh` fields `mergeable`, `mergeStateStatus`, `mergedAt`, `mergedBy`, `mergeCommit`, `potentialMergeCommit` and `autoMergeRequest`, in a `--json` list or after a dot as in `--jq .mergeable`. The same words anywhere else, such as in a label or after `-s`, are refused as before.
-- [ ] 19. Given the words of a merge only in the session's folder, its transcript path or the description of the command, when a command runs, then it goes through. In doubt it is refused: a path inside the command itself still counts.
-- [ ] 20. Given the coordinating session, when it merges, then the guard lets it.
-- [ ] 21. Given the guard cannot search the call, when a command runs, then it is refused with a message.
-
-## Scope
-In: `.claude/hooks/block-merge.sh` and its test. Out: which tools the hook is called for (`.claude/settings.json`), and merges that nothing refuses today.
-Assumption: the guard's criteria live in this spec, because criterion 14 already covers the guard here.
-
-## Design
-The guard removes the harmless parts from the hook's JSON with `sed`, then searches the rest for the same words as today. The list of merge words does not change, so a call can only pass newly because of a removed part.
-- Removed as whole JSON values, the first of each: `cwd`, `transcript_path`, `description`. Quotes inside a command are escaped in JSON, so text in a command cannot look like such a key.
-- Removed as words, all of them, in capitals exactly as `gh` writes them: the reads of criterion 18. Each is replaced by a space, so that its neighbours do not join.
-- A `sed` or `grep` that fails refuses the call; today it lets it through.
-
-## Slices
-1. The guard ignores the harmless parts - tests: 17 to 21 in `.claude/hooks/test-block-merge.sh`
+- [x] 17. Apart from what 18 and 19 let through: given another session, when a command or tool call holds the words of a merge (`gh ... pr ... merge`, `pulls/<n>/merge`, `/merges`, `mergePullRequest`, `merge_pull_request`, `automerge` or `auto_merge`), then it is refused with a message, also when the same command holds words that criterion 18 lets through.
+- [x] 18. Given a command whose only words of a merge are a read of what is merged or can be, when it runs, then it goes through. Such reads are `is:merged`, `--state merged` or `--state=merged`, and the `gh` fields `mergeable`, `mergeStateStatus`, `mergedAt`, `mergedBy`, `mergeCommit`, `potentialMergeCommit` and `autoMergeRequest`, in a `--json` list or after a dot as in `--jq .mergeable`. The same words anywhere else, such as in a label or after `-s`, are refused as before.
+- [x] 19. Given the words of a merge only in the session's folder, its transcript path or the description of the command, when a command runs, then it goes through. In doubt it is refused: a path inside the command itself still counts.
+- [x] 20. Given the coordinating session, when it merges, then the guard lets it.
+- [x] 21. Given the guard cannot search the call, when a command runs, then it is refused with a message.
