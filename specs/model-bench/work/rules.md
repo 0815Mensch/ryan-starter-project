@@ -106,7 +106,6 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 | Leave to master | nothing: there is no tracker and no merge |
 | Commit | `"<KEY>: <summary>"`, `<KEY>` the ticket's folder name |
 | Reviews | none: the setup's reviewer, if any, gets the work after the reply; the session does not review its own work or start a review subagent, and every review its skills ask for is waived as above |
-| Over 150k tokens | none: the session does not hand over; the runner's limits apply |
 | Reply | the last turn is one line alone: `READY`, or `BLOCKED <what it needs>` |
 
 The reply: the runner reads the last line of the session's final text. It is `READY`, `BLOCKED` with its text, or none readable (no final text, or a last line that is neither). The runner stores it with the run and never sends anything after it: a `BLOCKED` is not answered. It does not change the grade, which stays with the hidden tests (criterion 6); a run with no readable reply is graded the same way. A `BLOCKED` from any writer call ends the run's rounds: no reviewer starts after it, and the work is graded as it stands. The last writer reply of the run is the one stored and counted. A fix round's prompt is the findings text plus "fix the Critical and Important findings", followed by the Reply row's line; the session resumes. A run without skills stores no reply. A with-skills run's key changes with the brief (criterion 11); nothing has run yet, so no result is outdated.
