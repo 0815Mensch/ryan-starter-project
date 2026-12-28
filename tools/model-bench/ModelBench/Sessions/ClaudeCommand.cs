@@ -8,7 +8,7 @@ public static class ClaudeCommand
 {
     private const string On = "1";
 
-    private static readonly string[] TemporaryFolderVariables = ["TMPDIR", "TEMP", "TMP"];
+    public static readonly IReadOnlyList<string> TemporaryFolderVariables = ["TMPDIR", "TEMP", "TMP"];
 
     private static readonly string[] ProgramNames =
         OperatingSystem.IsWindows() ? ["claude.exe", "claude.cmd"] : ["claude"];
