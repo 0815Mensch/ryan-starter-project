@@ -37,20 +37,20 @@
 - Produces in `code_scorers`: `DOTNET_VERSION = "10"`, `RUN_TIMEOUT_SECONDS = 30` (read at call time), `extract_code(answer: str) -> str` (moved), `passes_check(answer: str, check_program: str) -> bool`, `is_interval(answer: str) -> bool`, `is_duration_parser(answer: str) -> bool`, `follows_rules(answer: str) -> bool`.
 - `bench.py` loses `CSPROJ`, `extract_code`, `compiles`, `follows_rules`, `OVERLAPS_METHOD`, `TRY_PARSE_METHOD`, `LOADER_CLASS`; the names stand in the prompts as `Interval` already does.
 
-- [ ] **Step 1: Write the failing tests** in `test_bench.py`, class `CodeScorerTests`, with real builds; drop `patch_build`, the three `compiles` tests and the two mocked `follows_rules` tests. One table per scorer of right and wrong samples:
-  - interval, right: positional record; record with `init` properties in a file-scoped namespace. Wrong: comment `// Overlaps`; the property sample as a `class`; the positional sample with `<=`.
+- [ ] **Step 1: Write the failing tests** in `test_bench.py`, with real builds. To stay within 300 code lines there (286 now): drop `patch_build`, the three `compiles` tests and the two mocked `follows_rules` tests (about 30 lines), add no table of their own but three entries of right and wrong samples to the existing table of `test_answer_checks_tell_right_answers_from_wrong_ones`, and keep each sample to one to three lines, derived from another with `replace` where it can (about 37 lines added). The `extract_code` test stays and calls `code_scorers`.
+  - interval, right: positional record; record with `init` properties in a file-scoped namespace; positional record whose `Overlaps` also calls `Console.ReadLine()` and writes 10 million characters to the console. Wrong: comment `// Overlaps`; the property sample as a `class`; the positional sample with `<=`; the positional sample without `sealed`.
   - parser, right: `TryParseExact` with `m\:ss\.fff` plus a second class with `static void Main`. Wrong: comment `// TryParse`; the sample that also returns true for "1:60.000".
-  - loader, right: `LOADER`; `LOADER` with `CancellationToken token = default`. Wrong: a comment naming `Loader` and `.ReadAsync(`; `path!` read without the null test; `Task.FromResult(File.ReadAllText(path))`; method named `Load`; a `//` line; an `if (...) return` without braces inside the method.
-  - endless `Overlaps` with `RUN_TIMEOUT_SECONDS` patched to 2: `is_interval` returns False.
-  - a check program that returns 0 only for the invariant culture, with `LANG=de_DE.UTF-8` set: `passes_check` returns True.
+  - loader, right: `LOADER`; `LOADER` with `CancellationToken token = default`. Wrong: a comment naming `Loader` and `.ReadAsync(`; `path!` read without the null test; `Task.FromResult(File.ReadAllText(path))`; method named `Load`; a `//` line; an `if (...) return` without braces in a second class.
+  - own test: endless `Overlaps` with `RUN_TIMEOUT_SECONDS` patched to 2: `is_interval` returns False.
+  - own test: a check program that returns 0 only when the current culture is invariant and `GetCultureInfo("en-US")` works, with `LANG=de_DE.UTF-8` set: `passes_check` returns True.
 
 - [ ] **Step 2: Run** `uv run --directory tools/local-bridge --locked python -m unittest`. Expected: the import of `code_scorers` fails.
 
 - [ ] **Step 3: Implement `code_scorers.py`.**
-  - Project file: `OutputType` `Exe`, `StartupObject` `BenchCheck`, `InvariantGlobalization`, `TreatWarningsAsErrors`, as `bench.CSPROJ` otherwise.
+  - Project file: `OutputType` `Exe`, `StartupObject` `BenchCheck`, `InvariantGlobalization` with `PredefinedCulturesOnly` `false` (so code may still name a culture), `TreatWarningsAsErrors`, as `bench.CSPROJ` otherwise.
   - `passes_check`: temporary folder with `Check.csproj`, `Code.cs`, `Check.cs`; `Check.cs` starts with one `using` per distinct `namespace` of the code. `dotnet build -nologo -o out`, then `dotnet out/Check.dll` with `cwd` the folder, `stdin`/`stdout`/`stderr` `DEVNULL`, `timeout=RUN_TIMEOUT_SECONDS`; `TimeoutExpired` is a fail.
   - Each check program is a `public static class BenchCheck` whose `Main` returns 0 only if criterion 8, 9 or 10 holds. Interval and loader use reflection: construct by the `(int, int)` constructor or else set `Start` and `End`; find the public static `...Async` method whose first parameter is a `string` and whose others are optional, and pass `Type.Missing` for those.
-  - `follows_rules` checks the text rules (`\.Read\w*Async\(`, no `//`, no early `return`) before it builds.
+  - `follows_rules` checks the text rules (`\.Read\w*Async\(`, no `//`, no `if (…) return` without braces) before it builds.
 
 - [ ] **Step 4: Run the tests.** Expected: all pass.
 
