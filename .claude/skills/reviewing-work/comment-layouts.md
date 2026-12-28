@@ -66,7 +66,7 @@ In this order:
 
 1. First line: `**Proof of testing** for <7-character commit>`
 2. Verdict: **proven**, **partly** or **not proven**, with a few words
-3. Table: **What was run** and **Result** (literal result). For a branch behind main, the full check's push row is that row: it names the `origin/main` SHA (writing-code-well, "The full check"). Otherwise, one row with the result with main merged in locally, naming that main commit
+3. Table: **What was run** and **Result** (literal result). For a branch behind main, the full check's push row is that row: it names the `origin/main` SHA (writing-code-well, "The full check"). Where the hook did not run the check for that push, such a branch gets one row with the result with main merged in locally, naming that main commit
 4. **Not tested**: one bullet per step, each with who must do it (writing-pr-descriptions, "How to test", for steps a person runs)
 5. `<details>` with the logs, and screenshots or GIFs wherever applicable ([pictures.md](../writing-pr-descriptions/pictures.md))
 
