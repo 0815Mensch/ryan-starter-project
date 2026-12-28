@@ -82,9 +82,9 @@ public sealed partial record ExpectedArgument
 
     private Argument RedirectTarget { get; init; } = Argument.None;
 
-    public ExpectedArgument AfterRedirect(Argument target) => this with { RedirectTarget = target };
+    public ExpectedArgument ExpectRedirectTarget(Argument target) => this with { RedirectTarget = target };
 
-    public Argument Classify(string word) => this switch
+    public Argument ClassifyWord(string word) => this switch
     {
         { RedirectTarget: not Argument.None } => RedirectTarget,
         { OptionValue: not Argument.None } => OptionValue,
@@ -92,7 +92,7 @@ public sealed partial record ExpectedArgument
         _ => Positional,
     };
 
-    public ExpectedArgument After(string word) => this switch
+    public ExpectedArgument AdvancePastWord(string word) => this switch
     {
         { RedirectTarget: not Argument.None } => this with { RedirectTarget = Argument.None },
         { OptionValue: Argument.Text } => this with { OptionValue = Argument.None },

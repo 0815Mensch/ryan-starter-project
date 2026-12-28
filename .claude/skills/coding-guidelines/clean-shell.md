@@ -4,8 +4,8 @@ The strict standards for shell scripts: `.sh` files and hooks without an extensi
 [clean-csharp.md](clean-csharp.md) as far as shell allows. Someone who knows little shell must be able to follow
 the script.
 
-- No build step checks shell: check your own diff against each rule before a review; a reviewer reports a break as
-  Important.
+- The check runs shellcheck ([check-shell.sh](../../../.githooks/check-shell.sh)), which finds only some breaks: check
+  your own diff against each rule before a review; a reviewer reports a break as Important.
 - Old code you touch follows them too.
 - Where [SKILL.md](SKILL.md) differs, such as in how names are written, this file wins for shell.
 - Where shell may be used at all: writing-code-well, "While writing".

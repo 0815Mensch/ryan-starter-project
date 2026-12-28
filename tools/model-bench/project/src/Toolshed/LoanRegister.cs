@@ -1,6 +1,6 @@
 namespace Toolshed;
 
-public class LoanRegister(ToolCatalogue catalogue, MemberList members)
+public class LoanRegister(ToolCatalogue catalogue, MemberList members, ReservationBook reservations)
 {
     public const int LoanDays = 14;
 
@@ -25,6 +25,11 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members)
             return new BorrowResult.ToolOnLoan();
         }
 
+        if (reservations.TryGetHolder(toolId, out string? holder) && holder != memberId)
+        {
+            return new BorrowResult.ToolReserved();
+        }
+
         Loan loan = new Loan(
             ToolId: toolId,
             MemberId: memberId,
@@ -32,6 +37,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members)
             Due: today.AddDays(LoanDays),
             State: new ReturnState.Open());
         _loans.Add(loan);
+        reservations.Cancel(toolId);
         return new BorrowResult.Borrowed(loan);
     }
 
