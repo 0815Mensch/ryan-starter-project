@@ -2,15 +2,15 @@
 
 The code of the [model benchmark](../../docs/wiki/model-bench.md).
 
-**Warning: the model works on this computer, with your rights.** Its shell commands, and the builds and tests it starts, can read, change or delete everything you can. Nothing limits them to its folder yet.
+**Warning: the model works on this computer, with your rights.** Its shell commands, the builds and tests it starts, and the builds and tests that grade its work can read, change or delete everything you can. Nothing limits them to its folder yet.
 
-The runner gives one ticket to a Claude model, in a `claude` session without your settings, and stores what came out. It does not grade the work yet, so no run counts as passed. There are no tickets yet either, so for now every call stops. It needs `git` 2.41 or newer and a logged-in `claude`.
+The runner gives one ticket to a Claude model, in a `claude` session without your settings, grades the work with hidden tests and the project's own check, and stores what came out. There are no tickets yet, so for now every call stops. It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`.
 
 ## Run it
 
 From the repository root:
 
-    dotnet run --project tools/model-bench/ModelBench -- haiku@low --ticket <name> --repeats 1
+    dotnet run --project tools/model-bench/ModelBench -- haiku@low --ticket <name> --repeats 1 --builds local
 
 | Part | Meaning | If left out |
 |---|---|---|
@@ -19,7 +19,8 @@ From the repository root:
 | `--repeats <n>` | Runs of each setup | 3 |
 | `--max-turns <n>` | Turns of a session | 200 |
 | `--session-minutes <n>` | Time of a session | 60 |
-| `--build-minutes <n>` | Time of a build or test run. Not used yet: nothing is built | 10 |
+| `--build-minutes <n>` | Time of each of the two builds that grade a run | 10 |
+| `--builds <place>` | Where those builds run: `local`, on this computer, or `sandbox`. The sandbox is not built yet, so a call without `--builds local` stops | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
 
 A run that is already stored is run again. The new result replaces the old one only when it is stored: a stop keeps the old one.
@@ -28,12 +29,27 @@ A run that is already stored is run again. The new result replaces the old one o
 
 | End | What happens |
 |---|---|
-| The session ends by itself | Stored, not graded yet |
-| The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason |
+| The session ends by itself | Graded, then stored as passed or as failed: `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
+| The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
 | Usage limit | Nothing is stored and the runner stops. It says when the limit resets |
-| Failed login or connection, no answer from the model in time, no whole result, any other error | Nothing is stored and the runner stops with the reason |
+| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start | Nothing is stored and the runner stops with the reason |
 
 The exit code is 0 when all runs were stored, 1 after a stop and 2 for a wrong call.
+
+## How work is graded
+
+Both grades always run, each in a new folder that is thrown away. Only the exit code and the output are read.
+
+| Grade | Built from |
+|---|---|
+| Hidden tests | The ticket's start without its test classes, the model's `src/` and the hidden tests. Warnings do not fail it |
+| Check | All files of the model, then the project's `.githooks/check` |
+
+- Rule files are always those of the start: the build rules, `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.githooks/` and the root's `tools/`. An added `Directory.Build.*`, `.editorconfig` or `.globalconfig` is left out in any folder.
+- An added line that weakens warnings or analyzers, such as `NoWarn` or `#pragma warning disable`, fails the check. So does a new file with a name analyzers skip, such as `*.g.cs`. A Markdown file is searched only if the build could read it: it holds a `Project` element, or any file of the work compiles files by name. Code written to hide a weakening can still get past this search.
+- `HasTouchedRules` in the result says whether the model did any of this.
+- Links in the work are left out.
+- A build gets only the variables of your computer that it needs, such as `PATH`.
 
 ## What is stored
 
@@ -41,8 +57,9 @@ In `bench-results/runs-local/<ticket>/<setup>/<repeat>/`:
 
 | File | Holds |
 |---|---|
-| `result.json` | Reason, turns, tokens per role and model, and the version of Claude Code |
+| `result.json` | Whether it passed, both grades, reason, turns, tokens per role and model, and the version of Claude Code |
 | `change.diff` | What the model changed |
+| `check.log` | What both grades printed, and each weakened rule. Empty if the run was not graded |
 | `transcript-1.jsonl` | The standard output of the session |
 | `stopped.jsonl` | The same of a session that stopped the runner. The next stored result removes it |
 
@@ -71,4 +88,4 @@ Only the variables listed in [PassedVariables.cs](ModelBench/Sessions/PassedVari
 
     dotnet test --project tools/model-bench/ModelBench.Tests
 
-They run no model and no code a model wrote.
+They run no model and no code a model wrote. The tests of the grading build small projects, which takes about two minutes.

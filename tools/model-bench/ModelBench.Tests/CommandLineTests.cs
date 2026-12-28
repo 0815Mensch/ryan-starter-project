@@ -30,6 +30,7 @@ public sealed class CommandLineTests : IDisposable
         Assert.Equal([Setup.Parse("haiku@low")], command.Setups);
         Assert.Equal(3, command.Repeats);
         Assert.Equal(new Limits(Turns: 200, SessionMinutes: 60, BuildMinutes: 10), command.Limits);
+        Assert.Equal(BuildPlace.Sandbox, command.Builds);
         Assert.Equal(Path.Combine(_repository.Files.Root, "bench-results"), command.ResultsFolder);
     }
 
@@ -46,6 +47,7 @@ public sealed class CommandLineTests : IDisposable
                 "--max-turns", "30",
                 "--session-minutes", "4",
                 "--build-minutes", "5",
+                "--builds", "local",
                 "--results", results + Path.DirectorySeparatorChar,
                 "sonnet@high",
             ],
@@ -55,6 +57,7 @@ public sealed class CommandLineTests : IDisposable
         Assert.Equal(MockRepository.TicketName, command.TicketName);
         Assert.Equal(2, command.Repeats);
         Assert.Equal(new Limits(Turns: 30, SessionMinutes: 4, BuildMinutes: 5), command.Limits);
+        Assert.Equal(BuildPlace.Local, command.Builds);
         Assert.Equal(results, command.ResultsFolder);
     }
 
@@ -66,7 +69,9 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("many", "haiku", "--max-turns", "many")]
     [InlineData("10001", "haiku", "--session-minutes", "10001")]
     [InlineData("bench-results", "haiku", "--results", "my-results")]
+    [InlineData("local, sandbox", "haiku", "--builds", "cloud")]
     [InlineData("a reviewer", "haiku/sonnet")]
+    [InlineData("a local model", "gpt-oss:20b", "--builds", "local")]
     public void Assert_a_wrong_call_is_refused_with_the_reason(string reason, params string[] arguments)
     {
         FormatException refusal =
@@ -83,6 +88,8 @@ public sealed class CommandLineTests : IDisposable
             "haiku",
             "--ticket",
             MockRepository.TicketName,
+            "--builds",
+            "local",
             "--repeats",
             "2");
 
@@ -95,11 +102,33 @@ public sealed class CommandLineTests : IDisposable
     {
         MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("not-logged-in.jsonl"));
 
-        ExitCode exitCode = await RunAsync(sessions, "haiku", "--ticket", MockRepository.TicketName);
+        ExitCode exitCode = await RunAsync(
+            sessions,
+            "haiku",
+            "--ticket",
+            MockRepository.TicketName,
+            "--builds",
+            "local");
 
         Assert.Equal(ExitCode.Stopped, exitCode);
         Assert.Single(sessions.Requests);
         Assert.Contains("Not logged in", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("--builds", "sandbox")]
+    public async Task Assert_builds_in_the_sandbox_are_refused_until_it_is_built(params string[] buildsOption)
+    {
+        MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+
+        ExitCode exitCode = await RunAsync(
+            sessions,
+            ["haiku", "--ticket", MockRepository.TicketName, .. buildsOption]);
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.Empty(sessions.Requests);
+        Assert.Contains("sandbox is not built yet", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -130,5 +159,5 @@ public sealed class CommandLineTests : IDisposable
         CreateCommandLine(sessions).RunAsync(arguments, _repository.Files.ProjectFolder);
 
     private CommandLine CreateCommandLine(MockSessions sessions) =>
-        new CommandLine(sessions, MockSessions.ResolveModelAsync, _output);
+        new CommandLine(sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), _output);
 }
