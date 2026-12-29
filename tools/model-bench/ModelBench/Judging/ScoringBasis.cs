@@ -1,5 +1,4 @@
 using ModelBench.Copies;
-using ModelBench.Running;
 
 namespace ModelBench.Judging;
 
@@ -9,10 +8,10 @@ public sealed record ScoringBasis(string Ticket, string TicketHash, CodeChange R
 
     public string RubricHash => CodeChange.HashText(Rubric.ReplaceLineEndings("\n"));
 
-    public static ScoringBasis Read(RepositoryFiles files, Ticket ticket) =>
+    public static ScoringBasis Read(RepositoryFiles files, Ticket ticket, string ticketHash) =>
         new ScoringBasis(
             Ticket: ticket.Name,
-            TicketHash: RunKey.HashTicket(files, ticket),
+            TicketHash: ticketHash,
             Reference: CodeChange.Of(File.ReadAllText(ticket.ReferenceDiff)),
             Rubric: files.ReadPrompt(RubricFile));
 

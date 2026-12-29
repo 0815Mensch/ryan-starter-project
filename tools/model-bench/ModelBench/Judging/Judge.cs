@@ -26,10 +26,15 @@ public sealed class Judge(
         }
 
         using TemporaryFolder folder = TemporaryFolder.Create("judge");
-        Bench bench = new Bench(await resolveModelAsync(Model), folder.Path);
+        Bench bench = new Bench(ModelId: await resolveModelAsync(Model), Folder: folder.Path);
+        return await ScoreAsync(tickets.SelectMany(ticket => PlanCalls(ticket, bench)), bench);
+    }
+
+    private async Task<JudgeResult> ScoreAsync(IEnumerable<JudgeCall> calls, Bench bench)
+    {
         int scored = 0;
         int unreadable = 0;
-        foreach (JudgeCall call in tickets.SelectMany(ticket => PlanCalls(ticket, bench)))
+        foreach (JudgeCall call in calls)
         {
             SessionRun run = await sessions.RunAsync(CreateRequest(call, bench));
             SessionOutcome outcome = SessionOutcome.Of(run);
@@ -39,16 +44,25 @@ public sealed class Judge(
                 return new JudgeStopped(Describe(outcome), scored);
             }
 
-            IReadOnlyList<GivenPoints> given = call.Group.ReadAnswer(completed.Text);
-            unreadable += given.Count == 0 ? 1 : 0;
-            scored += await SaveAsync(call, given, new Judgement(bench.ModelId, run.Transcript.SessionId));
+            Judgement judgement = new Judgement(ModelId: bench.ModelId, SessionId: run.Transcript.SessionId);
+            if (call.Group.TryReadAnswer(completed.Text, out IReadOnlyList<GivenPoints> given))
+            {
+                scored += await SaveAsync(call.Ticket.Basis, given, judgement);
+            }
+            else
+            {
+                unreadable++;
+                await SayNothingStoredAsync(call.Ticket.Basis);
+            }
         }
 
-        return new Judged(scored, unreadable);
+        return new Judged(Scored: scored, UnreadableGroups: unreadable);
     }
 
     private static string Describe(SessionOutcome outcome) => outcome switch
     {
+        UsageLimited limited when limited.ResetsAt == UsageLimited.UnknownReset =>
+            "Usage limit. Give the same command again later.",
         UsageLimited limited => string.Create(
             CultureInfo.InvariantCulture,
             $"Usage limit until {limited.ResetsAt:u}. Give the same command again then."),
@@ -63,7 +77,7 @@ public sealed class Judge(
         Model: Model,
         ExactModel: bench.ModelId,
         Role: Role.Judge,
-        Prompt: call.Group.WritePrompt(call.Ticket.Basis.Rubric, call.Ticket.Text),
+        Prompt: call.Group.WritePrompt(rubric: call.Ticket.Basis.Rubric, ticketText: call.Ticket.Text),
         ResumeId: "",
         TurnsLeft: 1,
         TimeLeft: options.SessionLimit,
@@ -85,7 +99,7 @@ public sealed class Judge(
                 continue;
             }
 
-            ScoringBasis basis = ScoringBasis.Read(files, ticket);
+            ScoringBasis basis = ScoringBasis.Read(files, ticket, RunKey.HashTicket(files, ticket));
             CodeChange[] changes =
             [
                 .. passed[ticket.Name]
@@ -120,15 +134,12 @@ public sealed class Judge(
     private bool IsScored(ScoringBasis basis, CodeChange change, string model) =>
         _scores.TryFind(basis, change, out Score? score) && score.JudgeModel == model;
 
-    private async Task<int> SaveAsync(JudgeCall call, IReadOnlyList<GivenPoints> given, Judgement judgement)
-    {
-        ScoringBasis basis = call.Ticket.Basis;
-        if (given.Count == 0)
-        {
-            await options.Output.WriteLineAsync(
-                $"Nothing stored, the judge's answer does not score every change once: {basis.Ticket}");
-        }
+    private Task SayNothingStoredAsync(ScoringBasis basis) =>
+        options.Output.WriteLineAsync(
+            $"Nothing stored, the judge's answer does not score every change once: {basis.Ticket}");
 
+    private async Task<int> SaveAsync(ScoringBasis basis, IReadOnlyList<GivenPoints> given, Judgement judgement)
+    {
         GivenPoints[] unscored = [.. given.Where(points => !IsScored(basis, points.Change, judgement.ModelId))];
         foreach (GivenPoints points in unscored)
         {

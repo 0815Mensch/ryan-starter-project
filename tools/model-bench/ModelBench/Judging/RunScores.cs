@@ -3,36 +3,52 @@ using ModelBench.Running;
 
 namespace ModelBench.Judging;
 
-public static class RunScores
+public sealed class RunScores(RepositoryFiles files, string resultsFolder)
 {
-    public static IReadOnlyList<RunScore> Find(
-        RepositoryFiles files,
-        string resultsFolder,
-        IReadOnlyList<RunResult> results)
+    private readonly ResultStore _results = new ResultStore(resultsFolder);
+
+    private readonly ScoreStore _scores = new ScoreStore(resultsFolder);
+
+    public IReadOnlyList<RunScore> Find(
+        IReadOnlyList<RunResult> results,
+        IReadOnlyDictionary<string, string> currentTicketKeys)
     {
-        ScoreStore scores = new ScoreStore(resultsFolder);
-        if (!scores.Exists)
+        if (!_scores.Exists)
         {
             return [];
         }
 
-        ResultStore store = new ResultStore(resultsFolder);
-        Dictionary<string, ScoringBasis> bases = Ticket.ReadAll(files.BenchFolder)
+        Dictionary<string, Ticket> tickets = Ticket.ReadAll(files.BenchFolder)
             .Where(ticket => File.Exists(ticket.ReferenceDiff))
-            .ToDictionary(ticket => ticket.Name, ticket => ScoringBasis.Read(files, ticket), StringComparer.Ordinal);
-        List<RunScore> found = [];
-        foreach (RunResult run in results.Where(run => run.IsPassed))
+            .ToDictionary(ticket => ticket.Name, StringComparer.Ordinal);
+        return
+        [
+            .. results
+                .Where(run => run.IsPassed
+                    && tickets.ContainsKey(run.Ticket)
+                    && currentTicketKeys.GetValueOrDefault(run.Ticket) == run.Key.Ticket)
+                .GroupBy(run => run.Ticket, StringComparer.Ordinal)
+                .SelectMany(runs => FindOfTicket(
+                    ScoringBasis.Read(files, tickets[runs.Key], currentTicketKeys[runs.Key]),
+                    runs)),
+        ];
+    }
+
+    private IEnumerable<RunScore> FindOfTicket(ScoringBasis basis, IEnumerable<RunResult> runs)
+    {
+        if (!_scores.TryFind(basis, basis.Reference, out Score? reference))
         {
-            if (bases.TryGetValue(run.Ticket, out ScoringBasis? basis)
-                && basis.TicketHash == run.Key.Ticket
-                && scores.TryFind(basis, CodeChange.Of(store.ReadChange(run)), out Score? change)
-                && scores.TryFind(basis, basis.Reference, out Score? reference))
-            {
-                found.Add(new RunScore(run, change, reference));
-            }
+            yield break;
         }
 
-        return [.. found.Where(score => score.Change.JudgeModel == score.Reference.JudgeModel)];
+        foreach (RunResult run in runs)
+        {
+            if (_scores.TryFind(basis, CodeChange.Of(_results.ReadChange(run)), out Score? change)
+                && change.JudgeModel == reference.JudgeModel)
+            {
+                yield return new RunScore(Run: run, Change: change, Reference: reference);
+            }
+        }
     }
 }
 

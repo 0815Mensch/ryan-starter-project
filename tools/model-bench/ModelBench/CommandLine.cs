@@ -48,7 +48,7 @@ public sealed class CommandLine(
           --builds <place>       where builds and tests run: sandbox (usual), local or bwrap (bubblewrap,
                                  on Linux)
           --results <folder>     where results are kept, a folder named {ResultStore.FolderName}
-          {JudgeFlag}                score the current passing changes against their reference
+          {JudgeFlag}                score the current passing changes and their references
           --report               tables of the stored results, also saved there as {Report.FileName}
         """;
 
@@ -245,7 +245,8 @@ public sealed class CommandLine(
         Dictionary<string, string> ticketKeys = Ticket.ReadAll(files.BenchFolder)
             .Where(ticket => ran.Contains(ticket.Name))
             .ToDictionary(ticket => ticket.Name, ticket => RunKey.HashTicket(files, ticket), StringComparer.Ordinal);
-        string report = Report.Write(results, ticketKeys, RunScores.Find(files, resultsFolder, results));
+        IReadOnlyList<RunScore> scores = new RunScores(files, resultsFolder).Find(results, ticketKeys);
+        string report = Report.Write(results, ticketKeys, scores);
         Directory.CreateDirectory(resultsFolder);
         await File.WriteAllTextAsync(Path.Combine(resultsFolder, Report.FileName), report);
         await output.WriteAsync(report);

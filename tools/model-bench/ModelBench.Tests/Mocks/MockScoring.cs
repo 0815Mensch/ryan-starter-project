@@ -18,8 +18,8 @@ internal sealed class MockScoring : IDisposable
     public MockScoring()
     {
         MockWriterPrompt.Write(Files);
-        WriteBenchFile("judge.md", Rubric);
-        File.WriteAllText(Ticket.ReferenceDiff, ChangeFile("src/Toolshed/Fee.cs", ReferenceLine));
+        WriteBenchFile(file: "judge.md", text: Rubric);
+        File.WriteAllText(Ticket.ReferenceDiff, CreateFileDiff(file: "src/Toolshed/Fee.cs", line: ReferenceLine));
     }
 
     public RepositoryFiles Files => _repository.Files;
@@ -34,9 +34,7 @@ internal sealed class MockScoring : IDisposable
 
     public Ticket Ticket => _repository.ReadTicket();
 
-    private ResultStore Store => new ResultStore(ResultsFolder);
-
-    public static string ChangeFile(string file, string line) =>
+    public static string CreateFileDiff(string file, string line) =>
         $"""
         diff --git a/{file} b/{file}
         index 1111111..2222222 100644
@@ -46,10 +44,10 @@ internal sealed class MockScoring : IDisposable
         -old
         +{line}
 
-        """.ReplaceLineEndings("\n");
+        """.Replace("\r\n", "\n", StringComparison.Ordinal);
 
-    public static string ChangeWorth(int points, string name) =>
-        ChangeFile("src/Toolshed/Fee.cs", $"// {name}, worth {points}");
+    public static string CreateDiffWorth(int points, string name) =>
+        CreateFileDiff("src/Toolshed/Fee.cs", $"// {name}, worth {points}");
 
     public RunResult AddRun(string diff) => Add(diff, run => run);
 
@@ -64,6 +62,11 @@ internal sealed class MockScoring : IDisposable
 
     public void WriteBenchFile(string file, string text) =>
         TestFile.Write(Path.Combine(Files.BenchFolder, file), text);
+
+    public void StopAfterSessions(int sessions) =>
+        Sessions.Answer = prompt => Sessions.Requests.Count <= sessions
+            ? MockJudgeSessions.Reply(Sessions.ScoreByMark(prompt))
+            : MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp);
 
     public Task<JudgeResult> JudgeAsync(int seed = 1) =>
         new Judge(
@@ -95,6 +98,8 @@ internal sealed class MockScoring : IDisposable
         Output.Dispose();
         _repository.Dispose();
     }
+
+    private ResultStore Store => new ResultStore(ResultsFolder);
 
     private static Score Read(string file)
     {

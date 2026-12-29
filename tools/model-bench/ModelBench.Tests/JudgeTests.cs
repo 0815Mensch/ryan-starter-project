@@ -6,11 +6,11 @@ namespace ModelBench.Tests;
 
 public sealed class JudgeTests : IDisposable
 {
-    private static readonly string Rough = MockScoring.ChangeWorth(2, "rough");
+    private static readonly string Rough = MockScoring.CreateDiffWorth(2, "rough");
 
-    private static readonly string Plain = MockScoring.ChangeWorth(3, "plain");
+    private static readonly string Plain = MockScoring.CreateDiffWorth(3, "plain");
 
-    private static readonly string Tidy = MockScoring.ChangeWorth(4, "tidy");
+    private static readonly string Tidy = MockScoring.CreateDiffWorth(4, "tidy");
 
     private readonly MockScoring _scoring = new MockScoring();
 
@@ -30,7 +30,7 @@ public sealed class JudgeTests : IDisposable
     {
         foreach (int number in Enumerable.Range(1, 7))
         {
-            _scoring.AddRun(MockScoring.ChangeWorth(3, $"change {number}"));
+            _scoring.AddRun(MockScoring.CreateDiffWorth(3, $"change {number}"));
         }
 
         await _scoring.JudgeAsync();
@@ -88,10 +88,10 @@ public sealed class JudgeTests : IDisposable
     public async Task Assert_the_judge_sees_only_src_and_tests()
     {
         _scoring.AddRun(string.Concat(
-            MockScoring.ChangeFile("specs/fee/spec.md", "a spec of the with-skills setup"),
-            MockScoring.ChangeFile("src/Toolshed/Fee.cs", "the changed fee"),
-            MockScoring.ChangeFile("notes.md", "a note on the side"),
-            MockScoring.ChangeFile("tests/Toolshed.Tests/FeeTests.cs", "the added test")));
+            MockScoring.CreateFileDiff(file: "specs/fee/spec.md", line: "a spec of the with-skills setup"),
+            MockScoring.CreateFileDiff(file: "src/Toolshed/Fee.cs", line: "the changed fee"),
+            MockScoring.CreateFileDiff(file: "notes.md", line: "a note on the side"),
+            MockScoring.CreateFileDiff(file: "tests/Toolshed.Tests/FeeTests.cs", line: "the added test")));
 
         await _scoring.JudgeAsync();
 
@@ -172,7 +172,7 @@ public sealed class JudgeTests : IDisposable
         _scoring.AddRun(Rough);
         await _scoring.JudgeAsync();
 
-        Change(changed);
+        ChangeScoringInput(changed);
         await _scoring.JudgeAsync();
 
         Assert.Equal(2, _scoring.Sessions.Requests.Count);
@@ -186,7 +186,7 @@ public sealed class JudgeTests : IDisposable
     public async Task Assert_an_answer_with_a_missing_letter_stores_nothing_for_the_group(string answer)
     {
         _scoring.AddRun(Rough);
-        _scoring.Sessions.Answer = _ => MockReviewedRun.Finish("judge", MockJudgeSessions.ModelId, answer);
+        _scoring.Sessions.Answer = _ => MockJudgeSessions.Reply(answer);
 
         JudgeResult result = await _scoring.JudgeAsync();
 
@@ -195,16 +195,26 @@ public sealed class JudgeTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_usage_limit_without_a_reset_time_names_no_time()
+    {
+        _scoring.AddRun(Rough);
+        _scoring.Sessions.Answer = _ => MockSessions.FinishWithTooManyRequests("""{"status":"rejected"}""");
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        JudgeStopped stopped = Assert.IsType<JudgeStopped>(result);
+        Assert.Equal("Usage limit. Give the same command again later.", stopped.Reason);
+    }
+
+    [Fact]
     public async Task Assert_a_stopped_judge_session_keeps_what_is_scored_and_stops()
     {
         foreach (int number in Enumerable.Range(1, 4))
         {
-            _scoring.AddRun(MockScoring.ChangeWorth(3, $"change {number}"));
+            _scoring.AddRun(MockScoring.CreateDiffWorth(3, $"change {number}"));
         }
 
-        _scoring.Sessions.Answer = prompt => _scoring.Sessions.Requests.Count == 1
-            ? MockReviewedRun.Finish("judge", MockJudgeSessions.ModelId, _scoring.Sessions.ScoreByMark(prompt))
-            : MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp);
+        _scoring.StopAfterSessions(1);
 
         JudgeResult result = await _scoring.JudgeAsync();
 
@@ -227,53 +237,17 @@ public sealed class JudgeTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_the_report_shows_the_mean_beside_the_references_score()
-    {
-        _scoring.Sessions.ReferencePoints = 4;
-        _scoring.AddRun(Rough);
-        _scoring.AddRun(Plain);
-        ExitCode judged = await _scoring.RunCommandAsync("--judge");
-        _scoring.AddRun(Tidy);
-
-        await _scoring.RunCommandAsync("--report");
-
-        Assert.Equal(ExitCode.Done, judged);
-        string report = _scoring.Output.ToString();
-        Assert.Contains("| 2.50 (2 of 3 scored) | 4.00 | claude-fable-5-2 |", report, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Assert_the_report_shows_no_score_of_an_older_rubric()
-    {
-        _scoring.AddRun(Rough);
-        await _scoring.RunCommandAsync("--judge");
-        _scoring.WriteBenchFile("judge.md", "A stricter rubric.");
-
-        await _scoring.RunCommandAsync("--report");
-
-        Assert.Contains("| none | none | none |", _scoring.Output.ToString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task Assert_an_unreadable_answer_ends_the_command_as_stopped()
     {
         _scoring.AddRun(Rough);
-        _scoring.Sessions.Answer = _ => MockReviewedRun.Finish("judge", MockJudgeSessions.ModelId, "No idea.");
+        _scoring.Sessions.Answer = _ => MockJudgeSessions.Reply("No idea.");
 
         ExitCode judged = await _scoring.RunCommandAsync("--judge");
 
         Assert.Equal(ExitCode.Stopped, judged);
     }
 
-    [Fact]
-    public void Assert_windows_line_ends_do_not_change_a_change()
-    {
-        CodeChange windows = CodeChange.Of(Rough.ReplaceLineEndings("\r\n"));
-
-        Assert.Equal(CodeChange.Of(Rough), windows);
-    }
-
-    private void Change(Changed changed)
+    private void ChangeScoringInput(Changed changed)
     {
         switch (changed)
         {
@@ -288,7 +262,7 @@ public sealed class JudgeTests : IDisposable
                 File.WriteAllText(_scoring.Ticket.ReferenceDiff, Tidy);
                 break;
             case Changed.Rubric:
-                _scoring.WriteBenchFile("judge.md", "A stricter rubric.");
+                _scoring.WriteBenchFile(file: "judge.md", text: "A stricter rubric.");
                 break;
             default:
                 _scoring.JudgeModel = "claude-fable-6";

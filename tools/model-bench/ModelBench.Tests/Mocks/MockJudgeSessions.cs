@@ -11,14 +11,16 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
 
     private readonly List<SessionRequest> _requests = [];
 
-    public MockJudgeSessions() =>
-        Answer = prompt => MockReviewedRun.Finish(SessionId, ModelId, ScoreByMark(prompt));
+    public MockJudgeSessions() => Answer = prompt => Reply(ScoreByMark(prompt));
 
     public IReadOnlyList<SessionRequest> Requests => _requests;
 
     public int ReferencePoints { get; set; } = 5;
 
     public Func<string, ProcessOutcome> Answer { get; set; }
+
+    public static Finished Reply(string reply) =>
+        MockReviewedRun.Finish(session: SessionId, model: ModelId, reply: reply);
 
     public Task<SessionRun> RunAsync(SessionRequest request)
     {
@@ -28,7 +30,8 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
 
     public static IReadOnlyList<JudgedLetter> ReadLetters(string prompt) =>
     [
-        .. LetteredChange().Split(prompt).Skip(1).Chunk(2).Select(part => new JudgedLetter(part[0], part[1])),
+        .. LetteredChange().Split(prompt).Skip(1).Chunk(2)
+            .Select(part => new JudgedLetter(Letter: part[0], Diff: part[1])),
     ];
 
     public string ScoreByMark(string prompt) =>

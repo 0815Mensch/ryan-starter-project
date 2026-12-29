@@ -31,24 +31,23 @@ public sealed partial class ScoringGroup
                 rubric,
                 "# The ticket",
                 ticketText.TrimEnd(),
-                .. _changes.Select((change, index) => $"## Change {Letter(index)}\n\n{change.Text.TrimEnd()}"),
+                .. _changes.Select((change, index) => $"## Change {NameLetter(index)}\n\n{change.Text.TrimEnd()}"),
             ]);
 
-    public IReadOnlyList<GivenPoints> ReadAnswer(string answer)
+    public bool TryReadAnswer(string answer, out IReadOnlyList<GivenPoints> given)
     {
         Match[] lines = [.. ScoreLine().Matches(answer.ReplaceLineEndings("\n")).Cast<Match>()];
-        GivenPoints[] given =
+        given =
         [
             .. _changes.SelectMany((change, index) => lines
-                .Where(line => line.Groups["letter"].Value == Letter(index))
+                .Where(line => line.Groups["letter"].Value == NameLetter(index))
                 .Select(line => new GivenPoints(change, ReadPoints(line)))),
         ];
-        bool isWhole = lines.Length == _changes.Length
+        return lines.Length == _changes.Length
             && given.Select(points => points.Change).Distinct().Count() == _changes.Length;
-        return isWhole ? given : [];
     }
 
-    private static string Letter(int index) => ((char)('A' + index)).ToString();
+    private static string NameLetter(int index) => ((char)('A' + index)).ToString();
 
     private static int ReadPoints(Match line) =>
         int.Parse(line.Groups["points"].Value, CultureInfo.InvariantCulture);

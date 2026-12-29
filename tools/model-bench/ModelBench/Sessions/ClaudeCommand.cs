@@ -67,9 +67,6 @@ public static class ClaudeCommand
         return candidates.FirstOrDefault(File.Exists, ProgramNames[0]);
     }
 
-    private static string ListTools(Role role) =>
-        role == Role.Judge ? "" : string.Join(',', Enum.GetNames<SessionTool>());
-
     private static string[] ListArguments(SessionRequest request) =>
     [
         "-p",
@@ -86,6 +83,9 @@ public static class ClaudeCommand
         .. ListOption("--settings", request.SettingsFile),
         .. ListOption("--resume", request.ResumeId),
     ];
+
+    private static string ListTools(Role role) =>
+        role == Role.Judge ? "" : string.Join(',', Enum.GetNames<SessionTool>());
 
     private static string[] ListOption(string name, string value) => value.Length == 0 ? [] : [name, value];
 }

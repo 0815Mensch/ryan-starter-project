@@ -82,8 +82,6 @@ internal sealed class MockReviewedRun : IDisposable
     public static Finished FinishReview(string session, string review) =>
         Finish(session, CreateModelId("sonnet"), review);
 
-    private static Finished CreateDone(string model) => Finish(WriterSession, model, "Done.");
-
     public static Finished Finish(string session, string model, string reply)
     {
         object[] events =
@@ -101,6 +99,8 @@ internal sealed class MockReviewedRun : IDisposable
         ];
         return MockSessions.Finish(string.Join('\n', events.Select(entry => JsonSerializer.Serialize(entry))));
     }
+
+    private static Finished CreateDone(string model) => Finish(WriterSession, model, "Done.");
 
     private ProcessOutcome Answer(SessionRequest request)
     {

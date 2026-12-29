@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -8,18 +9,36 @@ public sealed partial record CodeChange(string Text, string Hash)
 {
     public static CodeChange Of(string diff)
     {
-        string text = string.Concat(FileStart()
-            .Split(diff.ReplaceLineEndings("\n"))
-            .Where(section => CodeSection().IsMatch(section)));
-        return new CodeChange(text, HashText(text));
+        string lines = diff.Replace("\r\n", "\n", StringComparison.Ordinal);
+        string code = string.Concat(FileStart().Split(lines).Where(IsCode));
+        string text = StrayLineBreak().Replace(code, found => Escape(found.Value[0]));
+        return new CodeChange(Text: text, Hash: HashText(text));
     }
 
     public static string HashText(string text) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
+    private static bool IsCode(string section)
+    {
+        Match unmoved = UnmovedFile().Match(section);
+        return unmoved.Success ? CodePath().IsMatch(unmoved.Groups["path"].Value) : MovedCode().IsMatch(section);
+    }
+
+    private static string Escape(char lineBreak) =>
+        string.Create(CultureInfo.InvariantCulture, $"\\u{(int)lineBreak:x4}");
+
     [GeneratedRegex("^(?=diff --git )", RegexOptions.Multiline)]
     private static partial Regex FileStart();
 
-    [GeneratedRegex("""\Adiff --git ("?a/(src|tests)/|.* "?b/(src|tests)/)""")]
-    private static partial Regex CodeSection();
+    [GeneratedRegex("""\Adiff --git "?a/(?<path>[^\n]*?)"? "?b/\k<path>"?$""", RegexOptions.Multiline)]
+    private static partial Regex UnmovedFile();
+
+    [GeneratedRegex("""\A(src|tests)/""")]
+    private static partial Regex CodePath();
+
+    [GeneratedRegex("""^(rename|copy) (from|to) "?(src|tests)/""", RegexOptions.Multiline)]
+    private static partial Regex MovedCode();
+
+    [GeneratedRegex("""[\r\f\v\u0085\u2028\u2029]""")]
+    private static partial Regex StrayLineBreak();
 }
