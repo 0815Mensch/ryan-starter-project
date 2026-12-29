@@ -64,23 +64,16 @@ internal static class JiraIssues
 
     private static List<string> DescribeIssue(string key, ShownFields fields)
     {
-        List<string> lines =
+        List<string> description = fields.Description?.Content is [_, ..] blocks
+            ? ["Description:", .. RenderIndented(blocks)]
+            : ["Description: none"];
+        return
         [
             $"{key} {fields.Issuetype.Name} [{fields.Status.Name}]",
             $"Assignee: {fields.Assignee?.DisplayName ?? "nobody"}",
             $"Summary: {fields.Summary}",
+            .. description,
         ];
-        if (fields.Description?.Content is [_, ..] blocks)
-        {
-            lines.Add("Description:");
-            lines.AddRange(RenderIndented(blocks));
-        }
-        else
-        {
-            lines.Add("Description: none");
-        }
-
-        return lines;
     }
 
     private static List<string> DescribeComments(CommentPage page)

@@ -200,6 +200,8 @@ public sealed class JiraCreateTests : IDisposable
     [InlineData(" \n\n", " holds no text.\n")]
     [InlineData("Summary:   \nSoup", " has nothing after Summary:.\n")]
     [InlineData("Soup", " needs a Summary: line and a description.\n")]
+    [InlineData("Soup\nSummary: Soup", " needs a Summary: line and a description.\n")]
+    [InlineData("```\nSummary: Soup\n```", " needs a Summary: line and a description.\n")]
     [InlineData("Summary: Soup\n\n", " needs a Summary: line and a description.\n")]
     [InlineData("Summary: Soup\n```\nstir", " has a code block without its closing ```.\n")]
     public void Assert_a_bad_file_says_why_and_sends_nothing(string text, string reason)

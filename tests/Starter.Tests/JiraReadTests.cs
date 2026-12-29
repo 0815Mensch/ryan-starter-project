@@ -1,16 +1,12 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using static Starter.Tests.JiraAnswers;
 using static Starter.Tests.JiraJson;
 
 namespace Starter.Tests;
 
 public sealed class JiraReadTests : IDisposable
 {
-    private const string ReadIssue =
-        "GET /rest/api/3/issue/ABC-12?fields=issuetype,status,assignee,summary,description";
-
-    private const string ReadComments = "GET /rest/api/3/issue/ABC-12/comment?orderBy=-created&maxResults=100";
-
     private const string Page = "https://menu.example/soup";
 
     private const string Morning = "2026-01-02T08:00:00.000+0100";
@@ -51,8 +47,8 @@ public sealed class JiraReadTests : IDisposable
     [Fact]
     public void Assert_an_issue_is_printed_with_its_fields_description_and_comments()
     {
-        AnswerIssue(BuildStory());
-        AnswerComments(
+        _jira.AnswerIssue(BuildStory());
+        _jira.AnswerComments(
             total: 2,
             CommentJson("Tom Pan", Evening, Doc(Paragraph(Text("Done.")))),
             CommentJson("Lena Stove", Morning, Doc(Paragraph(Text("Taste it")), Paragraph(Text("twice")))));
@@ -73,7 +69,7 @@ public sealed class JiraReadTests : IDisposable
             {"fields":{"issuetype":{"name":"Bug"},"status":{"name":"Done"},"assignee":null,
             "summary":"Cold soup","description":null}}
             """);
-        AnswerComments(total: 0);
+        _jira.AnswerComments(total: 0);
 
         ProgramRun run = RunRead();
 
@@ -85,8 +81,8 @@ public sealed class JiraReadTests : IDisposable
     [Fact]
     public void Assert_older_comments_left_out_are_counted()
     {
-        AnswerIssue(Doc(Paragraph(Text("Soup"))));
-        AnswerComments(total: 130, CommentJson("Tom Pan", Evening, Doc(Paragraph(Text("Done.")))));
+        _jira.AnswerIssue(Doc(Paragraph(Text("Soup"))));
+        _jira.AnswerComments(total: 130, CommentJson("Tom Pan", Evening, Doc(Paragraph(Text("Done.")))));
 
         ProgramRun run = RunRead();
 
@@ -96,8 +92,8 @@ public sealed class JiraReadTests : IDisposable
     [Fact]
     public void Assert_other_content_is_shown_by_its_text_address_or_type()
     {
-        AnswerIssue(BuildOtherContent());
-        AnswerComments(total: 0);
+        _jira.AnswerIssue(BuildOtherContent());
+        _jira.AnswerComments(total: 0);
 
         ProgramRun run = RunRead();
 
@@ -106,6 +102,9 @@ public sealed class JiraReadTests : IDisposable
               @Lena :soup: TASTED 2026-01-02 {Page}
               bold
               {Page}
+              [date]
+              [blockTaskItem]
+              chives
               [table]
               [tableRow]
               [tableCell]
@@ -121,8 +120,8 @@ public sealed class JiraReadTests : IDisposable
     [Fact]
     public void Assert_tabs_and_joiners_are_printed_and_other_invisible_characters_are_not()
     {
-        AnswerIssue(Doc(Code("", "\tstir\u001b\u200b 👨\u200d🍳")));
-        AnswerComments(total: 0);
+        _jira.AnswerIssue(Doc(Code("", "\tstir\u001b\u200b 👨\u200d🍳")));
+        _jira.AnswerComments(total: 0);
 
         ProgramRun run = RunRead();
 
@@ -132,8 +131,8 @@ public sealed class JiraReadTests : IDisposable
     [Fact]
     public void Assert_a_code_block_holding_a_fence_gets_a_longer_one()
     {
-        AnswerIssue(Doc(Code("md", "```\nsoup\n```")));
-        AnswerComments(total: 0);
+        _jira.AnswerIssue(Doc(Code("md", "```\nsoup\n```")));
+        _jira.AnswerComments(total: 0);
 
         ProgramRun run = RunRead();
 
@@ -146,8 +145,8 @@ public sealed class JiraReadTests : IDisposable
         JsonObject paragraph = Paragraph();
         JsonNode? missing = null;
         paragraph["content"] = new JsonArray(missing);
-        AnswerIssue(Doc(paragraph));
-        AnswerComments(total: 0);
+        _jira.AnswerIssue(Doc(paragraph));
+        _jira.AnswerComments(total: 0);
 
         ProgramRun run = RunRead();
 
@@ -209,6 +208,8 @@ public sealed class JiraReadTests : IDisposable
             Node("hardBreak"),
             Text("bold", Node("strong"))),
         Node("blockCard").WithAttribute("url", Page),
+        Paragraph(Node("date").WithAttribute("timestamp", "999999999999999999")),
+        Node("taskList", Node("blockTaskItem", Paragraph(Text("chives")))),
         Node("table", Node("tableRow", Node("tableCell", Paragraph(Text("leek"))))),
         Node("mediaSingle", Node("media")));
 
@@ -218,25 +219,6 @@ public sealed class JiraReadTests : IDisposable
         ["created"] = created,
         ["body"] = body,
     };
-
-    private void AnswerIssue(JsonObject description)
-    {
-        JsonObject fields = new JsonObject
-        {
-            ["issuetype"] = new JsonObject { ["name"] = "Story" },
-            ["status"] = new JsonObject { ["name"] = "In Progress" },
-            ["assignee"] = new JsonObject { ["displayName"] = "Lena Stove" },
-            ["summary"] = "Make soup",
-            ["description"] = description,
-        };
-        _jira.Answer(ReadIssue, HttpStatusCode.OK, new JsonObject { ["fields"] = fields }.ToJsonString());
-    }
-
-    private void AnswerComments(int total, params JsonNode[] newestFirst)
-    {
-        JsonObject page = new JsonObject { ["total"] = total, ["comments"] = new JsonArray(newestFirst) };
-        _jira.Answer(ReadComments, HttpStatusCode.OK, page.ToJsonString());
-    }
 
     private ProgramRun RunRead() => JiraScript.Run(new JiraSettings(_jira.Address), "read", "ABC-12");
 }

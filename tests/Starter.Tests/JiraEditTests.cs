@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using static Starter.Tests.JiraAnswers;
 using static Starter.Tests.JiraJson;
 
 namespace Starter.Tests;
@@ -9,11 +10,6 @@ public sealed class JiraEditTests : IDisposable
     private const string Edit = "PUT /rest/api/3/issue/ABC-12";
 
     private const string ReadDescription = "GET /rest/api/3/issue/ABC-12?fields=description";
-
-    private const string ReadIssue =
-        "GET /rest/api/3/issue/ABC-12?fields=issuetype,status,assignee,summary,description";
-
-    private const string ReadComments = "GET /rest/api/3/issue/ABC-12/comment?orderBy=-created&maxResults=100";
 
     private const string Page = "https://menu.example/soup";
 
@@ -64,6 +60,31 @@ public sealed class JiraEditTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_summary_line_below_the_first_stays_in_the_description()
+    {
+        AnswerDescription(Doc(Paragraph(Text("Soup"))));
+
+        ProgramRun run = RunAcceptedEdit("Leek\nSummary: of the menu");
+
+        Assert.Equal("ABC-12 description changed.\n", run.Output);
+        JsonNode expected = Doc(Paragraph(Text("Leek")), Paragraph(Text("Summary: of the menu")));
+        AssertSameJson(expected, ReadSentFields()["description"]);
+    }
+
+    [Theory]
+    [InlineData(10, "ABC-12 description changed.\n")]
+    [InlineData(11, " nests lists more than 10 deep.\n")]
+    public void Assert_lists_may_be_nested_10_deep(int levels, string expected)
+    {
+        AnswerDescription(Doc());
+        IEnumerable<string> items = Enumerable.Range(0, levels).Select(level => new string(' ', level) + "- leek");
+
+        ProgramRun run = RunAcceptedEdit(string.Join('\n', items));
+
+        Assert.EndsWith(expected, run.Output);
+    }
+
+    [Fact]
     public void Assert_what_read_prints_is_written_back_as_the_same_document()
     {
         JsonObject original = Doc(
@@ -79,7 +100,8 @@ public sealed class JiraEditTests : IDisposable
                 Item(Paragraph(Text("boil")), Node("taskList", Task("DONE", Text("lid on"))))),
             Node("taskList", Task("TODO"), Node("taskList", Task("TODO", Link(Page)))),
             Node("codeBlock"));
-        AnswerRead(original);
+        _jira.AnswerIssue(original);
+        _jira.AnswerComments(total: 0);
         string read = Run("read", "ABC-12").Output;
         string printed = read.Split("Description:\n")[1].Split("Comments:")[0];
         AnswerDescription(original);
@@ -205,23 +227,7 @@ public sealed class JiraEditTests : IDisposable
     private static string ToText(params JsonNode[] blocks) => Doc(blocks).ToJsonString();
 
     private void AnswerDescription(JsonNode? description) =>
-        AnswerFields(ReadDescription, new JsonObject { ["description"] = description?.DeepClone() });
-
-    private void AnswerRead(JsonObject description)
-    {
-        JsonObject fields = new JsonObject
-        {
-            ["issuetype"] = new JsonObject { ["name"] = "Story" },
-            ["status"] = new JsonObject { ["name"] = "Done" },
-            ["summary"] = "Make soup",
-            ["description"] = description.DeepClone(),
-        };
-        AnswerFields(ReadIssue, fields);
-        _jira.Answer(ReadComments, HttpStatusCode.OK, """{"total":0,"comments":[]}""");
-    }
-
-    private void AnswerFields(string request, JsonObject fields) =>
-        _jira.Answer(request, HttpStatusCode.OK, new JsonObject { ["fields"] = fields }.ToJsonString());
+        _jira.AnswerFields(ReadDescription, new JsonObject { ["description"] = description?.DeepClone() });
 
     private ProgramRun RunAcceptedEdit(string ticket)
     {

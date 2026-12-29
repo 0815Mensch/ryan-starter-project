@@ -9,6 +9,9 @@ internal static class JiraText
     private const int ZeroWidthJoiner = 0x200D;
     private const string NestedTaskPadding = "  ";
 
+    private static readonly long EarliestMillisecond = DateTimeOffset.MinValue.ToUnixTimeMilliseconds();
+    private static readonly long LatestMillisecond = DateTimeOffset.MaxValue.ToUnixTimeMilliseconds();
+
     private static readonly HashSet<string> InlineTypes = new HashSet<string>(StringComparer.Ordinal)
     {
         NodeType.Text,
@@ -79,15 +82,17 @@ internal static class JiraText
 
     private static IEnumerable<string> RenderTasks(AdfNode list) => Children(list).SelectMany(RenderTask);
 
-    private static IEnumerable<string> RenderTask(AdfNode task)
+    private static IEnumerable<string> RenderTask(AdfNode task) => task.Type switch
     {
-        if (task.Type == NodeType.TaskList)
-        {
-            return RenderTasks(task).Select(line => NestedTaskPadding + line);
-        }
+        NodeType.TaskList => RenderTasks(task).Select(line => NestedTaskPadding + line),
+        NodeType.TaskItem => [RenderCheckbox(task)],
+        _ => RenderBlock(task),
+    };
 
+    private static string RenderCheckbox(AdfNode task)
+    {
         string tick = task.Attrs?.State == TaskState.Done ? "x" : " ";
-        return [$"- [{tick}] {JoinLines(RenderRuns(task))}"];
+        return $"- [{tick}] {JoinLines(RenderRuns(task))}";
     }
 
     private static IEnumerable<string> RenderOther(AdfNode block)
@@ -120,10 +125,13 @@ internal static class JiraText
         return isPlain ? shown : $"[{shown}]({address})";
     }
 
-    private static string RenderDate(AdfNode date) =>
-        long.TryParse(date.Attrs?.Timestamp, CultureInfo.InvariantCulture, out long milliseconds)
+    private static string RenderDate(AdfNode date)
+    {
+        bool isNumber = long.TryParse(date.Attrs?.Timestamp, CultureInfo.InvariantCulture, out long milliseconds);
+        return isNumber && milliseconds >= EarliestMillisecond && milliseconds <= LatestMillisecond
             ? DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : $"[{date.Type}]";
+    }
 
     private static IReadOnlyList<AdfNode> Children(AdfNode node) => node.Content ?? [];
 

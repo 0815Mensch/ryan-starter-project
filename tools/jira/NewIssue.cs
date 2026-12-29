@@ -16,7 +16,7 @@ internal sealed partial record NewIssue(
     {
         if (!ProjectKey().IsMatch(project))
         {
-            throw Refuse($"{project} is not a project key like ABC.");
+            throw TicketFile.Refuse($"{project} is not a project key like ABC.");
         }
 
         IssueType issueType = ReadType(type);
@@ -24,14 +24,14 @@ internal sealed partial record NewIssue(
         TicketFile ticket = TicketFile.Read(file);
         return ticket is { Summary: string summary, Description: AdfNode description }
             ? new NewIssue(project, issueType, summary, description, issueOptions)
-            : throw Refuse($"{file} needs a Summary: line and a description.");
+            : throw TicketFile.Refuse($"{file} needs a Summary: line and a description.");
     }
 
     private static IssueType ReadType(string entered) => Enum.GetValues<IssueType>()
         .Where(type => type.ToString().Equals(entered, StringComparison.OrdinalIgnoreCase))
         .Select(type => (IssueType?)type)
         .FirstOrDefault()
-        ?? throw Refuse($"{entered} is not a type: give Story, Bug or Epic.");
+        ?? throw TicketFile.Refuse($"{entered} is not a type: give Story, Bug or Epic.");
 
     private static IssueOptions ReadOptions(IReadOnlyList<string> options)
     {
@@ -43,15 +43,13 @@ internal sealed partial record NewIssue(
                 (ParentOption, string key) when read.Parent is null => read with { Parent = Jira.ReadKey(key) },
                 (LabelOption, string label) when read.Label is null && !string.IsNullOrWhiteSpace(label) =>
                     read with { Label = label },
-                _ => throw Refuse(
+                _ => throw TicketFile.Refuse(
                     $"Wrong option {options[at]}: give {ParentOption} <key> and {LabelOption} <label> once at most."),
             };
         }
 
         return read;
     }
-
-    private static ProblemException Refuse(string message) => new ProblemException(ExitCode.WrongUsage, message);
 
     [GeneratedRegex(@"^[A-Z][A-Z0-9_]*\z")]
     private static partial Regex ProjectKey();
