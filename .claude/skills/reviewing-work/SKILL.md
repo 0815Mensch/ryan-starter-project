@@ -63,7 +63,7 @@ A change of kind Docs gets one `docs` pass in place of code, security and final:
 
 The state of all open pull requests in one call: `(cd tools/pr-status && dotnet run PrStatus.cs)`. It reads both comments by the commit they name.
 
-Post both comments once, when the review is clean and the push of the last commit has passed. A pass that is not clean gets no comment of its own: its findings go into that one table with their status. Only a commit after that needs new comments. Each result stands in one of them: the criteria in the review comment, the runs in the proof.
+Post both comments once, when the review is clean and the push of the last commit has passed. For a change under the exact-text rule ("Docs changes"), only the Proof of testing comment is posted. A pass that is not clean gets no comment of its own: its findings go into that one table with their status. Only a commit after that needs new comments. Each result stands in one of them: the criteria in the review comment, the runs in the proof.
 
 The final, combined or docs review is clean, and its **review result** comment is on the PR, with the acceptance criteria table (one row per criterion). A design document without code gets only the spec review: it must be clean, and there is no table. An earlier slice's PR is ready after its clean combined pass; its boxes stay `[ ]` until the last slice's PR.
 
