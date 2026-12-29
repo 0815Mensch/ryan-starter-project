@@ -1,0 +1,150 @@
+using ModelBench.Copies;
+using ModelBench.Grading;
+using ModelBench.Judging;
+using ModelBench.Running;
+using ModelBench.Sessions;
+
+namespace ModelBench.Authoring;
+
+public sealed class Reference(RepositoryFiles files, SolverSessions sessions, RunOptions options, TextWriter log)
+{
+    public const string StoreFolder = "references";
+
+    private const int OnlyRun = 1;
+
+    public static readonly Setup SolvingSetup = Setup.Parse("fable@high/fable@high+skills");
+
+    private readonly Grader _grader = new Grader(files, options.BuildHost);
+
+    public async Task<bool> CreateOrDeleteAllAsync(IReadOnlyList<Ticket> tickets)
+    {
+        List<ReferenceResult> results = [];
+        foreach (Ticket ticket in tickets)
+        {
+            await log.WriteLineAsync($"Reference of {ticket.Name}");
+            ReferenceResult result = await CreateOrDeleteAsync(ticket);
+            string run = options.Store.NameRun(LocateRun(ticket));
+            await log.WriteLineAsync($"{ticket.Name}: {result.Summary} (see {StoreFolder}/{run})");
+            results.Add(result);
+        }
+
+        return results.TrueForAll(result => result is Accepted);
+    }
+
+    public async Task<ReferenceResult> CreateOrDeleteAsync(Ticket ticket)
+    {
+        ReferenceResult result = await SolveAsync(ticket);
+        if (result is Accepted accepted)
+        {
+            await File.WriteAllTextAsync(ticket.ReferenceDiff, accepted.Diff);
+        }
+        else
+        {
+            File.Delete(ticket.ReferenceDiff);
+        }
+
+        return result;
+    }
+
+    private static string FindFault(RunResult run)
+    {
+        if (run.Reason != FailReason.None)
+        {
+            return $"the run failed: {run.Reason}";
+        }
+
+        return run.ReviewVerdict == nameof(ReviewVerdict.Clean)
+            ? ""
+            : $"review {run.ReviewRounds} ended {run.ReviewVerdict}";
+    }
+
+    private string LocateRun(Ticket ticket) =>
+        options.Store.RunFolder(ticket.Name, SolvingSetup, OnlyRun, options.BuildHost.Place);
+
+    private async Task<ReferenceResult> SolveAsync(Ticket ticket)
+    {
+        string folder = LocateRun(ticket);
+        ResultStore.EmptyRun(folder);
+        using RunRecord transcripts = new RunRecord(folder);
+        BlockedStop stop = new BlockedStop(sessions.Runner, transcripts);
+        TicketRun run = new TicketRun(files, stop, sessions.ResolveModelAsync, options);
+        RepeatedRuns runs = new RepeatedRuns(run, options, sessions.Time, log);
+        try
+        {
+            return await runs.RunAsync(ticket, SolvingSetup, OnlyRun) is [RunResult result]
+                ? await JudgeAsync(ticket, result)
+                : throw new InvalidOperationException($"{ticket.Name}: stopped, its reference is left as it was.");
+        }
+        catch (SolverBlockedException blocked)
+        {
+            Directory.CreateDirectory(folder);
+            await transcripts.SaveTranscriptsAsync(folder);
+            return new Rejected($"the solver replied \"{blocked.Message}\"");
+        }
+    }
+
+    private async Task<ReferenceResult> JudgeAsync(Ticket ticket, RunResult run)
+    {
+        string fault = FindFault(run);
+        if (fault.Length > 0)
+        {
+            return new Rejected(fault);
+        }
+
+        string diff = CodeChange.KeepCode(options.Store.ReadChange(run));
+        if (diff.Length == 0)
+        {
+            return new Rejected("nothing under src/ or tests/ is changed");
+        }
+
+        FailReason alone = await GradeAloneAsync(ticket, diff);
+        return alone == FailReason.None
+            ? new Accepted(diff)
+            : new Rejected($"without the files outside src/ and tests/ the change fails: {alone}");
+    }
+
+    private async Task<FailReason> GradeAloneAsync(Ticket ticket, string diff)
+    {
+        using TemporaryFolder folder = TemporaryFolder.Create("reference");
+        Workspace copy = Workspace.Create(files, ticket, folder);
+        string diffFile = Path.Combine(folder.Path, "reference.diff");
+        await File.WriteAllTextAsync(diffFile, diff);
+        copy.Apply(diffFile);
+        TimeSpan buildLimit = TimeSpan.FromMinutes(options.Limits.BuildMinutes);
+        Grade grade = await _grader.GradeAsync(ticket, copy, buildLimit);
+        return grade.FailReason;
+    }
+
+    private sealed class BlockedStop(ISessionRunner sessions, RunRecord transcripts) : ISessionRunner
+    {
+        public async Task<SessionRun> RunAsync(SessionRequest request)
+        {
+            SessionRun run = await sessions.RunAsync(request);
+            transcripts.Add(request.Role, run, flags: []);
+            if (request.Role == Role.Writer && SessionOutcome.Of(run) is Completed completed)
+            {
+                string last = completed.Text.TrimEnd().Split('\n')[^1].Trim();
+                if (last.StartsWith("BLOCKED", StringComparison.Ordinal))
+                {
+                    throw new SolverBlockedException(last);
+                }
+            }
+
+            return run;
+        }
+    }
+}
+
+public sealed record SolverSessions(
+    ISessionRunner Runner,
+    Func<ModelChoice, Task<string>> ResolveModelAsync,
+    TimeProvider Time);
+
+public sealed class SolverBlockedException(string reply) : Exception(reply);
+
+public abstract record ReferenceResult(string Summary);
+
+public sealed record Accepted(string Diff) : ReferenceResult("Reference stored");
+
+public sealed record Rejected(string Why)
+    : ReferenceResult($"No reference stored, a person has to look: {Why}");

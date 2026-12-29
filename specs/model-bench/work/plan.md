@@ -797,12 +797,14 @@ Assert_a_skilled_fix_round_ends_with_the_reply_line()
 
 **Interfaces:**
 - Consumes: `ReviewLoop` (with `MaxReviews: 4`), `Grader`.
-- Produces: `Reference.CreateAsync(Ticket) : Task<ReferenceResult>` = `Accepted(string Diff)` (only `src/` and `tests/`, written to `reference.diff`) | `Rejected(string Why)`. Setup is fixed: `fable@high/fable@high+skills`. Its solving session takes the brief of criterion 35: a last reply of `BLOCKED` stores nothing.
+- Produces: `Reference.CreateOrDeleteAsync(Ticket) : Task<ReferenceResult>` = `Accepted(string Diff)` (only `src/` and `tests/`, written to `reference.diff`) | `Rejected(string Why)`. Setup is fixed: `fable@high/fable@high+skills`. Its solving session takes the brief of criterion 35: a last reply of `BLOCKED` stores nothing.
 
 - [ ] Write the failing tests: `Assert_a_clean_review_and_passing_hidden_tests_store_the_diff()`, `Assert_four_unclean_reviews_store_nothing()`, `Assert_failing_hidden_tests_store_nothing()`, `Assert_a_failing_check_stores_nothing()`, `Assert_the_solver_never_sees_the_hidden_tests()`, `Assert_an_old_reference_is_removed_when_rejected()`, `Assert_a_blocked_solver_stores_nothing()`.
 - [ ] Implement; a rejected ticket prints that a person has to look.
 - [ ] Run `-- --reference --builds local` for the four first tickets (Tasks 18 to 21), read each new `reference.diff`, then `-- --self-test --builds local`: all four `Ready`. Their author's references are replaced in this pull request.
 - [ ] Verify; commit `<KEY> Model benchmark: reference solutions`.
+
+The code is built (29 Dec 2026); the real runs are not. `--reference` is refused while `Setup.RefuseUnbuilt` refuses skills, so it starts working with Task 10. Left for after Task 10: run it for the four first tickets and `2-1-opening-hours`, read each `reference.diff`, run the self-test, and mark no reference as "by the author" any more. Task 10 also takes over the `BLOCKED` reading in `Reference` (`BlockedStop`) with its `ReplyLine` and the stored reply.
 
 ### Task 22: Ladder (criterion 5)
 

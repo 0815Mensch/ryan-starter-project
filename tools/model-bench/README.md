@@ -22,9 +22,10 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--build-minutes <n>` | Time of each of the two builds that grade a run, and of the check before a review | 10 |
 | `--builds <place>` | Where those builds run: `sandbox`, [in Docker Sandboxes](#builds-in-the-sandbox), `bwrap`, [in bubblewrap](#builds-in-bubblewrap), or `local`, on this computer | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
-| `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge` or `--self-test` | Runs the setups |
-| `--judge` | [Scores the current passing changes and their references](#score-the-changes). Refused with a setup, `--ticket`, `--report`, `--regrade` or `--self-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
-| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
+| `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge`, `--reference` or `--self-test` | Runs the setups |
+| `--judge` | [Scores the current passing changes and their references](#score-the-changes). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference` or `--self-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
+| `--reference` | [Writes the reference solutions](#write-a-reference) of all or the named tickets. Refused with a setup, `--builds bwrap` or another of these tasks, and as long as skills are not built | Runs the setups |
+| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
 
 A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
@@ -47,6 +48,21 @@ This tests the tickets themselves and runs no model. It takes no setup. It tests
 3. On a copy with `reference.diff` applied, hidden tests and check pass 5 times in a row.
 
 Else it is `Not ready`, with the first reason found. The output of the two builds of the start is printed, and that of a failed run on the reference. The exit code is 0 when every ticket tested is ready, 1 if one is not or after a stop, and 2 for a wrong call.
+
+## Write a reference
+
+    dotnet run --project tools/model-bench/ModelBench -- --reference --ticket <name>
+
+This writes the `reference.diff` of a ticket with a model, for all tickets or those `--ticket` names. **It cannot run yet**: its sessions use skills, which are not built, so the call is refused.
+
+Fable at high effort solves the ticket with skills and never sees the hidden tests or the old reference. Fresh Fable sessions at high effort review the work, [as for a run](#with-a-reviewer). The changes under `src/` and `tests/` become the new `reference.diff` only if all of this holds:
+
+1. The solver never replied `BLOCKED`.
+2. The work passes both grades, with no path outside its folder.
+3. A review, at the latest the fourth, ends with `Verdict: Clean`.
+4. The stored change alone, on a fresh start, passes both grades too.
+
+Else the old `reference.diff` is deleted, the runner says that a person has to look, and the exit code is 1. A usage limit is waited out, [as for a run](#how-a-run-ends), and the ticket is solved again. A stop leaves the old one. A `BLOCKED` reply ends the ticket there, without a further review. Transcripts and the whole change are kept under `bench-results/references/`, apart from the runs; after a `BLOCKED` only the transcripts. `--builds bwrap` is refused. Test the new reference with [the self-test](#test-the-tickets) and read it.
 
 ## With a reviewer
 
