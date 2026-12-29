@@ -3,10 +3,14 @@
 ## Description
 A push that does not build fails in CI and costs minutes. A git pre-push hook finds that out before the push. The merge guard, a Claude Code hook, refuses a merge of a pull request by any session but the coordinating one. It guards against mistakes, not against intent.
 
+The check takes long, so files that passed it with the current `origin/main` merged in are not checked a second
+time. This trusts the computer: a check run by hand also sees ignored files, and a new NuGet advisory or a changed
+tool is not noticed.
+
 The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.
 
 ## Acceptance criteria
-- [x] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI.
+- [x] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI, except as 30 says.
 - [x] 2. Given a commit whose build or tests fail after that merge, when it is pushed, then the push is refused.
 - [x] 3. Given a commit that conflicts with `origin/main`, or that has a `<<<<<<<`, `|||||||` or `>>>>>>>` conflict marker line, when it is pushed, then the push is refused and the file is named.
 - [x] 4. Given `origin/main` cannot be fetched, when a commit is pushed, then the push is refused.
@@ -17,6 +21,21 @@ The first run of the check on a machine downloads the Python packages, and Pytho
 - [x] 15. Given another pre-push hook is already in git's hooks folder, when ours is installed, then the other one is kept as `pre-push.old` and a message says so, and that it no longer runs. If `pre-push.old` exists too, nothing is changed and the install fails with a message.
 - [x] 16. Given our hook, also an older version of it, is already in git's hooks folder, when ours is installed, then it is replaced and no copy is kept, and an existing `pre-push.old` stays unchanged. A hook is ours if it has the refusal line of `.githooks/pre-push`, so later versions keep that line.
 - [x] 8. The skills say that a push goes through the hook and `--no-verify` is not used.
+
+### A check that passed is not run again
+
+- [x] 30. Given files that passed the check with the current `origin/main` merged in, when they are pushed, then the
+  push goes through without running the check, and a message says so. The files are those of the pushed commit once
+  merged, so another commit message alone changes nothing. The pass is from an earlier push or from a check run by
+  hand, in this clone or one of its worktrees. Conflict markers are still refused.
+- [x] 31. Given the files or `origin/main` changed since that pass, or a commit without
+  `.githooks/passed-check.sh`, when it is pushed, then the check runs.
+- [x] 32. Given a check run by hand, it counts for a later push only if, when it starts and when it ends, the same
+  files are committed, the checked out commit has the last fetched `origin/main` in it (if there is one), and no file
+  is changed (staged or not), untracked, or marked `skip-worktree` or `assume-unchanged`. Ignored files, such as build
+  output, are no change.
+- [x] 33. Given a check that fails or is interrupted, then it does not count. A check that starts as 32 says also
+  withdraws an earlier pass of the same files with the same `origin/main`, until it passes and counts.
 
 ### The check
 
