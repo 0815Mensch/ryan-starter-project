@@ -25,7 +25,7 @@ Cloud sessions never use the server, so starting a session there neither starts 
   `.mcp.json`, then nothing is downloaded or installed, and the server is listed as failed to connect.
 - [x] 6. Given `CLAUDE_CODE_REMOTE` unset, when Claude Code starts that server, then it runs
   `uv run --directory tools/local-bridge --locked server.py`, as before.
-- [ ] 7. Given the user's PC (Windows), when Claude Code starts in the repository, then `local-coder` connects, as
+- [x] 7. Given the user's PC (Windows), when Claude Code starts in the repository, then `local-coder` connects, as
   before.
 - [x] 8. Given the wiki's "Level 1" of the local model, when someone reads it, then it says that cloud sessions do
   not start the server, and gives `uv run --directory tools/local-bridge --locked server.py` for assistants that do
