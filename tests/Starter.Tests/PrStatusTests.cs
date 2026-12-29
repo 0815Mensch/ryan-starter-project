@@ -46,21 +46,30 @@ public sealed partial class PrStatusTests : IDisposable
     }
 
     [Fact]
-    public void Assert_every_open_pull_request_gets_one_line_with_all_columns()
+    public void Assert_every_open_pull_request_gets_one_line_with_all_columns_and_clean_cut_titles()
     {
-        ListPullRequests(Pull(number: 4, "Add soup"), Pull(number: 9, "Add pie", isDraft: true));
+        ListPullRequests(
+            Pull(number: 4, "Add soup"),
+            Pull(number: 9, "Add pie", isDraft: true),
+            Pull(number: 12, "Soup\u001b[2J\r\n\u202e" + new string('a', 100)),
+            Pull(number: 13, new string('a', 79) + "\U0001F372 soup"));
         AnswerPullRequest(
             number: 4,
             mergeable: true,
             $"Combined review on {Short}\n{Table}",
             $"Proof of testing, {Short}");
         AnswerPullRequest(number: 9, mergeable: false);
+        AnswerPullRequest(number: 12, mergeable: true);
+        AnswerPullRequest(number: 13, mergeable: true);
 
         ProgramRun run = RunScript();
 
         Assert.Equal(
             "#4 mergeable:yes checks:none review:yes proof:yes Add soup\n"
-            + "#9 draft mergeable:no checks:none review:no proof:no Add pie\n",
+            + "#9 draft mergeable:no checks:none review:no proof:no Add pie\n"
+            + string.Concat(
+                BuildLine(12) with { Title = "Soup[2J" + new string('a', 73) },
+                BuildLine(13) with { Title = new string('a', 79) }),
             run.Output);
         Assert.Equal(0, run.ExitCode);
     }

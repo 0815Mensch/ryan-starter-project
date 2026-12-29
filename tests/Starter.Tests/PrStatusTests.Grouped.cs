@@ -50,14 +50,10 @@ public sealed partial class PrStatusTests
             Comments: [.. Enumerable.Repeat("Nice soup", MockGh.PageSize), $"Proof of testing {Short}"],
             Review: "no",
             Proof: "yes"),
-    ];
-
-    private static readonly AuthorCase[] AuthorCases =
-    [
-        new(Author: "MEMBER", Proof: "yes"),
-        new(Author: "COLLABORATOR", Proof: "yes"),
-        new(Author: "CONTRIBUTOR", Proof: "no"),
-        new(Author: "NONE", Proof: "no"),
+        new(Comments: [$"Proof of testing {Short}"], Review: "no", Proof: "yes") { Author = "MEMBER" },
+        new(Comments: [$"Proof of testing {Short}"], Review: "no", Proof: "yes") { Author = "COLLABORATOR" },
+        new(Comments: [$"Proof of testing {Short}"], Review: "no", Proof: "no") { Author = "CONTRIBUTOR" },
+        new(Comments: [$"Proof of testing {Short}"], Review: "no", Proof: "no") { Author = "NONE" },
     ];
 
     [Fact]
@@ -84,12 +80,13 @@ public sealed partial class PrStatusTests
     }
 
     [Fact]
-    public void Assert_review_and_proof_are_read_from_the_comments()
+    public void Assert_review_and_proof_are_read_from_the_comments_and_only_trusted_authors_count()
     {
         ListNumberedPullRequests(CommentsCases.Length);
         foreach ((int number, CommentsCase read) in NumberCases(CommentsCases))
         {
-            AnswerPullRequest(number, mergeable: true, read.Comments);
+            AnswerPullRequest(number, mergeable: true);
+            _comments.AddAll(pullNumber: number, bodies: read.Comments, authorAssociation: read.Author);
         }
 
         ProgramRun run = RunScript();
@@ -100,41 +97,6 @@ public sealed partial class PrStatusTests
                 Review = pull.Case.Review,
                 Proof = pull.Case.Proof,
             })),
-            run.Output);
-    }
-
-    [Fact]
-    public void Assert_only_comments_of_trusted_authors_count()
-    {
-        AnswerNumberedPullRequests(AuthorCases.Length);
-        foreach ((int number, AuthorCase comment) in NumberCases(AuthorCases))
-        {
-            _comments.Add(pullNumber: number, body: $"Proof of testing {Short}", authorAssociation: comment.Author);
-        }
-
-        ProgramRun run = RunScript();
-
-        Assert.Equal(
-            string.Concat(NumberCases(AuthorCases)
-                .Select(pull => BuildLine(pull.PullNumber) with { Proof = pull.Case.Proof })),
-            run.Output);
-    }
-
-    [Fact]
-    public void Assert_a_title_is_cut_between_characters_and_holds_no_control_characters()
-    {
-        ListPullRequests(
-            Pull(number: 4, "Soup\u001b[2J\r\n\u202e" + new string('a', 100)),
-            Pull(number: 9, new string('a', 79) + "\U0001F372 soup"));
-        AnswerPullRequest(number: 4, mergeable: true);
-        AnswerPullRequest(number: 9, mergeable: true);
-
-        ProgramRun run = RunScript();
-
-        Assert.Equal(
-            string.Concat(
-                BuildLine(4) with { Title = "Soup[2J" + new string('a', 73) },
-                BuildLine(9) with { Title = new string('a', 79) }),
             run.Output);
     }
 
@@ -156,9 +118,10 @@ public sealed partial class PrStatusTests
         public string MergeableWord { get; init; } = "yes";
     }
 
-    private sealed record CommentsCase(string[] Comments, string Review, string Proof);
-
-    private sealed record AuthorCase(string Author, string Proof);
+    private sealed record CommentsCase(string[] Comments, string Review, string Proof)
+    {
+        public string Author { get; init; } = "OWNER";
+    }
 
     private sealed record NumberedCase<TCase>(int PullNumber, TCase Case);
 
