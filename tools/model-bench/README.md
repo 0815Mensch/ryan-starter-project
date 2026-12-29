@@ -49,7 +49,7 @@ This tests the tickets themselves and runs no model. It takes no setup. It tests
 3. On a copy with `reference.diff` applied, hidden tests and check pass 5 times in a row.
 4. For each of the four tickets of [the first stage](#the-first-stage), and any other with a `planted-1.diff`, its review cases hold.
 
-The review cases are three fixed changes a reviewer gets: `clean` is `reference.diff`, and `planted-1` and `planted-2` are `reference.diff` with `planted-1.diff` or `planted-2.diff` applied on it. Each planted change breaks one thing the ticket asks for, and its `planted-<n>.md` says what, in one line that no reviewer sees. The cases hold if both planted changes and their lines are there, every case applies and passes the check, the hidden tests pass on `clean`, and at least one hidden test fails on each planted case. The review test that uses them is not built yet.
+The review cases are three fixed changes a reviewer gets: `clean` is `reference.diff`, and `planted-1` and `planted-2` are `reference.diff` with `planted-1.diff` or `planted-2.diff` applied on it. Each planted change breaks one thing the ticket asks for, and its `planted-<n>.md` says what, in one line that no reviewer sees. The cases hold if both planted changes and their lines are there, each planted case applies and passes the check, and at least one hidden test fails on it. `clean` needs no run of its own: point 3 has tested the reference. The review test that uses them is not built yet.
 
 Else it is `Not ready`, with the first reason found. The output of the two builds of the start is printed, and that of a failed run on the reference or a case. The exit code is 0 when every ticket tested is ready, 1 if one is not or after a stop, and 2 for a wrong call.
 

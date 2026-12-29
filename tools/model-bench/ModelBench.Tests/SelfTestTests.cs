@@ -218,17 +218,6 @@ public sealed class SelfTestTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_the_self_test_rejects_a_clean_case_that_fails_the_hidden_tests()
-    {
-        Ticket ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
-        MockTicketBuilds builds = new MockTicketBuilds { HiddenOnCleanCase = MockTicketBuilds.TestsFailed };
-
-        SelfTestResult result = await CreateSelfTest(builds).RunAsync(ticket);
-
-        AssertNotReady("case clean fails the hidden tests", result);
-    }
-
-    [Fact]
     public async Task Assert_the_self_test_rejects_a_case_that_hits_the_time_limit()
     {
         Ticket ticket = _repository.AddPlantedChanges(MockRepository.TicketName);

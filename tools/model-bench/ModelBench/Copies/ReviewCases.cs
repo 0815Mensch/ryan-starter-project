@@ -2,7 +2,6 @@ using System.Globalization;
 
 namespace ModelBench.Copies;
 
-/// <summary>The fixed changes a reviewer gets: the reference, and the reference with one planted defect.</summary>
 public static class ReviewCases
 {
     private const string CleanName = "clean";
@@ -20,7 +19,6 @@ public static class ReviewCases
 
     public static bool HasPlanted(Ticket ticket) => File.Exists(LocateDiff(ticket, PlantedNumbers[0]));
 
-    /// <summary>True if both planted changes are there, each with its one line.</summary>
     public static bool IsComplete(Ticket ticket) => Array.TrueForAll(
         PlantedNumbers,
         number => File.Exists(LocateDiff(ticket, number)) && ReadLines(ticket, number).Length == 1);

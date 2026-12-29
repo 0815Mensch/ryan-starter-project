@@ -123,7 +123,7 @@ public sealed partial class SelfTest(
             return new NotReady("the review cases need planted-1 and planted-2, each a .diff and a .md of one line");
         }
 
-        foreach (ReviewCase reviewCase in ReviewCases.Of(ticket))
+        foreach (ReviewCase reviewCase in ReviewCases.Of(ticket).Where(one => one.Defect is Planted.Defect))
         {
             SelfTestResult result = await JudgeCaseAsync(ticket, reviewCase, ready);
             if (result is NotReady)
@@ -164,12 +164,11 @@ public sealed partial class SelfTest(
     private static SelfTestResult JudgeGrade(ReviewCase reviewCase, Grade grade, Ready ready)
     {
         string name = $"case {reviewCase.Name}";
-        return (reviewCase.Defect, grade) switch
+        return grade switch
         {
-            (_, { IsTimedOut: true }) => new NotReady($"{name} hit its time limit"),
-            (_, { HasPassedCheck: false }) => new NotReady($"{name} fails the check"),
-            (Planted.None, { HasPassedHidden: false }) => new NotReady($"{name} fails the hidden tests"),
-            (Planted.Defect, { HasFailingHiddenTest: false }) => new NotReady($"{name} fails no hidden test"),
+            { IsTimedOut: true } => new NotReady($"{name} hit its time limit"),
+            { HasPassedCheck: false } => new NotReady($"{name} fails the check"),
+            { HasFailingHiddenTest: false } => new NotReady($"{name} fails no hidden test"),
             _ => ready,
         };
     }

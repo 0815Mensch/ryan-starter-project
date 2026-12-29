@@ -1235,7 +1235,7 @@ public void Assert_a_ticket_with_planted_changes_has_a_clean_and_two_planted_cas
 - [ ] **Step 6: A fresh Opus reviewer** gets ticket, hidden tests, reference and each planted change with its line, and answers: does the line say what the diff breaks, would the change pass a quick look, did the reference's tests change only as far as the check needs, and has every criterion the reference tests still a plausible passing test? Fix until all are yes.
 - [ ] **Step 7: Commit** `<KEY> Model benchmark: review cases`.
 
-As built (SFGR-572): `Workspace.Apply` was already there since Task 16, so `Workspace.cs` is unchanged. `ReviewCases` also has `HasPlanted` and `IsComplete`, which the self-test asks before `Of`. A planted case needs a hidden test that runs and fails: hidden tests that do not build do not count. No planted change had to change a test.
+As built (SFGR-572): `Workspace.Apply` was already there since Task 16, so `Workspace.cs` is unchanged. `ReviewCases` also has `HasPlanted` and `IsComplete`, which the self-test asks before `Of`. A planted case needs a hidden test that runs and fails: hidden tests that do not build do not count. No planted change had to change a test. The self-test builds only the planted cases: `clean` is `reference.diff`, which the 5 reference runs have just verified, so no test is for a failing clean case alone.
 
 Task 17 had not run, so the planted changes lie on the author's references: after Task 17 the self-test says whether they still apply and hold. Those references test some criteria only indirectly or not at all, so a reviewer can rightly answer "Not clean" on a clean case.
 

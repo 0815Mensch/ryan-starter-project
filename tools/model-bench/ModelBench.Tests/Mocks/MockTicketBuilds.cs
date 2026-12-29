@@ -28,9 +28,6 @@ internal sealed class MockTicketBuilds
 
     public ProcessOutcome HiddenOnPlanted { get; init; } = TestsFailed;
 
-    /// <summary>The answer once the runs on the reference are used up.</summary>
-    public ProcessOutcome HiddenOnCleanCase { get; init; } = Passed;
-
     public Queue<ProcessOutcome> HiddenOnReference { get; } =
         new Queue<ProcessOutcome>(Enumerable.Repeat(Passed, SelfTest.ReferenceRuns));
 
@@ -59,24 +56,14 @@ internal sealed class MockTicketBuilds
         }
     }
 
-    private ProcessOutcome Answer(ProcessRequest command)
-    {
-        bool isCheck = command.FileName == "sh";
-        if (IsStart(command.Folder))
+    private ProcessOutcome Answer(ProcessRequest command) =>
+        (IsStart(command.Folder), IsReference(command.Folder), IsCheck: command.FileName == "sh") switch
         {
-            return isCheck ? CheckOfStart : HiddenOnStart;
-        }
-
-        if (!IsReference(command.Folder))
-        {
-            return isCheck ? CheckOfPlanted : HiddenOnPlanted;
-        }
-
-        if (isCheck)
-        {
-            return CheckOfReference;
-        }
-
-        return HiddenOnReference.TryDequeue(out ProcessOutcome? next) ? next : HiddenOnCleanCase;
-    }
+            (true, _, true) => CheckOfStart,
+            (true, _, false) => HiddenOnStart,
+            (false, true, true) => CheckOfReference,
+            (false, true, false) => HiddenOnReference.Dequeue(),
+            (false, false, true) => CheckOfPlanted,
+            (false, false, false) => HiddenOnPlanted,
+        };
 }
