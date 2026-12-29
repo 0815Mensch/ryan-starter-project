@@ -683,7 +683,6 @@ No pull request. Needs every task of stage 1 merged and a computer with Claude C
 - [ ] `-- haiku@low --ticket 1-1-due-day-fee --repeats 1 --builds bwrap`; read `result.json`, the transcript and `check.log`. Stop here and report if the run is not a plain pass or a plain fail of the model: a fault of the runner is fixed first.
 - [ ] `-- haiku@low sonnet@low --ticket <name> --repeats 3 --builds bwrap` for each of `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`: 24 sessions, of which the run above is one. Note the use again.
 - [ ] `-- --report`. Report to the owner: the table, what the run used of the limits, and every fault of the runner it showed. No result files are committed.
-- [ ] On Windows also try the points of the Windows table that stage 1 covers.
 
 These results are stored under `bench-results/runs-bwrap/`, stand beside later sandbox results, and are neither added to them nor graded again by `--regrade`. A later change to the shell list, grading rules or prompts makes them outdated; Task 10 changes the shell list. So the run is a trial: what stays of it is the report to the owner.
 
