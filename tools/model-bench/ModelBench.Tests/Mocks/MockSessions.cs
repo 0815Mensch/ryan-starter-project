@@ -1,4 +1,6 @@
 using ModelBench.Guard;
+using ModelBench.Local;
+using ModelBench.Running;
 using ModelBench.Sessions;
 
 namespace ModelBench.Tests.Mocks;
@@ -18,6 +20,9 @@ internal sealed class MockSessions(Func<SessionRequest, ProcessOutcome> work) : 
     public IReadOnlyList<SessionRequest> Requests => _requests;
 
     public static Task<string> ResolveModelAsync(ModelChoice model) => Task.FromResult(ExactModel);
+
+    public static Task<LoadedModel> LoadModelAsync(ModelChoice model) =>
+        Task.FromResult(new LoadedModel(ExactModel, RunInputs.ModelsOwnContext));
 
     public static Finished ReadFixture(string name) => Finish(Fixture.Read(name));
 

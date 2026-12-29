@@ -104,6 +104,7 @@ public sealed class TakeoverTests : IDisposable
     [InlineData("CLAUDE.local.md")]
     [InlineData("AGENTS.override.md")]
     [InlineData("CONTEXT.md")]
+    [InlineData("REVIEW.md")]
     [InlineData("QWEN.local.md")]
     [InlineData(".env")]
     [InlineData(".mcp.json")]

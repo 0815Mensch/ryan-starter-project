@@ -47,6 +47,7 @@ public sealed class SessionTotals
     public void AddServerUsage(Role role, string model, ProxyUsage usage)
     {
         ServerRequests += usage.Requests;
+        Turns += usage.Requests;
         SessionModel key = new SessionModel(role, SessionId: "", model);
         TokenCount tokens = TokenCount.Zero with
         {

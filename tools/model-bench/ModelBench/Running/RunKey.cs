@@ -6,6 +6,7 @@ using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
 
 namespace ModelBench.Running;
 
@@ -148,10 +149,17 @@ public sealed record RuleSource(string Name, string Text)
 
     private bool IsForTheReviewer(Setup setup) => setup.Reviewer is WithReviewer || !IsPartOf(".Running.Review");
 
-    private bool IsForTheModels(Setup setup) =>
-        setup.Writer.IsLocal
-        || setup.Reviewer.IsLocal
-        || !(IsPartOf(".Local.") || IsPartOf(".Sessions.ClaudeCommand."));
+    private bool IsForTheModels(Setup setup)
+    {
+        bool isOfClaudeCode = IsPartOf(".Sessions.ClaudeCommand.");
+        bool isOfLocalRoles = isOfClaudeCode || IsPartOf(".Local.") || IsPartOf(".Sessions.Wrappers.");
+        return !isOfLocalRoles || (setup.HasLocalRole && !IsOfAnotherWrapper(setup.LocalWrapper, isOfClaudeCode));
+    }
+
+    private bool IsOfAnotherWrapper(Wrapper used, bool isOfClaudeCode) =>
+        isOfClaudeCode
+            ? used != Wrapper.ClaudeCode
+            : IsPartOf("Launch.") && !IsPartOf($".Sessions.Wrappers.{used}Launch.");
 
     private bool IsPartOf(string part) => Name.Contains(part, StringComparison.Ordinal);
 

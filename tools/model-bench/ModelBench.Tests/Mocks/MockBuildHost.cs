@@ -33,6 +33,9 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
 
     public static MockBuildHost Answering(BuildRun run) => new MockBuildHost(_ => Task.FromResult(run));
 
+    public static MockBuildHost PassingAs(BuildPlace place) =>
+        new MockBuildHost(command => Passing.RunAsync(command.Folder, command)) { Place = place };
+
     public static Task<BuildRun> BuildQuicklyAsync(ProcessRequest command)
     {
         Dictionary<string, string> environment = new Dictionary<string, string>(command.Environment)

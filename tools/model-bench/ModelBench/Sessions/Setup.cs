@@ -1,16 +1,25 @@
 using System.Text.RegularExpressions;
 using ModelBench.Copies;
 using ModelBench.Running;
+using ModelBench.Sessions.Wrappers;
 
 namespace ModelBench.Sessions;
 
 public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, bool UsesSkills)
 {
-    private const string Form = "writer[@level][/reviewer[@level]][+skills]";
+    private const string Form = "writer[@level][/reviewer[@level]][+skills][~wrapper]";
 
-    public string FolderName => $"{Writer}{Reviewer.FolderPart}{(UsesSkills ? "+skills" : "")}".Replace(':', '=');
+    public WrapperChoice Wrapper { get; init; } = new NotNamed();
 
-    public static Setup FromFolderName(string folderName) => Parse(folderName.Replace(',', '/').Replace('=', ':'));
+    public Wrapper LocalWrapper => Wrapper is Named named ? named.Value : Winners.NoneRecorded.WithoutSkills;
+
+    public bool HasLocalRole => Writer.IsLocal || Reviewer.IsLocal;
+
+    public string FolderName =>
+        $"{Writer}{Reviewer.FolderPart}{(UsesSkills ? "+skills" : "")}{WrapperPart}".Replace(':', '=');
+
+    public static Setup FromFolderName(string folderName) =>
+        Parse(folderName.Replace(',', '/').Replace('=', ':')).Resolve(Winners.NoneRecorded);
 
     public static Setup Parse(string text)
     {
@@ -21,30 +30,64 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
         }
 
         Group reviewer = match.Groups["reviewer"];
-        return new Setup(
+        Group wrapper = match.Groups["wrapper"];
+        Setup setup = new Setup(
             ModelChoice.Parse(match.Groups["writer"].Value),
             reviewer.Success ? new WithReviewer(ModelChoice.Parse(reviewer.Value)) : new NoReviewer(),
-            UsesSkills: match.Groups["skills"].Success);
+            UsesSkills: match.Groups["skills"].Success)
+        {
+            Wrapper = wrapper.Success ? new Named(WrapperNames.Parse(wrapper.Value)) : new NotNamed(),
+        };
+        return setup.HasLocalRole || !wrapper.Success
+            ? setup
+            : throw new FormatException(
+                $"Not a setup: \"{text}\". A wrapper is only for a local model: Claude models run in Claude Code.");
     }
+
+    public Setup Resolve(Winners recorded) => (Wrapper, HasLocalRole) switch
+    {
+        (NotNamed, true) => this with
+        {
+            Wrapper = new Named(UsesSkills ? recorded.WithSkills : recorded.WithoutSkills),
+        },
+        _ => this,
+    };
 
     public ModelChoice ModelOf(Role role) =>
         (role, Reviewer) is (Role.Reviewer, WithReviewer reviewer) ? reviewer.Model : Writer;
 
-    public string RefuseUnbuilt() => Refuse("Not built yet", ListSpecialParts());
+    public string RefuseUnbuilt() => Refuse(
+        "Not built yet",
+        new Part(UsesSkills, "skills"),
+        new Part(!WrapperLaunches.IsBuilt(LocalWrapper), $"the wrapper {WrapperNames.NameOf(LocalWrapper)}"),
+        new Part(
+            Writer.IsLocal && Reviewer is WithReviewer && LocalWrapper != Wrappers.Wrapper.ClaudeCode,
+            "a reviewer for a local writer outside Claude Code, whose session cannot be resumed for a fix"));
 
-    public string RefusePlace(BuildPlace place) =>
-        place == BuildPlace.Bubblewrap ? Refuse("Not possible with --builds bwrap", ListSpecialParts()) : "";
+    public string RefusePlace(BuildPlace place)
+    {
+        Part local = new Part(HasLocalRole, "a local model");
+        return place switch
+        {
+            BuildPlace.Local => Refuse("Not possible with --builds local", local),
+            BuildPlace.Bubblewrap =>
+                Refuse("Not possible with --builds bwrap", new Part(UsesSkills, "skills"), local),
+            _ => "",
+        };
+    }
 
-    private static string Refuse(string reason, IReadOnlyList<Part> parts)
+    private string WrapperPart =>
+        LocalWrapper == Wrappers.Wrapper.ClaudeCode ? "" : $"~{WrapperNames.NameOf(LocalWrapper)}";
+
+    private static string Refuse(string reason, params Part[] parts)
     {
         string[] used = [.. parts.Where(part => part.IsUsed).Select(part => part.Name)];
         return used.Length == 0 ? "" : $"{reason}: a setup with {string.Join(", ", used)}.";
     }
 
-    private Part[] ListSpecialParts() =>
-        [new Part(UsesSkills, "skills"), new Part(Writer.IsLocal || Reviewer.IsLocal, "a local model")];
-
-    [GeneratedRegex(@"\A(?<writer>[^/+]+)(/(?<reviewer>[^/+]+))?(?<skills>\+skills)?\z", RegexOptions.ExplicitCapture)]
+    [GeneratedRegex(
+        @"\A(?<writer>[^/+~]+)(/(?<reviewer>[^/+~]+))?(?<skills>\+skills)?(~(?<wrapper>[^~]+))?\z",
+        RegexOptions.ExplicitCapture)]
     private static partial Regex SetupPattern();
 
     private sealed record Part(bool IsUsed, string Name);

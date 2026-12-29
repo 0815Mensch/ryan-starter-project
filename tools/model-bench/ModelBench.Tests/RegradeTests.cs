@@ -162,7 +162,7 @@ public sealed class RegradeTests : IDisposable
         await RegradeAsync(PassingSandbox());
         MockSessions sessions = MockFixture("session.jsonl");
         RunOptions options = CreateOptions(PassingSandbox(), MockTemplate.Usual);
-        TicketRun run = new TicketRun(_repository.Files, sessions, MockSessions.ResolveModelAsync, options);
+        TicketRun run = new TicketRun(_repository.Files, sessions, MockSessions.LoadModelAsync, options);
         RepeatedRuns runs = new RepeatedRuns(run, options, TimeProvider.System, _output);
 
         await runs.RunAsync(_repository.ReadTicket(), Haiku, repeats: 1);
@@ -178,7 +178,7 @@ public sealed class RegradeTests : IDisposable
         TicketRun run = new TicketRun(
             _repository.Files,
             MockFixture("session.jsonl"),
-            MockSessions.ResolveModelAsync,
+            MockSessions.LoadModelAsync,
             options);
 
         await new RepeatedRuns(run, options, TimeProvider.System, _output)
@@ -245,7 +245,7 @@ public sealed class RegradeTests : IDisposable
         TicketRun run = new TicketRun(
             _repository.Files,
             sessions,
-            MockSessions.ResolveModelAsync,
+            MockSessions.LoadModelAsync,
             new RunOptions(_store, UsualLimits, host));
         return Assert.IsType<Stored>(await run.RunAsync(_repository.ReadTicket(), Haiku, repeat: 1)).Result;
     }

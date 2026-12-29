@@ -34,7 +34,7 @@ public sealed class RoleSession(
         long startedAt = Stopwatch.GetTimestamp();
         SessionRun run = await runner.RunAsync(_next with { Prompt = _next.Prompt + prompt });
         _timeUsed += Stopwatch.GetElapsedTime(startedAt);
-        _turnsUsed += run.Transcript.Turns;
+        _turnsUsed += run.Turns;
         CallLimits left = limits.Left(_turnsUsed, _timeUsed);
         _next = start with
         {
@@ -42,7 +42,7 @@ public sealed class RoleSession(
             TurnsLeft = left.Turns,
             TimeLeft = left.Time,
         };
-        record.Add(start.Role, run, FindFlags(run));
+        record.Add(start.Role, start.Model, run, FindFlags(run));
         return ReadOutcome(run, isResumed);
     }
 
@@ -66,8 +66,8 @@ public sealed class RoleSession(
             return new Broken($"The guard did not see these calls: {string.Join(", ", unguarded)}");
         }
 
-        SessionOutcome outcome = SessionOutcome.Of(run);
-        return isResumed && outcome is Broken && run.Process is TimedOut
+        SessionOutcome outcome = run.Outcome;
+        return isResumed && outcome is Broken { IsTimedOut: true }
             ? new ModelFailed(FailReason.TimeCap)
             : outcome;
     }

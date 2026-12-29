@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using ModelBench.Copies;
 using ModelBench.Grading;
-using ModelBench.Sandbox;
+using ModelBench.Sessions.Wrappers;
 
 namespace ModelBench.Sessions;
 
@@ -11,8 +11,6 @@ public static class ClaudeCommand
     public static readonly IReadOnlyList<string> TemporaryFolderVariables = ["TMPDIR", "TEMP", "TMP"];
 
     private const string On = "1";
-
-    private const string HostFromSandbox = "host.docker.internal";
 
     private static readonly string[] ProgramNames =
         OperatingSystem.IsWindows() ? ["claude.exe", "claude.cmd"] : ["claude"];
@@ -30,11 +28,35 @@ public static class ClaudeCommand
         IReadOnlyDictionary<string, string> isolated = IsolateEnvironment(request, environment);
         return new ProcessRequest(
             FileName: LocateProgram(isolated),
-            Arguments: ListArguments(request),
+            Arguments: ListArguments(request, "acceptEdits"),
             Environment: isolated,
             Folder: request.Folder,
             Input: request.Prompt,
             TimeLimit: request.TimeLeft);
+    }
+
+    public static IReadOnlyList<string> ListArguments(SessionRequest request, string permissionMode) =>
+    [
+        "-p",
+        "--output-format", "stream-json",
+        "--verbose",
+        "--model", request.Model.IsLocal ? request.Model.Name : request.ExactModel,
+        .. ListOption("--effort", request.Model.IsThinkingSwitch ? "" : request.Model.Level),
+        "--max-turns", request.TurnsLeft.ToString(CultureInfo.InvariantCulture),
+        "--permission-mode", permissionMode,
+        "--setting-sources", "",
+        "--strict-mcp-config",
+        "--disable-slash-commands",
+        "--tools", ListTools(request.Role),
+        .. ListOption("--settings", request.SettingsFile),
+        .. ListOption("--resume", request.ResumeId),
+    ];
+
+    public static void TurnOffExtras(IDictionary<string, string> environment)
+    {
+        environment["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = On;
+        environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = On;
+        environment["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = On;
     }
 
     private static Dictionary<string, string> IsolateEnvironment(
@@ -48,43 +70,14 @@ public static class ClaudeCommand
             isolated[variable.Key] = variable.Value;
         }
 
-        foreach (KeyValuePair<string, string> variable in ListServerVariables(request))
-        {
-            isolated[variable.Key] = variable.Value;
-        }
-
         foreach (string name in TemporaryFolderVariables)
         {
             isolated[name] = request.TempFolder;
         }
 
-        isolated["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = On;
-        isolated["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = On;
-        isolated["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = On;
+        TurnOffExtras(isolated);
         BuildServers.TurnOff(isolated);
         return isolated;
-    }
-
-    private static Dictionary<string, string> ListServerVariables(SessionRequest request)
-    {
-        if (!request.Model.IsLocal)
-        {
-            return [];
-        }
-
-        string model = request.Model.Name;
-        UriBuilder proxy = new UriBuilder(Uri.UriSchemeHttp, HostFromSandbox, SandboxNetwork.ModelProxyPort);
-        return new Dictionary<string, string>
-        {
-            ["ANTHROPIC_BASE_URL"] = proxy.Uri.GetLeftPart(UriPartial.Authority),
-            ["ANTHROPIC_AUTH_TOKEN"] = "ollama",
-            ["ANTHROPIC_DEFAULT_HAIKU_MODEL"] = model,
-            ["ANTHROPIC_DEFAULT_SONNET_MODEL"] = model,
-            ["ANTHROPIC_DEFAULT_OPUS_MODEL"] = model,
-            ["CLAUDE_CODE_SUBAGENT_MODEL"] = model,
-            ["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] = request.ContextSize.ToString(CultureInfo.InvariantCulture),
-            ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = On,
-        };
     }
 
     private static string LocateProgram(IReadOnlyDictionary<string, string> environment)
@@ -96,23 +89,6 @@ public static class ClaudeCommand
             folders.SelectMany(folder => ProgramNames.Select(name => Path.Combine(folder, name)));
         return candidates.FirstOrDefault(File.Exists, ProgramNames[0]);
     }
-
-    private static string[] ListArguments(SessionRequest request) =>
-    [
-        "-p",
-        "--output-format", "stream-json",
-        "--verbose",
-        "--model", request.Model.IsLocal ? request.Model.Name : request.ExactModel,
-        .. ListOption("--effort", request.Model.IsThinkingSwitch ? "" : request.Model.Level),
-        "--max-turns", request.TurnsLeft.ToString(CultureInfo.InvariantCulture),
-        "--permission-mode", "acceptEdits",
-        "--setting-sources", "",
-        "--strict-mcp-config",
-        "--disable-slash-commands",
-        "--tools", ListTools(request.Role),
-        .. ListOption("--settings", request.SettingsFile),
-        .. ListOption("--resume", request.ResumeId),
-    ];
 
     private static string ListTools(Role role) =>
         role == Role.Judge ? "" : string.Join(',', Enum.GetNames<SessionTool>());
@@ -151,9 +127,18 @@ public sealed record SessionRequest(
     SkillSet Skills)
 {
     public int ContextSize { get; init; }
+
+    public string WorkFolder { get; init; } = "";
+
+    public Wrapper Wrapper { get; init; } = Wrapper.ClaudeCode;
 }
 
-public sealed record SessionRun(ProcessOutcome Process, Transcript Transcript);
+public record SessionRun(ProcessOutcome Process, Transcript Transcript)
+{
+    public virtual int Turns => Transcript.Turns;
+
+    public virtual SessionOutcome Outcome => SessionOutcome.Of(this);
+}
 
 public interface ISessionRunner
 {

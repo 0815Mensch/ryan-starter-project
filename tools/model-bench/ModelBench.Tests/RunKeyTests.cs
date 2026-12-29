@@ -242,7 +242,7 @@ public sealed class RunKeyTests : IDisposable
         TicketRun run = new TicketRun(
             _repository.Files,
             new MockSessions(_ => MockSessions.ReadFixture("session.jsonl")),
-            MockSessions.ResolveModelAsync,
+            MockSessions.LoadModelAsync,
             new RunOptions(new ResultStore(_repository.Files.Root), limits, MockBuildHost.Passing));
         RunInputs expected = CreateInputs(Bare) with
         {

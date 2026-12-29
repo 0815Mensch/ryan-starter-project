@@ -1,0 +1,37 @@
+using ModelBench.Copies;
+using ModelBench.Local;
+using ModelBench.Running;
+using ModelBench.Sandbox;
+
+namespace ModelBench.Sessions.Wrappers;
+
+public sealed class LocalModels(Uri serverAddress) : IDisposable
+{
+    private static readonly TimeSpan LoadLimit = TimeSpan.FromMinutes(10);
+
+    private readonly HttpClient _client = new HttpClient(new SocketsHttpHandler { UseProxy = false })
+    {
+        BaseAddress = serverAddress,
+        Timeout = LoadLimit,
+    };
+
+    private OllamaServer Server => new OllamaServer(_client);
+
+    public async Task<LoadedModel> LoadAsync(ModelChoice model, Func<ModelChoice, Task<string>> resolveClaudeAsync) =>
+        model.IsLocal
+            ? await Server.LoadAsync(model.Name)
+            : new LoadedModel(await resolveClaudeAsync(model), RunInputs.ModelsOwnContext);
+
+    public LocalSessions CreateSessions(RepositoryFiles files, SandboxProgram program)
+    {
+        TemplateManifest manifest = TemplateManifest.Read(Template.LocateManifest(files));
+        return new LocalSessions(new LocalServices(
+            ServerAddress: serverAddress,
+            Server: Server,
+            Sandbox: new DockerSandbox(program, manifest.Name, [.. InstructionFiles.Names]),
+            WrapperVersions: manifest.WrapperVersions,
+            ProxyPort: SandboxNetwork.ModelProxyPort));
+    }
+
+    public void Dispose() => _client.Dispose();
+}
