@@ -215,7 +215,7 @@ These fail code that passes today. Options per rule: **accept** (default), or ke
 | S112 | creating a reserved exception without throwing it, and the other types of CA2201 |
 | S818 | `1lu` and `1lU` |
 | S1110 | the other cases of IDE0047, such as `var (x, y) = ((1, 2));` |
-| S1128 | an unused alias or `using static`, and a `using` whose types are written with their full name or keyword |
+| S1128 | an unused alias, `using static` or `global using`, a `using` of a parent namespace or one that a global `using` already gives, and a `using` whose types are written with their full name or keyword |
 | S1185 | a redundant `GetHashCode` override |
 | S1940 | `!!x` |
 | S2345 | every enum without explicit values |
