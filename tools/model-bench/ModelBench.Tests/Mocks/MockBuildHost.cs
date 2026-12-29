@@ -30,7 +30,16 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
 
     public static Task<BuildRun> BuildQuicklyAsync(ProcessRequest command)
     {
-        Dictionary<string, string> environment = PrepareQuickEnvironment(command.Environment);
+        Dictionary<string, string> environment = new Dictionary<string, string>(command.Environment)
+        {
+            ["UseSharedCompilation"] = "true",
+            ["SharedCompilationId"] = Guid.NewGuid().ToString("N"),
+        };
+        foreach (string name in ClaudeCommand.TemporaryFolderVariables)
+        {
+            environment[name] = Path.GetTempPath();
+        }
+
         LocalBuildHost host = new LocalBuildHost(UserEnvironment.Read());
         return host.RunAsync(command.Folder, command with { Environment = environment });
     }
@@ -42,21 +51,6 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
         Task.FromResult(CreateWrapper(workspace));
 
     public Task<BuildRun> RunAsync(string folder, ProcessRequest command) => build(command);
-
-    public static Dictionary<string, string> PrepareQuickEnvironment(IReadOnlyDictionary<string, string> given)
-    {
-        Dictionary<string, string> environment = new Dictionary<string, string>(given)
-        {
-            ["UseSharedCompilation"] = "true",
-            ["SharedCompilationId"] = Guid.NewGuid().ToString("N"),
-        };
-        foreach (string name in ClaudeCommand.TemporaryFolderVariables)
-        {
-            environment[name] = Path.GetTempPath();
-        }
-
-        return environment;
-    }
 
     private static MockBuildHost BuildingOnly(string program) =>
         new MockBuildHost(command => command.FileName == program
