@@ -1,0 +1,194 @@
+using System.Net;
+using System.Net.Mime;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using ModelBench.Sandbox;
+using ModelBench.Sessions;
+
+namespace ModelBench.Local;
+
+public sealed class ModelProxy : IAsyncDisposable
+{
+    private const int ChunkBytes = 16 * 1024;
+
+    private static readonly JsonDocumentOptions UniqueNames =
+        new JsonDocumentOptions { AllowDuplicateProperties = false };
+
+    private readonly ProxySettings _settings;
+
+    private readonly ProxyTally _tally;
+
+    private readonly WebApplication _application;
+
+    private readonly HttpClient _server = new HttpClient(new SocketsHttpHandler { UseProxy = false })
+    {
+        Timeout = Timeout.InfiniteTimeSpan,
+    };
+
+    private ModelProxy(WebApplication application, ProxySettings settings)
+    {
+        _application = application;
+        _settings = settings;
+        _tally = new ProxyTally(settings.ContextSize);
+    }
+
+    public Uri Address => new Uri(_application.Urls.First());
+
+    public ProxyUsage Usage => _tally.Usage;
+
+    public static Task<ModelProxy> StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) =>
+        StartAsync(new ProxySettings(server, model, contextSize, cap), SandboxNetwork.ModelProxyPort);
+
+    public static async Task<ModelProxy> StartAsync(ProxySettings settings, int port)
+    {
+        WebApplicationBuilder builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
+        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
+        builder.Services.AddSingleton<IHostLifetime, UnwatchedLifetime>();
+        WebApplication application = builder.Build();
+        ModelProxy proxy = new ModelProxy(application, settings);
+        application.Run(proxy.HandleAsync);
+        await application.StartAsync();
+        return proxy;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _application.DisposeAsync();
+        _server.Dispose();
+    }
+
+    private async Task HandleAsync(HttpContext context)
+    {
+        ModelApi api = ProxyRules.FindApi(context.Request.Path);
+        if (context.Request.Headers.Origin.Count > 0)
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        }
+        else if (HttpMethods.IsPost(context.Request.Method) && api != ModelApi.None)
+        {
+            await ForwardAsync(context, api);
+        }
+        else if (HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/health")
+        {
+            await context.Response.WriteAsync("ok");
+        }
+        else
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+        }
+    }
+
+    private async Task ForwardAsync(HttpContext context, ModelApi api)
+    {
+        if (await ReadCallAsync(context.Request) is not JsonObject call)
+        {
+            await RefuseAsync(context, "The request is no JSON object.");
+        }
+        else if (!_tally.TryCountRequest(_settings.Cap))
+        {
+            await RefuseAsync(context, "The cap of requests of this session is reached.");
+        }
+        else
+        {
+            await PassOnAsync(context, api, ProxyRules.Rewrite(api, call, _settings.Model));
+        }
+    }
+
+    private static async Task<JsonObject?> ReadCallAsync(HttpRequest request)
+    {
+        try
+        {
+            return await JsonNode.ParseAsync(request.Body, documentOptions: UniqueNames) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static Task RefuseAsync(HttpContext context, string message)
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return context.Response.WriteAsJsonAsync(
+            new { type = "error", error = new { type = "invalid_request_error", message } });
+    }
+
+    private async Task PassOnAsync(HttpContext context, ModelApi api, JsonObject call)
+    {
+        Uri target = new Uri(_settings.Server, context.Request.Path.Value + context.Request.QueryString.Value);
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, target);
+        request.Content = new StringContent(call.ToJsonString(), Encoding.UTF8, MediaTypeNames.Application.Json);
+        try
+        {
+            using HttpResponseMessage answer = await _server.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                context.RequestAborted);
+            await RelayAsync(context, api, answer);
+        }
+        catch (HttpRequestException)
+        {
+            _tally.AddUnreachable();
+            context.Response.StatusCode = StatusCodes.Status502BadGateway;
+        }
+    }
+
+    private async Task RelayAsync(HttpContext context, ModelApi api, HttpResponseMessage answer)
+    {
+        context.Response.StatusCode = (int)answer.StatusCode;
+        context.Response.ContentType = answer.Content.Headers.ContentType?.ToString();
+        using MemoryStream seen = new MemoryStream();
+        bool isWhole = false;
+        bool isCutOff = false;
+        try
+        {
+            await CopyAsync(answer.Content, context, seen);
+            isWhole = true;
+        }
+        catch (IOException) when (!context.RequestAborted.IsCancellationRequested)
+        {
+            isCutOff = true;
+        }
+        finally
+        {
+            ModelAnswer read = AnswerReader.Read(api, answer, Encoding.UTF8.GetString(seen.ToArray()));
+            _tally.Add(read with { IsWhole = isWhole });
+        }
+
+        if (isCutOff)
+        {
+            _tally.AddServerError();
+            context.Abort();
+        }
+    }
+
+    private static async Task CopyAsync(HttpContent answer, HttpContext context, MemoryStream seen)
+    {
+        await using Stream source = await answer.ReadAsStreamAsync(context.RequestAborted);
+        byte[] chunk = new byte[ChunkBytes];
+        int length = await source.ReadAsync(chunk, context.RequestAborted);
+        while (length > 0)
+        {
+            await seen.WriteAsync(chunk.AsMemory(0, length), context.RequestAborted);
+            await context.Response.Body.WriteAsync(chunk.AsMemory(0, length), context.RequestAborted);
+            await context.Response.Body.FlushAsync(context.RequestAborted);
+            length = await source.ReadAsync(chunk, context.RequestAborted);
+        }
+    }
+
+    // The default lifetime would take Ctrl+C from the runner.
+    private sealed class UnwatchedLifetime : IHostLifetime
+    {
+        public Task WaitForStartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+}
+
+public sealed record ProxySettings(Uri Server, ModelChoice Model, int ContextSize, RequestCap Cap);

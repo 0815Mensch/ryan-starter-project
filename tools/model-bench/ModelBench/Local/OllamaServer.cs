@@ -1,0 +1,54 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using ModelBench.Sessions;
+
+namespace ModelBench.Local;
+
+public sealed class OllamaServer(HttpClient client)
+{
+    private const int UsualPort = 11434;
+
+    public static readonly Uri UsualAddress =
+        new UriBuilder(Uri.UriSchemeHttp, IPAddress.Loopback.ToString(), UsualPort).Uri;
+
+    // Loads the model, so that the server can say with which context size it runs.
+    public async Task<LoadedModel> LoadAsync(string model)
+    {
+        using JsonContent load = JsonContent.Create(new { model, stream = false });
+        await AskAsync(model, () => client.PostAsync(new Uri("api/generate", UriKind.Relative), load));
+        string running = await AskAsync(model, () => client.GetAsync(new Uri("api/ps", UriKind.Relative)));
+        JsonElement loaded = FindRunning(JsonElement.Parse(running), model);
+        long contextSize = loaded.ReadInteger("context_length");
+        return contextSize > 0
+            ? new LoadedModel($"{model}@{loaded.ReadText("digest")}", checked((int)contextSize))
+            : throw Refuse(model, "it names no context size for the loaded model");
+    }
+
+    private async Task<string> AskAsync(string model, Func<Task<HttpResponseMessage>> send)
+    {
+        try
+        {
+            using HttpResponseMessage answer = await send();
+            string body = await answer.Content.ReadAsStringAsync();
+            return answer.IsSuccessStatusCode ? body : throw Refuse(model, body);
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
+        {
+            throw Refuse(model, error.Message);
+        }
+    }
+
+    private JsonElement FindRunning(JsonElement running, string model)
+    {
+        string name = model.Contains(':', StringComparison.Ordinal) ? model : $"{model}:latest";
+        JsonElement found = running.ReadList("models").FirstOrDefault(entry => entry.ReadText("name") == name);
+        return found.ValueKind == JsonValueKind.Object ? found : throw Refuse(model, "it does not list it as loaded");
+    }
+
+    private InvalidOperationException Refuse(string model, string reason) =>
+        new InvalidOperationException(
+            $"The model server at {client.BaseAddress} cannot be used for {model}: {reason}");
+}
+
+public sealed record LoadedModel(string ExactId, int ContextSize);

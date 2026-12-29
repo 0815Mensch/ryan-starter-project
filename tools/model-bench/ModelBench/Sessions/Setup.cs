@@ -61,11 +61,17 @@ public sealed partial record ModelChoice(string Name, string Level)
 {
     private static readonly string[] ClaudeLevels = ["low", "medium", "high", "xhigh", "max"];
 
-    private static readonly string[] LocalLevels = ["nothink", "think"];
+    public const string ThinkingOff = "nothink";
+
+    public const string ThinkingOn = "think";
+
+    private static readonly string[] LocalLevels = [ThinkingOff, ThinkingOn];
 
     private static readonly string[] ClaudeNames = ["haiku", "sonnet", "opus", "fable"];
 
     public bool IsLocal => IsLocalName(Name);
+
+    public bool IsThinkingSwitch => Level is ThinkingOff or ThinkingOn;
 
     public static ModelChoice Parse(string text)
     {

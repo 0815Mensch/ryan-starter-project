@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ModelBench.Copies;
+using ModelBench.Local;
 
 namespace ModelBench.Sessions;
 
@@ -10,6 +11,8 @@ public sealed class SessionTotals
     private readonly HashSet<WrapperVersion> _versions = [];
 
     public int Turns { get; private set; }
+
+    public int ServerRequests { get; private set; }
 
     public IReadOnlyList<WrapperVersion> Versions => [.. _versions];
 
@@ -39,6 +42,19 @@ public sealed class SessionTotals
         {
             AddMessages(role, transcript);
         }
+    }
+
+    public void AddServerUsage(Role role, string model, ProxyUsage usage)
+    {
+        ServerRequests += usage.Requests;
+        SessionModel key = new SessionModel(role, SessionId: "", model);
+        TokenCount tokens = TokenCount.Zero with
+        {
+            Input = usage.Input,
+            Output = usage.Output,
+            CacheRead = usage.CacheRead,
+        };
+        _tokens[key] = FindTokens(key).Add(tokens);
     }
 
     private void AddRunningTotal(Role role, string sessionId, JsonElement result)

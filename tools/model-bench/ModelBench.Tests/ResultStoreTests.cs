@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
@@ -35,6 +36,19 @@ public sealed class ResultStoreTests : IDisposable
         Assert.Equivalent(saved, read, strict: true);
         string text = File.ReadAllText(Path.Combine(folder, "result.json"));
         Assert.Contains("\"HiddenTestsFailed\"", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_a_result_stored_without_server_requests_is_still_read()
+    {
+        _store.Save(CreateResult(BuildPlace.Local));
+        string file = Path.Combine(LocateRun(BuildPlace.Local), "result.json");
+        JsonObject stored = Assert.IsType<JsonObject>(JsonNode.Parse(File.ReadAllText(file)));
+        Assert.True(stored.Remove(nameof(RunResult.ServerRequests)));
+        File.WriteAllText(file, stored.ToJsonString());
+
+        Assert.True(ResultStore.TryRead(LocateRun(BuildPlace.Local), out RunResult? read));
+        Assert.Equal(0, read.ServerRequests);
     }
 
     [Theory]

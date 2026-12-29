@@ -26,7 +26,7 @@ public abstract record SessionOutcome
 
         return run.Transcript.Messages.Count > 0
             ? new ModelFailed(FailReason.TimeCap)
-            : new Broken($"The model sent nothing before the time was up. {ReadErrors(run)}");
+            : new Broken($"The model sent nothing before the time was up. {ReadErrors(run)}") { IsTimedOut = true };
     }
 
     private static SessionOutcome OfEnded(SessionRun run)
@@ -82,7 +82,10 @@ public sealed record UsageLimited(DateTimeOffset ResetsAt) : SessionOutcome
     public static readonly DateTimeOffset UnknownReset = DateTimeOffset.UnixEpoch;
 }
 
-public sealed record Broken(string Reason) : SessionOutcome;
+public sealed record Broken(string Reason) : SessionOutcome
+{
+    public bool IsTimedOut { get; init; }
+}
 
 public enum FailReason
 {
@@ -94,4 +97,6 @@ public enum FailReason
     HiddenTestsFailed,
     CheckFailed,
     OutsidePath,
+    ModelError,
+    WrapperError,
 }

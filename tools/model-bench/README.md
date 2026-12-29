@@ -60,6 +60,29 @@ It ends with `Verdict: Clean`, with a last line that is neither of the two (`Unr
 
 The limits of a session hold for each review, and for the writer and all its fixes together. A reviewer that reaches a limit, or uses a path outside its folder, fails the run as the writer would. A fix that runs out of the writer's time before its first answer counts as the time cap. A setup that names the same model twice is a self-review, in a fresh session too.
 
+## Local models
+
+The parts for a model that Ollama serves are built, and no setup uses them yet: a local model is refused until a session starts them.
+
+| Part | Does |
+|---|---|
+| [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID and context size from Ollama at `127.0.0.1:11434` |
+| [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, and counts requests and tokens. It serves the Messages and Responses APIs, not the chat API |
+| [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run |
+| [ClaudeCommand](ModelBench/Sessions/ClaudeCommand.cs) | Tells Claude Code where the proxy is, the model for its subagents and the context size |
+
+Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. As a second barrier, turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs. The proxy also refuses a request with an `Origin` header, which only a web page sends.
+
+Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. A request beyond the turn cap, set for a setup with skills only and three times the turns, is refused. A prompt and an answer that together reach the context size count as the context limit.
+
+### The mock server
+
+To try a session without Ollama, a mock server answers as Ollama does, from a script:
+
+    dotnet run tools/model-bench/mock-server/MockServer.cs -- --port 11434 --script script.json
+
+The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `{"tool": {"name": "Read", "input": {...}}}` or `{"error": {"status": 500, "message": "..."}}`, and may name the `inputTokens` it reports. After the list it keeps answering with one fixed text. Its code is that of the tests, in [Mocks](ModelBench.Tests/Mocks): after a change there, the tests name the new `MocksHash` line for [MockServer.cs](mock-server/MockServer.cs), which makes `dotnet run` build it again.
+
 ## How a run ends
 
 | End | What happens |
@@ -203,6 +226,8 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 `scores/<ticket>/<hash of the change>.json` holds a [score](#score-the-changes).
 
 `<repeat>.work-folders`, beside the folder of a run, lists the work and guard folders of its last attempts, the reviewer's too. The next attempt empties those that a killed runner left behind.
+
+For a local role the tokens are those Ollama reported, at no cost, and `ServerRequests` in `result.json` is the number of requests the proxy passed on.
 
 Tokens of a session that was cut off are counted from the messages it sent. They are too low then, and `IsCostComplete` is `false`.
 

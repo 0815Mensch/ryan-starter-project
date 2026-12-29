@@ -1,4 +1,5 @@
 using ModelBench.Copies;
+using ModelBench.Local;
 using ModelBench.Sessions;
 
 namespace ModelBench.Tests;
@@ -120,6 +121,26 @@ public sealed class SessionTotalsTests
         Assert.Equal(
             [new WrapperVersion(Role.Writer, "2.1.358"), new WrapperVersion(Role.Reviewer, "2.1.358")],
             _totals.Versions);
+    }
+
+    [Fact]
+    public void Assert_the_servers_counts_are_the_tokens_of_a_local_role()
+    {
+        ProxyUsage first = ProxyUsage.None with { Requests = 2, Input = 500, Output = 40, CacheRead = 90 };
+        ProxyUsage second = ProxyUsage.None with { Requests = 1, Input = 100, Output = 10 };
+
+        _totals.AddServerUsage(Role.Writer, "gpt-oss:20b", first);
+        _totals.AddServerUsage(Role.Writer, "gpt-oss:20b", second);
+
+        TokenCount expected = new TokenCount(
+            Input: 600,
+            Output: 50,
+            CacheWrite: 0,
+            CacheRead: 90,
+            CostUsd: 0,
+            IsCostComplete: true);
+        Assert.Equal(expected, ReadOnlyTokens());
+        Assert.Equal(3, _totals.ServerRequests);
     }
 
     private static Transcript ReadFixture(string name) => Transcript.Read(Fixture.Read(name));

@@ -137,7 +137,8 @@ public sealed class TicketRun
             Turns: record.Totals.Turns,
             Usage: record.Totals.Usage,
             Place: _options.BuildHost.Place,
-            RegradedFrom: "");
+            RegradedFrom: "",
+            ServerRequests: record.Totals.ServerRequests);
 
     private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat, RunKey Key);
 
