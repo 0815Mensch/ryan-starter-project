@@ -164,7 +164,7 @@ void OnOpen()  => RunOrStop(shop.Open);                                // good
 void OnClose() => RunOrStop(shop.Close);
 ```
 
-### 20. No leftovers (build)
+### 20. No leftovers * (build)
 No unused `using`, private method, its parameter, or local variable, no commented-out code, no `TODO`: writing-code-well says where an idea for later goes.
 
 ### 21. A comment stands on the line it explains and never names a ticket or pull request * (review)
@@ -248,4 +248,4 @@ string trimmedGuest = guest.Trim();                                    // good
 ```
 
 ### 29. A script tool that compiles more files carries their hash (test: SharedCodeHashTests)
-A tool with `#:property UsesSharedTools=true` carries `#:property SharedHash=<hash>` of `tools/shared` in its entry file; any other tool with more files carries `#:property ToolHash=<hash>` of its other files. A changed hash makes `dotnet run` rebuild.
+A tool with `#:property UsesSharedTools=true` carries `#:property SharedHash=<hash>` of `tools/shared` in its entry file; a tool whose folder has more than one `.cs` file also carries `#:property ToolHash=<hash>` of its other files. A changed hash makes `dotnet run` rebuild.
