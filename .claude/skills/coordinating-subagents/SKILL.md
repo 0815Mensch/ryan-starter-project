@@ -25,6 +25,7 @@ Never work around a refusal.
 - Delete branches that are not needed anymore; GitHub can do it on merge.
 - A session's name starts with its PR number, as soon as it has one.
 - The coordinating session archives a session as soon as it is idle: its last turn ended with READY ("Messages and reports"). A session whose last turn ended with BLOCKED is not idle: it waits for an answer. DECIDED is idle once the coordinating session has recorded the decision. It does not wait for the PR to merge and does not ask first. An archived session gets no more work: later comments go to a fresh session ("Comments on open pull requests").
+- Once all of a ticket's PRs are merged, move it to Second Human Test and assign the second tester (handling-tickets).
 
 ### Dispatching
 
