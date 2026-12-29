@@ -28,7 +28,7 @@ public sealed class CommandLine(
         modelbench <setup>... --ticket <name> [options]
         modelbench --report [--results <folder>]
         modelbench {SelfTestFlag} [--ticket <name>] [options]
-          <setup>                writer[@level], such as haiku@low
+          <setup>                writer[@level][/reviewer[@level]], such as haiku@low or haiku@low/opus@high
           {SelfTestFlag}            test the tickets themselves, all or the one named
           --ticket <name>        a folder of tools/model-bench/tickets
           --repeats <n>          runs of each setup, usually {UsualRepeats}

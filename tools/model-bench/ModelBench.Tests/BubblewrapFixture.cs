@@ -86,7 +86,7 @@ internal sealed class BubblewrapFixture : IDisposable
     }
 
     public Task<ProcessOutcome> RunInShellOfTheUserAsync(string command) =>
-        ProcessRunner.RunAsync(CreateRequest("bash", ["-c", command]) with { Environment = UserVariables });
+        UserShell.RunAsync(Copy, command, UserVariables, input: "");
 
     public string Wrap(string command) => new ShellWrapper(Words).Wrap(command);
 

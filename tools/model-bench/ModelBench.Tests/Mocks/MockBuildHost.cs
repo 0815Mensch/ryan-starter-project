@@ -13,7 +13,7 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
     public static MockBuildHost PassingInSandbox =>
         new MockBuildHost(command => Passing.RunAsync(command.Folder, command))
         {
-            Wrapper = new ShellWrapper(["sandbox"]),
+            CreateWrapper = workspace => new ShellWrapper(["sandbox", workspace.Root]),
         };
 
     public static MockBuildHost BuildingAll => new MockBuildHost(BuildQuicklyAsync);
@@ -24,7 +24,7 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
 
     public BuildPlace Place => BuildPlace.Local;
 
-    private ShellWrapper Wrapper { get; init; } = ShellWrapper.None;
+    public Func<Workspace, ShellWrapper> CreateWrapper { get; init; } = _ => ShellWrapper.None;
 
     public static MockBuildHost Answering(BuildRun run) => new MockBuildHost(_ => Task.FromResult(run));
 
@@ -47,7 +47,7 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
         Ticket ticket,
         Workspace workspace,
         IReadOnlyDictionary<string, string> gitEnvironment) =>
-        Task.FromResult(Wrapper);
+        Task.FromResult(CreateWrapper(workspace));
 
     public Task<BuildRun> RunAsync(string folder, ProcessRequest command) => build(command);
 

@@ -8,6 +8,9 @@ public sealed class TemporaryFolder : IDisposable
 
     private TemporaryFolder(string path) => Path = path;
 
+    public static string RunnerTemp =>
+        System.IO.Path.Combine(System.IO.Path.GetFullPath(System.IO.Path.GetTempPath()), RunnerFolder);
+
     public string Path { get; }
 
     public static TemporaryFolder Create(string label)
@@ -36,9 +39,6 @@ public sealed class TemporaryFolder : IDisposable
             Delete(folder);
         }
     }
-
-    private static string RunnerTemp =>
-        System.IO.Path.Combine(System.IO.Path.GetFullPath(System.IO.Path.GetTempPath()), RunnerFolder);
 
     private static bool IsRunnerFolder(DirectoryInfo folder) =>
         FileSystemEntries.ListWithParents(folder)

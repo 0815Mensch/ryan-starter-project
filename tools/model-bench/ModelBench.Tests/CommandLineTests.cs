@@ -79,7 +79,7 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("10001", "haiku", "--session-minutes", "10001")]
     [InlineData("bench-results", "haiku", "--results", "my-results")]
     [InlineData("local, sandbox, bwrap", "haiku", "--builds", "cloud")]
-    [InlineData("a reviewer", "haiku/sonnet")]
+    [InlineData("a local model", "haiku/gpt-oss:20b", "--builds", "local")]
     [InlineData("a local model", "gpt-oss:20b", "--builds", "local")]
     [InlineData("takes no setup", "haiku", "--report")]
     [InlineData("takes no setup", "--self-test", "haiku")]

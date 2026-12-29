@@ -15,6 +15,8 @@ public sealed record Transcript(
 {
     private const string NoModel = "<synthetic>"; // Claude Code names it in messages it wrote itself.
 
+    public int Turns => ResultEvent is JsonElement result ? (int)result.ReadInteger("num_turns") : Messages.Count;
+
     public static Transcript Read(string output)
     {
         string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

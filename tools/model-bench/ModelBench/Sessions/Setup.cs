@@ -30,8 +30,7 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
     public ModelChoice ModelOf(Role role) =>
         (role, Reviewer) is (Role.Reviewer, WithReviewer reviewer) ? reviewer.Model : Writer;
 
-    public string RefuseUnbuilt() =>
-        Refuse("Not built yet", [new Part(Reviewer is WithReviewer, "a reviewer"), .. ListSpecialParts()]);
+    public string RefuseUnbuilt() => Refuse("Not built yet", ListSpecialParts());
 
     public string RefusePlace(BuildPlace place) =>
         place == BuildPlace.Bubblewrap ? Refuse("Not possible with --builds bwrap", ListSpecialParts()) : "";
