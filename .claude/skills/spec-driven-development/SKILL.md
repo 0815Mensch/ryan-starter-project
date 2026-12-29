@@ -14,7 +14,7 @@ REQUIRED: reviewing-work defines every review: who does it, the prompt, the loop
 **Files:** spec at `specs/<feature>/spec.md`. Temporary material (implementation plan, findings, task lists) in `specs/<feature>/work/`.
 
 ## Size and slices
-A change under about 200 changed lines, tests not counted, is a small change: its spec and plan are one short document, the plan a `## Plan` section of spec.md (writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4. Then phases 6, 7 and 9 are one pass after phase 8 (reviewing-work, "Small changes"). An earlier slice of a multi-slice spec gets phases 6 and 7 as one combined pass on its own diff under the same size, with no phase 8 or 9. Larger changes and slices get separate reviews.
+A change under about 200 changed lines, tests not counted, is a small change: its spec and plan are one short document, the plan a `## Plan` section of spec.md (writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4. Then phases 6, 7 and 9 are one `combined` pass after phase 8. An earlier slice of a multi-slice spec gets phases 6 and 7 as one `combined` pass on its own diff under the same size, with no phase 8 or 9. Larger changes and slices get separate reviews.
 
 ## Scale to the task, never skip
 A one-line bug fix gets a three-line spec (Description, one acceptance criterion that reproduces the bug, one slice) and a plan of one short task inside that same document, and still gets every phase.

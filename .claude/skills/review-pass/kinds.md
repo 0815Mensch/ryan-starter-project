@@ -92,7 +92,7 @@ number | proven, not proven or waiting for the user | evidence
 
 ## Kind: combined
 
-Apply the sections code, security and final together. If the spec is not finalized yet (an earlier slice, as in kind code), apply only code and security; work/ and open boxes are not findings. The table (number | proven, not proven or waiting for the user | evidence, as in final) lists only the criteria that slice's `tests:` part names, and the others are not findings.
+Apply the sections code, security and final together. If the spec is not finalized yet (an earlier slice, as in kind code), apply only code and security; work/ and open boxes are not findings. The table (number | proven, not proven or waiting for the user | evidence, as in final) lists the criteria kind code gives for an earlier slice.
 
 ## Kind: fix
 
