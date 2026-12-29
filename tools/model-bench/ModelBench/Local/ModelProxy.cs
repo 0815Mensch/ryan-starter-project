@@ -68,7 +68,6 @@ public sealed class ModelProxy : IAsyncDisposable
         ModelApi api = ProxyRules.FindApi(context.Request.Path);
         if (context.Request.Headers.Origin.Count > 0)
         {
-            // Only a web page sends it, and no wrapper is one.
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
         }
         else if (HttpMethods.IsPost(context.Request.Method) && api != ModelApi.None)
@@ -145,10 +144,12 @@ public sealed class ModelProxy : IAsyncDisposable
         context.Response.StatusCode = (int)answer.StatusCode;
         context.Response.ContentType = answer.Content.Headers.ContentType?.ToString();
         using MemoryStream seen = new MemoryStream();
+        bool isWhole = false;
         bool isCutOff = false;
         try
         {
             await CopyAsync(answer.Content, context, seen);
+            isWhole = true;
         }
         catch (IOException) when (!context.RequestAborted.IsCancellationRequested)
         {
@@ -156,7 +157,8 @@ public sealed class ModelProxy : IAsyncDisposable
         }
         finally
         {
-            _tally.Add(AnswerReader.Read(api, answer, Encoding.UTF8.GetString(seen.ToArray())));
+            ModelAnswer read = AnswerReader.Read(api, answer, Encoding.UTF8.GetString(seen.ToArray()));
+            _tally.Add(read with { IsWhole = isWhole });
         }
 
         if (isCutOff)

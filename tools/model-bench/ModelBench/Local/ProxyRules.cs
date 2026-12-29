@@ -6,7 +6,6 @@ namespace ModelBench.Local;
 
 internal static class ProxyRules
 {
-    // Ollama matches names whatever their case, so only these exact ones may reach it.
     private static readonly string[] MessagesFields =
     [
         "messages", "max_tokens", "system", "stream", "temperature", "top_p", "top_k", "stop_sequences",

@@ -54,6 +54,31 @@ internal sealed class ProxyFixture : IAsyncDisposable
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
+    public async Task LeaveAfterStartAsync(string path, string body)
+    {
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, path);
+        request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+        using HttpResponseMessage response = await _client.SendAsync(
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            TestContext.Current.CancellationToken);
+        await using Stream answer = await response.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken);
+        await answer.ReadExactlyAsync(new byte[1], TestContext.Current.CancellationToken);
+    }
+
+    public async Task<ProxyUsage> WaitForInputAsync()
+    {
+        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        while (Proxy.Usage.Input == 0)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(10), limit.Token);
+        }
+
+        return Proxy.Usage;
+    }
+
     public Task<string> GetAsync(string path) =>
         _client.GetStringAsync(path, TestContext.Current.CancellationToken);
 

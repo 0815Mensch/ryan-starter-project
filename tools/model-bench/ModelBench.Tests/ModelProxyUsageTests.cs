@@ -102,6 +102,7 @@ public sealed class ModelProxyUsageTests
         Assert.Equal(message, JsonElement.Parse(answer.Body).GetProperty("error").GetProperty("message").GetString());
         Assert.Equal(ProxyStop.ContextLimit, fixture.Proxy.Usage.Stop);
         Assert.False(fixture.Proxy.Usage.HasServerError);
+        Assert.False(fixture.Proxy.Usage.HasAnswered);
     }
 
     [Theory]
@@ -166,5 +167,30 @@ public sealed class ModelProxyUsageTests
             () => fixture.PostAsync(ProxyFixture.Messages, StreamedMessagesCall));
 
         Assert.True(fixture.Proxy.Usage.HasServerError);
+        Assert.False(fixture.Proxy.Usage.HasAnswered);
+    }
+
+    [Fact]
+    public async Task Assert_a_refused_request_is_no_answer()
+    {
+        await using ProxyFixture fixture = await ProxyFixture.StartAsync(
+            new ErrorAnswer(HttpStatusCode.InternalServerError, "unable to load model"));
+
+        await fixture.PostAsync(ProxyFixture.Messages, ProxyFixture.MessagesCall);
+
+        Assert.False(fixture.Proxy.Usage.HasAnswered);
+    }
+
+    [Fact]
+    public async Task Assert_an_answer_the_wrapper_leaves_unfinished_is_no_answer()
+    {
+        await using ProxyFixture fixture = await ProxyFixture.StartAsync(new SilentAnswer());
+
+        await fixture.LeaveAfterStartAsync(ProxyFixture.Messages, StreamedMessagesCall);
+        ProxyUsage usage = await fixture.WaitForInputAsync();
+
+        Assert.Equal(100, usage.Input);
+        Assert.False(usage.HasServerError);
+        Assert.False(usage.HasAnswered);
     }
 }

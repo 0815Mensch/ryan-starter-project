@@ -23,6 +23,10 @@ internal static class MockStream
         context.Abort();
     }
 
+    public static async Task WaitForTheReaderToLeaveAsync(HttpContext context) =>
+        await Task.Delay(Timeout.InfiniteTimeSpan, context.RequestAborted)
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
     public static Task WriteErrorAsync(HttpContext context, ErrorAnswer error, JsonObject body)
     {
         context.Response.StatusCode = (int)error.Status;

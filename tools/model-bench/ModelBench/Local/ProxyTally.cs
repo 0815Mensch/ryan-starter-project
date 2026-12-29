@@ -43,7 +43,7 @@ internal sealed class ProxyTally(int contextSize)
                 CacheRead = _usage.CacheRead + answer.CacheRead,
                 LargestPromptTokens = Math.Max(_usage.LargestPromptTokens, answer.PromptTokens),
                 HasServerError = _usage.HasServerError || answer.HasError,
-                HasAnswered = _usage.HasAnswered || (!answer.HasError && !answer.IsTooLong),
+                HasAnswered = _usage.HasAnswered || (answer.IsWhole && !answer.HasError && !answer.IsTooLong),
             };
             if (answer.IsTooLong || answer.PromptTokens + answer.Output >= contextSize)
             {

@@ -33,3 +33,5 @@ public sealed record ErrorAnswer(HttpStatusCode Status, string Message) : MockAn
 public sealed record StreamErrorAnswer(string Message) : MockAnswer;
 
 public sealed record CutOffAnswer : MockAnswer;
+
+public sealed record SilentAnswer : MockAnswer;

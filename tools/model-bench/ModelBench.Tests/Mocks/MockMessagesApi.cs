@@ -23,6 +23,10 @@ internal static class MockMessagesApi
         {
             await MockStream.CutOffAsync(context);
         }
+        else if (answer is SilentAnswer)
+        {
+            await MockStream.WaitForTheReaderToLeaveAsync(context);
+        }
         else if (answer is StreamErrorAnswer error)
         {
             await MockStream.WriteAsync(context, DescribeError(error.Message));

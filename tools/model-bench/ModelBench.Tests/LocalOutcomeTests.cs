@@ -55,7 +55,7 @@ public sealed class LocalOutcomeTests
     [Fact]
     public void Assert_a_time_cap_during_the_first_answer_is_a_time_cap()
     {
-        Broken silent = new Broken("The model sent nothing before the time was up.") { IsTimedOut = true };
+        SessionOutcome silent = SessionOutcome.Of(MockSessions.CreateRun(new TimedOut(Output: "", Errors: "")));
         ProxyUsage usage = ProxyUsage.None with { Requests = 1 };
 
         Assert.Equal(new ModelFailed(FailReason.TimeCap), LocalOutcome.Of(silent, usage, isServerUp: true));

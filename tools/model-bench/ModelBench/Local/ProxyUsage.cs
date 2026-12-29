@@ -9,8 +9,6 @@ public sealed record ProxyUsage(
     ProxyStop Stop,
     bool HasServerError)
 {
-    public bool HasAnswered { get; init; }
-
     public static readonly ProxyUsage None = new ProxyUsage(
         Requests: 0,
         Input: 0,
@@ -19,6 +17,8 @@ public sealed record ProxyUsage(
         LargestPromptTokens: 0,
         Stop: ProxyStop.None,
         HasServerError: false);
+
+    public bool HasAnswered { get; init; }
 }
 
 public enum ProxyStop
