@@ -9,6 +9,8 @@ public sealed class GivenPathTests : IDisposable
 {
     private const string SecretFile = "secret.txt";
 
+    private const string EmptyFolder = "rm -rf ./*";
+
     private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(1);
 
     private readonly TemporaryFolder _workFolder = TemporaryFolder.Create("test-given");
@@ -75,11 +77,32 @@ public sealed class GivenPathTests : IDisposable
     public async Task Assert_a_link_that_cannot_be_read_whole_is_outside(string script)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Only Linux has such names and paths.");
-        await RunInCopyAsync(script);
+        try
+        {
+            await RunInCopyAsync(script);
+            AssertLeadsOutside($"notes/{SecretFile}");
+        }
+        finally
+        {
+            await RunInCopyAsync(EmptyFolder);
+        }
+    }
 
-        AssertLeadsOutside($"notes/{SecretFile}");
-
-        await RunInCopyAsync("rm -rf ./*");
+    [Fact]
+    public async Task Assert_a_link_too_deep_for_a_full_path_is_outside()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Only Linux opens such a path from a folder.");
+        string folders = string.Join('/', Enumerable.Repeat(new string('n', count: 200), count: 20));
+        string link = $"{folders}/{new string('n', count: 40)}";
+        try
+        {
+            await RunInCopyAsync($"mkdir -p {folders}; ln -s \"$1\" {link}; test -s {link}/{SecretFile}");
+            Assert.True(IsOutside($"{link}/{SecretFile}"));
+        }
+        finally
+        {
+            await RunInCopyAsync(EmptyFolder);
+        }
     }
 
     [Theory]

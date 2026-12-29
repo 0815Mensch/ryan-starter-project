@@ -9,6 +9,8 @@ public sealed class LinkFollower
 
     private const int LongestPath = 4095;
 
+    private const int LongestName = 255;
+
     // .NET puts this in place of bytes that are no text, so the real name is not known.
     private const char UnknownCharacter = '\uFFFD';
 
@@ -48,14 +50,16 @@ public sealed class LinkFollower
             ".." => Path.GetDirectoryName(folder) ?? folder,
             _ => Path.Combine(folder, part),
         };
-
-        // Without a link before it, a path this long opens nothing.
-        _isLost |= _linksLeft < MostLinks && Encoding.UTF8.GetByteCount(next) > LongestPath;
+        _isLost |= CountBytes(next) > LongestPath && CanHold(folder, part);
         string target = _isLost ? "" : ReadLink(next);
-
-        // A link that leads back to itself opens nothing.
-        return target.Length == 0 || _openLinks.Contains(next) ? next : FollowLink(folder, next, target);
+        bool leadsBackToItself = _openLinks.Contains(next);
+        return target.Length == 0 || leadsBackToItself ? next : FollowLink(folder, next, target);
     }
+
+    private static bool CanHold(string folder, string name) =>
+        CountBytes(name) <= LongestName && Directory.Exists(folder);
+
+    private static int CountBytes(string text) => Encoding.UTF8.GetByteCount(text);
 
     private string FollowLink(string folder, string link, string target)
     {

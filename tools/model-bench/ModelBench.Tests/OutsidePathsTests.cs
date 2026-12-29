@@ -216,6 +216,14 @@ public sealed class OutsidePathsTests : IDisposable
         Assert.Empty(FindInCommand($"echo {longWord}; cat {longWord}"));
     }
 
+    [Fact]
+    public void Assert_a_very_long_path_that_is_not_there_is_read()
+    {
+        string longPath = string.Join('/', Enumerable.Repeat("missing", count: 1_000));
+
+        Assert.Empty(FindInCommand($"echo {longPath}"));
+    }
+
     [Theory]
     [InlineData("a folder with spaces")]
     [InlineData("shed")]
