@@ -15,6 +15,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | Part | Meaning | If left out |
 |---|---|---|
 | `<setup>...` | One or more of `writer[@level][/reviewer[@level]]`, such as `haiku@low` or `haiku@low/opus@high`. A name that is not Claude's is [a local model](#local-models), such as `gpt-oss:20b@think`. Skills are refused until they are built | Refused; a missing level means `low`, for a local model `nothink` |
+| `--wrappers <list>`, `--models <list>` | Runs [the first stage](#the-first-stage), with no setup. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken | Runs the setups |
 | `--ticket <name>` | A folder of `tools/model-bench/tickets/`; give it once for each ticket. Each setup runs each of them, outside the ladder | The setups climb [the ladder](#the-ladder) |
 | `--repeats <n>` | Runs of each setup on a named ticket | 3; another number is refused without `--ticket` |
 | `--max-turns <n>` | Turns of a session | 200 |
@@ -90,7 +91,7 @@ The wrapper is the tool that runs the model. `~<wrapper>` after the setup names 
 
 | Wrapper | State |
 |---|---|
-| `claude` | Claude Code, used if none is named |
+| `claude` | Claude Code, used if none is named and [the first stage](#the-first-stage) has recorded no winner |
 | `opencode`, `codex`, `pi`, `qwen`, `goose` | Refused until built. A reviewer for a local writer in one of these is refused too, since its session cannot be resumed for a fix |
 
 Another wrapper is another setup, with a result folder of its own. The version of each wrapper is the one [the template](#builds-in-the-sandbox) holds. When it changes, look in the new version for files it reads as instructions, settings or ignore rules, and add those missing to [InstructionFiles](ModelBench/Sandbox/InstructionFiles.cs) and to criterion 25 of the spec.
@@ -116,6 +117,18 @@ To try a session without Ollama, a mock server answers as Ollama does, from a sc
     dotnet run tools/model-bench/mock-server/MockServer.cs -- --port 11434 --script script.json
 
 The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `{"tool": {"name": "Read", "input": {...}}}` or `{"error": {"status": 500, "message": "..."}}`, and may name the `inputTokens` it reports. After the list it keeps answering with one fixed text. Its code is that of the tests, in [Mocks](ModelBench.Tests/Mocks): after a change there, the tests name the new `MocksHash` line for [MockServer.cs](mock-server/MockServer.cs), which makes `dotnet run` build it again.
+
+## The first stage
+
+    dotnet run --project tools/model-bench/ModelBench -- --wrappers claude --models gpt-oss:20b,qwen3:8b
+
+It compares the wrappers on local models: each named wrapper runs each named model once on each of the tickets `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`, without skills or reviewer and with thinking off. Commas separate the names of a list. A Claude model is refused, and no model is picked by default. **Only `claude` is built today**, so no winner can be named yet: that takes two wrappers.
+
+It then shows a report and saves it as `first-stage.md` in the results folder. Per wrapper and model it gives the passed runs, those without a current result, the failures per reason, the turns (requests to the model server) and the tokens.
+
+A winner takes at least two named wrappers, a current result of each for every named model and ticket, and a passed run. The most passed runs win. In a tie Claude Code loses, as the others are free and open source, and among those the fewest input and output tokens win. The winner goes into `winner.txt`, and from then on a local model that names no wrapper uses it. The first two in that order that have a passed run and are not known to lack subagents go into `two-best.txt`, for the second stage. If there is a winner but no two such wrappers, `two-best.txt` is removed. Without a winner both files stay as they were.
+
+A run that stores nothing ends the stage, and the report shows what there is. The exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again.
 
 ## How a run ends
 
