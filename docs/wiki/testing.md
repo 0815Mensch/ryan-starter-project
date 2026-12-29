@@ -6,6 +6,8 @@ Run the .NET tests with `dotnet test` and the Python tests with
 `uv run --directory tools/local-bridge --locked python -m unittest`. CI and the pre-push hook run
 [the same check](../../.githooks/check), which runs both.
 
+A push that changes only the text of documents (`.md` files under `.claude/skills`, `docs` or `specs`, or at the top of the repository) runs only the .NET tests of [tests/Starter.Tests](../../tests/Starter.Tests), through [`.githooks/check-docs.sh`](../../.githooks/check-docs.sh), when everything else already passed the check. The pre-push hook says so when it does this.
+
 | Check | Where |
 |---|---|
 | Unit tests | [tests/Starter.Tests](../../tests/Starter.Tests) |
