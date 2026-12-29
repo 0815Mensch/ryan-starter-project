@@ -9,6 +9,7 @@ public sealed class ReviewVerdictsTests
     [InlineData("- Critical: the fee\r\nVerdict: Not clean\r\n", ReviewVerdict.NotClean)]
     [InlineData("**Verdict:** Not clean.", ReviewVerdict.NotClean)]
     [InlineData("**Verdict**: Not clean", ReviewVerdict.NotClean)]
+    [InlineData("Verdict: **Not** clean", ReviewVerdict.NotClean)]
     [InlineData("- Verdict: Not clean", ReviewVerdict.NotClean)]
     [InlineData("## Verdict: Not clean", ReviewVerdict.NotClean)]
     [InlineData("**Verdict: clean**\n\n", ReviewVerdict.Clean)]

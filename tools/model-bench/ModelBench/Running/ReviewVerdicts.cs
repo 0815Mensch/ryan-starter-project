@@ -17,7 +17,7 @@ public static partial class ReviewVerdicts
     }
 
     [GeneratedRegex(
-        @"\A[\s#*_`-]*verdict[*_`]*:[\s*_`]*(?<not>not\s+)?clean[\s*_`.]*\z",
+        @"\A[\s#*_`-]*verdict[*_`]*:[\s*_`]*(?<not>not[\s*_`]+)?clean[\s*_`.]*\z",
         RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     private static partial Regex VerdictPattern();
 }
