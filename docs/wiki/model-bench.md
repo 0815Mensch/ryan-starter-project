@@ -19,6 +19,9 @@ The tier is the difficulty, from 1 (a one-line bug) upwards.
 | [A loan is not due on a closed day](../../tools/model-bench/tickets/2-2-closed-days/ticket.md) | 2 |
 | [The late fee has grace days and a cap](../../tools/model-bench/tickets/2-3-grace-and-cap/ticket.md) | 2 |
 | [A member holds at most 3 tools](../../tools/model-bench/tickets/3-3-loan-limit/ticket.md) | 3 |
+| [Members queue for a tool and lose an uncollected place](../../tools/model-bench/tickets/4-1-reservation-queue/ticket.md) | 4 |
+| [A cut-off save does not destroy the shed file](../../tools/model-bench/tickets/4-2-safe-save/ticket.md) | 4 |
+| [Members are reminded of overdue tools](../../tools/model-bench/tickets/4-3-reminders/ticket.md) | 4 |
 
 ## Bubblewrap, for runs in the cloud
 
