@@ -108,7 +108,8 @@ The wrapper is the tool that runs the model. `~<wrapper>` after the setup names 
 | `claude` | Claude Code, used if none is named |
 | `opencode` | OpenCode |
 | `codex` | Codex CLI |
-| `pi`, `qwen`, `goose` | Refused until built |
+| `pi` | Pi |
+| `qwen`, `goose` | Refused until built |
 
 A reviewer for a local writer outside Claude Code is refused, since its session cannot be resumed for a fix.
 
@@ -123,6 +124,7 @@ These parts do the work:
 | [HomeFolderLaunch](ModelBench/Sessions/Wrappers/HomeFolderLaunch.cs) | What the other wrappers share: an empty home folder with their settings, and how their session is judged |
 | [OpenCodeLaunch](ModelBench/Sessions/Wrappers/OpenCodeLaunch.cs) | How OpenCode is started inside: the Messages API, the context size, web, task and skill tools off. It asks again after an error of the server until the time is up, so such a run is stored with the time cap |
 | [CodexLaunch](ModelBench/Sessions/Wrappers/CodexLaunch.cs) | How Codex CLI is started inside: the Responses API, the context size, no bundled skills, no subagents, no web search |
+| [PiLaunch](ModelBench/Sessions/Wrappers/PiLaunch.cs) | How Pi is started inside: the Messages API, the context size, its file and shell tools only, no extensions, skills or context files |
 | [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID and context size from Ollama at `127.0.0.1:11434` |
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, and counts requests and tokens. It serves the Messages and Responses APIs, not the chat API |
 | [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run |

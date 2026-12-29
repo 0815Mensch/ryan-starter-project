@@ -31,6 +31,7 @@ public static class InstructionFiles
             ".gooseignore",
             ".ignore",
             ".rgignore",
+            ".fdignore",
         ],
         StringComparer.OrdinalIgnoreCase);
 }

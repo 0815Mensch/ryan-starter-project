@@ -22,6 +22,7 @@ public static class WrapperLaunches
         [Wrapper.ClaudeCode] = new ClaudeCodeLaunch(),
         [Wrapper.OpenCode] = new OpenCodeLaunch(),
         [Wrapper.Codex] = new CodexLaunch(),
+        [Wrapper.Pi] = new PiLaunch(),
     };
 
     public static bool IsBuilt(Wrapper wrapper) => Built.ContainsKey(wrapper);
