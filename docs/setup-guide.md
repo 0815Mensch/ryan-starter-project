@@ -60,7 +60,7 @@ On Windows, install the .NET 10 SDK and uv yourself, then run these in Git Bash:
     sh .githooks/install
     sh .githooks/check
 
-The check builds and tests everything. The pre-push hook runs it on each push, so it must pass before you push.
+The check builds and tests everything. The pre-push hook runs it on each push, so it must pass before you push. A push that changes only the text of documents runs a shorter check instead, when everything else already passed: only the .NET tests of `tests/Starter.Tests`, through `.githooks/check-docs.sh` (see [testing](wiki/testing.md)).
 
 ## 6. Commit and push
 
