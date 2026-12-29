@@ -7,7 +7,6 @@ public sealed class QwenLaunch : HomeFolderLaunch
 {
     private const string SettingsFolder = ".qwen";
 
-    // Tools for subagents, the web, skills, memory, schedules, worktrees and other sessions.
     private static readonly string[] ExcludedTools =
     [
         "agent",
@@ -31,11 +30,11 @@ public sealed class QwenLaunch : HomeFolderLaunch
 
     public override string Program => "qwen";
 
-    protected override WrapperStart Start(SessionRequest request, string home) => new WrapperStart(
+    protected override WrapperStart Start(SessionRequest request, string homeInside) => new WrapperStart(
         Arguments:
         [
             "--auth-type", "openai-responses",
-            "--openai-base-url", $"{SandboxEnvironment.ProxyAddress}/v1",
+            "--openai-base-url", SandboxEnvironment.ProxyAddressV1,
             "-m", request.Model.Name,
             "--approval-mode", "yolo",
             "-o", "json",
@@ -43,7 +42,7 @@ public sealed class QwenLaunch : HomeFolderLaunch
         ],
         Variables: new Dictionary<string, string>
         {
-            ["QWEN_HOME"] = $"{home}/{SettingsFolder}",
+            ["QWEN_HOME"] = $"{homeInside}/{SettingsFolder}",
             ["OPENAI_API_KEY"] = SandboxEnvironment.ApiKey,
             ["QWEN_CODE_MODELS_DEV"] = "off",
             ["QWEN_USAGE_STATISTICS_ENABLED"] = "false",
@@ -51,7 +50,6 @@ public sealed class QwenLaunch : HomeFolderLaunch
         },
         Files: [new HomeFile($"{SettingsFolder}/settings.json", DescribeSettings(request))]);
 
-    // The output is one list of messages, which ends with the result.
     protected override WrapperReply ReadReply(string output)
     {
         JsonElement messages = JsonReading.ReadValue(output);

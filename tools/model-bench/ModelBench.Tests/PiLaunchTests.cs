@@ -67,7 +67,6 @@ public sealed class PiLaunchTests : IDisposable
         Assert.Equal("01a2c3f6-094e-7702-a1a4-406fbcfa32c6", result.SessionId);
     }
 
-    // Pi ends with exit code 0 after an error too.
     [Theory]
     [InlineData("error")]
     [InlineData("aborted")]

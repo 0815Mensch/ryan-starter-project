@@ -9,7 +9,7 @@ public sealed class PiLaunch : HomeFolderLaunch
 
     public override string Program => "pi";
 
-    protected override WrapperStart Start(SessionRequest request, string home) => new WrapperStart(
+    protected override WrapperStart Start(SessionRequest request, string homeInside) => new WrapperStart(
         Arguments:
         [
             "--print",
@@ -25,10 +25,9 @@ public sealed class PiLaunch : HomeFolderLaunch
             "--no-themes",
             "--no-session",
         ],
-        Variables: new Dictionary<string, string> { ["PI_CODING_AGENT_DIR"] = home, ["PI_OFFLINE"] = "1" },
+        Variables: new Dictionary<string, string> { ["PI_CODING_AGENT_DIR"] = homeInside, ["PI_OFFLINE"] = "1" },
         Files: [new HomeFile(ModelsFile, DescribeModels(request))]);
 
-    // Pi ends with exit code 0 after an error too: only the last answer says how the session ended.
     protected override WrapperReply ReadReply(string output)
     {
         JsonElement[] events = [.. JsonReading.ReadObjects(output)];
@@ -39,12 +38,9 @@ public sealed class PiLaunch : HomeFolderLaunch
             .Select(entry => entry.Find("message"))
             .LastOrDefault(message => message.ReadText("role") == "assistant");
         bool hasFailed = answer.ReadText("stopReason") is "error" or "aborted";
-        IEnumerable<string> texts = answer.ReadList("content")
-            .Where(part => part.ReadText("type") == "text")
-            .Select(part => part.ReadText("text"));
         return new WrapperReply(
             SessionId: session.ReadText("id"),
-            FinalText: hasSettled ? string.Concat(texts) : null,
+            FinalText: hasSettled ? answer.JoinContent("text", "text") : null,
             Error: hasFailed ? answer.ReadText("errorMessage") : "");
     }
 

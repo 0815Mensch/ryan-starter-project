@@ -3,7 +3,6 @@ using ModelBench.Sandbox;
 
 namespace ModelBench.Sessions.Wrappers;
 
-// What every wrapper of a local session finds in its sandbox: the proxy, and the runner's variables.
 internal static class SandboxEnvironment
 {
     // The proxy asks for no key, but every wrapper wants one.
@@ -15,7 +14,11 @@ internal static class SandboxEnvironment
         new UriBuilder(Uri.UriSchemeHttp, HostFromSandbox, SandboxNetwork.ModelProxyPort)
             .Uri.GetLeftPart(UriPartial.Authority);
 
-    public static Dictionary<string, string> Create(SessionRequest request)
+    public static string ProxyAddressV1 => $"{ProxyAddress}/v1";
+
+    public static Dictionary<string, string> Create(
+        SessionRequest request,
+        IReadOnlyDictionary<string, string> ofWrapper)
     {
         Dictionary<string, string> environment = new Dictionary<string, string>(DotNetSwitches.All);
         foreach (string name in ClaudeCommand.TemporaryFolderVariables)
@@ -26,6 +29,11 @@ internal static class SandboxEnvironment
         foreach (KeyValuePair<string, string> variable in request.ExtraEnvironment)
         {
             environment[variable.Key] = DockerSandbox.LocateInside(variable.Value);
+        }
+
+        foreach (KeyValuePair<string, string> variable in ofWrapper)
+        {
+            environment[variable.Key] = variable.Value;
         }
 
         return environment;

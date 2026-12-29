@@ -9,7 +9,7 @@ public sealed class CodexLaunch : HomeFolderLaunch
 
     public override string Program => "codex";
 
-    protected override WrapperStart Start(SessionRequest request, string home) => new WrapperStart(
+    protected override WrapperStart Start(SessionRequest request, string homeInside) => new WrapperStart(
         Arguments:
         [
             "exec",
@@ -24,7 +24,7 @@ public sealed class CodexLaunch : HomeFolderLaunch
             "--dangerously-bypass-approvals-and-sandbox",
             "-",
         ],
-        Variables: new Dictionary<string, string> { ["CODEX_HOME"] = home },
+        Variables: new Dictionary<string, string> { ["CODEX_HOME"] = homeInside },
         Files: [new HomeFile(ConfigFile, DescribeConfig(request))]);
 
     protected override WrapperReply ReadReply(string output)
@@ -48,7 +48,7 @@ public sealed class CodexLaunch : HomeFolderLaunch
 
         [model_providers.{Provider}]
         name = "{Provider}"
-        base_url = "{SandboxEnvironment.ProxyAddress}/v1"
+        base_url = "{SandboxEnvironment.ProxyAddressV1}"
         wire_api = "responses"
 
         [skills.bundled]

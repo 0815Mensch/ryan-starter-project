@@ -3,7 +3,6 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Tests.Mocks;
 
-// A writer session of a local model, as a wrapper gets it, and how its program ended.
 internal static class MockWrapperSession
 {
     public const string CopyFolder = "/work/copy";

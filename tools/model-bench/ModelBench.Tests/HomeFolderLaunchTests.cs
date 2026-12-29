@@ -6,7 +6,6 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-// What all wrappers with a home folder of their own do alike, seen through OpenCode.
 public sealed class HomeFolderLaunchTests : IDisposable
 {
     private readonly TemporaryFolder _home = TemporaryFolder.Create("wrapper-home");

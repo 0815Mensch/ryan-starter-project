@@ -84,11 +84,9 @@ internal static class JsonReading
     public static string[] SplitLines(string output) =>
         output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    // The lines that are whole objects: a program that was stopped leaves a cut-off last line.
     public static IEnumerable<JsonElement> ReadObjects(string output) =>
         SplitLines(output).Select(ReadObject).OfType<JsonElement>();
 
-    // Nothing for text that is not whole JSON, as a program that was stopped leaves it.
     public static JsonElement ReadValue(string text)
     {
         try
@@ -123,6 +121,11 @@ internal static class JsonReading
         JsonElement value = element.Find(name);
         return value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out decimal number) ? number : 0;
     }
+
+    public static string JoinContent(this JsonElement message, string type, string field) => string.Concat(
+        message.ReadList("content")
+            .Where(part => part.ReadText("type") == type)
+            .Select(part => part.ReadText(field)));
 
     public static IEnumerable<JsonElement> ReadList(this JsonElement element, string name)
     {

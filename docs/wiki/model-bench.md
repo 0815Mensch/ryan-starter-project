@@ -110,6 +110,13 @@ All six passed. Each made 3 model calls in 1.3 to 4.2 s and ended with exit code
 | Qwen Code | 0.32.0 | `/v1/responses` | 27,392 | `edit`, `glob`, `grep_search`, `read_file`, `run_shell_command`, `tool_call`, `tool_search`, `write_file`, and more that it loads later, such as `cron_create`, `send_message` and `enter_worktree` |
 | Goose | 1.64.0 | `/v1/responses` | 7,513 | `edit`, `load_skill`, `read_image`, `shell`, `tree`, `write` |
 
+The table shows what the check saw, not what a session offers today:
+
+- Qwen Code: the check ran before the wrapper was built. `QwenLaunch` removes more of its tools than the plan named, `cron_create`, `send_message` and `enter_worktree` among them.
+- Codex CLI 0.180.0 also sends a group of `goals` tools, which the row does not name (seen in a run against the mock server on Linux, 29 Dec 2026).
+
+Also seen in the check:
+
 - The sandbox refused some requests to the outside, and no run became slower: OpenCode to `registry.npmjs.org`, Codex CLI to `ab.chatgpt.com` and `github.com`, Goose to `models.dev`.
 - Harmless on standard error: Codex CLI says `could not create PATH aliases: Operation not permitted` and that it has no metadata for the model. Codex CLI, Pi and Qwen Code show Node's `EnvHttpProxyAgent` warning.
 

@@ -14,7 +14,7 @@ public sealed class OpenCodeLaunch : HomeFolderLaunch
 
     public override string Program => "opencode";
 
-    protected override WrapperStart Start(SessionRequest request, string home) => new WrapperStart(
+    protected override WrapperStart Start(SessionRequest request, string homeInside) => new WrapperStart(
         Arguments:
         [
             "run",
@@ -25,7 +25,7 @@ public sealed class OpenCodeLaunch : HomeFolderLaunch
         ],
         Variables: new Dictionary<string, string>
         {
-            ["OPENCODE_CONFIG"] = $"{home}/{ConfigFile}",
+            ["OPENCODE_CONFIG"] = $"{homeInside}/{ConfigFile}",
             ["OPENCODE_DISABLE_AUTOUPDATE"] = On,
             ["OPENCODE_DISABLE_MODELS_FETCH"] = On,
             ["OPENCODE_DISABLE_LSP_DOWNLOAD"] = On,
@@ -58,7 +58,7 @@ public sealed class OpenCodeLaunch : HomeFolderLaunch
             ["npm"] = "@ai-sdk/anthropic",
             ["options"] = new JsonObject
             {
-                ["baseURL"] = $"{SandboxEnvironment.ProxyAddress}/v1",
+                ["baseURL"] = SandboxEnvironment.ProxyAddressV1,
                 ["apiKey"] = SandboxEnvironment.ApiKey,
             },
             ["models"] = new JsonObject { [request.Model.Name] = model },

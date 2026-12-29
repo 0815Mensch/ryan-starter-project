@@ -36,7 +36,6 @@ public sealed class ClaudeCodeLaunch : IWrapperLaunch
     private static Dictionary<string, string> CreateEnvironment(SessionRequest request, string homeFolder)
     {
         string model = request.Model.Name;
-        Dictionary<string, string> environment = SandboxEnvironment.Create(request);
         Dictionary<string, string> ofClaudeCode = new Dictionary<string, string>
         {
             ["ANTHROPIC_BASE_URL"] = SandboxEnvironment.ProxyAddress,
@@ -50,11 +49,6 @@ public sealed class ClaudeCodeLaunch : IWrapperLaunch
             ["CLAUDE_CONFIG_DIR"] = DockerSandbox.LocateInside(homeFolder),
         };
         ClaudeCommand.TurnOffExtras(ofClaudeCode, request.Skills);
-        foreach (KeyValuePair<string, string> variable in ofClaudeCode)
-        {
-            environment[variable.Key] = variable.Value;
-        }
-
-        return environment;
+        return SandboxEnvironment.Create(request, ofClaudeCode);
     }
 }
