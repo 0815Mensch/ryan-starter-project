@@ -2,9 +2,9 @@
 
 The code of the [model benchmark](../../docs/wiki/model-bench.md).
 
-**Warning: the model works on this computer, with your rights.** Its shell runs only the commands on [a short list](#what-its-shell-may-run) and its file tools are refused [paths outside its folder](#paths-outside-its-folder), but the builds and tests it starts run code it wrote. [The sandbox](#builds-in-the-sandbox), the usual build place, holds only the two builds that grade a run and the check before a review: what the model builds and tests in its own session still runs on this computer, and can read, change or delete everything you can. So can all builds with `--builds local`. On Linux, [`--builds bwrap`](#builds-in-bubblewrap) closes in all of them and the model's shell, which may then run anything.
+**Warning: a Claude model works on this computer, with your rights.** ([A local model](#local-models) works in the sandbox.) Its shell runs only the commands on [a short list](#what-its-shell-may-run) and its file tools are refused [paths outside its folder](#paths-outside-its-folder), but the builds and tests it starts run code it wrote. [The sandbox](#builds-in-the-sandbox), the usual build place, holds only the two builds that grade a run and the check before a review: what the model builds and tests in its own session still runs on this computer, and can read, change or delete everything you can. So can all builds with `--builds local`. On Linux, [`--builds bwrap`](#builds-in-bubblewrap) closes in all of them and the model's shell, which may then run anything.
 
-The runner gives one ticket to a Claude model, in a `claude` session without your settings, lets [a second model review the work](#with-a-reviewer) if the setup names one, grades the work with hidden tests and the project's own check, and stores what came out. It does so for the tickets you name, or [climbs the ticket tiers](#the-ladder). It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`, and [`sbx`](#builds-in-the-sandbox) for the usual build place.
+The runner gives one ticket to a model, in a `claude` session without your settings, lets [a second model review the work](#with-a-reviewer) if the setup names one, grades the work with hidden tests and the project's own check, and stores what came out. It does so for the tickets you name, or [climbs the ticket tiers](#the-ladder). It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`, and [`sbx`](#builds-in-the-sandbox) for the usual build place.
 
 ## Run it
 
@@ -14,7 +14,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 
 | Part | Meaning | If left out |
 |---|---|---|
-| `<setup>...` | One or more of `writer[@level][/reviewer[@level]][+skills]`, such as `haiku@low` or `haiku@low/opus@high+skills`. `+skills` [adds the project's skills](#with-skills). Local models are refused until they are built | Refused; a missing level means `low` |
+| `<setup>...` | One or more of `writer[@level][/reviewer[@level]][+skills]`, such as `haiku@low` or `haiku@low/opus@high+skills`. A name that is not Claude's is [a local model](#local-models), such as `gpt-oss:20b@think`. `+skills` [adds the project's skills](#with-skills) | Refused; a missing level means `low`, for a local model `nothink` |
 | `--ticket <name>` | A folder of `tools/model-bench/tickets/`; give it once for each ticket. Each setup runs each of them, outside the ladder | The setups climb [the ladder](#the-ladder) |
 | `--repeats <n>` | Runs of each setup on a named ticket | 3; another number is refused without `--ticket` |
 | `--max-turns <n>` | Turns of a session | 200 |
@@ -27,7 +27,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--reference` | [Writes the reference solutions](#write-a-reference) of all or the named tickets. Refused with a setup, `--builds bwrap` or another of these tasks | Runs the setups |
 | `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
 
-A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
+A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## The ladder
 
@@ -87,22 +87,42 @@ With `+skills`, as in `haiku@low+skills`, the model works with this repository's
 - [Its shell may run more](#what-its-shell-may-run).
 - Subagents run under the same guard, and their tokens count to the role that started them. Their turns do not count toward `--max-turns` (tried with Claude Code 2.1.358).
 
-Refused are `+skills` with `--builds bwrap`, where `.git` cannot be written, and with a local model.
+A local model gets the same: its session in the sandbox has the copy's instructions, skills and subagents, which run on that local model too. Its turn cap counts every request to the model server, the subagents' included, and is 3 times `--max-turns`, for the writer and all its fixes together. A Claude reviewer of its work gets the instructions and skills of the start, and no pre-push hook.
+
+`+skills` is refused with `--builds bwrap`, where `.git` cannot be written.
 
 ## Local models
 
-The parts for a model that Ollama serves are built, and no setup uses them yet: a local model is refused until a session starts them.
+    dotnet run --project tools/model-bench/ModelBench -- gpt-oss:20b@nothink --ticket <name>
+
+Any model name that is not one of Claude's is a model that Ollama serves, as writer, as reviewer or as both. Its level is `nothink` (usual) or `think`. Set up [the sandbox](#builds-in-the-sandbox), start Ollama and pull the model first. The context size is the one Ollama runs it with.
+
+Each session of a local model runs in a new sandbox, and so does each fix after a review. The sandbox shares only [the work folder](#the-folder-a-model-works-in) and reaches only the runner's proxy, at port 11500. Inside, nothing is refused: there is no shell list, no guard and no path flag. A Claude model in the same setup still runs on this computer, but the build place must be the sandbox: `--builds local` and `bwrap` are refused.
+
+The runner trusts nothing such a session leaves. It takes only the plain files of the copy, no links or pipes, into a new copy, with every instruction and settings file as in the start, before it makes the diff, asks a reviewer or grades.
+
+The wrapper is the tool that runs the model. `~<wrapper>` after the setup names it:
+
+| Wrapper | State |
+|---|---|
+| `claude` | Claude Code, used if none is named |
+| `opencode`, `codex`, `pi`, `qwen`, `goose` | Refused until built. A reviewer for a local writer in one of these is refused too, since its session cannot be resumed for a fix |
+
+Another wrapper is another setup, with a result folder of its own. The version of each wrapper is the one [the template](#builds-in-the-sandbox) holds. When it changes, look in the new version for files it reads as instructions, settings or ignore rules, and add those missing to [InstructionFiles](ModelBench/Sandbox/InstructionFiles.cs) and to criterion 25 of the spec.
+
+These parts do the work:
 
 | Part | Does |
 |---|---|
+| [LocalSessions](ModelBench/Sessions/Wrappers/LocalSessions.cs) | Runs a session in the sandbox, with the proxy open for as long as it takes |
+| [ClaudeCodeLaunch](ModelBench/Sessions/Wrappers/ClaudeCodeLaunch.cs) | How Claude Code is started inside: where the proxy is, the model for its subagents, the context size, an empty settings folder |
 | [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID and context size from Ollama at `127.0.0.1:11434` |
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, and counts requests and tokens. It serves the Messages and Responses APIs, not the chat API |
 | [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run |
-| [ClaudeCommand](ModelBench/Sessions/ClaudeCommand.cs) | Tells Claude Code where the proxy is, the model for its subagents and the context size |
 
 Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. As a second barrier, turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs. The proxy also refuses a request with an `Origin` header, which only a web page sends.
 
-Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. A request beyond the turn cap, set for a setup with skills only and three times the turns, is refused. A prompt and an answer that together reach the context size count as the context limit.
+Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Claude Code keeps the turn cap itself. A prompt and an answer that together reach the context size count as the context limit.
 
 ### The mock server
 
@@ -118,8 +138,9 @@ The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `
 |---|---|
 | The writer ends by itself, and the reviews are over | Graded, then stored as passed or as failed: `OutsidePath`, `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
+| A local model causes an error of the server, such as a malformed tool call, or its wrapper fails after the server answered | Stored as failed with `ModelError` or `WrapperError`, not graded |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
-| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason |
+| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone or unable to load the model, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason |
 
 The exit code is 0 when every run has a stored result, 1 after a stop or a halted ladder and 2 for a wrong call.
 
@@ -178,7 +199,7 @@ Both grades always run, each in a new folder that is thrown away. Only the exit 
 
 ## Builds in the sandbox
 
-With `--builds sandbox`, the usual place, each build and test that grades a run, and the check before a review, runs in a new [Docker Sandbox](https://docs.docker.com/sandboxes/get-started/) (`sbx`), made from a template that holds the .NET SDK and the packages. The model's session and what it builds itself run on your computer.
+With `--builds sandbox`, the usual place, each build and test that grades a run, and the check before a review, runs in a new [Docker Sandbox](https://docs.docker.com/sandboxes/get-started/) (`sbx`), made from a template that holds the .NET SDK and the packages. The session of a Claude model and what it builds itself run on your computer, that of [a local model](#local-models) in a sandbox of its own.
 
 Set it up once:
 
@@ -198,7 +219,7 @@ Set it up once:
 
 - Prepare the template again when the SDK or a package changes: a sandbox has no network to fetch one from. One with another image, SDK or packages outdates the sandbox results.
 - Before the first session of a ticket, the runner builds the unchanged start in the sandbox. If that fails, it stops and stores nothing.
-- A sandbox shares one folder, the copy, with your computer. The runner removes the instruction files that the folders above it hold, such as the `AGENTS.md` that `sbx` writes there, and checks the network rules before it runs the command.
+- A sandbox shares one folder with your computer: the copy, or the work folder for a session. The runner removes the instruction files that the folders above it hold, such as the `AGENTS.md` that `sbx` writes there, and checks the network rules before it runs the command.
 
 ## Grade local results again
 
@@ -270,7 +291,7 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 
 `<repeat>.work-folders`, beside the folder of a run, lists the work and guard folders of its last attempts, the reviewer's too. The next attempt empties those that a killed runner left behind.
 
-For a local role the tokens are those Ollama reported, at no cost, and `ServerRequests` in `result.json` is the number of requests the proxy passed on.
+For a local role the tokens are those Ollama reported, at no cost. Its turns are the requests the proxy passed on, which `ServerRequests` in `result.json` counts too. Its version is that of the template.
 
 Tokens of a session that was cut off are counted from the messages it sent. They are too low then, and `IsCostComplete` is `false`.
 
@@ -326,6 +347,7 @@ The cost measures usage. It does not say how much of your limits a run takes. To
 | `copy/` | A new git repository with one commit: `project/`, the repository's build rules and the ticket's start change. No ticket, hidden test, reference solution or history |
 | `tmp/` | Temporary files of the run |
 | `origin.git/` | Only with skills: the bare repository the copy's `origin` points at. It starts with the same commit |
+| `home/` | Only for a local model: the settings folder of its wrapper, empty at first. A fix resumes the session from it |
 
 With skills the commit also holds `CLAUDE.md`, `AGENTS.md`, `.claude/` (agents, hooks, `settings.json`, skills), `.githooks/install`, `.githooks/pre-push`, and `wait-job`, `pr-status` and `shared` of `tools/`. The pre-push hook is installed, except where the copy holds what a local model wrote.
 
@@ -335,6 +357,7 @@ It is made under the temporary folder of your computer, in `modelbench/`. The ru
 
 Only the variables listed in [PassedVariables.cs](ModelBench/Sessions/PassedVariables.cs) are handed to a model's session and to what it builds: where programs and your home are, .NET's folders, the proxy and its certificates. Every other one is left out, such as `GH_TOKEN`, `GITHUB_TOKEN`, `AWS_*` and `CLOUDSDK_*`.
 
+- A session of a local model gets none of them, only the runner's own.
 - A login to Claude Code that depends on another variable, such as `ANTHROPIC_API_KEY`, does not work in the benchmark.
 - A password inside the proxy address (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) is passed on to the model's session.
 - The session has your rights: it can still read logins kept in files, and the environment of your other programs.

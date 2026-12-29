@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ModelBench.Copies;
+using ModelBench.Local;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
@@ -73,7 +74,7 @@ internal sealed class MockReviewedRun : IDisposable
         TicketRun run = new TicketRun(
             _repository.Files,
             Sessions,
-            model => Task.FromResult(CreateModelId(model.Name)),
+            model => Task.FromResult(new LoadedModel(CreateModelId(model.Name), RunInputs.ModelsOwnContext)),
             new RunOptions(Store, Limits, Host));
         return run.RunAsync(_repository.ReadTicket(), ModelBench.Sessions.Setup.Parse(Setup), repeat: 1);
     }

@@ -50,7 +50,7 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
         RoleStart start = new RoleStart(
             inputs.Ticket,
             Role.Reviewer,
-            inputs.Setup.ModelOf(Role.Reviewer),
+            inputs.Setup,
             work.Duplicate(inputs.Record.CreateFolder("review")),
             CanBuild: !inputs.Setup.Writer.IsLocal);
         RoleSession reviewer = await sessions.OpenAsync(start, inputs.Record);

@@ -1,0 +1,106 @@
+using System.Runtime.Versioning;
+using ModelBench.Copies;
+using ModelBench.Running;
+using ModelBench.Sandbox;
+using ModelBench.Sessions;
+using ModelBench.Tests.Mocks;
+
+namespace ModelBench.Tests;
+
+[UnsupportedOSPlatform("windows")]
+[Collection(UsualProxyPort.Name)]
+public sealed class LocalCommandLineTests : IDisposable
+{
+    private const string MockClaude =
+        """
+        #!/bin/bash
+        cat > /dev/null
+        exec 3<> /dev/tcp/127.0.0.1/11500
+        body='{"max_tokens":9,"messages":[{"role":"user","content":"Mend the shelf"}]}'
+        printf 'POST /v1/messages HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n' >&3
+        printf 'Content-Length: %s\r\n\r\n%s' "${#body}" "$body" >&3
+        cat <&3 > /dev/null
+        echo '{"type":"system","subtype":"init","session_id":"shelf"}'
+        echo '{"type":"result","terminal_reason":"completed","is_error":false,"result":"Mended."}'
+        """;
+
+    private readonly MockRepository _repository = MockRepository.Create("\n");
+
+    private readonly TemporaryFolder _programs = TemporaryFolder.Create("test-programs");
+
+    private readonly StringWriter _output = new StringWriter();
+
+    private readonly MockSbx _sbx;
+
+    public LocalCommandLineTests()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock sbx is a shell script.");
+        _sbx = new MockSbx();
+        _sbx.Allow(network: $"\"localhost:{SandboxNetwork.ModelProxyPort}\"", http: "");
+        MockWriterPrompt.Write(_repository.Files);
+        MockTemplate.Write(_repository.Files);
+        WriteProgram("claude", MockClaude);
+        WriteProgram("dotnet", "#!/bin/sh\n");
+    }
+
+    public void Dispose()
+    {
+        _sbx.Dispose();
+        _repository.Dispose();
+        _programs.Dispose();
+        _output.Dispose();
+    }
+
+    [Fact]
+    public async Task Assert_a_local_setup_runs_in_the_sandbox_from_the_command_line()
+    {
+        await using MockModelServer server = await MockModelServer.StartAsync();
+        MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+
+        ExitCode exitCode = await CreateCommandLine(claude, server.Address).RunAsync(
+            [MockModelServer.Model, "--ticket", MockRepository.TicketName, "--repeats", "1"],
+            _repository.Files.ProjectFolder);
+
+        Assert.True(exitCode == ExitCode.Done, _output.ToString());
+        Assert.Empty(claude.Requests);
+        RunResult result = Assert.Single(
+            new ResultStore(Path.Combine(_repository.Files.Root, ResultStore.FolderName)).ReadAll());
+        Assert.Equal("gpt-oss=20b@nothink", result.Setup);
+        Assert.Equal(BuildPlace.Sandbox, result.Place);
+        Assert.Equal(1, result.ServerRequests);
+        Assert.Equal([new WrapperVersion(Role.Writer, MockTemplate.ClaudeVersion)], result.Versions);
+    }
+
+    [Fact]
+    public async Task Assert_a_model_that_cannot_be_loaded_stops_before_a_session()
+    {
+        await using MockModelServer server = await MockModelServer.StartAsync();
+        MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+
+        ExitCode exitCode = await CreateCommandLine(claude, server.Address).RunAsync(
+            ["unknown:7b", "--ticket", MockRepository.TicketName],
+            _repository.Files.ProjectFolder);
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.Contains("model 'unknown:7b' not found", _output.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(_sbx.Calls, call => call.StartsWith("create", StringComparison.Ordinal));
+    }
+
+    private CommandLine CreateCommandLine(MockSessions claude, Uri modelServer)
+    {
+        Dictionary<string, string> environment = UserEnvironment.Read();
+        environment["PATH"] = _programs.Path + Path.PathSeparator + environment["PATH"];
+        return new CommandLine(claude, MockSessions.ResolveModelAsync, environment, _output)
+        {
+            ModelServer = modelServer,
+            SandboxProgramName = _sbx.ProgramFile,
+        };
+    }
+
+    private void WriteProgram(string name, string text)
+    {
+        string file = Path.Combine(_programs.Path, name);
+        TestFile.Write(file, text);
+        File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+    }
+}

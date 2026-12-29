@@ -1,4 +1,5 @@
 using ModelBench.Copies;
+using ModelBench.Sandbox;
 
 namespace ModelBench.Running;
 
@@ -36,6 +37,15 @@ public static class SkillCopy
             "-c",
             "alias.install-hook=!sh .githooks/install",
             "install-hook");
+
+    public static void PointAtOriginInSandbox(Workspace copy) =>
+        Git.Run(
+            copy.Root,
+            copy.GitEnvironment,
+            "remote",
+            "set-url",
+            OriginName,
+            DockerSandbox.LocateInside(copy.OriginFolder));
 
     public static void FetchOrigin(Workspace from, Workspace to)
     {

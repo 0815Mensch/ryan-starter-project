@@ -5,9 +5,11 @@ using ModelBench.Bubblewrap;
 using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Judging;
+using ModelBench.Local;
 using ModelBench.Running;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
 
 namespace ModelBench;
 
@@ -39,8 +41,8 @@ public sealed class CommandLine(
         modelbench {SelfTestFlag} [--ticket <name>]... [options]
         modelbench {ReferenceFlag} [--ticket <name>]... [options]
         modelbench {RegradeFlag} [options]
-          <setup>                writer[@level][/reviewer[@level]][+skills], such as haiku@low or
-                                 haiku@low/opus@high+skills
+          <setup>                writer[@level][/reviewer[@level]][+skills][~wrapper], such as haiku@low,
+                                 haiku@low/opus@high+skills or gpt-oss:20b
           {SelfTestFlag}            test the tickets themselves, all or those named
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
@@ -80,6 +82,10 @@ public sealed class CommandLine(
             ["--builds"] = (command, value) => command with { Builds = ParsePlace(value) },
             ["--results"] = (command, value) => command with { ResultsFolder = ParseResultsFolder(value) },
         };
+
+    public Uri ModelServer { get; init; } = OllamaServer.UsualAddress;
+
+    public string SandboxProgramName { get; init; } = SandboxProgram.UsualName;
 
     public static RunCommand Parse(IReadOnlyList<string> arguments, RepositoryFiles files)
     {
@@ -185,7 +191,7 @@ public sealed class CommandLine(
 
     private static Setup ParseSetup(string text)
     {
-        Setup setup = Setup.Parse(text);
+        Setup setup = Setup.Parse(text).Resolve(Winners.NoneRecorded);
         string refusal = setup.RefuseUnbuilt();
         return refusal.Length == 0 ? setup : throw new FormatException(refusal);
     }
@@ -252,13 +258,15 @@ public sealed class CommandLine(
     private IBuildHost CreateBuildHost(RunCommand command, RepositoryFiles files) => command.Builds switch
     {
         BuildPlace.Sandbox =>
-            SandboxBuildHost.Create(files, new SandboxProgram(SandboxProgram.UsualName, environment)),
+            SandboxBuildHost.Create(files, CreateSandboxProgram()),
         BuildPlace.Local => new LocalBuildHost(environment),
         BuildPlace.Bubblewrap when OperatingSystem.IsLinux() =>
             new BubblewrapBuildHost(files, command.ResultsFolder, environment),
         BuildPlace.Bubblewrap => throw new InvalidOperationException("--builds bwrap needs Linux."),
         _ => throw new UnreachableException(),
     };
+
+    private SandboxProgram CreateSandboxProgram() => new SandboxProgram(SandboxProgramName, environment);
 
     private async Task<ExitCode> ReportAsync(string resultsFolder, RepositoryFiles files)
     {
@@ -314,7 +322,12 @@ public sealed class CommandLine(
     {
         Ticket[] named = FindTickets(command.TicketNames, files);
         RunOptions options = CreateOptions(command, files);
-        TicketRun run = new TicketRun(files, sessions, resolveModelAsync, options);
+        using LocalModels models = new LocalModels(ModelServer);
+        ISessionRunner runner = command.Setups.Any(setup => setup.HasLocalRole)
+            ? new SessionsByModel(sessions, models.CreateSessions(files, CreateSandboxProgram()))
+            : sessions;
+        TicketRun run =
+            new TicketRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
         SetupRuns runs = new SetupRuns(new RepeatedRuns(run, options, TimeProvider.System, output), output);
         bool isDone = named.Length > 0
             ? await runs.RunNamedAsync(command.Setups, named, command.Repeats)

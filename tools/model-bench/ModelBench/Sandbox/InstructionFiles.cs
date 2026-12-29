@@ -9,6 +9,7 @@ public static class InstructionFiles
             "AGENTS.md",
             "AGENTS.override.md",
             "CONTEXT.md",
+            "REVIEW.md",
             "QWEN.local.md",
             ".env",
             ".claude",

@@ -7,6 +7,7 @@ using ModelBench.Tests.Mocks;
 namespace ModelBench.Tests;
 
 [UnsupportedOSPlatform("windows")]
+[Collection(UsualProxyPort.Name)]
 public sealed class DockerSandboxTests : IDisposable
 {
     private const string TemplateName = "modelbench:oak";

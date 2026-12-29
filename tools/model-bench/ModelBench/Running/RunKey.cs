@@ -6,6 +6,7 @@ using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
 
 namespace ModelBench.Running;
 
@@ -125,7 +126,10 @@ public sealed record SubagentIds(string Opus, string Sonnet, string Haiku)
 public sealed record RuleSource(string Name, string Text)
 {
     public bool CountsFor(RunInputs inputs) =>
-        IsForThePlace(inputs.Place) && IsForTheReviewer(inputs.Setup) && IsForTheModels(inputs.Setup);
+        IsForThePlace(inputs.Place)
+        && IsForTheReviewer(inputs.Setup)
+        && IsForTheModels(inputs.Setup)
+        && IsForTheSkills(inputs.Setup);
 
     public static IReadOnlyList<RuleSource> ReadEmbedded()
     {
@@ -138,10 +142,23 @@ public sealed record RuleSource(string Name, string Text)
 
     private bool IsForTheReviewer(Setup setup) => setup.Reviewer is WithReviewer || !IsPartOf(".Running.Review");
 
-    private bool IsForTheModels(Setup setup) =>
-        setup.Writer.IsLocal
-        || setup.Reviewer.IsLocal
-        || !(IsPartOf(".Local.") || IsPartOf(".Sessions.ClaudeCommand."));
+    private bool IsForTheSkills(Setup setup) =>
+        setup.UsesSkills
+        || !(IsPartOf(".Wrappers.Skills.") || IsPartOf(".Running.SkillCopy.") || IsPartOf(".Running.WriterBrief."));
+
+    private bool IsForTheModels(Setup setup)
+    {
+        bool isOfLocalRoles =
+            IsPartOf(".Local.") || IsPartOf(".Sessions.Wrappers.") || IsStartOf(Wrapper.ClaudeCode);
+        return !isOfLocalRoles || (setup.HasLocalRole && !IsStartOfAnother(setup.LocalWrapper));
+    }
+
+    private bool IsStartOfAnother(Wrapper used) =>
+        Array.Exists(Enum.GetValues<Wrapper>(), wrapper => wrapper != used && IsStartOf(wrapper));
+
+    private bool IsStartOf(Wrapper wrapper) =>
+        IsPartOf($".Sessions.Wrappers.{wrapper}Launch.")
+        || (wrapper == Wrapper.ClaudeCode && IsPartOf(".Sessions.ClaudeCommand."));
 
     private bool IsPartOf(string part) => Name.Contains(part, StringComparison.Ordinal);
 

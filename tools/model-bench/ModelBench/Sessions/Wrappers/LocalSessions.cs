@@ -1,0 +1,117 @@
+using ModelBench.Local;
+using ModelBench.Sandbox;
+using ModelBench.Sessions.Wrappers.Skills;
+
+namespace ModelBench.Sessions.Wrappers;
+
+public sealed class LocalSessions(LocalServices services) : ISessionRunner
+{
+    public async Task<SessionRun> RunAsync(SessionRequest request)
+    {
+        IWrapperLaunch launch = FindLaunch(request);
+        string homeFolder = Path.Combine(request.WorkFolder, "home");
+        Directory.CreateDirectory(homeFolder);
+        ProcessRequest command = launch.Prepare(request, homeFolder);
+        ProxySettings settings = new ProxySettings(
+            services.ServerAddress,
+            request.Model,
+            request.ContextSize,
+            launch.LimitRequests(request));
+        await using ModelProxy proxy = await ModelProxy.StartAsync(settings, services.ProxyPort);
+        SandboxRun run = await services.Sandbox.RunAsync(
+            new SandboxSpec(request.WorkFolder, new ProxyOnly(services.ProxyPort)),
+            command);
+        return run switch
+        {
+            Ran ran => await ReadRunAsync(request, launch, ran.Outcome, proxy.Usage),
+            Lost lost => CreateRun(
+                request,
+                new NotStarted(lost.Why),
+                new WrapperResult(new Broken(lost.Why), SessionId: ""),
+                proxy.Usage),
+            _ => throw new InvalidOperationException($"Unknown end of a sandbox: {run}"),
+        };
+    }
+
+    private static IWrapperLaunch FindLaunch(SessionRequest request) =>
+        (request.Skills, SkillsLaunches.For(request.Wrapper)) switch
+        {
+            (SkillSet.None, _) => WrapperLaunches.Find(request.Wrapper),
+            (_, Built built) => built.Launch,
+            _ => throw new NotSupportedException($"{request.Wrapper} cannot run with skills yet."),
+        };
+
+    private async Task<LocalRun> ReadRunAsync(
+        SessionRequest request,
+        IWrapperLaunch launch,
+        ProcessOutcome process,
+        ProxyUsage usage)
+    {
+        await SharedCopy.RemoveTrapsAsync(request.WorkFolder);
+        WrapperResult result = launch.Read(process);
+        bool isServerUp = result.Outcome is not Broken || await CanLoadAsync(request.Model);
+        return CreateRun(
+            request,
+            process,
+            result with { Outcome = LocalOutcome.Of(result.Outcome, usage, isServerUp) },
+            usage);
+    }
+
+    private async Task<bool> CanLoadAsync(ModelChoice model)
+    {
+        try
+        {
+            await services.Server.LoadAsync(model.Name);
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    private LocalRun CreateRun(
+        SessionRequest request,
+        ProcessOutcome process,
+        WrapperResult result,
+        ProxyUsage usage) =>
+        new LocalRun(
+            process,
+            CreateTranscriptWithoutToolCalls(request.Wrapper, result.SessionId),
+            result.Outcome,
+            usage,
+            request.Model.Name);
+
+    private Transcript CreateTranscriptWithoutToolCalls(Wrapper wrapper, string sessionId) =>
+        Transcript.Read("") with
+        {
+            SessionId = sessionId,
+            WrapperVersion = services.WrapperVersions[WrapperLaunches.Find(wrapper).Program],
+        };
+}
+
+public sealed record LocalServices(
+    Uri ServerAddress,
+    OllamaServer Server,
+    ISandbox Sandbox,
+    IReadOnlyDictionary<string, string> WrapperVersions,
+    int ProxyPort);
+
+public sealed record LocalRun(
+    ProcessOutcome Process,
+    Transcript Transcript,
+    SessionOutcome End,
+    ProxyUsage Usage,
+    string Model)
+    : SessionRun(Process, Transcript)
+{
+    public override int Turns => Usage.Requests;
+
+    public override SessionOutcome Outcome => End;
+}
+
+public sealed class SessionsByModel(ISessionRunner claude, ISessionRunner local) : ISessionRunner
+{
+    public Task<SessionRun> RunAsync(SessionRequest request) =>
+        request.Model.IsLocal ? local.RunAsync(request) : claude.RunAsync(request);
+}

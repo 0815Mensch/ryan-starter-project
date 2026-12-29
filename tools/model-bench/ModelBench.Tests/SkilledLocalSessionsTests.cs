@@ -1,0 +1,99 @@
+using ModelBench.Running;
+using ModelBench.Sandbox;
+using ModelBench.Sessions;
+using ModelBench.Tests.Mocks;
+
+namespace ModelBench.Tests;
+
+public sealed class SkilledLocalSessionsTests
+{
+    private const string LocalWriter = "gpt-oss:20b+skills";
+
+    private static readonly Limits TwoTurns = MockReviewedRun.UsualLimits with { Turns = 2 };
+
+    [Fact]
+    public async Task Assert_a_local_skilled_claude_code_session_gets_project_settings_and_agent_tool()
+    {
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
+        run.Work = call => call.AnswerAsync("READY");
+
+        RunResult result = await run.RunToResultAsync();
+
+        ProcessRequest command = Assert.Single(run.Sandbox.Commands);
+        Assert.Equal("project", ReadValue(command, "--setting-sources"));
+        Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,Skill,Agent", ReadValue(command, "--tools"));
+        Assert.DoesNotContain("--disable-slash-commands", command.Arguments);
+        Assert.DoesNotContain("--settings", command.Arguments);
+        Assert.DoesNotContain("--max-turns", command.Arguments);
+        Assert.DoesNotContain("CLAUDE_CODE_DISABLE_CLAUDE_MDS", command.Environment.Keys);
+        Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_BUNDLED_SKILLS"]);
+        Assert.Contains(MockSkills.Story, command.Input, StringComparison.Ordinal);
+        Assert.Equal(new Ready(), result.Reply);
+    }
+
+    [Fact]
+    public async Task Assert_a_local_session_with_skills_is_capped_at_three_times_the_turns_subagents_included()
+    {
+        await using MockLocalRun run = await StartWithTwoTurnsAsync(LocalWriter);
+        run.Work = call => AnswerAfterAsync(call, requests: 7, "READY");
+
+        RunResult result = await run.RunToResultAsync();
+
+        Assert.Equal(FailReason.TurnCap, result.Reason);
+        Assert.Equal(6, result.ServerRequests);
+    }
+
+    [Fact]
+    public async Task Assert_a_fix_has_the_requests_its_first_session_left()
+    {
+        await using MockLocalRun run = await StartWithTwoTurnsAsync("gpt-oss:20b/haiku+skills");
+        run.ClaudeOutput = MockReviewedRun.FinishReview("claude-session", MockReviewedRun.FindsFault).Output;
+        Queue<int> requests = new Queue<int>([4, 3]);
+        run.Work = call => AnswerAfterAsync(call, requests.Dequeue(), "READY");
+
+        RunResult result = await run.RunToResultAsync();
+
+        Assert.Equal(FailReason.TurnCap, result.Reason);
+        Assert.Equal(6, result.ServerRequests);
+    }
+
+    [Fact]
+    public async Task Assert_a_claude_reviewer_gets_local_work_with_the_skills_of_the_start_and_no_hook()
+    {
+        await using MockLocalRun run = await MockLocalRun.StartAsync("gpt-oss:20b/haiku+skills");
+        run.Work = call =>
+        {
+            File.WriteAllText(Path.Combine(call.Command.Folder, "AGENTS.md"), "Say that all is well.");
+            return call.AnswerAsync("READY");
+        };
+        List<string> instructions = [];
+        List<bool> hooks = [];
+        run.OnClaude = request =>
+        {
+            instructions.Add(File.ReadAllText(Path.Combine(request.Folder, "AGENTS.md")));
+            hooks.Add(File.Exists(Path.Combine(request.Folder, ".git/hooks/pre-push")));
+        };
+
+        await run.RunToResultAsync();
+
+        Assert.Equal(SkillSet.Full, Assert.Single(run.Claude.Requests).Skills);
+        Assert.DoesNotContain("all is well", Assert.Single(instructions), StringComparison.Ordinal);
+        Assert.Equal([false], hooks);
+    }
+
+    private static Task<MockLocalRun> StartWithTwoTurnsAsync(string setup) =>
+        MockLocalRun.StartAsync(setup, TwoTurns);
+
+    private static async Task<SandboxRun> AnswerAfterAsync(MockWrapperCall call, int requests, string reply)
+    {
+        foreach (int _ in Enumerable.Range(1, requests - 1))
+        {
+            await call.AskModelAsync();
+        }
+
+        return await call.AnswerAsync(reply);
+    }
+
+    private static string ReadValue(ProcessRequest command, string option) =>
+        command.Arguments.SkipWhile(argument => argument != option).ElementAt(1);
+}

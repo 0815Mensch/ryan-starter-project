@@ -1,36 +1,46 @@
 using ModelBench.Copies;
+using ModelBench.Local;
 using ModelBench.Sessions;
 
 namespace ModelBench.Running;
 
 public sealed class RunKeys(
     RepositoryFiles files,
-    Func<ModelChoice, Task<string>> resolveModelAsync,
+    Func<ModelChoice, Task<LoadedModel>> loadModelAsync,
     Limits limits)
 {
-    public async Task<RunKey> CreateAsync(Ticket ticket, Setup setup, BuildPlace place, SandboxRules sandbox) =>
-        RunKey.Of(new RunInputs(
+    private static readonly LoadedModel NoModel =
+        new LoadedModel(ExactId: "", ContextSize: RunInputs.ModelsOwnContext);
+
+    public async Task<RunKey> CreateAsync(Ticket ticket, Setup setup, BuildPlace place, SandboxRules sandbox)
+    {
+        LoadedModel writer = await loadModelAsync(setup.Writer);
+        LoadedModel reviewer =
+            setup.Reviewer is WithReviewer named ? await loadModelAsync(named.Model) : NoModel;
+        int largestContextSize = Math.Max(writer.ContextSize, reviewer.ContextSize);
+        return RunKey.Of(new RunInputs(
             Files: files,
             Ticket: ticket,
             Setup: setup,
-            Models: await ResolveModelsAsync(setup),
+            Models: new ModelIds(
+                Writer: writer.ExactId,
+                Reviewer: reviewer.ExactId,
+                Subagents: setup.UsesSkills ? await ResolveSubagentsAsync() : SubagentIds.None),
             Limits: limits,
             Place: place,
-            ContextTokens: RunInputs.ModelsOwnContext,
+            ContextTokens: largestContextSize,
             RuleSources: RuleSource.ReadEmbedded())
         {
             Sandbox = sandbox,
         });
-
-    private async Task<ModelIds> ResolveModelsAsync(Setup setup) =>
-        new ModelIds(
-            Writer: await resolveModelAsync(setup.Writer),
-            Reviewer: setup.Reviewer is WithReviewer reviewer ? await resolveModelAsync(reviewer.Model) : "",
-            Subagents: setup.UsesSkills ? await ResolveSubagentsAsync() : SubagentIds.None);
+    }
 
     private async Task<SubagentIds> ResolveSubagentsAsync() =>
         new SubagentIds(
-            Opus: await resolveModelAsync(ModelChoice.Parse("opus")),
-            Sonnet: await resolveModelAsync(ModelChoice.Parse("sonnet")),
-            Haiku: await resolveModelAsync(ModelChoice.Parse("haiku")));
+            Opus: await ResolveAsync("opus"),
+            Sonnet: await ResolveAsync("sonnet"),
+            Haiku: await ResolveAsync("haiku"));
+
+    private async Task<string> ResolveAsync(string name) =>
+        (await loadModelAsync(ModelChoice.Parse(name))).ExactId;
 }

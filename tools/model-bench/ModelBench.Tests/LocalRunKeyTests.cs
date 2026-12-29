@@ -1,3 +1,4 @@
+using ModelBench.Local;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
@@ -27,6 +28,67 @@ public sealed class LocalRunKeyTests : IDisposable
     [Fact]
     public void Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only() =>
         AssertOnlyLocalKeysChange(".Sessions.ClaudeCommand.cs");
+
+    [Theory]
+    [InlineData("LocalSessions.cs")]
+    [InlineData("IWrapperLaunch.cs")]
+    [InlineData("ClaudeCodeLaunch.cs")]
+    public void Assert_a_changed_wrapper_file_gives_a_new_key_for_local_setups_only(string file) =>
+        AssertOnlyLocalKeysChange($".Sessions.Wrappers.{file}");
+
+    [Theory]
+    [InlineData("ModelBench.Sessions.Wrappers.ClaudeCodeLaunch.cs", "gpt-oss:20b~claude", "gpt-oss:20b~codex")]
+    [InlineData("ModelBench.Sessions.Wrappers.CodexLaunch.cs", "gpt-oss:20b~codex", "gpt-oss:20b~claude")]
+    [InlineData("ModelBench.Sessions.ClaudeCommand.cs", "gpt-oss:20b~claude", "gpt-oss:20b~codex")]
+    public void Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper(string file, string its, string other)
+    {
+        RuleSource[] before = [new RuleSource(file, "started")];
+        RuleSource[] after = [new RuleSource(file, "changed")];
+        RunInputs ofThisWrapper = CreateInputs(its) with { RuleSources = before };
+        RunInputs ofAnother = CreateInputs(other) with { RuleSources = before };
+
+        Assert.NotEqual(RunKey.Of(ofThisWrapper), RunKey.Of(ofThisWrapper with { RuleSources = after }));
+        Assert.Equal(RunKey.Of(ofAnother), RunKey.Of(ofAnother with { RuleSources = after }));
+    }
+
+    [Theory]
+    [InlineData("ModelBench.Sessions.Wrappers.Skills.SkillsLaunches.cs")]
+    [InlineData("ModelBench.Running.SkillCopy.cs")]
+    [InlineData("ModelBench.Running.WriterBrief.cs")]
+    public void Assert_a_skills_file_changes_only_with_skills_keys(string file)
+    {
+        RuleSource source = Assert.Single(RuleSource.ReadEmbedded(), entry => entry.Name == file);
+        RuleSource[] changed = [source with { Text = source.Text + "changed" }];
+        RunInputs bare = CreateInputs("gpt-oss:20b") with { RuleSources = [source] };
+        RunInputs skilled = CreateInputs("gpt-oss:20b+skills") with { RuleSources = [source] };
+
+        Assert.Equal(RunKey.Of(bare), RunKey.Of(bare with { RuleSources = changed }));
+        Assert.NotEqual(RunKey.Of(skilled), RunKey.Of(skilled with { RuleSources = changed }));
+    }
+
+    [Theory]
+    [InlineData("gpt-oss:20b")]
+    [InlineData("haiku/gpt-oss:20b")]
+    [InlineData("gpt-oss:20b/haiku")]
+    public async Task Assert_another_context_size_of_the_server_gives_a_new_key(string setup) =>
+        Assert.NotEqual(
+            await CreateKeyAsync(setup, contextSize: 64_000),
+            await CreateKeyAsync(setup, contextSize: 128_000));
+
+    private Task<RunKey> CreateKeyAsync(string setup, int contextSize)
+    {
+        RunKeys keys = new RunKeys(
+            _repository.Files,
+            model => Task.FromResult(new LoadedModel(
+                model.Name,
+                model.IsLocal ? contextSize : RunInputs.ModelsOwnContext)),
+            new Limits(Turns: 20, SessionMinutes: 5, BuildMinutes: 1));
+        return keys.CreateAsync(
+            _repository.ReadTicket(),
+            Setup.Parse(setup),
+            BuildPlace.Sandbox,
+            SandboxRules.NotUsed);
+    }
 
     private void AssertOnlyLocalKeysChange(string nameEnd)
     {

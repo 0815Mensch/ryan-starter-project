@@ -190,7 +190,7 @@ public sealed class LadderTests : IDisposable
     private RepeatedRuns CreateRuns(MockSessions sessions)
     {
         RunOptions options = new RunOptions(_store, Limits, MockBuildHost.Passing);
-        TicketRun run = new TicketRun(_repository.Files, sessions, MockSessions.ResolveModelAsync, options);
+        TicketRun run = new TicketRun(_repository.Files, sessions, MockSessions.LoadModelAsync, options);
         return new RepeatedRuns(run, options, TimeProvider.System, _output);
     }
 }
