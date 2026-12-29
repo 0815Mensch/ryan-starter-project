@@ -44,6 +44,7 @@ internal static class JiraScript
         SetOrRemove(start, "JIRA_SITE_URL", settings.Site);
         SetOrRemove(start, "JIRA_EMAIL", settings.Email);
         SetOrRemove(start, "JIRA_API_TOKEN", settings.Token);
+        SetOrRemove(start, "JIRA_SECONDS_TO_ANSWER", settings.SecondsToAnswer);
         return ProgramRun.Start(start);
     }
 
@@ -57,7 +58,12 @@ internal static class JiraScript
     }
 }
 
-internal sealed record JiraSettings(string? Site, string? Email = null, string? Token = null, string? Proxy = null);
+internal sealed record JiraSettings(
+    string? Site,
+    string? Email = null,
+    string? Token = null,
+    string? Proxy = null,
+    string? SecondsToAnswer = null);
 
 internal enum JiraExitCode
 {

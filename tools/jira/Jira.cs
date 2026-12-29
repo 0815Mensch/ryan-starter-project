@@ -1,6 +1,6 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
-#:property ToolHash=61be3cd389eb
+#:property ToolHash=8aa4cba7f150
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
@@ -236,7 +236,10 @@ internal static partial class Jira
             : SentenceMarks.Contains(end);
     }
 
-    private static JiraSite Connect() => new JiraSite(ReadAddress(), ReadLogin());
+    private static JiraSite Connect() => new JiraSite(
+        ReadAddress(),
+        ReadLogin(),
+        JiraSite.ReadTimeLimit(Environment.GetEnvironmentVariable(JiraSite.TimeLimitVariable)));
 
     private static Uri ReadAddress()
     {

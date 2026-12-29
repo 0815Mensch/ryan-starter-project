@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -9,7 +10,10 @@ namespace Tools;
 
 internal sealed class JiraSite : IDisposable
 {
-    private const int SecondsToAnswer = 30;
+    public const string TimeLimitVariable = "JIRA_SECONDS_TO_ANSWER";
+
+    private const int DefaultSeconds = 30;
+    private const int MostSeconds = 3600;
     private const int RestVersion = 3;
 
     private static readonly JsonSerializerOptions Shape = new JsonSerializerOptions(JsonSerializerDefaults.Web)
@@ -22,16 +26,31 @@ internal sealed class JiraSite : IDisposable
     private readonly HttpClient _client;
     private readonly string _host;
 
-    public JiraSite(Uri address, AuthenticationHeaderValue? login)
+    public JiraSite(Uri address, AuthenticationHeaderValue? login, TimeSpan timeLimit)
     {
         _host = address.Host;
         _client = new HttpClient(
             new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = !address.IsLoopback })
         {
             BaseAddress = new Uri($"{address.GetLeftPart(UriPartial.Path).TrimEnd('/')}/rest/api/{RestVersion}/"),
-            Timeout = TimeSpan.FromSeconds(SecondsToAnswer),
+            Timeout = timeLimit,
         };
         _client.DefaultRequestHeaders.Authorization = login;
+    }
+
+    public static TimeSpan ReadTimeLimit(string? setting)
+    {
+        if (string.IsNullOrEmpty(setting))
+        {
+            return TimeSpan.FromSeconds(DefaultSeconds);
+        }
+
+        return int.TryParse(setting, NumberStyles.None, CultureInfo.InvariantCulture, out int seconds)
+            && seconds is > 0 and <= MostSeconds
+                ? TimeSpan.FromSeconds(seconds)
+                : throw new ProblemException(
+                    ExitCode.WrongUsage,
+                    $"{TimeLimitVariable} is not a whole number from 1 to {MostSeconds}.");
     }
 
     public void Dispose() => _client.Dispose();
@@ -88,7 +107,7 @@ internal sealed class JiraSite : IDisposable
 
     private string Describe(Exception failure) => failure switch
     {
-        TaskCanceledException => $"No answer from {_host} within {SecondsToAnswer} seconds.",
+        TaskCanceledException => $"No answer from {_host} within {_client.Timeout.TotalSeconds} seconds.",
         HttpRequestException { HttpRequestError: HttpRequestError.ProxyTunnelError, StatusCode: var status } =>
             status == HttpStatusCode.Forbidden
                 ? $"The network does not allow {_host}: save a network secret for it."

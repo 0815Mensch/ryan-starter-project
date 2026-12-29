@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <Compile Include="../../tools/shared/ProgramRun.cs" Link="ProgramRun.cs" />
+    <Compile Include="../../tools/jira/JiraSite.cs" Link="JiraSite.cs" />
     <Using Include="Tools" />
   </ItemGroup>
 
