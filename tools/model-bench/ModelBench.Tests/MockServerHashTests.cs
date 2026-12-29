@@ -5,24 +5,28 @@ using System.Text.RegularExpressions;
 
 namespace ModelBench.Tests;
 
-// "dotnet run" does not see a change in a file the hand-started mock server takes from the tests, so
-// the server names a hash of those files, and a changed line in it builds it again.
+// "dotnet run" does not see a change in a file that a program with the mock server takes from elsewhere,
+// so the program names a hash of those files, and a changed line in it builds it again.
 public sealed partial class MockServerHashTests
 {
     private const int HashCharacters = 12;
 
-    [Fact]
-    public void Assert_the_mock_server_carries_the_hash_of_the_files_it_takes()
+    [Theory]
+    [InlineData("mock-server", "MockServer.cs")]
+    [InlineData("wrapper-check", "WrapperCheck.cs")]
+    public void Assert_a_program_with_the_mock_server_carries_the_hash_of_the_files_it_takes(
+        string folderName,
+        string programName)
     {
-        string folder = Path.Combine(LocateBench(), "mock-server");
+        string folder = Path.Combine(LocateBench(), folderName);
         string targets = File.ReadAllText(Path.Combine(folder, "Directory.Build.targets"));
         string[] taken = [.. IncludedFile().Matches(targets).Select(match => match.Groups["path"].Value)];
 
         string hashLine = $"#:property MocksHash={ComputeHash(taken.Select(path => Path.Combine(folder, path)))}";
 
         Assert.NotEmpty(taken);
-        string[] server = File.ReadAllLines(Path.Combine(folder, "MockServer.cs"));
-        Assert.True(server.Contains(hashLine), $"MockServer.cs needs the line: {hashLine}");
+        string[] program = File.ReadAllLines(Path.Combine(folder, programName));
+        Assert.True(program.Contains(hashLine), $"{programName} needs the line: {hashLine}");
     }
 
     private static string LocateBench([CallerFilePath] string thisFile = "") =>

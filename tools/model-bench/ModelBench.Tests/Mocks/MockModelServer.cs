@@ -67,6 +67,7 @@ public sealed class MockModelServer : IAsyncDisposable
         {
             "/api/generate" => LoadAsync(context, request),
             "/api/ps" => ListRunningAsync(context),
+            "/health" => Task.CompletedTask,
             "/v1/messages" => MockMessagesApi.AnswerAsync(context, request, TakeAnswer()),
             "/v1/responses" => MockResponsesApi.AnswerAsync(context, request, TakeAnswer()),
             _ => RefuseAsync(context, HttpStatusCode.NotFound, "page not found"),

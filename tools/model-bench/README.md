@@ -99,6 +99,14 @@ To try a session without Ollama, a mock server answers as Ollama does, from a sc
 
 The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `{"tool": {"name": "Read", "input": {...}}}` or `{"error": {"status": 500, "message": "..."}}`, and may name the `inputTokens` it reports. After the list it keeps answering with one fixed text. Its code is that of the tests, in [Mocks](ModelBench.Tests/Mocks): after a change there, the tests name the new `MocksHash` line for [MockServer.cs](mock-server/MockServer.cs), which makes `dotnet run` build it again.
 
+### Check the wrappers
+
+This starts each program that is to run local models (`claude`, `opencode`, `codex`, `pi`, `qwen`, `goose`) in a new [sandbox](#builds-in-the-sandbox) against the mock server, which asks it to write one file and run one command:
+
+    dotnet run tools/model-bench/wrapper-check/WrapperCheck.cs
+
+It needs `sbx` and the template, but no Ollama, and nothing else may use port 11500. It takes a few minutes, at most 3 for each wrapper's session, and goes on when one fails. The end shows `PASS` or `FAIL` with the reason; the requests, the files loaded or written outside the work folder and the output are in `bench-results/wrapper-check/<time>.md`. To check only some, name them after `--`, such as `-- codex goose`.
+
 ## How a run ends
 
 | End | What happens |
