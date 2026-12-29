@@ -19,30 +19,16 @@ public sealed class JiraCommentTests : IDisposable
 
     private const string PlainPage = "http://menu.example/a";
 
-    private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
+    private readonly JiraWorkspace _workspace = new JiraWorkspace();
 
-    private readonly string _file;
-
-    private readonly MockServer _jira = new MockServer();
-
-    public JiraCommentTests()
-    {
-        _file = Path.Combine(_folder, "comment.txt");
-        _jira.Start();
-    }
-
-    public void Dispose()
-    {
-        _jira.Dispose();
-        Directory.Delete(_folder, recursive: true);
-    }
+    public void Dispose() => _workspace.Dispose();
 
     [Fact]
     public void Assert_each_line_with_text_is_a_paragraph_as_written()
     {
         const string quoted = "Soup is \"hot\" \\ <ready>";
         const string indented = "  Crème brûlée 🍮\f*as* is\t";
-        File.WriteAllText(_file, $"{quoted}\r\n\r\n   \n{indented}\n");
+        File.WriteAllText(_workspace.TicketPath, $"{quoted}\r\n\r\n   \n{indented}\n");
 
         ProgramRun run = RunAcceptedComment();
 
@@ -110,9 +96,9 @@ public sealed class JiraCommentTests : IDisposable
     [InlineData("\uFEFF")]
     public void Assert_a_file_without_text_is_refused(string text)
     {
-        File.WriteAllText(_file, text);
+        File.WriteAllText(_workspace.TicketPath, text);
 
-        AssertNothingSent(RunComment(), $"{_file} holds no text.\n");
+        AssertNothingSent(RunComment(), $"{_workspace.TicketPath} holds no text.\n");
     }
 
     [Theory]
@@ -120,9 +106,9 @@ public sealed class JiraCommentTests : IDisposable
     [InlineData(new byte[] { 0xEF, 0xBB, 0xBF, (byte)'a', 0xE4, (byte)'b' })]
     public void Assert_a_file_that_is_not_utf_8_is_refused(byte[] file)
     {
-        File.WriteAllBytes(_file, file);
+        File.WriteAllBytes(_workspace.TicketPath, file);
 
-        AssertNothingSent(RunComment(), $"Cannot read {_file}: ");
+        AssertNothingSent(RunComment(), $"Cannot read {_workspace.TicketPath}: ");
     }
 
     [Theory]
@@ -130,7 +116,7 @@ public sealed class JiraCommentTests : IDisposable
     [InlineData(".")]
     public void Assert_a_missing_file_or_a_folder_is_refused(string name)
     {
-        string path = Path.Combine(_folder, name);
+        string path = Path.Combine(_workspace.Folder, name);
 
         AssertNothingSent(RunComment(path), $"Cannot read {path}: ");
     }
@@ -140,14 +126,14 @@ public sealed class JiraCommentTests : IDisposable
     [InlineData("comment", "ABC-12", "soup.txt", "pie.txt")]
     [InlineData("comment", "soup", "soup.txt")]
     public void Assert_wrong_usage_is_refused(params string[] arguments) =>
-        AssertNothingSent(JiraScript.Run(new JiraSettings(_jira.Address), arguments), "");
+        AssertNothingSent(_workspace.Run(arguments), "");
 
     [Fact]
     public void Assert_a_refused_login_is_the_only_reason_given()
     {
-        File.WriteAllText(_file, "Soup");
-        _jira.Answer(Comment, HttpStatusCode.NotFound, NoSuchIssue);
-        _jira.Answer(JiraScript.Myself, HttpStatusCode.Unauthorized, "");
+        File.WriteAllText(_workspace.TicketPath, "Soup");
+        _workspace.Jira.Answer(Comment, HttpStatusCode.NotFound, NoSuchIssue);
+        _workspace.Jira.Answer(JiraScript.Myself, HttpStatusCode.Unauthorized, "");
 
         ProgramRun run = RunComment();
 
@@ -158,8 +144,8 @@ public sealed class JiraCommentTests : IDisposable
     [Fact]
     public void Assert_an_answer_without_a_comment_is_a_problem()
     {
-        File.WriteAllText(_file, "Soup");
-        _jira.Answer(Comment, HttpStatusCode.OK, "<html>Welcome</html>");
+        File.WriteAllText(_workspace.TicketPath, "Soup");
+        _workspace.Jira.Answer(Comment, HttpStatusCode.OK, "<html>Welcome</html>");
 
         ProgramRun run = RunComment();
 
@@ -178,7 +164,7 @@ public sealed class JiraCommentTests : IDisposable
 
     private JsonNode? PostFile(byte[] file)
     {
-        File.WriteAllBytes(_file, file);
+        File.WriteAllBytes(_workspace.TicketPath, file);
         ProgramRun run = RunAcceptedComment();
         Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
         return ReadSentBody()?["body"]?["content"]?[0]?["content"];
@@ -186,20 +172,20 @@ public sealed class JiraCommentTests : IDisposable
 
     private ProgramRun RunAcceptedComment()
     {
-        _jira.Answer(Comment, HttpStatusCode.Created, Added);
+        _workspace.Jira.Answer(Comment, HttpStatusCode.Created, Added);
         return RunComment();
     }
 
     private ProgramRun RunComment(string? file = null) =>
-        JiraScript.Run(new JiraSettings(_jira.Address), "comment", "ABC-12", file ?? _file);
+        _workspace.Run("comment", "ABC-12", file ?? _workspace.TicketPath);
 
-    private JsonNode? ReadSentBody() => JsonNode.Parse(Assert.Single(_jira.Requests).Body);
+    private JsonNode? ReadSentBody() => JsonNode.Parse(Assert.Single(_workspace.Jira.Requests).Body);
 
     private void AssertNothingSent(ProgramRun run, string expectedStart)
     {
         Assert.StartsWith(expectedStart, run.Output);
         Assert.Equal(1, run.Output.Count(character => character == '\n'));
         Assert.Equal((int)JiraExitCode.WrongUsage, run.ExitCode);
-        Assert.Empty(_jira.Requests);
+        Assert.Empty(_workspace.Jira.Requests);
     }
 }

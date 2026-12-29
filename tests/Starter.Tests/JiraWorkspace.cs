@@ -2,13 +2,13 @@ namespace Starter.Tests;
 
 internal sealed class JiraWorkspace : IDisposable
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
-
     public JiraWorkspace()
     {
-        TicketPath = Path.Combine(_folder, "ticket.md");
+        TicketPath = Path.Combine(Folder, "ticket.md");
         Jira.Start();
     }
+
+    public string Folder { get; } = Directory.CreateTempSubdirectory().FullName;
 
     public string TicketPath { get; }
 
@@ -20,6 +20,6 @@ internal sealed class JiraWorkspace : IDisposable
     public void Dispose()
     {
         Jira.Dispose();
-        Directory.Delete(_folder, recursive: true);
+        Directory.Delete(Folder, recursive: true);
     }
 }

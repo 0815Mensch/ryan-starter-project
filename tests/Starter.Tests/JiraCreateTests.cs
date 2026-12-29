@@ -119,7 +119,7 @@ public sealed class JiraCreateTests : IDisposable
     public void Assert_a_tab_indents_a_line_by_one_character()
     {
         AssertWritten(
-            "  - broth\n\t- salt\n- stock\n\t- bone",
+            " - broth\n\t- salt\n- stock\n\t- bone",
             Node(
                 "bulletList",
                 Item(Paragraph(Text("broth"))),
