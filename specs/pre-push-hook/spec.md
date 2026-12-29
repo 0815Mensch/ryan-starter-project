@@ -4,7 +4,7 @@
 A push that does not build fails in CI and costs minutes. A git pre-push hook finds that out before the push. The merge guard, a Claude Code hook, refuses a merge of a pull request by any session but the coordinating one. It guards against mistakes, not against intent.
 
 The check takes long, so files that passed it with the current `origin/main` merged in are not checked a second
-time. Outside a checkout of `main`, it also skips the tests of a tool or hook whose files are all as on `origin/main`; CI runs every test, also once a week. This trusts the computer: a check run by hand also sees ignored files, and a new NuGet advisory or a changed
+time. Outside a checkout of `main`, it also skips the tests of a tool or hook that read no file that differs from `origin/main`; CI runs every test, also once a week. This trusts the computer: a check run by hand also sees ignored files, and a new NuGet advisory or a changed
 tool is not noticed.
 
 The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.

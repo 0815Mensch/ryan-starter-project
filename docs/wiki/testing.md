@@ -6,6 +6,8 @@ Run the .NET tests with `dotnet test` and the Python tests with
 `uv run --directory tools/local-bridge --locked python -m unittest`. CI and the pre-push hook run
 [the same check](../../.githooks/check), which runs both.
 
+The check skips the tests of a tool or hook when no file they read differs from `origin/main`, and names what it skipped. [`.githooks/select-tests.sh`](../../.githooks/select-tests.sh) lists the files each of them reads: add a new one there when a test starts to read it. It skips nothing on `main`, without `origin/main`, or when it cannot tell what differs. `CHECK_ALL_TESTS=yes sh .githooks/check` runs every test. CI always runs every test, also every Monday on `main` and when started by hand; GitHub turns the schedule off after 60 days without activity.
+
 A push that changes only the text of documents (`.md` files under `.claude/skills`, `docs` or `specs`, or at the top of the repository) runs only the .NET tests of [tests/Starter.Tests](../../tests/Starter.Tests), through [`.githooks/check-docs.sh`](../../.githooks/check-docs.sh), when everything else already passed the check. The pre-push hook says so when it does this.
 
 | Check | Where |
@@ -19,6 +21,7 @@ A push that changes only the text of documents (`.md` files under `.claude/skill
 | Shell scripts and hooks: no shellcheck finding, with the pinned version it downloads | [`.githooks/check-shell.sh`](../../.githooks/check-shell.sh), run by the check, [spec](../../specs/pre-push-hook/spec.md) |
 | The pre-push hook | [`.githooks/test-pre-push.sh`](../../.githooks/test-pre-push.sh), run by the check |
 | The merge guard | [`.claude/hooks/test-block-merge.sh`](../../.claude/hooks/test-block-merge.sh), run by the check |
+| Which tests the check skips | [`.githooks/test-select-tests.sh`](../../.githooks/test-select-tests.sh), run by the check, [spec](../../specs/pre-push-hook/spec.md) |
 | The check: quiet when green, fails with a message | [`.githooks/test-check.sh`](../../.githooks/test-check.sh), run by the check |
 
 [Writing code well](../../.claude/skills/writing-code-well/SKILL.md) says which test layer a change needs.

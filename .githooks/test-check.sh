@@ -2,6 +2,7 @@
 set -u
 # git prints one variable name per line: the split is meant.
 for variable in $(git rev-parse --local-env-vars); do unset "$variable"; done
+unset CHECK_ALL_TESTS
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -52,12 +53,14 @@ export PATH="$tmp/bin:$PATH" DOTNET_LOG="$tmp/dotnet.log" UV_MARK="$tmp/uv-ran"
 cd "$tmp/work" || exit 1
 git init -q
 mkdir -p .githooks .claude/hooks tests
-cp "$here/check" "$here/check-docs.sh" "$here/check-shell.sh" "$here/passed-check.sh" .githooks/
+cp "$here/check" "$here/check-docs.sh" "$here/check-shell.sh" "$here/passed-check.sh" "$here/select-tests.sh" .githooks/
 hook_tests='.githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh .githooks/test-check.sh'
+hook_tests="$hook_tests .githooks/test-select-tests.sh"
 for hook_test in $hook_tests; do
   # The mock expands them when it runs.
   # shellcheck disable=SC2016
-  printf '%s\n' '#!/bin/sh' '[ "$BROKEN" != "$0" ] || { echo "FAIL mock"; exit 1; }; echo "all pass"' >"$hook_test"
+  printf '%s\n' '#!/bin/sh' '[ -z "${HOOK_LOG-}" ] || echo "$0" >>"$HOOK_LOG"' \
+    '[ "${BROKEN-}" != "$0" ] || { echo "FAIL mock"; exit 1; }; echo "all pass"' >"$hook_test"
 done
 echo '{}' >tests/packages.lock.json
 echo base >tracked.txt
@@ -321,6 +324,9 @@ MOCK=interrupt env --default-signal=INT bash .githooks/check >"$tmp/out" 2>&1
 got=$?
 refuses 'an interrupted check'
 expect_not_recorded 'an interrupted check'
+
+# shellcheck source=/dev/null
+. "$here/test-check-selection.sh"
 
 # shellcheck source=/dev/null
 . "$here/test-check-side-by-side.sh"

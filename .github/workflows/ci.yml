@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The weekly full run, Mondays.
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,6 +19,8 @@ concurrency:
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  # The check runs every test here, also those of tools and hooks that did not change.
+  CHECK_ALL_TESTS: yes
 
 jobs:
   build:

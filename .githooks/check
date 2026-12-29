@@ -8,6 +8,13 @@ command -v uv >/dev/null || {
   exit 1
 }
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+skipped_tests=$(sh .githooks/select-tests.sh)
+[ -z "$skipped_tests" ] || echo "Skipped, same as origin/main: $skipped_tests"
+is_due() {
+  case " $skipped_tests " in
+    *" $1 "*) return 1 ;;
+  esac
+}
 run_quietly() {
   output=$("$@" 2>&1) || {
     printf '%s\n' "$output"
@@ -16,12 +23,15 @@ run_quietly() {
 }
 run_in_one_piece() {
   status=0
-  job_output=$(for script; do env --default-signal=INT sh "$script" || exit 1; done 2>&1) || status=1
+  job_output=$(for script; do
+    is_due "${script##*/}" || continue
+    env --default-signal=INT sh "$script" || exit 1
+  done 2>&1) || status=1
   [ -z "$job_output" ] || printf '%s\n' "$job_output"
   return "$status"
 }
 trap 'wait' EXIT
-run_in_one_piece .githooks/check-shell.sh .githooks/test-check.sh &
+run_in_one_piece .githooks/check-shell.sh .githooks/test-check.sh .githooks/test-select-tests.sh &
 shell_tests=$!
 run_in_one_piece .githooks/test-pre-push.sh &
 push_tests=$!
@@ -40,10 +50,27 @@ for job in "$shell_tests" "$push_tests" "$merge_tests"; do
   wait "$job" || hooks_failed=1
 done
 [ "$hooks_failed" = 0 ] || exit 1
-run_quietly env --default-signal=INT uv run --directory tools/local-bridge --locked python -m unittest &
-python_tests=$!
+python_tests=
+if is_due local-bridge; then
+  run_quietly env --default-signal=INT uv run --directory tools/local-bridge --locked python -m unittest &
+  python_tests=$!
+fi
+# The test classes of the skipped tools.
+set --
+for skipped_test in $skipped_tests; do
+  case $skipped_test in
+    model-bench) set -- "$@" 'ModelBench.*' 'Toolshed.*' ;;
+    jira) set -- "$@" 'Starter.Tests.Jira*' ;;
+    pr-status) set -- "$@" 'Starter.Tests.PrStatusTests' ;;
+    check-open-prs) set -- "$@" 'Starter.Tests.CheckOpenPrsTests' ;;
+    wait-job) set -- "$@" 'Starter.Tests.WaitJobTests' ;;
+    tool-folders) set -- "$@" 'Starter.Tests.ToolFolderTests' ;;
+  esac
+done
+# Exit code 8: a test project has no test left.
+[ $# = 0 ] || set -- --filter-not-class "$@" --ignore-exit-code 8
 dotnet_failed=0
-(run_quietly dotnet test -c Release --no-build --no-progress --no-ansi) || dotnet_failed=1
-wait "$python_tests"
+(run_quietly dotnet test -c Release --no-build --no-progress --no-ansi "$@") || dotnet_failed=1
+[ -z "$python_tests" ] || wait "$python_tests"
 [ "$dotnet_failed" = 0 ] || exit 1
 sh .githooks/passed-check.sh record "$started_record"
