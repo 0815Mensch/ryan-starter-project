@@ -38,7 +38,7 @@ Two more kinds: `combined` ("Small changes") and `fix` ("The loop").
 
 ## Small changes
 
-Under about 200 changed lines, tests not counted, the spec and plan are one short document with one review (kind `spec`; the plan is a section of it, as spec-driven-development's "Size and slices" says). After implementation, one reviewer does code, security and final together after finalize: kind `combined`. Larger changes get separate reviews. An earlier slice of a multi-slice spec is not finalized yet: its PR gets code and security on its own diff, as one `combined` pass under the same size, with no final part. Larger slices get separate code and security reviews.
+Under about 200 changed lines, tests not counted, the spec and plan are one short document with one review (kind `spec`; the plan is a section of it, as spec-driven-development's "Size and slices" says). After implementation, one reviewer does code, security and final together after finalize: kind `combined`. Larger changes get separate reviews. An earlier slice of a multi-slice spec gets code and security as one `combined` pass, as spec-driven-development's "Size and slices" says.
 
 ## Docs changes
 
