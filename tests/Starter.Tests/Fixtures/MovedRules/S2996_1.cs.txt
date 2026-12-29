@@ -1,0 +1,9 @@
+namespace Examples.S2996Form1;
+
+internal static class Waiter
+{
+    [ThreadStatic]
+    private static int _table = 1;
+
+    public static int FindTable() => _table;
+}

@@ -1,4 +1,33 @@
 is_global = true
 
+dotnet_diagnostic.S112.severity = none
+dotnet_diagnostic.S818.severity = none
 dotnet_diagnostic.S1116.severity = none
+dotnet_diagnostic.S2290.severity = none
+dotnet_diagnostic.S2995.severity = none
+dotnet_diagnostic.S2996.severity = none
+dotnet_diagnostic.S3904.severity = none
+dotnet_diagnostic.S3984.severity = none
+dotnet_diagnostic.S3998.severity = none
+dotnet_diagnostic.S4052.severity = none
+dotnet_diagnostic.S4423.severity = none
+dotnet_diagnostic.S5773.severity = none
+dotnet_diagnostic.S6610.severity = none
+
+dotnet_diagnostic.CA2201.severity = warning
+dotnet_diagnostic.CS0078.severity = warning
 dotnet_diagnostic.MA0037.severity = warning
+dotnet_diagnostic.CA1070.severity = warning
+dotnet_diagnostic.CA2013.severity = warning
+dotnet_diagnostic.CA2019.severity = warning
+dotnet_diagnostic.CA1016.severity = warning
+dotnet_diagnostic.CA1806.severity = warning
+dotnet_diagnostic.CA2002.severity = warning
+dotnet_diagnostic.CA1058.severity = warning
+dotnet_diagnostic.CA5364.severity = warning
+dotnet_diagnostic.CA5397.severity = warning
+dotnet_diagnostic.CA2300.severity = warning
+dotnet_diagnostic.CA1866.severity = warning
+
+dotnet_code_quality.CA1058.api_surface = all
+dotnet_code_quality.CA1070.api_surface = all

@@ -1,0 +1,7 @@
+namespace Examples.S2995Form2;
+
+internal static class Menu<TCourse>
+    where TCourse : struct
+{
+    public static bool IsSame(TCourse first, TCourse second) => ReferenceEquals(first, second);
+}

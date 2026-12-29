@@ -126,6 +126,10 @@ In `WorkspaceTests.CopiedFiles` add `"Analyzers.globalconfig"` before `"CodeMetr
 
 **Moved (32):** S112>CA2201; S818>CS0078; S1848>CA1806; S2166>CA1711; S2259>CS8602; S2275>CA2241; S2290>CA1070; S2344>CA1711; S2346>CA1008; S2376>CA1044; S2486>CA1031; S2930>CA2000; S2995>CA2013; S2996>CA2019; S3256>CA1820; S3264>CS0067; S3655>CS8629; S3871>CA1064; S3881>CA1063; S3904>CA1016; S3963>CA1810; S3971>CA1816; S3984>CA1806; S3998>CA2002; S4015>CS0108; S4052>CA1058; S4423>CA5364 CA5397; S5034>CA2012; S5547>CA5350 CA5351; S5773>CA2300; S6610>CA1865 CA1866; S6678>CA1727
 
+**Result:** 12 moved: S112, S818, S2290, S2995, S2996, S3904, S3984, S3998, S4052, S4423, S5773 and S6610
+(CA1866 only). The other 20 let a form through and stay on 9.32 (Note column of rules.md), so `.editorconfig`,
+`Jira.cs`, `WaitJob.cs`, `GuardHook.cs` and build rules criterion 14 are unchanged.
+
 - [ ] **Step 1: Write the failing test:** add the 32 entries to `MovedRules.All` and their form files.
 - [ ] **Step 2: Run** `dotnet test`. Expected: `MovedRuleTests` and `AnalyzerSettingsTests` fail.
 - [ ] **Step 3: Settings:** `none` for the 32 ids, `warning` once per replacement id, and `dotnet_code_quality.<id>.api_surface = all` for CA1008, CA1044, CA1058, CA1063, CA1070, CA1711, one line each.
