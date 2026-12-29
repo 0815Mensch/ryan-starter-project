@@ -21,7 +21,7 @@ run_in_one_piece() {
   return "$status"
 }
 trap 'wait' EXIT
-run_in_one_piece .githooks/check-shell.sh .githooks/test-check.sh &
+run_in_one_piece .githooks/check-shell.sh .githooks/test-check.sh .githooks/test-coordinating-subagents.sh &
 shell_tests=$!
 run_in_one_piece .githooks/test-pre-push.sh &
 push_tests=$!
