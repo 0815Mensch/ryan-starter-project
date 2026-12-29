@@ -2,7 +2,7 @@
 
 One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement failed every breaking form tried. Partial: only some. None: nothing tried checks the same thing. See spec.md for what was not verified.
 
-331 rules: 108 full, 69 partial, 154 none. 22 of them report nothing with today's settings.
+331 rules: 88 full, 89 partial, 154 none. 22 of them report nothing with today's settings.
 
 | Rule | Title | Replacement | Cover | Also hits | Note |
 |---|---|---|---|---|---|
@@ -59,7 +59,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S1699 | Constructors should only call non-overridable methods | MA0056 | full | CA2214 |  |
 | S1751 | Loops with at most one iteration should be refactored | none | none |  | CS0162 flags only unreachable for-incrementer, different meaning. |
 | S1764 | Identical expressions should not be used on both sides of operators | MA0172, CS1718 | partial |  | Logical and comparison only; misses subtraction, division, modulo and bitwise operators. MA0172 off by default. |
-| S1848 | Objects should not be created to be dropped immediately without being used | CA1806 | full |  |  |
+| S1848 | Objects should not be created to be dropped immediately without being used | CA1806 | partial |  | `new T()` with `where T : new()` slips through. |
 | S1854 | Unused assignments should be removed | IDE0059 | full |  |  |
 | S1862 | Related "if/else if" statements should not have the same condition | none | none |  | MA0140 is about identical branches, not conditions. |
 | S1871 | Two branches in a conditional structure should not have exactly the same implementation | MA0140 | partial | RCS1136 | Only two-way if/else. Misses else-if chains and switch sections. |
@@ -77,7 +77,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S2115 | A secure password should be used when connecting to a database | none | none |  |  |
 | S2123 | Values should not be uselessly incremented | none | none |  | RCS1212 flags only x = x++ before return, different meaning. |
 | S2139 | Exceptions should be either logged or rethrown but not both | none | none |  |  |
-| S2166 | Classes named like "Exception" should extend "Exception" or a subclass | CA1711 | full |  | Wider: other reserved suffixes. Set dotnet_code_quality.api_surface = all, or internal types are missed. |
+| S2166 | Classes named like "Exception" should extend "Exception" or a subclass | CA1711 | partial |  | Wider: other reserved suffixes. Set dotnet_code_quality.api_surface = all, or internal types are missed. `Cexception` and `DEXCEPTION` slip through: CA1711 is case-sensitive. |
 | S2178 | Short-circuit logic should be used in boolean contexts | RCS1233 | full |  |  |
 | S2183 | Integral numbers should not be shifted by zero or more than their number of bits-1 | none | none |  | Zero and over-width shifts: nothing fired. |
 | S2184 | Results of integer division should not be assigned to floating point variables | none | none |  | Integer division into float/double: nothing fired. |
@@ -94,26 +94,26 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S2251 | A "for" loop update clause should move the counter in the right direction | none | none |  | Wrong loop direction: nothing fired. |
 | S2252 | For-loop conditions should be true at least once | none | none |  | Never-true loop condition: nothing fired. |
 | S2257 | Using non-standard cryptographic algorithms is security-sensitive | none | none |  | Custom HashAlgorithm/ICryptoTransform: nothing fired. Sonar hotspot needs S2257 in SonarLint.xml. Silent today: needs a SonarLint.xml listing. |
-| S2259 | Null pointers should not be dereferenced | CS8602 | full |  | Needs Nullable enable. |
-| S2275 | Composite format strings should not lead to unexpected behavior at runtime | CA2241 | full | IDE0043 | IDE0043 only caught the missing-argument form. |
+| S2259 | Null pointers should not be dereferenced | CS8602 | partial |  | Needs Nullable enable. `GetType()` on an empty `int?` slips through; only CS8629 reports it. |
+| S2275 | Composite format strings should not lead to unexpected behavior at runtime | CA2241 | partial | IDE0043 | IDE0043 only caught the missing-argument form. `string.Format("{0} {1}", new[] { "a" })` slips through. |
 | S2290 | Field-like events should not be virtual | CA1070 | full |  | Set dotnet_code_quality.api_surface = all, or internal types are missed. |
 | S2291 | Overflow checking should not be disabled for "Enumerable.Sum" | none | none |  | Sum inside unchecked: nothing fired. |
 | S2292 | Trivial properties should be auto-implemented | IDE0032 | full | RCS1085 |  |
 | S2306 | "async" and "await" should not be used as identifiers | CS8981 | partial |  | Only lowercase type named async; misses locals, parameters, properties, fields. |
 | S2326 | Unused type parameters should be removed | RCS1164 | partial |  | Method type parameters only; misses unused class type parameter. |
 | S2328 | "GetHashCode" should not reference mutable fields | none | none |  | Mutable field in GetHashCode: nothing fired. |
-| S2344 | Enumeration type names should not have "Flags" or "Enum" suffixes | CA1711 | full |  | Wider: other suffixes. Set dotnet_code_quality.api_surface = all, or internal types are missed. |
+| S2344 | Enumeration type names should not have "Flags" or "Enum" suffixes | CA1711 | partial |  | Wider: other suffixes. Set dotnet_code_quality.api_surface = all, or internal types are missed. `Denum`, `EENUM` and `Fflags` slip through: CA1711 is case-sensitive. |
 | S2345 | Flags enumerations should explicitly initialize all their members | RCS1161 | full |  | Wider: any enum without explicit values, not only Flags. |
-| S2346 | Flags enumerations zero-value members should be named "None" | CA1008 | full |  | Wider: also checks zero member rules. Set dotnet_code_quality.api_surface = all, or internal types are missed. |
+| S2346 | Flags enumerations zero-value members should be named "None" | CA1008 | partial |  | Wider: also checks zero member rules. Set dotnet_code_quality.api_surface = all, or internal types are missed. A zero value named `NONE` or `none` slips through. |
 | S2365 | Properties should not make collection or array copies | CA1819 | partial |  | Array properties only (wider there); misses ToList copies. api_surface = all for internal. |
 | S2368 | Public methods should not have multidimensional array parameters | CA1814 | partial |  | Multidimensional only (anywhere); misses jagged int[][] parameters. |
 | S2372 | Exceptions should not be thrown from property getters | CA1065 | partial |  | Misses internal types, even with api_surface = all. Wider on expression-bodied getters. Replacement sees public types only. |
-| S2376 | Write-only properties should not be used | CA1044 | full |  | Set dotnet_code_quality.api_surface = all, or internal types are missed. |
+| S2376 | Write-only properties should not be used | CA1044 | partial |  | Set dotnet_code_quality.api_surface = all, or internal types are missed. A write-only property that implements an interface slips through. |
 | S2386 | Mutable fields should not be "public static" | MA0069 | partial | CA2211 | Non-readonly static fields only; misses readonly List and Dictionary. Replacement sees public types only. |
 | S2437 | Unnecessary bit operations should not be performed | none | none |  | '& -1', '\| 0', '^ 0': nothing fired. |
 | S2445 | Blocks should be synchronized on read-only fields | none | none | IDE0044 | IDE0044 catches only never-reassigned lock field, as a general readonly rule. |
 | S2479 | Whitespace and control characters in string literals should be explicit | MA0243 | full |  | Wider: also flags non-breaking space. |
-| S2486 | Generic exceptions should not be ignored | CA1031 | full | RCS1075 | Wider: any general catch without rethrow. RCS1075 misses bare catch. |
+| S2486 | Generic exceptions should not be ignored | CA1031 | partial | RCS1075 | Wider: any general catch without rethrow. RCS1075 misses bare catch. An empty `catch` in a lambda in a static field initializer slips through. |
 | S2551 | Shared resources should not be used for locking | MA0064 | full | CA2002, RCS1059 | this and typeof covered. CA2002 also flags strings. |
 | S2583 | Conditionally executed code should be reachable | CA1508 | partial |  | Catches repeated null check; misses constant local condition. |
 | S2589 | Boolean expressions should not be gratuitous | CA1508 | partial |  | Caught only needless '?.'; misses constant local and repeated nested condition. |
@@ -133,7 +133,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S2761 | Doubled prefix operators "!!" and "~~" should not be used | RCS1068 | partial |  | '!!' only; misses '~~'. |
 | S2857 | SQL keywords should be delimited by whitespace | none | none |  | Sonar needs a SQL library using directive; nothing else fired. |
 | S2925 | "Thread.Sleep" should not be used in tests | MA0042 | partial | CA1849 | Only async tests; misses Thread.Sleep in void test. Test project. |
-| S2930 | "IDisposables" should be disposed | CA2000 | full |  | Off by default; enable it. |
+| S2930 | "IDisposables" should be disposed | CA2000 | partial |  | Off by default; enable it. An undisposed private field, or a local from `File.Create` or `File.Open`, slips through. |
 | S2933 | Fields that are only assigned in the constructor should be "readonly" | IDE0044 | full | RCS1169 |  |
 | S2934 | Property assignments should not be made for "readonly" fields not constrained to reference types | none | none |  | Assigning property on readonly generic field: nothing fired. |
 | S2953 | Methods named "Dispose" should implement "IDisposable.Dispose" | none | none |  | Dispose without IDisposable: nothing fired. |
@@ -162,12 +162,12 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S3247 | Duplicate casts should not be made | RCS1220 | partial | IDE0020 | Misses 'is' followed by 'as'. |
 | S3249 | Classes directly extending "object" should not call "base" in "GetHashCode" or "Equals" | none | none | RCS1132 | RCS1132 only flags an override that just calls base, different meaning. |
 | S3251 | Implementations should be provided for "partial" methods | none | none |  | No candidate fired. |
-| S3256 | "string.IsNullOrEmpty" should be used | CA1820 | full |  | CA1820 off by default. Wider: also flags == "". |
+| S3256 | "string.IsNullOrEmpty" should be used | CA1820 | partial |  | CA1820 off by default. Wider: also flags == "". `"".Equals(s)` and `string.Empty.Equals(s)` slip through. |
 | S3260 | Non-derived "private" classes and records should be "sealed" | MA0053 | full | CA1852 | Wider: also flags internal types. |
 | S3261 | Namespaces should not be empty | RCS1259 | full |  |  |
 | S3262 | "params" should be used on overrides | MA0081 | full | RCS1193 |  |
 | S3263 | Static fields should appear in the order they must be initialized  | MA0195 | full |  |  |
-| S3264 | Events should be invoked | CS0067 | full |  |  |
+| S3264 | Events should be invoked | CS0067 | partial |  | An event that is only set to null, compared, given a delegate or returned slips through. |
 | S3265 | Non-flags enums should not be used in bitwise operations | RCS1130 | full |  |  |
 | S3329 | Cipher Block Chaining IVs should be unpredictable | CA5401 | partial |  | CA5401 off by default. Wider: also flags a random IV passed to CreateEncryptor. |
 | S3330 | Creating cookies without the "HttpOnly" flag is security-sensitive | CA5396 | partial |  | Only System.Web.HttpCookie (stub tested), not ASP.NET Core CookieOptions. Off by default. Sonar needs SonarLint.xml. Silent today: needs a SonarLint.xml listing. |
@@ -206,13 +206,13 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S3604 | Member initializer values should not be redundant | none | none |  | No candidate fired. |
 | S3610 | Nullable type comparison should not be redundant | none | none |  | No candidate fired. |
 | S3626 | Jump statements should not be redundant | RCS1134 | partial |  | Set severity (hidden by default). Misses redundant goto. |
-| S3655 | Empty nullable value should not be accessed | CS8629 | full |  | Needs Nullable enable. Wider: also flags values of unknown state. |
+| S3655 | Empty nullable value should not be accessed | CS8629 | partial |  | Needs Nullable enable. Wider: also flags values of unknown state. Under `#nullable disable` an empty value slips through. |
 | S3869 | "SafeHandle.DangerousGetHandle" should not be called | none | none |  | No candidate fired. |
-| S3871 | Exception types should be "public" | CA1064 | full |  | CA1064 off by default. |
+| S3871 | Exception types should be "public" | CA1064 | partial |  | CA1064 off by default. A public exception nested in an internal class slips through. |
 | S3875 | "operator==" should not be overloaded on reference types | CA1046 | partial |  | CA1046 off by default. Silent when the class also overrides Equals. Replacement sees public types only. |
 | S3877 | Exceptions should not be thrown from unexpected methods | CA1065 | partial |  | CA1065 off by default. In internal and private types it reports a throwing Equals or static constructor, but not the same throw in GetHashCode, ToString, Dispose, == or !=. |
 | S3878 | Arrays should not be created for params parameters | none | none | MA0005 | MA0005 only flags empty array creation, different meaning. |
-| S3881 | "IDisposable" should be implemented correctly | CA1063 | full |  | CA1063 off by default. |
+| S3881 | "IDisposable" should be implemented correctly | CA1063 | partial |  | CA1063 off by default. `Dispose(true)` without `SuppressFinalize`, and a `Dispose(bool)` override that skips the base, slip through; CA1816 and CA2215 report them. |
 | S3885 | "Assembly.Load" should be used | CS0618 | partial |  | Only LoadWithPartialName (obsolete warning); misses LoadFrom and LoadFile. |
 | S3887 | Mutable, non-private fields should not be "readonly" | CA1051 | partial |  | Wider: flags any visible instance field. Misses static readonly mutable fields. |
 | S3889 | "Thread.Resume" and "Thread.Suspend" should not be used | MA0035 | full | CS0618 | Both Suspend and Resume. CS0618 obsolete warning also fires. |
@@ -225,16 +225,16 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S3927 | Serialization event handlers should be implemented correctly | none | none |  | Nothing equivalent fired. |
 | S3928 | Parameter names used into ArgumentException constructors should match an existing one  | MA0015 | full | CA2208 | All four forms tried. |
 | S3949 | Calculations should not overflow | none | none |  | Nothing fired on int add, decrement, multiply overflow. |
-| S3963 | "static" fields should be initialized inline | CA1810 | full |  | Static ctor initialising fields. |
+| S3963 | "static" fields should be initialized inline | CA1810 | partial |  | Static ctor initialising fields. A static constructor that sets a field of a struct slips through. |
 | S3966 | Objects should not be disposed more than once | RCS1133 | partial |  | Only Dispose inside its own using block; misses double Dispose call and using declaration. |
-| S3971 | "GC.SuppressFinalize" should not be called | CA1816 | full |  | this and other-object argument. |
+| S3971 | "GC.SuppressFinalize" should not be called | CA1816 | partial |  | this and other-object argument. A call in a constructor slips through. |
 | S3972 | Conditionals should start on new lines | IDE0055 | full | RCS0008 | Needs EnforceCodeStyleInBuild; general formatting rule. RCS0008 wider (wants blank line). |
 | S3973 | A conditionally executed single line should be denoted by indentation | IDE0055 | full |  | Needs EnforceCodeStyleInBuild; general formatting rule. IDE0011/RCS1007 demand braces, also flag fixed code. |
 | S3981 | Collection sizes and array length comparisons should make sense | MA0031, RCS1215 | full |  | MA0031 covers Enumerable.Count(), RCS1215 Count/Length. |
 | S3984 | Exceptions should not be created without being thrown | CA1806 | full |  | Bare new exception statements. |
 | S3993 | Custom attributes should be marked with "System.AttributeUsageAttribute" | MA0010 | full | CA1018, RCS1203 | Custom attribute without AttributeUsage. |
 | S3998 | Threads should not lock on objects with weak identity | CA2002 | full |  | Wider: also string literal and typeof. MA0064 only this/typeof. |
-| S4015 | Inherited member visibility should not be decreased | CS0108 | full |  | Wider: any hiding without new. With new, neither fires. |
+| S4015 | Inherited member visibility should not be decreased | CS0108 | partial |  | Wider: any hiding without new. With new, neither fires. A private method that hides `ToString` or `GetHashCode` slips through. |
 | S4019 | Base class methods should not be hidden | CA1061 | partial |  | Misses hiding of a virtual base method with base-typed parameter. |
 | S4035 | Classes implementing "IEquatable<T>" should be sealed | MA0053 | full |  | Needs MA0053.public_class_should_be_sealed=true; wider: any uninherited class. |
 | S4036 | Searching OS commands in PATH is security-sensitive | none | none |  | Nothing fired; Sonar needs the hotspot listed in SonarLint.xml. Silent today: needs a SonarLint.xml listing. |
@@ -274,7 +274,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S4790 | Using weak hashing algorithms is security-sensitive | CA5350, CA5351 | full |  | Wider: also flags MD5/SHA1 HashData. Silent today: needs a SonarLint.xml listing. |
 | S4792 | Configuring loggers is security-sensitive | none | none |  | Rule is outside SonarWay. Silent today: needs a SonarLint.xml listing. |
 | S4830 | Server certificates should be verified during SSL/TLS connections | MA0039, CA5359 | full |  | MA0039 wider: flags any custom validator, even correct ones. |
-| S5034 | "ValueTask" should be consumed correctly | CA2012 | full |  | Double await; also flags .Result and GetResult. |
+| S5034 | "ValueTask" should be consumed correctly | CA2012 | partial |  | Double await; also flags .Result and GetResult. A second `await` of a `ValueTask` parameter or field slips through. |
 | S5042 | Expanding archive files without controlling resource consumption is security-sensitive | none | none |  | CA5389 is about archive path traversal, one form only; not resource limits. Silent today: needs a SonarLint.xml listing. |
 | S5122 | Having a permissive Cross-Origin Resource Sharing policy is security-sensitive | none | none |  | CORS header, AllowAnyOrigin, WithOrigins("*") tried. Silent today: needs a SonarLint.xml listing. |
 | S5332 | Using clear-text protocols is security-sensitive | none | none |  | http, ftp, telnet, SmtpClient tried. Silent today: needs a SonarLint.xml listing. |
@@ -282,7 +282,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S5443 | Using publicly writable directories is security-sensitive | none | none |  | Nothing equivalent fired. Silent today: needs a SonarLint.xml listing. |
 | S5445 | Insecure temporary file creation methods should not be used | none | none |  | Path.GetTempFileName tried. |
 | S5542 | Encryption algorithms should be used with secure mode and padding scheme | CA5358 | partial |  | flags only CipherMode settings: misses AesManaged CBC padding and RSA PKCS1; also flags Aes.Mode=ECB |
-| S5547 | Cipher algorithms should be robust | CA5350, CA5351 | full |  | DES, TripleDES, RC2 flagged |
+| S5547 | Cipher algorithms should be robust | CA5350, CA5351 | partial |  | DES, TripleDES, RC2 flagged. `CryptoConfig.CreateFromName("DES")` and `SymmetricAlgorithm.Create("DES")` slip through. |
 | S5659 | JWT should be signed and verified with strong cipher algorithms | none | none |  | JWT.NET verify:false not flagged by any candidate |
 | S5693 | Allowing requests with excessive content length is security-sensitive | none | none |  | hotspot; needs rule listed in SonarLint.xml Silent today: needs a SonarLint.xml listing. |
 | S5753 | Disabling ASP.NET "Request Validation" feature is security-sensitive | CA5363 | partial |  | misses class-level ValidateInput(false); hotspot needs SonarLint.xml; tested with stub attribute Silent today: needs a SonarLint.xml listing. |
@@ -306,7 +306,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S6607 | The collection should be filtered before sorting by using "Where" before "OrderBy" | MA0063 | full | RCS1077 |  |
 | S6608 | Prefer indexing instead of "Enumerable" methods on types implementing "IList" | MA0098 | full | RCS1246 |  |
 | S6609 | "Min/Max" properties of "Set" types should be used instead of the "Enumerable" extension methods | none | none |  |  |
-| S6610 | "StartsWith" and "EndsWith" overloads that take a "char" should be used instead of the ones that take a "string" | CA1865, CA1866 | full | MA0089 | MA0089 only covers calls that pass StringComparison |
+| S6610 | "StartsWith" and "EndsWith" overloads that take a "char" should be used instead of the ones that take a "string" | CA1866 | full | MA0089 | MA0089 only covers calls that pass StringComparison. CA1865 is left out: 9.32 reports no call that passes a StringComparison. |
 | S6612 | The lambda parameter should be used instead of capturing arguments in "ConcurrentDictionary" methods | MA0105 | full |  | wider: any closure where a lambda parameter would do |
 | S6613 | "First" and "Last" properties of "LinkedList" should be used instead of the "First()" and "Last()" extension methods | none | none |  |  |
 | S6617 | "Contains" should be used instead of "Any" for simple equality checks | none | none |  | MA0020 suggests Exists, not Contains |
@@ -320,7 +320,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S6674 | Log message template should be syntactically correct | CA2023 | partial |  | only unclosed brace; misses {}, {A B}, {A,x}, {A:} |
 | S6675 | "Trace.WriteLineIf" should not be used with "TraceSwitch" levels | none | none |  |  |
 | S6677 | Message template placeholders should be unique | none | none |  |  |
-| S6678 | Use PascalCase for named placeholders | CA1727 | full |  |  |
+| S6678 | Use PascalCase for named placeholders | CA1727 | partial |  | `{@user}` slips through. |
 | S6781 | JWT secret keys should not be disclosed | none | none |  | CA5390 silent on hard-coded JWT key |
 | S6797 | Blazor query parameter type should be supported | none | none |  |  |
 | S6798 | [JSInvokable] attribute should only be used on public methods | MA0118 | full |  |  |

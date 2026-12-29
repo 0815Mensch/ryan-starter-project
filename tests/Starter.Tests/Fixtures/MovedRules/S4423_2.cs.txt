@@ -1,0 +1,8 @@
+using System.Security.Authentication;
+
+namespace Examples.S4423Form2;
+
+internal static class Postman
+{
+    public static HttpClientHandler Prepare() => new HttpClientHandler { SslProtocols = SslProtocols.Tls11 };
+}

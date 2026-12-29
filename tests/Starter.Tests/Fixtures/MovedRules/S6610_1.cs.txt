@@ -1,0 +1,6 @@
+namespace Examples.S6610Form1;
+
+internal static class Label
+{
+    public static bool IsStarred(string name) => name.StartsWith("*");
+}

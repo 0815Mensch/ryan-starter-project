@@ -1,0 +1,6 @@
+namespace Examples.S818Form1;
+
+internal static class Till
+{
+    public const long OneCent = 1l;
+}

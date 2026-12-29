@@ -1,0 +1,6 @@
+namespace Examples.S818Form2;
+
+internal static class Cellar
+{
+    public static long CountBottles() => 0x1Fl;
+}

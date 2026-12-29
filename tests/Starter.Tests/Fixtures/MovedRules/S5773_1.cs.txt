@@ -1,0 +1,8 @@
+using System.Runtime.Serialization.Formatters.Binary;
+
+namespace Examples.S5773Form1;
+
+internal static class Parcel
+{
+    public static object Unpack(Stream box) => new BinaryFormatter().Deserialize(box);
+}
