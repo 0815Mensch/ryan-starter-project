@@ -34,7 +34,7 @@ case $MOCK in
 esac
 MOCK
 chmod +x "$tmp/side-by-side"/*
-export MARKS="$tmp/marks" MARK_WAIT_TRIES=100 MOCK_RUN_SECONDS=2 AWAIT_MARK="$tmp/side-by-side/await-mark"
+export MARKS="$tmp/marks" MARK_WAIT_TRIES=100 MOCK_RUN_SECONDS=1 AWAIT_MARK="$tmp/side-by-side/await-mark"
 path_without_side_by_side=$PATH
 PATH="$tmp/side-by-side:$PATH"
 
