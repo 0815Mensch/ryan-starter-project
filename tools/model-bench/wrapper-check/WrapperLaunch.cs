@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
 
 namespace Tools;
@@ -13,6 +14,13 @@ internal sealed record WrapperLaunch(string Name, string Command, IReadOnlyList<
 
     // The shell computes the number, so the text is only in the result of the command, not in the call.
     public const string CommandResult = "ran-42";
+
+    public const int WriteNumber = 1;
+
+    public const int RunNumber = 2;
+
+    // Each call is one answer of the server, and the last text is one more.
+    public const int ExpectedModelCalls = RunNumber + 1;
 
     private const string CommandToRun = $"echo ran-$((6*7)) | tee {CommandFileName}";
 
@@ -87,6 +95,8 @@ internal sealed record WrapperLaunch(string Name, string Command, IReadOnlyList<
 
     public Dictionary<string, string> HomeFiles { get; init; } = [];
 
+    public IReadOnlyList<ToolAnswer> Calls => [Write, Run];
+
     public required ToolAnswer Write { get; init; }
 
     public required ToolAnswer Run { get; init; }
@@ -119,7 +129,14 @@ internal sealed record WrapperLaunch(string Name, string Command, IReadOnlyList<
             "--model", MockModelServer.Model,
         ])
     {
-        Environment = new Dictionary<string, string>(StringComparer.Ordinal)
+        Environment = CreateClaudeEnvironment(paths),
+        Write = Call("Write", new { file_path = paths.WrittenFile, content = WrittenText }),
+        Run = Call("Bash", new { command = CommandToRun, description = "Run the check" }),
+    };
+
+    private static Dictionary<string, string> CreateClaudeEnvironment(InsidePaths paths)
+    {
+        Dictionary<string, string> environment = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["CLAUDE_CONFIG_DIR"] = paths.Home,
             ["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1",
@@ -132,10 +149,15 @@ internal sealed record WrapperLaunch(string Name, string Command, IReadOnlyList<
             ["CLAUDE_CODE_SUBAGENT_MODEL"] = MockModelServer.Model,
             ["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] = $"{MockModelServer.ContextSize}",
             ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1",
-        },
-        Write = Call("Write", new { file_path = paths.WrittenFile, content = WrittenText }),
-        Run = Call("Bash", new { command = CommandToRun, description = "Run the check" }),
-    };
+            ["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = "1",
+        };
+        foreach (string name in ClaudeCommand.TemporaryFolderVariables)
+        {
+            environment[name] = paths.Temp;
+        }
+
+        return environment;
+    }
 
     private static WrapperLaunch DescribeOpenCode(InsidePaths paths) => new WrapperLaunch(
         Name: "opencode",
@@ -280,7 +302,7 @@ internal sealed record WrapperLaunch(string Name, string Command, IReadOnlyList<
     };
 }
 
-internal sealed record InsidePaths(string Copy, string Home)
+internal sealed record InsidePaths(string Copy, string Home, string Temp)
 {
     public string WrittenFile => $"{Copy}/{WrapperLaunch.WrittenFileName}";
 }

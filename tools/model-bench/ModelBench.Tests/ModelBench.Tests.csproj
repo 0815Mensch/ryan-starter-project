@@ -14,6 +14,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../wrapper-check/WrapperLaunch.cs" />
+    <Compile Include="../wrapper-check/WrapperTrial.cs" />
+    <Compile Include="../wrapper-check/TrialReport.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../ModelBench/ModelBench.csproj" />
   </ItemGroup>
 

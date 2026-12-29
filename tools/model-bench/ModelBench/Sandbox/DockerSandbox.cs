@@ -18,6 +18,27 @@ public sealed class DockerSandbox(
             ? $"/{char.ToLowerInvariant(drive)}{path[2..].Replace('\\', '/')}"
             : path;
 
+    public static IReadOnlyList<string> ListCreateArguments(string name, string templateName, SandboxSpec spec) =>
+    [
+        "create", "shell", spec.SharedFolder,
+        "--name", name,
+        "--template", templateName,
+        "--pull", "never",
+        "--skills", "off",
+        "--static-mcp", "none",
+        .. spec.Network is None none ? ["--deny-network", $"localhost:{none.DeniedPort}"] : Array.Empty<string>(),
+    ];
+
+    public static IReadOnlyList<string> ListExecArguments(string name, ProcessRequest command) =>
+    [
+        "exec", "-i",
+        "-w", LocateInside(command.Folder),
+        .. command.Environment.SelectMany(variable => new[] { "-e", $"{variable.Key}={variable.Value}" }),
+        name,
+        command.FileName,
+        .. command.Arguments,
+    ];
+
     public async Task<SandboxRun> RunAsync(SandboxSpec spec, ProcessRequest command)
     {
         if (await program.IsDaemonStoppedAsync())
@@ -41,27 +62,6 @@ public sealed class DockerSandbox(
             ? run
             : new Lost($"The sandbox {name} could not be removed: {Describe(removal)}");
     }
-
-    private static string[] ListCreateArguments(string name, string templateName, SandboxSpec spec) =>
-    [
-        "create", "shell", spec.SharedFolder,
-        "--name", name,
-        "--template", templateName,
-        "--pull", "never",
-        "--skills", "off",
-        "--static-mcp", "none",
-        .. spec.Network is None none ? ["--deny-network", $"localhost:{none.DeniedPort}"] : Array.Empty<string>(),
-    ];
-
-    private static string[] ListExecArguments(string name, ProcessRequest command) =>
-    [
-        "exec", "-i",
-        "-w", LocateInside(command.Folder),
-        .. command.Environment.SelectMany(variable => new[] { "-e", $"{variable.Key}={variable.Value}" }),
-        name,
-        command.FileName,
-        .. command.Arguments,
-    ];
 
     private static string Describe(ProcessOutcome outcome) =>
         outcome is TimedOut ? "sbx did not answer in time." : (outcome.Output + outcome.Errors).Trim();

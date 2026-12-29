@@ -1,7 +1,7 @@
 #:project ../ModelBench/ModelBench.csproj
 #:property PublishAot=false
 #:property RestoreLockedMode=true
-#:property MocksHash=5e906b8ea54c
+#:property MocksHash=f6ad5fcba8f5
 using System.Collections;
 using System.Globalization;
 using ModelBench.Copies;
@@ -17,7 +17,7 @@ internal static class WrapperCheck
     private const int WrongCallExitCode = 2;
 
     private static readonly string[] Wrappers =
-        [.. WrapperLaunch.ListAll(new InsidePaths(Copy: "", Home: "")).Select(launch => launch.Name)];
+        [.. WrapperLaunch.ListAll(new InsidePaths(Copy: "", Home: "", Temp: "")).Select(launch => launch.Name)];
 
     public static async Task<int> Main(string[] arguments)
     {

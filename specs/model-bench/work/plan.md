@@ -986,9 +986,9 @@ Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only()
 
 ### Task 0b: Check each wrapper in the sandbox
 
-No code and no pull request of its own: what was seen goes into the wiki section of Task 0a, with the pull request of Task 9A. Needs Task 0a's template and Task 9's `MockModelServer`, which the earlier Task 0 lacked. On the PC.
+`dotnet run tools/model-bench/wrapper-check/WrapperCheck.cs` does the steps below, with its own mock server on port 11500, and writes what it saw to `bench-results/wrapper-check/`. No pull request of its own: what was seen goes into the wiki section of Task 0a, with the pull request of Task 9A. Needs Task 0a's template and Task 9's `MockModelServer`, which the earlier Task 0 lacked. On the PC.
 
-- [ ] Start each wrapper once in a sandbox against the mock server of Task 9 (`mock-server/MockServer.cs --port 11500 --script <file>`), with the arguments of Tasks 9A to 9F; note what each needs to start offline and whether it loads anything of its own from outside the work folder.
+- [ ] Start each wrapper once in a sandbox against the mock server of Task 9, with the arguments of Tasks 9A to 9F; note what each needs to start offline and whether it loads anything of its own from outside the work folder.
 - [ ] In each, let the mock server ask for one file to be written and one command to be run: both must happen without a question, and the answer with their results must reach the server. For Qwen Code and Goose also note the requests it makes beside these and, for Goose, that a refused models.dev does not slow or stop it.
 - [ ] A wrapper that fails is left out, noted, and shown as not run; its task among 9B to 9F is dropped.
 

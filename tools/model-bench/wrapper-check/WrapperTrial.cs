@@ -74,7 +74,7 @@ internal sealed class WrapperTrial(SandboxProgram program, string templateName, 
         try
         {
             WrapperLaunch launch = WriteSharedFolder(shared.Path);
-            MockStart start = new MockStart([launch.Write, launch.Run], SandboxNetwork.ModelProxyPort, Record);
+            MockStart start = new MockStart(launch.Calls, SandboxNetwork.ModelProxyPort, Record);
             await using MockModelServer server = await MockModelServer.ListenAsync(start);
             return await RunAndRemoveSandboxAsync(shared.Path, launch);
         }
@@ -116,13 +116,13 @@ internal sealed class WrapperTrial(SandboxProgram program, string templateName, 
     private static InsidePaths LocatePaths(string shared)
     {
         string inside = DockerSandbox.LocateInside(shared);
-        return new InsidePaths(Copy: $"{inside}/copy", Home: $"{inside}/home");
+        return new InsidePaths(Copy: $"{inside}/copy", Home: $"{inside}/home", Temp: $"{inside}/tmp");
     }
 
     private WrapperLaunch WriteSharedFolder(string shared)
     {
         WrapperLaunch launch = WrapperLaunch.ListAll(LocatePaths(shared)).Single(one => one.Name == wrapper);
-        foreach (string folder in (string[])["copy", "home", "out"])
+        foreach (string folder in (string[])["copy", "home", "tmp", "out"])
         {
             Directory.CreateDirectory(Path.Combine(shared, folder));
         }
@@ -143,16 +143,10 @@ internal sealed class WrapperTrial(SandboxProgram program, string templateName, 
     private async Task<TrialRecord> RunInNewSandboxAsync(string shared, WrapperLaunch launch)
     {
         TrialRecord record = new TrialRecord(wrapper);
+        SandboxSpec spec = new SandboxSpec(shared, new ProxyOnly(SandboxNetwork.ModelProxyPort));
         Say($"making the sandbox {_sandbox}");
         ProcessOutcome creation = await ShowLifeAsync(program.RunAsync(
-            [
-                "create", "shell", shared,
-                "--name", _sandbox,
-                "--template", templateName,
-                "--pull", "never",
-                "--skills", "off",
-                "--static-mcp", "none",
-            ],
+            DockerSandbox.ListCreateArguments(_sandbox, templateName, spec),
             CreateLimit));
         if (creation is not Finished { ExitCode: 0 })
         {
@@ -161,8 +155,7 @@ internal sealed class WrapperTrial(SandboxProgram program, string templateName, 
 
         Say("checking that the sandbox reaches only the mock server");
         SandboxChecks checks = new SandboxChecks(program, [.. InstructionFiles.Names]);
-        string opening = await ShowLifeAsync(
-            checks.FindOpeningAsync(_sandbox, new SandboxSpec(shared, new ProxyOnly(SandboxNetwork.ModelProxyPort))));
+        string opening = await ShowLifeAsync(checks.FindOpeningAsync(_sandbox, spec));
         return opening.Length > 0
             ? record with { Problem = opening }
             : await RunWrapperAsync(record, shared, launch);
@@ -173,7 +166,9 @@ internal sealed class WrapperTrial(SandboxProgram program, string templateName, 
         Say($"running, at most {SessionLimit.TotalMinutes} minutes");
         _session.Start();
         ProcessOutcome outcome = await ShowLifeAsync(
-            program.RunAsync(ListExecArguments(shared, launch), SessionLimit + TimeForNotes));
+            program.RunAsync(
+                DockerSandbox.ListExecArguments(_sandbox, CreateCommand(shared, launch)),
+                SessionLimit + TimeForNotes));
         _session.Stop();
         ProcessOutcome log = await program.RunAsync(["policy", "log", _sandbox, "--json", "--limit", "0"]);
         string results = Path.Combine(shared, "out");
@@ -192,19 +187,21 @@ internal sealed class WrapperTrial(SandboxProgram program, string templateName, 
         };
     }
 
-    private string[] ListExecArguments(string shared, WrapperLaunch launch)
+    private static ProcessRequest CreateCommand(string shared, WrapperLaunch launch)
     {
         string inside = DockerSandbox.LocateInside(shared);
-        return
-        [
-            "exec", "-i",
-            "-w", LocatePaths(shared).Copy,
-            .. launch.Environment.SelectMany(variable => new[] { "-e", $"{variable.Key}={variable.Value}" }),
-            _sandbox,
-            "bash", $"{inside}/inside.sh", inside, $"{SessionLimit.TotalSeconds}",
-            launch.Command,
-            .. launch.Arguments,
-        ];
+        return new ProcessRequest(
+            FileName: "bash",
+            Arguments:
+            [
+                $"{inside}/inside.sh", inside, $"{SessionLimit.TotalSeconds}",
+                launch.Command,
+                .. launch.Arguments,
+            ],
+            Environment: launch.Environment,
+            Folder: Path.Combine(shared, "copy"),
+            Input: "",
+            TimeLimit: SessionLimit);
     }
 
     private static string DescribeProblem(ProcessOutcome outcome) => outcome switch
