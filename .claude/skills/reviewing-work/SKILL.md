@@ -10,10 +10,10 @@ Reviews are done by fresh subagents, never by the author. Everything needed is i
 ## How reviews are used
 
 1. Run one pass.
-2. No Critical or Important finding: the review is clean. Stop.
+2. No Critical or Important finding: the review is clean. Fix or leave the Minor ones, and stop.
 3. A Critical or Important finding: fix it, then run another pass, of kind `fix`. Go back to 2.
 
-Never run a pass only to reach a number: 5 passes of one kind are the limit, not the goal. "The loop" has the details.
+At most 5 passes for one review, the first and its `fix` passes counted together. That is a limit, not a goal: never run a pass only to reach a number. Later commits, such as from PR feedback, get a pass of their own ("The loop").
 
 ## Kinds of review
 
@@ -52,10 +52,9 @@ A change of kind Text gets one `text` pass in place of code, security and final:
 ## The loop
 
 - **Before the first code, security, final or combined pass** the author has done the checklist in writing-code-well.
-- **Minor findings** are fixed or left, without a new pass.
 - **The `fix` pass** gets the diff of the fix and, after it, the findings. It checks that they are solved, that nothing else broke, and the criteria the fix touches. No full round again.
-- **Later commits,** also from PR feedback: the same, only for the new diff. Collect feedback commits and review them together.
-- **At the limit** (5 passes of one kind, the last one not clean): stop and end with `BLOCKED` and what is still open. The coordinating session decides: fix, split, simplify or accept. Without one, ask the user.
+- **Later commits,** also from PR feedback, but not a fix of only Minor findings: a `fix` pass on only the new diff, with what the commits had to solve as its findings. Collect feedback commits and review them together.
+- **At the limit,** with the fifth pass not clean: stop and end with `BLOCKED` and what is still open. The coordinating session decides: fix, split, simplify or accept. Without one, ask the user.
 - A fix adds no new behavior. A criterion that describes behavior already needed is fine. If a finding asks for more than that, it is an idea for later.
 
 ## Before calling a PR ready
