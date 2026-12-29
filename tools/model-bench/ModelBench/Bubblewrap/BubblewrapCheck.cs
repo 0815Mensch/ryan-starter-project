@@ -10,28 +10,8 @@ public sealed class BubblewrapCheck(IReadOnlyList<string> hiddenPaths)
 {
     private const string FinishedLine = "checked";
 
-    private const string Script =
-        $$"""
-        port=$1 copy=$2
-        shift 2
-        for path; do
-          if [ -e "$path" ] || [ -L "$path" ]; then echo "$path can be seen"; fi
-        done
-        shopt -s globstar
-        for path in / /usr {{BubblewrapCommand.PackagesInside}} /dev "$copy/.git" /proc/sysrq-trigger /proc/sys/**; do
-          if [ -w "$path" ]; then echo "$path can be written"; fi
-        done
-        [ -w "$copy" ] || echo "$copy cannot be written"
-        [ "$(wc -l < /proc/net/route)" = 1 ] || echo 'there is a route'
-        [ "$(sed -n '3,$s/^ *\([^:]*\):.*/\1/p' /proc/net/dev)" = lo ] || echo 'there is a network device'
-        if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then echo 'a port of the computer can be reached'; fi
-        if head -c 1 /proc/keys >/dev/null 2>&1; then echo 'the keys of the computer can be seen'; fi
-        grep -q '^Seccomp:[[:space:]]*2$' /proc/self/status || echo 'system calls are not filtered'
-        for program in dotnet git; do
-          [ -x "$(command -v "$program")" ] || echo "$program is missing"
-        done
-        echo {{FinishedLine}}
-        """;
+    private static readonly string ScriptFile =
+        Path.Combine(AppContext.BaseDirectory, nameof(Bubblewrap), "find-openings.sh");
 
     private static readonly TimeSpan TimeLimit = TimeSpan.FromMinutes(1);
 
@@ -61,17 +41,19 @@ public sealed class BubblewrapCheck(IReadOnlyList<string> hiddenPaths)
         };
     }
 
-    private Task<ProcessOutcome> RunScriptAsync(IReadOnlyList<string> words, string copy, int port) =>
-        BubblewrapCommand.RunAsync(
+    private async Task<ProcessOutcome> RunScriptAsync(IReadOnlyList<string> words, string copy, int port) =>
+        await BubblewrapCommand.RunAsync(
             words,
             new ProcessRequest(
                 FileName: "bash",
                 Arguments:
                 [
-                    "-c", Script,
+                    "-c", await File.ReadAllTextAsync(ScriptFile),
                     "check",
                     port.ToString(CultureInfo.InvariantCulture),
                     copy,
+                    BubblewrapCommand.PackagesInside,
+                    FinishedLine,
                     .. hiddenPaths,
                 ],
                 Environment: new Dictionary<string, string>(),

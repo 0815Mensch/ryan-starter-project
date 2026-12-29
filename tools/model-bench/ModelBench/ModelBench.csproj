@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <None Update="Bubblewrap/passwd" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Bubblewrap/find-openings.sh" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

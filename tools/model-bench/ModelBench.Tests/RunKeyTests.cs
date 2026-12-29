@@ -155,6 +155,7 @@ public sealed class RunKeyTests : IDisposable
     [Theory]
     [InlineData("BubblewrapCommand.cs")]
     [InlineData("passwd")]
+    [InlineData("find-openings.sh")]
     public void Assert_a_changed_bubblewrap_source_gives_a_new_key_only_there(string file)
     {
         IReadOnlyList<RuleSource> sources = RuleSource.ReadEmbedded();
