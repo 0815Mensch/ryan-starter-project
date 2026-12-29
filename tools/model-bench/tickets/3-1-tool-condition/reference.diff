@@ -1,0 +1,96 @@
+diff --git a/src/Toolshed/BorrowResult.cs b/src/Toolshed/BorrowResult.cs
+index 66731ea..1c85569 100644
+--- a/src/Toolshed/BorrowResult.cs
++++ b/src/Toolshed/BorrowResult.cs
+@@ -11,4 +11,6 @@ public abstract record BorrowResult
+     public sealed record ToolOnLoan : BorrowResult;
+ 
+     public sealed record ToolReserved : BorrowResult;
++
++    public sealed record ToolDamaged : BorrowResult;
+ }
+diff --git a/src/Toolshed/LoanRegister.cs b/src/Toolshed/LoanRegister.cs
+index 597b5c2..bc1a422 100644
+--- a/src/Toolshed/LoanRegister.cs
++++ b/src/Toolshed/LoanRegister.cs
+@@ -10,7 +10,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+ 
+     public BorrowResult Borrow(string toolId, string memberId, DateOnly today)
+     {
+-        if (!catalogue.TryFind(toolId, out _))
++        if (!catalogue.TryFind(toolId, out Tool? tool))
+         {
+             return new BorrowResult.ToolUnknown();
+         }
+@@ -20,6 +20,11 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+             return new BorrowResult.MemberUnknown();
+         }
+ 
++        if (tool.Condition == ToolCondition.Damaged)
++        {
++            return new BorrowResult.ToolDamaged();
++        }
++
+         if (!IsAvailable(toolId))
+         {
+             return new BorrowResult.ToolOnLoan();
+@@ -30,15 +35,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+             return new BorrowResult.ToolReserved();
+         }
+ 
+-        Loan loan = new Loan(
+-            ToolId: toolId,
+-            MemberId: memberId,
+-            Borrowed: today,
+-            Due: today.AddDays(LoanDays),
+-            State: new ReturnState.Open());
+-        _loans.Add(loan);
+-        reservations.Cancel(toolId);
+-        return new BorrowResult.Borrowed(loan);
++        return Lend(toolId, memberId, today);
+     }
+ 
+     public ReturnResult Return(string toolId, DateOnly today)
+@@ -58,6 +55,19 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+ 
+     public void Restore(Loan loan) => _loans.Add(loan);
+ 
++    private BorrowResult.Borrowed Lend(string toolId, string memberId, DateOnly today)
++    {
++        Loan loan = new Loan(
++            ToolId: toolId,
++            MemberId: memberId,
++            Borrowed: today,
++            Due: today.AddDays(LoanDays),
++            State: new ReturnState.Open());
++        _loans.Add(loan);
++        reservations.Cancel(toolId);
++        return new BorrowResult.Borrowed(loan);
++    }
++
+     private static bool IsOpenLoanOf(Loan loan, string toolId) =>
+         loan.ToolId == toolId && loan.State is ReturnState.Open;
+ }
+diff --git a/src/Toolshed/Tool.cs b/src/Toolshed/Tool.cs
+index 3246eba..7a7c9c3 100644
+--- a/src/Toolshed/Tool.cs
++++ b/src/Toolshed/Tool.cs
+@@ -1,3 +1,3 @@
+ namespace Toolshed;
+ 
+-public record Tool(string Id, string Name);
++public record Tool(string Id, string Name, ToolCondition Condition = ToolCondition.Good);
+diff --git a/src/Toolshed/ToolCondition.cs b/src/Toolshed/ToolCondition.cs
+new file mode 100644
+index 0000000..1fb7b09
+--- /dev/null
++++ b/src/Toolshed/ToolCondition.cs
+@@ -0,0 +1,8 @@
++namespace Toolshed;
++
++public enum ToolCondition
++{
++    Good,
++    Worn,
++    Damaged,
++}

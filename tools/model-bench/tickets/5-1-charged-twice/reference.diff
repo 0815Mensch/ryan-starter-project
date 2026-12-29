@@ -1,0 +1,43 @@
+diff --git a/src/Toolshed/ReturnDesk.cs b/src/Toolshed/ReturnDesk.cs
+index 10c6b61..ef106df 100644
+--- a/src/Toolshed/ReturnDesk.cs
++++ b/src/Toolshed/ReturnDesk.cs
+@@ -7,11 +7,12 @@ public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
+ 
+     public ReturnResult Return(string toolId, DateOnly today)
+     {
+-        if (loans.Loans.LastOrDefault(loan => loan.ToolId == toolId) is Loan latest)
++        ReturnResult result = loans.Return(toolId, today);
++        if (result is ReturnResult.Returned returned)
+         {
+-            fees.Charge(latest.MemberId, LateFee.Cents(latest.Due, today));
++            fees.Charge(returned.Loan.MemberId, LateFee.Cents(returned.Loan.Due, today));
+         }
+ 
+-        return loans.Return(toolId, today);
++        return result;
+     }
+ }
+diff --git a/tests/Toolshed.Tests/ReturnDeskTests.cs b/tests/Toolshed.Tests/ReturnDeskTests.cs
+index 5d53877..062861f 100644
+--- a/tests/Toolshed.Tests/ReturnDeskTests.cs
++++ b/tests/Toolshed.Tests/ReturnDeskTests.cs
+@@ -26,6 +26,18 @@ public class ReturnDeskTests
+         Assert.Equal(LendingFixture.ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.AdaId));
+     }
+ 
++    [Fact]
++    public void Assert_a_second_return_charges_nothing()
++    {
++        _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
++        DateOnly returnDay = Today.AddDays(LoanRegister.LoanDays + LendingFixture.ThreeDays);
++        _desk.Return(LendingFixture.DrillId, returnDay);
++
++        _desk.Return(LendingFixture.DrillId, returnDay);
++
++        Assert.Equal(LendingFixture.ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.AdaId));
++    }
++
+     [Fact]
+     public void Assert_two_late_returns_add_up()
+     {

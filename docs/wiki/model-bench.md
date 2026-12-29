@@ -18,7 +18,12 @@ The tier is the difficulty, from 1 (a one-line bug) upwards.
 | [The tool library knows its opening hours](../../tools/model-bench/tickets/2-1-opening-hours/ticket.md) | 2 |
 | [A loan is not due on a closed day](../../tools/model-bench/tickets/2-2-closed-days/ticket.md) | 2 |
 | [The late fee has grace days and a cap](../../tools/model-bench/tickets/2-3-grace-and-cap/ticket.md) | 2 |
+| [A damaged tool cannot be borrowed](../../tools/model-bench/tickets/3-1-tool-condition/ticket.md) | 3 |
+| [A member with a discount pays half the late fee](../../tools/model-bench/tickets/3-2-member-discount/ticket.md) | 3 |
 | [A member holds at most 3 tools](../../tools/model-bench/tickets/3-3-loan-limit/ticket.md) | 3 |
+| [A member says they were charged twice](../../tools/model-bench/tickets/5-1-charged-twice/ticket.md) | 5 |
+| [Reservations are gone after a restart](../../tools/model-bench/tickets/5-2-reservations-vanish/ticket.md) | 5 |
+| [The overdue list is wrong around midnight](../../tools/model-bench/tickets/5-3-overdue-midnight/ticket.md) | 5 |
 
 ## Bubblewrap, for runs in the cloud
 

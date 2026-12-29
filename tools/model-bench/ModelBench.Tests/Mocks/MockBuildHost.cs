@@ -38,6 +38,7 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
         Dictionary<string, string> environment = new Dictionary<string, string>(command.Environment)
         {
             ["UseSharedCompilation"] = "true",
+            ["SharedCompilationId"] = Guid.NewGuid().ToString("N"),
         };
         foreach (string name in ClaudeCommand.TemporaryFolderVariables)
         {

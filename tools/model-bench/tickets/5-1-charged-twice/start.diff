@@ -1,0 +1,20 @@
+diff --git a/src/Toolshed/ReturnDesk.cs b/src/Toolshed/ReturnDesk.cs
+index ef106df..10c6b61 100644
+--- a/src/Toolshed/ReturnDesk.cs
++++ b/src/Toolshed/ReturnDesk.cs
+@@ -7,12 +7,11 @@ public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
+ 
+     public ReturnResult Return(string toolId, DateOnly today)
+     {
+-        ReturnResult result = loans.Return(toolId, today);
+-        if (result is ReturnResult.Returned returned)
++        if (loans.Loans.LastOrDefault(loan => loan.ToolId == toolId) is Loan latest)
+         {
+-            fees.Charge(returned.Loan.MemberId, LateFee.Cents(returned.Loan.Due, today));
++            fees.Charge(latest.MemberId, LateFee.Cents(latest.Due, today));
+         }
+ 
+-        return result;
++        return loans.Return(toolId, today);
+     }
+ }
