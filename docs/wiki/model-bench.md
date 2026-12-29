@@ -4,7 +4,7 @@
 
 Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? The benchmark runs a model on invented tickets and grades the result with hidden tests. The [spec](../../specs/model-bench/spec.md) says what it does.
 
-It is being built: [the runner](../../tools/model-bench/README.md) can run a model on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list (outside bubblewrap), flag paths outside its folder, have a second model review the work with [its own prompt](../../tools/model-bench/review.md) and the first one fix it, grade the work, store the result, test a ticket itself and report on the stored results. The first ticket is below.
+It is being built: [the runner](../../tools/model-bench/README.md) can run a model on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list (outside bubblewrap), flag paths outside its folder, have a second model review the work with [its own prompt](../../tools/model-bench/review.md) and the first one fix it, grade the work in [Docker Sandboxes](../../tools/model-bench/README.md#builds-in-the-sandbox), store the result, grade stored local results again, test a ticket itself and report on the stored results. The first ticket is below.
 
 ## Tickets
 
@@ -28,7 +28,7 @@ Tried in a cloud session on 28 Dec 2026, bubblewrap 0.9.0, .NET SDK 10.0.116: th
 
 ## Sandbox check
 
-Sessions of local models, and the builds and tests of a run, are to run in Docker Sandboxes (`sbx`). This was tried on a Windows 11 PC on 27 Dec 2026, with `sbx` 0.57.0 and the `shell` image `docker.io/sbx/shell@sha256:8c717c549fb6…` (Debian 13). Sharing, the network rules and the offline build all worked.
+The builds and tests that grade a run go to Docker Sandboxes (`sbx`), and sessions of local models are to run there too. This was tried on a Windows 11 PC on 27 Dec 2026, with `sbx` 0.57.0 and the `shell` image `docker.io/sbx/shell@sha256:8c717c549fb6…` (Debian 13). Sharing, the network rules and the offline build all worked.
 
 ### Shared folder
 

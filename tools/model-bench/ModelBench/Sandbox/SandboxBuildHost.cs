@@ -7,7 +7,7 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Sandbox;
 
-public sealed class SandboxBuildHost(RepositoryFiles files, ISandbox sandbox) : IBuildHost
+public sealed class SandboxBuildHost(RepositoryFiles files, ISandbox sandbox, Template template) : IBuildHost
 {
     private const string TemporaryFolderInside = "/tmp";
 
@@ -18,6 +18,17 @@ public sealed class SandboxBuildHost(RepositoryFiles files, ISandbox sandbox) : 
     private readonly HashSet<string> _startsThatBuild = new HashSet<string>(StringComparer.Ordinal);
 
     public BuildPlace Place => BuildPlace.Sandbox;
+
+    public SandboxRules Rules => new SandboxRules(
+        TemplateBuildId: template.BuildId,
+        NetworkRules: $"deny all by the preset, deny localhost:{SandboxNetwork.ModelProxyPort}");
+
+    public static SandboxBuildHost Create(RepositoryFiles files, SandboxProgram program)
+    {
+        Template template = Template.Read(Template.LocateManifest(files));
+        DockerSandbox sandbox = new DockerSandbox(program, template.Name, [.. InstructionFiles.Names]);
+        return new SandboxBuildHost(files, sandbox, template);
+    }
 
     public async Task<BuildRun> RunAsync(string folder, ProcessRequest command)
     {

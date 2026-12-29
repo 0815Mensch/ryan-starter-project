@@ -81,6 +81,33 @@ public sealed class DockerSandboxTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_the_sandbox_of_the_template_removes_every_instruction_file_of_the_list()
+    {
+        using MockRepository repository = MockRepository.Create("\n");
+        MockTemplate.Write(repository.Files);
+        _sbx.Allow(network: $"\"localhost:{SandboxNetwork.ModelProxyPort}\"", http: "");
+        SandboxBuildHost host = SandboxBuildHost.Create(repository.Files, _sbx.CreateProgram());
+
+        Grading.BuildRun run = await host.RunAsync(
+            SharedFolder,
+            new ProcessRequest(
+                FileName: "true",
+                Arguments: [],
+                Environment: new Dictionary<string, string>(),
+                Folder: SharedFolder,
+                Input: "",
+                TimeLimit: Generous));
+
+        Assert.IsType<Grading.Ran>(run);
+        string creation = Assert.Single(ListCalls("create "));
+        Assert.Contains($" --template {MockTemplate.Name} ", creation, StringComparison.Ordinal);
+        Assert.Contains(
+            _sbx.Calls,
+            call => call.EndsWith($" -- {string.Join(' ', InstructionFiles.Names)}", StringComparison.Ordinal));
+        Assert.False(File.Exists(_sbx.LocateInside(Path.Combine(_folder.Path, "AGENTS.md"))));
+    }
+
+    [Fact]
     public async Task Assert_no_token_of_the_user_reaches_sbx()
     {
         Ran run = Assert.IsType<Ran>(await RunScriptAsync("env", Generous));
