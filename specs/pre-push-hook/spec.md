@@ -73,7 +73,7 @@ a shell gets its shellcheck only in the whole check, such as in CI.
   same time as the .NET tests. It ends only after both have ended, and fails if either fails. Ctrl-C stops both.
 - [x] 35. Given the ModelBench tests, when they run, then the classes of tests that build a project run beside each
   other and beside the other tests. Only the tests that change the process environment run apart from all others.
-- [ ] 38. Given the check runs, then shellcheck and the three tests of the hooks and the check run beside restore and
+- [x] 38. Given the check runs, then shellcheck and the three tests of the hooks and the check run beside restore and
   build and beside each other, except that the test of the check runs after shellcheck, so that a new computer still
   downloads it once. Each prints its output in one piece. The .NET and Python tests start only after all of them and
   the build have passed. The check fails if any of them fails, and ends only after all it started have ended, also
