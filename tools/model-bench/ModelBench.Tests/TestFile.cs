@@ -17,9 +17,6 @@ internal static class TestFile
     public static void WriteProgram(string path, string text)
     {
         Directory.CreateDirectory(Path.Combine(path, ".."));
-
-        // If this process opened the file, a program that another test is starting would keep it open for a moment,
-        // and Linux refuses to start a file that is open for writing.
         using Process shell = Process.Start("/bin/sh", ["-c", WriteAndMakeExecutable, path, text]);
         shell.WaitForExit();
         if (shell.ExitCode != 0)
