@@ -122,7 +122,7 @@ These parts do the work:
 
 Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. As a second barrier, turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs. The proxy also refuses a request with an `Origin` header, which only a web page sends.
 
-Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Claude Code keeps the turn cap itself. A prompt and an answer that together reach the context size count as the context limit.
+Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Without skills Claude Code keeps the turn cap itself; with skills the proxy does. A prompt and an answer that together reach the context size count as the context limit.
 
 ### The mock server
 

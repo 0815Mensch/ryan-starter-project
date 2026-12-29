@@ -39,6 +39,8 @@ public sealed class LocalWorkShellTests : IDisposable
     [InlineData("git diff --output notes.txt")]
     [InlineData("git diff --unified --output=notes.txt HEAD")]
     [InlineData("git log -1 --pretty --output=notes.txt")]
+    [InlineData("git log -pn --output=notes.txt")]
+    [InlineData("git log -sn --output=.git/config")]
     [InlineData("cp AGENTS.md ../tmp")]
     [InlineData("mv AGENTS.md ../tmp")]
     [InlineData("rm AGENTS.md")]

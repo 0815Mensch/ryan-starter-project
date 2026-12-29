@@ -179,10 +179,14 @@ public static partial class GitArguments
             return Valued.Contains(name) || Valued.Contains(name + "=");
         }
 
-        private GitOption ClassifyLetters(string word) =>
-            word[1..^1].All(letter => Switches.Contains($"-{letter}"))
-                ? ClassifyOption($"-{word[^1]}")
+        private GitOption ClassifyLetters(string word)
+        {
+            string last = $"-{word[^1]}";
+            bool isJoinedByGit = !(ReadsHistory && Valued.Contains(last));
+            return isJoinedByGit && word[1..^1].All(letter => Switches.Contains($"-{letter}"))
+                ? ClassifyOption(last)
                 : GitOption.Refused;
+        }
 
         [GeneratedRegex(@"\A--[a-z-]+(?==)")]
         private static partial Regex NameBeforeValue();

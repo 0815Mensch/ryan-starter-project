@@ -1,3 +1,4 @@
+using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
@@ -29,6 +30,28 @@ public sealed class SkilledLocalSessionsTests
         Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_BUNDLED_SKILLS"]);
         Assert.Contains(MockSkills.Story, command.Input, StringComparison.Ordinal);
         Assert.Equal(new Ready(), result.Reply);
+    }
+
+    [Fact]
+    public async Task Assert_origin_is_named_by_its_path_in_the_sandbox()
+    {
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
+        List<string> origins = [];
+        run.Work = call =>
+        {
+            origins.Add(Git.Run(
+                call.Command.Folder,
+                new Dictionary<string, string>(),
+                "remote",
+                "get-url",
+                "origin").Trim());
+            return call.AnswerAsync("READY");
+        };
+
+        await run.RunToResultAsync();
+
+        string workFolder = Path.GetFullPath(Path.Combine(Assert.Single(run.Sandbox.Commands).Folder, ".."));
+        Assert.Equal([DockerSandbox.LocateInside(SkillCopy.LocateOrigin(workFolder))], origins);
     }
 
     [Fact]

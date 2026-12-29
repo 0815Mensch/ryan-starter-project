@@ -119,6 +119,7 @@ public sealed class SkilledShellRulesTests : IDisposable
     [InlineData("git diff --unified --output=notes.txt HEAD")]
     [InlineData("git log -1 --pretty --output=notes.txt")]
     [InlineData("git log -1 --format --output=notes.txt")]
+    [InlineData("git log -pn --output=notes.txt")]
     [InlineData("git diff --ext-diff")]
     [InlineData("git log --stat=80")]
     [InlineData("git -C ../tmp/clone status")]
