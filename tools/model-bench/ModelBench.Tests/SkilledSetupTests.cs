@@ -25,4 +25,8 @@ public sealed class SkilledSetupTests : IDisposable
     [Fact]
     public void Assert_a_setup_with_skills_can_be_asked_for() =>
         Assert.True(Assert.Single(CommandLine.Parse(["haiku+skills"], _repository.Files).Setups).UsesSkills);
+
+    [Fact]
+    public void Assert_a_reference_can_be_asked_for() =>
+        Assert.Equal(BenchTask.Reference, CommandLine.Parse(["--reference"], _repository.Files).Task);
 }
