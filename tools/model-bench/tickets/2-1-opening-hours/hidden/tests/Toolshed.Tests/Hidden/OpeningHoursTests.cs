@@ -8,6 +8,7 @@ public class OpeningHoursTests
     private const string MissingClosingTimeLine = "Tue 09:00";
     private const string EmptyLine = "";
     private const string SecondLine = "line 2";
+    private const string DaytimeHours = "09:00-17:00";
 
     private static readonly TimeOnly MondayOpens = new TimeOnly(hour: 9, minute: 0);
     private static readonly TimeOnly MondayCloses = new TimeOnly(hour: 17, minute: 0);
@@ -53,6 +54,21 @@ public class OpeningHoursTests
         Assert.True(hours.IsOpen(DayOfWeek.Monday, Noon));
         Assert.True(hours.IsOpen(DayOfWeek.Tuesday, TuesdayOpens));
         Assert.False(hours.IsOpen(DayOfWeek.Tuesday, TuesdayCloses));
+    }
+
+    [Theory]
+    [InlineData("Mon", DayOfWeek.Monday)]
+    [InlineData("Tue", DayOfWeek.Tuesday)]
+    [InlineData("Wed", DayOfWeek.Wednesday)]
+    [InlineData("Thu", DayOfWeek.Thursday)]
+    [InlineData("Fri", DayOfWeek.Friday)]
+    [InlineData("Sat", DayOfWeek.Saturday)]
+    [InlineData("Sun", DayOfWeek.Sunday)]
+    public void Assert_every_day_name_opens_its_day(string dayName, DayOfWeek day)
+    {
+        OpeningHours hours = OpeningHours.Parse($"{dayName} {DaytimeHours}");
+
+        Assert.True(hours.IsOpen(day, Noon));
     }
 
     [Theory]
