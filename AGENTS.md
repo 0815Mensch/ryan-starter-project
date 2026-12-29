@@ -18,7 +18,7 @@ For any coding assistant and model working in this repository.
 
 ## Models
 
-- Every session or agent this project starts gets a named model (a session also gets an effort), taken from "Model and effort" in [coordinating-subagents](.claude/skills/coordinating-subagents/SKILL.md); an agent whose file in `.claude/agents` already sets its model is the exception.
+- Every session or agent this project starts gets a named model (a session also gets an effort). A reviewer's model and effort are set as reviewing-work step 1 says; otherwise read only the "Model and effort" section of [coordinating-subagents](.claude/skills/coordinating-subagents/SKILL.md), without loading the skill. An agent whose file in `.claude/agents` already sets its model is the exception.
 
 ## Dispatched sessions
 
