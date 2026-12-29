@@ -2,7 +2,7 @@
 
 One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement failed every breaking form tried. Partial: only some. None: nothing tried checks the same thing. See spec.md for what was not verified.
 
-331 rules: 88 full, 89 partial, 154 none. 22 of them report nothing with today's settings.
+331 rules: 81 full, 96 partial, 154 none. 22 of them report nothing with today's settings.
 
 | Rule | Title | Replacement | Cover | Also hits | Note |
 |---|---|---|---|---|---|
@@ -39,7 +39,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S1155 | "Any()" should be used to test for emptiness | MA0031 | full | CA1827,RCS1077 |  |
 | S1163 | Exceptions should not be thrown in finally blocks | MA0072 | full | CA2219 |  |
 | S1168 | Empty arrays and collections should be returned instead of null | none | none |  | Sonar fires only with nullable disabled; no candidate fired. |
-| S1172 | Unused method parameters should be removed | IDE0060 | full | RCS1163 |  |
+| S1172 | Unused method parameters should be removed | IDE0060 | partial | RCS1163 | Misses methods that only throw, the implementing part of a partial method, and parameters named `_` or `_1`. |
 | S1185 | Overriding members should do more than simply call the same member in the base class | RCS1132 | full |  | Also flags redundant GetHashCode override, which Sonar ignored. |
 | S1186 | Methods should not be empty | none | none |  | No empty-method rule fired. |
 | S1199 | Nested code blocks should not be used | none | none |  | RCS1031 flags only switch-section braces, which Sonar ignored. |
@@ -50,7 +50,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S1264 | A "while" loop should be used instead of a "for" loop | none | none |  |  |
 | S1313 | Using hardcoded IP addresses is security-sensitive | none | none |  | Sonar needs rule listed in SonarLint.xml (hotspot). Silent today: needs a SonarLint.xml listing. |
 | S1450 | Private fields only used as local variables in methods should become local variables | none | none |  |  |
-| S1481 | Unused local variables should be removed | IDE0059, CS0168 | full | CS0219 | Stricter: IDE0059 also flags unused out var. |
+| S1481 | Unused local variables should be removed | IDE0059, CS0168 | partial | CS0219 | Misses locals named `_` or `_1`, an unused ref local and an unused `Span` from `stackalloc`, also with CS0219. |
 | S1607 | Tests should not be ignored | none | none |  | Judged for xUnit, the test framework here. |
 | S1643 | Strings should not be concatenated using '+' in a loop | none | none |  | RCS1058/IDE0054 only suggest compound assignment. |
 | S1656 | Variables should not be self-assigned | CS1717, CA2245 | partial |  | Misses array element self-assignment (y[0] = y[0]). |
@@ -60,7 +60,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S1751 | Loops with at most one iteration should be refactored | none | none |  | CS0162 flags only unreachable for-incrementer, different meaning. |
 | S1764 | Identical expressions should not be used on both sides of operators | MA0172, CS1718 | partial |  | Logical and comparison only; misses subtraction, division, modulo and bitwise operators. MA0172 off by default. |
 | S1848 | Objects should not be created to be dropped immediately without being used | CA1806 | partial |  | `new T()` with `where T : new()` slips through. |
-| S1854 | Unused assignments should be removed | IDE0059 | full |  |  |
+| S1854 | Unused assignments should be removed | IDE0059 | partial |  | Misses `return x++`, dead stores in a lambda of a static field initializer and inside some `try` blocks, a `Span` assigned again with `stackalloc`, and locals named `_`. |
 | S1862 | Related "if/else if" statements should not have the same condition | none | none |  | MA0140 is about identical branches, not conditions. |
 | S1871 | Two branches in a conditional structure should not have exactly the same implementation | MA0140 | partial | RCS1136 | Only two-way if/else. Misses else-if chains and switch sections. |
 | S1905 | Redundant casts should not be used | IDE0004 | partial | RCS1145 | Misses redundant Cast<T>() and OfType<T>() calls. |
@@ -98,7 +98,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S2275 | Composite format strings should not lead to unexpected behavior at runtime | CA2241 | partial | IDE0043 | IDE0043 only caught the missing-argument form. `string.Format("{0} {1}", new[] { "a" })` slips through. |
 | S2290 | Field-like events should not be virtual | CA1070 | full |  | Set dotnet_code_quality.api_surface = all, or internal types are missed. |
 | S2291 | Overflow checking should not be disabled for "Enumerable.Sum" | none | none |  | Sum inside unchecked: nothing fired. |
-| S2292 | Trivial properties should be auto-implemented | IDE0032 | full | RCS1085 |  |
+| S2292 | Trivial properties should be auto-implemented | IDE0032 | partial | RCS1085 | Misses a backing field that is not private or is passed by reference, virtual, overriding, explicit interface and static interface properties, and mutable struct fields. |
 | S2306 | "async" and "await" should not be used as identifiers | CS8981 | partial |  | Only lowercase type named async; misses locals, parameters, properties, fields. |
 | S2326 | Unused type parameters should be removed | RCS1164 | partial |  | Method type parameters only; misses unused class type parameter. |
 | S2328 | "GetHashCode" should not reference mutable fields | none | none |  | Mutable field in GetHashCode: nothing fired. |
@@ -120,7 +120,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S2612 | Setting loose file permissions is security-sensitive | none | none |  | Everyone FileSystemAccessRule: nothing fired. Sonar hotspot needs S2612 in SonarLint.xml. Silent today: needs a SonarLint.xml listing. |
 | S2629 | Logging templates should be constant | CA2254 | partial |  | ILogger only; misses Serilog, which Sonar flags. |
 | S2674 | The length returned from a stream read should be checked | MA0060 | full | CA2022 |  |
-| S2681 | Multiline blocks should be enclosed in curly braces | IDE0011 | full | RCS1007 | Needs csharp_prefer_braces = true. Wider: any missing braces. |
+| S2681 | Multiline blocks should be enclosed in curly braces | IDE0011 | partial | RCS1007 | Misses a preprocessor directive between an `if` and its body. |
 | S2688 | "NaN" should not be used in comparisons | MA0082 | full | CA2242, RCS1215 |  |
 | S2692 | "IndexOf" checks should not be for positive numbers | none | none |  | IndexOf > 0: nothing fired. |
 | S2696 | Instance members should not write to "static" fields | none | none |  | Instance member writing static field: nothing fired. |
@@ -134,7 +134,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S2857 | SQL keywords should be delimited by whitespace | none | none |  | Sonar needs a SQL library using directive; nothing else fired. |
 | S2925 | "Thread.Sleep" should not be used in tests | MA0042 | partial | CA1849 | Only async tests; misses Thread.Sleep in void test. Test project. |
 | S2930 | "IDisposables" should be disposed | CA2000 | partial |  | Off by default; enable it. An undisposed private field, or a local from `File.Create` or `File.Open`, slips through. |
-| S2933 | Fields that are only assigned in the constructor should be "readonly" | IDE0044 | full | RCS1169 |  |
+| S2933 | Fields that are only assigned in the constructor should be "readonly" | IDE0044 | partial | RCS1169 | Misses the fields of a struct that assigns or passes `this`. |
 | S2934 | Property assignments should not be made for "readonly" fields not constrained to reference types | none | none |  | Assigning property on readonly generic field: nothing fired. |
 | S2953 | Methods named "Dispose" should implement "IDisposable.Dispose" | none | none |  | Dispose without IDisposable: nothing fired. |
 | S2955 | Generic parameters not constrained to reference types should not be compared to "null" | RCS1165 | full |  |  |
@@ -248,7 +248,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S4158 | Empty collections should not be accessed or iterated | none | none |  | CA1825/MA0005 concern zero-length array allocation only. |
 | S4159 | Classes should implement their "ExportAttribute" interfaces | none | none |  | Needs System.ComponentModel.Composition. |
 | S4200 | Native methods should be wrapped | CA1401 | partial |  | Only public P/Invoke; misses private extern with trivial wrapper. Replacement sees public types only. |
-| S4201 | Null checks should not be combined with "is" operator checks | IDE0078 | full |  | All four forms; wider pattern-matching suggestion. MA0141/MA0142 together miss one. |
+| S4201 | Null checks should not be combined with "is" operator checks | IDE0078 | partial |  | Misses the pair inside a longer condition, such as `x != null && x is string && y`. |
 | S4210 | Windows Forms entry points should be marked with STAThread | none | none |  | WinForms exe project (win subfolder). |
 | S4211 | Members should not have conflicting transparency annotations | none | none |  | Nothing equivalent fired. |
 | S4220 | Events should have proper arguments | MA0091, MA0092, MA0093 | full |  | Instance sender, static sender, null args. |

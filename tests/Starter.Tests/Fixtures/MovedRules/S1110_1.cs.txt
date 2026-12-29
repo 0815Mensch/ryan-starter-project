@@ -1,0 +1,6 @@
+namespace Examples.S1110Form1;
+
+internal static class Ledger
+{
+    public static int Sum(int coins, int notes) => ((coins + notes));
+}

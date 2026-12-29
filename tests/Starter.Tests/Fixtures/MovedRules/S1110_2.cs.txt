@@ -1,0 +1,14 @@
+namespace Examples.S1110Form2;
+
+internal static class Drawer
+{
+    public static bool IsOpenable(bool isLocked)
+    {
+        if (((!isLocked)))
+        {
+            return true;
+        }
+
+        return false;
+    }
+}
