@@ -181,4 +181,4 @@ If you find issues, fix them inline. No need to re-review — just fix and move 
 
 ## After the plan
 
-The plan is reviewed (spec-driven-development phase 4) and then implemented (phases 5 to 9). Start no execution skill and do not ask which one to use.
+The plan is reviewed (spec-driven-development phase 4) and then implemented (phases 5 to 9). A small change (spec-driven-development, "Size and slices") writes its plan as the `## Plan` section of spec.md instead of `work/plan.md`, and it is reviewed with the spec in phase 2. Start no execution skill and do not ask which one to use.

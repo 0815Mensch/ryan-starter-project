@@ -5,7 +5,7 @@ description: Use when a spec, implementation plan, design document, code change 
 
 # Reviewing work
 
-Reviews are done by fresh subagents, never by the author. Everything needed is in `.claude`, no plugin required. The session that wrote the work owns its review until its READY line.
+Reviews are done by fresh subagents, never by the author. Only the user can waive a review; a prompt that forbids subagents limits helpers, not reviewers. Everything needed is in `.claude`, no plugin required. The session that wrote the work owns its review until its READY line.
 
 ## How reviews are used
 
@@ -30,7 +30,7 @@ Two more kinds: `combined` ("Small changes") and `fix` ("The loop").
 
 ## One pass
 
-1. Take model and effort from your brief. Without them, pick by the first row that fits what the review covers: security, an unclear cause, or sonnet failed twice: opus, high; parsers, or hooks into another program: opus, medium; docs or skills only: haiku, low; a small change with clear criteria and an existing pattern (trial): its reviews are sonnet, medium; anything else, ordinary code too: sonnet, high.
+1. Take model and effort from your brief. Without a brief: sonnet, high. The coordinating session picks them from "Model and effort" in coordinating-subagents, by the first row that fits what the review covers.
 2. Before starting the reviewer, note `git rev-parse HEAD`, `git status --porcelain` and `git diff | sha256sum`. Start one new subagent of type `reviewer` ([reviewer.md](../../agents/reviewer.md)), or `text-reviewer` ([text-reviewer.md](../../agents/text-reviewer.md)) for kind `docs` and a `fix` pass after it (both have no edit or subagent tools), with that `model` and `effort`, and wait for it. If the type is not loaded, start a `general-purpose` one the same way (not a fork), and add to the review line in the PR that it ran without the tool block. The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `docs`, and a `fix` pass after it, write `Criteria: <the brief's Done when, word for word>` instead of `Spec:`. For kind `fix`, add `Findings: <the findings>`. For kinds code, final and combined, and a `fix` pass after one of them, add `Push output: <file of the push's output, or none yet>` (writing-code-well, "The full check"). Do not add your own conclusions or say what you expect. When it ends, compare all three again. If any differs, the reviewer changed the work: do not count this pass, report to the coordinating session what changed, and look at each change before discarding it, since some may be yours.
 3. If there is no subagent tool, do not review your own work and do not call it ready. Commit what you have, and end with `BLOCKED` naming the reviews that are missing, for whoever gave you the task, who runs them. Write no code against a spec, plan or design that had no clean review and was not accepted or waived.
 4. Apply the findings. If one is wrong, answer it with proof in the PR instead of dropping it silently. If one changes something the user decided, ask the user first.
@@ -38,7 +38,7 @@ Two more kinds: `combined` ("Small changes") and `fix` ("The loop").
 
 ## Small changes
 
-Under about 200 changed lines, tests not counted, one reviewer does code, security and final together after finalize: kind `combined`. Larger changes get separate reviews. An earlier slice of a multi-slice spec is not finalized yet: its PR gets code and security on its own diff, as one `combined` pass under the same size, with no final part. Larger slices get separate code and security reviews.
+Under about 200 changed lines, tests not counted, the spec and plan are one short document with one review (kind `spec`; the plan is a section of it, as spec-driven-development's "Size and slices" says). After implementation, one reviewer does code, security and final together after finalize: kind `combined`. Larger changes get separate reviews. An earlier slice of a multi-slice spec is not finalized yet: its PR gets code and security on its own diff, as one `combined` pass under the same size, with no final part. Larger slices get separate code and security reviews.
 
 ## Docs changes
 
@@ -69,16 +69,6 @@ Unless the change is under the exact-text rule ("Docs changes"), the final, comb
 
 Every PR also needs a **Proof of testing** comment for its last commit. The user does not want untested PRs. The author posts a new comment with the result of its push (writing-code-well, "The full check"), also when a coordinating session finishes the PR. Its parts, its rules, and the layouts of both comments with filled examples are in [comment-layouts.md](comment-layouts.md).
 
-Never claim a run that did not happen. Anything that could run here but was not run, or failed, means not ready. After a new commit the proof is renewed from its own push; main moving on alone does not make it stale, except while CI is skipped (`[skip ci]`): then writing-code-well, "The full check", applies before READY. A coordinator who passes "ready" on checks for the table and the proof first.
+Never claim a run that did not happen; a green CI repeats the author's tests and does not replace the author's own run. Anything that could run here but was not run, or failed, means not ready. After a new commit the proof is renewed from its own push; main moving on alone does not make it stale, except while CI is skipped (`[skip ci]`): then writing-code-well, "The full check", applies before READY. A coordinator who passes "ready" on checks for the table and the proof first.
 Every pull request is assigned to the person whose session it is. Their login is `gh api user --jq .login`; assign with `gh api -X POST repos/<owner>/<repo>/issues/<n>/assignees -f 'assignees[]=<login>'`. A reviewer is requested as that person chooses, with `gh api -X POST repos/<owner>/<repo>/pulls/<n>/requested_reviewers -f 'reviewers[]=<login>'`.
 
-## Excuses
-
-| Excuse | Reality |
-|---|---|
-| "I can check this diff myself" | You are anchored on what you wrote. Start a reviewer. |
-| "The last commit is tiny" | Then its review is tiny too. |
-| "My prompt says no subagents" | That limits helpers, not reviewers. Only the user can waive a review. |
-| "All boxes are ticked" | The author ticked them. The final review proves them. |
-| "CI is green, that is the proof" | CI repeats the author's tests. Run it yourself, try the edges, write down what happened. |
-| "One more pass can't hurt" | It costs time and invites gold-plating. Stop at a clean pass. |
