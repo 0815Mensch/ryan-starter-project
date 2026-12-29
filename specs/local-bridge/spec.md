@@ -4,6 +4,8 @@
 The local model server (`tools/local-bridge`) refuses some `ask_local_llm` calls. The MCP client gets the reason, so
 the assistant that asked can correct its call.
 
+Cloud sessions never use the server, so starting a session there neither starts nor installs it.
+
 ## Acceptance criteria
 
 ### The client gets the reason
@@ -17,3 +19,14 @@ the assistant that asked can correct its call.
 ### The benchmark
 - [x] 4. Given a benchmark run that is refused this way, when the benchmark scores the task, then it reports the
   refusal and goes on with the other runs.
+
+### The start
+- [x] 5. Given a cloud session (`CLAUDE_CODE_REMOTE=true`), when Claude Code starts the `local-coder` server of
+  `.mcp.json`, then nothing is downloaded or installed, and the server is listed as failed to connect.
+- [x] 6. Given `CLAUDE_CODE_REMOTE` unset, when Claude Code starts that server, then it runs
+  `uv run --directory tools/local-bridge --locked server.py`, as before.
+- [ ] 7. Given the user's PC (Windows), when Claude Code starts in the repository, then `local-coder` connects, as
+  before.
+- [x] 8. Given the wiki's "Level 1" of the local model, when someone reads it, then it says that cloud sessions do
+  not start the server, and gives `uv run --directory tools/local-bridge --locked server.py` for assistants that do
+  not expand variables in `.mcp.json`.
