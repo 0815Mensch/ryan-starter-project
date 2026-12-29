@@ -10,7 +10,7 @@ A coding assistant does the coding. Who accepts a pull request is written in the
 | [Merging](../../.claude/skills/coordinating-subagents/merging.md) | What the master session may merge, and how |
 | [Spec-driven development](../../.claude/skills/spec-driven-development/SKILL.md) | The phases of every code change |
 | [Coding guidelines](../../.claude/skills/coding-guidelines/SKILL.md) | How code looks and how work is split into pull requests |
-| [Clean C#](../../.claude/skills/coding-guidelines/clean-csharp.md) | The strict C# standards, each with a bad and a good example |
+| [Clean C#](../../.claude/skills/coding-guidelines/clean-csharp.md) | The strict C# standards, with a bad and a good example where review checks the rule |
 | [Clean shell](../../.claude/skills/coding-guidelines/clean-shell.md) | The same standards for shell scripts and hooks |
 | [Clean Python](../../.claude/skills/coding-guidelines/clean-python.md) | The same standards for Python, with PEP 8 names |
 | [Brainstorming](../../.claude/skills/brainstorming/SKILL.md) | Agree a design with the user before a spec |

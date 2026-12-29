@@ -3,6 +3,7 @@
 The strict standards for C# code, tests too. Someone who knows little C# must be able to follow the code from top to bottom.
 
 - **(build)**: `dotnet build` refuses it. Fix the code. Never switch a rule off or raise a limit, unless an outside program dictates the shape: then for that one place, with the reason.
+- **(test)**: a test in the check refuses it; the rule names the test.
 - **(review)**: no tool finds it. Check your own diff against each of these before a review; a reviewer reports a break as Important.
 - Old code you touch follows them too.
 
@@ -40,17 +41,7 @@ private int _framesUntilRetry;  long elapsedTicks;                     // good
 ## Size and order
 
 ### 5. Small methods, files and lines (build)
-A method has at most 30 lines between its braces, a file 300 lines of code (empty and comment lines do not count), a line 120 characters. At most 3 `if`, loops or `try` inside each other. Split by meaning, into parts with a clear name, not in the middle.
-```csharp
-void Import() { /* 80 lines: read, check, convert, save */ }           // bad
-
-void Import(string path)                                               // good
-{
-    List<Row> rows = ReadRows(path);
-    ThrowIfInvalid(rows);
-    Save(ConvertToOrders(rows));
-}
-```
+A method has at most 30 lines between its braces, a file 300 lines of code (empty and comment lines do not count), a line 120 characters, and at most 3 `if`, loops or `try` inside each other; split by meaning, into parts with a clear name, not in the middle.
 
 ### 6. A list that does not fit on one line has one item per line (review)
 ```csharp
@@ -87,25 +78,10 @@ bool isListedTwice = !seen.Add(key);
 ```
 
 ### 9. No `? :` inside another `? :` (build)
-```csharp
-string label = isOpen ? "open" : isLocked ? "locked" : "closed";       // bad
-
-string label = state switch                                            // good
-{
-    DoorState.Open => "open",
-    DoorState.Locked => "locked",
-    _ => "closed",
-};
-```
+Use a `switch` expression instead.
 
 ### 10. A long condition gets names (build: more than 3 `&&`, `||` or `? :`)
-```csharp
-if (seat is null || seat.IsTaken || seat.IsBroken || seat.Row < FirstRow || seat.Row > LastRow)   // bad
-
-bool isFree = seat is { IsTaken: false, IsBroken: false };                                        // good
-bool isInHall = seat is { Row: >= FirstRow and <= LastRow };
-if (!isFree || !isInHall)
-```
+Name the parts of the condition in variables.
 
 ### 11. A chain computes a value, `foreach` does something * (review)
 ```csharp
@@ -175,15 +151,7 @@ if (!int.TryParse(text, out int number)) { return NoNumber; }          // good
 ```
 
 ### 18. No empty `catch` (build)
-Do something, or say in it why nothing is right.
-```csharp
-catch (IOException) { }                                                // bad
-
-catch (IOException)                                                    // good
-{
-    // Only a leftover temporary file: the next start deletes it.
-}
-```
+Do something in it, or say in a comment why nothing is right.
 
 ## Nothing double, nothing left over
 
@@ -198,13 +166,6 @@ void OnClose() => RunOrStop(shop.Close);
 
 ### 20. No leftovers * (build)
 No unused `using`, private method, its parameter, or local variable, no commented-out code, no `TODO`: writing-code-well says where an idea for later goes.
-```csharp
-// TODO: faster                                                        // bad
-// Order old = Load(path);
-Order order = Read(path);
-
-Order order = Read(path);                                              // good
-```
 
 ### 21. A comment stands on the line it explains and never names a ticket or pull request * (review)
 If one may stay at all, see "Comments" in [SKILL.md](SKILL.md). Whoever changes the code changes its comment too.
@@ -255,10 +216,7 @@ return await reader.ReadToEndAsync();                                  // good
 ### 25. A variable is declared with its type (build; patterns: review)
 `var` stands only where no type name can take its place: an anonymous type, or a pattern that must also match null.
 ```csharp
-var order = Read(path);                                                // bad: what comes back?
-Order order = Read(path);                                              // good
-
-var prices = menu.Select(dish => new { dish.Name, dish.Price });       // good: this type has no name
+if (order is { Total: var total })                                     // bad: write int total
 if (order is { Note: var note })                                       // good: the note may be null
 ```
 
@@ -293,8 +251,5 @@ guest = guest.Trim();                                                  // bad: t
 string trimmedGuest = guest.Trim();                                    // good
 ```
 
-### 29. A script tool that compiles more files carries their hash (review; `SharedCodeHashTests` in the check keeps it)
-`dotnet run tool.cs` rebuilds only when the entry file itself changed, so changed shared code in another file runs an old build unnoticed. So a tool with `#:property UsesSharedTools=true` carries `#:property SharedHash=<hash>` of the shared folder in its entry file, and a test keeps it current: `tools/pr-status/PrStatus.cs` and `tools/check-open-prs/CheckOpenPrs.cs` do it for `tools/shared`. When the shared code changes, the test names the line to write, and the check fails until it is written.
-```csharp
-#:property SharedHash=<hash>                                           // good: the entry file's hash of tools/shared
-```
+### 29. A script tool that compiles more files carries their hash (test: SharedCodeHashTests)
+A tool with `#:property UsesSharedTools=true` carries `#:property SharedHash=<hash>` of `tools/shared` in its entry file; a tool whose folder has more than one `.cs` file also carries `#:property ToolHash=<hash>` of its other files. A changed hash makes `dotnet run` rebuild.
