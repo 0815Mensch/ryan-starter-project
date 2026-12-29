@@ -20,7 +20,7 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 - Before a large diff or other long output, check its size (`git diff --stat`, a line count) and read only what you need.
 - Always write the failing test first, except for code no test can reach; see it fail, then make it pass. See it fail locally: never push a commit that fails on purpose, each red CI run mails the user.
 - Keep logic apart from the UI and outside systems, so it can be tested without them.
-- All code is C# and .NET, throwaway scripts too; git hooks, setup scripts and CI scripts may be shell.
+- All code is C# and .NET, throwaway scripts too, except Python in tools/local-bridge; git hooks, setup scripts and CI scripts may be shell.
 - A design that is on main is approved: never leave it marked draft or not approved.
 - Push only through the pre-push hook, which runs the full check with `origin/main` merged in ("The full check" below). `./install.sh` installs it; run it if `$(git rev-parse --git-path hooks)/pre-push` is missing. Never `--no-verify`: fix what it refuses.
 - A pull request that adds a document (`.md`, also under `specs/`), docs-only ones too, links it in `docs/README.md` or `docs/wiki/`. Its check is the full check, as "The full check" says.

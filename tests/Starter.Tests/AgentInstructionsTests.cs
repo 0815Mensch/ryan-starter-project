@@ -24,4 +24,16 @@ public class AgentInstructionsTests
 
         Assert.Empty(unlinked);
     }
+
+    [Fact]
+    public void Assert_writing_code_well_names_the_python_exception()
+    {
+        string skill = Path.Combine(Repository.FindRoot(), ".claude", "skills", "writing-code-well", "SKILL.md");
+        string text = File.ReadAllText(skill);
+
+        Assert.Contains(
+            "- All code is C# and .NET, throwaway scripts too, except Python in tools/local-bridge;",
+            text,
+            StringComparison.Ordinal);
+    }
 }
