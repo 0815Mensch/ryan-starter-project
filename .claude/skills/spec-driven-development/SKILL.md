@@ -70,8 +70,8 @@ Plan review with reviewing-work, until a clean pass. Write no code before it.
 
 ## 5. Implement slices
 - Test first, smallest diff. Run the tests after each slice.
-- If the directory is a git repo whose baseline is committed, put each slice on its own branch, one commit each. When a branch is stacked: coordinating-subagents, "Pull requests and branches".
-- Open PRs without asking. Never merge them: the user does. Only the coordinating session may merge some, as [merging.md](../coordinating-subagents/merging.md) says.
+- If the directory is a git repo whose baseline is committed, put each slice on its own branch, one commit each. Stack a branch only if it cannot build or make sense on main alone; otherwise it goes straight onto main. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
+- Open PRs without asking. Never merge them: the user does. The coordinating session alone may merge some, as [merging.md](../coordinating-subagents/merging.md) says.
 - Write and update each description with writing-pr-descriptions.
 
 ## 6. Review code against spec
@@ -120,4 +120,13 @@ Final review with reviewing-work, until a clean pass. For a spec with several sl
 **All of these mean: create or fix the spec, then continue from the earliest skipped phase.**
 
 ## Final message
-Short summary: what changed, slice list, assumptions, every open box (phase 8) and ideas for later (writing-code-well). No process recap. A dispatched session has no final message to the user: decisions and assumptions go into a PR comment, open boxes into its "Proof of testing" comment, ideas for later under "Not included" in its PR description (writing-pr-descriptions, "Template"), and its last turn ends with its one line (coordinating-subagents, "Messages and reports").
+Short summary: what changed, slice list, assumptions, every open box (phase 8) and ideas for later (writing-code-well). No process recap. A dispatched session has no final message to the user: decisions and assumptions go into a PR comment, open boxes into its "Proof of testing" comment, ideas for later under "Not included" in its PR description (writing-pr-descriptions, "Template"), and its last turn ends with its one line (see "A dispatched session" below).
+
+## A dispatched session
+
+- Name the session with its PR number as soon as it has one.
+- Never work around a refusal.
+- Send no messages to the coordinating session: no progress, no list of what was tried, no subagent reports. Your last turn ends with one line, `READY <PR URL>`, `BLOCKED <what you need>` or `DECIDED <what the user decided>`, and nothing follows it.
+- Subscribe to your PR (`subscribe_pr_activity`) when you open it, take it over or work on it again. Just before your READY line, unsubscribe (`unsubscribe_pr_activity`) and stay unsubscribed.
+- Schedule no checks (no `send_later`): comments on your PR are read at the coordinating session's daily check.
+- Every subagent that writes gets a worktree.

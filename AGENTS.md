@@ -6,11 +6,7 @@ For any coding assistant and model working in this repository.
 
 ## First session (delete when setup is done)
 
-This applies only when the git remote of this repository is not `0815Mensch/ryan-starter-project` (compare without case), or when there is no remote. In the starter itself, skip this section.
-
-- In your first reply, offer the setup, unasked, and link the guide. Once the project is on GitHub, link it as a full URL: `https://github.com/<owner>/<repo>/blob/main/docs/setup-guide.md`, where `<owner>/<repo>` comes from `git remote get-url origin`. Before that (no remote, or nothing pushed yet), link the file `docs/setup-guide.md` in this repository and say that the GitHub link works after the first push.
-- If the user accepts, load the project-setup skill and follow it.
-- The project-setup skill deletes this section before the first commit of the project, so the pushed project no longer offers setup.
+- If the git remote is not `0815Mensch/ryan-starter-project` (or there is none), read [docs/first-session.md](docs/first-session.md) before your first reply, and follow it.
 
 ## Keep calls small
 
@@ -40,15 +36,4 @@ The rules of this project are skills, one folder each in `.claude/skills`. Your 
 
 ## Local model (only where its tools exist)
 
-A session on a PC with the `local-coder` server (`.mcp.json`, `tools/local-bridge`) has these tools. Cloud sessions do not: there, work as usual.
-
-- Before reading whole files, look with `search_codebase`. Run `index_codebase` first, and again after files changed.
-- Search with `paths_only` when the place is enough.
-- Hand routine work to `ask_local_llm`: file summaries, log reading, boilerplate, small isolated functions. Name files in `files` (with `repo_path`); pasting their text costs what delegating should save.
-- The model knows nothing of this project. For code, pass `skills=["coding-guidelines"]`, so the server attaches the rules.
-- Delegate: finding something in a log or a long file, summaries, a first look for simple bugs, plain records and other boilerplate.
-- Do not delegate: working out what code does when run, parsers and other logic, code that has to follow the project rules. Which work a model may take is decided by its benchmark, `docs/wiki/local-model.md`.
-- Leave thinking off: it makes answers much slower.
-- Its output is a draft from a small model. Check it against the code before using it; it never replaces a review, a test or a decision.
-- Never put secrets into a prompt.
-- At the end of a coding session, or when asked to free video memory, call `unload_local_llm`.
+- Where the `local-coder` tools exist (a PC with `.mcp.json` and `tools/local-bridge`), read the section "For the coding agent" of [docs/wiki/local-model.md](docs/wiki/local-model.md) before your first call, and follow it. Cloud sessions do not have these tools: work as usual there.
