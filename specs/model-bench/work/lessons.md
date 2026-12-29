@@ -88,3 +88,4 @@ Fixes for step 3 are committed on `model-bench-3-grading` but their re-review wa
 - A property added to a record that `RunKey` serializes (`Limits`, `ModelIds`) changes every key, and so makes every stored result outdated. Use a method, or accept it knowingly.
 - The review and fix prompts and the verdict reading are in the key only for setups with a reviewer, as embedded sources (`RuleSource.CountsFor`). A new file of the review rounds must be added there.
 - Copying a changed folder over the start: remove the folders that become empty too, or a file that took a folder's name cannot be written.
+- A test that starts bubblewrap through `bash -c` needs `UserShell`: bash replaces itself with its last command, so `--die-with-parent` then watches the test's pool thread and kills the command (exit code 137) when that thread ends.
