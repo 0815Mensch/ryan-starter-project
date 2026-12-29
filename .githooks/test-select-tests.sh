@@ -12,8 +12,19 @@ git config --global user.name test
 git config --global user.email test@localhost
 git config --global init.defaultBranch main
 failed=0
-all_tests='test-check.sh test-select-tests.sh test-pre-push.sh test-block-merge.sh local-bridge model-bench'
-all_tests="$all_tests jira pr-status check-open-prs wait-job tool-folders"
+all_tests='
+  test-check.sh
+  test-select-tests.sh
+  test-pre-push.sh
+  test-block-merge.sh
+  local-bridge
+  model-bench
+  jira
+  pr-status
+  check-open-prs
+  wait-job
+  tool-folders
+'
 
 expect_skipped() {
   case_name=$1 wanted=$2
@@ -29,9 +40,11 @@ expect_every_test_due() { expect_skipped "$1" ''; }
 expect_due() {
   due_case=$1
   shift
+  due_tests=" $* "
   skipped=
+  # Split on purpose: one word per test.
   for test_name in $all_tests; do
-    case " $* " in
+    case $due_tests in
       *" $test_name "*) ;;
       *) skipped="$skipped${skipped:+ }$test_name" ;;
     esac
@@ -39,12 +52,14 @@ expect_due() {
   expect_skipped "$due_case" "$skipped"
 }
 write_file() {
-  mkdir -p "$(dirname "$1")"
-  echo "${2:-changed}" >"$1"
+  written_file=$1 content=${2:-changed}
+  mkdir -p "$(dirname "$written_file")"
+  echo "$content" >"$written_file"
 }
 commit_all() {
+  message=$1
   git add --all
-  git commit --quiet --message "$1"
+  git commit --quiet --message "$message"
 }
 return_to_main_files() {
   git checkout --quiet --force topic
@@ -98,8 +113,23 @@ starter_tool_tests='jira pr-status check-open-prs wait-job tool-folders'
   expect_due_for 'docs/a note.md'
 }
 
-for file in .githooks/check .githooks/select-tests.sh install.sh global.json Directory.Build.props Starter.slnx \
-  .editorconfig .gitattributes .gitignore Analyzers.globalconfig CodeMetricsConfig.txt SonarLint.xml; do
+for file in \
+  .githooks/check \
+  .githooks/select-tests.sh \
+  install.sh \
+  global.json \
+  Directory.Build.props \
+  Starter.slnx \
+  nuget.config \
+  NuGet.config \
+  NuGet.Config \
+  .editorconfig \
+  .globalconfig \
+  .gitattributes \
+  .gitignore \
+  Analyzers.globalconfig \
+  CodeMetricsConfig.txt \
+  SonarLint.xml; do
   return_to_main_files
   write_file "$file"
   expect_every_test_due "$file, which every test reads, differs"
@@ -183,6 +213,8 @@ expect_due 'the mock git passes on'
 export QUOTING_GIT_ARGUMENT=--others
 expect_every_test_due 'a file name git can only print quoted'
 unset QUOTING_GIT_ARGUMENT
+# Without an untracked file, a lost list of changes would look like no difference.
+write_file tools/jira/new.cs
 for argument in --show-current --verify -v --name-only --others; do
   export FAILING_GIT_ARGUMENT="$argument"
   expect_every_test_due "git fails on $argument"

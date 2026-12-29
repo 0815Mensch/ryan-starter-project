@@ -12,28 +12,37 @@ export HOOK_LOG="$tmp/hooks.log"
 
 plain_test_run='test -c Release --no-build --no-progress --no-ansi'
 jira_classes='Starter.Tests.Jira*'
-other_tool_classes='Starter.Tests.PrStatusTests Starter.Tests.CheckOpenPrsTests Starter.Tests.WaitJobTests'
+other_tool_classes=Starter.Tests.PrStatusTests
+other_tool_classes="$other_tool_classes Starter.Tests.CheckOpenPrsTests"
+other_tool_classes="$other_tool_classes Starter.Tests.WaitJobTests"
 other_tool_classes="$other_tool_classes Starter.Tests.ToolFolderTests"
 skipped_hooks='test-check.sh test-select-tests.sh test-pre-push.sh'
 skipped_tools='model-bench jira pr-status check-open-prs wait-job tool-folders'
 
 run_selection() {
+  selection_case=$1
   : >"$HOOK_LOG"
   rm -f "$UV_MARK"
   run_as_is green
-  expect_pass "$1"
+  expect_pass "$selection_case"
 }
 expect_skipped_line() {
-  grep -qxF -- "Skipped, same as origin/main: $2" "$tmp/out" || fail "$1: want these skipped: $2"
+  selection_case=$1 wanted_names=$2
+  grep -qxF -- "Skipped, same as origin/main: $wanted_names" "$tmp/out" ||
+    fail "$selection_case: want these skipped: $wanted_names"
 }
 expect_hooks_run() {
-  [ "$(sort "$HOOK_LOG" | tr '\n' ' ')" = "$2" ] || fail "$1: want to run '$2', got $(cat "$HOOK_LOG")"
+  selection_case=$1 wanted_hooks=$2
+  [ "$(sort "$HOOK_LOG" | tr '\n' ' ')" = "$wanted_hooks" ] ||
+    fail "$selection_case: want to run '$wanted_hooks', got $(cat "$HOOK_LOG")"
 }
 expect_test_run() {
-  grep -qxF -- "$2" "$DOTNET_LOG" || fail "$1: dotnet did not get: $2"
+  selection_case=$1 wanted_line=$2
+  grep -qxF -- "$wanted_line" "$DOTNET_LOG" || fail "$selection_case: dotnet did not get: $wanted_line"
 }
-filtered_test_run() {
-  echo "$plain_test_run --filter-not-class $1 --ignore-exit-code 8"
+print_filtered_test_run() {
+  left_out_classes=$1
+  echo "$plain_test_run --filter-not-class $left_out_classes --ignore-exit-code 8"
 }
 
 run_selection 'no tool or hook differs'
@@ -41,7 +50,7 @@ expect_skipped_line 'no tool or hook differs' "$skipped_hooks test-block-merge.s
 expect_hooks_run 'no tool or hook differs' ''
 [ ! -f "$UV_MARK" ] || fail 'no tool or hook differs: Python tests ran'
 expect_test_run 'no tool or hook differs' \
-  "$(filtered_test_run "ModelBench.* Toolshed.* $jira_classes $other_tool_classes")"
+  "$(print_filtered_test_run "ModelBench.* Toolshed.* $jira_classes $other_tool_classes")"
 [ "$(wc -c <"$tmp/out")" -le 200 ] || fail 'no tool or hook differs: more than 200 bytes'
 
 write_script tests/new.sh 'true' 'cd /nowhere'
@@ -50,7 +59,7 @@ expect_finding 'a broken script beside skipped tests' tests/new.sh SC2164
 mkdir -p tools/jira
 echo changed >tools/jira/Jira.cs
 run_selection 'the Jira tool differs'
-expect_test_run 'the Jira tool differs' "$(filtered_test_run "ModelBench.* Toolshed.* $other_tool_classes")"
+expect_test_run 'the Jira tool differs' "$(print_filtered_test_run "ModelBench.* Toolshed.* $other_tool_classes")"
 rm -r tools
 
 mkdir -p tools/local-bridge
@@ -74,8 +83,12 @@ rm .claude/settings.json
 export CHECK_ALL_TESTS=yes
 run_selection 'every test forced'
 ! grep -q '^Skipped' "$tmp/out" || fail 'every test forced: something was skipped'
-expect_hooks_run 'every test forced' \
-  '.claude/hooks/test-block-merge.sh .githooks/test-check.sh .githooks/test-pre-push.sh .githooks/test-select-tests.sh '
+every_hook_test=$(printf '%s ' \
+  .claude/hooks/test-block-merge.sh \
+  .githooks/test-check.sh \
+  .githooks/test-pre-push.sh \
+  .githooks/test-select-tests.sh)
+expect_hooks_run 'every test forced' "$every_hook_test"
 [ -f "$UV_MARK" ] || fail 'every test forced: want the Python tests'
 expect_test_run 'every test forced' "$plain_test_run"
 unset CHECK_ALL_TESTS

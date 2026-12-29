@@ -1,21 +1,53 @@
 #!/bin/sh
 set -euf
 
-all_tests='test-check.sh test-select-tests.sh test-pre-push.sh test-block-merge.sh local-bridge model-bench
-  jira pr-status check-open-prs wait-job tool-folders'
-read_by_every_test='.githooks/check .githooks/select-tests.sh install.sh global.json Directory.* *.slnx
-  .editorconfig .gitattributes .gitignore Analyzers.globalconfig CodeMetricsConfig.txt SonarLint.xml'
+all_tests='
+  test-check.sh
+  test-select-tests.sh
+  test-pre-push.sh
+  test-block-merge.sh
+  local-bridge
+  model-bench
+  jira
+  pr-status
+  check-open-prs
+  wait-job
+  tool-folders
+'
+read_by_every_test='
+  .githooks/check
+  .githooks/select-tests.sh
+  install.sh
+  global.json
+  Directory.*
+  *.slnx
+  nuget.config
+  NuGet.config
+  NuGet.Config
+  .editorconfig
+  .globalconfig
+  .gitattributes
+  .gitignore
+  Analyzers.globalconfig
+  CodeMetricsConfig.txt
+  SonarLint.xml
+'
 
 # A file a test reads that is missing here lets the check skip that test.
 list_inputs() {
+  reading_test=$1
   starter_tool_inputs='tools/shared/* tests/Starter.Tests/*'
-  case $1 in
+  case $reading_test in
     test-check.sh | test-select-tests.sh | test-pre-push.sh) printf '%s\n' '.githooks/*' ;;
     test-block-merge.sh) printf '%s\n' '.claude/hooks/* .claude/settings.json' ;;
     local-bridge)
-      printf '%s\n' 'tools/local-bridge/* .claude/skills/coding-guidelines/*
-        .claude/skills/writing-pr-descriptions/* .githooks/pre-push .claude/hooks/block-merge.sh
-        src/Starter.Core/Greeting.cs'
+      printf '%s\n' \
+        'tools/local-bridge/*' \
+        '.claude/skills/coding-guidelines/*' \
+        '.claude/skills/writing-pr-descriptions/*' \
+        .githooks/pre-push \
+        .claude/hooks/block-merge.sh \
+        src/Starter.Core/Greeting.cs
       ;;
     model-bench) printf '%s\n' 'tools/model-bench/* tools/shared/*' ;;
     jira) printf '%s\n' "tools/jira/* $starter_tool_inputs" ;;
@@ -23,13 +55,19 @@ list_inputs() {
     check-open-prs) printf '%s\n' "tools/check-open-prs/* .githooks/* $starter_tool_inputs" ;;
     wait-job) printf '%s\n' "tools/wait-job/* $starter_tool_inputs" ;;
     tool-folders)
-      printf '%s\n' "tools/pr-status/* tools/check-open-prs/* $starter_tool_inputs
-        skills/* .claude/skills/* .agents/skills/* specs/pr-status/* specs/check-open-prs/*"
+      printf '%s\n' \
+        'tools/pr-status/*' \
+        'tools/check-open-prs/*' \
+        "$starter_tool_inputs" \
+        'skills/*' \
+        '.claude/skills/*' \
+        '.agents/skills/*' \
+        'specs/pr-status/*' \
+        'specs/check-open-prs/*'
       ;;
   esac
 }
 
-# Fails where the difference cannot be told. set -e does not work in a function before ||.
 list_changed_files() {
   branch=$(git branch --show-current) || return 1
   [ "$branch" != main ] || return 1
@@ -62,9 +100,9 @@ list_changed_files >"$changed_files" || exit 0
 ! grep --quiet '^"' "$changed_files" || exit 0
 
 skipped_tests=
+# The lists are split on purpose: one word per test or pattern.
 for test_name in $all_tests; do
   inputs=$(list_inputs "$test_name")
-  # Each list is split on purpose.
   # shellcheck disable=SC2086
   is_any_changed $read_by_every_test $inputs || skipped_tests="$skipped_tests${skipped_tests:+ }$test_name"
 done
