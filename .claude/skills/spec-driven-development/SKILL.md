@@ -70,8 +70,8 @@ Plan review with reviewing-work, until a clean pass. Write no code before it.
 
 ## 5. Implement slices
 - Test first, smallest diff. Run the tests after each slice.
-- If the directory is a git repo whose baseline is committed, put each slice on its own branch, one commit each. When a branch is stacked: coordinating-subagents, "Pull requests and branches".
-- Open PRs without asking. Never merge them: the user does. Only the coordinating session may merge some, as [merging.md](../coordinating-subagents/merging.md) says.
+- If the directory is a git repo whose baseline is committed, put each slice on its own branch, one commit each. Stack a branch only if it cannot build or make sense on main alone; otherwise it goes straight onto main. Check this again whenever the stack changes, and move a PR that no longer needs the stack onto main. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
+- Open PRs without asking. Never merge them: the user does. The coordinating session alone may merge some, as [merging.md](../coordinating-subagents/merging.md) says.
 - Write and update each description with writing-pr-descriptions.
 
 ## 6. Review code against spec
@@ -90,7 +90,7 @@ After implementation. A spec with several slices is finalized in the last slice'
 5. Tick `[x]` for every criterion that is fulfilled and tested. A criterion only the user can check, such as behaviour on real hardware, stays `[ ]` until they confirm it.
 
 ## 9. Final review
-Final review with reviewing-work, until a clean pass. For a spec with several slices, only the last slice's PR gets it. Then the Proof of testing comment (reviewing-work). Only then call the PR ready.
+Final review with reviewing-work, until a clean pass. For a spec with several slices, only the last slice's PR gets it. Then the Proof of testing comment (reviewing-work). Only then call the PR ready. An exact-text change (reviewing-work, "Docs changes") has no review.
 
 ## Rationalizations
 | Excuse | Reality |
@@ -110,14 +110,14 @@ Final review with reviewing-work, until a clean pass. For a spec with several sl
 - Final message says a phase was skipped "because of urgency"
 - A security or review phase reported as "not done"
 - Finalize skipped on the last slice, or `work/` still present then
-- A PR called ready without a clean review for its phase (final review, or for an earlier slice its code and security pass) or a Proof of testing comment
+- A PR called ready without a clean review for its phase (final review, or for an earlier slice its code and security pass; none for an exact-text change, reviewing-work) or a Proof of testing comment
 - A box ticked before finalize, or without a passing test or the user's confirmation
 - A Critical or Important fix that no fresh reviewer looked at
-- A commit that no reviewer saw
+- A commit that no reviewer saw, unless it fixes only Minor findings
 - A review pass done in your own context, or a reviewer reused across passes
 - An assumption deleted at finalize that the code depends on
 
 **All of these mean: create or fix the spec, then continue from the earliest skipped phase.**
 
 ## Final message
-Short summary: what changed, slice list, assumptions, every open box (phase 8) and ideas for later (writing-code-well). No process recap. A dispatched session has no final message to the user: decisions and assumptions go into a PR comment, open boxes into its "Proof of testing" comment, ideas for later under "Not included" in its PR description (writing-pr-descriptions, "Template"), and its last turn ends with its one line (coordinating-subagents, "Messages and reports").
+Short summary: what changed, slice list, assumptions, every open box (phase 8) and ideas for later (writing-code-well). No process recap. A dispatched session has no final message to the user: decisions and assumptions go into a PR comment, open boxes into its "Proof of testing" comment, ideas for later under "Not included" in its PR description (writing-pr-descriptions, "Template"), and its last turn ends with its one line (AGENTS.md, "Dispatched sessions").

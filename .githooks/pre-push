@@ -16,6 +16,27 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 
+has_passed_before() {
+  [ -f "$tree/.githooks/passed-check.sh" ] && (cd "$tree" && sh .githooks/passed-check.sh find "$base")
+}
+
+has_only_new_document_text() {
+  [ -f "$tree/.githooks/check-docs.sh" ] || return 1
+  [ -f "$tree/.githooks/passed-check.sh" ] || return 1
+  (cd "$tree" && sh .githooks/passed-check.sh find-code)
+}
+
+choose_check() {
+  pushed_ref=$1
+  if has_only_new_document_text; then
+    echo "pre-push: $pushed_ref differs from files that passed the check only in the text of docs," \
+      "running only the docs tests" >&2
+    echo .githooks/check-docs.sh
+  else
+    echo .githooks/check
+  fi
+}
+
 check_commit() {
   git worktree add -q --detach "$tree" "$1" || refuse "cannot check out $2"
   [ -z "$base" ] || git -C "$tree" merge -q --no-edit "$base" >&2 || {
@@ -26,7 +47,12 @@ check_commit() {
     refuse "$2 has conflict markers"
   fi
   [ -f "$tree/.githooks/check" ] || refuse "$2 has no .githooks/check, also after merging origin/main"
-  (cd "$tree" && sh .githooks/check) </dev/null >&2 || refuse "$2 does not pass with origin/main merged"
+  if has_passed_before; then
+    echo "pre-push: $2 already passed the check with this origin/main, not run again" >&2
+  else
+    chosen_check=$(choose_check "$2")
+    (cd "$tree" && sh "$chosen_check") </dev/null >&2 || refuse "$2 does not pass with origin/main merged"
+  fi
   git worktree remove --force "$tree"
 }
 
@@ -36,7 +62,7 @@ find_base() {
   case $? in
     2) base= ;;
     0) git fetch -q origin +refs/heads/main:refs/remotes/origin/main || refuse 'cannot fetch origin/main'
-       base=origin/main ;;
+       base=$(git rev-parse refs/remotes/origin/main) ;;
     *) refuse 'cannot fetch origin/main' ;;
   esac
 }

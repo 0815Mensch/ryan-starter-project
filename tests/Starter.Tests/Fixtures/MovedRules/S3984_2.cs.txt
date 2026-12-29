@@ -1,0 +1,12 @@
+namespace Examples.S3984Form2;
+
+internal static class Table
+{
+    public static void Seat(int guests)
+    {
+        if (guests < 0)
+        {
+            new ArgumentOutOfRangeException(nameof(guests));
+        }
+    }
+}

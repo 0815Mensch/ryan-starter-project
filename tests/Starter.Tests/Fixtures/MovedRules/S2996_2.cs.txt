@@ -1,0 +1,9 @@
+namespace Examples.S2996Form2;
+
+internal static class Sink
+{
+    [ThreadStatic]
+    private static object? _plate = null;
+
+    public static object? FindPlate() => _plate;
+}
