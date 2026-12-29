@@ -23,6 +23,7 @@ public static class WrapperLaunches
         [Wrapper.OpenCode] = new OpenCodeLaunch(),
         [Wrapper.Codex] = new CodexLaunch(),
         [Wrapper.Pi] = new PiLaunch(),
+        [Wrapper.Qwen] = new QwenLaunch(),
     };
 
     public static bool IsBuilt(Wrapper wrapper) => Built.ContainsKey(wrapper);

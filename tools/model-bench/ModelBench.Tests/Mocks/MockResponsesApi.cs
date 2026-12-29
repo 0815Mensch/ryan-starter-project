@@ -15,28 +15,47 @@ internal static class MockResponsesApi
     private static async Task StreamAsync(HttpContext context, MockAnswer answer)
     {
         context.Response.ContentType = "text/event-stream";
-        await MockStream.WriteAsync(context, DescribeEvent("response.created", DescribeResponse("in_progress")));
+        int sequence = 0;
+        Task WriteNumberedAsync(JsonObject data)
+        {
+            data["sequence_number"] = sequence++;
+            return MockStream.WriteAsync(context, data);
+        }
+
+        await WriteNumberedAsync(DescribeEvent("response.created", DescribeResponse("in_progress")));
         Task rest = answer switch
         {
             CutOffAnswer => MockStream.CutOffAsync(context),
             StreamErrorAnswer error => context.Response.WriteAsync(
                 $"data: {DescribeError(error.Message).ToJsonString()}\n\n"),
-            _ => StreamItemAsync(context, answer),
+            _ => StreamItemAsync(answer, WriteNumberedAsync),
         };
         await rest;
     }
 
-    private static async Task StreamItemAsync(HttpContext context, MockAnswer answer)
+    private static async Task StreamItemAsync(MockAnswer answer, Func<JsonObject, Task> writeAsync)
     {
-        foreach (string type in (string[])["response.output_item.added", "response.output_item.done"])
+        await writeAsync(DescribeItemEvent("response.output_item.added", answer));
+        if (answer is not ToolAnswer)
         {
-            await MockStream.WriteAsync(
-                context,
-                new JsonObject { ["type"] = type, ["output_index"] = 0, ["item"] = DescribeItem(answer) });
+            await writeAsync(DescribeTextDelta(answer.ReadText()));
         }
 
-        await MockStream.WriteAsync(context, DescribeEvent("response.completed", DescribeCompleted(answer)));
+        await writeAsync(DescribeItemEvent("response.output_item.done", answer));
+        await writeAsync(DescribeEvent("response.completed", DescribeCompleted(answer)));
     }
+
+    private static JsonObject DescribeItemEvent(string type, MockAnswer answer) =>
+        new JsonObject { ["type"] = type, ["output_index"] = 0, ["item"] = DescribeItem(answer) };
+
+    private static JsonObject DescribeTextDelta(string text) => new JsonObject
+    {
+        ["type"] = "response.output_text.delta",
+        ["item_id"] = "msg_mock",
+        ["output_index"] = 0,
+        ["content_index"] = 0,
+        ["delta"] = text,
+    };
 
     private static JsonObject DescribeEvent(string type, JsonObject response) =>
         new JsonObject { ["type"] = type, ["response"] = response };

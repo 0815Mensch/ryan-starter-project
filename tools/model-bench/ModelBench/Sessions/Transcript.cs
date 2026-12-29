@@ -88,6 +88,19 @@ internal static class JsonReading
     public static IEnumerable<JsonElement> ReadObjects(string output) =>
         SplitLines(output).Select(ReadObject).OfType<JsonElement>();
 
+    // Nothing for text that is not whole JSON, as a program that was stopped leaves it.
+    public static JsonElement ReadValue(string text)
+    {
+        try
+        {
+            return JsonElement.Parse(text);
+        }
+        catch (JsonException)
+        {
+            return default;
+        }
+    }
+
     public static JsonElement Find(this JsonElement element, string name) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out JsonElement value)
             ? value
@@ -119,14 +132,7 @@ internal static class JsonReading
 
     private static JsonElement? ReadObject(string line)
     {
-        try
-        {
-            JsonElement entry = JsonElement.Parse(line);
-            return entry.ValueKind == JsonValueKind.Object ? entry : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        JsonElement entry = ReadValue(line);
+        return entry.ValueKind == JsonValueKind.Object ? entry : null;
     }
 }
