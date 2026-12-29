@@ -34,7 +34,7 @@ case $MOCK in
 esac
 MOCK
 chmod +x "$tmp/side-by-side"/*
-export MARKS="$tmp/marks" MARK_WAIT_TRIES=100 MOCK_RUN_SECONDS=2
+export MARKS="$tmp/marks" MARK_WAIT_TRIES=100 MOCK_RUN_SECONDS=2 AWAIT_MARK="$tmp/side-by-side/await-mark"
 path_without_side_by_side=$PATH
 PATH="$tmp/side-by-side:$PATH"
 
@@ -43,21 +43,21 @@ check_side_by_side() {
   forget_marks
   check_clean_checkout "$1"
 }
-interrupt_both_runs() {
+interrupt_check() {
+  mock_case=$1
+  shift
   forget_marks
   forget_passes
   # The inner bash expands them.
   # shellcheck disable=SC2016
-  MOCK=ctrl-c env --default-signal=INT bash -c '
+  MOCK=$mock_case env --default-signal=INT bash -c '
     set -m
     sh .githooks/check &
     check_job=$!
-    await-mark dotnet-started && await-mark python-started
+    for mark; do "$AWAIT_MARK" "$mark" || break; done
     kill -INT -- "-$check_job"
-    wait "$check_job"' >"$tmp/out" 2>&1
+    wait "$check_job"' bash "$@" >"$tmp/out" 2>&1
   got=$?
-  # A mock that lives on has left its mark by then.
-  sleep $((MOCK_RUN_SECONDS + 1))
 }
 
 check_side_by_side both-pass
@@ -75,7 +75,9 @@ refuses 'a failing Python test'
 says 'FAIL: test_probe'
 expect_not_recorded 'a failing Python test'
 
-interrupt_both_runs
+interrupt_check ctrl-c dotnet-started python-started
+# A mock that lives on has left its mark by then.
+sleep $((MOCK_RUN_SECONDS + 1))
 refuses 'Ctrl-C'
 [ ! -f "$MARKS/dotnet-survived" ] || fail 'Ctrl-C: want dotnet test stopped'
 [ ! -f "$MARKS/python-survived" ] || fail 'Ctrl-C: want the Python tests stopped'

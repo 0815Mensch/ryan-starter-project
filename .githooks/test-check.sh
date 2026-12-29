@@ -54,26 +54,10 @@ git init -q
 mkdir -p .githooks .claude/hooks tests
 cp "$here/check" "$here/check-docs.sh" "$here/check-shell.sh" "$here/passed-check.sh" .githooks/
 hook_tests='.githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh .githooks/test-check.sh'
-cat >"$tmp/hook-test" <<'MOCK'
-#!/bin/sh
-[ "$BROKEN" != "$0" ] || { echo "FAIL mock"; exit 1; }
-name=${0##*/}
-if [ "$MOCK" = beside ]; then
-  [ "$name" != test-check.sh ] || [ -f "$MARKS/shellcheck-ended" ] || { echo 'FAIL before shellcheck'; exit 1; }
-  echo "$0 starts"
-  : >"$MARKS/$name"
-  "$AWAIT_MARK" build || exit 1
-  echo "$0 ends"
-fi
-if [ -n "${HOOK_SECONDS-}" ]; then
-  : >"$MARKS/$name"
-  sleep "$HOOK_SECONDS"
-  : >"$MARKS/$name.ended"
-fi
-echo 'all pass'
-MOCK
-for hook_test in $hook_tests; do
-  cp "$tmp/hook-test" "$hook_test"
+for t in $hook_tests; do
+  # The mock expands them when it runs.
+  # shellcheck disable=SC2016
+  printf '%s\n' '#!/bin/sh' '[ "$BROKEN" != "$0" ] || { echo "FAIL mock"; exit 1; }; echo "all pass"' >"$t"
 done
 echo '{}' >tests/packages.lock.json
 echo base >tracked.txt
@@ -341,54 +325,8 @@ expect_not_recorded 'an interrupted check'
 # shellcheck source=/dev/null
 . "$here/test-check-side-by-side.sh"
 
-mkdir -p "$tmp/mock-cache/shellcheck-v0.11.0"
-cat >"$tmp/mock-cache/shellcheck-v0.11.0/shellcheck" <<'MOCK'
-#!/bin/sh
-[ "$MOCK" = beside ] || exit 0
-: >"$MARKS/shellcheck"
-"$AWAIT_MARK" restore && "$AWAIT_MARK" test-pre-push.sh && "$AWAIT_MARK" test-block-merge.sh || exit 1
-: >"$MARKS/shellcheck-ended"
-MOCK
-cp "$tmp/mock-cache/shellcheck-v0.11.0/shellcheck" "$tmp/mock-cache/shellcheck-v0.11.0/shellcheck.exe"
-chmod +x "$tmp/mock-cache/shellcheck-v0.11.0"/*
-cache_of_computer=${XDG_CACHE_HOME-}
-export XDG_CACHE_HOME="$tmp/mock-cache" AWAIT_MARK="$tmp/side-by-side/await-mark"
-
-check_side_by_side beside
-[ "$got" = 0 ] || fail 'all beside restore and build: want a pass'
-for hook_test in .githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh; do
-  grep --after-context=1 --line-regexp --fixed-strings "$hook_test starts" "$tmp/out" |
-    grep --quiet --line-regexp --fixed-strings "$hook_test ends" ||
-    fail "$hook_test: want its output in one piece"
-done
-
-export HOOK_SECONDS=1
-check_side_by_side build
-refuses 'a build error beside the hook tests'
-says 'error CS0103'
-[ -f "$MARKS/test-pre-push.sh.ended" ] || fail 'a build error: want an end only after the hook tests'
-
-forget_marks
-forget_passes
-# Long enough to still run at the Ctrl-C, and the check returns only after them.
-export HOOK_SECONDS=5
-# The inner bash expands them.
-# shellcheck disable=SC2016
-MOCK=green env --default-signal=INT bash -c '
-  set -m
-  sh .githooks/check &
-  check_job=$!
-  "$AWAIT_MARK" test-pre-push.sh && "$AWAIT_MARK" test-block-merge.sh && "$AWAIT_MARK" test-check.sh
-  kill -INT -- "-$check_job"
-  wait "$check_job"' >"$tmp/out" 2>&1
-got=$?
-refuses 'Ctrl-C during the hook tests'
-expect_not_recorded 'Ctrl-C during the hook tests'
-for hook_test in $hook_tests; do
-  [ ! -f "$MARKS/${hook_test##*/}.ended" ] || fail "Ctrl-C: want $hook_test stopped"
-done
-unset HOOK_SECONDS
-export XDG_CACHE_HOME="$cache_of_computer"
+# shellcheck source=/dev/null
+. "$here/test-check-run-beside.sh"
 
 echo 'disable=SC2164' >.shellcheckrc
 export SHELLCHECK_OPTS=--exclude=SC2164
