@@ -1,0 +1,15 @@
+namespace Examples.S3217Form2;
+
+internal static class Coins
+{
+    public static int Sum(long[] amounts)
+    {
+        int total = 0;
+        foreach (int amount in amounts)
+        {
+            total += amount;
+        }
+
+        return total;
+    }
+}

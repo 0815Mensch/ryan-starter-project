@@ -36,7 +36,6 @@ dotnet_diagnostic.S125.severity = warning
 dotnet_diagnostic.S134.severity = warning
 dotnet_diagnostic.S1067.severity = warning
 dotnet_diagnostic.S1121.severity = warning
-dotnet_diagnostic.S1128.severity = warning
 dotnet_diagnostic.S1135.severity = warning
 dotnet_diagnostic.S1144.severity = warning
 dotnet_diagnostic.S1172.severity = warning

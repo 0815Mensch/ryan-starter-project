@@ -154,6 +154,9 @@ In `WorkspaceTests.CopiedFiles` add `"Analyzers.globalconfig"` before `"CodeMetr
 
 **Moved (10):** S1110>IDE0047; S1128>IDE0005; S1172>IDE0060; S1481>IDE0059 CS0168; S1854>IDE0059; S2292>IDE0032; S2681>IDE0011; S2933>IDE0044; S3217>IDE0220; S4201>IDE0078
 
+**Result:** 3 moved: S1110, S1128 and S3217. The other 7 let a form through and stay on 9.32 (Note column of
+rules.md), so `MockSessions.cs` and the `.editorconfig` lines of S1172 and S1481 are unchanged.
+
 - [ ] **Step 1: Write the failing test:** add the 10 entries and form files.
 - [ ] **Step 2: Run** `dotnet test`. Expected: FAIL for the new entries.
 - [ ] **Step 3: Implement:** settings lines as in Task 2; in `Directory.Build.props` `<GenerateDocumentationFile>true</GenerateDocumentationFile>` and `<NoWarn>$(NoWarn);CS1591</NoWarn>`.
