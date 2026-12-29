@@ -46,7 +46,7 @@ public sealed partial class PrStatusTests : IDisposable
     }
 
     [Fact]
-    public void Assert_every_open_pull_request_gets_one_line_with_all_columns()
+    public void Assert_every_open_pull_request_gets_one_line_with_all_columns_and_clean_cut_titles()
     {
         ListPullRequests(
             Pull(number: 4, "Add soup"),
