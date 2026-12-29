@@ -12,6 +12,8 @@ public sealed class SandboxChecksTests : IDisposable
 {
     private const string CodeFile = "Fee.cs";
 
+    private static readonly TimeSpan TimeToFreeThePort = TimeSpan.FromSeconds(10);
+
     private readonly TemporaryFolder _folder = TemporaryFolder.Create("test-checks");
 
     private readonly MockSbx _sbx;
@@ -210,10 +212,22 @@ public sealed class SandboxChecksTests : IDisposable
         await writer.WriteAsync($"HTTP/1.1 {status}\r\n\r\n");
     }
 
-    private void AssertNobodyListens()
+    // A program that another test is starting holds a copy of the closed listener for a moment.
+    private void AssertNobodyListens() =>
+        Assert.True(SpinWait.SpinUntil(CanOpenPort, TimeToFreeThePort), $"Port {_sbx.Port} is still taken.");
+
+    private bool CanOpenPort()
     {
         using TcpListener listener = new TcpListener(IPAddress.Loopback, _sbx.Port);
-        listener.Start();
+        try
+        {
+            listener.Start();
+            return true;
+        }
+        catch (SocketException exception) when (exception.SocketErrorCode == SocketError.AddressAlreadyInUse)
+        {
+            return false;
+        }
     }
 
     private Task<string> CheckBuildAsync() => CheckAsync(new None(_sbx.Port));
