@@ -582,7 +582,7 @@ Facts checked (29 Dec 2026, Claude Code 2.1.358 against a mock server, no model,
 - A command holds no open file or socket of Claude Code but its own output file.
 - What `.githooks/check`'s hash held: a changed script now runs, inside. Grading restores the file (criterion 6), so its result counts for nothing.
 - `writer.md` names "the temporary folder that is set for you". Inside that is `/tmp`, which is gone after the command, and a `Read` of `/tmp/out.txt` failed a run as `OutsidePath`. Hence the note in the prompt.
-- Programs that Debian links through `/etc/alternatives`, such as `awk`, are missing inside. The README names it.
+- Programs that Debian links through `/etc/alternatives`, such as `awk`, were missing inside. Since the fixes before the first run, the sandbox shows that folder, read-only.
 - The security review found links that the guard read in another way than Linux: `..` in a link's target after another link, and links named `a\b`, `$TMPDIR` or `NUL`. Claude Code refused these itself, but the run was not flagged. A build could make them before, so the list did not hold this; the guard now does (`LinkFollower`, `GivenPath`). Where it cannot tell where a link leads (a name that is no text, more than 40 links, a path longer than Linux accepts), the path counts as outside.
 - A pipe or socket left in the copy stops the run with git's message, as one made by a test already did. Nothing is stored.
 
@@ -619,7 +619,7 @@ Assert_a_command_that_is_not_on_the_list_runs_closed()                     // it
 
 - [ ] **Step 3: Run them.** Expected: the build fails on the new names; with those in place the new tests fail with `deny`.
 - [ ] **Step 4: Implement.** The list, the flags and their tests without a sandbox stay as they are.
-- [ ] **Step 5: README and wiki:** what the shell may run with `--builds bwrap`, that each command starts in the copy with an empty `/tmp`, that the file tools keep the guard, and that `awk` and the like may be missing.
+- [ ] **Step 5: README and wiki:** what the shell may run with `--builds bwrap`, that each command starts in the copy with an empty `/tmp`, and that the file tools keep the guard.
 - [ ] **Step 6: Run the benchmark's tests and commit** `<KEY>: <summary>`.
 
 ## Self-test and the four first tickets
@@ -668,23 +668,24 @@ Story: a member holds at most 3 tools, open loans and reservations together, whe
 
 **Files:** Create `Judging/Report.cs`; tests `ReportTests.cs`; modify `CommandLine.cs` (`--report`), README (how to relate the weighted figure to the limits: read them before and after one large batch with nothing else using the account).
 
-**Interfaces:** Consumes `ResultStore.ReadAll()`. Produces `Report.Write(IReadOnlyList<RunResult> results, IReadOnlyDictionary<string, string> currentTicketKeys) : string` (Markdown, also saved as `bench-results/report.md`). One row per setup, tier, build place and `Key.Shared`, the place named in a column of its own and a regraded row marked so: passes of 9 with a runs-made count, flagged, check failures, runs per failure reason, wrapper versions, the models subagents used; a mean cost holding a cut-off run is marked "too low"; one token line per role and model with mean input, output, cache-write, cache-read and cost per run (`none` for local).
+**Interfaces:** Consumes `ResultStore.ReadAll()`. Produces `Report.Write(IReadOnlyList<RunResult> results, IReadOnlyDictionary<string, string> currentTicketKeys) : string` (Markdown, also saved as `bench-results/report.md`). One row per setup, tier, build place and `Key.Shared`, the place named in a column of its own and a regraded row marked so: passes of the runs made, a runs-made count, flagged, flagged although both grades passed, check failures, runs per failure reason, wrapper versions, the models subagents used; a mean cost holding a cut-off run is marked "too low"; one token line per role and model with mean input, output, cache-write, cache-read and cost per run (`none` for local).
 
 - [ ] Write the failing tests: `Assert_passes_flags_and_check_failures_are_counted()`, `Assert_different_shared_keys_are_never_added_up()`, `Assert_the_build_place_is_named_and_places_are_never_added_up()`, `Assert_a_regraded_result_is_marked()`, `Assert_an_outdated_ticket_run_is_left_out_and_said()`, `Assert_differing_versions_are_named_and_counted_together()`, `Assert_tokens_are_means_per_run_by_role_and_model()`, `Assert_a_local_model_shows_no_cost()`, `Assert_failures_are_counted_per_reason()`, `Assert_a_mean_with_a_cut_off_run_is_marked_too_low()`, `Assert_subagent_models_are_named()`, `Assert_no_results_say_so()`, `Assert_a_bare_and_a_skilled_run_of_a_ticket_both_count()`, `Assert_a_skilled_run_shows_its_reply_and_a_blocked_one_is_counted()`. Status is text, never colour.
 - [ ] Implement; verify; commit `<KEY> Model benchmark: report`.
 
 ### Task 23R: The first run (choice A, decided 27 Dec 2026)
 
-No pull request. Needs every task of stage 1 merged and a computer with Claude Code signed in, the .NET SDK and git: the PC or a cloud session. Builds run on that computer, on code Claude models wrote.
+No pull request. Needs every task of stage 1 merged and a computer with Claude Code signed in, the .NET SDK and git: a cloud session (README, "In a cloud session"). Builds, tests and the models' shell run in bubblewrap there.
 
-- [ ] `sh .githooks/check`, then `-- --self-test --builds local`. Expected: the four first tickets `Ready`.
+- [ ] `apt-get update && apt-get install -y bubblewrap` and `dotnet restore tools/model-bench/project/Toolshed.slnx`.
+- [ ] `sh .githooks/check`, then `-- --self-test --builds bwrap`. Expected: the four first tickets `Ready`.
 - [ ] Note the 5-hour and weekly use (`/usage`), with nothing else using the account if that can be arranged.
-- [ ] `-- haiku@low --ticket 1-1-due-day-fee --repeats 1 --builds local`; read `result.json`, the transcript and `check.log`. Stop here and report if the run is not a plain pass or a plain fail of the model: a fault of the runner is fixed first.
-- [ ] The same setup and `sonnet@low` on `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`, 3 repeats: 24 sessions. Note the use again.
+- [ ] `-- haiku@low --ticket 1-1-due-day-fee --repeats 1 --builds bwrap`; read `result.json`, the transcript and `check.log`. Stop here and report if the run is not a plain pass or a plain fail of the model: a fault of the runner is fixed first.
+- [ ] `-- haiku@low sonnet@low --ticket <name> --repeats 3 --builds bwrap` for each of `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`: 24 sessions, of which the run above is one. Note the use again.
 - [ ] `-- --report`. Report to the owner: the table, what the run used of the limits, and every fault of the runner it showed. No result files are committed.
 - [ ] On Windows also try the points of the Windows table that stage 1 covers.
 
-These results are built on the computer and stored under `bench-results/runs-local/`, so they stand beside later sandbox results and are not added to them. `--regrade` (Task 3A) grades those still current again in the sandbox without new sessions; a result that a later change to the shell list, grading rules or prompts has outdated is left out and said so. Task 10 changes the shell list, so once it is merged none of these results is current any more: to keep them, Task 3A and `--regrade` must come before Task 10. Otherwise the run is a trial and nothing more.
+These results are stored under `bench-results/runs-bwrap/`, stand beside later sandbox results, and are neither added to them nor graded again by `--regrade`. A later change to the shell list, grading rules or prompts makes them outdated; Task 10 changes the shell list. So the run is a trial: what stays of it is the report to the owner.
 
 # Stage 2: all tickets and every setup, for Claude models
 
@@ -1321,7 +1322,6 @@ public void Assert_the_report_shows_the_review_figures_per_model_level_and_wrapp
 
 - [ ] On Windows: `sh .githooks/check`, then `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`.
 - [ ] Try the points of the Windows table that no earlier run covered (Ctrl+C mid run, the outside-path flag).
-- [ ] If results of Task 23R exist: `-- --regrade`.
 - [ ] Note the 5-hour and weekly use (`/usage`), with nothing else using the account.
 - [ ] The owner names the setups. Each climbs the ladder from tier 1, lowest level first; a setup is run with skills, and with a reviewer, as the owner picks from the results so far and from the review test (`-- --review-test <models>`).
 - [ ] `-- --judge`, `-- --report`. Note the use again and add one line to the README with what the run used of the limits; commit `<KEY> Model benchmark: full run`. No result files are committed.

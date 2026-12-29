@@ -7,7 +7,9 @@ public sealed record ShellWrapper(IReadOnlyList<string> Words)
     private const string SandboxNote =
         "Each of your shell commands runs in a new sandbox without a network. It starts in your folder, and only what "
         + "it writes there is kept: `/tmp` is empty when it starts and gone when it ends. Your file tools do not see "
-        + "that `/tmp`. Write a file you want to read later into your folder, and delete it when you are done.\n\n";
+        + "that `/tmp`. Write a file you want to read later into your folder, and delete it when you are done. "
+        + "Ignore the line below about a temporary folder: temporary files go into your folder too. `git add` and "
+        + "`git commit` do not work there and are not needed.\n\n";
 
     public bool IsSandbox => Words.Count > 0;
 
