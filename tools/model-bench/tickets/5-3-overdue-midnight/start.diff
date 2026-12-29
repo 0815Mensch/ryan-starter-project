@@ -1,0 +1,13 @@
+diff --git a/src/Toolshed/OverdueList.cs b/src/Toolshed/OverdueList.cs
+index 46a6e86..f56a4ba 100644
+--- a/src/Toolshed/OverdueList.cs
++++ b/src/Toolshed/OverdueList.cs
+@@ -4,7 +4,7 @@ public class OverdueList(TimeProvider clock)
+ {
+     public IReadOnlyList<Loan> Of(IEnumerable<Loan> loans)
+     {
+-        DateOnly today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
++        DateOnly today = DateOnly.FromDateTime(clock.GetUtcNow().DateTime);
+         return [.. loans.Where(loan => loan.State is ReturnState.Open && loan.Due < today)];
+     }
+ }
