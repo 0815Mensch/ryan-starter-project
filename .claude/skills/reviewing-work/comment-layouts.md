@@ -1,6 +1,6 @@
 # Review and proof comments: layouts
 
-Two PR comments are required: the review result (after a clean final, combined, docs or fix pass) and Proof of testing (for the last commit). `tools/pr-status` finds them by text: the review comment has the word **review** and a table whose first column is headed `#`; the proof comment has **Proof of testing**. Both name the commit by its first 7 characters. Keep those words.
+Two PR comments are required: the review result (after a clean final, combined, docs or fix pass) and Proof of testing (for the last commit). A change under the exact-text rule ("Docs changes") needs only Proof of testing. `tools/pr-status` finds them by text: the review comment has the word **review** and a table whose first column is headed `#`; the proof comment has **Proof of testing**. Both name the commit by its first 7 characters. Keep those words.
 
 The reader is a person who decides whether to merge. Plain words, short cells, long detail inside `<details>`. Write "none" for an empty section; do not drop it. The example values are made up.
 
