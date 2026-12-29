@@ -50,7 +50,9 @@ public static class GuardHook
                 Input: request.GetProperty("tool_input"));
             ShellScope scope = JsonSerializer.Deserialize<ShellScope>(File.ReadAllText(scopeFile))
                 ?? throw new JsonException("The scope is empty.");
-            string outputFolder = LocateSessionOutput(request.ReadText("transcript_path"));
+            string outputFolder = LocateSessionOutput(
+                transcriptFile: request.ReadText("transcript_path"),
+                copy: scope.Copy);
             IReadOnlyList<string> outsidePaths = OutsidePaths.FindInCalls(
                 [call],
                 new PathScope(
@@ -117,10 +119,12 @@ public static class GuardHook
         });
     }
 
-    private static string LocateSessionOutput(string transcriptFile) =>
+    private static string LocateSessionOutput(string transcriptFile, string copy) =>
         transcriptFile.Length == 0
             ? ""
-            : Path.Combine(Path.ChangeExtension(transcriptFile, extension: null), "tool-results");
+            : ShellPath.ResolveFullPath(
+                path: Path.Combine(Path.ChangeExtension(transcriptFile, extension: null), "tool-results"),
+                copy: copy);
 
     private static string Answer(ToolCall call, IReadOnlyList<string> outsidePaths, ShellScope scope)
     {
