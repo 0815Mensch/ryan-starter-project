@@ -90,7 +90,7 @@ After implementation. A spec with several slices is finalized in the last slice'
 5. Tick `[x]` for every criterion that is fulfilled and tested. A criterion only the user can check, such as behaviour on real hardware, stays `[ ]` until they confirm it.
 
 ## 9. Final review
-Final review with reviewing-work, until a clean pass. For a spec with several slices, only the last slice's PR gets it. Then the Proof of testing comment (reviewing-work). Only then call the PR ready.
+Final review with reviewing-work, until a clean pass. For a spec with several slices, only the last slice's PR gets it. Then the Proof of testing comment (reviewing-work). Only then call the PR ready. An exact-text change (reviewing-work, "Docs changes") has no review.
 
 ## Rationalizations
 | Excuse | Reality |
@@ -110,7 +110,7 @@ Final review with reviewing-work, until a clean pass. For a spec with several sl
 - Final message says a phase was skipped "because of urgency"
 - A security or review phase reported as "not done"
 - Finalize skipped on the last slice, or `work/` still present then
-- A PR called ready without a clean review for its phase (final review, or for an earlier slice its code and security pass) or a Proof of testing comment
+- A PR called ready without a clean review for its phase (final review, or for an earlier slice its code and security pass; none for an exact-text change, reviewing-work) or a Proof of testing comment
 - A box ticked before finalize, or without a passing test or the user's confirmation
 - A Critical or Important fix that no fresh reviewer looked at
 - A commit that no reviewer saw, unless it fixes only Minor findings
