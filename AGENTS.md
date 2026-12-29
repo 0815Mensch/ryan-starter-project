@@ -20,9 +20,9 @@ For any coding assistant and model working in this repository.
 
 A session that a coordinating session started for one piece of work:
 
-- Name the session with its PR number as soon as it has one.
-- Never work around a refusal.
-- Send no messages to the coordinating session: no progress, no list of what was tried, no subagent reports. Your last turn ends with one line, and nothing follows it: `READY <PR URL>; <what matters, such as a split or a decision, if any>` (once per PR, again after a later change), `BLOCKED <what you need>` (the answer comes by `send_message`), or `DECIDED <what the user decided>`.
+- Start the session's name with its PR number as soon as it has one.
+- Never work around a refusal. Never force-push.
+- Send no messages to the coordinating session: no progress, no list of what was tried, no subagent reports. Write only what matters; the Proof of testing and the review table stay as reviewing-work requires. Your last turn ends with one line, and nothing follows it: `READY <PR URL>; <what matters, such as a split or a decision, if any>` (once per PR, again after a later change), `BLOCKED <what you need, such as a question you cannot go on without>` (the answer comes by `send_message`), or `DECIDED <what the user decided>`.
 - Subscribe to your PR (`subscribe_pr_activity`) when you open it, take it over or work on it again. Just before READY, unsubscribe (`unsubscribe_pr_activity`) and stay unsubscribed.
 - Schedule no checks (no `send_later`): comments on your PR are read at the coordinating session's daily check.
 - Every subagent that writes gets a worktree.

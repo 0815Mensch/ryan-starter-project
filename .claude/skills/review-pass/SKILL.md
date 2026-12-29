@@ -6,8 +6,6 @@ disable-model-invocation: true
 
 # Review
 
-The code part is adapted from the code reviewer template in superpowers (MIT License, Copyright (c) 2025 Jesse Vincent, full text in [LICENSE-superpowers](LICENSE-superpowers)).
-
 You are reviewing work you did not write. Find what is wrong with it.
 
 Your prompt gives the kind of review, the spec or design document (read it,
