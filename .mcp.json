@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "local-coder": {
-      "command": "uv",
+      "command": "${CLAUDE_CODE_REMOTE:-uv}",
       "args": ["run", "--directory", "tools/local-bridge", "--locked", "server.py"]
     }
   }
