@@ -52,7 +52,7 @@ refuses 'a build error beside the hook tests'
 says 'error CS0103'
 [ -f "$MARKS/test-pre-push.sh.ended" ] || fail 'a build error: want an end only after the hook tests'
 
-# Long enough to still run at the Ctrl-C, and the check returns only after them.
+# Long enough to still run at the Ctrl-C.
 export HOOK_SECONDS=5
 interrupt_check green test-pre-push.sh test-block-merge.sh test-check.sh
 refuses 'Ctrl-C during the hook tests'

@@ -54,10 +54,10 @@ git init -q
 mkdir -p .githooks .claude/hooks tests
 cp "$here/check" "$here/check-docs.sh" "$here/check-shell.sh" "$here/passed-check.sh" .githooks/
 hook_tests='.githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh .githooks/test-check.sh'
-for t in $hook_tests; do
+for hook_test in $hook_tests; do
   # The mock expands them when it runs.
   # shellcheck disable=SC2016
-  printf '%s\n' '#!/bin/sh' '[ "$BROKEN" != "$0" ] || { echo "FAIL mock"; exit 1; }; echo "all pass"' >"$t"
+  printf '%s\n' '#!/bin/sh' '[ "$BROKEN" != "$0" ] || { echo "FAIL mock"; exit 1; }; echo "all pass"' >"$hook_test"
 done
 echo '{}' >tests/packages.lock.json
 echo base >tracked.txt

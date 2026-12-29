@@ -200,7 +200,7 @@ class AnswerTests(unittest.TestCase):
             # Ctrl-C must not start the builds that still wait.
             executor.shutdown(cancel_futures=True)
 
-    def test_sample_programs_compile_at_the_same_time(self) -> None:
+    def test_the_compile_pool_runs_two_jobs_at_the_same_time(self) -> None:
         meeting = threading.Barrier(FEWEST_COMPILES_AT_ONCE, timeout=TIMEOUT_SECONDS)
         with create_compile_pool() as executor:
             arrivals = [executor.submit(meeting.wait), executor.submit(meeting.wait)]
