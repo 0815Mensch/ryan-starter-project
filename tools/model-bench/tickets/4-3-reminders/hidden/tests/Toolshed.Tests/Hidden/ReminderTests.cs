@@ -42,7 +42,7 @@ public class ReminderTests
 
         Assert.Equal(
             [(AdaId, DrillId), (AdaId, LadderId), (BenId, SawId)],
-            _channel.Tries.OrderBy(sent => sent.Item2 != DrillId).ThenBy(sent => sent.Item2 != LadderId));
+            _channel.Tries.OrderBy(sent => sent.Item2));
     }
 
     [Fact]

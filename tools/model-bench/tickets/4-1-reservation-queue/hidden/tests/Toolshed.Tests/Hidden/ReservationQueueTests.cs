@@ -9,6 +9,8 @@ public class ReservationQueueTests
     private const string CaraId = "member-3";
     private const string DanaId = "member-4";
     private const string EliId = "member-5";
+    private const int DaysUntilReturn = 5;
+    private const int DaysUntilLateJoin = 2;
     private const int FirstPlaceLastDay = 3;
     private const int DayAfterFirstPlace = 4;
     private const int SecondPlaceLastDay = 6;
@@ -17,7 +19,7 @@ public class ReservationQueueTests
     private const int WeeksLater = 30;
 
     private static readonly DateOnly Start = new DateOnly(year: 2026, month: 3, day: 2);
-    private static readonly DateOnly ReturnDay = Start.AddDays(5);
+    private static readonly DateOnly ReturnDay = Start.AddDays(DaysUntilReturn);
 
     private readonly ReservationBook _reservations;
     private readonly LoanRegister _register;
@@ -145,7 +147,7 @@ public class ReservationQueueTests
         LendToAdaAndQueue(BenId);
         ReturnDrill(ReturnDay);
 
-        Reserve(CaraId, ReturnDay.AddDays(2));
+        Reserve(CaraId, ReturnDay.AddDays(DaysUntilLateJoin));
 
         AssertHolder(CaraId, ReturnDay.AddDays(SecondPlaceLastDay));
         AssertNoHolder(ReturnDay.AddDays(ThirdPlaceFirstDay));

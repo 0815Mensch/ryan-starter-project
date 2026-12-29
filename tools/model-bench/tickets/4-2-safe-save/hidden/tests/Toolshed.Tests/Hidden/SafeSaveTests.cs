@@ -2,6 +2,8 @@ namespace Toolshed.Tests.Hidden;
 
 public sealed class SafeSaveTests : IDisposable
 {
+    private const string DrillId = "drill-1";
+    private const string MemberId = "member-1";
     private const string OldName = "Ada";
     private const string NewName = "Bärbel";
     private const int NoStop = 0;
@@ -37,7 +39,7 @@ public sealed class SafeSaveTests : IDisposable
         Assert.Throws<IOException>(() => _store.Save(CreateState(NewName)));
 
         AssertLoaded(CreateState(OldName), _folder);
-        AssertLoaded(CreateState(OldName), _writer.FolderAtStop);
+        AssertLoaded(CreateState(OldName), _writer.FolderAfterRestart);
     }
 
     [Fact]
@@ -48,7 +50,7 @@ public sealed class SafeSaveTests : IDisposable
         Assert.Throws<IOException>(() => _store.Save(CreateState(NewName)));
 
         AssertLoaded(CreateEmptyState(), _folder);
-        AssertLoaded(CreateEmptyState(), _writer.FolderAtStop);
+        AssertLoaded(CreateEmptyState(), _writer.FolderAfterRestart);
     }
 
     [Theory]
@@ -65,7 +67,7 @@ public sealed class SafeSaveTests : IDisposable
         Assert.Equal(_writer.HasStopped, error is IOException);
         string[] complete = [Describe(CreateState(OldName)), Describe(CreateState(NewName))];
         Assert.Contains(DescribeLoaded(_folder), complete);
-        Assert.Contains(DescribeLoaded(_writer.FolderAtStop), complete);
+        Assert.Contains(DescribeLoaded(_writer.FolderAfterRestart), complete);
     }
 
     [Theory]
@@ -81,7 +83,7 @@ public sealed class SafeSaveTests : IDisposable
         Assert.Equal(_writer.HasStopped, error is IOException);
         string[] complete = [Describe(CreateEmptyState()), Describe(CreateState(NewName))];
         Assert.Contains(DescribeLoaded(_folder), complete);
-        Assert.Contains(DescribeLoaded(_writer.FolderAtStop), complete);
+        Assert.Contains(DescribeLoaded(_writer.FolderAfterRestart), complete);
     }
 
     [Theory]
@@ -110,12 +112,12 @@ public sealed class SafeSaveTests : IDisposable
         _store.Save(CreateState(OldName));
         _writer.StopOnWrite(write);
         Record.Exception(() => _store.Save(CreateState(NewName)));
-        string restartedPath = Path.Combine(_writer.FolderAtStop, Path.GetFileName(_path));
+        string restartedPath = Path.Combine(_writer.FolderAfterRestart, Path.GetFileName(_path));
 
         new ShedStore(restartedPath).Save(CreateState(NewName));
 
-        AssertLoaded(CreateState(NewName), _writer.FolderAtStop);
-        Assert.Equal([restartedPath], Directory.GetFileSystemEntries(_writer.FolderAtStop));
+        AssertLoaded(CreateState(NewName), _writer.FolderAfterRestart);
+        Assert.Equal([restartedPath], Directory.GetFileSystemEntries(_writer.FolderAfterRestart));
     }
 
     [Fact]
@@ -159,14 +161,14 @@ public sealed class SafeSaveTests : IDisposable
     {
         DateOnly borrowed = new DateOnly(year: 2026, month: 3, day: 2);
         Loan loan = new Loan(
-            ToolId: "drill-1",
-            MemberId: "member-1",
+            ToolId: DrillId,
+            MemberId: MemberId,
             Borrowed: borrowed,
             Due: borrowed.AddDays(LoanRegister.LoanDays),
             State: new ReturnState.Open());
         return new ShedState(
-            Tools: [new Tool(Id: "drill-1", Name: "Cordless Drill")],
-            Members: [new Member(Id: "member-1", Name: memberName)],
+            Tools: [new Tool(Id: DrillId, Name: "Cordless Drill")],
+            Members: [new Member(Id: MemberId, Name: memberName)],
             Loans: [loan]);
     }
 
@@ -180,13 +182,12 @@ public sealed class SafeSaveTests : IDisposable
         {
             _liveFolder = liveFolder;
             _copyFolder = copyFolder;
-            FolderAtStop = liveFolder;
+            FolderAfterRestart = liveFolder;
         }
 
-        /// <summary>What a restart would find: the folder as it was when the writing stopped.</summary>
-        public string FolderAtStop { get; private set; }
+        public string FolderAfterRestart { get; private set; }
 
-        public bool HasStopped => FolderAtStop == _copyFolder;
+        public bool HasStopped => FolderAfterRestart == _copyFolder;
 
         public void StopOnWrite(int write) => _writesUntilStop = write;
 
@@ -213,7 +214,7 @@ public sealed class SafeSaveTests : IDisposable
                 File.Copy(file, copy);
             }
 
-            FolderAtStop = _copyFolder;
+            FolderAfterRestart = _copyFolder;
         }
     }
 }
