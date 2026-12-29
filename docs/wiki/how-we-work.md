@@ -8,6 +8,8 @@ A coding assistant does the coding. Who accepts a pull request is written in the
 |---|---|
 | [Coordinating subagents](../../.claude/skills/coordinating-subagents/SKILL.md) | How the master session splits work and reports |
 | [Merging](../../.claude/skills/coordinating-subagents/merging.md) | What the master session may merge, and how |
+| [Daily check](../../.claude/skills/coordinating-subagents/daily-check.md) | How the master session reads and answers comments on open pull requests, once a day |
+| [Worker environments](../../.claude/skills/coordinating-subagents/worker-environments.md) | Which tools a worker may lack, and how a new worker environment is proposed |
 | [Spec-driven development](../../.claude/skills/spec-driven-development/SKILL.md) | The phases of every code change |
 | [Coding guidelines](../../.claude/skills/coding-guidelines/SKILL.md) | How code looks and how work is split into pull requests |
 | [Clean C#](../../.claude/skills/coding-guidelines/clean-csharp.md) | The strict C# standards, with a bad and a good example where review checks the rule |

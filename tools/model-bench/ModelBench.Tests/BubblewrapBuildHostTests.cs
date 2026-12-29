@@ -71,9 +71,15 @@ public sealed class BubblewrapBuildHostTests : IAsyncLifetime
         string listed = await _fixture.ReadAsync("ls -A ..; ls -A /etc /home /tmp");
 
         Assert.Equal(
-            "copy\ngit-empty\ngit-settings\n/etc:\npasswd\n\n/home:\nbench\n\n/tmp:\nmodelbench\n",
+            "copy\ngit-empty\ngit-settings\n/etc:\nalternatives\npasswd\n\n/home:\nbench\n\n/tmp:\nmodelbench\n",
             listed);
     }
+
+    [Theory]
+    [InlineData("awk 'BEGIN { print \"oak\" }'", "oak\n")]
+    [InlineData("which cat", "/usr/bin/cat\n")]
+    public async Task Assert_a_program_linked_through_the_alternatives_runs(string command, string answer) =>
+        Assert.Equal(answer, await _fixture.ReadAsync(command));
 
     [Fact]
     public async Task Assert_a_process_of_the_computer_cannot_be_seen()
@@ -93,7 +99,7 @@ public sealed class BubblewrapBuildHostTests : IAsyncLifetime
             $"""
             shopt -s globstar
             for path in . /tmp "$HOME" .git .git/config / /usr /usr/bin /packages /etc/passwd /dev {settings} \
-              /proc/sysrq-trigger /proc/sys/**; do
+              /etc/alternatives /proc/sysrq-trigger /proc/sys/**; do
               if [ -w "$path" ]; then echo "$path"; fi
             done
             echo built > output.txt

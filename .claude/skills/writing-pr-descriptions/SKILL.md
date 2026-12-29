@@ -9,7 +9,7 @@ The reader is a person on the product side, who decides whether to merge and kno
 
 ## Title
 
-The ticket's key, a colon, then one plain sentence saying what is different now, starting with a capital letter: `ABC-13: The export button saves a CSV file`. It is the same rule as a commit subject (below), because the squash merge makes it one. If there is no key, end the turn with `BLOCKED` so that the coordinating session supplies one.
+The ticket's key, a colon, then one plain sentence saying what is different now, starting with a capital letter: `ABC-13: The export button saves a CSV file`. The squash merge makes it the commit subject, so update it when the PR's content changes, not only the description. If there is no key, end the turn with `BLOCKED` so that the coordinating session supplies one.
 
 ## Template
 
@@ -29,34 +29,16 @@ Merge: <user | coordinating session may>, because <reason>.
 <footer lines from your session's instructions, each once: GitHub tools may already add one>
 ```
 
-Filled in, for a PR nobody tests by hand:
-
-```markdown
-Pull request descriptions and commit messages are now written for the product team, not for tools: one plain title, what changes and why, and nothing that only a reviewer needs.
-
-## How to test
-Nothing to test by hand: this changes only the instructions that the coding sessions follow.
-
-## Not included
-- A check that rejects descriptions with the old headings (not planned).
-
-Review: docs clean.
-Merge: user, because it changes how sessions write text.
-```
-
 Drop "Not included" when nothing is left out. "How to test" always stays: when nothing is tested by hand, it holds the "Nothing to test by hand" line. Every PR uses this template, design and docs ones too.
 
 ## Squash merge
 
-The repo squash-merges with "PR title and description". GitHub then makes the title the commit subject and the description the commit body, as written. So both become history that people read later, without the PR:
-
-- The title is updated when the PR's content changes, not only the description.
-- The first paragraph says what changed and why. The rest stays short.
-- The `Review:`, `Merge:` and footer lines end up in that history too. Keep them as the template says and add nothing else.
+The repo squash-merges with "PR title and description", so the title and description become history that people read later: keep the first paragraph to what changed and why, and the `Review:`, `Merge:` and footer lines as the template says.
+The description's rest stays short, with nothing added beyond the template.
 
 ## Commit messages
 
-- Subject: the ticket key, a colon, and one plain sentence saying what is different now, starting with a capital letter: `ABC-13: The export button saves a CSV file`.
+- Subject: the same as the PR title (Title, above).
 - Body: only when the why is not obvious from the subject, in plain words.
 - Session attribution trailers stay as the session instructions say.
 

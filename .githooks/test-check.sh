@@ -59,6 +59,7 @@ hook_tests='
   .claude/hooks/test-block-merge.sh
   .githooks/test-check.sh
   .githooks/test-select-tests.sh
+  .githooks/test-coordinating-subagents.sh
 '
 for hook_test in $hook_tests; do
   # The mock expands them when it runs.

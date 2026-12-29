@@ -88,7 +88,7 @@ a shell gets its shellcheck only in the whole check, such as in CI.
 The tests of a tool or hook are: the four tests of the hooks, the check and this selection, the Python tests of
 `tools/local-bridge`, the tests of the model benchmark, of the Jira, PR status, open-PR check and wait-job tools, and
 the tool folder tests. `.githooks/select-tests.sh` lists the files each of them reads. Shellcheck, restore, build and
-all other .NET tests, such as those of the repository's own rules, always run.
+all other tests, such as those of the repository's own rules and skills, always run.
 
 - [x] 40. Given a tool or hook whose tests read no file that differs from `origin/main`, when the check runs, then its tests do not
   run, and one line of the output names all skipped tests. A difference is a committed, staged, unstaged or untracked file that Git does not

@@ -100,7 +100,7 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 | Inside | |
 |---|---|
 | Can be written | The copy without its `.git`, and a home and `/tmp` in memory, both empty at first and gone after the command |
-| Can be read | `/usr`, the NuGet folder, the copy's `.git` and two git settings files of the runner |
+| Can be read | `/usr`, the links in `/etc/alternatives`, the NuGet folder, the copy's `.git` and two git settings files of the runner |
 | Is not there | The repository, your home, the results, the rest of `/etc`, other programs, any network, your variables, the keys in the kernel's keyring |
 | Rights | An ordinary user without any capability, who cannot make a sandbox of its own. All it started ends with the command |
 
@@ -113,7 +113,7 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 - Each command starts in the copy, and what it leaves elsewhere, in `/tmp` too, is gone when it ends. The prompt begins with a note that says so.
 - `Read`, `Edit`, `Write`, `Glob` and `Grep` run outside, so [their paths](#paths-outside-its-folder) are checked as always. A `Read` of a file in `/tmp` is refused, and the run fails with `OutsidePath`.
 - The copy's `.git` cannot be written, so `git add`, `commit`, `stash` and `restore` fail.
-- Programs that the system links through `/etc/alternatives` are missing, on Debian and Ubuntu `awk` for one.
+- Programs that the system links through `/etc/alternatives`, on Debian and Ubuntu `awk` and `which` for two, run inside if they lie in `/usr`.
 
 **What it does not close:**
 
@@ -121,6 +121,13 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 - CPU, memory and disk are not limited. Only the time limits end a command.
 - Claude Code itself runs outside, and so do its file tools `Read`, `Edit`, `Write`, `Glob` and `Grep`. Only the guard holds them.
 - The guard hands the command back wrapped, and Claude Code has to run that one. Tried with 2.1.358: a version that ignored it would run the model's command outside.
+
+## In a cloud session
+
+- Start a long call in the background, with the limit of 2 hours that background commands have there.
+- An error of the API stops the call. At a usage limit it [waits for the reset](#how-a-run-ends), which may take longer than the 2 hours. After either, give the same command again: it skips the runs that are stored.
+- Make all runs and the report in one container. The results lie on its disk and are gone with it.
+- The runner does not watch how much of the 5-hour limit is used. Between calls, read the last `rate_limit_event` line of the newest transcript: it names the limit, its status and when it resets.
 
 ## What is stored
 
@@ -150,10 +157,11 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 
 | Column | Meaning |
 |---|---|
-| Passed | Passed runs of 9, the 3 tickets of a tier run 3 times each. Of all runs, if there are more |
+| Passed | Passed runs of the runs made. A whole tier is 9: 3 tickets, 3 times each |
 | Runs made | Stored runs |
 | Regraded | `yes` if a run of the row was graded again |
 | Flagged | Runs with a flag |
+| Flagged, both grades passed | Those of them whose work passed the hidden tests and the check |
 | Check failures | Graded runs that did not pass the project's check |
 | Failures | Runs per failure reason |
 | Wrapper versions | The versions of Claude Code. Runs of differing versions count together |

@@ -47,7 +47,7 @@ print_filtered_test_run() {
 
 run_selection 'no tool or hook differs'
 expect_skipped_line 'no tool or hook differs' "$skipped_hooks test-block-merge.sh local-bridge $skipped_tools"
-expect_hooks_run 'no tool or hook differs' ''
+expect_hooks_run 'no tool or hook differs' '.githooks/test-coordinating-subagents.sh '
 [ ! -f "$UV_MARK" ] || fail 'no tool or hook differs: Python tests ran'
 expect_test_run 'no tool or hook differs' \
   "$(print_filtered_test_run "ModelBench.* Toolshed.* $jira_classes $other_tool_classes")"
@@ -72,7 +72,8 @@ rm -r tools
 echo '{}' >.claude/settings.json
 run_selection 'the Claude settings differ'
 expect_skipped_line 'the Claude settings differ' "$skipped_hooks local-bridge $skipped_tools"
-expect_hooks_run 'the Claude settings differ' '.claude/hooks/test-block-merge.sh '
+expect_hooks_run 'the Claude settings differ' \
+  '.claude/hooks/test-block-merge.sh .githooks/test-coordinating-subagents.sh '
 export BROKEN=.claude/hooks/test-block-merge.sh
 run green
 refuses 'a broken hook test beside skipped ones'
@@ -86,6 +87,7 @@ run_selection 'every test forced'
 every_hook_test=$(printf '%s ' \
   .claude/hooks/test-block-merge.sh \
   .githooks/test-check.sh \
+  .githooks/test-coordinating-subagents.sh \
   .githooks/test-pre-push.sh \
   .githooks/test-select-tests.sh)
 expect_hooks_run 'every test forced' "$every_hook_test"
