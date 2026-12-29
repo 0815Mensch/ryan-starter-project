@@ -20,11 +20,15 @@ case " $* " in
     case "$MOCK $*" in
       'missing '*--locked-mode*) echo 'error NU1004: the lock file is out of date'; exit 1 ;;
       'leftover '*--force-evaluate*) echo changed >>tests/packages.lock.json ;;
+      'beside '*--locked-mode*)
+        : >"$MARKS/restore"
+        "$AWAIT_MARK" shellcheck && "$AWAIT_MARK" test-pre-push.sh && "$AWAIT_MARK" test-block-merge.sh || exit 1 ;;
     esac ;;
   *' msbuild '*)
     case "$*" in *'-v:q'*'-clp:ErrorsOnly'*) ;; *) echo 'build noise' ;; esac
     [ "$MOCK" != build ] || { echo 'A.cs(2,3): error CS0103: missing'; exit 1; }
-    [ "$MOCK" != interrupt ] || kill -INT "$PPID" ;;
+    [ "$MOCK" != interrupt ] || kill -INT "$PPID"
+    [ "$MOCK" != beside ] || { : >"$MARKS/build"; "$AWAIT_MARK" test-check.sh || exit 1; } ;;
   *' build '*) echo 'build noise' ;;
   *' test '*)
     echo 'test noise: Test run summary'
@@ -38,19 +42,22 @@ case " $* " in
 esac
 exit 0
 MOCK
-printf '#!/bin/sh\n' >"$tmp/bin/uv"
+cat >"$tmp/bin/uv" <<'MOCK'
+#!/bin/sh
+: >"$UV_MARK"
+MOCK
 chmod +x "$tmp/bin/dotnet" "$tmp/bin/uv"
-export PATH="$tmp/bin:$PATH" DOTNET_LOG="$tmp/dotnet.log"
+export PATH="$tmp/bin:$PATH" DOTNET_LOG="$tmp/dotnet.log" UV_MARK="$tmp/uv-ran"
 
 cd "$tmp/work" || exit 1
 git init -q
 mkdir -p .githooks .claude/hooks tests
 cp "$here/check" "$here/check-docs.sh" "$here/check-shell.sh" "$here/passed-check.sh" .githooks/
 hook_tests='.githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh .githooks/test-check.sh'
-for t in $hook_tests; do
+for hook_test in $hook_tests; do
   # The mock expands them when it runs.
   # shellcheck disable=SC2016
-  printf '%s\n' '#!/bin/sh' '[ "$BROKEN" != "$0" ] || { echo "FAIL mock"; exit 1; }; echo "all pass"' >"$t"
+  printf '%s\n' '#!/bin/sh' '[ "$BROKEN" != "$0" ] || { echo "FAIL mock"; exit 1; }; echo "all pass"' >"$hook_test"
 done
 echo '{}' >tests/packages.lock.json
 echo base >tracked.txt
@@ -74,6 +81,7 @@ run green
 [ "$got" = 0 ] || fail 'green: want a pass'
 [ "$(wc -c <"$tmp/out")" -le 200 ] || fail 'green: more than 200 bytes'
 ! grep -q noise "$tmp/out" || fail 'green: dotnet output shown'
+[ -f "$UV_MARK" ] || fail 'green: want the Python tests'
 ran '^msbuild .*-p:Configuration=Release'
 ran '^test -c Release --no-build'
 
@@ -96,11 +104,14 @@ refuses 'package left over'
 says tests/packages.lock.json
 says 'commit the restored file'
 
-for t in $hook_tests; do
-  export BROKEN="$t"
+for hook_test in $hook_tests; do
+  export BROKEN="$hook_test"
+  rm -f "$UV_MARK"
   run green
-  refuses "broken $t"
+  refuses "broken $hook_test"
   says 'FAIL mock'
+  ! grep -q '^test ' "$DOTNET_LOG" || fail "broken $hook_test: .NET tests ran"
+  [ ! -f "$UV_MARK" ] || fail "broken $hook_test: Python tests ran"
 done
 
 unset BROKEN
@@ -121,7 +132,7 @@ expect_finding() {
   refuses "$case_name"
   says "$script:2:"
   says "$code"
-  [ ! -s "$DOTNET_LOG" ] || fail "$case_name: dotnet ran"
+  ! grep -q '^test ' "$DOTNET_LOG" || fail "$case_name: tests ran"
   rm "$script"
 }
 expect_pass() {
@@ -313,6 +324,9 @@ expect_not_recorded 'an interrupted check'
 
 # shellcheck source=/dev/null
 . "$here/test-check-side-by-side.sh"
+
+# shellcheck source=/dev/null
+. "$here/test-check-run-beside.sh"
 
 echo 'disable=SC2164' >.shellcheckrc
 export SHELLCHECK_OPTS=--exclude=SC2164

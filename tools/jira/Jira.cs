@@ -1,6 +1,6 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
-#:property ToolHash=d2056a9b4746
+#:property ToolHash=a920651714fe
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -186,7 +186,10 @@ internal static partial class Jira
         return [$"{key} comment added."];
     }
 
-    private static JiraSite Connect() => new JiraSite(ReadAddress(), ReadLogin());
+    private static JiraSite Connect() => new JiraSite(
+        ReadAddress(),
+        ReadLogin(),
+        JiraSite.ReadTimeLimit(Environment.GetEnvironmentVariable(JiraSite.TimeLimitVariable)));
 
     private static Uri ReadAddress()
     {
