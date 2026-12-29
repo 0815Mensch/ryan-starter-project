@@ -311,6 +311,9 @@ got=$?
 refuses 'an interrupted check'
 expect_not_recorded 'an interrupted check'
 
+# shellcheck source=/dev/null
+. "$here/test-check-side-by-side.sh"
+
 echo 'disable=SC2164' >.shellcheckrc
 export SHELLCHECK_OPTS=--exclude=SC2164
 write_script tests/settings.sh '#!/bin/sh' 'cd /nowhere'

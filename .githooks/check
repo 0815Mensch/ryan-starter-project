@@ -26,6 +26,10 @@ git diff --name-only --exit-code -- '**/packages.lock.json' || {
   exit 1
 }
 dotnet msbuild -p:Configuration=Release -v:q -nologo -clp:ErrorsOnly
-run_quietly dotnet test -c Release --no-build --no-progress --no-ansi
-run_quietly uv run --directory tools/local-bridge --locked python -m unittest
+run_quietly env --default-signal=INT uv run --directory tools/local-bridge --locked python -m unittest &
+python_tests=$!
+dotnet_failed=0
+(run_quietly dotnet test -c Release --no-build --no-progress --no-ansi) || dotnet_failed=1
+wait "$python_tests"
+[ "$dotnet_failed" = 0 ] || exit 1
 sh .githooks/passed-check.sh record "$started_record"

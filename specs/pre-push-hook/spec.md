@@ -69,6 +69,10 @@ a shell gets its shellcheck only in the whole check, such as in CI.
   how to get it: `./install.sh` on Ubuntu, elsewhere the uv installation page.
 - [x] 24. Given a `tools/local-bridge/uv.lock` that does not match its `pyproject.toml`, when the check runs, then it
   fails with a message.
+- [x] 34. Given a checkout that builds, when the check runs, then the Python tests of `tools/local-bridge` run at the
+  same time as the .NET tests. It ends only after both have ended, and fails if either fails. Ctrl-C stops both.
+- [x] 35. Given the ModelBench tests, when they run, then the classes of tests that build a project run beside each
+  other and beside the other tests. Only the tests that change the process environment run apart from all others.
 
 ### Shellcheck
 

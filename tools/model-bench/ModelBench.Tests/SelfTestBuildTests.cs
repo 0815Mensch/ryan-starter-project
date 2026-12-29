@@ -3,7 +3,6 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-[Collection(BuildTests.Name)]
 public sealed class SelfTestBuildTests(GraderFixture repository) : IClassFixture<GraderFixture>
 {
     private const string HiddenTestFile = "tests/Toolshed.Tests/Hidden/HiddenTests.cs";
