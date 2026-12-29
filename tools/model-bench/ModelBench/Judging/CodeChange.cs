@@ -18,11 +18,10 @@ public sealed partial record CodeChange(string Text, string Hash)
     public static string HashText(string text) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    private static bool IsCode(string section)
-    {
-        Match unmoved = UnmovedFile().Match(section);
-        return unmoved.Success ? CodePath().IsMatch(unmoved.Groups["path"].Value) : MovedCode().IsMatch(section);
-    }
+    private static bool IsCode(string section) =>
+        Moved().IsMatch(section)
+            ? MovedCode().IsMatch(section)
+            : CodePath().IsMatch(UnmovedFile().Match(section).Groups["path"].Value);
 
     private static string Escape(char lineBreak) =>
         string.Create(CultureInfo.InvariantCulture, $"\\u{(int)lineBreak:x4}");
@@ -35,6 +34,9 @@ public sealed partial record CodeChange(string Text, string Hash)
 
     [GeneratedRegex("""\A(src|tests)/""")]
     private static partial Regex CodePath();
+
+    [GeneratedRegex("^(rename|copy) from ", RegexOptions.Multiline)]
+    private static partial Regex Moved();
 
     [GeneratedRegex("""^(rename|copy) (from|to) "?(src|tests)/""", RegexOptions.Multiline)]
     private static partial Regex MovedCode();

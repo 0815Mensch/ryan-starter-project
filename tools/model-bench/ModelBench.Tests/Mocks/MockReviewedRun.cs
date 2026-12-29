@@ -80,7 +80,7 @@ internal sealed class MockReviewedRun : IDisposable
     public void Dispose() => _repository.Dispose();
 
     public static Finished FinishReview(string session, string review) =>
-        Finish(session, CreateModelId("sonnet"), review);
+        Finish(session: session, model: CreateModelId("sonnet"), reply: review);
 
     public static Finished Finish(string session, string model, string reply)
     {
@@ -100,7 +100,7 @@ internal sealed class MockReviewedRun : IDisposable
         return MockSessions.Finish(string.Join('\n', events.Select(entry => JsonSerializer.Serialize(entry))));
     }
 
-    private static Finished CreateDone(string model) => Finish(WriterSession, model, "Done.");
+    private static Finished CreateDone(string model) => Finish(session: WriterSession, model: model, reply: "Done.");
 
     private ProcessOutcome Answer(SessionRequest request)
     {

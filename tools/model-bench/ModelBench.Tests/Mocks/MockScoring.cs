@@ -47,7 +47,7 @@ internal sealed class MockScoring : IDisposable
         """.Replace("\r\n", "\n", StringComparison.Ordinal);
 
     public static string CreateDiffWorth(int points, string name) =>
-        CreateFileDiff("src/Toolshed/Fee.cs", $"// {name}, worth {points}");
+        CreateFileDiff(file: "src/Toolshed/Fee.cs", line: $"// {name}, worth {points}");
 
     public RunResult AddRun(string diff) => Add(diff, run => run);
 

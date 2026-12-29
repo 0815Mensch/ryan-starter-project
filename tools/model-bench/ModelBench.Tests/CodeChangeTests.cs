@@ -64,6 +64,7 @@ public sealed class CodeChangeTests
     [InlineData("src/a b/Fee.cs", "src/a b/Fee.cs")]
     [InlineData("src/Toolshed/Fee.cs", "notes/Fee.cs")]
     [InlineData("notes/Fee.cs", "tests/Toolshed.Tests/Fee.cs")]
+    [InlineData("README.md", "src/x.cs b/README.md b/src/x.cs")]
     public void Assert_a_file_in_src_or_tests_is_kept(string before, string after)
     {
         CodeChange change = CodeChange.Of(CreateHeader(before: before, after: after));
