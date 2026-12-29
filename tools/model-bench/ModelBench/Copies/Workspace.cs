@@ -42,12 +42,18 @@ public sealed class Workspace
 
     private readonly Ticket _ticket;
 
-    private Workspace(RepositoryFiles files, Ticket ticket, string workFolder, string startTree)
+    private Workspace(
+        RepositoryFiles files,
+        Ticket ticket,
+        string workFolder,
+        string startTree,
+        IReadOnlyDictionary<string, string> gitEnvironment)
     {
         _files = files;
         _ticket = ticket;
         WorkFolder = workFolder;
         StartTree = startTree;
+        GitEnvironment = gitEnvironment;
     }
 
     public string WorkFolder { get; }
@@ -58,13 +64,20 @@ public sealed class Workspace
 
     public string StartTree { get; }
 
+    public IReadOnlyDictionary<string, string> GitEnvironment { get; }
+
     public static Workspace Create(RepositoryFiles files, Ticket ticket, TemporaryFolder workFolder)
     {
         ThrowIfOtherRulesApply(workFolder.Path);
         IReadOnlyDictionary<string, string> bench = Git.CreateBenchEnvironment(workFolder);
         Git.ThrowIfTooOld(Git.Run(workFolder.Path, bench, "--version"));
         string startTree = CommitStart(files, ticket, workFolder, bench);
-        Workspace workspace = new Workspace(files, ticket, workFolder: workFolder.Path, startTree: startTree);
+        Workspace workspace = new Workspace(
+            files,
+            ticket,
+            workFolder: workFolder.Path,
+            startTree: startTree,
+            gitEnvironment: bench);
         Directory.CreateDirectory(workspace.TempFolder);
         return workspace;
     }
@@ -73,7 +86,29 @@ public sealed class Workspace
 
     public static string LocateTempFolder(string workFolder) => Path.Combine(workFolder, "tmp");
 
+    public Workspace CreateStartIn(TemporaryFolder workFolder) => Create(_files, _ticket, workFolder);
+
+    public Workspace Duplicate(TemporaryFolder workFolder)
+    {
+        Workspace duplicate = CreateStartIn(workFolder);
+        duplicate.ReplaceFilesWith(this, isKept: _ => false);
+        return duplicate;
+    }
+
     public IReadOnlyList<string> ListModelFiles() => ListFiles(Root);
+
+    public void ReplaceFilesWith(Workspace other, Func<string, bool> isKept)
+    {
+        foreach (string file in ListModelFiles().Where(file => !isKept(file)))
+        {
+            DeleteWithEmptyFolders(new FileInfo(Path.Combine(Root, file)));
+        }
+
+        foreach (string file in other.ListModelFiles().Where(file => !isKept(file)))
+        {
+            CopyUnlessLink(source: Path.Combine(other.Root, file), target: Path.Combine(Root, file));
+        }
+    }
 
     public void Apply(string diffFile)
     {
@@ -101,6 +136,28 @@ public sealed class Workspace
         environment["GIT_ATTR_SOURCE"] = StartTree;
         AddToIndex(ListModelFiles(), environment);
         return Git.Run(Root, environment, "diff", "--cached", "--text", "--no-ext-diff", "--no-textconv", StartTree);
+    }
+
+    private static void DeleteWithEmptyFolders(FileInfo file)
+    {
+        file.Delete();
+        DirectoryInfo? folder = file.Directory;
+        while (folder is not null && !folder.EnumerateFileSystemInfos().Any())
+        {
+            folder.Delete();
+            folder = folder.Parent;
+        }
+    }
+
+    private static void CopyUnlessLink(string source, string target)
+    {
+        if (FileSystemEntries.IsLink(File.GetAttributes(source)))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(Path.Combine(target, ".."));
+        File.Copy(source, target);
     }
 
     private static string CommitStart(

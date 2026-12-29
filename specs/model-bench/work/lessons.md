@@ -83,3 +83,8 @@ Tested since: a PreToolUse hook denies under `acceptEdits` (plan, "Facts checked
 Also: timeout indistinguishable from failure; a style fault failed the hidden tests too (warnings as errors); missing `src/` crashed the runner; input not sent as UTF-8; a failing check had no test.
 
 Fixes for step 3 are committed on `model-bench-3-grading` but their re-review was stopped: treat them as unverified.
+
+### Task 8 (reviewer)
+- A property added to a record that `RunKey` serializes (`Limits`, `ModelIds`) changes every key, and so makes every stored result outdated. Use a method, or accept it knowingly.
+- The review and fix prompts and the verdict reading are in the key only for setups with a reviewer, as embedded sources (`RuleSource.CountsFor`). A new file of the review rounds must be added there.
+- Copying a changed folder over the start: remove the folders that become empty too, or a file that took a folder's name cannot be written.

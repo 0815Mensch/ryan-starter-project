@@ -30,6 +30,7 @@ public sealed class SessionTotals
             _versions.Add(new WrapperVersion(role, transcript.WrapperVersion));
         }
 
+        Turns += transcript.Turns;
         if (transcript.ResultEvent is JsonElement result)
         {
             AddRunningTotal(role, transcript.SessionId, result);
@@ -42,7 +43,6 @@ public sealed class SessionTotals
 
     private void AddRunningTotal(Role role, string sessionId, JsonElement result)
     {
-        Turns += (int)result.ReadInteger("num_turns");
         JsonElement models = result.Find("modelUsage");
         IEnumerable<JsonProperty> entries = models.ValueKind == JsonValueKind.Object ? models.EnumerateObject() : [];
         foreach (JsonProperty model in entries)
@@ -54,7 +54,6 @@ public sealed class SessionTotals
 
     private void AddMessages(Role role, Transcript transcript)
     {
-        Turns += transcript.Messages.Count;
         foreach (MessageUsage message in transcript.Messages)
         {
             SessionModel key = new SessionModel(role, transcript.SessionId, message.Model);

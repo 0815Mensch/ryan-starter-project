@@ -4,7 +4,7 @@ The code of the [model benchmark](../../docs/wiki/model-bench.md).
 
 **Warning: the model works on this computer, with your rights.** Its shell runs only the commands on [a short list](#what-its-shell-may-run) and its file tools are refused [paths outside its folder](#paths-outside-its-folder), but the builds and tests it starts, and those that grade its work, run code it wrote. They can read, change or delete everything you can. On Linux, [`--builds bwrap`](#builds-in-bubblewrap) closes in the builds, the tests and its shell, which may then run anything.
 
-The runner gives one ticket to a Claude model, in a `claude` session without your settings, grades the work with hidden tests and the project's own check, and stores what came out. It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`.
+The runner gives one ticket to a Claude model, in a `claude` session without your settings, lets [a second model review the work](#with-a-reviewer) if the setup names one, grades the work with hidden tests and the project's own check, and stores what came out. It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`.
 
 ## Run it
 
@@ -14,17 +14,17 @@ From the repository root:
 
 | Part | Meaning | If left out |
 |---|---|---|
-| `<setup>...` | One or more of `model[@level]`, such as `haiku@low`. Reviewers, skills and local models are refused until they are built | Refused; a missing level means `low` |
+| `<setup>...` | One or more of `writer[@level][/reviewer[@level]]`, such as `haiku@low` or `haiku@low/opus@high`. Skills and local models are refused until they are built | Refused; a missing level means `low` |
 | `--ticket <name>` | A folder of `tools/model-bench/tickets/` | Refused, with the names there are |
 | `--repeats <n>` | Runs of each setup | 3 |
 | `--max-turns <n>` | Turns of a session | 200 |
 | `--session-minutes <n>` | Time of a session | 60 |
-| `--build-minutes <n>` | Time of each of the two builds that grade a run | 10 |
+| `--build-minutes <n>` | Time of each of the two builds that grade a run, and of the check before a review | 10 |
 | `--builds <place>` | Where those builds run: `local`, on this computer, `bwrap`, [in bubblewrap](#builds-in-bubblewrap), or `sandbox`. The sandbox is not built yet, so a call without one of the other two stops | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
 | `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup or with `--self-test`; of the other options only `--results` matters | Runs the setups |
 
-A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
+A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## Test the tickets
 
@@ -38,11 +38,23 @@ This tests the tickets themselves and runs no model. It takes no setup. It tests
 
 Else it is `Not ready`, with the first reason found. The output of the two builds of the start is printed, and that of a failed run on the reference. The exit code is 0 when every ticket tested is ready, 1 if one is not or after a stop, and 2 for a wrong call.
 
+## With a reviewer
+
+With a setup such as `haiku@low/opus@high`, the work is reviewed before it is graded:
+
+1. The runner runs the project's check on the work.
+2. A new session of the reviewer gets [review.md](review.md), the ticket, the result of the check and the change. It works in a folder of its own, with a duplicate of the copy without its links, and a guard of its own. What it changes there is thrown away.
+3. If its last line is `Verdict: Not clean`, the writer's session goes on with the review and fixes the Critical and Important findings. Then it starts again at 1.
+
+It ends with `Verdict: Clean`, with a last line that is neither of the two (`Unreadable`), or with the fourth review: the writer fixes at most 3 times. Then the work is graded as always. The verdict does not decide whether the run passes.
+
+The limits of a session hold for each review, and for the writer and all its fixes together. A reviewer that reaches a limit, or uses a path outside its folder, fails the run as the writer would. A setup that names the same model twice is a self-review, in a fresh session too.
+
 ## How a run ends
 
 | End | What happens |
 |---|---|
-| The session ends by itself | Graded, then stored as passed or as failed: `OutsidePath`, `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
+| The writer ends by itself, and the reviews are over | Graded, then stored as passed or as failed: `OutsidePath`, `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
 | Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason |
@@ -135,17 +147,17 @@ In `bench-results/runs-local/<ticket>/<setup>/<repeat>/`, or `runs-bwrap/` inste
 
 | File | Holds |
 |---|---|
-| `result.json` | Whether it passed, both grades, reason, flags, turns, tokens per role and model, and the version of Claude Code |
+| `result.json` | Whether it passed, both grades, reason, flags, the number of reviews and the last verdict, turns, tokens per role and model, and the version of Claude Code |
 | `change.diff` | What the model changed |
 | `check.log` | What both grades printed, and each weakened rule. Empty if the run was not graded |
-| `transcript-1.jsonl` | The standard output of the session |
-| `stopped.jsonl` | The same of a session that stored no result. The next attempt removes it |
+| `transcript-1.jsonl` | The standard output of the writer's session. With a reviewer, `transcript-2.jsonl` is the first review, `transcript-3.jsonl` the first fix, and so on |
+| `stopped.jsonl` | The same of the session that ended a run without a result. The next attempt removes it |
 
-`<repeat>.work-folders`, beside the folder of a run, lists the work and guard folders of its last attempts. The next attempt empties those that a killed runner left behind.
+`<repeat>.work-folders`, beside the folder of a run, lists the work and guard folders of its last attempts, the reviewer's too. The next attempt empties those that a killed runner left behind.
 
 Tokens of a session that was cut off are counted from the messages it sent. They are too low then, and `IsCostComplete` is `false`.
 
-[writer.md](writer.md) is the prompt the model gets. The ticket follows it.
+[writer.md](writer.md) is the prompt the writer gets. The ticket follows it.
 
 ## The report
 
