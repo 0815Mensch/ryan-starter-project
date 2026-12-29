@@ -83,7 +83,7 @@ public sealed class WrapperSetupTests
         Assert.Equal("", Setup.Parse(setup).RefuseUnbuilt());
 
     [Theory]
-    [InlineData("gpt-oss:20b~codex", "the wrapper codex")]
+    [InlineData("gpt-oss:20b~qwen", "the wrapper qwen")]
     [InlineData("haiku/gpt-oss:20b~pi", "the wrapper pi")]
     public void Assert_a_wrapper_that_is_not_built_is_refused(string setup, string missing) =>
         Assert.Contains(missing, Setup.Parse(setup).RefuseUnbuilt(), StringComparison.Ordinal);
