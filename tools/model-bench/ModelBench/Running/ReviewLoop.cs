@@ -1,0 +1,64 @@
+using ModelBench.Copies;
+using ModelBench.Grading;
+using ModelBench.Sessions;
+
+namespace ModelBench.Running;
+
+public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, RunOptions options)
+{
+    public const int UsualMaxReviews = 4;
+
+    private readonly Grader _grader = new Grader(files, options.BuildHost);
+
+    public async Task<ReviewOutcome> RunAsync(ReviewInputs inputs)
+    {
+        Reviewed last = Reviewed.None;
+        while (true)
+        {
+            SessionOutcome review = await ReviewAsync(inputs);
+            if (review is not Completed { Text: string findings })
+            {
+                return new Ended(last.Rounds, last.Verdict, review);
+            }
+
+            last = new Reviewed(last.Rounds + 1, ReviewVerdicts.Read(findings));
+            if (last.Verdict != ReviewVerdict.NotClean || last.Rounds == inputs.MaxReviews)
+            {
+                return last;
+            }
+
+            SessionOutcome fix = await inputs.Writer.AskAsync(ReviewPrompts.WriteFix(findings));
+            if (fix is not Completed)
+            {
+                return new Ended(last.Rounds, last.Verdict, fix);
+            }
+        }
+    }
+
+    private async Task<SessionOutcome> ReviewAsync(ReviewInputs inputs)
+    {
+        Workspace work = inputs.Writer.HandOver().Copy;
+        TimeSpan buildLimit = TimeSpan.FromMinutes(options.Limits.BuildMinutes);
+        CheckGrade check = await _grader.CheckAsync(inputs.Ticket, work, buildLimit);
+        RoleStart start = new RoleStart(
+            inputs.Ticket,
+            Role.Reviewer,
+            inputs.Setup.ModelOf(Role.Reviewer),
+            work.Duplicate(inputs.Record.CreateFolder("review")),
+            CanBuild: !inputs.Setup.Writer.IsLocal);
+        RoleSession reviewer = await sessions.OpenAsync(start, inputs.Record);
+        return await reviewer.AskAsync(
+            ReviewPrompts.WriteReview(files, inputs.Ticket, check, work.DiffFromStart()));
+    }
+}
+
+public sealed record ReviewInputs(Ticket Ticket, Setup Setup, RoleSession Writer, int MaxReviews, RunRecord Record);
+
+public abstract record ReviewOutcome(int Rounds, ReviewVerdict Verdict);
+
+public sealed record Reviewed(int Rounds, ReviewVerdict Verdict) : ReviewOutcome(Rounds, Verdict)
+{
+    public static readonly Reviewed None = new Reviewed(Rounds: 0, ReviewVerdict.None);
+}
+
+public sealed record Ended(int Rounds, ReviewVerdict Verdict, SessionOutcome Why) : ReviewOutcome(Rounds, Verdict);

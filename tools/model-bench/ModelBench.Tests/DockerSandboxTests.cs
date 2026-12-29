@@ -1,0 +1,169 @@
+using System.Runtime.Versioning;
+using ModelBench.Copies;
+using ModelBench.Sandbox;
+using ModelBench.Sessions;
+using ModelBench.Tests.Mocks;
+
+namespace ModelBench.Tests;
+
+[UnsupportedOSPlatform("windows")]
+public sealed class DockerSandboxTests : IDisposable
+{
+    private const string TemplateName = "modelbench:oak";
+
+    private static readonly TimeSpan Generous = TimeSpan.FromMinutes(1);
+
+    private readonly TemporaryFolder _folder = TemporaryFolder.Create("test-sandbox");
+
+    private readonly MockSbx _sbx;
+
+    public DockerSandboxTests()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock sbx is a shell script.");
+        _sbx = new MockSbx();
+        Directory.CreateDirectory(SharedFolder);
+    }
+
+    private string SharedFolder => Path.Combine(_folder.Path, "copy");
+
+    public void Dispose()
+    {
+        _sbx.Dispose();
+        _folder.Dispose();
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\oak\copy", "/c/Users/oak/copy")]
+    [InlineData("D:/shed", "/d/shed")]
+    [InlineData("/tmp/copy", "/tmp/copy")]
+    public void Assert_a_folder_of_the_computer_is_found_inside(string path, string inside) =>
+        Assert.Equal(inside, DockerSandbox.LocateInside(path));
+
+    [Fact]
+    public async Task Assert_exit_code_output_and_errors_of_the_command_come_back()
+    {
+        SandboxRun run = await RunScriptAsync("cat; echo $SHELF; pwd; echo red >&2; exit 7", Generous);
+
+        Assert.Equal(
+            new Ran(new Finished(ExitCode: 7, Output: $"late fee\noak\n{SharedFolder}\n", Errors: "red\n")),
+            run);
+    }
+
+    [Fact]
+    public async Task Assert_each_run_gets_a_new_sandbox_that_is_removed_after()
+    {
+        await RunScriptAsync("true", Generous);
+        await RunScriptAsync("true", Generous);
+
+        string[] names = ListNames();
+        Assert.Equal(2, names.Distinct().Count());
+        Assert.Equal(names.Select(name => $"rm {name} --force"), ListCalls("rm "));
+    }
+
+    [Fact]
+    public async Task Assert_a_sandbox_is_removed_after_a_time_limit()
+    {
+        SandboxRun run = await RunScriptAsync("sleep 60", TimeSpan.FromSeconds(1));
+
+        Assert.IsType<TimedOut>(Assert.IsType<Ran>(run).Outcome);
+        Assert.Equal($"rm {Assert.Single(ListNames())} --force", _sbx.Calls[^1]);
+    }
+
+    [Fact]
+    public async Task Assert_only_the_given_folder_is_shared_and_skills_and_mcp_are_off()
+    {
+        await RunScriptAsync("true", Generous);
+
+        Assert.Equal(
+            $"create shell {SharedFolder} --name {Assert.Single(ListNames())} --template {TemplateName} --pull never "
+            + $"--skills off --static-mcp none --deny-network localhost:{_sbx.Port}",
+            Assert.Single(ListCalls("create ")));
+    }
+
+    [Fact]
+    public async Task Assert_no_token_of_the_user_reaches_sbx()
+    {
+        Ran run = Assert.IsType<Ran>(await RunScriptAsync("env", Generous));
+
+        Assert.Contains("SHELF=oak", run.Outcome.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain(MockSbx.TokenOfTheUser, run.Outcome.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_exit_125_is_lost_not_a_failed_command() =>
+        Assert.Contains("gone", await LoseAsync("echo gone >&2; exit 125"), StringComparison.Ordinal);
+
+    [Fact]
+    public async Task Assert_a_sandbox_that_started_again_during_the_command_is_lost() =>
+        Assert.Contains(
+            "lost during sh",
+            await LoseAsync($"echo second > '{_sbx.SystemIdFile}'"),
+            StringComparison.Ordinal);
+
+    [Fact]
+    public async Task Assert_a_sandbox_too_busy_to_answer_after_the_command_is_not_lost()
+    {
+        SandboxProgram impatient = _sbx.CreateProgram(answerLimit: TimeSpan.FromSeconds(3));
+
+        SandboxRun run = await RunScriptAsync(impatient, $"touch '{_sbx.BusyFile}'; exit 7", Generous);
+
+        Assert.Equal(new Ran(new Finished(ExitCode: 7, Output: "", Errors: "")), run);
+    }
+
+    [Theory]
+    [InlineData("create shell", "could not be made")]
+    [InlineData("policy ls", "cannot be read")]
+    [InlineData("bash -s", "did not finish")]
+    [InlineData("boot_id", "does not say when it started")]
+    [InlineData("rm modelbench-", "could not be removed")]
+    public async Task Assert_a_refused_step_loses_the_sandbox_and_names_the_step(string call, string reason)
+    {
+        _sbx.Refuse(call, exitCode: 1);
+
+        string why = await LoseAsync("true");
+
+        Assert.Contains(reason, why, StringComparison.Ordinal);
+        Assert.Contains($"refused: {call}", why, StringComparison.Ordinal);
+        Assert.Single(ListCalls("rm "));
+    }
+
+    [Fact]
+    public async Task Assert_a_stopped_daemon_is_named_and_no_sandbox_is_made()
+    {
+        _sbx.StopDaemon();
+
+        Assert.Equal(SandboxProgram.HowToStartDaemon, await LoseAsync("true"));
+        Assert.Empty(ListCalls("create "));
+    }
+
+    [Fact]
+    public async Task Assert_a_computer_without_sbx_is_a_lost_sandbox()
+    {
+        SandboxProgram missing =
+            new SandboxProgram(Path.Combine(_folder.Path, "no-sbx"), new Dictionary<string, string>());
+
+        Assert.IsType<Lost>(await RunScriptAsync(missing, "true", Generous));
+    }
+
+    private async Task<string> LoseAsync(string script) =>
+        Assert.IsType<Lost>(await RunScriptAsync(script, Generous)).Why;
+
+    private Task<SandboxRun> RunScriptAsync(string script, TimeSpan limit) =>
+        RunScriptAsync(_sbx.CreateProgram(), script, limit);
+
+    private Task<SandboxRun> RunScriptAsync(SandboxProgram program, string script, TimeSpan limit) =>
+        new DockerSandbox(program, TemplateName, ["AGENTS.md"]).RunAsync(
+            new SandboxSpec(SharedFolder, new None(_sbx.Port)),
+            new ProcessRequest(
+                FileName: "sh",
+                Arguments: ["-c", script],
+                Environment: new Dictionary<string, string> { ["SHELF"] = "oak" },
+                Folder: SharedFolder,
+                Input: "late fee\n",
+                TimeLimit: limit));
+
+    private IEnumerable<string> ListCalls(string start) =>
+        _sbx.Calls.Where(call => call.StartsWith(start, StringComparison.Ordinal));
+
+    private string[] ListNames() => [.. ListCalls("create ").Select(call => call.Split(' ')[4])];
+}

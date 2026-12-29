@@ -4,7 +4,7 @@
 
 Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? The benchmark runs a model on invented tickets and grades the result with hidden tests. The [spec](../../specs/model-bench/spec.md) says what it does.
 
-It is being built: [the runner](../../tools/model-bench/README.md) can run a model on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list (outside bubblewrap), flag paths outside its folder, grade the work, store the result, test a ticket itself and report on the stored results. The first ticket is below.
+It is being built: [the runner](../../tools/model-bench/README.md) can run a model on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list (outside bubblewrap), flag paths outside its folder, have a second model review the work with [its own prompt](../../tools/model-bench/review.md) and the first one fix it, grade the work, store the result, test a ticket itself and report on the stored results. The first ticket is below.
 
 ## Tickets
 
@@ -15,6 +15,9 @@ The tier is the difficulty, from 1 (a one-line bug) upwards.
 | [A return on the due day is free](../../tools/model-bench/tickets/1-1-due-day-fee/ticket.md) | 1 |
 | [Search finds a tool whatever the capitals](../../tools/model-bench/tickets/1-2-search-capitals/ticket.md) | 1 |
 | [A returned tool can be borrowed again](../../tools/model-bench/tickets/1-3-returned-tool/ticket.md) | 1 |
+| [The tool library knows its opening hours](../../tools/model-bench/tickets/2-1-opening-hours/ticket.md) | 2 |
+| [A loan is not due on a closed day](../../tools/model-bench/tickets/2-2-closed-days/ticket.md) | 2 |
+| [The late fee has grace days and a cap](../../tools/model-bench/tickets/2-3-grace-and-cap/ticket.md) | 2 |
 | [A member holds at most 3 tools](../../tools/model-bench/tickets/3-3-loan-limit/ticket.md) | 3 |
 
 ## Bubblewrap, for runs in the cloud

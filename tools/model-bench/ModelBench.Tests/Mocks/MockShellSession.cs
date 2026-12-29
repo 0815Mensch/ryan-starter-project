@@ -18,7 +18,7 @@ internal sealed class MockShellSession(
         foreach (string command in commands)
         {
             string answered = await AskGuardAsync(request, command);
-            _commandOutcomes.Add(await RunInShellAsync(request, answered, input: ""));
+            _commandOutcomes.Add(await UserShell.RunAsync(request.Folder, answered, userVariables, input: ""));
         }
 
         MockSessions.LogRecordedCalls(request);
@@ -35,8 +35,11 @@ internal sealed class MockShellSession(
             .GetProperty("hooks")[0];
         string call = JsonSerializer.Serialize(
             new { tool_use_id = "toolu_build", tool_name = "Bash", tool_input = new { command } });
-        ProcessOutcome answer =
-            await RunInShellAsync(request, hook.GetProperty("command").GetString() ?? "", input: call);
+        ProcessOutcome answer = await UserShell.RunAsync(
+            request.Folder,
+            hook.GetProperty("command").GetString() ?? "",
+            userVariables,
+            input: call);
         return JsonElement
             .Parse(answer.Output)
             .GetProperty("hookSpecificOutput")
@@ -44,13 +47,4 @@ internal sealed class MockShellSession(
             .GetProperty("command")
             .GetString() ?? "";
     }
-
-    private Task<ProcessOutcome> RunInShellAsync(SessionRequest request, string shellCommand, string input) =>
-        ProcessRunner.RunAsync(new ProcessRequest(
-            FileName: "bash",
-            Arguments: ["-c", shellCommand],
-            Environment: userVariables,
-            Folder: request.Folder,
-            Input: input,
-            TimeLimit: request.TimeLeft));
 }

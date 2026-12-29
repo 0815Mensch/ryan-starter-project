@@ -58,7 +58,7 @@ public sealed record RunKey(string Ticket, string Shared)
             Limits: inputs.Limits,
             Place: inputs.Place,
             ContextTokens: inputs.ContextTokens,
-            RuleSources: [.. inputs.RuleSources.Where(source => source.CountsFor(inputs.Place))],
+            RuleSources: [.. inputs.RuleSources.Where(source => source.CountsFor(inputs))],
             Files:
             [
                 .. rootInputs.SelectMany(path => ReadFiles(inputs.Files.Root, path)),
@@ -112,8 +112,9 @@ public sealed record SubagentIds(string Opus, string Sonnet, string Haiku)
 
 public sealed record RuleSource(string Name, string Text)
 {
-    public bool CountsFor(BuildPlace place) =>
-        place == BuildPlace.Bubblewrap || !Name.Contains(".Bubblewrap.", StringComparison.Ordinal);
+    public bool CountsFor(RunInputs inputs) =>
+        (inputs.Place == BuildPlace.Bubblewrap || !IsPartOf(".Bubblewrap."))
+        && (inputs.Setup.Reviewer is WithReviewer || !IsPartOf(".Running.Review"));
 
     public static IReadOnlyList<RuleSource> ReadEmbedded()
     {
@@ -121,6 +122,8 @@ public sealed record RuleSource(string Name, string Text)
         IEnumerable<string> names = assembly.GetManifestResourceNames().Order(StringComparer.Ordinal);
         return [.. names.Select(name => Read(assembly, name))];
     }
+
+    private bool IsPartOf(string part) => Name.Contains(part, StringComparison.Ordinal);
 
     private static RuleSource Read(Assembly assembly, string name)
     {

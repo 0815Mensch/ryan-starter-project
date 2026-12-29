@@ -25,6 +25,7 @@ Never work around a refusal.
 - Delete branches that are not needed anymore; GitHub can do it on merge.
 - A session's name starts with its PR number, as soon as it has one.
 - The coordinating session archives a session as soon as it is idle: its last turn ended with READY ("Messages and reports"). A session whose last turn ended with BLOCKED is not idle: it waits for an answer. DECIDED is idle once the coordinating session has recorded the decision. It does not wait for the PR to merge and does not ask first. An archived session gets no more work: later comments go to a fresh session ("Comments on open pull requests").
+- Once all of a ticket's PRs are merged, move it to Second Human Test and assign the second tester (handling-tickets).
 
 ### Dispatching
 
@@ -135,7 +136,7 @@ For a change of only text, `Done when` holds the exact new text and its place, s
 
 For a slice worker, name its task under `Read` (writing-plans, "After the plan").
 
-The session gets model, effort, repo and branch through `create_session`. It pushes and opens its PR itself, and schedules no `send_later` check: comments are read at the daily check ("Comments on open pull requests").
+The session gets model, effort, repo and branch through `create_session`. It pushes and opens its PR itself, and schedules no `send_later` check: comments that come after its READY are read at the daily check ("Comments on open pull requests").
 
 A subagent: drop `PR`, `Before READY` and the last line. Its `Leave to master` adds the push, which the session that started it makes (writing-code-well, "The full check"); it replies with branch, commit, files and open issues.
 

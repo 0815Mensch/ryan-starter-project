@@ -8,6 +8,8 @@ public sealed class BubblewrapLifetimeTests : IAsyncLifetime
 {
     private static readonly TimeSpan TimeToEnd = TimeSpan.FromSeconds(10);
 
+    private const string QuietCommand = "echo tick > ticks.txt; sleep 3; echo done";
+
     private readonly BubblewrapFixture _fixture = new BubblewrapFixture();
 
     public async ValueTask InitializeAsync() => await BubblewrapOrSkip.StartAsync();
@@ -38,16 +40,18 @@ public sealed class BubblewrapLifetimeTests : IAsyncLifetime
     [Fact]
     public async Task Assert_a_quiet_command_outlives_the_thread_that_asked_for_it()
     {
-        Task<ProcessOutcome> running = Task.FromException<ProcessOutcome>(new InvalidOperationException("Not asked."));
-        Thread asking = new Thread(() =>
-        {
-            running = _fixture.StartAsync("echo tick > ticks.txt; sleep 3; echo done");
-            WaitForTick();
-        });
-        asking.Start();
-        asking.Join();
+        ProcessOutcome outcome = await AskOnThreadThatEndsAsync(() => _fixture.StartAsync(QuietCommand));
 
-        Assert.Equal(new Finished(ExitCode: 0, Output: "done\n", Errors: ""), await running);
+        Assert.Equal(new Finished(ExitCode: 0, Output: "done\n", Errors: ""), outcome);
+    }
+
+    [Fact]
+    public async Task Assert_a_command_in_the_shell_of_the_user_outlives_the_thread_that_asked_for_it()
+    {
+        ProcessOutcome outcome = await AskOnThreadThatEndsAsync(
+            () => _fixture.RunInShellOfTheUserAsync(_fixture.Wrap(QuietCommand)));
+
+        Assert.Equal(new Finished(ExitCode: 0, Output: "done\n", Errors: ""), outcome);
     }
 
     [Fact]
@@ -70,6 +74,19 @@ public sealed class BubblewrapLifetimeTests : IAsyncLifetime
     private string TickFile => Path.Combine(_fixture.Copy, "ticks.txt");
 
     private bool WaitForTick() => SpinWait.SpinUntil(() => File.Exists(TickFile), TimeToEnd);
+
+    private async Task<ProcessOutcome> AskOnThreadThatEndsAsync(Func<Task<ProcessOutcome>> ask)
+    {
+        Task<ProcessOutcome> running = Task.FromException<ProcessOutcome>(new InvalidOperationException("Not asked."));
+        Thread asking = new Thread(() =>
+        {
+            running = ask();
+            WaitForTick();
+        });
+        asking.Start();
+        asking.Join();
+        return await running;
+    }
 
     private async Task AssertNothingTicksAsync()
     {

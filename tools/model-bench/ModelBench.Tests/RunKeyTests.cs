@@ -30,7 +30,7 @@ public sealed class RunKeyTests : IDisposable
     public RunKeyTests()
     {
         MockWriterPrompt.Write(_repository.Files);
-        WriteBenchFile("review.md", "Review the change.");
+        MockReviewPrompt.Write(_repository.Files);
         WriteRootFile(HookFile, "exit 0");
         WriteRootFile(ScriptFile, "// waits");
         _changes = ListFileChanges().Concat(ListValueChanges()).ToDictionary();
@@ -169,6 +169,24 @@ public sealed class RunKeyTests : IDisposable
         Assert.NotEqual(RunKey.Of(inBubblewrap), RunKey.Of(inBubblewrap with { RuleSources = changed }));
     }
 
+    [Theory]
+    [InlineData("ReviewLoop.cs")]
+    [InlineData("ReviewPrompts.cs")]
+    [InlineData("ReviewVerdicts.cs")]
+    public void Assert_a_changed_source_of_the_review_gives_a_new_key_only_with_a_reviewer(string file)
+    {
+        IReadOnlyList<RuleSource> sources = RuleSource.ReadEmbedded();
+        RuleSource source = Assert.Single(
+            sources,
+            entry => entry.Name.EndsWith($".Running.{file}", StringComparison.Ordinal));
+        RuleSource[] changed = [.. sources.Except([source]), source with { Text = source.Text + "changed" }];
+        RunInputs reviewed = CreateInputs(Bare) with { RuleSources = [.. sources.Except([source]), source] };
+        RunInputs alone = reviewed with { Setup = Setup.Parse("haiku@low") };
+
+        Assert.Equal(RunKey.Of(alone), RunKey.Of(alone with { RuleSources = changed }));
+        Assert.NotEqual(RunKey.Of(reviewed), RunKey.Of(reviewed with { RuleSources = changed }));
+    }
+
     [Fact]
     public async Task Assert_the_key_of_a_run_is_built_from_its_limits_and_grading_sources()
     {
@@ -262,9 +280,6 @@ public sealed class RunKeyTests : IDisposable
             Place: BuildPlace.Local,
             ContextTokens: RunInputs.ModelsOwnContext,
             RuleSources: [new RuleSource(Name: "Grader.cs", Text: "lenient")]);
-
-    private void WriteBenchFile(string file, string text) =>
-        TestFile.Write(Path.Combine(_repository.Files.BenchFolder, file), text);
 
     private void WriteRootFile(string file, string text) =>
         TestFile.Write(Path.Combine(_repository.Files.Root, file), text);
