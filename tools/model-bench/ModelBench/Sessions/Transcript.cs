@@ -122,11 +122,6 @@ internal static class JsonReading
         return value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out decimal number) ? number : 0;
     }
 
-    public static string JoinContent(this JsonElement message, string type, string field) => string.Concat(
-        message.ReadList("content")
-            .Where(part => part.ReadText("type") == type)
-            .Select(part => part.ReadText(field)));
-
     public static IEnumerable<JsonElement> ReadList(this JsonElement element, string name)
     {
         JsonElement value = element.Find(name);

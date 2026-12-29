@@ -5,7 +5,6 @@ namespace ModelBench.Sessions.Wrappers;
 
 internal static class SandboxEnvironment
 {
-    // The proxy asks for no key, but every wrapper wants one.
     public const string ApiKey = "ollama";
 
     private const string HostFromSandbox = "host.docker.internal";
