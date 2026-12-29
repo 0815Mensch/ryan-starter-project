@@ -15,6 +15,7 @@ The tier is the difficulty, from 1 (a one-line bug) upwards.
 | [A return on the due day is free](../../tools/model-bench/tickets/1-1-due-day-fee/ticket.md) | 1 |
 | [Search finds a tool whatever the capitals](../../tools/model-bench/tickets/1-2-search-capitals/ticket.md) | 1 |
 | [A returned tool can be borrowed again](../../tools/model-bench/tickets/1-3-returned-tool/ticket.md) | 1 |
+| [A loan is not due on a closed day](../../tools/model-bench/tickets/2-2-closed-days/ticket.md) | 2 |
 | [A member holds at most 3 tools](../../tools/model-bench/tickets/3-3-loan-limit/ticket.md) | 3 |
 
 ## Bubblewrap, for runs in the cloud
