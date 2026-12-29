@@ -19,8 +19,9 @@ internal sealed record WrapperLaunch(string Name, string Command, IReadOnlyList<
 
     public const int RunNumber = 2;
 
-    // Each call is one answer of the server, and the last text is one more.
-    public const int ExpectedModelCalls = RunNumber + 1;
+    public const int ExpectedModelCalls = RunNumber + ClosingTextCalls;
+
+    private const int ClosingTextCalls = 1;
 
     private const string CommandToRun = $"echo ran-$((6*7)) | tee {CommandFileName}";
 

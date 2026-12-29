@@ -1,7 +1,7 @@
 #:project ../ModelBench/ModelBench.csproj
 #:property PublishAot=false
 #:property RestoreLockedMode=true
-#:property MocksHash=f6ad5fcba8f5
+#:property MocksHash=d358f9eb5c4a
 using System.Collections;
 using System.Globalization;
 using ModelBench.Copies;

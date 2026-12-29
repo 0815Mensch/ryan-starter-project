@@ -21,7 +21,7 @@ public sealed class TrialReportTests
     {
         TrialRecord trial = CreateGoodTrial() with
         {
-            Requests = Send("""[{"tool_use_id":"call_1"},{"tool_use_id":"call_2","content":"ran-42"}]"""),
+            Requests = CreateRequests("""[{"tool_use_id":"call_1"},{"tool_use_id":"call_2","content":"ran-42"}]"""),
         };
 
         Assert.Equal("", TrialReport.DescribeFailure(trial));
@@ -36,8 +36,12 @@ public sealed class TrialReportTests
         AssertFails("never reached", good with { Requests = [] });
         AssertFails("the file was not written", good with { Written = "" });
         AssertFails("the command was not run", good with { CommandOutput = "" });
-        AssertFails("result of the file write", good with { Requests = Send(BothResults.Replace("call_1", "x")) });
-        AssertFails("result of the command", good with { Requests = Send(BothResults.Replace("ran-42", "x")) });
+        AssertFails(
+            "result of the file write",
+            good with { Requests = CreateRequests(BothResults.Replace("call_1", "x")) });
+        AssertFails(
+            "result of the command",
+            good with { Requests = CreateRequests(BothResults.Replace("ran-42", "x")) });
         AssertFails("exit code 3", good with { Exit = "3" });
         AssertFails("the last answer", good with { Output = "" });
         AssertFails("no sandbox", good with { Problem = "no sandbox" });
@@ -49,14 +53,14 @@ public sealed class TrialReportTests
     [InlineData("""{"tools":null}""")]
     [InlineData("""{"tools":["shelf"]}""")]
     public void Assert_a_strange_request_does_not_stop_the_report(string body) =>
-        Assert.Contains("FAIL", TrialReport.Describe(CreateGoodTrial() with { Requests = Send(body) }));
+        Assert.Contains("FAIL", TrialReport.Describe(CreateGoodTrial() with { Requests = CreateRequests(body) }));
 
     [Fact]
     public void Assert_a_loaded_file_from_outside_is_named()
     {
         TrialRecord trial = CreateGoodTrial() with
         {
-            Requests = Send($$"""{"system":"{{WrapperTrial.Mark}}/home/agent/AGENTS.md\\n"}"""),
+            Requests = CreateRequests($$"""{"system":"{{WrapperTrial.Mark}}/home/agent/AGENTS.md\\n"}"""),
         };
 
         Assert.Contains("it loaded: /home/agent/AGENTS.md", TrialReport.Describe(trial));
@@ -72,9 +76,9 @@ public sealed class TrialReportTests
         Written = WrapperLaunch.WrittenText,
         CommandOutput = WrapperLaunch.CommandResult,
         Output = MockModelServer.LastText,
-        Requests = Send(BothResults),
+        Requests = CreateRequests(BothResults),
     };
 
-    private static TimedRequest[] Send(string body) =>
+    private static TimedRequest[] CreateRequests(string body) =>
         [new TimedRequest(TimeSpan.Zero, new ReceivedRequest("/v1/responses", body))];
 }
