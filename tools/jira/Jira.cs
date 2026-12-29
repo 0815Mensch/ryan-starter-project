@@ -1,6 +1,6 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
-#:property ToolHash=f21981b6ef94
+#:property ToolHash=d2056a9b4746
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Serialization;

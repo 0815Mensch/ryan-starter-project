@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using static Starter.Tests.JiraAnswers;
 using static Starter.Tests.JiraJson;
 
 namespace Starter.Tests;

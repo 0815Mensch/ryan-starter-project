@@ -1,0 +1,8 @@
+namespace Examples.S2290Form1;
+
+public class Doorbell
+{
+    public virtual event EventHandler? Rang;
+
+    public void Ring() => Rang?.Invoke(this, EventArgs.Empty);
+}

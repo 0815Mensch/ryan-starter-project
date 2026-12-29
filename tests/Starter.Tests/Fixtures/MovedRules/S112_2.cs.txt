@@ -1,0 +1,7 @@
+namespace Examples.S112Form2;
+
+internal static class Pantry
+{
+    public static string Find(string? shelf) =>
+        shelf ?? throw new NullReferenceException("No shelf");
+}

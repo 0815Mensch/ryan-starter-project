@@ -11,7 +11,7 @@ Reviews are done by fresh subagents, never by the author. Everything needed is i
 
 1. Run one pass.
 2. No Critical or Important finding: the review is clean. Fix or leave the Minor ones, and stop.
-3. A Critical or Important finding: fix it, then run another pass, of kind `fix`. Go back to 2.
+3. A Critical or Important finding: fix it, then run another pass, of kind `fix`, unless the fix is applied word for word as proposed (see The loop). Go back to 2.
 
 At most 5 passes for one review, the first and its `fix` passes counted together. That is a limit, not a goal: never run a pass only to reach a number. Later commits, such as from PR feedback, get a pass of their own ("The loop").
 
@@ -42,17 +42,19 @@ Under about 200 changed lines, tests not counted, one reviewer does code, securi
 
 ## Docs changes
 
+A change whose exact text the user gave, word for word and with its place, gets no review at all: no pass of any kind, the docs pass included. The repo check still runs at its push. Such a PR has no review table; it is marked ready on its Proof of testing comment alone. A change that adds or alters anything beyond that text is reviewed as below.
+
 A change of kind Docs gets one `docs` pass in place of code, security and final:
 
 1. Make the change, read its diff once, and search the skills and docs for other places that state the old rule.
 2. Commit, then push in the background and start the reviewer at the same time: it does not need the push's result.
-3. Fix the findings in one commit and push it. If one was Critical or Important, its `fix` pass runs at the same time as the push.
+3. Fix the findings in one commit and push it. If one was Critical or Important and its fix is not word for word as proposed, its `fix` pass runs at the same time as the push (see The loop).
 4. When the review is clean and the last push has passed, open the PR and post its two comments.
 
 ## The loop
 
 - **Before the first code, security, final or combined pass** the author has done the checklist in writing-code-well.
-- **The `fix` pass** gets the diff of the fix and, after it, the findings. It checks that they are solved, that nothing else broke, and the criteria the fix touches. No full round again.
+- **The `fix` pass** gets the diff of the fix and, after it, the findings. It checks that they are solved, that nothing else broke, and the criteria the fix touches. No full round again. A fix applied word for word as the review proposed it gets no `fix` pass; any other fix gets one.
 - **Later commits,** also from PR feedback, but not a fix of only Minor findings: a `fix` pass on only the new diff, with what the commits had to solve as its findings. Collect feedback commits and review them together.
 - **At the limit,** with the fifth pass not clean: stop and end with `BLOCKED` and what is still open. The coordinating session decides: fix, split, simplify or accept. Without one, ask the user.
 - A fix adds no new behavior. A criterion that describes behavior already needed is fine. If a finding asks for more than that, it is an idea for later.
@@ -61,9 +63,9 @@ A change of kind Docs gets one `docs` pass in place of code, security and final:
 
 The state of all open pull requests in one call: `(cd tools/pr-status && dotnet run PrStatus.cs)`. It reads both comments by the commit they name.
 
-Post both comments once, when the review is clean and the push of the last commit has passed. A pass that is not clean gets no comment of its own: its findings go into that one table with their status. Only a commit after that needs new comments. Each result stands in one of them: the criteria in the review comment, the runs in the proof.
+Post both comments once, when the review is clean and the push of the last commit has passed. For a change under the exact-text rule ("Docs changes"), only the Proof of testing comment is posted. A pass that is not clean gets no comment of its own: its findings go into that one table with their status. Only a commit after that needs new comments. Each result stands in one of them: the criteria in the review comment, the runs in the proof.
 
-The final, combined or docs review is clean, and its **review result** comment is on the PR, with the acceptance criteria table (one row per criterion). A design document without code gets only the spec review: it must be clean, and there is no table. An earlier slice's PR is ready after its clean combined pass; its boxes stay `[ ]` until the last slice's PR.
+Unless the change is under the exact-text rule ("Docs changes"), the final, combined or docs review is clean, and its **review result** comment is on the PR, with the acceptance criteria table (one row per criterion). A design document without code gets only the spec review: it must be clean, and there is no table. An earlier slice's PR is ready after its clean combined pass; its boxes stay `[ ]` until the last slice's PR.
 
 Every PR also needs a **Proof of testing** comment for its last commit. The user does not want untested PRs. The author posts a new comment with the result of its push (writing-code-well, "The full check"), also when a coordinating session finishes the PR. Its parts, its rules, and the layouts of both comments with filled examples are in [comment-layouts.md](comment-layouts.md).
 
