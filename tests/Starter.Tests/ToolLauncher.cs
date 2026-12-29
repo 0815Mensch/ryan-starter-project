@@ -13,7 +13,7 @@ internal static class ToolLauncher
     public static ProcessStartInfo PrepareStart(string toolFile, string workingFolder, params string[] arguments)
     {
         string toolPath = Path.Combine(Repository.FindRoot(), "tools", toolFile);
-        AssertBuilt(toolPath);
+        BuildOnce(toolPath);
         return new ProcessStartInfo("dotnet", ["run", "--no-build", toolPath, "--", .. arguments])
         {
             WorkingDirectory = workingFolder,
@@ -33,7 +33,7 @@ internal static class ToolLauncher
     }
 
     // Tests that run side by side must not build one tool at the same time.
-    private static void AssertBuilt(string toolPath)
+    private static void BuildOnce(string toolPath)
     {
         ProgramRun build = Builds.GetOrAdd(
             toolPath,

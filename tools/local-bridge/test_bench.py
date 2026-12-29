@@ -5,6 +5,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from collections.abc import Callable
 from unittest import mock
@@ -17,6 +18,7 @@ import code_scorers
 
 BRIDGE = pathlib.Path(__file__).resolve().parent
 TIMEOUT_SECONDS = 120
+FEWEST_COMPILES_AT_ONCE = 2
 
 
 def is_yes(answer: str) -> bool:
@@ -56,6 +58,11 @@ def create_sdk_listing(version: str) -> subprocess.CompletedProcess[str]:
 def score_yes_task(answers: list[Exception | dict[str, str]], report_error: Callable[[str], None]) -> bench.Score:
     with mock.patch.object(bench.server, "generate", side_effect=answers):
         return bench.score_task(YES_TASK, think=False, report_error=report_error)
+
+
+def create_compile_pool() -> concurrent.futures.ThreadPoolExecutor:
+    workers = max(FEWEST_COMPILES_AT_ONCE, os.cpu_count() or 1)
+    return concurrent.futures.ThreadPoolExecutor(max_workers=workers)
 
 
 class ScoreTests(unittest.TestCase):
@@ -180,8 +187,7 @@ class AnswerTests(unittest.TestCase):
               LOADER.replace("(path);", '(path) + "!";'), LOADER.replace('? ""', '? "none"'),
               LOADER + "class Guard { static void Stop(int a) { if(a < ';'\n|| @\";\\\" == \";\") return; } }\n"]),
         ]
-        # Some checks build a program, so the answers are checked at the same time.
-        executor = concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count())
+        executor = create_compile_pool()
         try:
             verdicts = [(check.__name__, is_right, answer, executor.submit(check, answer))
                         for check, right_answers, wrong_answers in cases
@@ -193,6 +199,12 @@ class AnswerTests(unittest.TestCase):
         finally:
             # Ctrl-C must not start the builds that still wait.
             executor.shutdown(cancel_futures=True)
+
+    def test_sample_programs_compile_at_the_same_time(self) -> None:
+        meeting = threading.Barrier(FEWEST_COMPILES_AT_ONCE, timeout=TIMEOUT_SECONDS)
+        with create_compile_pool() as executor:
+            arrivals = [executor.submit(meeting.wait), executor.submit(meeting.wait)]
+        self.assertEqual(sorted(arrival.result() for arrival in arrivals), [0, 1])
 
     def test_a_search_finds_its_expected_file(self) -> None:
         self.assertEqual([search.expected_file for search in bench.SEARCHES],

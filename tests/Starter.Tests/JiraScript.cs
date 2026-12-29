@@ -20,19 +20,16 @@ internal static class JiraScript
 
     public static readonly string EncodedLogin = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Email}:{Token}"));
 
-    private static readonly string ScriptPath = Path.Combine(Repository.FindRoot(), "tools", "jira", "Jira.cs");
-
     private static readonly string[] ProxyVariables = ["http_proxy", "https_proxy", "all_proxy", "no_proxy"];
-
-    private static readonly Lazy<ProgramRun> Build =
-        new Lazy<ProgramRun>(() => ProgramRun.Start(new ProcessStartInfo("dotnet", ["build", ScriptPath])));
 
     public static ProgramRun SearchForSoup(JiraSettings settings) => Run(settings, "search", "soup");
 
     public static ProgramRun Run(JiraSettings settings, params string[] arguments)
     {
-        Assert.True(Build.Value.ExitCode == 0, Build.Value.Output);
-        ProcessStartInfo start = new ProcessStartInfo("dotnet", ["run", "--no-build", ScriptPath, "--", .. arguments]);
+        ProcessStartInfo start = ToolLauncher.PrepareStart(
+            toolFile: Path.Combine("jira", "Jira.cs"),
+            workingFolder: Repository.FindRoot(),
+            arguments);
         foreach (string variable in ProxyVariables)
         {
             start.Environment.Remove(variable);

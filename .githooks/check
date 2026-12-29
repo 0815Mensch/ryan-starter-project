@@ -14,16 +14,13 @@ run_quietly() {
     exit 1
   }
 }
-# For a background job: a script here still ends on Ctrl-C, and the output of jobs does not mix.
 run_in_one_piece() {
   status=0
-  output=$(for script; do env --default-signal=INT sh "$script" || exit 1; done 2>&1) || status=1
-  [ -z "$output" ] || printf '%s\n' "$output"
+  job_output=$(for script; do env --default-signal=INT sh "$script" || exit 1; done 2>&1) || status=1
+  [ -z "$job_output" ] || printf '%s\n' "$job_output"
   return "$status"
 }
-# A failed or interrupted check ends only after its background jobs.
 trap 'wait' EXIT
-# The test of the check runs after shellcheck, which downloads it on a new computer.
 run_in_one_piece .githooks/check-shell.sh .githooks/test-check.sh &
 shell_tests=$!
 run_in_one_piece .githooks/test-pre-push.sh &

@@ -72,8 +72,8 @@ if [ -n "${HOOK_SECONDS-}" ]; then
 fi
 echo 'all pass'
 MOCK
-for t in $hook_tests; do
-  cp "$tmp/hook-test" "$t"
+for hook_test in $hook_tests; do
+  cp "$tmp/hook-test" "$hook_test"
 done
 echo '{}' >tests/packages.lock.json
 echo base >tracked.txt
@@ -120,14 +120,14 @@ refuses 'package left over'
 says tests/packages.lock.json
 says 'commit the restored file'
 
-for t in $hook_tests; do
-  export BROKEN="$t"
+for hook_test in $hook_tests; do
+  export BROKEN="$hook_test"
   rm -f "$UV_MARK"
   run green
-  refuses "broken $t"
+  refuses "broken $hook_test"
   says 'FAIL mock'
-  ! grep -q '^test ' "$DOTNET_LOG" || fail "broken $t: .NET tests ran"
-  [ ! -f "$UV_MARK" ] || fail "broken $t: Python tests ran"
+  ! grep -q '^test ' "$DOTNET_LOG" || fail "broken $hook_test: .NET tests ran"
+  [ ! -f "$UV_MARK" ] || fail "broken $hook_test: Python tests ran"
 done
 
 unset BROKEN
@@ -342,7 +342,6 @@ expect_not_recorded 'an interrupted check'
 . "$here/test-check-side-by-side.sh"
 
 mkdir -p "$tmp/mock-cache/shellcheck-v0.11.0"
-# Like the mocks of dotnet and of the hook tests, it waits for the marks of what has to run beside it.
 cat >"$tmp/mock-cache/shellcheck-v0.11.0/shellcheck" <<'MOCK'
 #!/bin/sh
 [ "$MOCK" = beside ] || exit 0
@@ -357,8 +356,10 @@ export XDG_CACHE_HOME="$tmp/mock-cache" AWAIT_MARK="$tmp/side-by-side/await-mark
 
 check_side_by_side beside
 [ "$got" = 0 ] || fail 'all beside restore and build: want a pass'
-for t in .githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh; do
-  grep -A1 -xF "$t starts" "$tmp/out" | grep -qxF "$t ends" || fail "$t: want its output in one piece"
+for hook_test in .githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh; do
+  grep --after-context=1 --line-regexp --fixed-strings "$hook_test starts" "$tmp/out" |
+    grep --quiet --line-regexp --fixed-strings "$hook_test ends" ||
+    fail "$hook_test: want its output in one piece"
 done
 
 export HOOK_SECONDS=1
@@ -383,8 +384,8 @@ MOCK=green env --default-signal=INT bash -c '
 got=$?
 refuses 'Ctrl-C during the hook tests'
 expect_not_recorded 'Ctrl-C during the hook tests'
-for t in $hook_tests; do
-  [ ! -f "$MARKS/${t##*/}.ended" ] || fail "Ctrl-C: want $t stopped"
+for hook_test in $hook_tests; do
+  [ ! -f "$MARKS/${hook_test##*/}.ended" ] || fail "Ctrl-C: want $hook_test stopped"
 done
 unset HOOK_SECONDS
 export XDG_CACHE_HOME="$cache_of_computer"

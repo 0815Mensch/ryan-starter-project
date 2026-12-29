@@ -12,6 +12,7 @@ internal sealed class JiraSite : IDisposable
     public const string TimeLimitVariable = "JIRA_SECONDS_TO_ANSWER";
 
     private const int DefaultSeconds = 30;
+    private const int LeastSeconds = 1;
     private const int MostSeconds = 3600;
     private const int RestVersion = 3;
 
@@ -45,11 +46,11 @@ internal sealed class JiraSite : IDisposable
         }
 
         return int.TryParse(setting, NumberStyles.None, CultureInfo.InvariantCulture, out int seconds)
-            && seconds is > 0 and <= MostSeconds
+            && seconds is >= LeastSeconds and <= MostSeconds
                 ? TimeSpan.FromSeconds(seconds)
                 : throw new ProblemException(
                     ExitCode.WrongUsage,
-                    $"{TimeLimitVariable} is not a whole number from 1 to {MostSeconds}.");
+                    $"{TimeLimitVariable} is not a whole number from {LeastSeconds} to {MostSeconds}.");
     }
 
     public void Dispose() => _client.Dispose();
