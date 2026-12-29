@@ -49,6 +49,10 @@ Else it is `Not ready`, with the first reason found. The output of the two build
 
 The exit code is 0 when every run has a stored result, 1 after a stop and 2 for a wrong call.
 
+After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. Builds start no shared build server.
+
+A few programs are not found. On Linux: one whose parent has ended and whose environment is empty, overwritten or unreadable, one that keeps replacing itself, or one that belongs to another user. On Windows: one started in the first instant of a run, or through a Windows service.
+
 ## What its shell may run
 
 A hook (the guard) sees each tool call before it runs. It refuses all shell commands but these, except [in bubblewrap](#builds-in-bubblewrap), where it refuses none:

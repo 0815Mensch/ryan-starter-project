@@ -21,9 +21,10 @@ public static class ProcessRunner
         Func<Process, StreamCollector, Task> waitForEnd)
     {
         using Process process = new Process { StartInfo = CreateStartInfo(request) };
+        using IProgramTree programs = ProgramTree.Create();
         try
         {
-            process.Start();
+            programs.Start(process);
         }
         catch (Win32Exception exception)
         {
@@ -38,6 +39,7 @@ public static class ProcessRunner
             errors.CollectAsync(process.StandardError));
         bool hasEnded = await EndsWithinAsync(waitForEnd(process, output), request.TimeLimit);
         process.Kill(entireProcessTree: true);
+        await programs.StopAllAsync();
         await EndsWithinAsync(Task.WhenAll(streams, process.WaitForExitAsync()), TimeForLastOutput);
         return hasEnded
             ? new Finished(process.ExitCode, output.Text, errors.Text)
