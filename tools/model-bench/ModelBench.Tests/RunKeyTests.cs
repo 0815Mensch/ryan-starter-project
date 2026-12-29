@@ -1,4 +1,3 @@
-using ModelBench.Copies;
 using ModelBench.Guard;
 using ModelBench.Running;
 using ModelBench.Sessions;
