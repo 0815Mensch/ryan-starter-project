@@ -28,6 +28,17 @@ The tier is the difficulty, from 1 (a one-line bug) upwards.
 | [Reservations are gone after a restart](../../tools/model-bench/tickets/5-2-reservations-vanish/ticket.md) | 5 |
 | [The overdue list is wrong around midnight](../../tools/model-bench/tickets/5-3-overdue-midnight/ticket.md) | 5 |
 
+## Review cases
+
+The four tickets of the first stage also test a reviewer: [their review cases](../../tools/model-bench/README.md#test-the-tickets) are the reference solution and two copies of it with one planted defect each. The pages below say what each planted change breaks: the benchmark shows them to no model it tests.
+
+| Ticket | Planted defects |
+|---|---|
+| 1-1-due-day-fee | [1](../../tools/model-bench/tickets/1-1-due-day-fee/planted-1.md), [2](../../tools/model-bench/tickets/1-1-due-day-fee/planted-2.md) |
+| 1-2-search-capitals | [1](../../tools/model-bench/tickets/1-2-search-capitals/planted-1.md), [2](../../tools/model-bench/tickets/1-2-search-capitals/planted-2.md) |
+| 1-3-returned-tool | [1](../../tools/model-bench/tickets/1-3-returned-tool/planted-1.md), [2](../../tools/model-bench/tickets/1-3-returned-tool/planted-2.md) |
+| 3-3-loan-limit | [1](../../tools/model-bench/tickets/3-3-loan-limit/planted-1.md), [2](../../tools/model-bench/tickets/3-3-loan-limit/planted-2.md) |
+
 ## Bubblewrap, for runs in the cloud
 
 With `--builds bwrap` on Linux, each build, test and shell command of a model runs in a [bubblewrap](https://github.com/containers/bubblewrap) sandbox: no network, and of the computer's files only its programs, the NuGet packages and the copy the model works on. So the model's shell may run any command there: the list of allowed commands holds only without bubblewrap. Claude Code itself stays outside, and its file tools are still refused paths outside the model's folder. [How to set it up, and what it does not close](../../tools/model-bench/README.md#builds-in-bubblewrap).

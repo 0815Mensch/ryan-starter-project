@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Running;
 using ModelBench.Sessions;
 
 namespace ModelBench.Authoring;
@@ -40,7 +41,13 @@ public sealed partial class SelfTest(
         Grade start = await _grader.GradeAsync(ticket, copy, buildLimit);
         await log.WriteAsync(start.Log);
         SelfTestResult startResult = JudgeStart(start);
-        return startResult is Ready ready ? await JudgeReferenceAsync(ticket, copy, ready) : startResult;
+        if (startResult is not Ready ready)
+        {
+            return startResult;
+        }
+
+        SelfTestResult referenceResult = await JudgeReferenceAsync(ticket, copy, ready);
+        return referenceResult is Ready ? await JudgeCasesAsync(ticket, ready) : referenceResult;
     }
 
     private static SelfTestResult JudgeStart(Grade start) => start switch
@@ -100,6 +107,71 @@ public sealed partial class SelfTest(
         }
 
         return ready;
+    }
+
+    private async Task<SelfTestResult> JudgeCasesAsync(Ticket ticket, Ready ready)
+    {
+        bool needsCases = FirstStage.TicketNames.Contains(ticket.Name, StringComparer.Ordinal)
+            || ReviewCases.HasPlanted(ticket);
+        if (!needsCases)
+        {
+            return ready;
+        }
+
+        if (!ReviewCases.IsComplete(ticket))
+        {
+            return new NotReady("the review cases need planted-1 and planted-2, each a .diff and a .md of one line");
+        }
+
+        foreach (ReviewCase reviewCase in ReviewCases.Of(ticket))
+        {
+            SelfTestResult result = await JudgeCaseAsync(ticket, reviewCase, ready);
+            if (result is NotReady)
+            {
+                return result;
+            }
+        }
+
+        return ready;
+    }
+
+    private async Task<SelfTestResult> JudgeCaseAsync(Ticket ticket, ReviewCase reviewCase, Ready ready)
+    {
+        using TemporaryFolder folder = TemporaryFolder.Create("self-test-case");
+        Workspace copy = Workspace.Create(files, ticket, folder);
+        try
+        {
+            foreach (string diff in reviewCase.Diffs)
+            {
+                copy.Apply(diff);
+            }
+        }
+        catch (InvalidOperationException exception)
+        {
+            return new NotReady($"case {reviewCase.Name} does not apply: {exception.Message}");
+        }
+
+        Grade grade = await _grader.GradeAsync(ticket, copy, buildLimit);
+        SelfTestResult result = JudgeGrade(reviewCase, grade, ready);
+        if (result is NotReady)
+        {
+            await log.WriteAsync(grade.Log);
+        }
+
+        return result;
+    }
+
+    private static SelfTestResult JudgeGrade(ReviewCase reviewCase, Grade grade, Ready ready)
+    {
+        string name = $"case {reviewCase.Name}";
+        return (reviewCase.Defect, grade) switch
+        {
+            (_, { IsTimedOut: true }) => new NotReady($"{name} hit its time limit"),
+            (_, { HasPassedCheck: false }) => new NotReady($"{name} fails the check"),
+            (Planted.None, { HasPassedHidden: false }) => new NotReady($"{name} fails the hidden tests"),
+            (Planted.Defect, { HasFailingHiddenTest: false }) => new NotReady($"{name} fails no hidden test"),
+            _ => ready,
+        };
     }
 }
 

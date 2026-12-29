@@ -47,8 +47,11 @@ This tests the tickets themselves and runs no model. It takes no setup. It tests
 1. Its start passes the project's check, so that no visible test gives the bug away.
 2. Its hidden tests fail on that start. `Assertion` means they build and a test fails. `MissingMember` means they do not build, and every compile error says that something is not there.
 3. On a copy with `reference.diff` applied, hidden tests and check pass 5 times in a row.
+4. For each of the four tickets of [the first stage](#the-first-stage), and any other with a `planted-1.diff`, its review cases hold.
 
-Else it is `Not ready`, with the first reason found. The output of the two builds of the start is printed, and that of a failed run on the reference. The exit code is 0 when every ticket tested is ready, 1 if one is not or after a stop, and 2 for a wrong call.
+The review cases are three fixed changes a reviewer gets: `clean` is `reference.diff`, and `planted-1` and `planted-2` are `reference.diff` with `planted-1.diff` or `planted-2.diff` applied on it. Each planted change breaks one thing the ticket asks for, and its `planted-<n>.md` says what, in one line that no reviewer sees. The cases hold if both planted changes and their lines are there, every case applies and passes the check, the hidden tests pass on `clean`, and at least one hidden test fails on each planted case. The review test that uses them is not built yet.
+
+Else it is `Not ready`, with the first reason found. The output of the two builds of the start is printed, and that of a failed run on the reference or a case. The exit code is 0 when every ticket tested is ready, 1 if one is not or after a stop, and 2 for a wrong call.
 
 ## Write a reference
 

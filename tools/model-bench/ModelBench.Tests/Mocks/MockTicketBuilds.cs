@@ -24,6 +24,13 @@ internal sealed class MockTicketBuilds
 
     public ProcessOutcome CheckOfReference { get; init; } = Passed;
 
+    public ProcessOutcome CheckOfPlanted { get; init; } = Passed;
+
+    public ProcessOutcome HiddenOnPlanted { get; init; } = TestsFailed;
+
+    /// <summary>The answer once the runs on the reference are used up.</summary>
+    public ProcessOutcome HiddenOnCleanCase { get; init; } = Passed;
+
     public Queue<ProcessOutcome> HiddenOnReference { get; } =
         new Queue<ProcessOutcome>(Enumerable.Repeat(Passed, SelfTest.ReferenceRuns));
 
@@ -39,6 +46,10 @@ internal sealed class MockTicketBuilds
         File.ReadAllText(Path.Combine(folder, MockRepository.CodeFile))
             .Contains(MockRepository.StartLine, StringComparison.Ordinal);
 
+    private static bool IsReference(string folder) =>
+        File.ReadAllText(Path.Combine(folder, MockRepository.CodeFile))
+            .Contains(MockRepository.ProjectLine, StringComparison.Ordinal);
+
     public void FailLastReferenceRun()
     {
         HiddenOnReference.Clear();
@@ -48,12 +59,24 @@ internal sealed class MockTicketBuilds
         }
     }
 
-    private ProcessOutcome Answer(ProcessRequest command) =>
-        (IsStart(command.Folder), IsCheck: command.FileName == "sh") switch
+    private ProcessOutcome Answer(ProcessRequest command)
+    {
+        bool isCheck = command.FileName == "sh";
+        if (IsStart(command.Folder))
         {
-            (true, true) => CheckOfStart,
-            (true, false) => HiddenOnStart,
-            (false, true) => CheckOfReference,
-            (false, false) => HiddenOnReference.Dequeue(),
-        };
+            return isCheck ? CheckOfStart : HiddenOnStart;
+        }
+
+        if (!IsReference(command.Folder))
+        {
+            return isCheck ? CheckOfPlanted : HiddenOnPlanted;
+        }
+
+        if (isCheck)
+        {
+            return CheckOfReference;
+        }
+
+        return HiddenOnReference.TryDequeue(out ProcessOutcome? next) ? next : HiddenOnCleanCase;
+    }
 }
