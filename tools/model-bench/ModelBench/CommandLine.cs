@@ -25,12 +25,15 @@ public sealed class CommandLine(
 
     private const string RegradeFlag = "--regrade";
 
+    private const string JudgeFlag = "--judge";
+
     private static readonly Limits UsualLimits = new Limits(Turns: 200, SessionMinutes: 60, BuildMinutes: 10);
 
     private static readonly string Usage =
         $"""
         modelbench <setup>... [--ticket <name>]... [options]
         modelbench --report [--results <folder>]
+        modelbench {JudgeFlag} [options]
         modelbench {SelfTestFlag} [--ticket <name>]... [options]
         modelbench {RegradeFlag} [options]
           <setup>                writer[@level][/reviewer[@level]], such as haiku@low or haiku@low/opus@high
@@ -46,6 +49,7 @@ public sealed class CommandLine(
           --builds <place>       where builds and tests run: sandbox (usual), local or bwrap (bubblewrap,
                                  on Linux)
           --results <folder>     where results are kept, a folder named {ResultStore.FolderName}
+          {JudgeFlag}                score the current passing changes and their references
           --report               tables of the stored results, also saved there as {Report.FileName}
         """;
 
@@ -90,6 +94,7 @@ public sealed class CommandLine(
                 "--report" => WithTask(command, BenchTask.Report),
                 SelfTestFlag => WithTask(command, BenchTask.SelfTest),
                 RegradeFlag => WithTask(command, BenchTask.Regrade),
+                JudgeFlag => WithTask(command, BenchTask.Judge),
                 _ when argument.StartsWith("--", StringComparison.Ordinal) => SetOption(command, argument, left),
                 _ => command with { Setups = [.. command.Setups.Append(ParseSetup(argument)).Distinct()] },
             };
@@ -110,6 +115,8 @@ public sealed class CommandLine(
                 BenchTask.Report => await ReportAsync(command.ResultsFolder, files),
                 BenchTask.SelfTest => await RunSelfTestsAsync(command, files),
                 BenchTask.Regrade => await RegradeAsync(command, files),
+                BenchTask.Judge =>
+                    await new JudgeCommand(files, sessions, resolveModelAsync, output).RunAsync(command),
                 _ => await RunSetupsAsync(command, files),
             };
         }
@@ -140,7 +147,8 @@ public sealed class CommandLine(
     private static RunCommand WithTask(RunCommand command, BenchTask task) =>
         command.Task is BenchTask.Runs || command.Task == task
             ? command with { Task = task }
-            : throw new FormatException($"--report, {RegradeFlag} and {SelfTestFlag} cannot be used together.");
+            : throw new FormatException(
+                $"--report, {JudgeFlag}, {RegradeFlag} and {SelfTestFlag} cannot be used together.");
 
     private static RunCommand CheckSetups(RunCommand command)
     {
@@ -156,6 +164,9 @@ public sealed class CommandLine(
                 $"{RegradeFlag} grades in the sandbox: leave --builds out.",
             (BenchTask.Regrade, _) when command.TicketNames.Count > 0 =>
                 $"{RegradeFlag} takes no --ticket: it grades every current local result.",
+            (BenchTask.Judge, > 0) => $"{JudgeFlag} takes no setup: it scores the stored results.",
+            (BenchTask.Judge, _) when command.TicketNames.Count > 0 =>
+                $"{JudgeFlag} takes no --ticket: it scores every current passing change.",
             _ => "",
         };
         return refusal.Length == 0 ? command : throw new FormatException(refusal);
@@ -240,7 +251,8 @@ public sealed class CommandLine(
         Dictionary<string, string> ticketKeys = Ticket.ReadAll(files.BenchFolder)
             .Where(ticket => ran.Contains(ticket.Name))
             .ToDictionary(ticket => ticket.Name, ticket => RunKey.HashTicket(files, ticket), StringComparer.Ordinal);
-        string report = Report.Write(results, ticketKeys);
+        IReadOnlyList<RunScore> scores = new RunScores(files, resultsFolder).Find(results, ticketKeys);
+        string report = Report.Write(results, ticketKeys, scores);
         Directory.CreateDirectory(resultsFolder);
         await File.WriteAllTextAsync(Path.Combine(resultsFolder, Report.FileName), report);
         await output.WriteAsync(report);
@@ -302,6 +314,7 @@ public enum BenchTask
     SelfTest,
     Report,
     Regrade,
+    Judge,
 }
 
 public enum ExitCode

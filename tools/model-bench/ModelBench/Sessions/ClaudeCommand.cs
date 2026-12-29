@@ -79,10 +79,13 @@ public static class ClaudeCommand
         "--setting-sources", "",
         "--strict-mcp-config",
         "--disable-slash-commands",
-        "--tools", string.Join(',', Enum.GetNames<SessionTool>()),
+        "--tools", ListTools(request.Role),
         .. ListOption("--settings", request.SettingsFile),
         .. ListOption("--resume", request.ResumeId),
     ];
+
+    private static string ListTools(Role role) =>
+        role == Role.Judge ? "" : string.Join(',', Enum.GetNames<SessionTool>());
 
     private static string[] ListOption(string name, string value) => value.Length == 0 ? [] : [name, value];
 }
