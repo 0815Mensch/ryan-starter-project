@@ -3,7 +3,6 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Tests;
 
-[Collection(BuildTests.Name)]
 public sealed class BubblewrapRunTests(BubblewrapRun run) : IClassFixture<BubblewrapRun>, IAsyncLifetime
 {
     public async ValueTask InitializeAsync() => await BubblewrapOrSkip.StartAsync();

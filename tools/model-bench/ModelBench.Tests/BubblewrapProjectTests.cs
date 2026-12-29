@@ -5,7 +5,6 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Tests;
 
-[Collection(BuildTests.Name)]
 public sealed class BubblewrapProjectTests : IDisposable
 {
     private readonly TemporaryFolder _ticketFolder = TemporaryFolder.Create("test-ticket");

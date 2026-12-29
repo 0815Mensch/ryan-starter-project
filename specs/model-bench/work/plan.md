@@ -686,7 +686,7 @@ These results are built on the computer and stored under `bench-results/runs-loc
 
 ### Task 8: Reviewer and fix rounds (criterion 7)
 
-With `--builds bwrap` (criterion 36) the reviewer's session has a `PrepareRunAsync` and a `ShellWrapper` for its own copy, never the writer's: `Assert_a_reviewers_shell_command_runs_in_bubblewrap_on_its_own_copy()`. Its prompt, and that of a writer's later session, starts with the `PromptNote` of that wrapper, as the writer's first one does; `review.md` itself stays the same: `Assert_only_in_a_sandbox_the_reviewers_prompt_tells_how_the_shell_works()`.
+With `--builds bwrap` (criterion 36) the reviewer's session has a `PrepareRunAsync` and a `ShellWrapper` for its own copy, never the writer's: `Assert_a_reviewers_shell_command_runs_in_bubblewrap_on_its_own_copy()`. Its prompt starts with the `PromptNote` of that wrapper, as the writer's does; `review.md` itself stays the same: `Assert_only_in_a_sandbox_the_reviewers_prompt_tells_how_the_shell_works()`.
 
 **Files:**
 - Create: `Running/ReviewLoop.cs`, `Sandbox/{Takeover,InstructionFiles}.cs` (`InstructionFiles.Names` is the list of criterion 25, written out below; Task 3A uses it too), `tools/model-bench/review.md`; tests `ReviewLoopTests.cs`, `TakeoverTests.cs`
