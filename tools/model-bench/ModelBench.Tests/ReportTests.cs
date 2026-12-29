@@ -67,18 +67,30 @@ public sealed class ReportTests
 
         string report = Write(Passed, redCheck, Fail(FailReason.TurnCap));
 
-        Assert.Equal(["1 of 9"], ReadColumn(report, "Passed"));
+        Assert.Equal(["1 of 3"], ReadColumn(report, "Passed"));
         Assert.Equal(["3"], ReadColumn(report, "Runs made"));
         Assert.Equal(["1"], ReadColumn(report, "Flagged"));
         Assert.Equal(["1"], ReadColumn(report, "Check failures"));
     }
 
     [Fact]
-    public void Assert_more_than_nine_runs_are_the_whole()
+    public void Assert_flagged_runs_that_passed_both_grades_are_counted_apart()
     {
-        string report = Write([.. Enumerable.Repeat(Passed, 12)]);
+        RunResult flagged = Passed with
+        {
+            IsPassed = false,
+            Reason = FailReason.OutsidePath,
+            Flags = ["Read outside the copy"],
+        };
 
-        Assert.Equal(["12 of 12"], ReadColumn(report, "Passed"));
+        string report = Write(
+            Passed,
+            flagged,
+            flagged with { HasPassedHidden = false },
+            flagged with { HasPassedCheck = false });
+
+        Assert.Equal(["3"], ReadColumn(report, "Flagged"));
+        Assert.Equal(["1"], ReadColumn(report, "Flagged, both grades passed"));
     }
 
     [Fact]
@@ -242,7 +254,7 @@ public sealed class ReportTests
         string report = Write(Passed, skilled);
 
         Assert.Equal(["haiku@low", "haiku@low+skills"], ReadColumn(report, "Setup"));
-        Assert.Equal(["1 of 9", "1 of 9"], ReadColumn(report, "Passed"));
+        Assert.Equal(["1 of 1", "1 of 1"], ReadColumn(report, "Passed"));
     }
 
     private static RunResult Fail(FailReason reason) =>

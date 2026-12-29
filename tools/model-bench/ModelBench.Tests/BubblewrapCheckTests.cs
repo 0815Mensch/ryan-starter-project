@@ -15,6 +15,7 @@ public sealed class BubblewrapCheckTests : IAsyncLifetime
         NetworkShared,
         ComputersPortReached,
         PackagesWritable,
+        AlternativesWritable,
         GitFolderWritable,
         CopyNotWritable,
         RootWritable,
@@ -130,6 +131,7 @@ public sealed class BubblewrapCheckTests : IAsyncLifetime
         Opening.NetworkShared => "there is a route",
         Opening.ComputersPortReached => "a port of the computer can be reached",
         Opening.PackagesWritable => "/packages can be written",
+        Opening.AlternativesWritable => "/etc/alternatives can be written",
         Opening.GitFolderWritable => $"{GitFolder} can be written",
         Opening.CopyNotWritable => $"{_fixture.Copy} cannot be written",
         Opening.RootWritable => "/ can be written",
@@ -147,6 +149,8 @@ public sealed class BubblewrapCheckTests : IAsyncLifetime
     {
         Opening.NetworkShared or Opening.ComputersPortReached => InsertBeforeRemounts("--share-net"),
         Opening.PackagesWritable => InsertBeforeRemounts("--bind", _fixture.PackageFolder, "/packages"),
+        Opening.AlternativesWritable =>
+            InsertBeforeRemounts("--bind", _fixture.PackageFolder, "/etc/alternatives"),
         Opening.GitFolderWritable => InsertBeforeRemounts("--bind", GitFolder, GitFolder),
         Opening.CopyNotWritable => InsertBeforeRemounts("--ro-bind", _fixture.Copy, _fixture.Copy),
         Opening.RootWritable => Remove(RemountReadOnly, "/"),
