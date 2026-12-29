@@ -4,7 +4,7 @@ The code of the [model benchmark](../../docs/wiki/model-bench.md).
 
 **Warning: the model works on this computer, with your rights.** Its shell runs only the commands on [a short list](#what-its-shell-may-run) and its file tools are refused [paths outside its folder](#paths-outside-its-folder), but the builds and tests it starts run code it wrote. [The sandbox](#builds-in-the-sandbox), the usual build place, holds only the two builds that grade a run and the check before a review: what the model builds and tests in its own session still runs on this computer, and can read, change or delete everything you can. So can all builds with `--builds local`. On Linux, [`--builds bwrap`](#builds-in-bubblewrap) closes in all of them and the model's shell, which may then run anything.
 
-The runner gives one ticket to a Claude model, in a `claude` session without your settings, lets [a second model review the work](#with-a-reviewer) if the setup names one, grades the work with hidden tests and the project's own check, and stores what came out. It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`, and [`sbx`](#builds-in-the-sandbox) for the usual build place.
+The runner gives one ticket to a Claude model, in a `claude` session without your settings, lets [a second model review the work](#with-a-reviewer) if the setup names one, grades the work with hidden tests and the project's own check, and stores what came out. It does so for the tickets you name, or [climbs the ticket tiers](#the-ladder). It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`, and [`sbx`](#builds-in-the-sandbox) for the usual build place.
 
 ## Run it
 
@@ -15,8 +15,8 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | Part | Meaning | If left out |
 |---|---|---|
 | `<setup>...` | One or more of `writer[@level][/reviewer[@level]]`, such as `haiku@low` or `haiku@low/opus@high`. Skills and local models are refused until they are built | Refused; a missing level means `low` |
-| `--ticket <name>` | A folder of `tools/model-bench/tickets/` | Refused, with the names there are |
-| `--repeats <n>` | Runs of each setup | 3 |
+| `--ticket <name>` | A folder of `tools/model-bench/tickets/`; give it once for each ticket. Each setup runs each of them, outside the ladder | The setups climb [the ladder](#the-ladder) |
+| `--repeats <n>` | Runs of each setup on a named ticket | 3; another number is refused without `--ticket` |
 | `--max-turns <n>` | Turns of a session | 200 |
 | `--session-minutes <n>` | Time of a session | 60 |
 | `--build-minutes <n>` | Time of each of the two builds that grade a run, and of the check before a review | 10 |
@@ -28,11 +28,19 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 
 A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
+## The ladder
+
+    dotnet run --project tools/model-bench/ModelBench -- haiku@low sonnet@low
+
+Without `--ticket`, each setup climbs on its own: the tiers 1 to 5 in order, each with its 3 tickets that have a `reference.diff`, 3 runs of each. A tier passes with at least 8 of its 9 runs. All 9 are made, and the setup stops after the first tier that does not pass. A stored run that is still current counts and is not run again.
+
+The runner prints the passed runs of each tier and, at the end, the highest tier the setup passed (0 for none). A tier that does not have 3 such tickets halts the setup's climb with a message; the other setups still climb. A run that stores nothing ends the whole call.
+
 ## Test the tickets
 
     dotnet run --project tools/model-bench/ModelBench -- --self-test
 
-This tests the tickets themselves and runs no model. It takes no setup. It tests every ticket, or the one `--ticket` names, and uses only `--build-minutes` and `--builds` besides. A ticket is `Ready` if all of this holds:
+This tests the tickets themselves and runs no model. It takes no setup. It tests every ticket, or those `--ticket` names, and uses only `--build-minutes` and `--builds` besides. A ticket is `Ready` if all of this holds:
 
 1. Its start passes the project's check, so that no visible test gives the bug away.
 2. Its hidden tests fail on that start. `Assertion` means they build and a test fails. `MissingMember` means they do not build, and every compile error says that something is not there.
@@ -61,7 +69,7 @@ The limits of a session hold for each review, and for the writer and all its fix
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
 | Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason |
 
-The exit code is 0 when every run has a stored result, 1 after a stop and 2 for a wrong call.
+The exit code is 0 when every run has a stored result, 1 after a stop or a halted ladder and 2 for a wrong call.
 
 After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. Builds start no shared build server.
 

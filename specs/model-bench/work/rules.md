@@ -24,7 +24,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 
 ### Running
-**5.** Given a setup, then its tiers run in order from 1 and stop after the first tier it does not pass.
+**5.** Given a setup, then its tiers run in order from 1 and stop after the first tier it does not pass. The tiers are 1 to 5. A tier is the 3 tickets of its number that have a `reference.diff`, 3 repeats each: all 9 runs are made, stored runs that are still current count, and it passes with at least 8 passed. A tier with another number of such tickets halts the setup's ladder with a message; the other setups still climb, and the call exits with 1. A run that stores nothing ends the whole call, as with a named ticket. Without `--ticket`, a `--repeats` other than 3 is refused. Given named tickets (`--ticket`, once for each), then each setup runs those only, outside the ladder, reference or not.
 
 **6.** Given a run, then its result is the files in the copy when the session ends, committed or not and without build output (`bin/`, `obj/`), and it passes only if the hidden tests pass on the model's `src/` and the project's check passes on the whole change with the build rules, check script, `CLAUDE.md`, `AGENTS.md`, `.claude`, `.githooks` and the root's `tools/` restored from the start and added `Directory.Build.*`, `.editorconfig` and `.globalconfig` files removed. Any addition that weakens warnings or analyzers fails the check, such as `NoWarn`, `WarningsNotAsErrors`, `TreatWarningsAsErrors`, `RunAnalyzers`, `EnforceCodeStyleInBuild`, `#pragma warning disable` or `SuppressMessage`. Both results are recorded, and whether the model touched any of this.
 

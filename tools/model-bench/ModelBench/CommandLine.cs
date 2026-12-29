@@ -31,17 +31,18 @@ public sealed class CommandLine(
 
     private static readonly string Usage =
         $"""
-        modelbench <setup>... --ticket <name> [options]
+        modelbench <setup>... [--ticket <name>]... [options]
         modelbench --report [--results <folder>]
         modelbench {JudgeFlag} [options]
-        modelbench {SelfTestFlag} [--ticket <name>] [options]
+        modelbench {SelfTestFlag} [--ticket <name>]... [options]
         modelbench {RegradeFlag} [options]
           <setup>                writer[@level][/reviewer[@level]], such as haiku@low or haiku@low/opus@high
-          {SelfTestFlag}            test the tickets themselves, all or the one named
+          {SelfTestFlag}            test the tickets themselves, all or those named
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
                                  without a session
-          --ticket <name>        a folder of tools/model-bench/tickets
-          --repeats <n>          runs of each setup, usually {UsualRepeats}
+          --ticket <name>        a folder of tools/model-bench/tickets, once for each ticket; without it
+                                 the setups climb the ticket tiers
+          --repeats <n>          runs of each setup on a named ticket, usually {UsualRepeats}
           --max-turns <n>        turns of a session, usually {UsualLimits.Turns}
           --session-minutes <n>  time of a session, usually {UsualLimits.SessionMinutes}
           --build-minutes <n>    time of a build or test run, usually {UsualLimits.BuildMinutes}
@@ -63,7 +64,7 @@ public sealed class CommandLine(
     private static readonly Dictionary<string, Func<RunCommand, string, RunCommand>> Options =
         new Dictionary<string, Func<RunCommand, string, RunCommand>>(StringComparer.Ordinal)
         {
-            ["--ticket"] = (command, value) => command with { TicketName = value },
+            ["--ticket"] = (command, value) => command with { TicketNames = [.. command.TicketNames, value] },
             ["--repeats"] = (command, value) => command with { Repeats = ParseNumber(value) },
             ["--max-turns"] = (command, value) =>
                 command with { Limits = command.Limits with { Turns = ParseNumber(value) } },
@@ -79,7 +80,7 @@ public sealed class CommandLine(
     {
         RunCommand command = new RunCommand(
             Setups: [],
-            TicketName: "",
+            TicketNames: [],
             Repeats: UsualRepeats,
             Limits: UsualLimits,
             Builds: BuildPlace.Sandbox,
@@ -116,7 +117,7 @@ public sealed class CommandLine(
                 BenchTask.Regrade => await RegradeAsync(command, files),
                 BenchTask.Judge =>
                     await new JudgeCommand(files, sessions, resolveModelAsync, output).RunAsync(command),
-                _ => await RunTicketAsync(command, files),
+                _ => await RunSetupsAsync(command, files),
             };
         }
         catch (FormatException exception)
@@ -154,15 +155,17 @@ public sealed class CommandLine(
         string refusal = (command.Task, command.Setups.Count) switch
         {
             (BenchTask.Runs, 0) => "Name at least one setup.",
+            (BenchTask.Runs, _) when command.TicketNames.Count == 0 && command.Repeats != UsualRepeats =>
+                $"--repeats needs --ticket: the tiers are climbed with {UsualRepeats} runs of each ticket.",
             (BenchTask.SelfTest, > 0) => $"{SelfTestFlag} takes no setup.",
             (BenchTask.Report, > 0) => "--report takes no setup: it reads the stored results.",
             (BenchTask.Regrade, > 0) => $"{RegradeFlag} takes no setup: it grades the stored results.",
             (BenchTask.Regrade, _) when command.Builds != BuildPlace.Sandbox =>
                 $"{RegradeFlag} grades in the sandbox: leave --builds out.",
-            (BenchTask.Regrade, _) when command.TicketName.Length > 0 =>
+            (BenchTask.Regrade, _) when command.TicketNames.Count > 0 =>
                 $"{RegradeFlag} takes no --ticket: it grades every current local result.",
             (BenchTask.Judge, > 0) => $"{JudgeFlag} takes no setup: it scores the stored results.",
-            (BenchTask.Judge, _) when command.TicketName.Length > 0 =>
+            (BenchTask.Judge, _) when command.TicketNames.Count > 0 =>
                 $"{JudgeFlag} takes no --ticket: it scores every current passing change.",
             _ => "",
         };
@@ -227,6 +230,9 @@ public sealed class CommandLine(
                 $"--ticket needs one of: {string.Join(", ", tickets.Select(ticket => ticket.Name))}");
     }
 
+    private static Ticket[] FindTickets(IReadOnlyList<string> names, RepositoryFiles files) =>
+        [.. names.Select(name => FindTicket(name, files))];
+
     private IBuildHost CreateBuildHost(RunCommand command, RepositoryFiles files) => command.Builds switch
     {
         BuildPlace.Sandbox =>
@@ -255,9 +261,9 @@ public sealed class CommandLine(
 
     private async Task<ExitCode> RunSelfTestsAsync(RunCommand command, RepositoryFiles files)
     {
-        IReadOnlyList<Ticket> tickets = command.TicketName.Length == 0
+        IReadOnlyList<Ticket> tickets = command.TicketNames.Count == 0
             ? Ticket.ReadAll(files.BenchFolder)
-            : [FindTicket(command.TicketName, files)];
+            : FindTickets(command.TicketNames, files);
         SelfTest selfTest = new SelfTest(
             files,
             CreateBuildHost(command, files),
@@ -280,28 +286,22 @@ public sealed class CommandLine(
             command.Limits,
             CreateBuildHost(command, files));
 
-    private async Task<ExitCode> RunTicketAsync(RunCommand command, RepositoryFiles files)
+    private async Task<ExitCode> RunSetupsAsync(RunCommand command, RepositoryFiles files)
     {
-        Ticket ticket = FindTicket(command.TicketName, files);
+        Ticket[] named = FindTickets(command.TicketNames, files);
         RunOptions options = CreateOptions(command, files);
         TicketRun run = new TicketRun(files, sessions, resolveModelAsync, options);
-        RepeatedRuns runs = new RepeatedRuns(run, options, TimeProvider.System, output);
-        foreach (Setup setup in command.Setups)
-        {
-            IReadOnlyList<RunResult> results = await runs.RunAsync(ticket, setup, command.Repeats);
-            if (results.Count < command.Repeats)
-            {
-                return ExitCode.Stopped;
-            }
-        }
-
-        return ExitCode.Done;
+        SetupRuns runs = new SetupRuns(new RepeatedRuns(run, options, TimeProvider.System, output), output);
+        bool isDone = named.Length > 0
+            ? await runs.RunNamedAsync(command.Setups, named, command.Repeats)
+            : await runs.ClimbAsync(command.Setups, Ticket.ReadAll(files.BenchFolder));
+        return isDone ? ExitCode.Done : ExitCode.Stopped;
     }
 }
 
 public sealed record RunCommand(
     IReadOnlyList<Setup> Setups,
-    string TicketName,
+    IReadOnlyList<string> TicketNames,
     int Repeats,
     Limits Limits,
     BuildPlace Builds,
