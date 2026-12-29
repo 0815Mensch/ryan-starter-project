@@ -20,6 +20,7 @@ public static class WrapperLaunches
     private static readonly Dictionary<Wrapper, IWrapperLaunch> Built = new Dictionary<Wrapper, IWrapperLaunch>
     {
         [Wrapper.ClaudeCode] = new ClaudeCodeLaunch(),
+        [Wrapper.OpenCode] = new OpenCodeLaunch(),
     };
 
     public static bool IsBuilt(Wrapper wrapper) => Built.ContainsKey(wrapper);

@@ -106,7 +106,10 @@ The wrapper is the tool that runs the model. `~<wrapper>` after the setup names 
 | Wrapper | State |
 |---|---|
 | `claude` | Claude Code, used if none is named |
-| `opencode`, `codex`, `pi`, `qwen`, `goose` | Refused until built. A reviewer for a local writer in one of these is refused too, since its session cannot be resumed for a fix |
+| `opencode` | OpenCode |
+| `codex`, `pi`, `qwen`, `goose` | Refused until built |
+
+A reviewer for a local writer outside Claude Code is refused, since its session cannot be resumed for a fix.
 
 Another wrapper is another setup, with a result folder of its own. The version of each wrapper is the one [the template](#builds-in-the-sandbox) holds. When it changes, look in the new version for files it reads as instructions, settings or ignore rules, and add those missing to [InstructionFiles](ModelBench/Sandbox/InstructionFiles.cs) and to criterion 25 of the spec.
 
@@ -116,13 +119,15 @@ These parts do the work:
 |---|---|
 | [LocalSessions](ModelBench/Sessions/Wrappers/LocalSessions.cs) | Runs a session in the sandbox, with the proxy open for as long as it takes |
 | [ClaudeCodeLaunch](ModelBench/Sessions/Wrappers/ClaudeCodeLaunch.cs) | How Claude Code is started inside: where the proxy is, the model for its subagents, the context size, an empty settings folder |
+| [HomeFolderLaunch](ModelBench/Sessions/Wrappers/HomeFolderLaunch.cs) | What the other wrappers share: an empty home folder with their settings, and how their session is judged |
+| [OpenCodeLaunch](ModelBench/Sessions/Wrappers/OpenCodeLaunch.cs) | How OpenCode is started inside: the Messages API, the context size, web, task and skill tools off. It asks again after an error of the server until the time is up, so such a run is stored with the time cap |
 | [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID and context size from Ollama at `127.0.0.1:11434` |
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, and counts requests and tokens. It serves the Messages and Responses APIs, not the chat API |
 | [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run |
 
 Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. As a second barrier, turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs. The proxy also refuses a request with an `Origin` header, which only a web page sends.
 
-Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Without skills Claude Code keeps the turn cap itself; with skills the proxy does. A prompt and an answer that together reach the context size count as the context limit.
+Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Without skills Claude Code keeps the turn cap itself; with skills, and for every other wrapper, the proxy does. A prompt and an answer that together reach the context size count as the context limit.
 
 ### The mock server
 
