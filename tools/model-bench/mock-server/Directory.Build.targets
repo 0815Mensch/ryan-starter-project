@@ -1,0 +1,11 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)../ModelBench.Tests/Mocks/MockModelServer.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../ModelBench.Tests/Mocks/MockMessagesApi.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../ModelBench.Tests/Mocks/MockResponsesApi.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../ModelBench.Tests/Mocks/MockStream.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../ModelBench.Tests/Mocks/MockAnswer.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../ModelBench.Tests/Mocks/MockScript.cs" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

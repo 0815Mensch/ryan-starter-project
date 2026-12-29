@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
 using ModelBench.Copies;
+using ModelBench.Local;
 using ModelBench.Sessions;
+using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
@@ -87,6 +89,51 @@ public sealed class ClaudeCommandTests : IDisposable
         Assert.Equal(LongestWait, command.TimeLimit);
         Assert.Equal(_work.Path, command.Folder);
     }
+
+    [Fact]
+    public async Task Assert_the_context_size_of_the_loaded_model_reaches_claude()
+    {
+        await using MockModelServer server = await MockModelServer.StartAsync();
+        using HttpClient client = new HttpClient { BaseAddress = server.Address };
+        LoadedModel loaded = await new OllamaServer(client).LoadAsync(MockModelServer.Model);
+
+        ProcessRequest command = Build(CreateLocalRequest("nothink") with { ContextSize = loaded.ContextSize });
+
+        Assert.Equal("64000", command.Environment["CLAUDE_CODE_MAX_CONTEXT_TOKENS"]);
+        Assert.Equal("http://host.docker.internal:11500", command.Environment["ANTHROPIC_BASE_URL"]);
+        Assert.Equal("ollama", command.Environment["ANTHROPIC_AUTH_TOKEN"]);
+        Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"]);
+    }
+
+    [Fact]
+    public void Assert_subagents_of_a_local_setup_use_the_local_model()
+    {
+        ProcessRequest command = Build(CreateLocalRequest("nothink"));
+
+        string[] variables =
+        [
+            "ANTHROPIC_DEFAULT_OPUS_MODEL",
+            "ANTHROPIC_DEFAULT_SONNET_MODEL",
+            "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+            "CLAUDE_CODE_SUBAGENT_MODEL",
+        ];
+        Assert.All(variables, name => Assert.Equal(MockModelServer.Model, command.Environment[name]));
+        Assert.Equal(MockModelServer.Model, ReadOption(command, "--model"));
+    }
+
+    [Theory]
+    [InlineData("nothink")]
+    [InlineData("think")]
+    public void Assert_a_thinking_switch_is_not_passed_as_an_effort(string level) =>
+        Assert.DoesNotContain("--effort", Build(CreateLocalRequest(level)).Arguments);
+
+    [Fact]
+    public void Assert_an_effort_level_of_a_local_model_is_passed() =>
+        Assert.Equal("high", ReadOption(Build(CreateLocalRequest("high")), "--effort"));
+
+    [Fact]
+    public void Assert_a_claude_model_is_not_sent_to_a_local_server() =>
+        Assert.DoesNotContain("ANTHROPIC_BASE_URL", Build(CreateRequest()).Environment.Keys);
 
     [Fact]
     public void Assert_only_a_resumed_session_names_its_id()
@@ -239,4 +286,11 @@ public sealed class ClaudeCommandTests : IDisposable
         ExtraEnvironment: new Dictionary<string, string> { ["GIT_CONFIG_GLOBAL"] = GitSettings },
         SettingsFile: SettingsFile,
         Skills: SkillSet.None);
+
+    private SessionRequest CreateLocalRequest(string level) => CreateRequest() with
+    {
+        Model = new ModelChoice(MockModelServer.Model, level),
+        ExactModel = $"{MockModelServer.Model}@{MockModelServer.Digest}",
+        ContextSize = MockModelServer.ContextSize,
+    };
 }

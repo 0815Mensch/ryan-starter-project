@@ -89,3 +89,9 @@ Fixes for step 3 are committed on `model-bench-3-grading` but their re-review wa
 - The review and fix prompts and the verdict reading are in the key only for setups with a reviewer, as embedded sources (`RuleSource.CountsFor`). A new file of the review rounds must be added there.
 - Copying a changed folder over the start: remove the folders that become empty too, or a file that took a folder's name cannot be written.
 - A test that starts bubblewrap through `bash -c` needs `UserShell`: bash replaces itself with its last command, so `--die-with-parent` then watches the test's pool thread and kills the command (exit code 137) when that thread ends.
+
+### Task 9 (writer)
+- `dotnet run <file>.cs` does not see a change in a source file that a `Directory.Build.targets` adds: it runs the old build. `mock-server/MockServer.cs` carries a hash of those files as a property, and a test holds it.
+- Ollama reads its own `think` field before the effort of a request, so the proxy removes it from Responses calls.
+- A prompt that is too long is worded differently by each API of Ollama. The proxy knows several phrases (`AnswerReader`).
+- Probed with Claude Code 2.1.358 against the mock server: with `CLAUDE_CODE_MAX_CONTEXT_TOKENS=64000`, an answer that reports 60000 input tokens makes it compact before the next step. Without the variable it goes on.

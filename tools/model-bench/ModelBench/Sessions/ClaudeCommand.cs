@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Sandbox;
 
 namespace ModelBench.Sessions;
 
@@ -10,6 +11,8 @@ public static class ClaudeCommand
     public static readonly IReadOnlyList<string> TemporaryFolderVariables = ["TMPDIR", "TEMP", "TMP"];
 
     private const string On = "1";
+
+    private const string HostFromSandbox = "host.docker.internal";
 
     private static readonly string[] ProgramNames =
         OperatingSystem.IsWindows() ? ["claude.exe", "claude.cmd"] : ["claude"];
@@ -45,6 +48,11 @@ public static class ClaudeCommand
             isolated[variable.Key] = variable.Value;
         }
 
+        foreach (KeyValuePair<string, string> variable in ListServerVariables(request))
+        {
+            isolated[variable.Key] = variable.Value;
+        }
+
         foreach (string name in TemporaryFolderVariables)
         {
             isolated[name] = request.TempFolder;
@@ -55,6 +63,29 @@ public static class ClaudeCommand
         isolated["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = On;
         BuildServers.TurnOff(isolated);
         return isolated;
+    }
+
+    // Sends a local model's session to the proxy, with its subagents on the same model.
+    private static Dictionary<string, string> ListServerVariables(SessionRequest request)
+    {
+        if (!request.Model.IsLocal)
+        {
+            return [];
+        }
+
+        string model = request.Model.Name;
+        UriBuilder proxy = new UriBuilder(Uri.UriSchemeHttp, HostFromSandbox, SandboxNetwork.ModelProxyPort);
+        return new Dictionary<string, string>
+        {
+            ["ANTHROPIC_BASE_URL"] = proxy.Uri.GetLeftPart(UriPartial.Authority),
+            ["ANTHROPIC_AUTH_TOKEN"] = "ollama",
+            ["ANTHROPIC_DEFAULT_HAIKU_MODEL"] = model,
+            ["ANTHROPIC_DEFAULT_SONNET_MODEL"] = model,
+            ["ANTHROPIC_DEFAULT_OPUS_MODEL"] = model,
+            ["CLAUDE_CODE_SUBAGENT_MODEL"] = model,
+            ["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] = request.ContextSize.ToString(CultureInfo.InvariantCulture),
+            ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = On,
+        };
     }
 
     private static string LocateProgram(IReadOnlyDictionary<string, string> environment)
@@ -72,8 +103,8 @@ public static class ClaudeCommand
         "-p",
         "--output-format", "stream-json",
         "--verbose",
-        "--model", request.ExactModel,
-        "--effort", request.Model.Level,
+        "--model", request.Model.IsLocal ? request.Model.Name : request.ExactModel,
+        .. ListOption("--effort", request.Model.IsThinkingSwitch ? "" : request.Model.Level),
         "--max-turns", request.TurnsLeft.ToString(CultureInfo.InvariantCulture),
         "--permission-mode", "acceptEdits",
         "--setting-sources", "",
@@ -115,7 +146,11 @@ public sealed record SessionRequest(
     TimeSpan TimeLeft,
     IReadOnlyDictionary<string, string> ExtraEnvironment,
     string SettingsFile,
-    SkillSet Skills);
+    SkillSet Skills)
+{
+    // Of a local model only: what the server said when it loaded it.
+    public int ContextSize { get; init; }
+}
 
 public sealed record SessionRun(ProcessOutcome Process, Transcript Transcript);
 

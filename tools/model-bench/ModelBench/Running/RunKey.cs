@@ -135,8 +135,7 @@ public sealed record SubagentIds(string Opus, string Sonnet, string Haiku)
 public sealed record RuleSource(string Name, string Text)
 {
     public bool CountsFor(RunInputs inputs) =>
-        (inputs.Place == BuildPlace.Bubblewrap || !IsPartOf(".Bubblewrap."))
-        && (inputs.Setup.Reviewer is WithReviewer || !IsPartOf(".Running.Review"));
+        IsForThePlace(inputs.Place) && IsForTheReviewer(inputs.Setup) && IsForTheModels(inputs.Setup);
 
     public static IReadOnlyList<RuleSource> ReadEmbedded()
     {
@@ -144,6 +143,15 @@ public sealed record RuleSource(string Name, string Text)
         IEnumerable<string> names = assembly.GetManifestResourceNames().Order(StringComparer.Ordinal);
         return [.. names.Select(name => Read(assembly, name))];
     }
+
+    private bool IsForThePlace(BuildPlace place) => place == BuildPlace.Bubblewrap || !IsPartOf(".Bubblewrap.");
+
+    private bool IsForTheReviewer(Setup setup) => setup.Reviewer is WithReviewer || !IsPartOf(".Running.Review");
+
+    private bool IsForTheModels(Setup setup) =>
+        setup.Writer.IsLocal
+        || setup.Reviewer.IsLocal
+        || !(IsPartOf(".Local.") || IsPartOf(".Sessions.ClaudeCommand."));
 
     private bool IsPartOf(string part) => Name.Contains(part, StringComparison.Ordinal);
 

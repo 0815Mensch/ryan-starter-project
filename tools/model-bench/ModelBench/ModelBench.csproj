@@ -5,6 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="../../shared/ProgramRun.cs" />
     <Using Include="Tools" />
   </ItemGroup>
@@ -14,6 +18,8 @@
     <EmbeddedResource Include="Guard/*.cs" />
     <EmbeddedResource Include="Bubblewrap/*" />
     <EmbeddedResource Include="Running/ReviewLoop.cs;Running/ReviewPrompts.cs;Running/ReviewVerdicts.cs" />
+    <EmbeddedResource Include="Local/*.cs" />
+    <EmbeddedResource Include="Sessions/ClaudeCommand.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -94,4 +94,6 @@ public enum FailReason
     HiddenTestsFailed,
     CheckFailed,
     OutsidePath,
+    ModelError,
+    WrapperError,
 }
