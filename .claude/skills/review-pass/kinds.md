@@ -29,7 +29,7 @@ Also read .claude/skills/coding-guidelines/SKILL.md and apply it.
 
 Acceptance criteria:
 - Go through every criterion in the spec, one by one. If the spec is not
-  finalized yet (an earlier slice of a multi-slice spec: work/ present,
+  finalized yet (an earlier slice, spec-driven "Size and slices": work/ present,
   boxes open), go through only the criteria that slice's `tests:` part names
   in spec.md, instead of every criterion. List each as
   fulfilled or not, with the evidence: the test you ran, its output, or
