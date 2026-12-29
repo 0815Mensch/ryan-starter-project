@@ -361,7 +361,7 @@ for t in .githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh; do
   grep -A1 -xF "$t starts" "$tmp/out" | grep -qxF "$t ends" || fail "$t: want its output in one piece"
 done
 
-export HOOK_SECONDS="$MOCK_RUN_SECONDS"
+export HOOK_SECONDS=1
 check_side_by_side build
 refuses 'a build error beside the hook tests'
 says 'error CS0103'
@@ -369,6 +369,8 @@ says 'error CS0103'
 
 forget_marks
 forget_passes
+# Long enough to still run at the Ctrl-C, and the check returns only after them.
+export HOOK_SECONDS=5
 # The inner bash expands them.
 # shellcheck disable=SC2016
 MOCK=green env --default-signal=INT bash -c '
@@ -379,8 +381,6 @@ MOCK=green env --default-signal=INT bash -c '
   kill -INT -- "-$check_job"
   wait "$check_job"' >"$tmp/out" 2>&1
 got=$?
-# A hook test that lives on has left its mark by then.
-sleep $((HOOK_SECONDS + 1))
 refuses 'Ctrl-C during the hook tests'
 expect_not_recorded 'Ctrl-C during the hook tests'
 for t in $hook_tests; do
