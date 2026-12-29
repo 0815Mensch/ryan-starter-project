@@ -40,6 +40,7 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
           case $shared/ in
             "$1"/*) return ;;
           esac
+          command -v mountpoint > /dev/null || return
           mountpoint -q "$1" || rm -rf --one-file-system -- "$1"
         }
 

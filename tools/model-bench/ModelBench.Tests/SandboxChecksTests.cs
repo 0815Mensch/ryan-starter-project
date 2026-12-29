@@ -66,6 +66,19 @@ public sealed class SandboxChecksTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_port_that_cannot_be_opened_stops_with_the_reason()
+    {
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "An administrator can open every port.");
+        const int refusedPort = 1;
+        _sbx.Allow(network: $"\"localhost:{refusedPort}\"", http: "");
+
+        InvalidOperationException refused = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => CheckAsync(new None(refusedPort)));
+
+        Assert.Contains($"Port {refusedPort} cannot be opened", refused.Message);
+    }
+
+    [Fact]
     public async Task Assert_an_open_proxy_port_loses_a_build_sandbox()
     {
         _sbx.IgnoreDenyRules();

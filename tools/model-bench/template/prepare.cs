@@ -243,22 +243,22 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
             "sudo -E apt-get update && sudo -E apt-get install -y --no-install-recommends libicu76");
         await RunInsideAsync("sudo mkdir -p /usr/local/share/dotnet");
         await UnpackAsync(
-            $"https://builds.dotnet.microsoft.com/dotnet/Sdk/{sdk}/dotnet-sdk-{sdk}-linux-x64.tar.gz",
-            $"sha512sum --check <<< '{pins.SdkSha512}  /tmp/download'",
-            "-C /usr/local/share/dotnet");
+            address: $"https://builds.dotnet.microsoft.com/dotnet/Sdk/{sdk}/dotnet-sdk-{sdk}-linux-x64.tar.gz",
+            check: $"sha512sum --check <<< '{pins.SdkSha512}  /tmp/download'",
+            tarOptions: "-C /usr/local/share/dotnet");
         await RunInsideAsync("sudo ln -sf /usr/local/share/dotnet/dotnet /usr/local/bin/dotnet");
         await UnpackAsync(
-            $"https://nodejs.org/dist/v{NodeVersion}/node-v{NodeVersion}-linux-x64.tar.gz",
-            $"sha256sum --check <<< '{NodeSha256}  /tmp/download'",
-            "-C /usr/local --strip-components=1");
+            address: $"https://nodejs.org/dist/v{NodeVersion}/node-v{NodeVersion}-linux-x64.tar.gz",
+            check: $"sha256sum --check <<< '{NodeSha256}  /tmp/download'",
+            tarOptions: "-C /usr/local --strip-components=1");
     }
 
-    private Task<string> UnpackAsync(string address, string check, string target) =>
+    private Task<string> UnpackAsync(string address, string check, string tarOptions) =>
         RunInsideAsync(
             $"""
             curl -fsSL -o /tmp/download {address}
             {check}
-            sudo tar -xzf /tmp/download {target}
+            sudo tar -xzf /tmp/download {tarOptions}
             rm /tmp/download
             """);
 

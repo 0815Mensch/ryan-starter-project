@@ -102,7 +102,6 @@ public sealed class DockerSandbox(
             return true;
         }
 
-        // A sandbox that is only too busy to answer is still there: the work in it is at fault, not the sandbox.
         ProcessOutcome startAfterwards = await ReadStartAsync(name);
         return startAfterwards is not TimedOut && startAfterwards.Output != start.Output;
     }
