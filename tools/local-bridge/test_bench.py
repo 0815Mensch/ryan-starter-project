@@ -1,3 +1,4 @@
+import concurrent.futures
 import io
 import os
 import pathlib
@@ -179,13 +180,19 @@ class AnswerTests(unittest.TestCase):
               LOADER.replace("(path);", '(path) + "!";'), LOADER.replace('? ""', '? "none"'),
               LOADER + "class Guard { static void Stop(int a) { if(a < ';'\n|| @\";\\\" == \";\") return; } }\n"]),
         ]
-        for check, right_answers, wrong_answers in cases:
-            for answer in right_answers:
-                with self.subTest(check=check.__name__, right=answer):
-                    self.assertTrue(check(answer))
-            for answer in wrong_answers:
-                with self.subTest(check=check.__name__, wrong=answer):
-                    self.assertFalse(check(answer))
+        # Some checks build a program, so the answers are checked at the same time.
+        executor = concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count())
+        try:
+            verdicts = [(check.__name__, is_right, answer, executor.submit(check, answer))
+                        for check, right_answers, wrong_answers in cases
+                        for is_right, answers in ((True, right_answers), (False, wrong_answers))
+                        for answer in answers]
+            for name, is_right, answer, verdict in verdicts:
+                with self.subTest(check=name, is_right=is_right, answer=answer):
+                    self.assertEqual(bool(verdict.result()), is_right)
+        finally:
+            # Ctrl-C must not start the builds that still wait.
+            executor.shutdown(cancel_futures=True)
 
     def test_a_search_finds_its_expected_file(self) -> None:
         self.assertEqual([search.expected_file for search in bench.SEARCHES],
