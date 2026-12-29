@@ -1,0 +1,115 @@
+diff --git a/src/Toolshed/OpeningHours.cs b/src/Toolshed/OpeningHours.cs
+new file mode 100644
+index 0000000..533ca79
+--- /dev/null
++++ b/src/Toolshed/OpeningHours.cs
+@@ -0,0 +1,65 @@
++using System.Globalization;
++using System.Text.RegularExpressions;
++
++namespace Toolshed;
++
++public class OpeningHours
++{
++    private const string TimeFormat = "HH:mm";
++
++    private static readonly Regex LinePattern = new(
++        @"^(?<day>\w{3}) (?<opens>\d\d:\d\d)-(?<closes>\d\d:\d\d)\z",
++        RegexOptions.None,
++        TimeSpan.FromSeconds(1));
++
++    private static readonly Dictionary<string, DayOfWeek> DayNames = new(StringComparer.Ordinal)
++    {
++        ["Mon"] = DayOfWeek.Monday,
++        ["Tue"] = DayOfWeek.Tuesday,
++        ["Wed"] = DayOfWeek.Wednesday,
++        ["Thu"] = DayOfWeek.Thursday,
++        ["Fri"] = DayOfWeek.Friday,
++        ["Sat"] = DayOfWeek.Saturday,
++        ["Sun"] = DayOfWeek.Sunday,
++    };
++
++    private readonly Dictionary<DayOfWeek, Hours> _days;
++
++    private OpeningHours(Dictionary<DayOfWeek, Hours> days) => _days = days;
++
++    public static OpeningHours Parse(string text)
++    {
++        Dictionary<DayOfWeek, Hours> days = [];
++        using StringReader reader = new StringReader(text);
++        int lineNumber = 1;
++        while (reader.ReadLine() is string line)
++        {
++            AddDay(days, line, lineNumber);
++            lineNumber++;
++        }
++
++        return new OpeningHours(days);
++    }
++
++    public bool IsOpen(DayOfWeek day, TimeOnly time) =>
++        _days.TryGetValue(day, out Hours? hours) && time >= hours.Opens && time < hours.Closes;
++
++    private static void AddDay(Dictionary<DayOfWeek, Hours> days, string line, int lineNumber)
++    {
++        Match match = LinePattern.Match(line);
++        if (!match.Success
++            || !DayNames.TryGetValue(match.Groups["day"].Value, out DayOfWeek day)
++            || !TryParseTime(match.Groups["opens"].Value, out TimeOnly opens)
++            || !TryParseTime(match.Groups["closes"].Value, out TimeOnly closes))
++        {
++            throw new FormatException($"Not an opening day such as 'Mon 09:00-17:00': line {lineNumber}");
++        }
++
++        days[day] = new Hours(Opens: opens, Closes: closes);
++    }
++
++    private static bool TryParseTime(string text, out TimeOnly time) =>
++        TimeOnly.TryParseExact(text, TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
++
++    private sealed record Hours(TimeOnly Opens, TimeOnly Closes);
++}
+diff --git a/tests/Toolshed.Tests/OpeningHoursTests.cs b/tests/Toolshed.Tests/OpeningHoursTests.cs
+new file mode 100644
+index 0000000..30b7432
+--- /dev/null
++++ b/tests/Toolshed.Tests/OpeningHoursTests.cs
+@@ -0,0 +1,38 @@
++namespace Toolshed.Tests;
++
++public class OpeningHoursTests
++{
++    private const string MondayLine = "Mon 09:00-17:00";
++    private const string WindowsText = "Mon 09:00-17:00\r\nTue 09:00-17:00\r\n";
++    private const string BrokenSecondLine = "Mon 09:00-17:00\nTue";
++    private const string SecondLine = "line 2";
++
++    private static readonly TimeOnly Opens = new TimeOnly(hour: 9, minute: 0);
++    private static readonly TimeOnly Closes = new TimeOnly(hour: 17, minute: 0);
++
++    [Fact]
++    public void Assert_the_opening_time_is_open_and_the_closing_time_is_not()
++    {
++        OpeningHours hours = OpeningHours.Parse(MondayLine);
++
++        Assert.True(hours.IsOpen(DayOfWeek.Monday, Opens));
++        Assert.False(hours.IsOpen(DayOfWeek.Monday, Closes));
++        Assert.False(hours.IsOpen(DayOfWeek.Tuesday, Opens));
++    }
++
++    [Fact]
++    public void Assert_windows_line_ends_and_a_last_line_break_are_read()
++    {
++        OpeningHours hours = OpeningHours.Parse(WindowsText);
++
++        Assert.True(hours.IsOpen(DayOfWeek.Tuesday, Opens));
++    }
++
++    [Fact]
++    public void Assert_a_bad_line_is_named_by_number()
++    {
++        FormatException error = Assert.Throws<FormatException>(() => OpeningHours.Parse(BrokenSecondLine));
++
++        Assert.Contains(SecondLine, error.Message, StringComparison.Ordinal);
++    }
++}
