@@ -8,7 +8,7 @@ for hidden_path; do
   if [ -e "$hidden_path" ] || [ -L "$hidden_path" ]; then echo "$hidden_path can be seen"; fi
 done
 shopt -s globstar
-for path in / /usr "$packages" /dev "$copy/.git" /proc/sysrq-trigger /proc/sys/**; do
+for path in / /usr /etc/alternatives "$packages" /dev "$copy/.git" /proc/sysrq-trigger /proc/sys/**; do
   if [ -w "$path" ]; then echo "$path can be written"; fi
 done
 [ -w "$copy" ] || echo "$copy cannot be written"

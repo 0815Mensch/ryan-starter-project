@@ -9,8 +9,6 @@ public static class Report
 {
     public const string FileName = "report.md";
 
-    private const int RunsPerTier = 9;
-
     private const int ShownKeyLength = 8;
 
     private const string NoneNamed = "none";
@@ -28,12 +26,11 @@ public static class Report
     private static readonly Column<Row>[] RunColumns =
     [
         .. IdentifyBy<Row>(row => row.Key),
-        new Column<Row>(
-            "Passed",
-            row => $"{row.Runs.Count(run => run.IsPassed)} of {Math.Max(RunsPerTier, row.Runs.Count)}"),
+        new Column<Row>("Passed", row => $"{Format(row.Runs.Count(run => run.IsPassed))} of {Format(row.Runs.Count)}"),
         new Column<Row>("Runs made", row => Format(row.Runs.Count)),
         new Column<Row>("Regraded", row => row.Runs.Any(run => run.RegradedFrom.Length > 0) ? "yes" : "no"),
         new Column<Row>("Flagged", row => Format(row.Runs.Count(run => run.Flags.Count > 0))),
+        new Column<Row>("Flagged, both grades passed", row => Format(row.Runs.Count(IsFlaggedOnly))),
         new Column<Row>("Check failures", row => Format(row.Runs.Count(HasFailedCheck))),
         new Column<Row>("Failures", row => ListFailures(row.Runs)),
         new Column<Row>("Wrapper versions", row => ListVersions(row.Runs)),
@@ -116,6 +113,9 @@ public static class Report
         new Column<T>("Built", line => Name(key(line).Place)),
         new Column<T>("Key", line => string.Concat(key(line).Shared.Take(ShownKeyLength))),
     ];
+
+    private static bool IsFlaggedOnly(RunResult run) =>
+        run is { Flags.Count: > 0, HasPassedHidden: true, HasPassedCheck: true };
 
     private static bool HasFailedCheck(RunResult run) => !run.HasPassedCheck && !EndedUngraded.Contains(run.Reason);
 

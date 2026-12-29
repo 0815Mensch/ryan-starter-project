@@ -46,6 +46,7 @@ public sealed record BubblewrapCommand(string PackageFolder)
         "--tmpfs", TemporaryFolderInside,
         "--tmpfs", HomeInside,
         "--ro-bind", PasswordFile, "/etc/passwd",
+        "--ro-bind-try", "/etc/alternatives", "/etc/alternatives",
     ];
 
     private static readonly string[] KeyLists = ["/proc/keys", "/proc/key-users"];

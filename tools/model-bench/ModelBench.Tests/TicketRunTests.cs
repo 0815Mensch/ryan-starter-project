@@ -270,6 +270,8 @@ public sealed class TicketRunTests : IDisposable
             "Each of your shell commands runs in a new sandbox",
             closedIn,
             StringComparison.Ordinal);
+        Assert.Contains("Ignore the line below about a temporary folder", closedIn, StringComparison.Ordinal);
+        Assert.Contains("`git add` and `git commit` do not work there", closedIn, StringComparison.Ordinal);
         Assert.EndsWith($"\n\n{plain}", closedIn, StringComparison.Ordinal);
     }
 
