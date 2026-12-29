@@ -76,7 +76,7 @@ a shell gets its shellcheck only in the whole check, such as in CI.
 - [ ] 38. Given the check runs, then shellcheck and those of the tests of the hooks, the check and the selection that are due
   (40 to 43) run beside restore and
   build and beside each other, except that the test of the check runs after shellcheck, so that a new computer still
-  downloads it once, and the test of the selection after it. Each prints its output in one piece. The .NET and Python tests start only after all of them and
+  downloads it once, and the test of the selection runs after the test of the check, in the same job. Each prints its output in one piece. The .NET and Python tests start only after all of them and
   the build have passed. The check fails if any of them fails, and ends only after all it started have ended, also
   when restore or the build fails. Ctrl-C stops them all.
 - [x] 39. Given the tests in `tests/Starter.Tests`, when they run, then they run beside each other, also those of one
@@ -90,7 +90,7 @@ The tests of a tool or hook are: the four tests of the hooks, the check and this
 the tool folder tests. `.githooks/select-tests.sh` lists the files each of them reads. Shellcheck, restore, build and
 all other .NET tests, such as those of the repository's own rules, always run.
 
-- [ ] 40. Given a tool or hook none of whose files differ from `origin/main`, when the check runs, then its tests do not
+- [ ] 40. Given a tool or hook whose tests read no file that differs from `origin/main`, when the check runs, then its tests do not
   run, and one line of the output names all skipped tests. A difference is a committed, staged, unstaged or untracked file that Git does not
   ignore; a renamed file counts under both names.
 - [ ] 41. Given a file one of them reads differs, then its tests run. Given a file differs that every test reads (the

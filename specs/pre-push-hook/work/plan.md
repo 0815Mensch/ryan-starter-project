@@ -8,7 +8,7 @@
 
 **Tech Stack:** POSIX sh, git, xunit v3 on Microsoft.Testing.Platform, GitHub Actions.
 
-**Spec:** `specs/pre-push-hook/spec.md`, criteria 14, 22, 34, 38, 40 to 45.
+**Spec:** `specs/pre-push-hook/spec.md`, criteria 1, 14, 22, 34, 38, 40 to 45.
 
 ## Global Constraints
 
@@ -41,7 +41,7 @@
 | test-check.sh, test-select-tests.sh, test-pre-push.sh | `.githooks/*` |
 | test-block-merge.sh | `.claude/hooks/*` `.claude/settings.json` |
 | local-bridge | `tools/local-bridge/*` `.claude/skills/coding-guidelines/*` `.claude/skills/writing-pr-descriptions/*` `.githooks/pre-push` `.claude/hooks/block-merge.sh` `src/Starter.Core/Greeting.cs` |
-| model-bench | `tools/model-bench/*` |
+| model-bench | `tools/model-bench/*` `tools/shared/*` |
 | jira | `tools/jira/*` `tools/shared/*` `tests/Starter.Tests/*` |
 | pr-status | `tools/pr-status/*` `tools/shared/*` `tests/Starter.Tests/*` |
 | check-open-prs | `tools/check-open-prs/*` `tools/shared/*` `tests/Starter.Tests/*` `.githooks/*` |
@@ -50,7 +50,7 @@
 
 Read by every test: `.githooks/check` `.githooks/select-tests.sh` `install.sh` `global.json` `Directory.*` `*.slnx` `.editorconfig` `.gitattributes` `.gitignore` `Analyzers.globalconfig` `CodeMetricsConfig.txt` `SonarLint.xml`
 
-- [ ] **Step 1: Write the failing test** `test-select-tests.sh`, in the style of `test-pre-push.sh` (temporary folder, own git config, local git variables and `CHECK_ALL_TESTS` unset). A repo on a branch (and once with a detached `HEAD`) with `origin/main` set by `git update-ref`. One case per row of the table (a changed file, then the exact line wanted); a committed, a staged, an untracked, an ignored, a deleted and a renamed file; a file every test reads (all run: no output); and no output on `main`, without `origin/main`, with nothing different, with a marked file, with a quoted name (a mock `git`), with a failing `git diff` (a mock `git`), outside a repository, and with `CHECK_ALL_TESTS=yes`.
+- [ ] **Step 1: Write the failing test** `test-select-tests.sh`, in the style of `test-pre-push.sh` (temporary folder, own git config, local git variables and `CHECK_ALL_TESTS` unset). A repo on a branch (and once with a detached `HEAD`) with `origin/main` set by `git update-ref`. One case per row of the table (a changed file, then the exact line wanted); a committed, a staged, an untracked, an ignored, a deleted and a renamed file; a file every test reads (all run: no output); a file of `tools/shared` (`model-bench` not named); and no output on `main`, without `origin/main`, with nothing different, with a marked file, with a quoted name (a mock `git`), with a failing `git diff` (a mock `git`), outside a repository, and with `CHECK_ALL_TESTS=yes`.
 - [ ] **Step 2: Run it.** `sh .githooks/test-select-tests.sh`. Expected: FAIL, no script.
 - [ ] **Step 3: Implement** with `set -eu` and `set -f`: `list_changed_files` (returns 1 where it cannot be told: `git branch --show-current`, `git rev-parse --verify --quiet refs/remotes/origin/main`, `git ls-files -v`, `git diff --name-only --no-renames refs/remotes/origin/main --` and `git ls-files --others --exclude-standard`, both with `core.quotePath=false`, each checked by hand), `list_inputs <name>`, `is_any_changed <pattern>...`.
 - [ ] **Step 4: Run it.** Expected: `all pass`.
@@ -63,7 +63,7 @@ Read by every test: `.githooks/check` `.githooks/select-tests.sh` `install.sh` `
 **Interfaces:**
 - Consumes: the line of `select-tests.sh`.
 
-- [ ] **Step 1: Write the failing tests** in `test-check.sh`: copy `select-tests.sh` into the mock repo, add `.githooks/test-select-tests.sh` to `hook_tests`, unset `CHECK_ALL_TESTS`. New cases on a branch with `origin/main` set: only `tracked.txt` differs (pass, the line `Skipped, same as origin/main: <all names>`, no hook test output, no Python tests, `test` gets the filters and `--ignore-exit-code 8`, at most 200 bytes); a file of `tools/jira` differs (no filter for Jira); a file of `tools/local-bridge` differs (Python tests run); `CHECK_ALL_TESTS=yes` (everything, no filter).
+- [ ] **Step 1: Write the failing tests** in `test-check.sh`: copy `select-tests.sh` into the mock repo, add `.githooks/test-select-tests.sh` to `hook_tests`, unset `CHECK_ALL_TESTS`. New cases on a branch with `origin/main` set: only `tracked.txt` differs (pass, the line `Skipped, same as origin/main: <all names>`, no hook test output, no Python tests, `test` gets the filters and `--ignore-exit-code 8`, at most 200 bytes); a file of `tools/jira` differs (no filter for Jira); a file of `tools/local-bridge` differs (Python tests run); only a file of `.claude/hooks` differs (`test-block-merge.sh` runs and a broken one fails the check, the other shell tests are left out); `CHECK_ALL_TESTS=yes` (everything, no filter). In `test-check-run-beside.sh`, the mock of `test-select-tests.sh` fails unless `test-check.sh` has left its ended mark.
 - [ ] **Step 2: Run** `sh .githooks/test-check.sh`. Expected: the new cases fail.
 - [ ] **Step 3: Implement.** In `check`: `skipped_tests=$(sh .githooks/select-tests.sh)`, printed if not empty as `Skipped, same as origin/main: $skipped_tests`; `is_due <name>`; `run_in_one_piece` passes over a script whose name is not due; `test-select-tests.sh` runs after `test-check.sh`; the Python tests only if due; `dotnet test` gets `--filter-not-class` with `Starter.Tests.Jira*`, `Starter.Tests.PrStatusTests`, `Starter.Tests.CheckOpenPrsTests`, `Starter.Tests.WaitJobTests`, `Starter.Tests.ToolFolderTests`, `ModelBench.*`, `Toolshed.*` for the skipped names, and then `--ignore-exit-code 8`. In `ci.yml`: triggers `schedule` (`cron: '23 4 * * 1'`) and `workflow_dispatch`, and `CHECK_ALL_TESTS: yes` in the `env` of the workflow.
 - [ ] **Step 4: Run** `sh .githooks/test-check.sh`. Expected: `all pass`.
