@@ -11,7 +11,7 @@ Adapted from the `writing-plans` skill of superpowers 7.1.0, commit 522986d (MIT
 
 Write implementation plans for an engineer who has not seen this codebase or this spec. Assume they write idiomatic code in the project's language once they know the exact interface and the exact test, and that they will make a reasonable choice wherever the plan leaves one open. What they cannot know is what you decided: which files, which names and signatures, which values from the spec, which tests prove each task. Document those. Give them the whole plan as bite-sized tasks. DRY. YAGNI. TDD. Frequent commits.
 
-**Save plans to:** `specs/<feature>/work/plan.md`. It is deleted at finalize. A small change writes it as the `## Plan` section of spec.md instead (see After the plan); that section goes at finalize, spec-driven phase 8 step 3.
+**Save plans to:** `specs/<feature>/work/plan.md`. It is deleted at finalize. A small change keeps it in spec.md instead (see After the plan).
 
 One task of the plan is one slice of the spec.
 
@@ -181,4 +181,4 @@ If you find issues, fix them inline. No need to re-review — just fix and move 
 
 ## After the plan
 
-The plan is reviewed (spec-driven-development phase 4) and then implemented (phases 5 to 9). A small change (spec-driven-development, "Size and slices") writes its plan as the `## Plan` section of spec.md instead of `work/plan.md`, and it is reviewed with the spec in phase 2. Start no execution skill and do not ask which one to use.
+The plan is reviewed (spec-driven-development phase 4) and then implemented (phases 5 to 9). A small change (spec-driven-development, "Size and slices") writes its plan in spec.md instead. Start no execution skill and do not ask which one to use.

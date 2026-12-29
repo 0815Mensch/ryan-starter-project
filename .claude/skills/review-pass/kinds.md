@@ -29,8 +29,7 @@ Also read .claude/skills/coding-guidelines/SKILL.md and apply it.
 
 Acceptance criteria:
 - Go through every criterion in the spec, one by one. If the spec is not
-  finalized yet (an earlier slice, spec-driven "Size and slices": work/ present,
-  boxes open), go through only the criteria that slice's `tests:` part names
+  finalized yet (an earlier slice; work/ present, boxes open, as spec-driven phase 8 says), go through only the criteria that slice's `tests:` part names
   in spec.md, instead of every criterion. List each as
   fulfilled or not, with the evidence: the test you ran, its output, or
   file:line. "The author says so" is not evidence.
@@ -92,7 +91,7 @@ number | proven, not proven or waiting for the user | evidence
 
 ## Kind: combined
 
-Apply the sections code, security and final together. If the spec is not finalized yet (an earlier slice, as in kind code), apply only code and security; open boxes and work/ are not findings. The table (number | proven, not proven or waiting for the user | evidence, as in final) lists only the criteria that slice's `tests:` part names, and the others are not findings.
+Apply the sections code, security and final together. If the spec is not finalized yet (an earlier slice, as in kind code), apply only code and security. The table (number | proven, not proven or waiting for the user | evidence, as in final) lists only the criteria that slice's `tests:` part names, and the others are not findings.
 
 ## Kind: fix
 

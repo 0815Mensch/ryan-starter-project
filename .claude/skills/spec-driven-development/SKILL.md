@@ -14,7 +14,7 @@ REQUIRED: reviewing-work defines every review: who does it, the prompt, the loop
 **Files:** spec at `specs/<feature>/spec.md`. Temporary material (implementation plan, findings, task lists) in `specs/<feature>/work/`.
 
 ## Size and slices
-A change under about 200 changed lines, tests not counted, is a small change: its spec and plan are one short document, the plan a `## Plan` section of spec.md (removed at finalize by step 3 of phase 8, writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4. Then phases 6, 7 and 9 are one pass after phase 8 (reviewing-work, "Small changes"). An earlier slice of a multi-slice spec gets phases 6 and 7 as one combined pass on its own diff under the same size, with no phase 8 or 9. Larger changes and slices get separate reviews.
+A change under about 200 changed lines, tests not counted, is a small change: its spec and plan are one short document, the plan a `## Plan` section of spec.md (writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4. Then phases 6, 7 and 9 are one pass after phase 8 (reviewing-work, "Small changes"). An earlier slice of a multi-slice spec gets phases 6 and 7 as one combined pass on its own diff under the same size, with no phase 8 or 9. Larger changes and slices get separate reviews.
 
 ## Scale to the task, never skip
 A one-line bug fix gets a three-line spec (Description, one acceptance criterion that reproduces the bug, one slice) and a plan of one short task inside that same document, and still gets every phase.
@@ -46,7 +46,7 @@ One slice is one PR is one story; if it needs several PRs, say so in the last li
 Every criterion is testable and covered by a slice. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default and list it under Scope as an assumption.
 
 ## 2. Review spec
-Spec review with reviewing-work, until a clean pass. Apply the findings to the spec before planning. A small change: see "Size and slices".
+Spec review with reviewing-work, until a clean pass. Apply the findings to the spec (for a small change, its plan too: see "Size and slices").
 
 ## 3. Write the implementation plan
 The first step of implementation. A small change: see "Size and slices". REQUIRED SUB-SKILL: writing-plans, the skill in this repo, not a plugin's skill of that name. Load it and write the plan in its full format, for a small change too.
@@ -71,7 +71,7 @@ After implementation. A spec with several slices is finalized in the last slice'
 
 1. Turn every assumption that defines behavior into an acceptance criterion with a test.
 2. Delete `specs/<feature>/work/`.
-3. Rewrite `spec.md` to only Description and Acceptance criteria, one spec per feature. Make it quick to read: plain words, a clear order, related criteria grouped under short headings. No longer than needed, and no added sections such as "how it works". Criteria keep their numbers and are never weakened or changed in meaning.
+3. Rewrite `spec.md` to only Description and Acceptance criteria, one spec per feature, which also removes the `## Plan` section of a small change. Make it quick to read: plain words, a clear order, related criteria grouped under short headings. No longer than needed, and no added sections such as "how it works". Criteria keep their numbers and are never weakened or changed in meaning.
 4. Verify each criterion maps to a passing test and the spec states nothing the code does not do (the full check runs at the push, writing-code-well, "The full check").
 5. Tick `[x]` for every criterion that is fulfilled and tested. A criterion only the user can check, such as behaviour on real hardware, stays `[ ]` until they confirm it.
 
