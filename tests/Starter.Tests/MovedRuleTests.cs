@@ -2,7 +2,6 @@ namespace Starter.Tests;
 
 public sealed class MovedRuleTests(ExampleProjectBuild example) : IClassFixture<ExampleProjectBuild>
 {
-    // A finding about the whole project names no file.
     private static readonly string?[] WholeProject = [null];
 
     [Fact]

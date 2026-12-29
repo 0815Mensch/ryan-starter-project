@@ -10,7 +10,6 @@ internal static class MovedRules
         new MovedRule("S2290", ["CA1070"]),
         new MovedRule("S2995", ["CA2013"]),
         new MovedRule("S2996", ["CA2019"]),
-        new MovedRule("S3655", ["CS8629"]),
         new MovedRule("S3904", ["CA1016"], IsProjectWide: true),
         new MovedRule("S3984", ["CA1806"]),
         new MovedRule("S3998", ["CA2002"]),

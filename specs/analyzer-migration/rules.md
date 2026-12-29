@@ -2,7 +2,7 @@
 
 One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement failed every breaking form tried. Partial: only some. None: nothing tried checks the same thing. See spec.md for what was not verified.
 
-331 rules: 89 full, 88 partial, 154 none. 22 of them report nothing with today's settings.
+331 rules: 88 full, 89 partial, 154 none. 22 of them report nothing with today's settings.
 
 | Rule | Title | Replacement | Cover | Also hits | Note |
 |---|---|---|---|---|---|
@@ -206,7 +206,7 @@ One row per SonarAnalyzer 9.32 rule that is on today. Full: the replacement fail
 | S3604 | Member initializer values should not be redundant | none | none |  | No candidate fired. |
 | S3610 | Nullable type comparison should not be redundant | none | none |  | No candidate fired. |
 | S3626 | Jump statements should not be redundant | RCS1134 | partial |  | Set severity (hidden by default). Misses redundant goto. |
-| S3655 | Empty nullable value should not be accessed | CS8629 | full |  | Needs Nullable enable. Wider: also flags values of unknown state. |
+| S3655 | Empty nullable value should not be accessed | CS8629 | partial |  | Needs Nullable enable. Wider: also flags values of unknown state. Under `#nullable disable` an empty value slips through. |
 | S3869 | "SafeHandle.DangerousGetHandle" should not be called | none | none |  | No candidate fired. |
 | S3871 | Exception types should be "public" | CA1064 | partial |  | CA1064 off by default. A public exception nested in an internal class slips through. |
 | S3875 | "operator==" should not be overloaded on reference types | CA1046 | partial |  | CA1046 off by default. Silent when the class also overrides Equals. Replacement sees public types only. |
