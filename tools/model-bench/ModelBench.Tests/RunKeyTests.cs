@@ -1,5 +1,6 @@
 using ModelBench.Guard;
 using ModelBench.Running;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
 
@@ -97,6 +98,53 @@ public sealed class RunKeyTests : IDisposable
         RunKey after = RunKey.Of(_changes[change](inputs));
 
         Assert.Equal(before, after);
+    }
+
+    [Fact]
+    public void Assert_a_sandbox_build_and_a_local_build_have_different_keys()
+    {
+        RunInputs local = CreateInputs(Bare);
+        RunInputs inSandbox = local with { Place = BuildPlace.Sandbox, Sandbox = CreateSandboxRules("oak") };
+
+        Assert.NotEqual(RunKey.Of(local), RunKey.Of(inSandbox));
+    }
+
+    [Fact]
+    public void Assert_another_build_of_the_template_gives_a_new_key_only_in_the_sandbox()
+    {
+        RunInputs local = CreateInputs(Bare) with { Sandbox = CreateSandboxRules("oak") };
+        RunInputs inSandbox = local with { Place = BuildPlace.Sandbox };
+
+        Assert.Equal(RunKey.Of(local), RunKey.Of(local with { Sandbox = CreateSandboxRules("elm") }));
+        Assert.NotEqual(RunKey.Of(inSandbox), RunKey.Of(inSandbox with { Sandbox = CreateSandboxRules("elm") }));
+    }
+
+    [Fact]
+    public void Assert_changed_network_rules_give_a_new_sandbox_key()
+    {
+        RunInputs inputs = CreateInputs(Bare) with { Place = BuildPlace.Sandbox, Sandbox = CreateSandboxRules("oak") };
+        RunInputs opened = inputs with { Sandbox = inputs.Sandbox with { NetworkRules = "allow all" } };
+
+        Assert.NotEqual(RunKey.Of(inputs), RunKey.Of(opened));
+    }
+
+    [Fact]
+    public void Assert_a_rebuild_of_the_same_template_keeps_the_key()
+    {
+        TemplateManifest first = new TemplateManifest(
+            Name: "modelbench:first",
+            SystemImage: "shell@sha256:oak",
+            SdkVersion: "10.0.100",
+            Packages: ["xunit.v3/4.0.4"],
+            WrapperVersions: new Dictionary<string, string> { ["claude"] = "2.1.0" });
+        TemplateManifest rebuilt = first with
+        {
+            Name = "modelbench:second",
+            WrapperVersions = new Dictionary<string, string> { ["claude"] = "2.2.0" },
+        };
+
+        Assert.Equal(ComputeKey(first), ComputeKey(rebuilt));
+        Assert.NotEqual(ComputeKey(first), ComputeKey(first with { SdkVersion = "10.0.200" }));
     }
 
     [Fact]
@@ -280,6 +328,16 @@ public sealed class RunKeyTests : IDisposable
             Place: BuildPlace.Local,
             ContextTokens: RunInputs.ModelsOwnContext,
             RuleSources: [new RuleSource(Name: "Grader.cs", Text: "lenient")]);
+
+    private static SandboxRules CreateSandboxRules(string buildId) =>
+        new SandboxRules(TemplateBuildId: buildId, NetworkRules: "deny all");
+
+    private RunKey ComputeKey(TemplateManifest manifest) =>
+        RunKey.Of(CreateInputs(Bare) with
+        {
+            Place = BuildPlace.Sandbox,
+            Sandbox = CreateSandboxRules(manifest.ComputeBuildId()),
+        });
 
     private void WriteRootFile(string file, string text) =>
         TestFile.Write(Path.Combine(_repository.Files.Root, file), text);

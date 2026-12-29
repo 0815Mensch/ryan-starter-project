@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using ModelBench.Authoring;
 using ModelBench.Bubblewrap;
@@ -5,6 +6,7 @@ using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Judging;
 using ModelBench.Running;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 
 namespace ModelBench;
@@ -21,6 +23,8 @@ public sealed class CommandLine(
 
     private const string SelfTestFlag = "--self-test";
 
+    private const string RegradeFlag = "--regrade";
+
     private static readonly Limits UsualLimits = new Limits(Turns: 200, SessionMinutes: 60, BuildMinutes: 10);
 
     private static readonly string Usage =
@@ -28,15 +32,18 @@ public sealed class CommandLine(
         modelbench <setup>... --ticket <name> [options]
         modelbench --report [--results <folder>]
         modelbench {SelfTestFlag} [--ticket <name>] [options]
+        modelbench {RegradeFlag} [options]
           <setup>                writer[@level][/reviewer[@level]], such as haiku@low or haiku@low/opus@high
           {SelfTestFlag}            test the tickets themselves, all or the one named
+          {RegradeFlag}              grade the current results built on this computer again in the sandbox,
+                                 without a session
           --ticket <name>        a folder of tools/model-bench/tickets
           --repeats <n>          runs of each setup, usually {UsualRepeats}
           --max-turns <n>        turns of a session, usually {UsualLimits.Turns}
           --session-minutes <n>  time of a session, usually {UsualLimits.SessionMinutes}
           --build-minutes <n>    time of a build or test run, usually {UsualLimits.BuildMinutes}
-          --builds <place>       where builds and tests run: local, bwrap (bubblewrap, on Linux) or sandbox,
-                                 usually sandbox, which is not built yet
+          --builds <place>       where builds and tests run: sandbox (usual), local or bwrap (bubblewrap,
+                                 on Linux)
           --results <folder>     where results are kept, a folder named {ResultStore.FolderName}
           --report               tables of the stored results, also saved there as {Report.FileName}
         """;
@@ -81,6 +88,7 @@ public sealed class CommandLine(
             {
                 "--report" => WithTask(command, BenchTask.Report),
                 SelfTestFlag => WithTask(command, BenchTask.SelfTest),
+                RegradeFlag => WithTask(command, BenchTask.Regrade),
                 _ when argument.StartsWith("--", StringComparison.Ordinal) => SetOption(command, argument, left),
                 _ => command with { Setups = [.. command.Setups.Append(ParseSetup(argument)).Distinct()] },
             };
@@ -100,6 +108,7 @@ public sealed class CommandLine(
             {
                 BenchTask.Report => await ReportAsync(command.ResultsFolder, files),
                 BenchTask.SelfTest => await RunSelfTestsAsync(command, files),
+                BenchTask.Regrade => await RegradeAsync(command, files),
                 _ => await RunTicketAsync(command, files),
             };
         }
@@ -130,7 +139,7 @@ public sealed class CommandLine(
     private static RunCommand WithTask(RunCommand command, BenchTask task) =>
         command.Task is BenchTask.Runs || command.Task == task
             ? command with { Task = task }
-            : throw new FormatException($"--report and {SelfTestFlag} cannot be used together.");
+            : throw new FormatException($"--report, {RegradeFlag} and {SelfTestFlag} cannot be used together.");
 
     private static RunCommand CheckSetups(RunCommand command)
     {
@@ -139,6 +148,11 @@ public sealed class CommandLine(
             (BenchTask.Runs, 0) => "Name at least one setup.",
             (BenchTask.SelfTest, > 0) => $"{SelfTestFlag} takes no setup.",
             (BenchTask.Report, > 0) => "--report takes no setup: it reads the stored results.",
+            (BenchTask.Regrade, > 0) => $"{RegradeFlag} takes no setup: it grades the stored results.",
+            (BenchTask.Regrade, _) when command.Builds != BuildPlace.Sandbox =>
+                $"{RegradeFlag} grades in the sandbox: leave --builds out.",
+            (BenchTask.Regrade, _) when command.TicketName.Length > 0 =>
+                $"{RegradeFlag} takes no --ticket: it grades every current local result.",
             _ => "",
         };
         return refusal.Length == 0 ? command : throw new FormatException(refusal);
@@ -204,12 +218,13 @@ public sealed class CommandLine(
 
     private IBuildHost CreateBuildHost(RunCommand command, RepositoryFiles files) => command.Builds switch
     {
+        BuildPlace.Sandbox =>
+            SandboxBuildHost.Create(files, new SandboxProgram(SandboxProgram.UsualName, environment)),
         BuildPlace.Local => new LocalBuildHost(environment),
         BuildPlace.Bubblewrap when OperatingSystem.IsLinux() =>
             new BubblewrapBuildHost(files, command.ResultsFolder, environment),
         BuildPlace.Bubblewrap => throw new InvalidOperationException("--builds bwrap needs Linux."),
-        _ => throw new InvalidOperationException(
-            "The sandbox is not built yet: call with --builds local or, on Linux, --builds bwrap."),
+        _ => throw new UnreachableException(),
     };
 
     private async Task<ExitCode> ReportAsync(string resultsFolder, RepositoryFiles files)
@@ -239,13 +254,24 @@ public sealed class CommandLine(
         return await selfTest.AreReadyAsync(tickets) ? ExitCode.Done : ExitCode.Stopped;
     }
 
-    private async Task<ExitCode> RunTicketAsync(RunCommand command, RepositoryFiles files)
+    private async Task<ExitCode> RegradeAsync(RunCommand command, RepositoryFiles files)
     {
-        Ticket ticket = FindTicket(command.TicketName, files);
-        RunOptions options = new RunOptions(
+        Regrade regrade = new Regrade(files, resolveModelAsync, CreateOptions(command, files), output);
+        int graded = await regrade.RunAsync();
+        await output.WriteLineAsync($"Results graded again: {graded}");
+        return ExitCode.Done;
+    }
+
+    private RunOptions CreateOptions(RunCommand command, RepositoryFiles files) =>
+        new RunOptions(
             new ResultStore(command.ResultsFolder),
             command.Limits,
             CreateBuildHost(command, files));
+
+    private async Task<ExitCode> RunTicketAsync(RunCommand command, RepositoryFiles files)
+    {
+        Ticket ticket = FindTicket(command.TicketName, files);
+        RunOptions options = CreateOptions(command, files);
         TicketRun run = new TicketRun(files, sessions, resolveModelAsync, options);
         RepeatedRuns runs = new RepeatedRuns(run, options, TimeProvider.System, output);
         foreach (Setup setup in command.Setups)
@@ -275,6 +301,7 @@ public enum BenchTask
     Runs,
     SelfTest,
     Report,
+    Regrade,
 }
 
 public enum ExitCode

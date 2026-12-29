@@ -20,9 +20,6 @@ public static class Report
     private const string CostNote =
         "Cost is Claude Code's figure at API prices: a measure of usage, not money paid.";
 
-    private static readonly FailReason[] EndedUngraded =
-        [FailReason.TurnCap, FailReason.TimeCap, FailReason.ContextLimit];
-
     private static readonly Column<Row>[] RunColumns =
     [
         .. IdentifyBy<Row>(row => row.Key),
@@ -117,7 +114,7 @@ public static class Report
     private static bool IsFlaggedOnly(RunResult run) =>
         run is { Flags.Count: > 0, HasPassedHidden: true, HasPassedCheck: true };
 
-    private static bool HasFailedCheck(RunResult run) => !run.HasPassedCheck && !EndedUngraded.Contains(run.Reason);
+    private static bool HasFailedCheck(RunResult run) => !run.HasPassedCheck && !RunResult.IsSessionLimit(run.Reason);
 
     private static string ListFailures(IReadOnlyList<RunResult> runs) =>
         Join(runs

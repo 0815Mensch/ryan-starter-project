@@ -10,8 +10,6 @@ public sealed class TicketRun
 {
     private readonly RepositoryFiles _files;
 
-    private readonly Func<ModelChoice, Task<string>> _resolveModelAsync;
-
     private readonly RunOptions _options;
 
     private readonly Grader _grader;
@@ -20,6 +18,8 @@ public sealed class TicketRun
 
     private readonly ReviewLoop _reviewLoop;
 
+    private readonly RunKeys _keys;
+
     public TicketRun(
         RepositoryFiles files,
         ISessionRunner sessions,
@@ -27,23 +27,15 @@ public sealed class TicketRun
         RunOptions options)
     {
         _files = files;
-        _resolveModelAsync = resolveModelAsync;
         _options = options;
         _grader = new Grader(files, options.BuildHost);
         _sessions = new RoleSessions(sessions, resolveModelAsync, options);
         _reviewLoop = new ReviewLoop(files, _sessions, options);
+        _keys = new RunKeys(files, resolveModelAsync, options.Limits);
     }
 
-    public async Task<RunKey> CreateKeyAsync(Ticket ticket, Setup setup) =>
-        RunKey.Of(new RunInputs(
-            Files: _files,
-            Ticket: ticket,
-            Setup: setup,
-            Models: await ResolveModelsAsync(setup),
-            Limits: _options.Limits,
-            Place: _options.BuildHost.Place,
-            ContextTokens: RunInputs.ModelsOwnContext,
-            RuleSources: RuleSource.ReadEmbedded()));
+    public Task<RunKey> CreateKeyAsync(Ticket ticket, Setup setup) =>
+        _keys.CreateAsync(ticket, setup, _options.BuildHost.Place, SandboxRules.Of(_options.BuildHost));
 
     public async Task<TicketRunOutcome> RunAsync(Ticket ticket, Setup setup, int repeat)
     {
@@ -81,18 +73,6 @@ public sealed class TicketRun
                 record))
             : Reviewed.None;
 
-    private async Task<ModelIds> ResolveModelsAsync(Setup setup) =>
-        new ModelIds(
-            Writer: await _resolveModelAsync(setup.Writer),
-            Reviewer: setup.Reviewer is WithReviewer reviewer ? await _resolveModelAsync(reviewer.Model) : "",
-            Subagents: setup.UsesSkills ? await ResolveSubagentsAsync() : SubagentIds.None);
-
-    private async Task<SubagentIds> ResolveSubagentsAsync() =>
-        new SubagentIds(
-            Opus: await _resolveModelAsync(ModelChoice.Parse("opus")),
-            Sonnet: await _resolveModelAsync(ModelChoice.Parse("sonnet")),
-            Haiku: await _resolveModelAsync(ModelChoice.Parse("haiku")));
-
     private async Task<Work> GradeAsync(Ticket ticket, RoleSession writer, RunRecord record)
     {
         TakenOver work = writer.HandOver();
@@ -101,7 +81,7 @@ public sealed class TicketRun
         return new Work(
             work.Copy.DiffFromStart(),
             grade with { HasTouchedRules = grade.HasTouchedRules || work.HasTouchedRules },
-            record.Flags.Count == 0 ? grade.FailReason : FailReason.OutsidePath);
+            RunResult.ReasonFor(grade, record.Flags));
     }
 
     private static Work DescribeUngraded(RoleSession writer, ModelFailed failed)
@@ -121,8 +101,8 @@ public sealed class TicketRun
             planned.Repeat,
             _options.BuildHost.Place);
         await record.SaveTranscriptsAsync(folder);
-        await File.WriteAllTextAsync(Path.Combine(folder, "change.diff"), work.Diff);
-        await File.WriteAllTextAsync(Path.Combine(folder, "check.log"), work.Grade.Log);
+        await File.WriteAllTextAsync(Path.Combine(folder, ResultStore.ChangeFile), work.Diff);
+        await File.WriteAllTextAsync(Path.Combine(folder, ResultStore.CheckLogFile), work.Grade.Log);
         RunResult result = CreateResult(planned, record, reviewed, work);
         _options.Store.Save(result);
         return new Stored(result);

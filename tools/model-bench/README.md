@@ -2,15 +2,15 @@
 
 The code of the [model benchmark](../../docs/wiki/model-bench.md).
 
-**Warning: the model works on this computer, with your rights.** Its shell runs only the commands on [a short list](#what-its-shell-may-run) and its file tools are refused [paths outside its folder](#paths-outside-its-folder), but the builds and tests it starts, and those that grade its work, run code it wrote. They can read, change or delete everything you can. On Linux, [`--builds bwrap`](#builds-in-bubblewrap) closes in the builds, the tests and its shell, which may then run anything.
+**Warning: the model works on this computer, with your rights.** Its shell runs only the commands on [a short list](#what-its-shell-may-run) and its file tools are refused [paths outside its folder](#paths-outside-its-folder), but the builds and tests it starts run code it wrote. [The sandbox](#builds-in-the-sandbox), the usual build place, holds only the two builds that grade a run and the check before a review: what the model builds and tests in its own session still runs on this computer, and can read, change or delete everything you can. So can all builds with `--builds local`. On Linux, [`--builds bwrap`](#builds-in-bubblewrap) closes in all of them and the model's shell, which may then run anything.
 
-The runner gives one ticket to a Claude model, in a `claude` session without your settings, lets [a second model review the work](#with-a-reviewer) if the setup names one, grades the work with hidden tests and the project's own check, and stores what came out. It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`.
+The runner gives one ticket to a Claude model, in a `claude` session without your settings, lets [a second model review the work](#with-a-reviewer) if the setup names one, grades the work with hidden tests and the project's own check, and stores what came out. It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`, and [`sbx`](#builds-in-the-sandbox) for the usual build place.
 
 ## Run it
 
-From the repository root:
+Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. From the repository root:
 
-    dotnet run --project tools/model-bench/ModelBench -- haiku@low --ticket <name> --repeats 1 --builds local
+    dotnet run --project tools/model-bench/ModelBench -- haiku@low --ticket <name> --repeats 1
 
 | Part | Meaning | If left out |
 |---|---|---|
@@ -20,15 +20,16 @@ From the repository root:
 | `--max-turns <n>` | Turns of a session | 200 |
 | `--session-minutes <n>` | Time of a session | 60 |
 | `--build-minutes <n>` | Time of each of the two builds that grade a run, and of the check before a review | 10 |
-| `--builds <place>` | Where those builds run: `local`, on this computer, `bwrap`, [in bubblewrap](#builds-in-bubblewrap), or `sandbox`. The sandbox is not built yet, so a call without one of the other two stops | `sandbox` |
+| `--builds <place>` | Where those builds run: `sandbox`, [in Docker Sandboxes](#builds-in-the-sandbox), `bwrap`, [in bubblewrap](#builds-in-bubblewrap), or `local`, on this computer | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
-| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup or with `--self-test`; of the other options only `--results` matters | Runs the setups |
+| `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report` or `--self-test` | Runs the setups |
+| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
 
-A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
+A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## Test the tickets
 
-    dotnet run --project tools/model-bench/ModelBench -- --self-test --builds local
+    dotnet run --project tools/model-bench/ModelBench -- --self-test
 
 This tests the tickets themselves and runs no model. It takes no setup. It tests every ticket, or the one `--ticket` names, and uses only `--build-minutes` and `--builds` besides. A ticket is `Ready` if all of this holds:
 
@@ -57,7 +58,7 @@ The limits of a session hold for each review, and for the writer and all its fix
 | The writer ends by itself, and the reviews are over | Graded, then stored as passed or as failed: `OutsidePath`, `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
-| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason |
+| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason |
 
 The exit code is 0 when every run has a stored result, 1 after a stop and 2 for a wrong call.
 
@@ -98,7 +99,43 @@ Both grades always run, each in a new folder that is thrown away. Only the exit 
 - An added line that weakens warnings or analyzers, such as `NoWarn` or `#pragma warning disable`, fails the check. So does a new file with a name analyzers skip, such as `*.g.cs`. A Markdown file is searched only if the build could read it: it holds a `Project` element, or any file of the work compiles files by name. Code written to hide a weakening can still get past this search.
 - `HasTouchedRules` in the result says whether the model did any of this.
 - Links in the work are left out.
-- A build gets only the variables of your computer that it needs, such as `PATH`, and none of them in bubblewrap.
+- A build gets only the variables of your computer that it needs, such as `PATH`, and none of them in the sandbox or in bubblewrap.
+
+## Builds in the sandbox
+
+With `--builds sandbox`, the usual place, each build and test that grades a run, and the check before a review, runs in a new [Docker Sandbox](https://docs.docker.com/sandboxes/get-started/) (`sbx`), made from a template that holds the .NET SDK and the packages. The model's session and what it builds itself run on your computer.
+
+Set it up once:
+
+1. [Install `sbx`](https://docs.docker.com/sandboxes-cli/install/): `winget install -h Docker.sbx` on Windows, `brew trust docker/tap` and `brew install docker/tap/sbx` on macOS. For Linux, and what your computer needs, see that page.
+2. Sign in to Docker with `sbx login`, then start the daemon: `sbx daemon start --detach`.
+3. Deny all network traffic, and allow one port of your computer:
+
+        sbx policy init deny-all
+        sbx policy allow network localhost:11500
+
+   The preset is global: it holds for every sandbox on your computer, not only the benchmark's. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`.
+4. Prepare the template from the repository root. It takes the files of the last commit, and some minutes:
+
+        dotnet run tools/model-bench/template/prepare.cs -- <image@sha256:...> <SHA-512 of the .NET SDK>
+
+   The image is `docker.io/sbx/shell` with a digest from [its tags](https://hub.docker.com/r/sbx/shell/tags). The SHA-512 is the one of the SDK that `global.json` names, for Linux x64, binaries, shown on the [.NET download page](https://dotnet.microsoft.com/download/dotnet). The script writes `bench-results/template.json` of the repository. The runner reads it there, also with `--results`.
+
+- Prepare the template again when the SDK or a package changes: a sandbox has no network to fetch one from. One with another image, SDK or packages outdates the sandbox results.
+- Before the first session of a ticket, the runner builds the unchanged start in the sandbox. If that fails, it stops and stores nothing.
+- A sandbox shares one folder, the copy, with your computer. The runner removes the instruction files that the folders above it hold, such as the `AGENTS.md` that `sbx` writes there, and checks the network rules before it runs the command.
+
+## Grade local results again
+
+    dotnet run --project tools/model-bench/ModelBench -- --regrade
+
+This grades the results built with `--builds local` again, in the sandbox, from their stored `change.diff`. No session runs; `claude` is only asked for the full name of each model. Give the same `--max-turns`, `--session-minutes` and `--build-minutes` as for the first runs, or those count as outdated.
+
+- Only current results are graded: those whose key still matches. One whose sandbox result is current already is skipped.
+- The new result is a sandbox result, with `RegradedFrom` naming the first one. The first is kept. It takes the flags, turns, tokens and versions from the first.
+- A run that reached a turn, time or context limit is not graded in any place: its result is carried over with that reason.
+- A stored change that does not apply, or a lost sandbox, stops the call.
+- A later sandbox run of the same setup counts a regraded result as done.
 
 ## Builds in bubblewrap
 
@@ -137,13 +174,14 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 ## In a cloud session
 
 - Start a long call in the background, with the limit of 2 hours that background commands have there.
+- Give `--builds bwrap` or `--builds local`: a cloud session has no `sbx`.
 - An error of the API stops the call. At a usage limit it [waits for the reset](#how-a-run-ends), which may take longer than the 2 hours. After either, give the same command again: it skips the runs that are stored.
 - Make all runs and the report in one container. The results lie on its disk and are gone with it.
 - The runner does not watch how much of the 5-hour limit is used. Between calls, read the last `rate_limit_event` line of the newest transcript: it names the limit, its status and when it resets.
 
 ## What is stored
 
-In `bench-results/runs-local/<ticket>/<setup>/<repeat>/`, or `runs-bwrap/` instead of `runs-local/` for builds in bubblewrap:
+In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bwrap/` instead of `runs/` for builds on this computer or in bubblewrap:
 
 | File | Holds |
 |---|---|
@@ -171,7 +209,7 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 |---|---|
 | Passed | Passed runs of the runs made. A whole tier is 9: 3 tickets, 3 times each |
 | Runs made | Stored runs |
-| Regraded | `yes` if a run of the row was graded again |
+| Regraded | `yes` if a run of the row was [graded again](#grade-local-results-again) |
 | Flagged | Runs with a flag |
 | Flagged, both grades passed | Those of them whose work passed the hidden tests and the check |
 | Check failures | Graded runs that did not pass the project's check |

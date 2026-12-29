@@ -26,7 +26,7 @@ public sealed class SandboxBuildHostTests : IDisposable
     public async Task Assert_a_build_shares_only_its_folder_and_has_the_proxy_port_denied()
     {
         MockSandbox sandbox = MockSandbox.EndingWith(exitCode: 0, output: "built");
-        SandboxBuildHost host = new SandboxBuildHost(_repository.Files, sandbox);
+        SandboxBuildHost host = CreateHost(sandbox);
 
         BuildRun run = await host.RunAsync(_folder.Path, CreateRequest());
 
@@ -38,8 +38,7 @@ public sealed class SandboxBuildHostTests : IDisposable
     [Fact]
     public async Task Assert_a_lost_sandbox_is_a_lost_build()
     {
-        SandboxBuildHost host =
-            new SandboxBuildHost(_repository.Files, MockSandbox.Answering(new Sandbox.Lost("no sbx")));
+        SandboxBuildHost host = CreateHost(MockSandbox.Answering(new Sandbox.Lost("no sbx")));
 
         Assert.Equal(new Grading.Lost("no sbx"), await host.RunAsync(_folder.Path, CreateRequest()));
     }
@@ -50,7 +49,7 @@ public sealed class SandboxBuildHostTests : IDisposable
         MockSandbox sandbox = MockSandbox.EndingWith(exitCode: 0, output: "");
         ProcessRequest request = CreateRequest();
 
-        await new SandboxBuildHost(_repository.Files, sandbox).RunAsync(_folder.Path, request);
+        await CreateHost(sandbox).RunAsync(_folder.Path, request);
 
         IReadOnlyDictionary<string, string> environment = Assert.Single(sandbox.Commands).Environment;
         Assert.Equal("/tmp", environment["TMPDIR"]);
@@ -65,7 +64,7 @@ public sealed class SandboxBuildHostTests : IDisposable
     public async Task Assert_the_start_of_a_ticket_is_built_once()
     {
         MockSandbox sandbox = MockSandbox.EndingWith(exitCode: 0, output: "");
-        SandboxBuildHost host = new SandboxBuildHost(_repository.Files, sandbox);
+        SandboxBuildHost host = CreateHost(sandbox);
 
         Assert.Equal(ShellWrapper.None, await PrepareAsync(host));
         await PrepareAsync(host);
@@ -79,7 +78,7 @@ public sealed class SandboxBuildHostTests : IDisposable
     public async Task Assert_a_changed_lock_file_or_build_rule_checks_again(string file)
     {
         MockSandbox sandbox = MockSandbox.EndingWith(exitCode: 0, output: "");
-        SandboxBuildHost host = new SandboxBuildHost(_repository.Files, sandbox);
+        SandboxBuildHost host = CreateHost(sandbox);
         await PrepareAsync(host);
         TestFile.Write(Path.Combine(_repository.Files.Root, file), "");
 
@@ -92,7 +91,7 @@ public sealed class SandboxBuildHostTests : IDisposable
     public async Task Assert_a_changed_start_diff_checks_again()
     {
         MockSandbox sandbox = MockSandbox.EndingWith(exitCode: 0, output: "");
-        SandboxBuildHost host = new SandboxBuildHost(_repository.Files, sandbox);
+        SandboxBuildHost host = CreateHost(sandbox);
         await PrepareAsync(host);
         File.Delete(_repository.ReadTicket().StartDiff);
 
@@ -105,7 +104,7 @@ public sealed class SandboxBuildHostTests : IDisposable
     public async Task Assert_a_start_that_does_not_build_says_to_prepare_the_template()
     {
         MockSandbox sandbox = MockSandbox.EndingWith(exitCode: 1, output: "error NU1101: no xunit.v3");
-        SandboxBuildHost host = new SandboxBuildHost(_repository.Files, sandbox);
+        SandboxBuildHost host = CreateHost(sandbox);
 
         InvalidOperationException first =
             await Assert.ThrowsAsync<InvalidOperationException>(() => PrepareAsync(host));
@@ -119,14 +118,16 @@ public sealed class SandboxBuildHostTests : IDisposable
     [Fact]
     public async Task Assert_a_sandbox_lost_before_a_start_is_built_does_not_blame_the_template()
     {
-        SandboxBuildHost host =
-            new SandboxBuildHost(_repository.Files, MockSandbox.Answering(new Sandbox.Lost("no sbx")));
+        SandboxBuildHost host = CreateHost(MockSandbox.Answering(new Sandbox.Lost("no sbx")));
 
         InvalidOperationException lost =
             await Assert.ThrowsAsync<InvalidOperationException>(() => PrepareAsync(host));
 
         Assert.Equal("no sbx", lost.Message);
     }
+
+    private SandboxBuildHost CreateHost(MockSandbox sandbox) =>
+        new SandboxBuildHost(_repository.Files, sandbox, MockTemplate.Usual);
 
     private static Dictionary<string, string> SelectWithoutFiles(IReadOnlyDictionary<string, string> environment) =>
         environment

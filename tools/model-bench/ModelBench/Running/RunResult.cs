@@ -1,3 +1,4 @@
+using ModelBench.Grading;
 using ModelBench.Sessions;
 
 namespace ModelBench.Running;
@@ -20,7 +21,14 @@ public sealed record RunResult(
     int Turns,
     IReadOnlyList<RoleUsage> Usage,
     BuildPlace Place,
-    string RegradedFrom);
+    string RegradedFrom)
+{
+    public static FailReason ReasonFor(Grade grade, IReadOnlyList<string> flags) =>
+        flags.Count == 0 ? grade.FailReason : FailReason.OutsidePath;
+
+    public static bool IsSessionLimit(FailReason reason) =>
+        reason is FailReason.TurnCap or FailReason.TimeCap or FailReason.ContextLimit;
+}
 
 public enum BuildPlace
 {
