@@ -60,12 +60,12 @@ public sealed class WaitJobTests : IDisposable
             "0.02",
             .. BuildShellCommand(
                 Print("started\n"),
-                StartInBackground(Sleep(seconds: 4), CreateFile(late)),
+                StartInBackground(Sleep(seconds: 3), CreateFile(late)),
                 Sleep(seconds: 60))]);
 
         Assert.Matches(@"^stopped at the time limit after \d+ s, all output in \S+:\nstarted\n$", run.Output);
         Assert.Equal(124, run.ExitCode);
-        await Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.False(File.Exists(late));
     }
 

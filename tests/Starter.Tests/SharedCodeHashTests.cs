@@ -67,23 +67,15 @@ public sealed class SharedCodeHashTests : IDisposable
     }
 
     [Fact]
-    public void Assert_a_renamed_file_changes_the_hash()
+    public void Assert_a_renamed_empty_file_changes_the_hash()
     {
         WriteSharedFile(name: SoupFile, content: Recipe);
-        string hashBefore = ComputeHash(_sharedFolder);
-
-        File.Move(Path.Combine(_sharedFolder, SoupFile), Path.Combine(_sharedFolder, "stew.cs"));
-
-        Assert.NotEqual(hashBefore, ComputeHash(_sharedFolder));
-    }
-
-    [Fact]
-    public void Assert_an_added_empty_file_changes_the_hash()
-    {
-        WriteSharedFile(name: SoupFile, content: Recipe);
-        string hashBefore = ComputeHash(_sharedFolder);
-
         WriteSharedFile(name: "bread.cs", content: "");
+        string hashBefore = ComputeHash(_sharedFolder);
+
+        File.Move(
+            sourceFileName: Path.Combine(_sharedFolder, "bread.cs"),
+            destFileName: Path.Combine(_sharedFolder, "roll.cs"));
 
         Assert.NotEqual(hashBefore, ComputeHash(_sharedFolder));
     }

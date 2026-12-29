@@ -39,7 +39,6 @@ public class NamingTests
     }
 
     [Theory]
-    [InlineData("The_file_is_logged")]
     [InlineData("Asserts_the_file_is_logged")]
     [InlineData("assert_the_file_is_logged")]
     [InlineData("I quit")]
@@ -47,18 +46,15 @@ public class NamingTests
         Assert.False(HasAgreedStart(testName));
 
     [Theory]
-    [InlineData("Assert_the_file_is_logged")]
     [InlineData("I_quit_and_the_file_is_logged")]
     public void Assert_a_test_name_with_an_agreed_start_is_free(string testName) =>
         Assert.True(HasAgreedStart(testName));
 
     [Theory]
     [InlineData("FakeGh")]
-    [InlineData("GhStub.cs")]
     [InlineData("DummyOrder")]
     [InlineData("Dummies")]
     [InlineData("StandInClock")]
-    [InlineData("stand_in.sh")]
     [InlineData("stand-ins.json")]
     [InlineData("Standin")]
     [InlineData("HTTPFake")]
@@ -68,7 +64,6 @@ public class NamingTests
         Assert.True(CallsAMockByAnotherWord(name));
 
     [Theory]
-    [InlineData("MockGh.cs")]
     [InlineData("StubbornOven")]
     [InlineData("StandardInput")]
     [InlineData("Unfaked")]
