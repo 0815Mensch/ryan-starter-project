@@ -581,18 +581,21 @@ Facts checked (29 Dec 2026, Claude Code 2.1.358 against a mock server, no model,
 - A command and a file tool sent in one message run one after the other, so the guard sees a link the command made before the file tool follows it.
 - A command holds no open file or socket of Claude Code but its own output file.
 - What `.githooks/check`'s hash held: a changed script now runs, inside. Grading restores the file (criterion 6), so its result counts for nothing.
+- `writer.md` names "the temporary folder that is set for you". Inside that is `/tmp`, which is gone after the command, and a `Read` of `/tmp/out.txt` failed a run as `OutsidePath`. Hence the note in the prompt.
+- Programs that Debian links through `/etc/alternatives`, such as `awk`, are missing inside. The README names it.
 - A pipe or socket left in the copy stops the run with git's message, as one made by a test already did. Nothing is stored.
 
 **Files:** modify `Guard/{ShellWrapper,ShellRules,OutsidePaths,GuardHook}.cs`, `Running/TicketRun.cs`; tests `GuardHookTests.cs`, `OutsidePathsTests.cs` (its `PathScope`), `TicketRunTests.cs`, `BubblewrapRun.cs`, `BubblewrapRunTests.cs`, `Mocks/{MockShellSession,MockBuildHost}.cs`, new `BubblewrapShellTests.cs`; README, `docs/wiki/model-bench.md`.
 
 **Interfaces:**
-- `ShellWrapper.IsSandbox : bool`, true when it has words.
+- `ShellWrapper.IsSandbox : bool`, true when it has words. `ShellWrapper.PromptNote : string`, empty without a sandbox. `TicketRun` puts it before the text of `writer.md`. It stands in `Guard/`, whose sources are in the `RunKey`, so a changed note outdates results.
 - `ShellRules.Judge` answers `Allowed` for every command when `scope.Wrapper.IsSandbox`, else judges by the list as before. The text of `Allowed` no longer says "on the list".
 - `PathScope(string WorkFolder, string SessionOutputFolder, bool IsShellClosedIn)`: when true, `OutsidePaths.FindInCalls` leaves out `Bash` calls, and only those.
 - `GuardHook.FindOutsidePaths(Transcript transcript, string logFile, string workFolder, ShellWrapper wrapper)`. `TicketRun` passes the wrapper it gave the guard.
 - `MockShellSession` takes `IReadOnlyList<string> commands` and asks the guard for each.
 
-- [ ] **Step 1: Write the failing tests.**
+- [ ] **Step 1: Follow main's build tests** (since SFGR-477 the classes that build run side by side), without which nothing compiles: `[Collection(BuildTests.Name)]` goes from `BubblewrapProjectTests` and `BubblewrapRunTests`.
+- [ ] **Step 2: Write the failing tests.**
 
 ```csharp
 // GuardHookTests, the started guard
@@ -601,6 +604,7 @@ Assert_in_a_sandbox_a_file_tool_is_still_refused_outside(string tool)      // an
 Assert_a_refused_command_is_not_wrapped(string command)                    // stays, now without a sandbox: with one nothing is refused
 // TicketRunTests
 Assert_in_a_sandbox_only_the_file_tools_are_flagged()                      // the transcript holds a Bash and a Read call with a path outside
+Assert_only_in_a_sandbox_the_prompt_tells_how_the_shell_works()            // starts with the note, ends with the ticket; without a sandbox it starts with writer.md
 // BubblewrapShellTests, needs bubblewrap
 Assert_a_command_the_list_refuses_runs_closed_in(string command)           // refused without a wrapper; does its harm when run plainly; none of it when run as the guard hands it back
 // BubblewrapRunTests: a second command that the list refuses
@@ -609,10 +613,9 @@ Assert_a_command_that_is_not_on_the_list_runs_closed()                     // it
 
   In `BubblewrapShellTests` the harm is a file in a temporary folder beside the copy, or a connection to a listener of the test on 127.0.0.1: written plainly, after `cd`, by a redirect, by perl, in the background, in `$(...)`, behind quotes made to break the wrapping, and in a here-document.
 
-- [ ] **Step 2: Run them.** Expected: the build fails on `IsShellClosedIn` and `commands`; with those in place the new tests fail with `deny`.
-- [ ] **Step 3: Implement.** The list, the flags and their tests without a sandbox stay as they are.
-- [ ] **Step 4: Follow main's build tests** (since SFGR-477 the classes that build run side by side): `[Collection(BuildTests.Name)]` goes from `BubblewrapProjectTests` and `BubblewrapRunTests`.
-- [ ] **Step 5: README and wiki:** what the shell may run with `--builds bwrap`, that each command starts in the copy with an empty `/tmp`, and that the file tools keep the guard.
+- [ ] **Step 3: Run them.** Expected: the build fails on the new names; with those in place the new tests fail with `deny`.
+- [ ] **Step 4: Implement.** The list, the flags and their tests without a sandbox stay as they are.
+- [ ] **Step 5: README and wiki:** what the shell may run with `--builds bwrap`, that each command starts in the copy with an empty `/tmp`, that the file tools keep the guard, and that `awk` and the like may be missing.
 - [ ] **Step 6: Run the benchmark's tests and commit** `<KEY>: <summary>`.
 
 ## Self-test and the four first tickets
