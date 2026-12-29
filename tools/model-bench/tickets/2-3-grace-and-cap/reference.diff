@@ -1,0 +1,57 @@
+diff --git a/src/Toolshed/FeeRules.cs b/src/Toolshed/FeeRules.cs
+new file mode 100644
+index 0000000..fcff0d0
+--- /dev/null
++++ b/src/Toolshed/FeeRules.cs
+@@ -0,0 +1,3 @@
++namespace Toolshed;
++
++public record FeeRules(int CentsPerDay, int GraceDays, int CapCents);
+diff --git a/src/Toolshed/LateFee.cs b/src/Toolshed/LateFee.cs
+index 9edb051..38fd676 100644
+--- a/src/Toolshed/LateFee.cs
++++ b/src/Toolshed/LateFee.cs
+@@ -6,4 +6,10 @@ public static class LateFee
+ 
+     public static int Cents(DateOnly due, DateOnly returned) =>
+         Math.Max(0, returned.DayNumber - due.DayNumber) * CentsPerDay;
++
++    public static int Cents(DateOnly due, DateOnly returned, FeeRules rules)
++    {
++        int chargedDays = Math.Max(0, returned.DayNumber - due.DayNumber - rules.GraceDays);
++        return Math.Min(chargedDays * rules.CentsPerDay, rules.CapCents);
++    }
+ }
+diff --git a/tests/Toolshed.Tests/LateFeeTests.cs b/tests/Toolshed.Tests/LateFeeTests.cs
+index 216c3d8..51218b9 100644
+--- a/tests/Toolshed.Tests/LateFeeTests.cs
++++ b/tests/Toolshed.Tests/LateFeeTests.cs
+@@ -4,6 +4,10 @@ public class LateFeeTests
+ {
+     private static readonly DateOnly Due = new DateOnly(year: 2026, month: 3, day: 16);
+ 
++    private static readonly FeeRules Rules = new FeeRules(CentsPerDay: 20, GraceDays: 1, CapCents: 100);
++    private const int TwoChargedDaysCents = 40;
++    private const int DaysFarPastTheCap = 30;
++
+     [Fact]
+     public void Assert_three_days_late_cost_150_cents()
+     {
+@@ -19,4 +23,17 @@ public class LateFeeTests
+ 
+         Assert.Equal(0, cents);
+     }
++
++    [Fact]
++    public void Assert_the_last_grace_day_is_free() => Assert.Equal(0, ChargeAfterDays(Rules.GraceDays));
++
++    [Fact]
++    public void Assert_days_after_the_grace_days_are_charged() =>
++        Assert.Equal(TwoChargedDaysCents, ChargeAfterDays(LendingFixture.ThreeDays));
++
++    [Fact]
++    public void Assert_the_fee_stops_at_the_cap() =>
++        Assert.Equal(Rules.CapCents, ChargeAfterDays(DaysFarPastTheCap));
++
++    private static int ChargeAfterDays(int days) => LateFee.Cents(due: Due, returned: Due.AddDays(days), rules: Rules);
+ }
