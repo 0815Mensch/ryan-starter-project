@@ -6,12 +6,7 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Authoring;
 
-public sealed class Reference(
-    RepositoryFiles files,
-    ISessionRunner sessions,
-    Func<ModelChoice, Task<string>> resolveModelAsync,
-    RunOptions options,
-    TextWriter log)
+public sealed class Reference(RepositoryFiles files, SolverSessions sessions, RunOptions options, TextWriter log)
 {
     public const string StoreFolder = "references";
 
@@ -21,13 +16,13 @@ public sealed class Reference(
 
     private readonly Grader _grader = new Grader(files, options.BuildHost);
 
-    public async Task<bool> AreCreatedAsync(IReadOnlyList<Ticket> tickets)
+    public async Task<bool> CreateOrDeleteAllAsync(IReadOnlyList<Ticket> tickets)
     {
         List<ReferenceResult> results = [];
         foreach (Ticket ticket in tickets)
         {
             await log.WriteLineAsync($"Reference of {ticket.Name}");
-            ReferenceResult result = await CreateAsync(ticket);
+            ReferenceResult result = await CreateOrDeleteAsync(ticket);
             string run = options.Store.NameRun(LocateRun(ticket));
             await log.WriteLineAsync($"{ticket.Name}: {result.Summary} (see {StoreFolder}/{run})");
             results.Add(result);
@@ -36,18 +31,9 @@ public sealed class Reference(
         return results.TrueForAll(result => result is Accepted);
     }
 
-    public async Task<ReferenceResult> CreateAsync(Ticket ticket)
+    public async Task<ReferenceResult> CreateOrDeleteAsync(Ticket ticket)
     {
-        ResultStore.EmptyRun(LocateRun(ticket));
-        BlockedWatch watch = new BlockedWatch(sessions);
-        TicketRun run = new TicketRun(files, watch, resolveModelAsync, options);
-        TicketRunOutcome outcome = await run.RunAsync(ticket, SolvingSetup, OnlyRun);
-        if (outcome is not Stored stored)
-        {
-            throw new InvalidOperationException($"{ticket.Name}: {outcome.Summary} Its reference is left as it was.");
-        }
-
-        ReferenceResult result = await JudgeAsync(ticket, stored.Result, watch.Reply);
+        ReferenceResult result = await SolveAsync(ticket);
         if (result is Accepted accepted)
         {
             await File.WriteAllTextAsync(ticket.ReferenceDiff, accepted.Diff);
@@ -60,13 +46,8 @@ public sealed class Reference(
         return result;
     }
 
-    private static string FindFault(RunResult run, string blocked)
+    private static string FindFault(RunResult run)
     {
-        if (blocked.Length > 0)
-        {
-            return $"the solver replied \"{blocked}\"";
-        }
-
         if (run.Reason != FailReason.None)
         {
             return $"the run failed: {run.Reason}";
@@ -80,9 +61,31 @@ public sealed class Reference(
     private string LocateRun(Ticket ticket) =>
         options.Store.RunFolder(ticket.Name, SolvingSetup, OnlyRun, options.BuildHost.Place);
 
-    private async Task<ReferenceResult> JudgeAsync(Ticket ticket, RunResult run, string blocked)
+    private async Task<ReferenceResult> SolveAsync(Ticket ticket)
     {
-        string fault = FindFault(run, blocked);
+        string folder = LocateRun(ticket);
+        ResultStore.EmptyRun(folder);
+        using RunRecord transcripts = new RunRecord(folder);
+        BlockedStop stop = new BlockedStop(sessions.Runner, transcripts);
+        TicketRun run = new TicketRun(files, stop, sessions.ResolveModelAsync, options);
+        RepeatedRuns runs = new RepeatedRuns(run, options, sessions.Time, log);
+        try
+        {
+            return await runs.RunAsync(ticket, SolvingSetup, OnlyRun) is [RunResult result]
+                ? await JudgeAsync(ticket, result)
+                : throw new InvalidOperationException($"{ticket.Name}: stopped, its reference is left as it was.");
+        }
+        catch (SolverBlockedException blocked)
+        {
+            Directory.CreateDirectory(folder);
+            await transcripts.SaveTranscriptsAsync(folder);
+            return new Rejected($"the solver replied \"{blocked.Message}\"");
+        }
+    }
+
+    private async Task<ReferenceResult> JudgeAsync(Ticket ticket, RunResult run)
+    {
+        string fault = FindFault(run);
         if (fault.Length > 0)
         {
             return new Rejected(fault);
@@ -112,23 +115,32 @@ public sealed class Reference(
         return grade.FailReason;
     }
 
-    private sealed class BlockedWatch(ISessionRunner sessions) : ISessionRunner
+    private sealed class BlockedStop(ISessionRunner sessions, RunRecord transcripts) : ISessionRunner
     {
-        public string Reply { get; private set; } = "";
-
         public async Task<SessionRun> RunAsync(SessionRequest request)
         {
             SessionRun run = await sessions.RunAsync(request);
+            transcripts.Add(request.Role, run, flags: []);
             if (request.Role == Role.Writer && SessionOutcome.Of(run) is Completed completed)
             {
                 string last = completed.Text.TrimEnd().Split('\n')[^1].Trim();
-                Reply = last.StartsWith("BLOCKED", StringComparison.Ordinal) ? last : Reply;
+                if (last.StartsWith("BLOCKED", StringComparison.Ordinal))
+                {
+                    throw new SolverBlockedException(last);
+                }
             }
 
             return run;
         }
     }
 }
+
+public sealed record SolverSessions(
+    ISessionRunner Runner,
+    Func<ModelChoice, Task<string>> ResolveModelAsync,
+    TimeProvider Time);
+
+public sealed class SolverBlockedException(string reply) : Exception(reply);
 
 public abstract record ReferenceResult(string Summary);
 

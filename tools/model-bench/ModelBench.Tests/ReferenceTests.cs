@@ -14,7 +14,7 @@ public sealed class ReferenceTests
     {
         using MockReference reference = new MockReference();
 
-        Accepted accepted = Assert.IsType<Accepted>(await reference.CreateAsync());
+        Accepted accepted = Assert.IsType<Accepted>(await reference.CreateOrDeleteAsync());
 
         Assert.Contains("+" + Mended, accepted.Diff, StringComparison.Ordinal);
         Assert.Equal(accepted.Diff, reference.ReadReference());
@@ -25,7 +25,7 @@ public sealed class ReferenceTests
     {
         using MockReference reference = new MockReference();
 
-        await reference.CreateAsync();
+        await reference.CreateOrDeleteAsync();
 
         Assert.Equal([Role.Writer, Role.Reviewer], reference.Sessions.Requests.Select(call => call.Role));
         Assert.All(reference.Sessions.Requests, call => Assert.Equal(new ModelChoice("fable", "high"), call.Model));
@@ -36,7 +36,7 @@ public sealed class ReferenceTests
     {
         using MockReference reference = new MockReference { ExtraFile = "notes/plan.md" };
 
-        Accepted accepted = Assert.IsType<Accepted>(await reference.CreateAsync());
+        Accepted accepted = Assert.IsType<Accepted>(await reference.CreateOrDeleteAsync());
 
         Assert.DoesNotContain("notes/plan.md", accepted.Diff, StringComparison.Ordinal);
     }
@@ -88,11 +88,39 @@ public sealed class ReferenceTests
     }
 
     [Fact]
+    public async Task Assert_a_blocked_solver_gets_no_review_and_its_transcript_is_kept()
+    {
+        using MockReference reference = new MockReference { Reply = "BLOCKED a decision" };
+
+        await reference.CreateOrDeleteAsync();
+
+        Assert.Equal([Role.Writer], reference.Sessions.Requests.Select(call => call.Role));
+        Assert.Single(reference.FindTranscripts());
+    }
+
+    [Fact]
+    public async Task Assert_a_solver_blocked_in_a_fix_round_is_reviewed_no_more()
+    {
+        using MockReference reference = new MockReference
+        {
+            Review = MockReviewedRun.FindsFault,
+            FixReply = "BLOCKED a decision",
+        };
+
+        await reference.AssertRejectedAsync("BLOCKED a decision");
+
+        Assert.Equal(
+            [Role.Writer, Role.Reviewer, Role.Writer],
+            reference.Sessions.Requests.Select(call => call.Role));
+        Assert.Equal(3, reference.FindTranscripts().Count);
+    }
+
+    [Fact]
     public async Task Assert_the_solver_never_sees_the_hidden_tests()
     {
         using MockReference reference = new MockReference();
 
-        await reference.CreateAsync();
+        await reference.CreateOrDeleteAsync();
 
         Assert.NotEmpty(reference.SeenFiles);
         string[] secrets = [MockRepository.HiddenFile, "reference.diff"];
@@ -108,22 +136,31 @@ public sealed class ReferenceTests
         using MockReference reference = new MockReference { Host = MockReference.Failing("dotnet") };
         Assert.True(File.Exists(reference.ReferenceFile), "The mock ticket starts with a reference.");
 
-        await reference.CreateAsync();
+        await reference.CreateOrDeleteAsync();
 
         Assert.False(File.Exists(reference.ReferenceFile), "The old reference is gone.");
     }
 
     [Fact]
-    public async Task Assert_an_interrupted_session_keeps_the_old_reference()
+    public async Task Assert_a_broken_session_keeps_the_old_reference()
     {
-        using MockReference reference = new MockReference { IsUsedUp = true };
+        using MockReference reference = new MockReference { IsBroken = true };
         string old = reference.ReadReference();
 
-        InvalidOperationException stop =
-            await Assert.ThrowsAsync<InvalidOperationException>(reference.CreateAsync);
+        await Assert.ThrowsAsync<InvalidOperationException>(reference.CreateOrDeleteAsync);
 
-        Assert.Contains("Usage limit", stop.Message, StringComparison.Ordinal);
         Assert.Equal(old, reference.ReadReference());
+    }
+
+    [Fact]
+    public async Task Assert_a_usage_limit_is_waited_out_and_the_ticket_solved_again()
+    {
+        using MockReference reference = new MockReference { UsedUpCalls = 1 };
+
+        Accepted accepted = Assert.IsType<Accepted>(await reference.CreateOrDeleteAsync());
+
+        Assert.Equal(accepted.Diff, reference.ReadReference());
+        Assert.Contains("Waiting, resumes at", reference.Log, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -131,7 +168,7 @@ public sealed class ReferenceTests
     {
         using MockReference reference = new MockReference { Host = MockReference.Failing("dotnet") };
 
-        bool isDone = await reference.AreCreatedAsync();
+        bool isDone = await reference.CreateOrDeleteAllAsync();
 
         Assert.False(isDone, "A rejected ticket is not done.");
         Assert.Contains("a person has to look", reference.Log, StringComparison.Ordinal);

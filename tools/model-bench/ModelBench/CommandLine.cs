@@ -289,8 +289,10 @@ public sealed class CommandLine(
     {
         ResultStore store = new ResultStore(Path.Combine(command.ResultsFolder, Reference.StoreFolder));
         RunOptions runOptions = CreateOptions(command, files) with { Store = store };
-        Reference reference = new Reference(files, sessions, resolveModelAsync, runOptions, output);
-        return await reference.AreCreatedAsync(SelectTickets(command, files)) ? ExitCode.Done : ExitCode.Stopped;
+        SolverSessions solvers = new SolverSessions(sessions, resolveModelAsync, TimeProvider.System);
+        Reference reference = new Reference(files, solvers, runOptions, output);
+        bool isDone = await reference.CreateOrDeleteAllAsync(SelectTickets(command, files));
+        return isDone ? ExitCode.Done : ExitCode.Stopped;
     }
 
     private async Task<ExitCode> RegradeAsync(RunCommand command, RepositoryFiles files)

@@ -33,7 +33,13 @@ internal sealed class MockReference : IDisposable
 
     public string ExtraFile { get; init; } = "";
 
-    public bool IsUsedUp { get; init; }
+    public string FixReply { get; init; } = "Done.";
+
+    public int UsedUpCalls { get; init; }
+
+    public bool IsBroken { get; init; }
+
+    private int _usedUp;
 
     public IReadOnlyList<string> SeenFiles => _seenFiles;
 
@@ -50,13 +56,17 @@ internal sealed class MockReference : IDisposable
 
     public string ReadReference() => File.ReadAllText(ReferenceFile);
 
-    public Task<ReferenceResult> CreateAsync() => CreateCommand().CreateAsync(_repository.ReadTicket());
+    public Task<ReferenceResult> CreateOrDeleteAsync() =>
+        CreateCommand().CreateOrDeleteAsync(_repository.ReadTicket());
 
-    public Task<bool> AreCreatedAsync() => CreateCommand().AreCreatedAsync([_repository.ReadTicket()]);
+    public Task<bool> CreateOrDeleteAllAsync() => CreateCommand().CreateOrDeleteAllAsync([_repository.ReadTicket()]);
+
+    public IReadOnlyList<string> FindTranscripts() =>
+        [.. Directory.EnumerateFiles(ResultsFolder, "transcript-*.jsonl", SearchOption.AllDirectories)];
 
     public async Task AssertRejectedAsync(string why)
     {
-        Rejected rejected = Assert.IsType<Rejected>(await CreateAsync());
+        Rejected rejected = Assert.IsType<Rejected>(await CreateOrDeleteAsync());
 
         Assert.Contains(why, rejected.Why, StringComparison.Ordinal);
         Assert.False(File.Exists(ReferenceFile), "No reference is stored.");
@@ -72,22 +82,29 @@ internal sealed class MockReference : IDisposable
         Task.FromResult<BuildRun>(
             new Ran(new Finished(ExitCode: hasPassed ? 0 : 1, Output: "built", Errors: "")));
 
+    private string ResultsFolder =>
+        Path.Combine(_repository.Files.Root, ResultStore.FolderName, Reference.StoreFolder);
+
     private Reference CreateCommand()
     {
-        string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName, Reference.StoreFolder);
-        RunOptions options = new RunOptions(new ResultStore(results), MockReviewedRun.UsualLimits, Host);
-        return new Reference(
-            _repository.Files,
+        RunOptions options = new RunOptions(new ResultStore(ResultsFolder), MockReviewedRun.UsualLimits, Host);
+        SolverSessions solvers = new SolverSessions(
             Sessions,
             model => Task.FromResult(MockReviewedRun.CreateModelId(model.Name)),
-            options,
-            _log);
+            new MockTime(DateTimeOffset.FromUnixTimeSeconds(MockSessions.ResetSeconds)));
+        return new Reference(_repository.Files, solvers, options, _log);
     }
 
     private Finished Answer(SessionRequest request)
     {
-        if (IsUsedUp)
+        if (IsBroken)
         {
+            return MockSessions.Finish("");
+        }
+
+        if (_usedUp < UsedUpCalls)
+        {
+            _usedUp++;
             return MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp);
         }
 
@@ -100,8 +117,10 @@ internal sealed class MockReference : IDisposable
         return MockReviewedRun.Finish(
             session: request.Role == Role.Writer ? MockReviewedRun.WriterSession : "review",
             model: request.ExactModel,
-            reply: request.Role == Role.Writer ? Reply : Review);
+            reply: request.Role == Role.Writer ? ReplyOfWriter(request) : Review);
     }
+
+    private string ReplyOfWriter(SessionRequest request) => request.ResumeId.Length > 0 ? FixReply : Reply;
 
     private void Write(string copy)
     {

@@ -804,7 +804,7 @@ Assert_a_skilled_fix_round_ends_with_the_reply_line()
 - [ ] Run `-- --reference --builds local` for the four first tickets (Tasks 18 to 21), read each new `reference.diff`, then `-- --self-test --builds local`: all four `Ready`. Their author's references are replaced in this pull request.
 - [ ] Verify; commit `<KEY> Model benchmark: reference solutions`.
 
-The code is built (29 Dec 2026); the real runs are not. `--reference` is refused while `Setup.RefuseUnbuilt` refuses skills, so it starts working with Task 10. Left for after Task 10: run it for the four first tickets and `2-1-opening-hours`, read each `reference.diff`, run the self-test, and mark no reference as "by the author" any more. Task 10 also takes over the `BLOCKED` reading in `Reference` (`BlockedWatch`) with its `ReplyLine` and the stored reply.
+The code is built (29 Dec 2026); the real runs are not. `--reference` is refused while `Setup.RefuseUnbuilt` refuses skills, so it starts working with Task 10. Left for after Task 10: run it for the four first tickets and `2-1-opening-hours`, read each `reference.diff`, run the self-test, and mark no reference as "by the author" any more. Task 10 also takes over the `BLOCKED` reading in `Reference` (`BlockedStop`) with its `ReplyLine` and the stored reply.
 
 ### Task 22: Ladder (criterion 5)
 

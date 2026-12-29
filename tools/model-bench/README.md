@@ -62,7 +62,7 @@ Fable at high effort solves the ticket with skills and never sees the hidden tes
 3. A review, at the latest the fourth, ends with `Verdict: Clean`.
 4. The stored change alone, on a fresh start, passes both grades too.
 
-Else the old `reference.diff` is deleted, the runner says that a person has to look, and the exit code is 1. A stop, such as a usage limit, leaves the old one. Transcripts and the whole change are kept under `bench-results/references/`, apart from the runs. `--builds bwrap` is refused. Test the new reference with [the self-test](#test-the-tickets) and read it.
+Else the old `reference.diff` is deleted, the runner says that a person has to look, and the exit code is 1. A usage limit is waited out, [as for a run](#how-a-run-ends), and the ticket is solved again. A stop leaves the old one. A `BLOCKED` reply ends the ticket there, without a further review. Transcripts and the whole change are kept under `bench-results/references/`, apart from the runs; after a `BLOCKED` only the transcripts. `--builds bwrap` is refused. Test the new reference with [the self-test](#test-the-tickets) and read it.
 
 ## With a reviewer
 
