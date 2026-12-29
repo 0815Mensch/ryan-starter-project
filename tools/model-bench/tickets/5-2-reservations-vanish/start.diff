@@ -1,0 +1,49 @@
+diff --git a/src/Toolshed/ShedState.cs b/src/Toolshed/ShedState.cs
+index eeba0f5..5c85599 100644
+--- a/src/Toolshed/ShedState.cs
++++ b/src/Toolshed/ShedState.cs
+@@ -1,3 +1,6 @@
+ namespace Toolshed;
+ 
+-public record ShedState(IReadOnlyList<Tool> Tools, IReadOnlyList<Member> Members, IReadOnlyList<Loan> Loans);
++public record ShedState(IReadOnlyList<Tool> Tools, IReadOnlyList<Member> Members, IReadOnlyList<Loan> Loans)
++{
++    public IReadOnlyList<Reservation> Reservations { get; init; } = [];
++}
+diff --git a/src/Toolshed/ShedStore.cs b/src/Toolshed/ShedStore.cs
+index 1216d40..85875ab 100644
+--- a/src/Toolshed/ShedStore.cs
++++ b/src/Toolshed/ShedStore.cs
+@@ -71,14 +71,18 @@ public class ShedStore
+     private static bool HasNullEntry(ShedFile file) =>
+         file.Tools.Exists(tool => tool is null)
+         || file.Members.Exists(member => member is null)
+-        || file.Loans.Exists(loan => loan is null);
++        || file.Loans.Exists(loan => loan is null)
++        || file.Reservations.Exists(reservation => reservation is null);
+ 
+     private string BrokenMessage => $"The shed file {_path} cannot be read. It was not changed.";
+ 
+     private static ShedFile ToFile(ShedState state) => new(
+         Tools: [.. state.Tools],
+         Members: [.. state.Members],
+-        Loans: [.. state.Loans.Select(ToStored)]);
++        Loans: [.. state.Loans.Select(ToStored)])
++    {
++        Reservations = [.. state.Reservations],
++    };
+ 
+     private static StoredLoan ToStored(Loan loan) => new(
+         ToolId: loan.ToolId,
+@@ -103,7 +107,10 @@ public class ShedStore
+         });
+ }
+ 
+-internal sealed record ShedFile(List<Tool> Tools, List<Member> Members, List<StoredLoan> Loans);
++internal sealed record ShedFile(List<Tool> Tools, List<Member> Members, List<StoredLoan> Loans)
++{
++    public List<Reservation> Reservations { get; init; } = [];
++}
+ 
+ internal sealed record StoredLoan(
+     string ToolId,
