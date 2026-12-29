@@ -133,7 +133,7 @@ Your last message is this one line alone, with no report before it: `READY <PR U
 
 For a change of only text, `Done when` holds the exact new text and its place, so that it is worded once, before the work starts.
 
-A slice worker's `Read`: writing-plans, "After the plan".
+For a slice worker, name its task under `Read` (writing-plans, "After the plan").
 
 The session gets model, effort, repo and branch through `create_session`. It pushes and opens its PR itself, and schedules no `send_later` check: comments are read at the daily check ("Comments on open pull requests").
 
@@ -143,7 +143,7 @@ Research: drop `Edit only`, `Check`, `Commit`, `Reviews`, `PR`, `Before READY` a
 
 ## On report
 
-A session's PR: archive the session at once, as it is idle ("Pull requests and branches"). Then check CI, its review table comments (not for an exact-text change, reviewing-work) and its Proof of testing comment for the last commit (reviewing-work, "Before calling a PR ready"), compare the table they add up to and the description with `Done when`, without reading the diff; if something is missing or unclear, send a fresh reviewer. Do not run its reviews again.
+A session's PR: archive the session at once, as it is idle ("Pull requests and branches"). Then check CI, its review table comments (not for an exact-text change, reviewing-work) and its Proof of testing comment for the last commit (reviewing-work, "Before calling a PR ready"), compare the table the review comments add up to and the description with `Done when`, without reading the diff; if something is missing or unclear, send a fresh reviewer. Do not run its reviews again.
 
 A subagent's work:
 

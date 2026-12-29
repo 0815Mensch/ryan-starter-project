@@ -55,8 +55,8 @@ include this section.]
 **Interfaces:**
 - Consumes: [what this task uses from earlier tasks — exact signatures]
 - Produces: [what later tasks rely on — exact type and method names, parameter
-  and return types. A task's implementer sees only their slice ("After the plan"); this
-  block is how they learn the names and types neighboring tasks use.]
+  and return types. This block is how a task's implementer learns the names and types
+  neighboring tasks use ("After the plan").]
 
 - [ ] **Step 1: Write the failing test**
 
