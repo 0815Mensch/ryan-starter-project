@@ -61,10 +61,9 @@ public sealed class Regrade(
         return true;
     }
 
-    // A session that reached one of its limits is stored without a grade, in a sandbox run too.
     private async Task<Grade> GradeAsync(Ticket ticket, RunResult first, StoredChange change)
     {
-        if (first.Reason is FailReason.TurnCap or FailReason.TimeCap or FailReason.ContextLimit)
+        if (RunResult.IsSessionLimit(first.Reason))
         {
             return Grade.NotGraded;
         }

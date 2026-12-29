@@ -25,6 +25,9 @@ public sealed record RunResult(
 {
     public static FailReason ReasonFor(Grade grade, IReadOnlyList<string> flags) =>
         flags.Count == 0 ? grade.FailReason : FailReason.OutsidePath;
+
+    public static bool IsSessionLimit(FailReason reason) =>
+        reason is FailReason.TurnCap or FailReason.TimeCap or FailReason.ContextLimit;
 }
 
 public enum BuildPlace

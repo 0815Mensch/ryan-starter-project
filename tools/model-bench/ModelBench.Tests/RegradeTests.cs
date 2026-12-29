@@ -14,8 +14,6 @@ public sealed class RegradeTests : IDisposable
 
     private static readonly Limits UsualLimits = new Limits(Turns: 20, SessionMinutes: 5, BuildMinutes: 1);
 
-    private static readonly Template FirstTemplate = new Template(Name: "modelbench:oak", BuildId: "oak");
-
     private readonly MockRepository _repository = MockRepository.Create("\n");
 
     private readonly TemporaryFolder _folder = TemporaryFolder.Create("test-regrade");
@@ -141,7 +139,7 @@ public sealed class RegradeTests : IDisposable
         await StoreLocalResultAsync("session.jsonl");
         await RegradeAsync(PassingSandbox());
 
-        int graded = await RegradeAsync(PassingSandbox(), FirstTemplate with { BuildId = "elm" });
+        int graded = await RegradeAsync(PassingSandbox(), MockTemplate.Usual with { BuildId = "elm" });
 
         Assert.Equal(1, graded);
     }
@@ -163,7 +161,7 @@ public sealed class RegradeTests : IDisposable
         await StoreLocalResultAsync("session.jsonl");
         await RegradeAsync(PassingSandbox());
         MockSessions sessions = MockFixture("session.jsonl");
-        RunOptions options = CreateOptions(PassingSandbox(), FirstTemplate);
+        RunOptions options = CreateOptions(PassingSandbox(), MockTemplate.Usual);
         TicketRun run = new TicketRun(_repository.Files, sessions, MockSessions.ResolveModelAsync, options);
         RepeatedRuns runs = new RepeatedRuns(run, options, TimeProvider.System, _output);
 
@@ -176,7 +174,7 @@ public sealed class RegradeTests : IDisposable
     public async Task Assert_a_sandbox_run_never_empties_a_local_result()
     {
         await StoreLocalResultAsync("session.jsonl");
-        RunOptions options = CreateOptions(PassingSandbox(), FirstTemplate);
+        RunOptions options = CreateOptions(PassingSandbox(), MockTemplate.Usual);
         TicketRun run = new TicketRun(
             _repository.Files,
             MockFixture("session.jsonl"),
@@ -277,7 +275,7 @@ public sealed class RegradeTests : IDisposable
     private RunOptions CreateOptions(MockSandbox sandbox, Template template) =>
         new RunOptions(_store, UsualLimits, new SandboxBuildHost(_repository.Files, sandbox, template));
 
-    private Task<int> RegradeAsync(MockSandbox sandbox) => RegradeAsync(sandbox, FirstTemplate);
+    private Task<int> RegradeAsync(MockSandbox sandbox) => RegradeAsync(sandbox, MockTemplate.Usual);
 
     private Task<int> RegradeAsync(MockSandbox sandbox, Template template)
     {

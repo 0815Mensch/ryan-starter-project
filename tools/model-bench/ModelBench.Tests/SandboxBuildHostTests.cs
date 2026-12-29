@@ -127,7 +127,7 @@ public sealed class SandboxBuildHostTests : IDisposable
     }
 
     private SandboxBuildHost CreateHost(MockSandbox sandbox) =>
-        new SandboxBuildHost(_repository.Files, sandbox, new Template(Name: "modelbench:oak", BuildId: "oak"));
+        new SandboxBuildHost(_repository.Files, sandbox, MockTemplate.Usual);
 
     private static Dictionary<string, string> SelectWithoutFiles(IReadOnlyDictionary<string, string> environment) =>
         environment

@@ -7,6 +7,8 @@ internal static class MockTemplate
 {
     public const string Name = "modelbench:oak";
 
+    public static readonly Template Usual = new Template(Name: Name, BuildId: "oak");
+
     public static void Write(RepositoryFiles files) =>
         new TemplateManifest(
                 Name: Name,
