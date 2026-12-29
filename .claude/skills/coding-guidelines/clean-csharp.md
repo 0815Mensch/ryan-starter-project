@@ -215,6 +215,9 @@ return await reader.ReadToEndAsync();                                  // good
 
 ### 25. A variable is declared with its type (build; patterns: review)
 `var` stands only where no type name can take its place: an anonymous type, or a pattern that must also match null.
+```csharp
+if (order is { Note: var note })                                       // good: the note may be null
+```
 
 ## Test values, constructors and parameters
 
