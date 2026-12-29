@@ -12,7 +12,7 @@ public static class Takeover
 
     public static TakenOver Create(Workspace written, TemporaryFolder fresh)
     {
-        Workspace copy = written.CreateStartIn(fresh);
+        Workspace copy = written.CreateStartToReadIn(fresh);
         bool hasTouchedRules = !ReadRuleFiles(copy).SequenceEqual(ReadRuleFiles(written));
         copy.ReplaceFilesWith(written, isKept: IsRuleFile);
         return new TakenOver(copy, hasTouchedRules);

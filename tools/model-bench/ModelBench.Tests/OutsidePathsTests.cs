@@ -162,6 +162,8 @@ public sealed class OutsidePathsTests : IDisposable
     [InlineData("rg --files /etc/x", "/etc/x")]
     [InlineData("grep --regexp=x /etc/x", "/etc/x")]
     [InlineData("grep --color x /etc/x", "/etc/x")]
+    [InlineData("git log --pretty /etc/x", "/etc/x")]
+    [InlineData("git log --pretty --output=/etc/x", "/etc/x")]
     [InlineData("perl /etc/x", "/etc/x")]
     [InlineData("ls -e /etc/x", "/etc/x")]
     [InlineData("cd src && cat ../../../x", "../../../x")]

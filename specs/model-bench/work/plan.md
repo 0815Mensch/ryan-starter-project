@@ -750,8 +750,8 @@ Not copied: `skills/` and `.agents/skills` (the skill copy change's originals an
 
 Local models come later (Task 9A): until then a setup with a local role is refused whatever else it names. Takeover and `CanBuild: false` are tested here with mock sessions.
 
-- [ ] **Step 1: Probe** with `haiku` in a throwaway work folder: a PreToolUse hook from `--settings` also sees a subagent's Bash call; the result's `modelUsage` includes the subagent's tokens; which of its Read, Edit and Bash calls appear in the stream; `--max-turns 2` with a subagent (does it count its turns); the copy's `reviewer` agent type is loaded; the copy's `CLAUDE.md` with its imported `AGENTS.md` is loaded and one in a parent folder is not (if the parent one is, refuse such a work folder as in Task 1 and say so).
-- [ ] **Step 2: Write the failing tests:**
+- [x] **Step 1: Probe** with `haiku` in a throwaway work folder: a PreToolUse hook from `--settings` also sees a subagent's Bash call; the result's `modelUsage` includes the subagent's tokens; which of its Read, Edit and Bash calls appear in the stream; `--max-turns 2` with a subagent (does it count its turns); the copy's `reviewer` agent type is loaded; the copy's `CLAUDE.md` with its imported `AGENTS.md` is loaded and one in a parent folder is not (if the parent one is, refuse such a work folder as in Task 1 and say so).
+- [x] **Step 2: Write the failing tests:**
 
 ```csharp
 Assert_a_skilled_copy_has_claude_md_agents_md_skills_hooks_tools_and_origin()   // origin has the same one commit
@@ -784,10 +784,10 @@ Assert_a_blocked_reply_is_stored_not_answered_and_graded_by_hidden_tests()
 Assert_a_skilled_fix_round_ends_with_the_reply_line()
 ```
 
-- [ ] **Step 3: Run the tests.** Expected: fail.
-- [ ] **Step 4: Implement.** The guard stays an allow list over tokens; `rm`, `mv`, `cp`, `mkdir` need every path inside the work folder. A `tools/` script runs only unchanged since the start, and `wait-job` only with a command that is itself allowed. In every Claude session the guard refuses writes under `.git`, `.claude`, `.githooks` and the root's `tools/`, `git config`, `git -c`, the `-c`, `--config` and `--template` options of `git clone` and `git init`, and a push while `.githooks/check` differs from the start. With `CanBuild: false` the list holds only reading commands and `git status`, `diff`, `log`, `show` (without `--output`), and the file tools write only in the temporary folder. Git runs only in the copy then (no `cd` or `git -C` elsewhere: a repository written as plain files can run a program on `git status`). Every allowed git command takes listed options only, so an unknown or shortened one is refused. Matcher gains `Agent` only if the probe shows subagents bypass the hook (then stop and report: the spec cannot be met).
-- [ ] **Step 5: Run the tests and the check.**
-- [ ] **Step 6: Commit** `<KEY> Model benchmark: run with the full skills`.
+- [x] **Step 3: Run the tests.** Expected: fail.
+- [x] **Step 4: Implement.** The guard stays an allow list over tokens; `rm`, `mv`, `cp`, `mkdir` need every path inside the work folder. A `tools/` script runs only unchanged since the start, and `wait-job` only with a command that is itself allowed. In every Claude session the guard refuses writes under `.git`, `.claude`, `.githooks` and the root's `tools/`, `git config`, `git -c`, the `-c`, `--config` and `--template` options of `git clone` and `git init`, and a push while `.githooks/check` differs from the start. With `CanBuild: false` the list holds only reading commands and `git status`, `diff`, `log`, `show` (without `--output`), and the file tools write only in the temporary folder. Git runs only in the copy then (no `cd` or `git -C` elsewhere: a repository written as plain files can run a program on `git status`). Every allowed git command takes listed options only, so an unknown or shortened one is refused. Matcher gains `Agent` only if the probe shows subagents bypass the hook (then stop and report: the spec cannot be met).
+- [x] **Step 5: Run the tests and the check.**
+- [x] **Step 6: Commit** `<KEY> Model benchmark: run with the full skills`.
 
 ### Task 17: Reference solutions (criterion 13)
 

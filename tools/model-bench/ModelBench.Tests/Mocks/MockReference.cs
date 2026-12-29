@@ -21,6 +21,8 @@ internal sealed class MockReference : IDisposable
         Sessions = new MockSessions(Answer);
         MockWriterPrompt.Write(_repository.Files);
         MockReviewPrompt.Write(_repository.Files);
+        MockSkills.Write(_repository.Files);
+        MockSkills.WriteStory(_repository.ReadTicket());
     }
 
     public MockSessions Sessions { get; }
