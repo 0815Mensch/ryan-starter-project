@@ -40,7 +40,7 @@ GitHub Issues: a status is a label, created on first use; Done closes the issue,
 
 ## Descriptions
 
-Every epic and story has a description with acceptance criteria, after Atlassian's guidelines ([user stories](https://www.atlassian.com/agile/project-management/user-stories), [epics](https://www.atlassian.com/agile/project-management/epics), [acceptance criteria](https://www.atlassian.com/work-management/project-management/acceptance-criteria), [scope](https://www.atlassian.com/work-management/project-management/scope-creep)). Plain short English, no names of people.
+Every epic and story has a description with acceptance criteria. Plain short English, no names of people.
 
 Story:
 

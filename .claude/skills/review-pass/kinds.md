@@ -29,9 +29,9 @@ Also read .claude/skills/coding-guidelines/SKILL.md and apply it.
 
 Acceptance criteria:
 - Go through every criterion in the spec, one by one. If the spec is not
-  finalized yet (an earlier slice of a multi-slice spec: work/ present,
-  boxes open), go through only the criteria that slice's `tests:` part names
-  in spec.md, instead of every criterion. List each as
+  finalized yet (an earlier slice; work/ present, boxes open, as
+  spec-driven phase 8 says), go through only the criteria that slice's
+  `tests:` part names in spec.md, instead of every criterion. List each as
   fulfilled or not, with the evidence: the test you ran, its output, or
   file:line. "The author says so" is not evidence.
 - Not fulfilled, or no passing test: Critical. Exception: one that only
@@ -92,7 +92,7 @@ number | proven, not proven or waiting for the user | evidence
 
 ## Kind: combined
 
-Apply the sections code, security and final together. If the spec is not finalized yet (an earlier slice of a multi-slice spec: work/ present, boxes open), apply only code and security. Then open boxes and work/ are not findings. The criteria walk covers only the criteria that slice's `tests:` part names in spec.md, instead of every criterion; the other criteria are not findings. The table (number | proven, not proven or waiting for the user | evidence, as in final) lists those criteria only.
+Apply the sections code, security and final together. If the spec is not finalized yet (an earlier slice, as in kind code), apply only code and security; work/ and open boxes are not findings. The table (number | proven, not proven or waiting for the user | evidence, as in final) lists the criteria kind code gives for an earlier slice.
 
 ## Kind: fix
 
