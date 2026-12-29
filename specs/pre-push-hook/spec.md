@@ -40,13 +40,14 @@ The first run of the check on a machine downloads the Python packages, and Pytho
 ### Only the text of docs changed
 
 Docs are the `.md` files in the top folder and anywhere under `.claude/skills`, `docs` and `specs`. Of the check, only
-the tests in `tests/Starter.Tests` check their text. One exception is accepted: a doc whose first line is a `#!` line of
-a shell gets its shellcheck only in the whole check, such as in CI.
+the tests in `tests/Starter.Tests` and `.githooks/test-coordinating-subagents.sh` check their text. One exception is
+accepted: a doc whose first line is a `#!` line of a shell gets its shellcheck only in the whole check, such as in CI.
 
 - [x] 34. Given files that differ only in the text of docs from files that passed the check, when they are pushed, then
-  the push runs only the tests in `tests/Starter.Tests`, not the whole check, and a message says so. The files are
-  those of the pushed commit once merged, so a new `origin/main` that changed only the text of docs counts too. If one
-  of these tests fails, the push is refused. Conflicts and conflict markers are still refused.
+  the push runs only the tests in `tests/Starter.Tests` and `.githooks/test-coordinating-subagents.sh`, not the whole
+  check, and a message says so. The files are those of the pushed commit once merged, so a new `origin/main` that
+  changed only the text of docs counts too. If one of these tests fails, the push is refused. Conflicts and conflict
+  markers are still refused.
 - [x] 35. Given any other difference, also a doc that was added, deleted or renamed, or another `.md` file, or a commit
   without `.githooks/check-docs.sh`, when it is pushed, then the whole check runs.
 - [x] 36. Which passes count for 34 is as 30 and 32 say. A whole check that starts as 32 says withdraws for 34, until it

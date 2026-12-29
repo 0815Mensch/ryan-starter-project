@@ -22,7 +22,7 @@ If the project is already on GitHub and you were added to it, clone it instead a
 ## Build
 
 Needs the .NET 10 SDK and [uv](https://docs.astral.sh/uv/). On Ubuntu 24.04, `./install.sh` sets up both.
-It also installs a pre-push hook that builds and tests each pushed commit with `origin/main` merged in (`sh .githooks/install` alone elsewhere). Files that already passed the check with that `main` are not checked again. A push that changes only the text of documents (`.md` files under `.claude/skills`, `docs` or `specs`, or at the top level) runs only the .NET tests in `tests/Starter.Tests` (`.githooks/check-docs.sh`), when everything else already passed the check.
+It also installs a pre-push hook that builds and tests each pushed commit with `origin/main` merged in (`sh .githooks/install` alone elsewhere). Files that already passed the check with that `main` are not checked again. A push that changes only the text of documents (`.md` files under `.claude/skills`, `docs` or `specs`, or at the top level) runs only the .NET tests in `tests/Starter.Tests` and the test of the coordinating skill's text (`.githooks/check-docs.sh`), when everything else already passed the check.
 The check (`sh .githooks/check`) also runs [shellcheck](https://www.shellcheck.net) over every shell script and hook. It downloads a pinned version on first use, with `curl`; there is one for Linux x86_64 and for Git Bash on Windows, and on other systems the check fails.
 It skips the tests of a tool or hook when no file they read differs from `origin/main`; `CHECK_ALL_TESTS=yes sh .githooks/check` runs every test (see [testing](docs/wiki/testing.md)).
 

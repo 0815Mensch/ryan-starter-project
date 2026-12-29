@@ -307,6 +307,10 @@ for failure in missing test; do
   check_docs "$failure"
   refuses "docs check, $failure"
 done
+export BROKEN=.githooks/test-coordinating-subagents.sh
+check_docs green
+refuses 'docs check, a broken test of a skill'
+unset BROKEN
 
 mkdir "$tmp/without-uv"
 printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v sh)" >"$tmp/without-uv/sh"
