@@ -2,7 +2,7 @@
 
 Two PR comments are required: the review result (after a clean final, combined, docs or fix pass) and Proof of testing (for the last commit). A change under the exact-text rule ("Docs changes") needs only Proof of testing. `tools/pr-status` finds them by text: the review comment has the word **review** and a table whose first column is headed `#`; the proof comment has **Proof of testing**. Both name the commit by its first 7 characters. Keep those words.
 
-The reader is a person who decides whether to merge. Plain words, short cells, long detail inside `<details>`. Write "none" for an empty section; do not drop it. The example values are made up.
+The reader is a person who decides whether to merge. Plain words, short cells, long detail inside `<details>`. In the first review comment and in the proof, write "none" for an empty section; do not drop it. The example values are made up.
 
 ## Review result
 
@@ -53,6 +53,26 @@ Verdict: **Clean**, 1 open finding (Minor).
 
 **Not checked**
 - Printed layout: no printer here.
+```
+
+## Later review results
+
+Once a review comment is on the PR, a later one (after a `fix` pass, or after a merge of main that needs none) holds only what changed:
+
+- first line `**Review** on <new commit>, changes since <commit of the comment before>`, then the verdict
+- in each table only the new and changed rows, numbered as before (a row that no longer applies says so); rows not shown stand
+- **Passes** and **Not checked** only for what is new; a section with nothing new is left out
+- the acceptance criteria table always keeps its head, also with no row: without a table headed `#`, `tools/pr-status` does not count the comment
+
+```markdown
+**Review** on `5d6e7f8`, changes since `1a2b3c4`
+
+Verdict: **Clean**, 0 open.
+
+**Acceptance criteria**
+
+| # | Result | Evidence |
+|---|---|---|
 ```
 
 ## Proof of testing
