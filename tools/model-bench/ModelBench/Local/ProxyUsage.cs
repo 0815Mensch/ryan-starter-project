@@ -9,6 +9,8 @@ public sealed record ProxyUsage(
     ProxyStop Stop,
     bool HasServerError)
 {
+    public bool HasAnswered { get; init; }
+
     public static readonly ProxyUsage None = new ProxyUsage(
         Requests: 0,
         Input: 0,

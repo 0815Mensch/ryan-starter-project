@@ -4,9 +4,20 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Local;
 
-// What the proxy writes into a call: the setup's model and thinking level, whatever the wrapper asked for.
 internal static class ProxyRules
 {
+    // Ollama matches names whatever their case, so only these exact ones may reach it.
+    private static readonly string[] MessagesFields =
+    [
+        "messages", "max_tokens", "system", "stream", "temperature", "top_p", "top_k", "stop_sequences",
+        "tool_choice", "metadata",
+    ];
+
+    private static readonly string[] ResponsesFields =
+    [
+        "input", "instructions", "max_output_tokens", "temperature", "top_p", "text", "stream",
+    ];
+
     public static ModelApi FindApi(PathString path) => path.Value switch
     {
         "/v1/messages" => ModelApi.Messages,
@@ -14,24 +25,30 @@ internal static class ProxyRules
         _ => ModelApi.None,
     };
 
-    public static void Apply(ModelApi api, JsonObject call, ModelChoice model)
+    public static JsonObject Rewrite(ModelApi api, JsonObject call, ModelChoice model)
     {
-        call["model"] = model.Name;
-        if (api == ModelApi.Messages)
+        bool isMessages = api == ModelApi.Messages;
+        JsonObject written = KnownFields.Keep(call, isMessages ? MessagesFields : ResponsesFields);
+        written["model"] = model.Name;
+        if (call["tools"] is JsonArray tools)
         {
-            ApplyToMessages(call, model);
+            written["tools"] = ClientTools.Keep(api, tools);
+        }
+
+        if (isMessages)
+        {
+            WriteThinking(written, model);
         }
         else
         {
-            ApplyToResponses(call, model);
+            WriteReasoning(written, model);
         }
+
+        return written;
     }
 
-    private static void ApplyToMessages(JsonObject call, ModelChoice model)
+    private static void WriteThinking(JsonObject call, ModelChoice model)
     {
-        JsonObject output = Take(call, "output_config");
-        output.Remove("effort");
-        call.Remove("thinking");
         if (model.IsThinkingSwitch)
         {
             string type = model.Level == ModelChoice.ThinkingOn ? "enabled" : "disabled";
@@ -39,37 +56,19 @@ internal static class ProxyRules
         }
         else
         {
-            output["effort"] = model.Level;
-        }
-
-        if (output.Count > 0)
-        {
-            call["output_config"] = output;
+            call["output_config"] = new JsonObject { ["effort"] = model.Level };
         }
     }
 
-    private static void ApplyToResponses(JsonObject call, ModelChoice model)
+    private static void WriteReasoning(JsonObject call, ModelChoice model)
     {
-        JsonObject reasoning = Take(call, "reasoning");
-        reasoning["effort"] = model.Level switch
+        string effort = model.Level switch
         {
             ModelChoice.ThinkingOff => "none",
             ModelChoice.ThinkingOn => "medium",
             _ => model.Level,
         };
-        call["reasoning"] = reasoning;
-
-        // Ollama reads its own "think" field before the reasoning effort.
-        call.Remove("think");
-
-        // Without it the server may cut a prompt that is too long, and say nothing.
+        call["reasoning"] = new JsonObject { ["effort"] = effort };
         call["truncation"] = "disabled";
-    }
-
-    private static JsonObject Take(JsonObject call, string name)
-    {
-        JsonObject found = call[name] as JsonObject ?? new JsonObject();
-        call.Remove(name);
-        return found;
     }
 }

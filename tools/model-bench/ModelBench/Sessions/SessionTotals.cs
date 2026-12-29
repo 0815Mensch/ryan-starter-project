@@ -44,7 +44,6 @@ public sealed class SessionTotals
         }
     }
 
-    // A local role's tokens are those the proxy saw, and cost nothing.
     public void AddServerUsage(Role role, string model, ProxyUsage usage)
     {
         ServerRequests += usage.Requests;

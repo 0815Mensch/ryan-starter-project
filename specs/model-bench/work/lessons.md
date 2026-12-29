@@ -95,3 +95,4 @@ Fixes for step 3 are committed on `model-bench-3-grading` but their re-review wa
 - Ollama reads its own `think` field before the effort of a request, so the proxy removes it from Responses calls.
 - A prompt that is too long is worded differently by each API of Ollama. The proxy knows several phrases (`AnswerReader`).
 - Probed with Claude Code 2.1.358 against the mock server: with `CLAUDE_CODE_MAX_CONTEXT_TOKENS=64000`, an answer that reports 60000 input tokens makes it compact before the next step. Without the variable it goes on.
+- Ollama matches the names of a JSON request whatever their case, the last one winning, and runs a `web_search` tool itself on `ollama.com`. So the proxy rebuilds a request from the exact names it knows, and passes on only tools the wrapper runs. A new field or kind of tool a wrapper needs has to be added there.

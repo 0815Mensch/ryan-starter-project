@@ -40,7 +40,7 @@ internal static class MockMessagesApi
             : DescribeText("");
         JsonObject delta = answer is ToolAnswer called
             ? new JsonObject { ["type"] = "input_json_delta", ["partial_json"] = called.Input }
-            : new JsonObject { ["type"] = "text_delta", ["text"] = ReadText(answer) };
+            : new JsonObject { ["type"] = "text_delta", ["text"] = answer.ReadText() };
         await MockStream.WriteAsync(
             context,
             new JsonObject { ["type"] = "content_block_start", ["index"] = 0, ["content_block"] = empty });
@@ -79,14 +79,12 @@ internal static class MockMessagesApi
 
     private static JsonObject DescribeBlock(MockAnswer answer) => answer is ToolAnswer tool
         ? DescribeTool(tool, JsonNode.Parse(tool.Input))
-        : DescribeText(ReadText(answer));
+        : DescribeText(answer.ReadText());
 
     private static JsonObject DescribeText(string text) => new JsonObject { ["type"] = "text", ["text"] = text };
 
     private static JsonObject DescribeTool(ToolAnswer tool, JsonNode? input) =>
         new JsonObject { ["type"] = "tool_use", ["id"] = tool.CallId, ["name"] = tool.Name, ["input"] = input };
-
-    private static string ReadText(MockAnswer answer) => answer is TextAnswer text ? text.Text : "";
 
     private static string ReadStopReason(MockAnswer answer) => answer switch
     {

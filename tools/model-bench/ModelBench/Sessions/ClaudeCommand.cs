@@ -65,7 +65,6 @@ public static class ClaudeCommand
         return isolated;
     }
 
-    // Sends a local model's session to the proxy, with its subagents on the same model.
     private static Dictionary<string, string> ListServerVariables(SessionRequest request)
     {
         if (!request.Model.IsLocal)
@@ -148,7 +147,6 @@ public sealed record SessionRequest(
     string SettingsFile,
     SkillSet Skills)
 {
-    // Of a local model only: what the server said when it loaded it.
     public int ContextSize { get; init; }
 }
 

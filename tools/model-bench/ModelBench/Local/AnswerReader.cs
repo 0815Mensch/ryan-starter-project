@@ -4,7 +4,6 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Local;
 
-// Reads what an answer of either API says about itself, whole or as a stream of events.
 internal sealed class AnswerReader
 {
     private const string EventData = "data:";

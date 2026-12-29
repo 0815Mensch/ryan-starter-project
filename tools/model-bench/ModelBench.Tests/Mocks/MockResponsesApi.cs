@@ -69,9 +69,7 @@ internal static class MockResponsesApi
     }
 
     private static JsonObject DescribeItem(MockAnswer answer) =>
-        answer is ToolAnswer tool ? DescribeCall(tool) : DescribeText(ReadText(answer));
-
-    private static string ReadText(MockAnswer answer) => answer is TextAnswer text ? text.Text : "";
+        answer is ToolAnswer tool ? DescribeCall(tool) : DescribeText(answer.ReadText());
 
     private static JsonObject DescribeCall(ToolAnswer tool) => new JsonObject
     {

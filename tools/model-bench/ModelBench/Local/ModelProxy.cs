@@ -13,10 +13,12 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Local;
 
-// The only way from a session to the model server: it forwards the two model calls and nothing else.
 public sealed class ModelProxy : IAsyncDisposable
 {
     private const int ChunkBytes = 16 * 1024;
+
+    private static readonly JsonDocumentOptions UniqueNames =
+        new JsonDocumentOptions { AllowDuplicateProperties = false };
 
     private readonly ProxySettings _settings;
 
@@ -64,7 +66,12 @@ public sealed class ModelProxy : IAsyncDisposable
     private async Task HandleAsync(HttpContext context)
     {
         ModelApi api = ProxyRules.FindApi(context.Request.Path);
-        if (HttpMethods.IsPost(context.Request.Method) && api != ModelApi.None)
+        if (context.Request.Headers.Origin.Count > 0)
+        {
+            // Only a web page sends it, and no wrapper is one.
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        }
+        else if (HttpMethods.IsPost(context.Request.Method) && api != ModelApi.None)
         {
             await ForwardAsync(context, api);
         }
@@ -90,8 +97,7 @@ public sealed class ModelProxy : IAsyncDisposable
         }
         else
         {
-            ProxyRules.Apply(api, call, _settings.Model);
-            await PassOnAsync(context, api, call);
+            await PassOnAsync(context, api, ProxyRules.Rewrite(api, call, _settings.Model));
         }
     }
 
@@ -99,7 +105,7 @@ public sealed class ModelProxy : IAsyncDisposable
     {
         try
         {
-            return await JsonNode.ParseAsync(request.Body) as JsonObject;
+            return await JsonNode.ParseAsync(request.Body, documentOptions: UniqueNames) as JsonObject;
         }
         catch (JsonException)
         {

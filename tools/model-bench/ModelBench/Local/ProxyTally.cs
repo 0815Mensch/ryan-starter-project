@@ -1,6 +1,5 @@
 namespace ModelBench.Local;
 
-// What the proxy has seen so far. A wrapper may ask several things at once.
 internal sealed class ProxyTally(int contextSize)
 {
     private readonly Lock _lock = new Lock();
@@ -44,6 +43,7 @@ internal sealed class ProxyTally(int contextSize)
                 CacheRead = _usage.CacheRead + answer.CacheRead,
                 LargestPromptTokens = Math.Max(_usage.LargestPromptTokens, answer.PromptTokens),
                 HasServerError = _usage.HasServerError || answer.HasError,
+                HasAnswered = _usage.HasAnswered || (!answer.HasError && !answer.IsTooLong),
             };
             if (answer.IsTooLong || answer.PromptTokens + answer.Output >= contextSize)
             {
@@ -60,7 +60,6 @@ internal sealed class ProxyTally(int contextSize)
         }
     }
 
-    // A server that is gone outweighs a limit the session reached before.
     public void AddUnreachable()
     {
         lock (_lock)

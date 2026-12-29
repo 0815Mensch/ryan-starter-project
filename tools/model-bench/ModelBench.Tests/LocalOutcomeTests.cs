@@ -42,9 +42,26 @@ public sealed class LocalOutcomeTests
         Assert.Equal(new ModelFailed(FailReason.WrapperError), outcome);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Assert_a_wrapper_failing_before_any_answer_stops(int requests)
+    {
+        ProxyUsage usage = ProxyUsage.None with { Requests = requests };
+
+        Assert.Equal(FailedSession, LocalOutcome.Of(FailedSession, usage, isServerUp: true));
+    }
+
     [Fact]
-    public void Assert_a_wrapper_failing_before_any_answer_stops() =>
-        Assert.Equal(FailedSession, LocalOutcome.Of(FailedSession, ProxyUsage.None, isServerUp: true));
+    public void Assert_a_time_cap_during_the_first_answer_is_a_time_cap()
+    {
+        Broken silent = new Broken("The model sent nothing before the time was up.") { IsTimedOut = true };
+        ProxyUsage usage = ProxyUsage.None with { Requests = 1 };
+
+        Assert.Equal(new ModelFailed(FailReason.TimeCap), LocalOutcome.Of(silent, usage, isServerUp: true));
+        Assert.Equal(silent, LocalOutcome.Of(silent, ProxyUsage.None, isServerUp: true));
+        Assert.NotEqual(silent, LocalOutcome.Of(silent, usage, isServerUp: false));
+    }
 
     [Fact]
     public async Task Assert_a_server_that_is_gone_stops()

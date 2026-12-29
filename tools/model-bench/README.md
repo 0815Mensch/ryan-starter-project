@@ -62,6 +62,8 @@ The parts for a model that Ollama serves are built, and no setup uses them yet: 
 | [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run |
 | [ClaudeCommand](ModelBench/Sessions/ClaudeCommand.cs) | Tells Claude Code where the proxy is, the model for its subagents and the context size |
 
+Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. As a second barrier, turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs. The proxy also refuses a request with an `Origin` header, which only a web page sends.
+
 Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. A request beyond the turn cap, set for a setup with skills only and three times the turns, is refused. A prompt and an answer that together reach the context size count as the context limit.
 
 ### The mock server

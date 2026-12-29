@@ -3,7 +3,6 @@ using System.Text.Json;
 
 namespace ModelBench.Tests.Mocks;
 
-// The script of the mock server that is started by hand: a JSON list of answers, given in order.
 public static class MockScript
 {
     public static IReadOnlyList<MockAnswer> Read(string json) =>

@@ -9,11 +9,15 @@ public abstract record MockAnswer
     public long CachedTokens { get; init; }
 
     public long OutputTokens { get; init; } = 10;
+
+    public virtual string ReadText() => "";
 }
 
 public sealed record TextAnswer(string Text) : MockAnswer
 {
     public string StopReason { get; init; } = "end_turn";
+
+    public override string ReadText() => Text;
 }
 
 public sealed record ToolAnswer(string Name, string Input) : MockAnswer
