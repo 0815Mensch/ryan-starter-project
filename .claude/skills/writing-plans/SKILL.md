@@ -132,3 +132,5 @@ every name and signature matches across tasks.
 ## After the plan
 
 The plan is reviewed (spec-driven-development phase 4) and then implemented (phases 5 to 9). Start no execution skill and do not ask which one to use.
+
+**Who reads how much.** The review of the whole plan reads all of it. Any other plan reviewer, such as a `fix` pass after that review, and the worker of one slice get only their slice of a long plan: its header (all before the first task) and their task. Whoever starts them names the task: in the reviewer's prompt as reviewing-work says ("One pass"), in the worker's under `Read`.

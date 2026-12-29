@@ -11,7 +11,7 @@ Before merging, it reads the whole diff itself and checks, for the last commit:
 - every changed file, also the old name of a moved one, is of that kind (tests: only files in the test projects; no product code, project or build files, workflows, specs, designs or other settings)
 - CI ran and is green (no run for that commit, as with `[skip ci]`: the user merges; a job that the workflow itself leaves out does not count). No run only because the workflow ignores every changed path is not the same as `[skip ci]`: it counts as green if the repo's check passed locally on the last commit with main merged in
 - the base is main, no comment from the user is open, and the description says all that changed
-- independent `review-pass` runs are clean and together cover every commit up to the last one; the author's own read-through does not count
+- independent `review-pass` runs are clean and together cover every commit up to the last one, a merge of main that needs no pass aside (reviewing-work, "The loop"); the author's own read-through does not count
 - the description has the line "Merge: coordinating session may" with a reason. "Merge: user" or no line means the user merges. The coordinating session may change the line only towards the user
 - in a skill, ask for every changed sentence: does it change what a session may do, must do, must ask, must report, or when it stops? If yes or unsure, the user merges. That it looks like an improvement does not matter
 

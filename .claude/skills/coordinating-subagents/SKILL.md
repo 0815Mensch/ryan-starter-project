@@ -141,7 +141,7 @@ Research: drop `Edit only`, `Check`, `Commit`, `Reviews`, `PR`, `Before READY` a
 
 ## On report
 
-A session's PR: archive the session at once, as it is idle ("Pull requests and branches"). Then check CI, its review table comment (not for an exact-text change, reviewing-work) and its Proof of testing comment for the last commit (reviewing-work, "Before calling a PR ready"), compare that table and the description with `Done when`, without reading the diff; if something is missing or unclear, send a fresh reviewer. Do not run its reviews again.
+A session's PR: archive the session at once, as it is idle ("Pull requests and branches"). Then check CI, its review table comments (not for an exact-text change, reviewing-work) and its Proof of testing comment for the last commit (reviewing-work, "Before calling a PR ready"), compare that table and the description with `Done when`, without reading the diff; if something is missing or unclear, send a fresh reviewer. Do not run its reviews again.
 
 A subagent's work:
 

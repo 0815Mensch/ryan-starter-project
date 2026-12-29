@@ -55,6 +55,26 @@ Verdict: **Clean**, 1 open finding (Minor).
 - Printed layout: no printer here.
 ```
 
+## Later review results
+
+Once a review comment is on the PR, a later one (after a `fix` pass, or after a merge of main that needs none) holds only what changed:
+
+- first line `**Review** on <new commit>, changes since <commit of the comment before>`, then the verdict
+- in each table only the new and changed rows, numbered as before (a row that no longer applies says so); rows not shown stand
+- **Passes** and **Not checked** only for what is new; a section with nothing new is left out
+- the acceptance criteria table always keeps its head, also with no row: without a table headed `#`, `tools/pr-status` does not count the comment
+
+```markdown
+**Review** on `5d6e7f8`, changes since `1a2b3c4`
+
+Verdict: **Clean**, 0 open.
+
+**Acceptance criteria**
+
+| # | Result | Evidence |
+|---|---|---|
+```
+
 ## Proof of testing
 
 In this order:
