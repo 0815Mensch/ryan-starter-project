@@ -21,7 +21,7 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
                 return new Ended(last.Rounds, last.Verdict, review);
             }
 
-            last = new Reviewed(last.Rounds + 1, ReviewVerdicts.Read(findings), findings);
+            last = new Reviewed(last.Rounds + 1, ReviewVerdicts.Read(findings));
             if (last.Verdict != ReviewVerdict.NotClean || last.Rounds == inputs.MaxReviews)
             {
                 return last;
@@ -56,9 +56,9 @@ public sealed record ReviewInputs(Ticket Ticket, Setup Setup, RoleSession Writer
 
 public abstract record ReviewOutcome(int Rounds, ReviewVerdict Verdict);
 
-public sealed record Reviewed(int Rounds, ReviewVerdict Verdict, string Findings) : ReviewOutcome(Rounds, Verdict)
+public sealed record Reviewed(int Rounds, ReviewVerdict Verdict) : ReviewOutcome(Rounds, Verdict)
 {
-    public static readonly Reviewed None = new Reviewed(Rounds: 0, ReviewVerdict.None, Findings: "");
+    public static readonly Reviewed None = new Reviewed(Rounds: 0, ReviewVerdict.None);
 }
 
 public sealed record Ended(int Rounds, ReviewVerdict Verdict, SessionOutcome Why) : ReviewOutcome(Rounds, Verdict);
