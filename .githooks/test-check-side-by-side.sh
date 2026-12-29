@@ -2,6 +2,7 @@
 # test-check.sh reads this file: the names not set here are set there.
 # shellcheck disable=SC2154
 
+: "${tmp:?test-check.sh reads this file, so run that one}"
 mkdir "$tmp/side-by-side" "$tmp/marks"
 cat >"$tmp/side-by-side/await-mark" <<'MOCK'
 #!/bin/sh
