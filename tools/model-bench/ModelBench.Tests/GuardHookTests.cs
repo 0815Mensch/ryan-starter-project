@@ -74,6 +74,20 @@ public sealed class GuardHookTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_the_started_guard_answers_when_the_transcript_path_is_not_full()
+    {
+        Finished finished = await StartGuardAsync(
+            FormatFileCall(tool: "Read", path: "/etc/x", transcriptFile: "sessions/this-one.jsonl"));
+
+        Assert.True(finished.ExitCode == 0, finished.Errors);
+        Assert.Contains("\"deny\"", finished.Output, StringComparison.Ordinal);
+        Assert.Equal(
+            Path.Combine(_guarded.Scope.Copy, "sessions", "this-one", "tool-results"),
+            Assert.Single(GuardLog.ReadCalls(_files.LogFile)).SessionOutputFolder);
+        Assert.Equal(["Read: /etc/x"], FindOutsidePaths(Transcript.Read("")));
+    }
+
+    [Fact]
     public async Task Assert_the_started_guard_refuses_a_build_behind_a_link_out_of_the_copy()
     {
         LinkOrSkip.CreateFolderLink(Path.Combine(_guarded.Scope.Copy, "shortcut"), _folder.Path);
@@ -182,13 +196,16 @@ public sealed class GuardHookTests : IDisposable
     private static string FormatCall(string id, string command) =>
         JsonSerializer.Serialize(new { tool_use_id = id, tool_name = "Bash", tool_input = new { command } });
 
-    private static string FormatFileCall(string tool, string path) =>
+    private static string FormatFileCall(
+        string tool,
+        string path,
+        string transcriptFile = "/sessions/this-one.jsonl") =>
         JsonSerializer.Serialize(new
         {
             tool_use_id = LoggedId,
             tool_name = tool,
             tool_input = new { file_path = path },
-            transcript_path = "/sessions/this-one.jsonl",
+            transcript_path = transcriptFile,
         });
 
     private IReadOnlyList<string> FindOutsidePaths(Transcript transcript) =>

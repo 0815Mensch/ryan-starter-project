@@ -133,11 +133,13 @@ Check: the full check passes at its push, as writing-code-well's "The full check
 Commit: "<KEY>: <summary>"
 Reviews: <model, effort>, for every review (reviewing-work)
 PR: push it and open it yourself; subscribe to it (`subscribe_pr_activity`); assign it, and request the reviewer `<reviewer>` (the login the coordinating session names, or none) as reviewing-work says
-Before READY: on the PR, for its head commit, the **Review** comment (the review result, with its criteria table; a design document has no table) and the **Proof of testing** comment, which quotes its push (reviewing-work, comment-layouts.md). The PR rules require them, so post them without asking. Then unsubscribe from the PR.
+Before READY: on the PR, for its head commit, once, after the clean review (for a change under the exact-text rule in reviewing-work, "Docs changes", only the Proof of testing comment): the **Review** comment (the review result, with its criteria table; a design document has no table) and the **Proof of testing** comment, which quotes its push (reviewing-work, comment-layouts.md). The PR rules require them, so post them without asking. Then unsubscribe from the PR.
 Stop and end with `BLOCKED` if: the design is ambiguous, or a file outside "Edit only" must change
 Leave to master: the tracker, merge
 Your last message is this one line alone, with no report before it: `READY <PR URL>; <what matters, if anything>`, `BLOCKED <what you need>` or `DECIDED <what the user decided>`
 ```
+
+For a change of only text, `Done when` holds the exact new text and its place, so that it is worded once, before the work starts.
 
 The session gets model, effort, repo and branch through `create_session`. It pushes and opens its PR itself. Right before its `READY` line it unsubscribes, and it schedules no `send_later` check: comments are read at the daily check ("Comments on open pull requests").
 
@@ -147,7 +149,7 @@ Research: drop `Edit only`, `Check`, `Commit`, `Reviews`, `PR`, `Before READY` a
 
 ## On report
 
-A session's PR: archive the session at once, as it is idle ("Pull requests and branches"). Then check CI, its review table comment and its Proof of testing comment for the last commit (reviewing-work, "Before calling a PR ready"), compare that table and the description with `Done when`, without reading the diff; if something is missing or unclear, send a fresh reviewer. Do not run its reviews again.
+A session's PR: archive the session at once, as it is idle ("Pull requests and branches"). Then check CI, its review table comment (not for an exact-text change, reviewing-work) and its Proof of testing comment for the last commit (reviewing-work, "Before calling a PR ready"), compare that table and the description with `Done when`, without reading the diff; if something is missing or unclear, send a fresh reviewer. Do not run its reviews again.
 
 A subagent's work:
 

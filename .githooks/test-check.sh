@@ -23,10 +23,17 @@ case " $* " in
     esac ;;
   *' msbuild '*)
     case "$*" in *'-v:q'*'-clp:ErrorsOnly'*) ;; *) echo 'build noise' ;; esac
-    [ "$MOCK" != build ] || { echo 'A.cs(2,3): error CS0103: missing'; exit 1; } ;;
+    [ "$MOCK" != build ] || { echo 'A.cs(2,3): error CS0103: missing'; exit 1; }
+    [ "$MOCK" != interrupt ] || kill -INT "$PPID" ;;
   *' build '*) echo 'build noise' ;;
   *' test '*)
     echo 'test noise: Test run summary'
+    case $MOCK in
+      edit) echo edited >tracked.txt ;;
+      commit) echo edited >tracked.txt && git commit -qm edited tracked.txt ;;
+      remove-extra) rm extra.txt ;;
+      restore) git checkout -q -- tracked.txt ;;
+    esac
     [ "$MOCK" != test ] || { echo 'failed Assert_probe'; echo 'Values differ'; exit 2; } ;;
 esac
 exit 0
@@ -38,7 +45,7 @@ export PATH="$tmp/bin:$PATH" DOTNET_LOG="$tmp/dotnet.log"
 cd "$tmp/work" || exit 1
 git init -q
 mkdir -p .githooks .claude/hooks tests
-cp "$here/check" "$here/check-shell.sh" .githooks/
+cp "$here/check" "$here/check-docs.sh" "$here/check-shell.sh" "$here/passed-check.sh" .githooks/
 hook_tests='.githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh .githooks/test-check.sh'
 for t in $hook_tests; do
   # The mock expands them when it runs.
@@ -46,6 +53,7 @@ for t in $hook_tests; do
   printf '%s\n' '#!/bin/sh' '[ "$BROKEN" != "$0" ] || { echo "FAIL mock"; exit 1; }; echo "all pass"' >"$t"
 done
 echo '{}' >tests/packages.lock.json
+echo base >tracked.txt
 git add . && git commit -qm base
 
 run() {
@@ -161,6 +169,150 @@ run green
 PATH=$path_without_mock_git
 refuses 'a name git can only print quoted'
 says 'check-shell: cannot check'
+
+records_folder=.git/passed-checks
+forget_passes() { rm -rf "$records_folder"; }
+expect_recorded() {
+  case_name=$1 main_commit=$2
+  record=$records_folder/$(git rev-parse 'HEAD^{tree}')-$main_commit
+  [ -f "$record" ] || fail "$case_name: want a recorded pass"
+  [ -n "$(find "$records_folder" -name 'code-*')" ] || fail "$case_name: want a recorded pass of the code"
+}
+expect_not_recorded() {
+  case_name=$1
+  [ -z "$(find "$records_folder" -type f 2>/dev/null)" ] || fail "$case_name: want no recorded pass"
+}
+check_checkout_as_is() {
+  mock_case=${1:-green}
+  forget_passes
+  run_as_is "$mock_case"
+}
+check_clean_checkout() {
+  mock_case=${1:-green}
+  git checkout -q -- .
+  check_checkout_as_is "$mock_case"
+}
+
+check_clean_checkout
+expect_recorded 'a clean checkout' none
+
+echo ignored.txt >>.git/info/exclude
+echo x >ignored.txt
+check_checkout_as_is
+expect_recorded 'an ignored file' none
+rm ignored.txt
+
+echo changed >tracked.txt
+check_checkout_as_is
+expect_not_recorded 'a changed file'
+git add tracked.txt
+check_checkout_as_is
+expect_not_recorded 'a staged file'
+git reset -q --hard
+
+echo x >extra.txt
+check_checkout_as_is
+expect_not_recorded 'an untracked file'
+git config --global status.showUntrackedFiles no
+check_checkout_as_is
+expect_not_recorded 'an untracked file that git status hides'
+git config --global --unset status.showUntrackedFiles
+check_checkout_as_is remove-extra
+expect_not_recorded 'an untracked file at the start only'
+
+for mark in assume-unchanged skip-worktree; do
+  git update-index "--$mark" tracked.txt
+  echo changed >tracked.txt
+  check_checkout_as_is
+  expect_not_recorded "a file marked $mark"
+  git update-index "--no-$mark" tracked.txt
+  git checkout -q -- tracked.txt
+done
+
+echo changed >tracked.txt
+check_checkout_as_is restore
+expect_not_recorded 'a changed file at the start only'
+
+check_clean_checkout edit
+expect_not_recorded 'a file changed during the check'
+git checkout -q -- tracked.txt
+base_commit=$(git rev-parse HEAD)
+check_clean_checkout commit
+expect_not_recorded 'a commit during the check'
+git reset -q --hard "$base_commit"
+
+ahead_of_head=$(git commit-tree -p HEAD -m ahead 'HEAD^{tree}')
+git update-ref refs/remotes/origin/main "$ahead_of_head"
+check_clean_checkout
+expect_not_recorded 'origin/main not in the checkout'
+git update-ref refs/remotes/origin/main HEAD
+check_clean_checkout
+expect_recorded 'origin/main in the checkout' "$base_commit"
+git update-ref -d refs/remotes/origin/main
+
+for failure in build test; do
+  check_clean_checkout
+  run "$failure"
+  refuses "$failure after a pass"
+  expect_not_recorded "a failed $failure after a pass"
+done
+
+expect_no_code_record() {
+  case_name=$1
+  [ -z "$(find "$records_folder" -name 'code-*')" ] || fail "$case_name: want no recorded pass of the code"
+}
+echo text >README.md
+git add README.md
+git commit --quiet --message 'a document'
+check_clean_checkout
+echo 'other text' >README.md
+git commit --quiet --message 'other text' README.md
+run test
+refuses 'a failed test after a pass with other text in a document'
+expect_no_code_record 'a failed test after a pass with other text in a document'
+git reset -q --hard "$base_commit"
+
+check_docs() {
+  forget_passes
+  : >"$DOTNET_LOG"
+  MOCK=$1 sh .githooks/check-docs.sh >"$tmp/out" 2>&1
+  got=$?
+}
+check_docs green
+[ "$got" = 0 ] || fail 'docs check: want a pass'
+ran '^restore .*--locked-mode.* tests/Starter.Tests$'
+ran '^test .*--project tests/Starter.Tests'
+! grep --quiet --invert-match 'tests/Starter.Tests' "$DOTNET_LOG" || fail 'docs check: more than its project ran'
+expect_not_recorded 'docs check'
+for failure in missing test; do
+  check_docs "$failure"
+  refuses "docs check, $failure"
+done
+
+mkdir "$tmp/without-uv"
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v sh)" >"$tmp/without-uv/sh"
+for tool in git grep rm sed; do
+  printf '#!/bin/sh\nPATH="%s" exec "%s" "$@"\n' "$PATH" "$(command -v "$tool")" >"$tmp/without-uv/$tool"
+done
+cp "$tmp/bin/dotnet" "$tmp/without-uv/dotnet"
+chmod +x "$tmp/without-uv"/*
+check_clean_checkout
+PATH="$tmp/without-uv" sh .githooks/check >"$tmp/out" 2>&1
+got=$?
+refuses 'a check without uv after a pass'
+says 'No uv'
+expect_not_recorded 'a check without uv after a pass'
+
+forget_passes
+: >"$DOTNET_LOG"
+# Only bash goes on after a Ctrl-C the program handled; env makes it arrive also where INT is ignored.
+MOCK=interrupt env --default-signal=INT bash .githooks/check >"$tmp/out" 2>&1
+got=$?
+refuses 'an interrupted check'
+expect_not_recorded 'an interrupted check'
+
+# shellcheck source=/dev/null
+. "$here/test-check-side-by-side.sh"
 
 echo 'disable=SC2164' >.shellcheckrc
 export SHELLCHECK_OPTS=--exclude=SC2164

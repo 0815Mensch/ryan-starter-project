@@ -2,6 +2,7 @@ using System.Globalization;
 using ModelBench.Authoring;
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
@@ -24,6 +25,7 @@ public sealed class CommandLine(
     private static readonly string Usage =
         $"""
         modelbench <setup>... --ticket <name> [options]
+        modelbench --report [--results <folder>]
         modelbench {SelfTestFlag} [--ticket <name>] [options]
           <setup>                writer[@level], such as haiku@low
           {SelfTestFlag}            test the tickets themselves, all or the one named
@@ -34,6 +36,7 @@ public sealed class CommandLine(
           --build-minutes <n>    time of a build or test run, usually {UsualLimits.BuildMinutes}
           --builds <place>       where builds and tests run: local or sandbox, usually sandbox, which is not built yet
           --results <folder>     where results are kept, a folder named {ResultStore.FolderName}
+          --report               tables of the stored results, also saved there as {Report.FileName}
         """;
 
     private static readonly Dictionary<string, BuildPlace> Places =
@@ -73,19 +76,14 @@ public sealed class CommandLine(
         {
             command = argument switch
             {
-                SelfTestFlag => command with { Task = BenchTask.SelfTest },
+                "--report" => WithTask(command, BenchTask.Report),
+                SelfTestFlag => WithTask(command, BenchTask.SelfTest),
                 _ when argument.StartsWith("--", StringComparison.Ordinal) => SetOption(command, argument, left),
                 _ => command with { Setups = [.. command.Setups.Append(ParseSetup(argument)).Distinct()] },
             };
         }
 
-        return command switch
-        {
-            { Task: BenchTask.Runs, Setups.Count: 0 } => throw new FormatException("Name at least one setup."),
-            { Task: BenchTask.SelfTest, Setups.Count: > 0 } =>
-                throw new FormatException($"{SelfTestFlag} takes no setup."),
-            _ => command,
-        };
+        return CheckSetups(command);
     }
 
     public async Task<ExitCode> RunAsync(IReadOnlyList<string> arguments, string currentFolder)
@@ -96,6 +94,7 @@ public sealed class CommandLine(
             RunCommand command = Parse(arguments, files);
             return command.Task switch
             {
+                BenchTask.Report => await ReportAsync(command.ResultsFolder, files),
                 BenchTask.SelfTest => await RunSelfTestsAsync(command, files),
                 _ => await RunTicketAsync(command, files),
             };
@@ -122,6 +121,23 @@ public sealed class CommandLine(
         return left.TryDequeue(out string? value)
             ? set(command, value)
             : throw new FormatException($"{name} needs a value.");
+    }
+
+    private static RunCommand WithTask(RunCommand command, BenchTask task) =>
+        command.Task is BenchTask.Runs || command.Task == task
+            ? command with { Task = task }
+            : throw new FormatException($"--report and {SelfTestFlag} cannot be used together.");
+
+    private static RunCommand CheckSetups(RunCommand command)
+    {
+        string refusal = (command.Task, command.Setups.Count) switch
+        {
+            (BenchTask.Runs, 0) => "Name at least one setup.",
+            (BenchTask.SelfTest, > 0) => $"{SelfTestFlag} takes no setup.",
+            (BenchTask.Report, > 0) => "--report takes no setup: it reads the stored results.",
+            _ => "",
+        };
+        return refusal.Length == 0 ? command : throw new FormatException(refusal);
     }
 
     private static Setup ParseSetup(string text)
@@ -176,6 +192,20 @@ public sealed class CommandLine(
             ? new LocalBuildHost(environment)
             : throw new InvalidOperationException("The sandbox is not built yet: call with --builds local.");
 
+    private async Task<ExitCode> ReportAsync(string resultsFolder, RepositoryFiles files)
+    {
+        IReadOnlyList<RunResult> results = new ResultStore(resultsFolder).ReadAll();
+        HashSet<string> ran = results.Select(result => result.Ticket).ToHashSet(StringComparer.Ordinal);
+        Dictionary<string, string> ticketKeys = Ticket.ReadAll(files.BenchFolder)
+            .Where(ticket => ran.Contains(ticket.Name))
+            .ToDictionary(ticket => ticket.Name, ticket => RunKey.HashTicket(files, ticket), StringComparer.Ordinal);
+        string report = Report.Write(results, ticketKeys);
+        Directory.CreateDirectory(resultsFolder);
+        await File.WriteAllTextAsync(Path.Combine(resultsFolder, Report.FileName), report);
+        await output.WriteAsync(report);
+        return ExitCode.Done;
+    }
+
     private async Task<ExitCode> RunSelfTestsAsync(RunCommand command, RepositoryFiles files)
     {
         IReadOnlyList<Ticket> tickets = command.TicketName.Length == 0
@@ -224,6 +254,7 @@ public enum BenchTask
 {
     Runs,
     SelfTest,
+    Report,
 }
 
 public enum ExitCode

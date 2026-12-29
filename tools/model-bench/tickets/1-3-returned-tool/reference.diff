@@ -1,0 +1,38 @@
+diff --git a/src/Toolshed/LoanRegister.cs b/src/Toolshed/LoanRegister.cs
+index c8c0a65..597b5c2 100644
+--- a/src/Toolshed/LoanRegister.cs
++++ b/src/Toolshed/LoanRegister.cs
+@@ -54,7 +54,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+         return new ReturnResult.Returned(returned);
+     }
+ 
+-    public bool IsAvailable(string toolId) => !_loans.Exists(loan => loan.ToolId == toolId);
++    public bool IsAvailable(string toolId) => !_loans.Exists(loan => IsOpenLoanOf(loan, toolId));
+ 
+     public void Restore(Loan loan) => _loans.Add(loan);
+ 
+diff --git a/tests/Toolshed.Tests/LoanRegisterTests.cs b/tests/Toolshed.Tests/LoanRegisterTests.cs
+index 23253dc..7820597 100644
+--- a/tests/Toolshed.Tests/LoanRegisterTests.cs
++++ b/tests/Toolshed.Tests/LoanRegisterTests.cs
+@@ -60,6 +60,20 @@ public class LoanRegisterTests
+         Assert.Equal(returned.Loan, Assert.Single(_register.Loans));
+     }
+ 
++    [Fact]
++    public void Assert_a_returned_tool_can_be_borrowed_again()
++    {
++        _register.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
++        _register.Return(LendingFixture.DrillId, ReturnDay);
++
++        BorrowResult result = _register.Borrow(
++            toolId: LendingFixture.DrillId,
++            memberId: LendingFixture.BenId,
++            ReturnDay);
++
++        Assert.IsType<BorrowResult.Borrowed>(result);
++    }
++
+     [Fact]
+     public void Assert_returning_an_unlent_tool_is_refused()
+     {

@@ -22,6 +22,7 @@ From the repository root:
 | `--build-minutes <n>` | Time of each of the two builds that grade a run | 10 |
 | `--builds <place>` | Where those builds run: `local`, on this computer, or `sandbox`. The sandbox is not built yet, so a call without `--builds local` stops | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
+| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup or with `--self-test`; of the other options only `--results` matters | Runs the setups |
 
 A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
@@ -47,6 +48,10 @@ Else it is `Not ready`, with the first reason found. The output of the two build
 | Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a tool call the guard did not see | Nothing is stored and the runner stops with the reason |
 
 The exit code is 0 when every run has a stored result, 1 after a stop and 2 for a wrong call.
+
+After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. Builds start no shared build server.
+
+A few programs are not found. On Linux: one whose parent has ended and whose environment is empty, overwritten or unreadable, one that keeps replacing itself, or one that belongs to another user. On Windows: one started in the first instant of a run, or through a Windows service.
 
 ## What its shell may run
 
@@ -100,6 +105,29 @@ In `bench-results/runs-local/<ticket>/<setup>/<repeat>/`:
 Tokens of a session that was cut off are counted from the messages it sent. They are too low then, and `IsCostComplete` is `false`.
 
 [writer.md](writer.md) is the prompt the model gets. The ticket follows it.
+
+## The report
+
+    dotnet run --project tools/model-bench/ModelBench -- --report
+
+It prints two tables of the stored results and saves them as `report.md` in the results folder. Runs of a ticket that has changed or is gone are left out and named.
+
+A row stands for one setup, tier, build place and `Key`. The key is short for all that a run depends on beside its ticket, so runs that differ there are never added up.
+
+| Column | Meaning |
+|---|---|
+| Passed | Passed runs of 9, the 3 tickets of a tier run 3 times each. Of all runs, if there are more |
+| Runs made | Stored runs |
+| Regraded | `yes` if a run of the row was graded again |
+| Flagged | Runs with a flag |
+| Check failures | Graded runs that did not pass the project's check |
+| Failures | Runs per failure reason |
+| Wrapper versions | The versions of Claude Code. Runs of differing versions count together |
+| Subagent models | Models used beside the one of the session. A subagent on the session's own model cannot be told apart from it |
+
+The second table has a line per role and model: the mean tokens of a run of the row, and Claude Code's cost at API prices. The cost is `none` for a local model, and marked `too low` if a run of the row was cut off in that role.
+
+The cost measures usage. It does not say how much of your limits a run takes. To relate the two, read the limits (`/usage` in Claude Code) before and after one large batch while nothing else uses the account.
 
 ## The folder a model works in
 
