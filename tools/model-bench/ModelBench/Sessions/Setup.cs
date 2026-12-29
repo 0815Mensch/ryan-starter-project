@@ -61,7 +61,6 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
 
     public string RefuseUnbuilt() => Refuse(
         "Not built yet",
-        new Part(!WrapperLaunches.IsBuilt(LocalWrapper), $"the wrapper {WrapperNames.NameOf(LocalWrapper)}"),
         new Part(
             UsesSkills && SkillsLaunches.For(LocalWrapper) is NotBuilt,
             $"skills in the wrapper {WrapperNames.NameOf(LocalWrapper)}"),

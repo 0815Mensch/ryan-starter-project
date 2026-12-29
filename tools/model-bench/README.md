@@ -103,14 +103,14 @@ The runner trusts nothing such a session leaves. It takes only the plain files o
 
 The wrapper is the tool that runs the model. `~<wrapper>` after the setup names it:
 
-| Wrapper | State |
+| Wrapper | Tool |
 |---|---|
 | `claude` | Claude Code, used if none is named |
 | `opencode` | OpenCode |
 | `codex` | Codex CLI |
 | `pi` | Pi |
 | `qwen` | Qwen Code |
-| `goose` | Refused until built |
+| `goose` | Goose |
 
 A reviewer for a local writer outside Claude Code is refused, since its session cannot be resumed for a fix.
 
@@ -127,6 +127,7 @@ These parts do the work:
 | [CodexLaunch](ModelBench/Sessions/Wrappers/CodexLaunch.cs) | How Codex CLI is started inside: the Responses API, the context size, no bundled skills, no subagents, no web search |
 | [PiLaunch](ModelBench/Sessions/Wrappers/PiLaunch.cs) | How Pi is started inside: the Messages API, the context size, its file and shell tools only, no extensions, skills or context files |
 | [QwenLaunch](ModelBench/Sessions/Wrappers/QwenLaunch.cs) | How Qwen Code is started inside: the Responses API, the context size, no memory, no tools for subagents, the web, skills, schedules, worktrees or other sessions |
+| [GooseLaunch](ModelBench/Sessions/Wrappers/GooseLaunch.cs) | How Goose is started inside: the Responses API, the context size, only its developer tools. Two skills that come with Goose stay in its instructions |
 | [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID and context size from Ollama at `127.0.0.1:11434` |
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, and counts requests and tokens. It serves the Messages and Responses APIs, not the chat API |
 | [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run |
