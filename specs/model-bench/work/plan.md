@@ -1175,6 +1175,8 @@ Assert_subagent_requests_and_tokens_count_to_their_session()
 
 - [ ] See them fail, implement, verify; commit `<KEY> Model benchmark: second stage`.
 
+As built, this differs: `SecondStageResult` is `SecondStageDone` | `SecondStageRefused` (the guard has a `Refused`). Both stages make their runs in `Running/StageRuns.cs`, and the command line's stage calls are in `StageCommand.cs`. `Winners.WithSkills` is read in `Running/StageRecords.cs`; `TicketRun.cs` is unchanged. Only Claude Code has skills until Task 38, so the tests give the second wrapper its launch through `SecondStage.FindSkillsLaunch`.
+
 ### The second stage run (after Tasks 38 and 39; no pull request)
 
 On the PC, with the server as for the first stage run: `-- --wrappers-skills --models <the models the owner names>`. Read `second-stage.md` and a transcript per wrapper: skills were loaded and subagents started. This uses no Claude account limits.

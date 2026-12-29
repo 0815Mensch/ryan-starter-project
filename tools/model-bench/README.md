@@ -16,6 +16,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 |---|---|---|
 | `<setup>...` | One or more of `writer[@level][/reviewer[@level]][+skills]`, such as `haiku@low` or `haiku@low/opus@high+skills`. A name that is not Claude's is [a local model](#local-models), such as `gpt-oss:20b@think`. `+skills` [adds the project's skills](#with-skills) | Refused; a missing level means `low`, for a local model `nothink` |
 | `--wrappers <list>`, `--models <list>` | Runs [the first stage](#the-first-stage), with no setup. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken | Runs the setups |
+| `--wrappers-skills`, `--models <list>` | Runs [the second stage](#the-second-stage), with no setup. Takes the same other options as the first stage, and no `--wrappers` | Runs the setups |
 | `--ticket <name>` | A folder of `tools/model-bench/tickets/`; give it once for each ticket. Each setup runs each of them, outside the ladder | The setups climb [the ladder](#the-ladder) |
 | `--repeats <n>` | Runs of each setup on a named ticket | 3; another number is refused without `--ticket` |
 | `--max-turns <n>` | Turns of a session | 200 |
@@ -106,7 +107,7 @@ The wrapper is the tool that runs the model. `~<wrapper>` after the setup names 
 
 | Wrapper | State |
 |---|---|
-| `claude` | Claude Code, used if none is named and [the first stage](#the-first-stage) has recorded no winner |
+| `claude` | Claude Code, used if none is named and no winner is recorded: of [the first stage](#the-first-stage) for a setup without `+skills`, of [the second stage](#the-second-stage) for one with it |
 | `opencode`, `codex`, `pi`, `qwen`, `goose` | Refused until built. A reviewer for a local writer in one of these is refused too, since its session cannot be resumed for a fix |
 
 Another wrapper is another setup, with a result folder of its own. The version of each wrapper is the one [the template](#builds-in-the-sandbox) holds. When it changes, look in the new version for files it reads as instructions, settings or ignore rules, and add those missing to [InstructionFiles](ModelBench/Sandbox/InstructionFiles.cs) and to criterion 25 of the spec.
@@ -144,6 +145,16 @@ It then shows a report and saves it as `first-stage.md` in the results folder. P
 A winner takes at least two named wrappers, a current result of each for every named model and ticket, and a passed run. The most passed runs win. In a tie Claude Code loses, as the others are free and open source, and among those the fewest input and output tokens win. The winner goes into `winner.txt`, and from then on a local model that names no wrapper uses it. The first two in that order that have a passed run and are not known to lack subagents go into `two-best.txt`, for the second stage. If there is a winner but no two such wrappers, `two-best.txt` is removed. Without a winner both files stay as they were.
 
 A run that stores nothing ends the stage, and the report shows what there is. The exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again.
+
+## The second stage
+
+    dotnet run --project tools/model-bench/ModelBench -- --wrappers-skills --models gpt-oss:20b,qwen3:8b
+
+It compares the two wrappers in `two-best.txt` [with skills](#with-skills): each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are only built for `claude` today**, so every call is refused.
+
+The report is saved as `second-stage.md`. It shows what the first stage's shows, and a subagent's requests and tokens count to its session. Only Claude Code has the repository's agent types: another wrapper gives its own general subagent.
+
+With a current result of both wrappers for every named model and ticket, and a passed run, the winner by the order of the first stage goes into `winner-skills.txt`. From then on a setup with `+skills` whose local model names no wrapper uses it. Otherwise the file stays as it was. `winner.txt` and `two-best.txt` are never changed here. A run that stores nothing ends this stage too.
 
 ## How a run ends
 
