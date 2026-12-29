@@ -95,4 +95,22 @@ A new sandbox from the template (`-t <tag> --pull never`), with deny rules for 1
 - The new sandbox again had the two files above its shared folder, and a `~/.codex` folder with temporary files, left by the version check in the template.
 - Node 22 prints an "experimental" warning about the proxy when npm, Codex, Pi or Qwen Code start.
 
+### Wrappers
+
+Checked on the same PC on 29 Dec 2026, with the template `modelbench:20261229-171912`. Each wrapper ran one session against the mock server, which asked it to write one file and to run one command.
+
+All six passed. Each made 3 model calls in 1.3 to 4.2 s and ended with exit code 0, did both without a question, loaded no planted file from outside the work folder and sent the mock server no other request.
+
+| Wrapper | Version | API | First request, bytes | Tools offered |
+|---|---|---|---|---|
+| Claude Code | 2.1.358 | `/v1/messages` | 18,916 | not noted |
+| OpenCode | 1.19.6 | `/v1/messages` | 25,035 | `bash`, `edit`, `glob`, `grep`, `read`, `todowrite`, `write` |
+| Codex CLI | 0.180.0 | `/v1/responses` | 24,323 | `exec_command`, `write_stdin`, `message_user`, `view_image`; no tool writes a file, so it writes through the shell |
+| Pi | 1.12.0 | `/v1/messages` | 8,028 | `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls` |
+| Qwen Code | 0.32.0 | `/v1/responses` | 27,392 | `edit`, `glob`, `grep_search`, `read_file`, `run_shell_command`, `tool_call`, `tool_search`, `write_file`, and more that it loads later, such as `cron_create`, `send_message` and `enter_worktree` |
+| Goose | 1.64.0 | `/v1/responses` | 7,513 | `edit`, `load_skill`, `read_image`, `shell`, `tree`, `write` |
+
+- The sandbox refused some requests to the outside, and no run became slower: OpenCode to `registry.npmjs.org`, Codex CLI to `ab.chatgpt.com` and `github.com`, Goose to `models.dev`.
+- Harmless on standard error: Codex CLI says `could not create PATH aliases: Operation not permitted` and that it has no metadata for the model. Codex CLI, Pi and Qwen Code show Node's `EnvHttpProxyAgent` warning.
+
 [Back to wiki home](../README.md)

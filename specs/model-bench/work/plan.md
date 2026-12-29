@@ -1091,6 +1091,18 @@ Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 - [ ] Write `Assert_goose_gets_these_arguments_and_an_empty_home()`, `Assert_the_environment_names_the_proxy_the_responses_path_and_the_context_size()`, `Assert_the_final_text_is_read()` (fixture `goose.json`), `Assert_output_without_an_answer_is_a_wrapper_error()`; see them fail.
 - [ ] Implement; verify against `MockModelServer` that it calls no other model path than `/v1/responses`; run the tests and the check; commit `<KEY> Model benchmark: Goose`.
 
+**As built (Tasks 9B to 9F):**
+
+- The launches are registered in `Sessions/Wrappers/IWrapperLaunch.cs`; `LocalSessions.cs` did not change. `Setup.RefuseUnbuilt` no longer refuses a wrapper, since all six are built.
+- The five share `HomeFolderLaunch.cs` (home folder, environment, the proxy's turn cap, how a session is judged) and `SandboxEnvironment.cs`, which Claude Code's launch uses too. A session is completed when the program ends with exit code 0, its output shows that it came to its end and names no error. The final text may be empty.
+- OpenCode does not start without `limit.output` beside the context size: its config asks for 16384.
+- OpenCode tries again after an error of the server until the time is up (seen for 90 s against the mock server), so such a run is stored with the time cap or the turn cap, not `ModelError`.
+- Qwen Code offers more tools than the plan's `--exclude-tools` named: the schedule, worktree, memory, resource and other-session tools are excluded too.
+- Goose's program is `goose-binary-linux-x64`, as the template names it.
+- Criterion 25: `.fdignore` is added to `Takeover`'s list and its test, since Pi's file search (`fd`) reads it. The list in `rules.md` does not name it yet.
+- Pi's `find` and `grep` need `fd` and `rg`, which it does not download when offline. Whether the template holds them was not checked.
+- The mock server's Responses stream now sends the text of an answer as a delta and numbers its events: without the first Qwen Code asked again and again, without the second Goose failed.
+
 ### Task 23A: First stage, its report, the winner and the two best (criteria 17, 20, 21)
 
 **Files:** Create `Running/FirstStage.cs`, `Running/TwoBest.cs`, `Judging/StageReport.cs`; tests `FirstStageTests.cs`, `StageReportTests.cs`; modify `CommandLine.cs` (`--wrappers <list of claude, opencode, codex, pi, qwen, goose> --models <list>`; without `--models` it stops and says that no local model is picked by default), `Running/TicketRun.cs` (resolve a setup without a wrapper), README, the wiki page.
