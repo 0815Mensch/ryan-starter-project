@@ -23,10 +23,18 @@ index cdd1dc4..edbf769 100644
 -public record Member(string Id, string Name);
 +public record Member(string Id, string Name, bool HasDiscount = false);
 diff --git a/src/Toolshed/ReturnDesk.cs b/src/Toolshed/ReturnDesk.cs
-index ef106df..154d0d4 100644
+index ef106df..f56acc3 100644
 --- a/src/Toolshed/ReturnDesk.cs
 +++ b/src/Toolshed/ReturnDesk.cs
-@@ -10,7 +10,13 @@ public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
+@@ -2,7 +2,6 @@ namespace Toolshed;
+ 
+ public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
+ {
+-    /// <summary>The member discount needs the members.</summary>
+     public MemberList Members { get; } = members;
+ 
+     public ReturnResult Return(string toolId, DateOnly today)
+@@ -10,7 +9,13 @@ public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
          ReturnResult result = loans.Return(toolId, today);
          if (result is ReturnResult.Returned returned)
          {

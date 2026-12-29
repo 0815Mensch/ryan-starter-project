@@ -4,8 +4,10 @@ public sealed class MemberDiscountTests : IDisposable
 {
     private const string DrillId = "drill-1";
     private const string AdaId = "member-1";
-    private const string BenId = "member-2";
     private const int ThreeDays = 3;
+    private const int HalfFeeCents = 75;
+    private const int FullFeeCents = 150;
+    private const int NoOpenLoans = 0;
 
     private static readonly DateOnly Today = new DateOnly(year: 2026, month: 3, day: 2);
     private static readonly DateOnly DueDay = Today.AddDays(LoanRegister.LoanDays);
@@ -34,7 +36,7 @@ public sealed class MemberDiscountTests : IDisposable
 
         desk.Return(DrillId, DueDay.AddDays(ThreeDays));
 
-        Assert.Equal(75, fees.BalanceCents(AdaId));
+        Assert.Equal(HalfFeeCents, fees.BalanceCents(AdaId));
     }
 
     [Fact]
@@ -45,7 +47,7 @@ public sealed class MemberDiscountTests : IDisposable
 
         desk.Return(DrillId, DueDay.AddDays(ThreeDays));
 
-        Assert.Equal(150, fees.BalanceCents(AdaId));
+        Assert.Equal(FullFeeCents, fees.BalanceCents(AdaId));
     }
 
     [Fact]
@@ -66,7 +68,7 @@ public sealed class MemberDiscountTests : IDisposable
 
         int cents = LateFee.Cents(DueDay, DueDay.AddDays(ThreeDays), ada);
 
-        Assert.Equal(75, cents);
+        Assert.Equal(HalfFeeCents, cents);
     }
 
     [Fact]
@@ -74,7 +76,7 @@ public sealed class MemberDiscountTests : IDisposable
     {
         int cents = LateFee.Cents(DueDay, DueDay.AddDays(ThreeDays));
 
-        Assert.Equal(150, cents);
+        Assert.Equal(FullFeeCents, cents);
     }
 
     [Fact]
@@ -105,8 +107,7 @@ public sealed class MemberDiscountTests : IDisposable
         catalogue.Add(new Tool(Id: DrillId, Name: "Cordless Drill"));
         MemberList members = new MemberList();
         members.Add(new Member(Id: AdaId, Name: "Ada", HasDiscount: adaHasDiscount));
-        members.Add(new Member(Id: BenId, Name: "Ben"));
-        ReservationBook reservations = new ReservationBook(catalogue, members, countOpenLoans: _ => 0);
+        ReservationBook reservations = new ReservationBook(catalogue, members, countOpenLoans: _ => NoOpenLoans);
         loans = new LoanRegister(catalogue, members, reservations);
         fees = new FeeLedger();
         return new ReturnDesk(loans, fees, members);

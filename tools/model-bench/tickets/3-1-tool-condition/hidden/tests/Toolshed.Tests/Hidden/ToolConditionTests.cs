@@ -4,6 +4,7 @@ public sealed class ToolConditionTests : IDisposable
 {
     private const string DrillId = "drill-1";
     private const string AdaId = "member-1";
+    private const int NoOpenLoans = 0;
 
     private static readonly DateOnly Today = new DateOnly(year: 2026, month: 3, day: 2);
 
@@ -75,7 +76,7 @@ public sealed class ToolConditionTests : IDisposable
         catalogue.Add(new Tool(Id: DrillId, Name: "Cordless Drill", Condition: condition));
         MemberList members = new MemberList();
         members.Add(new Member(Id: AdaId, Name: "Ada"));
-        ReservationBook reservations = new ReservationBook(catalogue, members, countOpenLoans: _ => 0);
+        ReservationBook reservations = new ReservationBook(catalogue, members, countOpenLoans: _ => NoOpenLoans);
         return new LoanRegister(catalogue, members, reservations);
     }
 }
