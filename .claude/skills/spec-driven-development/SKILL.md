@@ -57,7 +57,7 @@ Plan review with reviewing-work, until a clean pass. Write no code before it. A 
 ## 5. Implement slices
 - Test first, smallest diff. Run the tests after each slice.
 - If the directory is a git repo whose baseline is committed, put each slice on its own branch, one commit each. Stack a branch only if it cannot build or make sense on main alone; otherwise it goes straight onto main. Check this again whenever the stack changes, and move a PR that no longer needs the stack onto main. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
-- Open PRs without asking. Never merge them: the user does, and only the coordinating session may merge some.
+- Open PRs without asking. The user merges them, or the coordinating session where its merge rules allow. No other session merges.
 - Write and update each description with writing-pr-descriptions.
 
 ## 6. Review code against spec
