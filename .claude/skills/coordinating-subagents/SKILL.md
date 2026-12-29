@@ -135,7 +135,7 @@ For a change of only text, `Done when` holds the exact new text and its place, s
 
 For a slice worker, name its task under `Read` (writing-plans, "After the plan").
 
-The session gets model, effort, repo and branch through `create_session`. It pushes and opens its PR itself, and schedules no `send_later` check: comments are read at the daily check ("Comments on open pull requests").
+The session gets model, effort, repo and branch through `create_session`. It pushes and opens its PR itself, and schedules no `send_later` check: comments that come after its READY are read at the daily check ("Comments on open pull requests").
 
 A subagent: drop `PR`, `Before READY` and the last line. Its `Leave to master` adds the push, which the session that started it makes (writing-code-well, "The full check"); it replies with branch, commit, files and open issues.
 

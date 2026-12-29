@@ -25,7 +25,7 @@ A session that a coordinating session started for one piece of work:
 - Write no text between tool calls. The only text you write is the last line below, and, in brainstorming, its questions and design (brainstorming, "Agree").
 - Send no messages to the coordinating session: no progress, no list of what was tried, no subagent reports. The Proof of testing and the review table stay as reviewing-work requires. Your last turn ends with one line, and nothing follows it: `READY <PR URL>; <what matters, such as a split or a decision, if any>` (once per PR, again after a later change), `BLOCKED <what you need, such as a question you cannot go on without>` (the answer comes by `send_message`), or `DECIDED <what the user decided>`.
 - Subscribe to your PR (`subscribe_pr_activity`) when you open it, take it over or work on it again. Just before READY, unsubscribe (`unsubscribe_pr_activity`) and stay unsubscribed.
-- Schedule no checks (no `send_later`): comments on your PR are read at the coordinating session's daily check.
+- Schedule no checks (no `send_later`): comments that come after your READY are read at the coordinating session's daily check.
 - Every subagent that writes gets a worktree.
 
 ## Skills
