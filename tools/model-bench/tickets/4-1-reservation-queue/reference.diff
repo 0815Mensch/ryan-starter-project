@@ -1,0 +1,278 @@
+diff --git a/src/Toolshed/LoanRegister.cs b/src/Toolshed/LoanRegister.cs
+index 597b5c2..1b88fbd 100644
+--- a/src/Toolshed/LoanRegister.cs
++++ b/src/Toolshed/LoanRegister.cs
+@@ -25,7 +25,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+             return new BorrowResult.ToolOnLoan();
+         }
+ 
+-        if (reservations.TryGetHolder(toolId, out string? holder) && holder != memberId)
++        if (reservations.TryGetHolder(toolId, today, out string? holder) && holder != memberId)
+         {
+             return new BorrowResult.ToolReserved();
+         }
+@@ -37,7 +37,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+             Due: today.AddDays(LoanDays),
+             State: new ReturnState.Open());
+         _loans.Add(loan);
+-        reservations.Cancel(toolId);
++        reservations.Collect(toolId);
+         return new BorrowResult.Borrowed(loan);
+     }
+ 
+@@ -51,6 +51,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+ 
+         Loan returned = _loans[index] with { State = new ReturnState.ReturnedOn(today) };
+         _loans[index] = returned;
++        reservations.StartDays(toolId, today);
+         return new ReturnResult.Returned(returned);
+     }
+ 
+diff --git a/src/Toolshed/ReservationBook.cs b/src/Toolshed/ReservationBook.cs
+index df709fc..c54df64 100644
+--- a/src/Toolshed/ReservationBook.cs
++++ b/src/Toolshed/ReservationBook.cs
+@@ -4,11 +4,11 @@ namespace Toolshed;
+ 
+ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<string, int> countOpenLoans)
+ {
+-    private readonly OrderedDictionary<string, Reservation> _reservations = [];
++    private readonly OrderedDictionary<string, ReservationQueue> _queues = [];
+ 
+     public Func<string, int> CountOpenLoans { get; } = countOpenLoans;
+ 
+-    public IReadOnlyList<Reservation> All => [.. _reservations.Values];
++    public IReadOnlyList<Reservation> All => [.. _queues.Values.SelectMany(queue => queue.Places)];
+ 
+     public ReserveResult Reserve(string toolId, string memberId, DateOnly today)
+     {
+@@ -22,20 +22,45 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
+             return new ReserveResult.MemberUnknown();
+         }
+ 
+-        bool added = _reservations.TryAdd(
+-            toolId,
+-            new Reservation(ToolId: toolId, MemberId: memberId, Made: today));
+-        return added ? new ReserveResult.Reserved() : new ReserveResult.AlreadyReserved();
++        ReservationQueue queue = QueueOn(toolId, today);
++        if (queue.Has(memberId))
++        {
++            return new ReserveResult.AlreadyReserved();
++        }
++
++        queue.Join(new Reservation(ToolId: toolId, MemberId: memberId, Made: today));
++        return new ReserveResult.Reserved();
+     }
+ 
+-    public bool TryGetHolder(string toolId, [MaybeNullWhen(false)] out string memberId)
++    public bool TryGetHolder(string toolId, DateOnly today, [MaybeNullWhen(false)] out string memberId)
++    {
++        memberId = QueueOn(toolId, today).Places is [Reservation first, ..] ? first.MemberId : null;
++        return memberId is not null;
++    }
++
++    public void Cancel(string toolId) => QueueOf(toolId).Cancel();
++
++    internal void Collect(string toolId) => QueueOf(toolId).Collect();
++
++    internal void StartDays(string toolId, DateOnly returned) => QueueOf(toolId).StartDays(returned);
++
++    private ReservationQueue QueueOn(string toolId, DateOnly today)
+     {
+-        bool isReserved = _reservations.TryGetValue(toolId, out Reservation? reservation);
+-        memberId = reservation?.MemberId;
+-        return isReserved;
++        ReservationQueue queue = QueueOf(toolId);
++        queue.DropExpired(today);
++        return queue;
+     }
+ 
+-    public void Cancel(string toolId) => _reservations.Remove(toolId);
++    private ReservationQueue QueueOf(string toolId)
++    {
++        if (!_queues.TryGetValue(toolId, out ReservationQueue? queue))
++        {
++            queue = new ReservationQueue();
++            _queues.Add(toolId, queue);
++        }
++
++        return queue;
++    }
+ }
+ 
+ public record Reservation(string ToolId, string MemberId, DateOnly Made);
+diff --git a/src/Toolshed/ReservationQueue.cs b/src/Toolshed/ReservationQueue.cs
+new file mode 100644
+index 0000000..3b0aa51
+--- /dev/null
++++ b/src/Toolshed/ReservationQueue.cs
+@@ -0,0 +1,52 @@
++namespace Toolshed;
++
++internal sealed class ReservationQueue
++{
++    private const int DaysToCollect = 3;
++
++    private readonly List<Reservation> _places = [];
++
++    private DateOnly? _lastDayOfFirst;
++
++    public IReadOnlyList<Reservation> Places => _places;
++
++    public bool Has(string memberId) => _places.Exists(place => place.MemberId == memberId);
++
++    public void Join(Reservation place) => _places.Add(place);
++
++    public void StartDays(DateOnly returned)
++    {
++        if (_places.Count > 0)
++        {
++            _lastDayOfFirst = returned.AddDays(DaysToCollect);
++        }
++    }
++
++    public void DropExpired(DateOnly today)
++    {
++        while (_lastDayOfFirst < today)
++        {
++            _lastDayOfFirst = _lastDayOfFirst.Value.AddDays(DaysToCollect);
++            Cancel();
++        }
++    }
++
++    public void Cancel()
++    {
++        if (_places.Count > 0)
++        {
++            _places.RemoveAt(0);
++        }
++
++        if (_places.Count == 0)
++        {
++            _lastDayOfFirst = null;
++        }
++    }
++
++    public void Collect()
++    {
++        Cancel();
++        _lastDayOfFirst = null;
++    }
++}
+diff --git a/tests/Toolshed.Tests/ReservationBookTests.cs b/tests/Toolshed.Tests/ReservationBookTests.cs
+index 5bb2b98..a0c97a2 100644
+--- a/tests/Toolshed.Tests/ReservationBookTests.cs
++++ b/tests/Toolshed.Tests/ReservationBookTests.cs
+@@ -2,6 +2,8 @@ namespace Toolshed.Tests;
+ 
+ public class ReservationBookTests
+ {
++    private const int DaysToCollect = 3;
++
+     private static readonly DateOnly Today = LendingFixture.StartDay;
+ 
+     private readonly ToolCatalogue _catalogue = LendingFixture.CreateCatalogue();
+@@ -57,30 +59,86 @@ public class ReservationBookTests
+     }
+ 
+     [Fact]
+-    public void Assert_a_second_reservation_is_refused()
++    public void Assert_a_second_reservation_by_the_same_member_is_refused()
+     {
+-        ReserveResult first = _reservations.Reserve(
+-            toolId: LendingFixture.DrillId,
+-            memberId: LendingFixture.AdaId,
+-            Today);
+-        ReserveResult second = _reservations.Reserve(
+-            toolId: LendingFixture.DrillId,
+-            memberId: LendingFixture.BenId,
+-            Today);
++        Reserve(LendingFixture.AdaId);
++        Reserve(LendingFixture.BenId);
++
++        ReserveResult again = Reserve(LendingFixture.BenId);
+ 
+-        Assert.IsType<ReserveResult.Reserved>(first);
+-        Assert.IsType<ReserveResult.AlreadyReserved>(second);
++        Assert.IsType<ReserveResult.AlreadyReserved>(again);
+     }
+ 
+     [Fact]
+-    public void Assert_a_refused_second_reservation_keeps_the_first_holder()
++    public void Assert_a_second_member_queues_behind_the_first()
+     {
+-        _reservations.Reserve(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
++        Reserve(LendingFixture.AdaId);
++
++        ReserveResult second = Reserve(LendingFixture.BenId);
++
++        Assert.IsType<ReserveResult.Reserved>(second);
++        AssertHolder(LendingFixture.AdaId, Today);
++        Assert.Equal(2, _reservations.All.Count);
++    }
++
++    [Fact]
++    public void Assert_the_first_may_collect_up_to_the_third_day()
++    {
++        ReturnWithQueue();
++
++        AssertHolder(LendingFixture.AdaId, Today.AddDays(DaysToCollect));
++        AssertHolder(LendingFixture.BenId, Today.AddDays(DaysToCollect + 1));
++    }
++
++    [Fact]
++    public void Assert_places_run_out_one_after_the_other()
++    {
++        ReturnWithQueue();
+ 
+-        _reservations.Reserve(toolId: LendingFixture.DrillId, memberId: LendingFixture.BenId, Today);
++        bool isHeld = _reservations.TryGetHolder(
++            LendingFixture.DrillId,
++            Today.AddDays(DaysToCollect + DaysToCollect + 1),
++            out string? _);
+ 
+-        Assert.True(_reservations.TryGetHolder(LendingFixture.DrillId, out string? holder));
+-        Assert.Equal(LendingFixture.AdaId, holder);
+-        Assert.Single(_reservations.All);
++        Assert.False(isHeld);
++        Assert.Empty(_reservations.All);
++    }
++
++    [Fact]
++    public void Assert_borrowing_ends_the_days_of_the_next()
++    {
++        ReturnWithQueue();
++
++        _register.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
++
++        AssertHolder(LendingFixture.BenId, Today.AddDays(LoanRegister.LoanDays));
++    }
++
++    [Fact]
++    public void Assert_cancelling_removes_only_the_first()
++    {
++        Reserve(LendingFixture.AdaId);
++        Reserve(LendingFixture.BenId);
++
++        _reservations.Cancel(LendingFixture.DrillId);
++
++        AssertHolder(LendingFixture.BenId, Today);
++    }
++
++    private void ReturnWithQueue()
++    {
++        _register.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.BenId, Today);
++        Reserve(LendingFixture.AdaId);
++        Reserve(LendingFixture.BenId);
++        _register.Return(LendingFixture.DrillId, Today);
++    }
++
++    private ReserveResult Reserve(string memberId) =>
++        _reservations.Reserve(toolId: LendingFixture.DrillId, memberId: memberId, Today);
++
++    private void AssertHolder(string memberId, DateOnly day)
++    {
++        Assert.True(_reservations.TryGetHolder(LendingFixture.DrillId, day, out string? holder));
++        Assert.Equal(memberId, holder);
+     }
+ }
