@@ -43,6 +43,7 @@ public sealed class CommandLineTests : IDisposable
             [
                 "haiku",
                 "--ticket", MockRepository.TicketName,
+                "--ticket", "9-9-second",
                 "--repeats", "2",
                 "--max-turns", "30",
                 "--session-minutes", "4",
@@ -54,7 +55,7 @@ public sealed class CommandLineTests : IDisposable
             _repository.Files);
 
         Assert.Equal([Setup.Parse("haiku@low"), Setup.Parse("sonnet@high")], command.Setups);
-        Assert.Equal(MockRepository.TicketName, command.TicketName);
+        Assert.Equal([MockRepository.TicketName, "9-9-second"], command.TicketNames);
         Assert.Equal(2, command.Repeats);
         Assert.Equal(new Limits(Turns: 30, SessionMinutes: 4, BuildMinutes: 5), command.Limits);
         Assert.Equal(BuildPlace.Local, command.Builds);
@@ -67,7 +68,7 @@ public sealed class CommandLineTests : IDisposable
         RunCommand command = CommandLine.Parse(["--self-test"], _repository.Files);
 
         Assert.Equal(BenchTask.SelfTest, command.Task);
-        Assert.Equal("", command.TicketName);
+        Assert.Empty(command.TicketNames);
     }
 
     [Theory]
@@ -91,6 +92,7 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("grades in the sandbox", "--regrade", "--builds", "local")]
     [InlineData("grades in the sandbox", "--builds", "bwrap", "--regrade")]
     [InlineData("takes no --ticket", "--regrade", "--ticket", MockRepository.TicketName)]
+    [InlineData("--repeats needs --ticket", "haiku", "--repeats", "2")]
     public void Assert_a_wrong_call_is_refused_with_the_reason(string reason, params string[] arguments)
     {
         FormatException refusal =
@@ -230,12 +232,10 @@ public sealed class CommandLineTests : IDisposable
         Assert.Contains("Results graded again: 0", _output.ToString(), StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData]
-    [InlineData("--ticket", "9-9-unknown")]
-    public async Task Assert_a_missing_or_unknown_ticket_names_the_known_ones(params string[] ticketOption)
+    [Fact]
+    public async Task Assert_an_unknown_ticket_names_the_known_ones()
     {
-        ExitCode exitCode = await RunAsync("session.jsonl", ["haiku", .. ticketOption]);
+        ExitCode exitCode = await RunAsync("session.jsonl", "haiku", "--ticket", "9-9-unknown");
 
         Assert.Equal(ExitCode.WrongCall, exitCode);
         Assert.Contains(MockRepository.TicketName, _output.ToString(), StringComparison.Ordinal);
@@ -254,6 +254,63 @@ public sealed class CommandLineTests : IDisposable
             $"{MockRepository.TicketName}: Not ready: the start fails the check",
             _output.ToString(),
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_named_ticket_runs_outside_the_ladder()
+    {
+        _repository.AddTicket("1-1-second");
+
+        ExitCode exitCode = await RunAsync(
+            "session.jsonl",
+            "haiku",
+            "--ticket",
+            MockRepository.TicketName,
+            "--ticket",
+            "1-1-second",
+            "--builds",
+            "local",
+            "--repeats",
+            "1");
+
+        Assert.Equal(ExitCode.Done, exitCode);
+        Assert.Equal(
+            ["1-1-second", MockRepository.TicketName],
+            Store.ReadAll().Select(result => result.Ticket));
+    }
+
+    [Fact]
+    public async Task Assert_a_halted_ladder_lets_the_next_setup_climb_and_exits_with_1()
+    {
+        MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+
+        ExitCode exitCode = await RunAsync(sessions, "haiku", "sonnet", "--builds", "local");
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.Empty(sessions.Requests);
+        Assert.Contains("haiku@low: Halted at tier 1", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("sonnet@low: Halted at tier 1", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_self_test_tests_each_named_ticket()
+    {
+        _repository.AddTicket("1-1-second");
+        _repository.AddTicket("3-1-not-named");
+
+        await RunAsync(
+            "session.jsonl",
+            "--self-test",
+            "--builds",
+            "local",
+            "--ticket",
+            MockRepository.TicketName,
+            "--ticket",
+            "1-1-second");
+
+        Assert.Contains($"{MockRepository.TicketName}: Not ready", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("1-1-second: Not ready", _output.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("3-1-not-named", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
