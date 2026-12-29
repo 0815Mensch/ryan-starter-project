@@ -1,0 +1,5 @@
+namespace Examples.S4052Form2;
+
+internal sealed class PlatePile : System.Collections.Stack
+{
+}

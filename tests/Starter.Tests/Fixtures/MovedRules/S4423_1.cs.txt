@@ -1,0 +1,8 @@
+using System.Net;
+
+namespace Examples.S4423Form1;
+
+internal static class Courier
+{
+    public static void Prepare() => ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls;
+}

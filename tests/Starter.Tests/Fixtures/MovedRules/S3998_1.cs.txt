@@ -1,0 +1,14 @@
+namespace Examples.S3998Form1;
+
+internal static class Larder
+{
+    private static readonly string Key = "larder";
+
+    public static void Open()
+    {
+        lock (Key)
+        {
+            Console.WriteLine("Open");
+        }
+    }
+}

@@ -1,0 +1,5 @@
+namespace Examples.S4052Form1;
+
+public class BurntToastException : ApplicationException
+{
+}

@@ -1,0 +1,9 @@
+namespace Examples.S3984Form1;
+
+internal static class Kettle
+{
+    public static void Fill()
+    {
+        new InvalidOperationException("The kettle is full");
+    }
+}

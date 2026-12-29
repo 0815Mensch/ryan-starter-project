@@ -1,0 +1,9 @@
+namespace Examples.S112Form1;
+
+internal static class Oven
+{
+    public static void Heat()
+    {
+        throw new Exception("The oven stays cold");
+    }
+}
