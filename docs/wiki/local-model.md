@@ -14,7 +14,7 @@ Routine work goes to a model on your own GPU, so the paid model spends fewer tok
 
 ## Level 1: the model as a helper
 
-The server in `tools/local-bridge` speaks [MCP](https://modelcontextprotocol.io), so any assistant with an MCP client can use it. It runs where the assistant runs, so this works in sessions on your PC, not in cloud sessions.
+The server in `tools/local-bridge` speaks [MCP](https://modelcontextprotocol.io), so any assistant with an MCP client can use it. It runs where the assistant runs, so this works in sessions on your PC, not in cloud sessions: there Claude Code does not start or install it, and lists it as failed to connect.
 
 | Tool | Use |
 |---|---|
@@ -23,7 +23,7 @@ The server in `tools/local-bridge` speaks [MCP](https://modelcontextprotocol.io)
 | `ask_local_llm` | Ask about named files, logs or a small piece of code |
 | `unload_local_llm` | Free the video memory |
 
-Set it up as in [Setup](setup.md#local-model-optional), including `LOCAL_CODER_MODEL`: the server has no default model. `.mcp.json` registers it for assistants that read that file; in others, add the same command. To have it in every repository on your PC, register it once for your user account.
+Set it up as in [Setup](setup.md#local-model-optional), including `LOCAL_CODER_MODEL`: the server has no default model. `.mcp.json` registers it for Claude Code. Its command, `${CLAUDE_CODE_REMOTE:-uv}`, is `uv` on your PC and `true` in a cloud session, a program that does nothing. In other assistants, add `uv run --directory tools/local-bridge --locked server.py`. To have it in every repository on your PC, register it once for your user account.
 
 ## Level 2: whole jobs for the local model
 
