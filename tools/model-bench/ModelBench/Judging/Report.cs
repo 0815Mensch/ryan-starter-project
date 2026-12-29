@@ -32,6 +32,9 @@ public static class Report
         new Column<Row>("Failures", row => ListFailures(row.Runs)),
         new Column<Row>("Wrapper versions", row => ListVersions(row.Runs)),
         new Column<Row>("Subagent models", row => ListSubagentModels(row.Runs)),
+        new Column<Row>("Score", FormatScore),
+        new Column<Row>("Reference score", row => FormatAverage(row.Scores.Select(score => score.Reference.Points))),
+        new Column<Row>("Judge", row => Join(row.Scores.Select(score => score.Change.JudgeModel).Distinct())),
     ];
 
     private static readonly Column<TokenLine>[] TokenColumns =
@@ -48,7 +51,8 @@ public static class Report
 
     public static string Write(
         IReadOnlyList<RunResult> results,
-        IReadOnlyDictionary<string, string> currentTicketKeys)
+        IReadOnlyDictionary<string, string> currentTicketKeys,
+        IReadOnlyList<RunScore> scores)
     {
         ILookup<bool, RunResult> isCurrent = results.ToLookup(run =>
             currentTicketKeys.TryGetValue(run.Ticket, out string? key) && key == run.Key.Ticket);
@@ -56,7 +60,7 @@ public static class Report
         [
             "# Model benchmark report",
             .. SayLeftOut(isCurrent[false]),
-            .. WriteTables(GroupRows(isCurrent[true])),
+            .. WriteTables(GroupRows(isCurrent[true], scores.ToDictionary(score => score.Run))),
         ];
         return string.Join("\n\n", blocks) + "\n";
     }
@@ -80,16 +84,21 @@ public static class Report
                 FormatTable(TokenColumns, rows.SelectMany(SumTokens)),
             ];
 
-    private static Row[] GroupRows(IEnumerable<RunResult> results) =>
+    private static Row[] GroupRows(
+        IEnumerable<RunResult> results,
+        Dictionary<RunResult, RunScore> scores) =>
     [
         .. results
             .GroupBy(run => new RowKey(run.Tier, run.Setup, run.Place, run.Key.Shared))
-            .Select(group => new Row(group.Key, [.. group]))
+            .Select(group => new Row(group.Key, [.. group], PickScores(group, scores)))
             .OrderBy(row => row.Key.Tier)
             .ThenBy(row => row.Key.Setup, StringComparer.Ordinal)
             .ThenBy(row => row.Key.Place)
             .ThenBy(row => row.Key.Shared, StringComparer.Ordinal),
     ];
+
+    private static RunScore[] PickScores(IEnumerable<RunResult> runs, Dictionary<RunResult, RunScore> scores) =>
+        [.. runs.Where(scores.ContainsKey).Select(run => scores[run])];
 
     private static IEnumerable<TokenLine> SumTokens(Row row) =>
         row.Runs
@@ -110,6 +119,18 @@ public static class Report
         new Column<T>("Built", line => Name(key(line).Place)),
         new Column<T>("Key", line => string.Concat(key(line).Shared.Take(ShownKeyLength))),
     ];
+
+    private static string FormatScore(Row row)
+    {
+        string mean = FormatAverage(row.Scores.Select(score => score.Change.Points));
+        int passed = row.Runs.Count(run => run.IsPassed);
+        return row.Scores.Count == 0 || row.Scores.Count == passed
+            ? mean
+            : $"{mean} ({Format(row.Scores.Count)} of {Format(passed)} scored)";
+    }
+
+    private static string FormatAverage(IEnumerable<int> points) =>
+        points.Any() ? points.Average().ToString("0.00", CultureInfo.InvariantCulture) : NoneNamed;
 
     private static bool IsFlaggedOnly(RunResult run) =>
         run is { Flags.Count: > 0, HasPassedHidden: true, HasPassedCheck: true };
@@ -180,7 +201,7 @@ public static class Report
 
     private sealed record RowKey(int Tier, string Setup, BuildPlace Place, string Shared);
 
-    private sealed record Row(RowKey Key, IReadOnlyList<RunResult> Runs);
+    private sealed record Row(RowKey Key, IReadOnlyList<RunResult> Runs, IReadOnlyList<RunScore> Scores);
 
     private sealed record TokenLine(Row Row, Role Role, string Model, TokenCount Total)
     {

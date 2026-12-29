@@ -84,7 +84,7 @@ internal sealed class MockReviewedRun : IDisposable
 
     private static Finished CreateDone(string model) => Finish(WriterSession, model, "Done.");
 
-    private static Finished Finish(string session, string model, string reply)
+    public static Finished Finish(string session, string model, string reply)
     {
         object[] events =
         [

@@ -1,0 +1,50 @@
+using System.Text.RegularExpressions;
+using ModelBench.Sessions;
+
+namespace ModelBench.Tests.Mocks;
+
+internal sealed partial class MockJudgeSessions : ISessionRunner
+{
+    public const string SessionId = "judge-session";
+
+    public const string ModelId = "claude-fable-5-2";
+
+    private readonly List<SessionRequest> _requests = [];
+
+    public MockJudgeSessions() =>
+        Answer = prompt => MockReviewedRun.Finish(SessionId, ModelId, ScoreByMark(prompt));
+
+    public IReadOnlyList<SessionRequest> Requests => _requests;
+
+    public int ReferencePoints { get; set; } = 5;
+
+    public Func<string, ProcessOutcome> Answer { get; set; }
+
+    public Task<SessionRun> RunAsync(SessionRequest request)
+    {
+        _requests.Add(request);
+        return Task.FromResult(MockSessions.CreateRun(Answer(request.Prompt)));
+    }
+
+    public static IReadOnlyList<JudgedLetter> ReadLetters(string prompt) =>
+    [
+        .. LetteredChange().Split(prompt).Skip(1).Chunk(2).Select(part => new JudgedLetter(part[0], part[1])),
+    ];
+
+    public string ScoreByMark(string prompt) =>
+        string.Join('\n', ReadLetters(prompt).Select(change => $"{change.Letter}: {Grade(change.Diff)}"));
+
+    private int Grade(string diff)
+    {
+        Match mark = Mark().Match(diff);
+        return mark.Success ? mark.Value[^1] - '0' : ReferencePoints;
+    }
+
+    [GeneratedRegex("^## Change ([A-Z])$", RegexOptions.Multiline)]
+    private static partial Regex LetteredChange();
+
+    [GeneratedRegex("worth [1-5]")]
+    private static partial Regex Mark();
+}
+
+internal sealed record JudgedLetter(string Letter, string Diff);

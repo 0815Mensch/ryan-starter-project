@@ -57,6 +57,7 @@ Decided by the owner:
 - The superpowers plugin is not part of the with-skills setup.
 - After the first stage, its two best wrappers are also compared with skills (27 Dec 2026). The first run (choice A) and stages 1 and 2 stay as they are.
 - Fable at high effort makes and reviews every reference, and Fable is the judge: it scores the changes and matches the review test's findings (27 Dec 2026).
+- The judge is not told which change is the reference. It scores every change, the reference too, against a solution it would accept unchanged (29 Dec 2026, SFGR-560).
 - Between wrappers with the same number of passed runs, a free, open-source wrapper comes before Claude Code; then the fewest tokens decide (27 Dec 2026).
 - The review test runs with skills too, and reports the two apart (27 Dec 2026).
 - A sandbox around every local model, which reaches only the model server.
@@ -105,7 +106,7 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 
 ### Reference, judging, report
 - [ ] 13. Given `--reference`, then Fable at high effort solves the ticket with skills and without the hidden tests, and fresh Fable sessions at high effort review it until one finds nothing Critical or Important, at most 4 rounds. Its solving session gets the brief of criterion 35, and a last reply of `BLOCKED` stores no reference. Otherwise no reference is stored and the ticket is not used until a person has looked.
-- [ ] 14. Given `--judge`, then Fable scores passing changes from 1 to 5 by the rubric, blind, in groups of at most 4 that always include the reference. A change is scored once.
+- [ ] 14. Given `--judge`, then Fable scores passing changes from 1 to 5 by the rubric, blind, in groups of at most 4 that always include the reference. The judge is not told which change that is. A change is scored once.
 - [ ] 15. Given the report, then it shows per setup and tier: passes out of the runs made, flagged runs, those of them that passed both grades, failures per reason, the last replies of writers with skills (`READY`, `BLOCKED`, none readable), the mean score beside the reference's, and per role and model the tokens per run with one weighted figure (cost at API prices; none for local models).
 - [ ] 16. Given resumed sessions, then their running totals are counted once.
 
@@ -163,7 +164,7 @@ tools/model-bench/
 - Limits, all changeable: 200 turns and 60 minutes a session, 10 minutes a build.
 - Results are files in `bench-results/` (not committed): one folder per ticket, setup and repeat with the result, the transcripts, the change and the check log, under `runs/` for sandbox builds, `runs-local/` for builds on the computer and `runs-bwrap/` for builds in bubblewrap. Reports are built from these.
 - Local models are reached through a small proxy of the runner, which sets thinking, counts tokens and refuses the one API that cuts long prompts silently. Ollama stays on Windows; only the proxy talks to it.
-- Score rubric, against the reference: 5 as good or better; 4 small style or naming gaps; 3 works but clearly harder to maintain or untested edges; 2 a defect the tests missed or unasked changes; 1 would be rejected in review.
+- Score rubric, against a solution you would accept unchanged: 5 as good or better; 4 small style or naming gaps; 3 works but clearly harder to maintain or untested edges; 2 a defect the tests missed or unasked changes; 1 would be rejected in review.
 
 | Tier | Kind of work | Tickets |
 |---|---|---|

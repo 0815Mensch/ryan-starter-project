@@ -67,6 +67,9 @@ public static class ClaudeCommand
         return candidates.FirstOrDefault(File.Exists, ProgramNames[0]);
     }
 
+    private static string ListTools(Role role) =>
+        role == Role.Judge ? "" : string.Join(',', Enum.GetNames<SessionTool>());
+
     private static string[] ListArguments(SessionRequest request) =>
     [
         "-p",
@@ -79,7 +82,7 @@ public static class ClaudeCommand
         "--setting-sources", "",
         "--strict-mcp-config",
         "--disable-slash-commands",
-        "--tools", string.Join(',', Enum.GetNames<SessionTool>()),
+        "--tools", ListTools(request.Role),
         .. ListOption("--settings", request.SettingsFile),
         .. ListOption("--resume", request.ResumeId),
     ];

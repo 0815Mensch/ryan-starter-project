@@ -49,6 +49,14 @@ public sealed class ClaudeCommandTests : IDisposable
     }
 
     [Fact]
+    public void Assert_the_judge_gets_no_tools()
+    {
+        ProcessRequest command = Build(CreateRequest() with { Role = Role.Judge });
+
+        Assert.Equal("", ReadOption(command, "--tools"));
+    }
+
+    [Fact]
     public void Assert_user_settings_and_mcp_are_left_out()
     {
         ProcessRequest command = Build(CreateRequest());
