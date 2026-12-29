@@ -18,7 +18,7 @@ public sealed partial record GivenPath(string Text, string Folder, PathScope Sco
         }
 
         // Comes first: Windows would ask the server of a network path when it is resolved.
-        return IsOnOtherDrive() || ListReadings().Select(LinkFollower.Follow).Any(IsOutsideOfAll);
+        return IsOnOtherDrive() || Array.Exists(ListReadings(), LeadsOutside);
     }
 
     public IReadOnlyList<string> ListFolders() => IsOutside() ? [Folder] : ListReadings();
@@ -37,11 +37,14 @@ public sealed partial record GivenPath(string Text, string Folder, PathScope Sco
         ];
     }
 
-    private bool IsOutsideOfAll(string path) =>
-        !IsInside(path, Scope.WorkFolder) && !IsInside(path, Scope.SessionOutputFolder);
+    private bool LeadsOutside(string path) =>
+        !LinkFollower.TryFollow(path, out string followed)
+        || (!IsInside(followed, Scope.WorkFolder) && !IsInside(followed, Scope.SessionOutputFolder));
 
     private static bool IsInside(string path, string folder) =>
-        folder.Length > 0 && ShellPath.IsInside(path, LinkFollower.Follow(folder));
+        folder.Length > 0
+        && LinkFollower.TryFollow(folder, out string followed)
+        && ShellPath.IsInside(path, followed);
 
     private bool IsOnOtherDrive() =>
         ShellPath.StartsWithTwoSlashes(CleanText)

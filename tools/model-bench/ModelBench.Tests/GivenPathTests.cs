@@ -9,6 +9,8 @@ public sealed class GivenPathTests : IDisposable
 {
     private const string SecretFile = "secret.txt";
 
+    private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(1);
+
     private readonly TemporaryFolder _workFolder = TemporaryFolder.Create("test-given");
 
     private readonly TemporaryFolder _outside = TemporaryFolder.Create("test-outside");
@@ -18,6 +20,12 @@ public sealed class GivenPathTests : IDisposable
         Directory.CreateDirectory(Copy);
         Directory.CreateDirectory(DeepFolderOutside);
         File.WriteAllText(Path.Combine(_outside.Path, SecretFile), "a secret");
+    }
+
+    public enum Place
+    {
+        Inside,
+        Outside,
     }
 
     private string Copy => Workspace.LocateCopyFolder(_workFolder.Path);
@@ -41,7 +49,51 @@ public sealed class GivenPathTests : IDisposable
         LinkOrSkip.CreateFolderLink(Path.Combine(Copy, "chest"), DeepFolderOutside);
         LinkOrSkip.CreateFileLink(Path.Combine(Copy, "notes.txt"), target);
 
-        Assert.True(IsOutside("notes.txt"));
+        AssertLeadsOutside("notes.txt");
+    }
+
+    [Fact]
+    public void Assert_a_link_that_only_climbs_is_outside()
+    {
+        string target = Path.Combine("..", "..", Path.GetFileName(_outside.Path), SecretFile);
+        LinkOrSkip.CreateFileLink(Path.Combine(Copy, "notes.txt"), target);
+
+        AssertLeadsOutside("notes.txt");
+    }
+
+    [Theory]
+    [InlineData("""chest=$(printf 'chest\377'); ln -s "$1" "$chest"; ln -s "$chest" notes""")]
+    [InlineData(
+        """
+        name=$(printf 'n%.0s' {1..200}); ten=$(printf "$name/%.0s" {1..10})
+        mkdir -p "$ten"; ln -s "$ten" first
+        cd -P first; mkdir -p "$ten"; ln -s "$ten" second
+        cd second; mkdir -p "$ten"; ln -s "$ten" third
+        cd third; ln -s "$1" way
+        cd "$2"; ln -s first/second/third/way notes
+        """)]
+    public async Task Assert_a_link_that_cannot_be_read_whole_is_outside(string script)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Only Linux has such names and paths.");
+        await RunInCopyAsync(script);
+
+        AssertLeadsOutside($"notes/{SecretFile}");
+
+        await RunInCopyAsync("rm -rf ./*");
+    }
+
+    [Theory]
+    [InlineData(30, Place.Inside)]
+    [InlineData(41, Place.Outside)]
+    public void Assert_a_chain_with_too_many_links_is_outside(int links, Place place)
+    {
+        Directory.CreateDirectory(Path.Combine(Copy, "0"));
+        foreach (int link in Enumerable.Range(1, links))
+        {
+            LinkOrSkip.CreateFolderLink(Path.Combine(Copy, $"{link}"), $"{link - 1}");
+        }
+
+        Assert.Equal(place == Place.Outside, IsOutside($"{links}"));
     }
 
     [Fact]
@@ -90,6 +142,25 @@ public sealed class GivenPathTests : IDisposable
             OutsidePaths.FindInCalls([new ToolCall(Id: "toolu_glob", Name: "Glob", Input: input)], Scope);
 
         Assert.Equal(["Glob: chest/*"], found);
+    }
+
+    private void AssertLeadsOutside(string file)
+    {
+        Assert.Equal("a secret", File.ReadAllText(Path.Combine(Copy, file)));
+        Assert.True(IsOutside(file));
+    }
+
+    private async Task RunInCopyAsync(string script)
+    {
+        ProcessOutcome outcome = await ProcessRunner.RunAsync(new ProcessRequest(
+            FileName: "bash",
+            Arguments: ["-ec", script, "links", _outside.Path, Copy],
+            Environment: new Dictionary<string, string>(),
+            Folder: Copy,
+            Input: "",
+            TimeLimit: LongestWait));
+
+        Assert.Equal(new Finished(ExitCode: 0, Output: "", Errors: ""), outcome);
     }
 
     private bool IsOutside(string text) => new GivenPath(Text: text, Folder: Copy, Scope: Scope).IsOutside();

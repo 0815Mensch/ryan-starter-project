@@ -69,7 +69,7 @@ The settings of the hook and its log lie in `modelbench/guard-…` of the tempor
 
 A run in which the model gave a tool a path outside its [work folder](#the-folder-a-model-works-in) fails with `OutsidePath`, also when the call was refused. It is graded all the same. `Flags` in the result names each tool and path; a run that reached a limit keeps that reason and has its flags too.
 
-- Checked are the paths of `Read`, `Edit`, `Write`, `Glob` and `Grep` and those in shell commands. [In bubblewrap](#builds-in-bubblewrap), those in shell commands are not checked. `~`, `$HOME`, Windows paths and links are followed. A path is refused if it leads outside with these expanded or taken literally.
+- Checked are the paths of `Read`, `Edit`, `Write`, `Glob` and `Grep` and those in shell commands. [In bubblewrap](#builds-in-bubblewrap), those in shell commands are not checked. `~`, `$HOME`, Windows paths and links are followed. A path is refused if it leads outside with these expanded or taken literally, or if the guard cannot tell where its links lead.
 - Allowed outside are the null device and the files in which Claude Code saves long output of the same session.
 - In a command, search patterns, text for `echo` and here-documents do not count as paths. A path inside other quoted text, such as a script for `python3 -c`, is not found. The guard refuses such a command anyway.
 
