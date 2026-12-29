@@ -115,7 +115,10 @@ A plan is the set of decisions the implementer cannot make alone. A plan whose
 code blocks hold the program has written the code instead. Lines that decide
 nothing ("TBD", "handle edge cases", "add appropriate validation", "write tests
 for the above", a type or function no task defines) are the opposite failure:
-fix them before the plan review. Check that every spec requirement has a task, and that every name and signature matches across tasks.
+fix them before the plan review.
+
+Before the plan review, check that every spec requirement has a task, and that
+every name and signature matches across tasks.
 
 ## Step Granularity
 
