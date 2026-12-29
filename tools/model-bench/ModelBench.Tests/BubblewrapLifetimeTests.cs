@@ -73,7 +73,9 @@ public sealed class BubblewrapLifetimeTests : IAsyncLifetime
 
     private string TickFile => Path.Combine(_fixture.Copy, "ticks.txt");
 
-    private bool WaitForTick() => SpinWait.SpinUntil(() => File.Exists(TickFile), TimeToEnd);
+    private bool WaitForTick() => SpinWait.SpinUntil(HasTicked, TimeToEnd);
+
+    private bool HasTicked() => new FileInfo(TickFile) is { Exists: true, Length: > 0 };
 
     private async Task<ProcessOutcome> AskOnThreadThatEndsAsync(Func<Task<ProcessOutcome>> ask)
     {
