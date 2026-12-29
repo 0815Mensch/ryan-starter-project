@@ -25,12 +25,12 @@ public sealed class RunRecord(string runFolder) : IDisposable
         return folder;
     }
 
-    public void Add(Role role, ModelChoice model, SessionRun run, IReadOnlyList<string> flags)
+    public void Add(Role role, SessionRun run, IReadOnlyList<string> flags)
     {
         Totals.Add(role, run.Transcript);
         if (run is LocalRun local)
         {
-            Totals.AddServerUsage(role, model.Name, local.Usage);
+            Totals.AddServerUsage(role, local.Model, local.Usage);
         }
 
         _transcripts.Add(run.Process.Output);

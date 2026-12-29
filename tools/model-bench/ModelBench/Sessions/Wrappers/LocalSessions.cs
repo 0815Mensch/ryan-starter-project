@@ -70,7 +70,8 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
             process,
             CreateTranscriptWithoutToolCalls(request.Wrapper, result.SessionId),
             result.Outcome,
-            usage);
+            usage,
+            request.Model.Name);
 
     private Transcript CreateTranscriptWithoutToolCalls(Wrapper wrapper, string sessionId) =>
         Transcript.Read("") with
@@ -87,7 +88,12 @@ public sealed record LocalServices(
     IReadOnlyDictionary<string, string> WrapperVersions,
     int ProxyPort);
 
-public sealed record LocalRun(ProcessOutcome Process, Transcript Transcript, SessionOutcome End, ProxyUsage Usage)
+public sealed record LocalRun(
+    ProcessOutcome Process,
+    Transcript Transcript,
+    SessionOutcome End,
+    ProxyUsage Usage,
+    string Model)
     : SessionRun(Process, Transcript)
 {
     public override int Turns => Usage.Requests;

@@ -4,6 +4,7 @@ using ModelBench.Grading;
 using ModelBench.Local;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
 
 namespace ModelBench.Running;
 
@@ -20,6 +21,15 @@ public sealed class TicketRun
     private readonly ReviewLoop _reviewLoop;
 
     private readonly RunKeys _keys;
+
+    public TicketRun(
+        RepositoryFiles files,
+        ISessionRunner sessions,
+        Func<ModelChoice, Task<string>> resolveClaudeAsync,
+        RunOptions options)
+        : this(files, sessions, model => LocalModels.ResolveAsync(model, resolveClaudeAsync), options)
+    {
+    }
 
     public TicketRun(
         RepositoryFiles files,

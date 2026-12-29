@@ -17,10 +17,13 @@ public sealed class LocalModels(Uri serverAddress) : IDisposable
 
     private OllamaServer Server => new OllamaServer(_client);
 
-    public async Task<LoadedModel> LoadAsync(ModelChoice model, Func<ModelChoice, Task<string>> resolveClaudeAsync) =>
-        model.IsLocal
-            ? await Server.LoadAsync(model.Name)
-            : new LoadedModel(await resolveClaudeAsync(model), RunInputs.ModelsOwnContext);
+    public static async Task<LoadedModel> ResolveAsync(
+        ModelChoice claude,
+        Func<ModelChoice, Task<string>> resolveClaudeAsync) =>
+        new LoadedModel(await resolveClaudeAsync(claude), RunInputs.ModelsOwnContext);
+
+    public Task<LoadedModel> LoadAsync(ModelChoice model, Func<ModelChoice, Task<string>> resolveClaudeAsync) =>
+        model.IsLocal ? Server.LoadAsync(model.Name) : ResolveAsync(model, resolveClaudeAsync);
 
     public LocalSessions CreateSessions(RepositoryFiles files, SandboxProgram program)
     {

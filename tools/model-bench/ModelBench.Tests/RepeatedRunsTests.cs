@@ -285,17 +285,4 @@ public sealed class RepeatedRunsTests : IDisposable
             sessions,
             loadModelAsync,
             new RunOptions(_store, Limits, MockBuildHost.Passing));
-
-    private sealed class MockTime(DateTimeOffset start) : TimeProvider
-    {
-        private DateTimeOffset _now = start;
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            _now += dueTime;
-            return base.CreateTimer(callback, state, TimeSpan.Zero, period);
-        }
-    }
 }

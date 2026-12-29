@@ -42,7 +42,7 @@ public sealed class RoleSession(
             TurnsLeft = left.Turns,
             TimeLeft = left.Time,
         };
-        record.Add(start.Role, start.Model, run, FindFlags(run));
+        record.Add(start.Role, run, FindFlags(run));
         return ReadOutcome(run, isResumed);
     }
 

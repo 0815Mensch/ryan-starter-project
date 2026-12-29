@@ -212,9 +212,13 @@ internal sealed class MockSbx : IDisposable
 
     public static int FindFreePort()
     {
-        using TcpListener listener = new TcpListener(IPAddress.Loopback, port: 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
+        // Never listens: a program that another test is starting would keep a listener's port taken for a moment.
+        using Socket socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        IPEndPoint anyPort = new IPEndPoint(IPAddress.Loopback, port: 0);
+        socket.Bind(anyPort);
+        return socket.LocalEndPoint is IPEndPoint found
+            ? found.Port
+            : throw new InvalidOperationException("The socket has no port.");
     }
 
     private static string FormatRules(string type, string resources) =>
