@@ -4,13 +4,13 @@
 A push that does not build fails in CI and costs minutes. A git pre-push hook finds that out before the push. The merge guard, a Claude Code hook, refuses a merge of a pull request by any session but the coordinating one. It guards against mistakes, not against intent.
 
 The check takes long, so files that passed it with the current `origin/main` merged in are not checked a second
-time. This trusts the computer: a check run by hand also sees ignored files, and a new NuGet advisory or a changed
+time. On a branch, it also skips the tests of a tool or hook whose files are all as on `origin/main`; CI runs every test, also once a week. This trusts the computer: a check run by hand also sees ignored files, and a new NuGet advisory or a changed
 tool is not noticed.
 
 The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.
 
 ## Acceptance criteria
-- [x] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI, except as 30 says.
+- [ ] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI, except as 30 and 40 say.
 - [x] 2. Given a commit whose build or tests fail after that merge, when it is pushed, then the push is refused.
 - [x] 3. Given a commit that conflicts with `origin/main`, or that has a `<<<<<<<`, `|||||||` or `>>>>>>>` conflict marker line, when it is pushed, then the push is refused and the file is named.
 - [x] 4. Given `origin/main` cannot be fetched, when a commit is pushed, then the push is refused.
@@ -62,25 +62,45 @@ a shell gets its shellcheck only in the whole check, such as in CI.
 - [x] 11. Given a build error, when the check runs, then it fails and prints the error once, with file and line.
 - [x] 12. Given a failing test, when the check runs, then it fails and prints the test's name and message.
 - [x] 13. Given a package missing from or left over in a `packages.lock.json`, when the check runs, then it fails with a message.
-- [x] 14. Given a broken git hook or merge guard, when the check runs, also in CI, then it fails.
-- [x] 22. Given a failing Python test in `tools/local-bridge`, when the check runs, also in CI, then it fails and prints
+- [ ] 14. Given a broken git hook or merge guard, when the check runs its tests (40 to 43), as CI always does, then it fails.
+- [ ] 22. Given a failing Python test in `tools/local-bridge`, when the check runs these tests (40 to 43), as CI always does, then it fails and prints
   the test's name and message.
 - [x] 23. Given a machine without `uv`, when the check runs, then it fails with a message that says `uv` is missing and
   how to get it: `./install.sh` on Ubuntu, elsewhere the uv installation page.
 - [x] 24. Given a `tools/local-bridge/uv.lock` that does not match its `pyproject.toml`, when the check runs, then it
   fails with a message.
-- [x] 34. Given a checkout that builds, when the check runs, then the Python tests of `tools/local-bridge` run at the
-  same time as the .NET tests. It ends only after both have ended, and fails if either fails. Ctrl-C stops both.
+- [ ] 34. Given a checkout that builds, when the check runs the Python tests of
+  `tools/local-bridge` (40 to 43), then they run at the same time as the .NET tests. It ends only after both have ended, and fails if either fails. Ctrl-C stops both.
 - [x] 35. Given the ModelBench tests, when they run, then the classes of tests that build a project run beside each
   other and beside the other tests. Only the tests that change the process environment run apart from all others.
-- [x] 38. Given the check runs, then shellcheck and the three tests of the hooks and the check run beside restore and
-  build and beside each other, except that the test of the check runs after shellcheck, so that a new computer still
+- [ ] 38. Given the check runs, then shellcheck and those of the four tests of the hooks and the check that are due
+  (40 to 43) run beside restore and
+  build and beside each other, except that the test of the check and the test of the selection run after shellcheck, so that a new computer still
   downloads it once. Each prints its output in one piece. The .NET and Python tests start only after all of them and
   the build have passed. The check fails if any of them fails, and ends only after all it started have ended, also
   when restore or the build fails. Ctrl-C stops them all.
 - [x] 39. Given the tests in `tests/Starter.Tests`, when they run, then they run beside each other, also those of one
   class. The sample programs that `test_answer_checks_tell_right_answers_from_wrong_ones` in
   `tools/local-bridge/test_bench.py` compiles are compiled at the same time.
+
+### Only the tests whose files differ
+
+The tests of a tool or hook are: the four tests of the hooks, the check and this selection, the Python tests of
+`tools/local-bridge`, the tests of the model benchmark, of the Jira, PR status, open-PR check and wait-job tools, and
+the tool folder tests. `.githooks/select-tests.sh` lists the files each of them reads. Shellcheck, restore, build and
+all other .NET tests, such as those of the repository's own rules, always run.
+
+- [ ] 40. Given no file that such tests read differs from `origin/main`, when the check runs, then they do not run, and
+  one line of the output names them. A difference is a committed, staged, unstaged or untracked file that Git does not
+  ignore; a renamed file counts under both names.
+- [ ] 41. Given a file that such tests read differs, then they run. Given a file differs that every test reads (the
+  check, the selection, `install.sh`, `global.json` and the other build settings in the top folder), then all run.
+- [ ] 42. Given it cannot be told, then every test runs: the checked out branch is `main`, there is no `origin/main`,
+  nothing differs from it, a file is marked `skip-worktree` or `assume-unchanged`, a file name can only be printed
+  quoted, or a Git command fails.
+- [ ] 43. Given `CHECK_ALL_TESTS` is set and not empty, when the check runs, then every test runs.
+- [ ] 44. Given the CI workflow, then its check runs every test. Besides each pull request and push to `main`, it runs
+  every Monday on `main`, and it can be started by hand.
 
 ### Shellcheck
 
