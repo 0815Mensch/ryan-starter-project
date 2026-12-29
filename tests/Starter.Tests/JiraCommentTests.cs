@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using static Starter.Tests.JiraJson;
 
 namespace Starter.Tests;
 
@@ -48,7 +49,7 @@ public sealed class JiraCommentTests : IDisposable
         Assert.Equal("ABC-12 comment added.\n", run.Output);
         Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
         AssertSameJson(
-            BuildBody(BuildParagraph(BuildText(quoted)), BuildParagraph(BuildText(indented))),
+            BuildBody(Paragraph(Text(quoted)), Paragraph(Text(indented))),
             ReadSentBody());
     }
 
@@ -60,11 +61,11 @@ public sealed class JiraCommentTests : IDisposable
         JsonNode? texts = PostLine($"Soup: {SoupPage}, pie: {piePage}.");
 
         JsonArray expected = new JsonArray(
-            BuildText("Soup: "),
-            BuildLink(SoupPage),
-            BuildText(", pie: "),
-            BuildLink(piePage),
-            BuildText("."));
+            Text("Soup: "),
+            Link(SoupPage),
+            Text(", pie: "),
+            Link(piePage),
+            Text("."));
         AssertSameJson(expected, texts);
     }
 
@@ -166,23 +167,8 @@ public sealed class JiraCommentTests : IDisposable
         Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
     }
 
-    private static JsonObject BuildBody(params JsonNode[] paragraphs) => new JsonObject
-    {
-        ["body"] = new JsonObject { ["type"] = "doc", ["version"] = 1, ["content"] = new JsonArray(paragraphs) },
-    };
-
-    private static JsonObject BuildParagraph(params JsonNode[] texts) =>
-        new JsonObject { ["type"] = "paragraph", ["content"] = new JsonArray(texts) };
-
-    private static JsonObject BuildText(string text) => new JsonObject { ["type"] = "text", ["text"] = text };
-
-    private static JsonObject BuildLink(string address)
-    {
-        JsonObject link = BuildText(address);
-        JsonObject target = new JsonObject { ["href"] = address };
-        link["marks"] = new JsonArray(new JsonObject { ["type"] = "link", ["attrs"] = target });
-        return link;
-    }
+    private static JsonObject BuildBody(params JsonNode[] paragraphs) =>
+        new JsonObject { ["body"] = Doc(paragraphs) };
 
     private static string? ReadText(JsonNode? node) => node?["text"]?.GetValue<string>();
 
@@ -216,7 +202,4 @@ public sealed class JiraCommentTests : IDisposable
         Assert.Equal((int)JiraExitCode.WrongUsage, run.ExitCode);
         Assert.Empty(_jira.Requests);
     }
-
-    private static void AssertSameJson(JsonNode? expected, JsonNode? actual) =>
-        Assert.True(JsonNode.DeepEquals(expected, actual), actual?.ToJsonString());
 }

@@ -78,18 +78,23 @@ Epic:
 
 ## Writing to the tracker
 
-- In a cloud session, where `JIRA_SITE_URL` is set and the project's tracker is Jira, search, move, comment and assign with the script, several commands in one shell call. It prints about one line per ticket, and its commands do not count as tracker calls. Never use it on a PC: its login would sit in an environment variable that every program there can read. On a PC, use the tracker's own tools:
+- In a cloud session, where `JIRA_SITE_URL` is set and the project's tracker is Jira, search, read, create, edit, move, comment and assign with the script, several commands in one shell call. It prints about one line per ticket, `read` the whole ticket, and its commands do not count as tracker calls. Never use it on a PC: its login would sit in an environment variable that every program there can read. On a PC, use the tracker's own tools:
 
   ```
   dotnet run tools/jira/Jira.cs -- search 'project = ABC AND status = "Human Review"'
+  dotnet run tools/jira/Jira.cs -- read ABC-12
+  dotnet run tools/jira/Jira.cs -- create ABC Story ticket.md --parent ABC-1 --label my-repo
+  dotnet run tools/jira/Jira.cs -- edit ABC-12 ticket.md
   dotnet run tools/jira/Jira.cs -- move ABC-12 "In Progress"
   dotnet run tools/jira/Jira.cs -- comment ABC-12 comment.txt
   dotnet run tools/jira/Jira.cs -- assign ABC-12 "Lena Stove"
   ```
 
-  The comment file is plain text in UTF-8, each line a paragraph. If a comment got no answer, look in the ticket before you send it again. Everything else, such as a new ticket or a description, goes through the tracker's own tools.
+  `create` makes a Story, Bug or Epic. The file of `create` and `edit` is UTF-8: a line `Summary: <title>`, then the description. `create` needs both, `edit` changes what the file holds. In a description, `#` to `######` head a section, `- ` is a bullet, `1. ` a number, `- [ ] ` a checkbox; indent a line under a bullet or number to put it inside. Code goes in backticks or fences, a named link is `[text](address)`, and every other line is its own paragraph.
+  `edit` replaces the whole description. To change a part, copy what `read` prints under `Description:`, indent included, and change that. Formatting other than code and links is lost. If `edit` refuses, change the ticket with the tracker's own tools or ask the user.
+  The comment file is plain text in UTF-8, each line a paragraph. If `create` or `comment` got no answer, search or read before you send it again. Everything else goes through the tracker's own tools.
 - Make every tracker call yourself, however many: through the script or the tracker's own tools above. For a new ticket, give the parent and the label in the same call.
-- Jira: send descriptions as HTML (`contentFormat: html`): a markdown `- [ ]` is stored as plain text. Checkboxes:
+- Jira, with the tracker's own tools: send descriptions as HTML (`contentFormat: html`): a markdown `- [ ]` is stored as plain text. Checkboxes:
   `<ul data-type="task-list"><li data-type="task-item"><input type="checkbox"> criterion</li></ul>`
   A ticked one has `<input type="checkbox" checked>`.
 - After the merge, switch spec links that point to the PR branch to main.

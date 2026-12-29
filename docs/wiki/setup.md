@@ -78,7 +78,7 @@ EOF
 
 ## Jira script (optional, cloud sessions only)
 
-For a project whose tickets are in Jira Cloud: [the script](../../specs/jira/spec.md) searches, moves, comments and assigns them. It needs the address of your site and a login: the e-mail address of your Atlassian account and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). Create it without scopes: a token with scopes does not work on the site's own address. Yours can do all that your account can, so let it expire soon.
+For a project whose tickets are in Jira Cloud: [the script](../../specs/jira/spec.md) searches, reads, creates, edits, moves, comments on and assigns them. It needs the address of your site and a login: the e-mail address of your Atlassian account and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). Create it without scopes: a token with scopes does not work on the site's own address. Yours can do all that your account can, so let it expire soon.
 
 **Use it only in a cloud session, never on a PC.** The login must sit in a network secret, which the network adds to each request and no session sees. On a PC it would have to be an environment variable of your user, and every program you run, Claude Code sessions too, can read those. On a PC, use the tracker's own connector instead and leave `JIRA_SITE_URL` unset.
 
