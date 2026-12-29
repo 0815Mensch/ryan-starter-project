@@ -15,34 +15,38 @@ public sealed class FirstStage(RepeatedRuns runs, TicketRun run, RepositoryFiles
         IReadOnlyList<ModelChoice> models)
     {
         StageCall call = new StageCall(wrappers, models);
-        Ticket[] tickets = FindTickets();
-        Dictionary<StageRun, RunKey> currentKeys = await CreateKeysAsync(call, tickets);
-        await RunUntilOneStoresNothingAsync(call, tickets);
+        PlannedRun[] planned = PlanRuns(call, FindTickets());
+        Dictionary<StageRun, RunKey> currentKeys = await CreateKeysAsync(planned);
+        await RunUntilOneStoresNothingAsync(planned);
         IReadOnlyList<RunResult> stored = new ResultStore(resultsFolder).ReadAll();
         StageReportResult report = StageReport.Write(stored, call, currentKeys);
         await new StageRecords(resultsFolder).SaveAsync(report);
         return report;
     }
 
-    private async Task<Dictionary<StageRun, RunKey>> CreateKeysAsync(StageCall call, Ticket[] tickets)
+    private static PlannedRun[] PlanRuns(StageCall call, Ticket[] tickets) =>
+    [
+        .. call.ListSetups()
+            .SelectMany(setup => tickets.Select(ticket => new PlannedRun(setup, ticket))),
+    ];
+
+    private async Task<Dictionary<StageRun, RunKey>> CreateKeysAsync(PlannedRun[] planned)
     {
         Dictionary<StageRun, RunKey> keys = [];
-        foreach ((Setup setup, Ticket ticket) in call.ListSetups()
-            .SelectMany(setup => tickets.Select(ticket => (setup, ticket))))
+        foreach (PlannedRun next in planned)
         {
-            StageRun stageRun = new StageRun(Setup: setup.FolderName, Ticket: ticket.Name);
-            keys[stageRun] = await run.CreateKeyAsync(ticket, setup);
+            StageRun stageRun = new StageRun(Setup: next.Setup.FolderName, Ticket: next.Ticket.Name);
+            keys[stageRun] = await run.CreateKeyAsync(next.Ticket, next.Setup);
         }
 
         return keys;
     }
 
-    private async Task RunUntilOneStoresNothingAsync(StageCall call, Ticket[] tickets)
+    private async Task RunUntilOneStoresNothingAsync(PlannedRun[] planned)
     {
-        foreach ((Setup setup, Ticket ticket) in call.ListSetups()
-            .SelectMany(setup => tickets.Select(ticket => (setup, ticket))))
+        foreach (PlannedRun next in planned)
         {
-            if ((await runs.RunAsync(ticket, setup, repeats: 1)).Count == 0)
+            if ((await runs.RunAsync(next.Ticket, next.Setup, repeats: 1)).Count == 0)
             {
                 return;
             }
@@ -58,6 +62,8 @@ public sealed class FirstStage(RepeatedRuns runs, TicketRun run, RepositoryFiles
                 ?? throw new InvalidOperationException($"The first stage needs the ticket {name}.")),
         ];
     }
+
+    private sealed record PlannedRun(Setup Setup, Ticket Ticket);
 }
 
 public sealed record StageCall(IReadOnlyList<Wrapper> Wrappers, IReadOnlyList<ModelChoice> Models)
