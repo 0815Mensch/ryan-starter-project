@@ -22,8 +22,9 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--build-minutes <n>` | Time of each of the two builds that grade a run, and of the check before a review | 10 |
 | `--builds <place>` | Where those builds run: `sandbox`, [in Docker Sandboxes](#builds-in-the-sandbox), `bwrap`, [in bubblewrap](#builds-in-bubblewrap), or `local`, on this computer | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
-| `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report` or `--self-test` | Runs the setups |
-| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
+| `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge` or `--self-test` | Runs the setups |
+| `--judge` | [Scores the current passing changes and their references](#score-the-changes). Refused with a setup, `--ticket`, `--report`, `--regrade` or `--self-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
+| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
 
 A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
@@ -222,6 +223,8 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 | `transcript-1.jsonl` | The standard output of the writer's session. With a reviewer, `transcript-2.jsonl` is the first review, `transcript-3.jsonl` the first fix, and so on |
 | `stopped.jsonl` | The same of the session that ended a run without a result. The next attempt removes it |
 
+`scores/<ticket>/<hash of the change>.json` holds a [score](#score-the-changes).
+
 `<repeat>.work-folders`, beside the folder of a run, lists the work and guard folders of its last attempts, the reviewer's too. The next attempt empties those that a killed runner left behind.
 
 For a local role the tokens are those Ollama reported, at no cost, and `ServerRequests` in `result.json` is the number of requests the proxy passed on.
@@ -229,6 +232,22 @@ For a local role the tokens are those Ollama reported, at no cost, and `ServerRe
 Tokens of a session that was cut off are counted from the messages it sent. They are too low then, and `IsCostComplete` is `false`.
 
 [writer.md](writer.md) is the prompt the writer gets. The ticket follows it.
+
+## Score the changes
+
+    dotnet run --project tools/model-bench/ModelBench -- --judge
+
+A judge scores each passing change from 1 to 5 against a solution it would accept unchanged, by the rubric of [judge.md](judge.md). The judge is `fable@high` with no tools. Its sessions count against your limits.
+
+It sees judge.md, the ticket and at most 4 changes under the letters A to D: the ticket's reference and up to 3 others, in a random order. It is not told which one is the reference, and it sees no setup. Of each change it sees only the files under `src/` and `tests/`, so the specs a run with skills wrote cannot give it away.
+
+- Scored are the passing runs of the ticket as it is now, from every build place. A ticket without a `reference.diff` is left out and named.
+- Equal changes share one score. A score is kept in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the reference and judge.md, and the judge's model and session. It is made again only if one of the first four or the model changes.
+- The reference is in every group and gets its score from its first one.
+- An answer that does not score every letter exactly once stores nothing for that group. The command goes on and ends with a failure.
+- A usage limit or a failed session stops the command, which does not wait. Give it again later: what is scored stays.
+
+After a new Fable model, run `--judge` again before `--report`: the report shows a change's score only if the same model scored its reference.
 
 ## The report
 
@@ -249,6 +268,9 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 | Failures | Runs per failure reason |
 | Wrapper versions | The versions of Claude Code. Runs of differing versions count together |
 | Subagent models | Models used beside the one of the session. A subagent on the session's own model cannot be told apart from it |
+| Score | The mean [score](#score-the-changes) of the row's passing runs that have one, with their number if not all have one. `none` without a score |
+| Reference score | The mean score of the reference for the same runs: compare the two |
+| Judge | The model that gave the scores |
 
 The second table has a line per role and model: the mean tokens of a run of the row, and Claude Code's cost at API prices. The cost is `none` for a local model, and marked `too low` if a run of the row was cut off in that role.
 

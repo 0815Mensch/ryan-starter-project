@@ -1,7 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using ModelBench.Copies;
 using ModelBench.Sessions;
 
@@ -17,8 +15,6 @@ public sealed class ResultStore(string resultsFolder)
 
     private const string ResultFile = "result.json";
 
-    private const string UnwrittenSuffix = ".tmp";
-
     private const string WorkFoldersSuffix = ".work-folders";
 
     private static readonly Dictionary<BuildPlace, string> PlaceFolders = new Dictionary<BuildPlace, string>
@@ -28,33 +24,8 @@ public sealed class ResultStore(string resultsFolder)
         [BuildPlace.Bubblewrap] = "runs-bwrap",
     };
 
-    private static readonly JsonSerializerOptions Format = new JsonSerializerOptions
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
-        RespectNullableAnnotations = true,
-        RespectRequiredConstructorParameters = true,
-    };
-
-    public static bool TryRead(string folder, [NotNullWhen(true)] out RunResult? result)
-    {
-        string file = Path.Combine(folder, ResultFile);
-        result = null;
-        if (!File.Exists(file))
-        {
-            return false;
-        }
-
-        try
-        {
-            result = JsonSerializer.Deserialize<RunResult>(File.ReadAllText(file), Format);
-            return result is not null;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-    }
+    public static bool TryRead(string folder, [NotNullWhen(true)] out RunResult? result) =>
+        JsonFile.TryRead(Path.Combine(folder, ResultFile), out result);
 
     public static void RecordWorkFolder(string runFolder, string workFolder)
     {
@@ -89,14 +60,10 @@ public sealed class ResultStore(string resultsFolder)
         return folder;
     }
 
-    public void Save(RunResult result)
-    {
-        string folder = LocateRun(result.Ticket, result.Setup, result.Repeat, result.Place);
-        Directory.CreateDirectory(folder);
-        string file = Path.Combine(folder, ResultFile);
-        File.WriteAllText(file + UnwrittenSuffix, JsonSerializer.Serialize(result, Format));
-        File.Move(file + UnwrittenSuffix, file, overwrite: true);
-    }
+    public void Save(RunResult result) =>
+        JsonFile.Write(Path.Combine(LocateRun(result), ResultFile), result);
+
+    public string ReadChange(RunResult result) => File.ReadAllText(Path.Combine(LocateRun(result), ChangeFile));
 
     public IReadOnlyList<RunResult> ReadAll() => [.. PlaceFolders.Values.SelectMany(ReadPlace)];
 
@@ -113,6 +80,9 @@ public sealed class ResultStore(string resultsFolder)
             }
         }
     }
+
+    private string LocateRun(RunResult result) =>
+        LocateRun(result.Ticket, result.Setup, result.Repeat, result.Place);
 
     private string LocateRun(string ticket, string setup, int repeat, BuildPlace place) =>
         Path.Combine(

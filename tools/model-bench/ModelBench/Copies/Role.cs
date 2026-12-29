@@ -4,4 +4,5 @@ public enum Role
 {
     Writer,
     Reviewer,
+    Judge,
 }

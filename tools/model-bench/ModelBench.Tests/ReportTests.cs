@@ -2,6 +2,7 @@ using ModelBench.Copies;
 using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sessions;
+using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
@@ -67,10 +68,10 @@ public sealed class ReportTests
 
         string report = Write(Passed, redCheck, Fail(FailReason.TurnCap));
 
-        Assert.Equal(["1 of 3"], ReadColumn(report, "Passed"));
-        Assert.Equal(["3"], ReadColumn(report, "Runs made"));
-        Assert.Equal(["1"], ReadColumn(report, "Flagged"));
-        Assert.Equal(["1"], ReadColumn(report, "Check failures"));
+        Assert.Equal(["1 of 3"], ReportColumns.Read(report, "Passed"));
+        Assert.Equal(["3"], ReportColumns.Read(report, "Runs made"));
+        Assert.Equal(["1"], ReportColumns.Read(report, "Flagged"));
+        Assert.Equal(["1"], ReportColumns.Read(report, "Check failures"));
     }
 
     [Fact]
@@ -89,8 +90,8 @@ public sealed class ReportTests
             flagged with { HasPassedHidden = false },
             flagged with { HasPassedCheck = false });
 
-        Assert.Equal(["3"], ReadColumn(report, "Flagged"));
-        Assert.Equal(["1"], ReadColumn(report, "Flagged, both grades passed"));
+        Assert.Equal(["3"], ReportColumns.Read(report, "Flagged"));
+        Assert.Equal(["1"], ReportColumns.Read(report, "Flagged, both grades passed"));
     }
 
     [Fact]
@@ -100,8 +101,8 @@ public sealed class ReportTests
 
         string report = Write(Passed, other);
 
-        Assert.Equal(["shared-a", "shared-b"], ReadColumn(report, "Key"));
-        Assert.Equal(["1", "1"], ReadColumn(report, "Runs made"));
+        Assert.Equal(["shared-a", "shared-b"], ReportColumns.Read(report, "Key"));
+        Assert.Equal(["1", "1"], ReportColumns.Read(report, "Runs made"));
     }
 
     [Fact]
@@ -109,8 +110,8 @@ public sealed class ReportTests
     {
         string report = Write(Passed, Passed with { Place = BuildPlace.Sandbox });
 
-        Assert.Equal(["local", "sandbox"], ReadColumn(report, "Built"));
-        Assert.Equal(["1", "1"], ReadColumn(report, "Runs made"));
+        Assert.Equal(["local", "sandbox"], ReportColumns.Read(report, "Built"));
+        Assert.Equal(["1", "1"], ReportColumns.Read(report, "Runs made"));
     }
 
     [Fact]
@@ -120,7 +121,7 @@ public sealed class ReportTests
 
         string report = Write(Passed, regraded);
 
-        Assert.Equal(["no", "yes"], ReadColumn(report, "Regraded"));
+        Assert.Equal(["no", "yes"], ReportColumns.Read(report, "Regraded"));
     }
 
     [Theory]
@@ -132,7 +133,7 @@ public sealed class ReportTests
 
         string report = Write(Passed, outdated);
 
-        Assert.Equal(["1"], ReadColumn(report, "Runs made"));
+        Assert.Equal(["1"], ReportColumns.Read(report, "Runs made"));
         Assert.Contains($"changed or is gone: {ticket} (runs: 1)", report, StringComparison.Ordinal);
     }
 
@@ -144,8 +145,8 @@ public sealed class ReportTests
 
         string report = Write(newer, older);
 
-        Assert.Equal(["2"], ReadColumn(report, "Runs made"));
-        Assert.Equal(["writer 2.1.0, writer 2.1.1"], ReadColumn(report, "Wrapper versions"));
+        Assert.Equal(["2"], ReportColumns.Read(report, "Runs made"));
+        Assert.Equal(["writer 2.1.0, writer 2.1.1"], ReportColumns.Read(report, "Wrapper versions"));
     }
 
     [Fact]
@@ -159,13 +160,13 @@ public sealed class ReportTests
 
         string report = Write(first, second);
 
-        Assert.Equal(["writer", "reviewer"], ReadColumn(report, "Role"));
-        Assert.Equal([HaikuId, SonnetId], ReadColumn(report, "Model"));
-        Assert.Equal(["200", "150"], ReadColumn(report, "Input"));
-        Assert.Equal(["20", "15"], ReadColumn(report, "Output"));
-        Assert.Equal(["3,000", "2,000"], ReadColumn(report, "Cache write"));
-        Assert.Equal(["40,000", "25,000"], ReadColumn(report, "Cache read"));
-        Assert.Equal(["0.0300", "0.0200"], ReadColumn(report, "Cost in USD"));
+        Assert.Equal(["writer", "reviewer"], ReportColumns.Read(report, "Role"));
+        Assert.Equal([HaikuId, SonnetId], ReportColumns.Read(report, "Model"));
+        Assert.Equal(["200", "150"], ReportColumns.Read(report, "Input"));
+        Assert.Equal(["20", "15"], ReportColumns.Read(report, "Output"));
+        Assert.Equal(["3,000", "2,000"], ReportColumns.Read(report, "Cache write"));
+        Assert.Equal(["40,000", "25,000"], ReportColumns.Read(report, "Cache read"));
+        Assert.Equal(["0.0300", "0.0200"], ReportColumns.Read(report, "Cost in USD"));
     }
 
     [Fact]
@@ -179,8 +180,8 @@ public sealed class ReportTests
 
         string report = Write(local);
 
-        Assert.Equal(["none"], ReadColumn(report, "Cost in USD"));
-        Assert.Equal(["none"], ReadColumn(report, "Subagent models"));
+        Assert.Equal(["none"], ReportColumns.Read(report, "Cost in USD"));
+        Assert.Equal(["none"], ReportColumns.Read(report, "Subagent models"));
     }
 
     [Fact]
@@ -192,7 +193,7 @@ public sealed class ReportTests
             Fail(FailReason.HiddenTestsFailed),
             Passed);
 
-        Assert.Equal(["TurnCap 1, HiddenTestsFailed 2"], ReadColumn(report, "Failures"));
+        Assert.Equal(["TurnCap 1, HiddenTestsFailed 2"], ReportColumns.Read(report, "Failures"));
     }
 
     [Fact]
@@ -211,7 +212,7 @@ public sealed class ReportTests
 
         string report = Write(first, second);
 
-        Assert.Equal(["0.0200 (too low)", "0.0300"], ReadColumn(report, "Cost in USD"));
+        Assert.Equal(["0.0200 (too low)", "0.0300"], ReportColumns.Read(report, "Cost in USD"));
     }
 
     [Fact]
@@ -231,7 +232,7 @@ public sealed class ReportTests
 
         string report = Write(skilled);
 
-        Assert.Equal([$"{HaikuId}, {OpusId}"], ReadColumn(report, "Subagent models"));
+        Assert.Equal([$"{HaikuId}, {OpusId}"], ReportColumns.Read(report, "Subagent models"));
     }
 
     [Fact]
@@ -253,8 +254,8 @@ public sealed class ReportTests
 
         string report = Write(Passed, skilled);
 
-        Assert.Equal(["haiku@low", "haiku@low+skills"], ReadColumn(report, "Setup"));
-        Assert.Equal(["1 of 1", "1 of 1"], ReadColumn(report, "Passed"));
+        Assert.Equal(["haiku@low", "haiku@low+skills"], ReportColumns.Read(report, "Setup"));
+        Assert.Equal(["1 of 1", "1 of 1"], ReportColumns.Read(report, "Passed"));
     }
 
     private static RunResult Fail(FailReason reason) =>
@@ -262,18 +263,5 @@ public sealed class ReportTests
 
     private static RoleUsage Use(Role role, string model, TokenCount tokens) => new RoleUsage(role, model, tokens);
 
-    private static string Write(params RunResult[] results) => Report.Write(results, CurrentKeys);
-
-    private static string[] ReadColumn(string report, string header)
-    {
-        (int Column, string[][] Rows) table = report
-            .Split("\n\n")
-            .Where(block => block.StartsWith('|'))
-            .Select(block => block.TrimEnd('\n').Split('\n').Select(ReadCells).ToArray())
-            .Select(rows => (Column: Array.IndexOf(rows[0], header), Rows: rows))
-            .First(candidate => candidate.Column >= 0);
-        return [.. table.Rows.Skip(2).Select(row => row[table.Column])];
-    }
-
-    private static string[] ReadCells(string row) => [.. row.Trim('|').Split('|').Select(cell => cell.Trim())];
+    private static string Write(params RunResult[] results) => Report.Write(results, CurrentKeys, scores: []);
 }
