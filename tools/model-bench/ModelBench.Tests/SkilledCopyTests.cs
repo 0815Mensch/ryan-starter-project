@@ -220,6 +220,32 @@ public sealed class SkilledCopyTests : IDisposable
         Assert.EndsWith("bench\n", finished.Output, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Assert_the_start_commit_does_not_depend_on_the_time()
+    {
+        Workspace copy = CreateCopy(CopyKind.WithSkills);
+
+        string dates = RunGit(copy, "log", "-1", "--format=%ad %cd", "--date=iso-strict").Trim();
+
+        Assert.Equal($"{Git.FixedDate} {Git.FixedDate}", dates);
+    }
+
+    [Fact]
+    public void Assert_git_runs_in_no_repository_made_of_plain_files()
+    {
+        Workspace copy = CreateCopy(CopyKind.WithSkills);
+        string made = Path.Combine(copy.TempFolder, "made");
+        TestFile.Write(Path.Combine(made, "HEAD"), "ref: refs/heads/main\n");
+        TestFile.Write(Path.Combine(made, "config"), "[core]\nbare = true\n");
+        Directory.CreateDirectory(Path.Combine(made, "objects"));
+        Directory.CreateDirectory(Path.Combine(made, "refs"));
+
+        InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(
+            () => Git.Run(made, copy.GitEnvironment, "fetch", "origin"));
+
+        Assert.Contains("safe.bareRepository", refusal.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Theory]
     [InlineData("CLAUDE.md")]
     [InlineData(".claude/CLAUDE.md")]
@@ -245,7 +271,7 @@ public sealed class SkilledCopyTests : IDisposable
         Git.Run(copy.Root, copy.GitEnvironment, arguments);
 
     private static string RunGitInOrigin(Workspace copy, params string[] arguments) =>
-        Git.Run(copy.OriginFolder, copy.GitEnvironment, arguments);
+        Git.Run(copy.WorkFolder, copy.GitEnvironment, [$"--git-dir={copy.OriginFolder}", .. arguments]);
 
     private static void CommitNotesAndPush(Workspace copy, string branch)
     {

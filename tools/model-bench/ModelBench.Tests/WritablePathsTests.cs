@@ -37,6 +37,13 @@ public sealed class WritablePathsTests : IDisposable
     [InlineData("../tmp/clone/tools/new.cs")]
     [InlineData("../origin.git/hooks/pre-receive")]
     [InlineData("../git-settings")]
+    [InlineData("GIT~1/config")]
+    [InlineData("claude~2/settings.json")]
+    [InlineData("githoo~1/check")]
+    [InlineData(".git. /config")]
+    [InlineData(".git::$INDEX_ALLOCATION/config")]
+    [InlineData("tools./new.cs")]
+    [InlineData("tools::$INDEX_ALLOCATION/new.cs")]
     public void Assert_nothing_is_written_under_git_claude_githooks_or_tools(string file)
     {
         Assert.IsType<Refused>(JudgeWrite(file, _skilled));

@@ -8,8 +8,6 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
 {
     private const string Form = "writer[@level][/reviewer[@level]][+skills]";
 
-    private Part LocalPart => new Part(Writer.IsLocal || Reviewer.IsLocal, "a local model");
-
     public string FolderName => $"{Writer}{Reviewer.FolderPart}{(UsesSkills ? "+skills" : "")}".Replace(':', '=');
 
     public static Setup FromFolderName(string folderName) => Parse(folderName.Replace(',', '/').Replace('=', ':'));
@@ -44,6 +42,8 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
         string[] used = [.. parts.Where(part => part.IsUsed).Select(part => part.Name)];
         return used.Length == 0 ? "" : $"{reason}: a setup with {string.Join(", ", used)}.";
     }
+
+    private Part LocalPart => new Part(Writer.IsLocal || Reviewer.IsLocal, "a local model");
 
     private Part[] ListSpecialParts() => [new Part(UsesSkills, "skills"), LocalPart];
 

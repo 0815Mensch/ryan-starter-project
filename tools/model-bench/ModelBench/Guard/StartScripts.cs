@@ -4,7 +4,9 @@ namespace ModelBench.Guard;
 
 public static class StartScripts
 {
-    public const string CheckFile = ".githooks/check";
+    public const string HooksFolder = ".githooks";
+
+    public const string CheckFile = HooksFolder + "/check";
 
     public const string WaitJobFile = "tools/wait-job/WaitJob.cs";
 

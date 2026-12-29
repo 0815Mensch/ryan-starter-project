@@ -14,6 +14,8 @@ public sealed partial record ExpectedArgument
         "-m", "--max-count",
     ];
 
+    private static readonly string[] GitFormatOptions = ["--format", "--pretty"];
+
     private static readonly Dictionary<string, Argument> GrepOptions = CreateOptions(
         text: [.. ContextOptions, "-d", "-D", "--include", "--exclude", "--exclude-dir"],
         pattern: ["-e", "--regexp"],
@@ -43,7 +45,7 @@ public sealed partial record ExpectedArgument
                 ],
                 pattern: ["-e", "--regexp"],
                 path: ["-f", "--file"],
-                noPattern: "--files")),
+                standalone: "--files")),
             ["sed"] = new ProgramArguments(Argument.Pattern, CreateOptions(
                 text: [],
                 pattern: ["-e", "--expression"],
@@ -67,9 +69,10 @@ public sealed partial record ExpectedArgument
                 pattern: [],
                 path: [])),
             ["git"] = new ProgramArguments(Argument.Path, CreateOptions(
-                text: ["-m", "--message", "--format", "--pretty", "--grep", "-S", "-G"],
+                text: ["-m", "--message", "--grep", "-S", "-G"],
                 pattern: [],
-                path: [])),
+                path: [],
+                standalone: GitFormatOptions)),
         };
 
     public static readonly ExpectedArgument FirstOfCommand = new ExpectedArgument();
@@ -112,11 +115,11 @@ public sealed partial record ExpectedArgument
         string[] text,
         string[] pattern,
         string[] path,
-        params string[] noPattern) =>
+        params string[] standalone) =>
         text.Select(name => KeyValuePair.Create(name, Argument.Text))
             .Concat(pattern.Select(name => KeyValuePair.Create(name, Argument.Pattern)))
             .Concat(path.Select(name => KeyValuePair.Create(name, Argument.Path)))
-            .Concat(noPattern.Select(name => KeyValuePair.Create(name, Argument.NoPattern)))
+            .Concat(standalone.Select(name => KeyValuePair.Create(name, Argument.Standalone)))
             .ToDictionary(StringComparer.Ordinal);
 
     private static bool IsOption(string word) => word.StartsWith('-');
@@ -125,7 +128,7 @@ public sealed partial record ExpectedArgument
 
     private ExpectedArgument AfterOption(Argument kind, bool hasValue) => kind switch
     {
-        Argument.NoPattern => this with { Positional = Argument.Path },
+        Argument.Standalone => this with { Positional = Argument.Path },
         Argument.Pattern or Argument.Path when hasValue => this with { Positional = Argument.Path },
         _ => this with { OptionValue = hasValue ? Argument.None : kind },
     };
@@ -152,6 +155,6 @@ public enum Argument
     Path,
     Folder,
     Pattern,
-    NoPattern,
+    Standalone,
     Text,
 }

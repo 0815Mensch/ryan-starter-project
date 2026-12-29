@@ -89,7 +89,6 @@ public static class GuardHook
             SessionOutputFolder: guarded.Select(call => call.SessionOutputFolder).LastOrDefault(""),
             IsShellClosedIn: wrapper.IsSandbox);
 
-        // The guard judged its calls from the folder the shell was in, which the transcript does not say.
         IEnumerable<string> judged = guarded.Select(call => call.Call.Id);
         ToolCall[] others = [.. transcript.ToolCalls.ExceptBy(judged, call => call.Id)];
         return

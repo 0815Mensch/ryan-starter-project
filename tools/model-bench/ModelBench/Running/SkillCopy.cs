@@ -40,8 +40,9 @@ public static class SkillCopy
     public static void FetchOrigin(Workspace from, Workspace to)
     {
         Git.Run(
-            to.OriginFolder,
+            to.WorkFolder,
             to.GitEnvironment,
+            $"--git-dir={to.OriginFolder}",
             "fetch",
             "--quiet",
             from.OriginFolder,

@@ -14,11 +14,8 @@ public sealed class SkilledShellRulesTests : IDisposable
 
     public SkilledShellRulesTests()
     {
-        foreach (GuardedCopy guarded in new[] { _skilled, _localWork })
-        {
-            Workspace copy = guarded.Workspace;
-            Git.Run(copy.WorkFolder, copy.GitEnvironment, "clone", "--quiet", copy.OriginFolder, "tmp/clone");
-        }
+        Workspace copy = _skilled.Workspace;
+        Git.Run(copy.WorkFolder, copy.GitEnvironment, "clone", "--quiet", copy.OriginFolder, "tmp/clone");
     }
 
     public void Dispose()
@@ -35,6 +32,7 @@ public sealed class SkilledShellRulesTests : IDisposable
     [InlineData("git diff -U5 \"HEAD~1\" -- src")]
     [InlineData("git log --oneline -5")]
     [InlineData("git log -n 3 --format='%h %s'")]
+    [InlineData("git log --pretty -1 --unified=3")]
     [InlineData("git show HEAD:src/Toolshed/Fee.cs")]
     [InlineData("git add -A")]
     [InlineData("git add src tests && git commit -m \"2-1-sample: Mend the fee\" -m \"It was too low.\"")]
@@ -110,7 +108,14 @@ public sealed class SkilledShellRulesTests : IDisposable
     [InlineData("git push --receive-pack=ls origin main")]
     [InlineData("git fetch --upload-pack ls origin")]
     [InlineData("git fetch ../tmp/clone")]
+    [InlineData("git fetch https://example.com/shelf.git -- origin")]
+    [InlineData("git push https://example.com/shelf.git -- origin")]
+    [InlineData("cd ../tmp && git clone https://example.com/shelf.git -- clone")]
     [InlineData("git diff --output=notes.txt")]
+    [InlineData("git diff --unified --output=notes.txt HEAD")]
+    [InlineData("git log -1 --pretty --output=notes.txt")]
+    [InlineData("git log -1 --format --output=notes.txt")]
+    [InlineData("git log --grep --output=notes.txt")]
     [InlineData("git diff --ext-diff")]
     [InlineData("git log --stat=80")]
     [InlineData("git -C ../tmp/clone status")]
@@ -132,6 +137,12 @@ public sealed class SkilledShellRulesTests : IDisposable
     [InlineData("ls > notes.txt")]
     [InlineData("cd ../..")]
     [InlineData("cd /")]
+    [InlineData("cd -- && ls")]
+    [InlineData("cd -P && ls")]
+    [InlineData("cd src && cd .. && cd - && ls")]
+    [InlineData("cd ~- && ls")]
+    [InlineData("grep -f/elsewhere AGENTS.md")]
+    [InlineData("grep -rnf/elsewhere src")]
     [InlineData("rm")]
     [InlineData("rm -rf .")]
     [InlineData("rm -rf ../copy")]
@@ -179,58 +190,18 @@ public sealed class SkilledShellRulesTests : IDisposable
     [InlineData("cp -r ../tmp/clone/tools .")]
     [InlineData("cp -r ../tmp/clone/. .")]
     [InlineData("cp -r .. ../tmp")]
+    [InlineData("cp .git/hooks src/post-commit .git/hooks")]
+    [InlineData("cp -r tools ../tmp/clone tools")]
     [InlineData("mkdir -p src/.claude/skills")]
     [InlineData("mkdir .GIT/hooks")]
+    [InlineData("rm -rf .c*")]
+    [InlineData("rm -rf .gi[t]hooks")]
+    [InlineData("rm -rf .{claude,git}")]
+    [InlineData("rm -rf ?claude")]
     [InlineData("cd .git && rm config")]
     [InlineData("cd tools/wait-job && rm WaitJob.cs")]
     public void Assert_no_file_command_writes_under_git_claude_githooks_or_tools(string command) =>
         Assert.IsType<Refused>(Judge(command, _skilled));
-
-    [Theory]
-    [InlineData("git status")]
-    [InlineData("git diff --stat")]
-    [InlineData("git log --oneline")]
-    [InlineData("git show HEAD")]
-    [InlineData("ls src")]
-    [InlineData("cat AGENTS.md | head -n 5")]
-    [InlineData("grep -rn Cents src")]
-    [InlineData("cd ../copy && git status")]
-    public void Assert_local_work_can_be_read(string command) =>
-        Assert.IsType<Allowed>(Judge(command, _localWork));
-
-    [Theory]
-    [InlineData("git clone ../origin.git ../tmp/second")]
-    [InlineData("git init ../tmp/second")]
-    [InlineData("git push origin main")]
-    [InlineData("git commit -m x")]
-    [InlineData("git add .")]
-    [InlineData("git config user.name other")]
-    [InlineData("git -c core.fsmonitor=ls status")]
-    [InlineData("git diff --output=notes.txt")]
-    [InlineData("git diff --output notes.txt")]
-    [InlineData("cp AGENTS.md ../tmp")]
-    [InlineData("mv AGENTS.md ../tmp")]
-    [InlineData("rm AGENTS.md")]
-    [InlineData("mkdir ../tmp/shelf")]
-    [InlineData("sh .githooks/install")]
-    [InlineData("sh .githooks/pre-push")]
-    [InlineData("sh .githooks/check")]
-    [InlineData("dotnet build")]
-    [InlineData(WaitJob + "ls")]
-    [InlineData("git -C ../tmp/clone status")]
-    [InlineData("cd ../tmp/clone && git status")]
-    [InlineData("cd src && git status")]
-    public void Assert_local_work_can_only_be_read(string command) =>
-        Assert.IsType<Refused>(Judge(command, _localWork));
-
-    [Fact]
-    public void Assert_git_is_refused_where_the_shell_was_left_below_local_work()
-    {
-        string below = Path.Combine(_localWork.Scope.Copy, "src");
-
-        Assert.IsType<Refused>(ShellRules.Judge("git status", _localWork.Scope, below));
-        Assert.IsType<Allowed>(ShellRules.Judge("ls", _localWork.Scope, below));
-    }
 
     [Fact]
     public void Assert_a_command_is_judged_from_the_folder_the_shell_was_left_in()

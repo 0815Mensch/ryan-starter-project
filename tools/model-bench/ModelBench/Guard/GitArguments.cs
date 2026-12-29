@@ -13,7 +13,10 @@ public static partial class GitArguments
     ];
 
     private static readonly string[] LogSwitches =
-        [.. DiffSwitches, "--oneline", "--graph", "--all", "--decorate", "--reverse", "--first-parent", "--no-merges"];
+    [
+        .. DiffSwitches, "--oneline", "--pretty", "--graph", "--all", "--decorate", "--reverse",
+        "--first-parent", "--no-merges",
+    ];
 
     private static readonly Dictionary<string, GitCommand> Reading =
         new Dictionary<string, GitCommand>(StringComparer.Ordinal)
@@ -22,12 +25,15 @@ public static partial class GitArguments
                 ["-s", "--short", "--porcelain", "-b", "--branch", "-uno", "-uall", "--ignored"],
                 Valued: [],
                 AcceptAny),
-            ["diff"] = new GitCommand([.. DiffSwitches, "--cached", "--staged"], ["--unified"], AcceptAny),
+            ["diff"] = new GitCommand([.. DiffSwitches, "--cached", "--staged"], ["--unified="], AcceptAny),
             ["log"] = new GitCommand(
                 LogSwitches,
-                ["-n", "--max-count", "--format", "--pretty", "--grep", "--unified"],
+                ["-n", "--max-count", "--grep", "--format=", "--pretty=", "--unified="],
                 AcceptAny),
-            ["show"] = new GitCommand([.. DiffSwitches, "--oneline"], ["--format", "--pretty", "--unified"], AcceptAny),
+            ["show"] = new GitCommand(
+                [.. DiffSwitches, "--oneline", "--pretty"],
+                ["--format=", "--pretty=", "--unified="],
+                AcceptAny),
         };
 
     private static readonly Dictionary<string, GitCommand> Changing =
@@ -74,7 +80,6 @@ public static partial class GitArguments
 
         bool canChange = place.Scope.CanBuild;
 
-        // A folder below the copy can be a repository made of plain files, whose settings start a program.
         bool isTrustedRepository = canChange || ShellPath.AreSame(place.Folder, place.Scope.Copy, place.Folder);
         bool isListed = Reading.TryGetValue(name, out GitCommand? command)
             || (canChange && Changing.TryGetValue(name, out command));
@@ -84,7 +89,7 @@ public static partial class GitArguments
     private static bool AreAllowed(string[] arguments, GitCommand command, ShellPlace place)
     {
         string[] options = [.. arguments.TakeWhile(argument => argument != "--")];
-        List<string> operands = [.. arguments.Skip(options.Length + 1)];
+        List<string> operands = [];
         Queue<string> left = new Queue<string>(options);
         while (left.TryDequeue(out string? word))
         {
@@ -97,7 +102,7 @@ public static partial class GitArguments
             bool isAllowed = command.ClassifyOption(word) switch
             {
                 GitOption.Complete => true,
-                GitOption.NeedsValue => left.TryDequeue(out _),
+                GitOption.NeedsValue => left.TryDequeue(out string? value) && !value.StartsWith('-'),
                 _ => false,
             };
             if (!isAllowed)
@@ -106,7 +111,7 @@ public static partial class GitArguments
             }
         }
 
-        return command.AcceptsOperands([.. operands], place);
+        return command.AcceptsOperands([.. operands, .. arguments.Skip(options.Length + 1)], place);
     }
 
     private static bool AcceptAny(string[] operands, ShellPlace place) => true;
@@ -141,7 +146,7 @@ public static partial class GitArguments
     [GeneratedRegex(@"\A[\w./-]+(:[\w./-]+)?\z")]
     private static partial Regex RefSpec();
 
-    // git reads host:path and helper::address as another computer or a program. C:\ is a folder.
+    // On Windows C:\ is a folder, not a computer named C.
     [GeneratedRegex(@"\A(?![A-Za-z]:[/\\]).*:|\A[/\\]{2}")]
     private static partial Regex RemoteMark();
 
@@ -161,13 +166,19 @@ public static partial class GitArguments
         {
             _ when Switches.Contains(word) => GitOption.Complete,
             _ when Valued.Contains(word) => GitOption.NeedsValue,
-            _ when Valued.Contains(NameBeforeValue().Match(word).Value) => GitOption.Complete,
+            _ when HasListedValue(word) => GitOption.Complete,
             _ when CountOption().IsMatch(word) && ReadsHistory => GitOption.Complete,
             _ when JoinedLetters().IsMatch(word) => ClassifyLetters(word),
             _ => GitOption.Refused,
         };
 
-        private bool ReadsHistory => Valued.Contains("--unified");
+        private bool ReadsHistory => Valued.Contains("--unified=");
+
+        private bool HasListedValue(string word)
+        {
+            string name = NameBeforeValue().Match(word).Value;
+            return Valued.Contains(name) || Valued.Contains(name + "=");
+        }
 
         private GitOption ClassifyLetters(string word) =>
             word[1..^1].All(letter => Switches.Contains($"-{letter}"))

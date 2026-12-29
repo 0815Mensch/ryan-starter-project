@@ -79,31 +79,6 @@ public sealed class Workspace
         CopyKind kind = CopyKind.WithoutSkills) =>
         Create(new StartContent(files, ticket, kind), workFolder);
 
-    private static Workspace Create(StartContent start, TemporaryFolder workFolder)
-    {
-        ThrowIfOtherRulesApply(workFolder.Path, start.Kind);
-        IReadOnlyDictionary<string, string> bench = Git.CreateBenchEnvironment(workFolder);
-        Git.ThrowIfTooOld(Git.Run(workFolder.Path, bench, "--version"));
-        string startTree = CommitStart(start, workFolder, bench);
-        Workspace workspace = new Workspace(
-            start,
-            workFolder: workFolder.Path,
-            startTree: startTree,
-            gitEnvironment: bench);
-        Directory.CreateDirectory(workspace.TempFolder);
-        if (workspace.HasSkills)
-        {
-            SkillCopy.CreateOrigin(workspace);
-        }
-
-        if (start.Kind == CopyKind.WithSkills)
-        {
-            SkillCopy.InstallGitHook(workspace);
-        }
-
-        return workspace;
-    }
-
     public static string LocateCopyFolder(string workFolder) => Path.Combine(workFolder, "copy");
 
     public static string LocateTempFolder(string workFolder) => Path.Combine(workFolder, "tmp");
@@ -168,6 +143,31 @@ public sealed class Workspace
         return Git.Run(Root, environment, "diff", "--cached", "--text", "--no-ext-diff", "--no-textconv", StartTree);
     }
 
+    private static Workspace Create(StartContent start, TemporaryFolder workFolder)
+    {
+        ThrowIfOtherRulesApply(workFolder.Path, start.Kind);
+        IReadOnlyDictionary<string, string> bench = Git.CreateBenchEnvironment(workFolder);
+        Git.ThrowIfTooOld(Git.Run(workFolder.Path, bench, "--version"));
+        string startTree = CommitStart(start, workFolder, bench);
+        Workspace workspace = new Workspace(
+            start,
+            workFolder: workFolder.Path,
+            startTree: startTree,
+            gitEnvironment: bench);
+        Directory.CreateDirectory(workspace.TempFolder);
+        if (workspace.HasSkills)
+        {
+            SkillCopy.CreateOrigin(workspace);
+        }
+
+        if (start.Kind == CopyKind.WithSkills)
+        {
+            SkillCopy.InstallGitHook(workspace);
+        }
+
+        return workspace;
+    }
+
     private static void DeleteWithEmptyFolders(FileInfo file)
     {
         file.Delete();
@@ -200,7 +200,7 @@ public sealed class Workspace
         Git.Run(root, environment, "init", "--quiet");
         ApplyStartDiff(start.Ticket, folder, environment);
         Git.Run(root, environment, "add", "--all");
-        Git.Run(root, environment, "commit", "--quiet", "--message", "Start of the ticket");
+        Git.Run(root, Git.WithFixedDate(environment), "commit", "--quiet", "--message", "Start of the ticket");
         return Git.Run(root, environment, "rev-parse", "HEAD^{tree}").Trim();
     }
 

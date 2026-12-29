@@ -15,7 +15,7 @@ public static class CommandChain
         foreach (ShellToken[] step in SplitAt(tokens, TokenKind.And))
         {
             ShellDecision decision;
-            if (step is [{ Kind: TokenKind.Word, Text: "cd" }, { Kind: TokenKind.Word } target])
+            if (step is [{ Kind: TokenKind.Word, Text: "cd" }, { Kind: TokenKind.Word, Text: not ['-', ..] } target])
             {
                 folder = ShellPath.ResolveFullPath(target.Text, folder);
                 decision = CanEnter(folder, scope) ? new Allowed() : RefuseUnlisted(scope);
@@ -68,8 +68,14 @@ public static class CommandChain
         _ => RefuseUnlisted(place.Scope),
     };
 
-    private static bool IsReading(string[] words) =>
-        ReadingPrograms.Contains(words[0]) && !(words[0] == "tail" && words.Skip(1).Any(WaitsForMore));
+    private static bool IsReading(string[] words) => words[0] switch
+    {
+        "tail" => !words.Skip(1).Any(WaitsForMore),
+        "grep" => !words.Skip(1).Any(HasPatternFile),
+        string program => ReadingPrograms.Contains(program),
+    };
+
+    private static bool HasPatternFile(string option) => option is ['-', not '-', ..] && option.Contains('f');
 
     private static bool WaitsForMore(string option) =>
         option.StartsWith("--f", StringComparison.Ordinal)
@@ -126,7 +132,7 @@ public static class CommandChain
               - dotnet run {StartScripts.WaitJobFile} -- <one of these commands>
               There is no variable, no $(...), no ;, no redirect but to /dev/null, and a text stays on one line:
               give a longer commit message with several -m.
-              Nothing is changed in .git, .claude, {StartScripts.CheckFile[..9]} or the root's tools/.
+              Nothing is changed in .git, .claude, {StartScripts.HooksFolder} or the root's tools/.
               """
             : $"""
               This shell only reads: {string.Join(", ", ReadingPrograms)}, and git

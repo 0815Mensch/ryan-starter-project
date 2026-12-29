@@ -19,7 +19,7 @@ public static class FileCommands
         }
 
         string[] options = [.. arguments.Where(argument => argument.StartsWith('-'))];
-        string[] paths = [.. arguments.Except(options)];
+        string[] paths = [.. arguments.Where(argument => !argument.StartsWith('-'))];
         return Array.TrueForAll(options, command.Allows) && command.AcceptsPaths(paths, place);
     }
 
@@ -36,7 +36,6 @@ public static class FileCommands
             return false;
         }
 
-        // The target may be a folder or a new name, so what would be written in both cases has to be allowed.
         string[] names = [.. sources.Select(source => Path.GetFileName(Path.TrimEndingDirectorySeparator(source)))];
         return Array.TrueForAll(names, name => name is not ("" or "." or ".."))
             && (WritablePaths.CanChange(target, place) || WritablePaths.IsRoot(target, place))

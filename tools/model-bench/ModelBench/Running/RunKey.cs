@@ -13,17 +13,6 @@ public sealed record RunKey(string Ticket, string Shared)
 {
     private static readonly string[] TicketInputs = ["ticket.md", "start.diff", "hidden"];
 
-    private static readonly string[] SkillInputs =
-    [
-        "CLAUDE.md",
-        "AGENTS.md",
-        ".claude",
-        ".githooks",
-        "tools/wait-job",
-        "tools/pr-status",
-        "tools/shared",
-    ];
-
     public static RunKey Of(RunInputs inputs)
     {
         SharedContent shared = ListSharedContent(inputs);
@@ -60,7 +49,7 @@ public sealed record RunKey(string Ticket, string Shared)
         bool usesSkills = inputs.Setup.UsesSkills;
         string writerPrompt = usesSkills ? WriterBrief.FileName : "writer.md";
         string[] prompts = hasReviewer ? [writerPrompt, "review.md"] : [writerPrompt];
-        IEnumerable<string> skillInputs = usesSkills ? SkillInputs : [];
+        IEnumerable<string> skillInputs = usesSkills ? SkillCopy.Paths : [];
         IEnumerable<string> rootInputs =
             inputs.Files.BuildRules.Select(rule => Path.GetFileName(rule)).Concat(skillInputs);
         return new SharedContent(
