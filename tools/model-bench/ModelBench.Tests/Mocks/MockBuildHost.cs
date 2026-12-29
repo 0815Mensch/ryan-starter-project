@@ -1,4 +1,6 @@
+using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Guard;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
@@ -8,6 +10,12 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
 {
     public static MockBuildHost Passing => Answering(new Ran(new Finished(ExitCode: 0, Output: "built", Errors: "")));
 
+    public static MockBuildHost PassingInSandbox =>
+        new MockBuildHost(command => Passing.RunAsync(command.Folder, command))
+        {
+            Wrapper = new ShellWrapper(["sandbox"]),
+        };
+
     public static MockBuildHost BuildingAll => new MockBuildHost(BuildQuicklyAsync);
 
     public static MockBuildHost BuildingHiddenTests => BuildingOnly("dotnet");
@@ -15,6 +23,8 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
     public static MockBuildHost BuildingCheck => BuildingOnly("sh");
 
     public BuildPlace Place => BuildPlace.Local;
+
+    private ShellWrapper Wrapper { get; init; } = ShellWrapper.None;
 
     public static MockBuildHost Answering(BuildRun run) => new MockBuildHost(_ => Task.FromResult(run));
 
@@ -32,6 +42,12 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
         LocalBuildHost host = new LocalBuildHost(UserEnvironment.Read());
         return host.RunAsync(command.Folder, command with { Environment = environment });
     }
+
+    public Task<ShellWrapper> PrepareRunAsync(
+        Ticket ticket,
+        Workspace workspace,
+        IReadOnlyDictionary<string, string> gitEnvironment) =>
+        Task.FromResult(Wrapper);
 
     public Task<BuildRun> RunAsync(string folder, ProcessRequest command) => build(command);
 

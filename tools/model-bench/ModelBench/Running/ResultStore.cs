@@ -21,6 +21,7 @@ public sealed class ResultStore(string resultsFolder)
     {
         [BuildPlace.Local] = "runs-local",
         [BuildPlace.Sandbox] = "runs",
+        [BuildPlace.Bubblewrap] = "runs-bwrap",
     };
 
     private static readonly JsonSerializerOptions Format = new JsonSerializerOptions

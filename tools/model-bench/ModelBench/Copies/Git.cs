@@ -10,6 +10,10 @@ public static class Git
 
     private const string SwitchedOn = "1";
 
+    private const string EmptyFileName = "git-empty";
+
+    private const string SettingsFileName = "git-settings";
+
     private static readonly Version Oldest = new Version(major: 2, minor: 41);
 
     private static readonly char[] VersionSeparators = [' ', '.'];
@@ -42,8 +46,8 @@ public static class Git
 
     public static IReadOnlyDictionary<string, string> CreateBenchEnvironment(TemporaryFolder work)
     {
-        string emptyFile = WriteFile(work, name: "git-empty", text: "");
-        string settingsFile = WriteFile(work, name: "git-settings", text: FormatSettings(emptyFile));
+        string emptyFile = WriteFile(work, name: EmptyFileName, text: "");
+        string settingsFile = WriteFile(work, name: SettingsFileName, text: FormatSettings(emptyFile));
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["GIT_CONFIG_GLOBAL"] = settingsFile,
@@ -51,6 +55,9 @@ public static class Git
             ["GIT_ATTR_NOSYSTEM"] = SwitchedOn,
         };
     }
+
+    public static IReadOnlyList<string> ListSettingsFiles(string workFolder) =>
+        [Path.Combine(workFolder, EmptyFileName), Path.Combine(workFolder, SettingsFileName)];
 
     public static void ThrowIfTooOld(string reported)
     {

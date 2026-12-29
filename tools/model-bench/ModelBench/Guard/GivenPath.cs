@@ -6,75 +6,48 @@ namespace ModelBench.Guard;
 
 public sealed partial record GivenPath(string Text, string Folder, PathScope Scope)
 {
-    private const int MostLinks = 40;
+    private string LiteralText => Text.Replace("\0", "", StringComparison.Ordinal);
 
-    private string CleanText => Text.Replace("\0", "", StringComparison.Ordinal).Trim();
+    private string CleanText => LiteralText.Trim();
 
     public bool IsOutside()
     {
-        if (NullDevice().IsMatch(CleanText))
+        if (IsNullDevice())
         {
             return false;
         }
 
         // Comes first: Windows would ask the server of a network path when it is resolved.
-        if (IsOnOtherDrive())
-        {
-            return true;
-        }
-
-        string path = FollowLinks(Locate());
-        return !IsInside(path, Scope.WorkFolder) && !IsInside(path, Scope.SessionOutputFolder);
+        return IsOnOtherDrive() || Array.Exists(ListReadings(), LeadsOutside);
     }
 
-    public string EnterFolder() => IsOutside() ? Folder : Locate();
+    public IReadOnlyList<string> ListFolders() => IsOutside() ? [Folder] : ListReadings();
 
-    private string Locate()
+    private bool IsNullDevice() =>
+        CleanText == "/dev/null"
+        || (OperatingSystem.IsWindows() && CleanText.Equals("NUL", StringComparison.OrdinalIgnoreCase));
+
+    private string[] ListReadings()
     {
         string expanded = StartVariable().Replace(CleanText, ExpandVariable);
-        return ShellPath.ResolveFullPath(expanded.Replace('\\', '/'), Folder);
+        return
+        [
+            ShellPath.ResolveFullPath(expanded.Replace('\\', '/'), Folder),
+            ShellPath.ResolveFullPath(LiteralText, Folder),
+        ];
     }
+
+    private bool LeadsOutside(string path) =>
+        !LinkFollower.TryFollow(path, out string followed)
+        || (!IsInside(followed, Scope.WorkFolder) && !IsInside(followed, Scope.SessionOutputFolder));
 
     private static bool IsInside(string path, string folder) =>
-        folder.Length > 0 && ShellPath.IsInside(path, FollowLinks(folder));
-
-    private static string FollowLinks(string path)
-    {
-        string followed = path;
-        DirectoryInfo? link = FindFirstLink(path);
-        for (int i = 0; i < MostLinks && link is not null; i++)
-        {
-            string rest = Path.GetRelativePath(link.FullName, followed);
-            string linkFolder = Path.Combine(link.FullName, "..");
-            followed = Path.GetFullPath(Path.Combine(ReadLink(link), rest), linkFolder);
-            link = FindFirstLink(followed);
-        }
-
-        return followed;
-    }
-
-    private static DirectoryInfo? FindFirstLink(string path) =>
-        NetworkFolder().IsMatch(path)
-            ? null
-            : FileSystemEntries
-                .ListWithParents(new DirectoryInfo(path))
-                .Reverse() // From the root down: Windows would ask the server for what is below a link to it.
-                .FirstOrDefault(folder => ReadLink(folder).Length > 0);
-
-    private static string ReadLink(DirectoryInfo folder)
-    {
-        try
-        {
-            return folder.LinkTarget ?? "";
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return "";
-        }
-    }
+        folder.Length > 0
+        && LinkFollower.TryFollow(folder, out string followed)
+        && ShellPath.IsInside(path, followed);
 
     private bool IsOnOtherDrive() =>
-        NetworkFolder().IsMatch(CleanText)
+        ShellPath.StartsWithTwoSlashes(CleanText)
         || (!OperatingSystem.IsWindows() && WindowsDrive().IsMatch(CleanText));
 
     private string ExpandVariable(Match match)
@@ -90,16 +63,10 @@ public sealed partial record GivenPath(string Text, string Folder, PathScope Sco
         };
     }
 
-    [GeneratedRegex(@"\A(/dev/null|(?i:NUL))\z", RegexOptions.ExplicitCapture)]
-    private static partial Regex NullDevice();
-
     [GeneratedRegex(
         @"\A((?<name>~)(?=[/\\]|\z)|\$\{(?<name>\w+)\}|\$(?<name>\w+)|%(?<name>\w+)%)",
         RegexOptions.ExplicitCapture)]
     private static partial Regex StartVariable();
-
-    [GeneratedRegex(@"\A[/\\]{2}")]
-    private static partial Regex NetworkFolder();
 
     [GeneratedRegex(@"\A[A-Za-z]:")]
     private static partial Regex WindowsDrive();

@@ -12,6 +12,12 @@
   <ItemGroup>
     <EmbeddedResource Include="Grading/*.cs" />
     <EmbeddedResource Include="Guard/*.cs" />
+    <EmbeddedResource Include="Bubblewrap/*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Bubblewrap/passwd" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Bubblewrap/find-openings.sh" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
