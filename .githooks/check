@@ -18,6 +18,7 @@ sh .githooks/check-shell.sh
 sh .githooks/test-pre-push.sh
 sh .claude/hooks/test-block-merge.sh
 sh .githooks/test-check.sh
+sh .githooks/test-coordinating-subagents.sh
 dotnet restore --locked-mode -v q
 # A locked restore alone misses a removed package.
 dotnet restore --force-evaluate -v q
