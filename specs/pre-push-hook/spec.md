@@ -4,7 +4,7 @@
 A push that does not build fails in CI and costs minutes. A git pre-push hook finds that out before the push. The merge guard, a Claude Code hook, refuses a merge of a pull request by any session but the coordinating one. It guards against mistakes, not against intent.
 
 The check takes long, so files that passed it with the current `origin/main` merged in are not checked a second
-time. On a branch, it also skips the tests of a tool or hook whose files are all as on `origin/main`; CI runs every test, also once a week. This trusts the computer: a check run by hand also sees ignored files, and a new NuGet advisory or a changed
+time. Outside a checkout of `main`, it also skips the tests of a tool or hook whose files are all as on `origin/main`; CI runs every test, also once a week. This trusts the computer: a check run by hand also sees ignored files, and a new NuGet advisory or a changed
 tool is not noticed.
 
 The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.
@@ -73,10 +73,10 @@ a shell gets its shellcheck only in the whole check, such as in CI.
   `tools/local-bridge` (40 to 43), then they run at the same time as the .NET tests. It ends only after both have ended, and fails if either fails. Ctrl-C stops both.
 - [x] 35. Given the ModelBench tests, when they run, then the classes of tests that build a project run beside each
   other and beside the other tests. Only the tests that change the process environment run apart from all others.
-- [ ] 38. Given the check runs, then shellcheck and those of the four tests of the hooks and the check that are due
+- [ ] 38. Given the check runs, then shellcheck and those of the tests of the hooks, the check and the selection that are due
   (40 to 43) run beside restore and
-  build and beside each other, except that the test of the check and the test of the selection run after shellcheck, so that a new computer still
-  downloads it once. Each prints its output in one piece. The .NET and Python tests start only after all of them and
+  build and beside each other, except that the test of the check runs after shellcheck, so that a new computer still
+  downloads it once, and the test of the selection after it. Each prints its output in one piece. The .NET and Python tests start only after all of them and
   the build have passed. The check fails if any of them fails, and ends only after all it started have ended, also
   when restore or the build fails. Ctrl-C stops them all.
 - [x] 39. Given the tests in `tests/Starter.Tests`, when they run, then they run beside each other, also those of one
@@ -90,17 +90,20 @@ The tests of a tool or hook are: the four tests of the hooks, the check and this
 the tool folder tests. `.githooks/select-tests.sh` lists the files each of them reads. Shellcheck, restore, build and
 all other .NET tests, such as those of the repository's own rules, always run.
 
-- [ ] 40. Given no file that such tests read differs from `origin/main`, when the check runs, then they do not run, and
-  one line of the output names them. A difference is a committed, staged, unstaged or untracked file that Git does not
+- [ ] 40. Given a tool or hook none of whose files differ from `origin/main`, when the check runs, then its tests do not
+  run, and one line of the output names all skipped tests. A difference is a committed, staged, unstaged or untracked file that Git does not
   ignore; a renamed file counts under both names.
-- [ ] 41. Given a file that such tests read differs, then they run. Given a file differs that every test reads (the
+- [ ] 41. Given a file one of them reads differs, then its tests run. Given a file differs that every test reads (the
   check, the selection, `install.sh`, `global.json` and the other build settings in the top folder), then all run.
-- [ ] 42. Given it cannot be told, then every test runs: the checked out branch is `main`, there is no `origin/main`,
+- [ ] 42. Given it cannot be told, then every test runs: the checked out branch is `main` (a detached `HEAD`, as in the
+  pre-push hook, is no checkout of `main` and skips by the same comparison), there is no `origin/main`,
   nothing differs from it, a file is marked `skip-worktree` or `assume-unchanged`, a file name can only be printed
   quoted, or a Git command fails.
 - [ ] 43. Given `CHECK_ALL_TESTS` is set and not empty, when the check runs, then every test runs.
 - [ ] 44. Given the CI workflow, then its check runs every test. Besides each pull request and push to `main`, it runs
   every Monday on `main`, and it can be started by hand.
+- [ ] 45. The skills say that a check that skipped tests this way is the passing result for its commit: nobody runs every
+  test for it once more.
 
 ### Shellcheck
 

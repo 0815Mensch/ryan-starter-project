@@ -8,7 +8,7 @@
 
 **Tech Stack:** POSIX sh, git, xunit v3 on Microsoft.Testing.Platform, GitHub Actions.
 
-**Spec:** `specs/pre-push-hook/spec.md`, criteria 14, 22, 34, 38, 40 to 44.
+**Spec:** `specs/pre-push-hook/spec.md`, criteria 14, 22, 34, 38, 40 to 45.
 
 ## Global Constraints
 
@@ -50,7 +50,7 @@
 
 Read by every test: `.githooks/check` `.githooks/select-tests.sh` `install.sh` `global.json` `Directory.*` `*.slnx` `.editorconfig` `.gitattributes` `.gitignore` `Analyzers.globalconfig` `CodeMetricsConfig.txt` `SonarLint.xml`
 
-- [ ] **Step 1: Write the failing test** `test-select-tests.sh`, in the style of `test-pre-push.sh` (temporary folder, own git config, local git variables and `CHECK_ALL_TESTS` unset). A repo on a branch with `origin/main` set by `git update-ref`. One case per row of the table (a changed file, then the exact line wanted); a committed, a staged, an untracked, an ignored, a deleted and a renamed file; a file every test reads (all run: no output); and no output on `main`, without `origin/main`, with nothing different, with a marked file, with a quoted name (a mock `git`), with a failing `git diff` (a mock `git`), outside a repository, and with `CHECK_ALL_TESTS=yes`.
+- [ ] **Step 1: Write the failing test** `test-select-tests.sh`, in the style of `test-pre-push.sh` (temporary folder, own git config, local git variables and `CHECK_ALL_TESTS` unset). A repo on a branch (and once with a detached `HEAD`) with `origin/main` set by `git update-ref`. One case per row of the table (a changed file, then the exact line wanted); a committed, a staged, an untracked, an ignored, a deleted and a renamed file; a file every test reads (all run: no output); and no output on `main`, without `origin/main`, with nothing different, with a marked file, with a quoted name (a mock `git`), with a failing `git diff` (a mock `git`), outside a repository, and with `CHECK_ALL_TESTS=yes`.
 - [ ] **Step 2: Run it.** `sh .githooks/test-select-tests.sh`. Expected: FAIL, no script.
 - [ ] **Step 3: Implement** with `set -eu` and `set -f`: `list_changed_files` (returns 1 where it cannot be told: `git branch --show-current`, `git rev-parse --verify --quiet refs/remotes/origin/main`, `git ls-files -v`, `git diff --name-only --no-renames refs/remotes/origin/main --` and `git ls-files --others --exclude-standard`, both with `core.quotePath=false`, each checked by hand), `list_inputs <name>`, `is_any_changed <pattern>...`.
 - [ ] **Step 4: Run it.** Expected: `all pass`.
@@ -71,7 +71,7 @@ Read by every test: `.githooks/check` `.githooks/select-tests.sh` `install.sh` `
 ### Task 3: Docs
 
 **Files:**
-- Modify: `docs/wiki/testing.md`, `README.md`, `docs/setup-guide.md`, `.claude/skills/writing-code-well/SKILL.md` ("The full check")
+- Modify: `docs/wiki/testing.md`, `README.md`, `docs/setup-guide.md`, `.claude/skills/writing-code-well/SKILL.md` ("The full check"; criterion 45 too)
 
 - [ ] Say in each that the check skips the tests of unchanged tools and hooks, that `CHECK_ALL_TESTS=yes sh .githooks/check` runs all, and, in `testing.md`, that CI runs all, also weekly (GitHub turns the schedule off after 60 days without activity). In the setup guide: four tests and `select-tests.sh` in "Keep in the new check", and the sample's path in `select-tests.sh`.
 - [ ] Commit `SFGR-535: The check runs a tool's or hook's tests only when their files differ from main`.
