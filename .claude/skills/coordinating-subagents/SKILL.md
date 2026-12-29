@@ -34,9 +34,8 @@ Never work around a refusal.
 
 ### Messages and reports
 
-- A session sends no messages to the coordinating session: no `send_message`, no progress, no subagent reports, no acknowledgements. Its last turn ends with one line: `READY <PR URL>; <what matters, such as a split or a decision, if any>` (once per PR, again after a later change), `BLOCKED <what it needs>` (a question it cannot go on without counts here; the answer comes by `send_message`), or `DECIDED <what the user decided>`. Nothing follows that line.
+- A session sends no messages to the coordinating session: no `send_message`, no progress, no subagent reports, no acknowledgements. Its last turn ends with one line, as the Prompt section below says.
 - The Proof of testing and the review table stay as reviewing-work requires.
-- A session subscribes to its PR (`subscribe_pr_activity`) when it opens it, takes it over, or works on it again. Right before its READY line, it unsubscribes (`unsubscribe_pr_activity`) and stays unsubscribed: it watches its PR only while it works on it.
 - The coordinating session answers only when an answer is needed, and collects follow-ups into one message.
 - The coordinating session checks on its sessions, not on their transcripts. How: `list_sessions` with `children` true, paged with `after_id` until `has_more` is false (it lists only sessions this session created). How a session's last turn ended: `list_events` with `kinds` `["result"]` and `limit` 100, which holds its line. `status_bucket` from `get_session` says working, blocked, review_ready, completed or failed. How often: before each dispatch, at the daily check, and, while any session runs, a `send_later` check about every 5 minutes while the user is working with the session and every 30 minutes otherwise, overnight too, so that an idle session is archived soon after it ends. A session whose `status_bucket` is `blocked` or `failed` gets an answer or a fresh session at once, and so does a session that is not running and whose last result holds no line.
 
@@ -45,7 +44,7 @@ Never work around a refusal.
 - The daily check: once a day, the coordinating session lists the open pull requests with `(cd tools/pr-status && dotnet run PrStatus.cs)` (it prints no comments; pull request numbers after `--` list only those, and a number that is no open pull request, or an argument that is no number, exits with 1), then reads the comments of each with `gh api --paginate`: `repos/<owner>/<repo>/pulls/<n>/comments` (comments on the diff), `repos/<owner>/<repo>/issues/<n>/comments` (the conversation) and `repos/<owner>/<repo>/pulls/<n>/reviews` (the review summaries). It also reads them when the user says they commented on one. The sessions' review table and Proof of testing comments are not feedback.
 - Only comments by the owner, a member or a collaborator of the repository count; the coordinating session tells the user about any other comment and starts no session for it. A comment already answered in its thread, or already given to a session whose last line is not yet READY, is left to that session.
 - A comment that needs a change goes to a small fresh session, not to the session whose last line was READY. A PR with a session still working on it goes to that session, not to a new one. The fresh session's start names the PR's branch as `source_revision` and `outcome_branch`, and the repo as `source_url`; its prompt uses the Prompt template, with the PR and the comment's link as the goal, the change asked for, and `Done when` as "each thread answered as handling-pr-feedback says; the full check passes at its push (writing-code-well, \"The full check\")". Its model and effort come from "Model and effort".
-- That session subscribes to the PR while it works, and unsubscribes just before its READY line when the PR is ready again. Its one commit per thread and its reply in the thread follow handling-pr-feedback.
+- Its one commit per thread and its reply in the thread follow handling-pr-feedback.
 - A question-only comment goes to a small fresh session too, started with the same repo and branch as above (or to the session still working on the PR), which answers it in the thread with no commit (handling-pr-feedback). A comment that needs no reply at all is left as it is.
 
 ### Usage limits
@@ -61,10 +60,8 @@ Cost is calls times context.
 
 - Read a session's state and context size with `get_session`; use `list_events` only when `get_session` does not give what is needed.
 - Load a skill from one repository only: that repository's copy, not every copy of it.
-- Read large output in parts (`offset` and `limit`, or the lines needed by search), not whole.
 - One session per story; the next story gets a fresh one.
 - A session's context is compacted automatically when it fills: no session hands over to a fresh one.
-- Combine independent commands in one call and trim output at the source (`--jq`, `tail`, `git diff --stat` before the diff).
 - Never load whole session lists or transcripts when one field is needed.
 - To change an artifact page, do not read all of it again: publish from its source kept as a file, with the version of your last publish as `base_version`, or read only the part (`read_artifact` with `offset` and `limit`) and use `edit_version`, then change the kept file too.
 - Leave diffs to the reviewers: the coordinating session reads one only where "Merging" requires it, once per checked commit.
@@ -142,7 +139,7 @@ Your last message is this one line alone, with no report before it: `READY <PR U
 
 For a change of only text, `Done when` holds the exact new text and its place, so that it is worded once, before the work starts.
 
-The session gets model, effort, repo and branch through `create_session`. It pushes and opens its PR itself. Right before its `READY` line it unsubscribes, and it schedules no `send_later` check: comments are read at the daily check ("Comments on open pull requests").
+The session gets model, effort, repo and branch through `create_session`. It pushes and opens its PR itself, and schedules no `send_later` check: comments are read at the daily check ("Comments on open pull requests").
 
 A subagent: drop `PR`, `Before READY` and the last line. Its `Leave to master` adds the push, which the session that started it makes (writing-code-well, "The full check"); it replies with branch, commit, files and open issues.
 
