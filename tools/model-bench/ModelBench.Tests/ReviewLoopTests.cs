@@ -1,4 +1,3 @@
-using System.Text.Json;
 using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Guard;
@@ -96,7 +95,7 @@ public sealed class ReviewLoopTests
         await run.RunToResultAsync();
 
         SessionRequest review = Assert.Single(run.ReviewerCalls);
-        Assert.StartsWith(MockReviewedRun.ReviewText, review.Prompt, StringComparison.Ordinal);
+        Assert.StartsWith(MockReviewPrompt.Text, review.Prompt, StringComparison.Ordinal);
         Assert.Contains(MockRepository.TicketTitle, review.Prompt, StringComparison.Ordinal);
         Assert.Contains("+" + MendedLine, review.Prompt, StringComparison.Ordinal);
         Assert.Contains("<check result=\"failed\">", review.Prompt, StringComparison.Ordinal);
@@ -115,7 +114,7 @@ public sealed class ReviewLoopTests
         run.Review = request =>
         {
             found = File.ReadAllText(Path.Combine(request.Folder, MockRepository.CodeFile));
-            scope = ReadScope(request);
+            scope = GuardScope.Read(request);
             File.WriteAllText(Path.Combine(request.Folder, MockRepository.CodeFile), "// tried out");
         };
 
@@ -272,8 +271,4 @@ public sealed class ReviewLoopTests
             StringComparison.Ordinal);
         File.WriteAllText(file, mended);
     }
-
-    private static ShellScope? ReadScope(SessionRequest request) =>
-        JsonSerializer.Deserialize<ShellScope>(
-            File.ReadAllText(Path.Combine(request.SettingsFile, "..", GuardHook.ScopeFileName)));
 }

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using ModelBench.Guard;
 using ModelBench.Running;
 using ModelBench.Sessions;
@@ -17,8 +16,7 @@ public sealed class LocalWorkReviewTests
     {
         ShellScope? scope = null;
         using MockReviewedRun run = new MockReviewedRun(MockReviewedRun.FindsNothing) { Setup = LocalWriter };
-        run.Review = request => scope = JsonSerializer.Deserialize<ShellScope>(
-            File.ReadAllText(Path.Combine(request.SettingsFile, "..", GuardHook.ScopeFileName)));
+        run.Review = request => scope = GuardScope.Read(request);
 
         await run.RunToResultAsync();
 

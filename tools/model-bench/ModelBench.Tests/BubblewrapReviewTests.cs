@@ -28,7 +28,7 @@ public sealed class BubblewrapReviewTests : IAsyncLifetime
     public async Task Assert_a_reviewers_shell_command_runs_in_bubblewrap_on_its_own_copy()
     {
         MockWriterPrompt.Write(_repository.Files);
-        TestFile.Write(Path.Combine(_repository.Files.BenchFolder, "review.md"), MockReviewedRun.ReviewText);
+        MockReviewPrompt.Write(_repository.Files);
         string everyCopy = Path.Combine(Path.GetTempPath(), "modelbench", "*", "copy");
         List<SessionRequest> requests = [];
         MockShellSession sessions =

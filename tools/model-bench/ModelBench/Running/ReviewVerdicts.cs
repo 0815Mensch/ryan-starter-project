@@ -1,24 +1,25 @@
+using System.Text.RegularExpressions;
+
 namespace ModelBench.Running;
 
-public static class ReviewVerdicts
+public static partial class ReviewVerdicts
 {
-    private static readonly char[] Decoration = ['*', '_', '`', '.', ' '];
-
-    private static readonly Dictionary<string, ReviewVerdict> Lines =
-        new Dictionary<string, ReviewVerdict>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Verdict: Clean"] = ReviewVerdict.Clean,
-            ["Verdict: Not clean"] = ReviewVerdict.NotClean,
-        };
-
     public static ReviewVerdict Read(string text)
     {
         string lastLine = text.TrimEnd().Split('\n')[^1];
-        IEnumerable<string> words = lastLine
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Select(word => word.Trim().Trim(Decoration));
-        return Lines.GetValueOrDefault(string.Join(' ', words), ReviewVerdict.Unreadable);
+        Match match = VerdictPattern().Match(lastLine);
+        return match switch
+        {
+            { Success: false } => ReviewVerdict.Unreadable,
+            _ when match.Groups["not"].Success => ReviewVerdict.NotClean,
+            _ => ReviewVerdict.Clean,
+        };
     }
+
+    [GeneratedRegex(
+        @"\A[\s#*_`-]*verdict[*_`]*:[\s*_`]*(?<not>not\s+)?clean[\s*_`.]*\z",
+        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
+    private static partial Regex VerdictPattern();
 }
 
 public enum ReviewVerdict

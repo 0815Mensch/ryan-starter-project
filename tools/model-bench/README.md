@@ -48,7 +48,7 @@ With a setup such as `haiku@low/opus@high`, the work is reviewed before it is gr
 
 It ends with `Verdict: Clean`, with a last line that is neither of the two (`Unreadable`), or with the fourth review: the writer fixes at most 3 times. Then the work is graded as always. The verdict does not decide whether the run passes.
 
-The limits of a session hold for each review, and for the writer and all its fixes together. A reviewer that reaches a limit, or uses a path outside its folder, fails the run as the writer would. A setup that names the same model twice is a self-review, in a fresh session too.
+The limits of a session hold for each review, and for the writer and all its fixes together. A reviewer that reaches a limit, or uses a path outside its folder, fails the run as the writer would. A fix that runs out of the writer's time before its first answer counts as the time cap. A setup that names the same model twice is a self-review, in a fresh session too.
 
 ## How a run ends
 

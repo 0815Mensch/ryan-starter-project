@@ -30,6 +30,7 @@ public sealed class RoleSession(
             return new ModelFailed(FailReason.TimeCap);
         }
 
+        bool isResumed = _next.ResumeId.Length > 0;
         long startedAt = Stopwatch.GetTimestamp();
         SessionRun run = await runner.RunAsync(_next with { Prompt = _next.Prompt + prompt });
         _timeUsed += Stopwatch.GetElapsedTime(startedAt);
@@ -42,7 +43,7 @@ public sealed class RoleSession(
             TimeLeft = left.Time,
         };
         record.Add(start.Role, run, FindFlags(run));
-        return ReadOutcome(run);
+        return ReadOutcome(run, isResumed);
     }
 
     public TakenOver HandOver() =>
@@ -57,11 +58,17 @@ public sealed class RoleSession(
             place.Workspace.WorkFolder,
             place.Wrapper);
 
-    private SessionOutcome ReadOutcome(SessionRun run)
+    private SessionOutcome ReadOutcome(SessionRun run, bool isResumed)
     {
         IReadOnlyList<string> unguarded = GuardHook.FindUnguarded(run.Transcript, place.Guard.LogFile);
-        return unguarded.Count == 0
-            ? SessionOutcome.Of(run)
-            : new Broken($"The guard did not see these calls: {string.Join(", ", unguarded)}");
+        if (unguarded.Count > 0)
+        {
+            return new Broken($"The guard did not see these calls: {string.Join(", ", unguarded)}");
+        }
+
+        SessionOutcome outcome = SessionOutcome.Of(run);
+        return isResumed && outcome is Broken && run.Process is TimedOut
+            ? new ModelFailed(FailReason.TimeCap)
+            : outcome;
     }
 }

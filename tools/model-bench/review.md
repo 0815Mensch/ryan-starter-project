@@ -32,7 +32,7 @@ Severity:
 - Important: a missing test, an error handled badly, a design problem, a broken rule from the list above.
 - Minor: small. At most 3 of them, and nothing that is only taste.
 
-Answer in this form and with nothing else. Each finding is one line that also says how to fix it. Without any, write `- none` as the only one.
+Answer in this form and with nothing else. Each finding is one line that also says how to fix it. Without any, write `- none` as the only one. `<file>` is a path relative to this folder.
 
 Findings:
 - <Severity>: <file>:<line>: <what is wrong>

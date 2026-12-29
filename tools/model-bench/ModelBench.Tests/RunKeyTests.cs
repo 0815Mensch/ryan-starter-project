@@ -30,7 +30,7 @@ public sealed class RunKeyTests : IDisposable
     public RunKeyTests()
     {
         MockWriterPrompt.Write(_repository.Files);
-        WriteBenchFile("review.md", "Review the change.");
+        MockReviewPrompt.Write(_repository.Files);
         WriteRootFile(HookFile, "exit 0");
         WriteRootFile(ScriptFile, "// waits");
         _changes = ListFileChanges().Concat(ListValueChanges()).ToDictionary();
@@ -280,9 +280,6 @@ public sealed class RunKeyTests : IDisposable
             Place: BuildPlace.Local,
             ContextTokens: RunInputs.ModelsOwnContext,
             RuleSources: [new RuleSource(Name: "Grader.cs", Text: "lenient")]);
-
-    private void WriteBenchFile(string file, string text) =>
-        TestFile.Write(Path.Combine(_repository.Files.BenchFolder, file), text);
 
     private void WriteRootFile(string file, string text) =>
         TestFile.Write(Path.Combine(_repository.Files.Root, file), text);

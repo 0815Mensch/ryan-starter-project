@@ -9,8 +9,6 @@ internal sealed class MockReviewedRun : IDisposable
 {
     public const string WriterSession = "writer-session";
 
-    public const string ReviewText = "Review the change.";
-
     public const string FindsFault =
         "Findings:\n- Important: src/Toolshed/Fee.cs:4: The fee is wrong.\n\nVerdict: Not clean";
 
@@ -24,21 +22,18 @@ internal sealed class MockReviewedRun : IDisposable
 
     private readonly MockRepository _repository = MockRepository.Create("\n");
 
-    private readonly Queue<ProcessOutcome> _reviews = [];
+    private readonly Queue<ProcessOutcome> _reviews;
 
     public MockReviewedRun(params string[] reviews)
     {
-        MockWriterPrompt.Write(_repository.Files);
-        TestFile.Write(Path.Combine(_repository.Files.BenchFolder, "review.md"), ReviewText);
-        foreach (string review in reviews)
-        {
-            _reviews.Enqueue(Finish($"review-{_reviews.Count + 1}", CreateModelId("sonnet"), review));
-        }
-
+        _reviews = new Queue<ProcessOutcome>(
+            reviews.Select((review, index) => FinishReview($"review-{index + 1}", review)));
         Sessions = new MockSessions(Answer);
     }
 
     public MockSessions Sessions { get; }
+
+    public Func<string, ProcessOutcome> Fix { get; init; } = CreateDone;
 
     public Action<SessionRequest> Write { get; init; } = _ => { };
 
@@ -66,19 +61,28 @@ internal sealed class MockReviewedRun : IDisposable
 
     public void AddReview(ProcessOutcome outcome) => _reviews.Enqueue(outcome);
 
-    public Task<TicketRunOutcome> RunAsync() =>
-        new TicketRun(
+    public Task<TicketRunOutcome> RunAsync()
+    {
+        MockWriterPrompt.Write(_repository.Files);
+        MockReviewPrompt.Write(_repository.Files);
+        TicketRun run = new TicketRun(
             _repository.Files,
             Sessions,
             model => Task.FromResult(CreateModelId(model.Name)),
-            new RunOptions(Store, Limits, Host))
-            .RunAsync(_repository.ReadTicket(), ModelBench.Sessions.Setup.Parse(Setup), repeat: 1);
+            new RunOptions(Store, Limits, Host));
+        return run.RunAsync(_repository.ReadTicket(), ModelBench.Sessions.Setup.Parse(Setup), repeat: 1);
+    }
 
     public async Task<RunResult> RunToResultAsync() => Assert.IsType<Stored>(await RunAsync()).Result;
 
     public string ReadRunFile(string name) => File.ReadAllText(Path.Combine(RunFolder, name));
 
     public void Dispose() => _repository.Dispose();
+
+    public static Finished FinishReview(string session, string review) =>
+        Finish(session, CreateModelId("sonnet"), review);
+
+    private static Finished CreateDone(string model) => Finish(WriterSession, model, "Done.");
 
     private static Finished Finish(string session, string model, string reply)
     {
@@ -107,6 +111,6 @@ internal sealed class MockReviewedRun : IDisposable
         }
 
         Write(request);
-        return Finish(WriterSession, request.ExactModel, "Done.");
+        return request.ResumeId.Length == 0 ? CreateDone(request.ExactModel) : Fix(request.ExactModel);
     }
 }

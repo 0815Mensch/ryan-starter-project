@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ModelBench.Copies;
 using ModelBench.Grading;
 
@@ -14,7 +15,7 @@ public static class ReviewPrompts
         </ticket>
 
         <check result="{(check.HasPassed ? "passed" : "failed")}">
-        {check.Log.TrimEnd()}
+        {MakePathsRelative(check.Log).TrimEnd()}
         </check>
 
         <change>
@@ -27,9 +28,17 @@ public static class ReviewPrompts
         Someone reviewed your work. The review:
 
         <review>
-        {findings.TrimEnd()}
+        {MakePathsRelative(findings).TrimEnd()}
         </review>
 
         Fix the Critical and Important findings. How to work and how to end is still as the first message says.
         """;
+
+    private static string MakePathsRelative(string text) =>
+        Regex.Replace(
+            text,
+            $@"{Regex.Escape(TemporaryFolder.RunnerTemp)}[\\/][a-z-]+-[0-9a-f]{{32}}[\\/]copy\b",
+            ".",
+            RegexOptions.None,
+            Regex.InfiniteMatchTimeout);
 }
