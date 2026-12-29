@@ -280,6 +280,21 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_every_setup_climbs_in_a_call_without_a_ticket()
+    {
+        string[] tierOne = ["1-1-late-fee", "1-2-search", "1-3-return"];
+        Array.ForEach(tierOne, _repository.AddTicket);
+        MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("turn-cap.jsonl"));
+
+        ExitCode exitCode = await RunAsync(sessions, "haiku", "sonnet", "--builds", "local");
+
+        Assert.Equal(ExitCode.Done, exitCode);
+        Assert.Equal(18, sessions.Requests.Count);
+        Assert.Contains("haiku@low: Highest tier passed: 0.", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("sonnet@low: Highest tier passed: 0.", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_a_halted_ladder_lets_the_next_setup_climb_and_exits_with_1()
     {
         MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));

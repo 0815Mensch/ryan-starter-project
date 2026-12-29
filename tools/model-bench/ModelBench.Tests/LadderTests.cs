@@ -37,16 +37,21 @@ public sealed class LadderTests : IDisposable
     [Fact]
     public async Task Assert_tiers_run_in_order_from_1()
     {
-        AddTickets("5-1-a", "5-2-b", "5-3-c", "4-1-a", "4-2-b", "4-3-c", "3-1-a", "3-2-b", "3-3-c");
-        AddTickets("2-2-b", "2-3-c", "1-1-a", "1-2-b", "1-3-c");
+        AddTickets("5-1-charged-twice", "5-2-reservations", "5-3-overdue");
+        AddTickets("4-1-queue", "4-2-safe-save", "4-3-reminders");
+        AddTickets("3-1-condition", "3-2-discount", "3-3-loan-limit");
+        AddTickets("2-2-closed-days", "2-3-grace", "1-1-late-fee", "1-2-search", "1-3-return");
 
         LadderResult result = await ClimbAsync(MockFailing());
 
         Assert.Equal(new Climbed(HighestPassedTier: 5), result);
         string[] inOrder =
         [
-            "1-1-a", "1-2-b", "1-3-c", "2-1-sample", "2-2-b", "2-3-c", "3-1-a", "3-2-b", "3-3-c",
-            "4-1-a", "4-2-b", "4-3-c", "5-1-a", "5-2-b", "5-3-c",
+            "1-1-late-fee", "1-2-search", "1-3-return",
+            "2-1-sample", "2-2-closed-days", "2-3-grace",
+            "3-1-condition", "3-2-discount", "3-3-loan-limit",
+            "4-1-queue", "4-2-safe-save", "4-3-reminders",
+            "5-1-charged-twice", "5-2-reservations", "5-3-overdue",
         ];
         Assert.Equal(
             inOrder.SelectMany(ticket => new[] { 1, 2, 3 }.Select(repeat => $"{ticket}, repeat {repeat}")),
@@ -56,7 +61,7 @@ public sealed class LadderTests : IDisposable
     [Fact]
     public async Task Assert_8_of_9_passes_the_tier()
     {
-        AddTickets("1-1-a", "1-2-b", "1-3-c", "2-2-b", "2-3-c");
+        AddTickets("1-1-late-fee", "1-2-search", "1-3-return", "2-2-closed-days", "2-3-grace");
         MockSessions sessions = MockFailing(4);
 
         LadderResult result = await ClimbAsync(sessions);
@@ -71,7 +76,8 @@ public sealed class LadderTests : IDisposable
     [InlineData(9, 1, 18)]
     public async Task Assert_7_of_9_stops_after_the_tier(int firstFailed, int highestPassed, int runs)
     {
-        AddTickets("1-1-a", "1-2-b", "1-3-c", "2-2-b", "2-3-c", "3-1-a", "3-2-b", "3-3-c");
+        AddTickets("1-1-late-fee", "1-2-search", "1-3-return", "2-2-closed-days", "2-3-grace");
+        AddTickets("3-1-condition", "3-2-discount", "3-3-loan-limit");
         MockSessions sessions = MockFailing(firstFailed, firstFailed + 1);
 
         LadderResult result = await ClimbAsync(sessions);
@@ -86,7 +92,7 @@ public sealed class LadderTests : IDisposable
     [InlineData(2, 1)]
     public async Task Assert_a_tier_without_3_tickets_with_references_halts(int withReference, int without)
     {
-        AddTickets([.. Enumerable.Range(1, withReference).Select(number => $"1-{number}-a")]);
+        AddTickets([.. Enumerable.Range(1, withReference).Select(number => $"1-{number}-late-fee")]);
         string[] unreferenced = [.. Enumerable.Range(1, without).Select(number => $"1-{number}-without")];
         Array.ForEach(unreferenced, _repository.AddTicketWithoutReference);
         MockSessions sessions = MockFailing();
@@ -101,7 +107,7 @@ public sealed class LadderTests : IDisposable
     [Fact]
     public async Task Assert_a_ticket_without_a_reference_is_left_out()
     {
-        AddTickets("1-1-a", "1-2-b", "1-3-c");
+        AddTickets("1-1-late-fee", "1-2-search", "1-3-return");
         _repository.AddTicketWithoutReference("1-4-without");
 
         await ClimbAsync(MockFailing(0, 1));
@@ -113,7 +119,7 @@ public sealed class LadderTests : IDisposable
     [Fact]
     public async Task Assert_a_run_that_stores_nothing_interrupts_the_ladder()
     {
-        AddTickets("1-1-a", "1-2-b", "1-3-c");
+        AddTickets("1-1-late-fee", "1-2-search", "1-3-return");
         MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("not-logged-in.jsonl"));
 
         LadderResult result = await ClimbAsync(sessions);
@@ -125,7 +131,7 @@ public sealed class LadderTests : IDisposable
     [Fact]
     public async Task Assert_each_setup_climbs_on_its_own()
     {
-        AddTickets("1-1-a", "1-2-b", "1-3-c");
+        AddTickets("1-1-late-fee", "1-2-search", "1-3-return");
         MockSessions sessions = new MockSessions(request => MockSessions.ReadFixture(
             request.Model == Haiku.Writer ? "turn-cap.jsonl" : "session.jsonl"));
 
@@ -140,7 +146,7 @@ public sealed class LadderTests : IDisposable
     [Fact]
     public async Task Assert_setups_that_end_their_climb_are_done()
     {
-        AddTickets("1-1-a", "1-2-b", "1-3-c");
+        AddTickets("1-1-late-fee", "1-2-search", "1-3-return");
 
         bool isDone = await CreateSetupRuns(MockFailing(0, 1)).ClimbAsync([Haiku], ReadTickets());
 
@@ -150,7 +156,7 @@ public sealed class LadderTests : IDisposable
     [Fact]
     public async Task Assert_an_interrupted_ladder_ends_the_call()
     {
-        AddTickets("1-1-a", "1-2-b", "1-3-c");
+        AddTickets("1-1-late-fee", "1-2-search", "1-3-return");
         MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("not-logged-in.jsonl"));
 
         bool isDone = await CreateSetupRuns(sessions).ClimbAsync([Haiku, Sonnet], ReadTickets());
