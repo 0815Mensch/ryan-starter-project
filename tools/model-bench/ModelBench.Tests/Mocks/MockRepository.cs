@@ -20,8 +20,6 @@ internal sealed class MockRepository : IDisposable
 
     private const string TicketsFolder = "tools/model-bench/tickets/";
 
-    private const string TicketFolder = TicketsFolder + TicketName + "/";
-
     private static readonly string[] ChangeToMended =
         MockDiff.ChangeCents(from: StartLine, lineAfter: "}", to: ProjectLine);
 
@@ -42,12 +40,17 @@ internal sealed class MockRepository : IDisposable
         MockRepository repository = new MockRepository(TemporaryFolder.Create("mock-repository"), lineEnd);
         repository.WriteRootFiles();
         repository.WriteProject();
-        repository.WriteTicket(TicketFolder);
-        repository.WriteRepositoryFile(TicketFolder + "reference.diff", ChangeToMended);
+        repository.AddTicket(TicketName);
         return repository;
     }
 
     public Ticket ReadTicket() => Assert.Single(Ticket.ReadAll(Files.BenchFolder));
+
+    public void AddTicket(string name)
+    {
+        AddTicketWithoutReference(name);
+        WriteRepositoryFile(TicketsFolder + name + "/reference.diff", ChangeToMended);
+    }
 
     public void AddTicketWithoutReference(string name) => WriteTicket(TicketsFolder + name + "/");
 
