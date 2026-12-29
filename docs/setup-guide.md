@@ -23,7 +23,7 @@ PowerShell:
 
 ## 2. Open the project in Claude Code
 
-Start Claude Code in the `myproject` folder. Its first reply links this guide, and the session offers to do the rest of the steps with you, one at a time. It first asks for your language and framework; for another language than C#, see [Another language](#another-language). If you decline, follow the steps here, and delete the section "First session (delete when setup is done)" from `AGENTS.md` before step 6.
+Start Claude Code in the `myproject` folder. Its first reply links this guide, and the session offers to do the rest of the steps with you, one at a time. It first asks for your language and framework; for another language than C#, see [Another language](#another-language). If you decline, follow the steps here, delete the section "First session (delete when setup is done)" from `AGENTS.md`, and the section "First reply" from `.claude/skills/project-setup/SKILL.md`, before step 6.
 
 ## 3. One-time step: autocompact
 

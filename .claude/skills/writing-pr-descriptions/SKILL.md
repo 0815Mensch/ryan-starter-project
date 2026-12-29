@@ -40,7 +40,7 @@ Nothing to test by hand: this changes only the instructions that the coding sess
 ## Not included
 - A check that rejects descriptions with the old headings (not planned).
 
-Review: text clean.
+Review: docs clean.
 Merge: user, because it changes how sessions write text.
 ```
 

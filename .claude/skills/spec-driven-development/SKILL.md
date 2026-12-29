@@ -70,8 +70,8 @@ Plan review with reviewing-work, until a clean pass. Write no code before it.
 
 ## 5. Implement slices
 - Test first, smallest diff. Run the tests after each slice.
-- If the directory is a git repo whose baseline is committed, put each slice on its own branch, one commit each. When a branch is stacked: coordinating-subagents, "Pull requests and branches".
-- Open PRs without asking. Never merge them: the user does. Only the coordinating session may merge some, as [merging.md](../coordinating-subagents/merging.md) says.
+- If the directory is a git repo whose baseline is committed, put each slice on its own branch, one commit each. Stack a branch only if it cannot build or make sense on main alone; otherwise it goes straight onto main. Check this again whenever the stack changes, and move a PR that no longer needs the stack onto main. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
+- Open PRs without asking. Never merge them: the user does. The coordinating session alone may merge some, as [merging.md](../coordinating-subagents/merging.md) says.
 - Write and update each description with writing-pr-descriptions.
 
 ## 6. Review code against spec
@@ -120,4 +120,4 @@ Final review with reviewing-work, until a clean pass. For a spec with several sl
 **All of these mean: create or fix the spec, then continue from the earliest skipped phase.**
 
 ## Final message
-Short summary: what changed, slice list, assumptions, every open box (phase 8) and ideas for later (writing-code-well). No process recap. A dispatched session has no final message to the user: decisions and assumptions go into a PR comment, open boxes into its "Proof of testing" comment, ideas for later under "Not included" in its PR description (writing-pr-descriptions, "Template"), and its last turn ends with its one line (coordinating-subagents, "Messages and reports").
+Short summary: what changed, slice list, assumptions, every open box (phase 8) and ideas for later (writing-code-well). No process recap. A dispatched session has no final message to the user: decisions and assumptions go into a PR comment, open boxes into its "Proof of testing" comment, ideas for later under "Not included" in its PR description (writing-pr-descriptions, "Template"), and its last turn ends with its one line (AGENTS.md, "Dispatched sessions").

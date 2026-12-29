@@ -41,7 +41,22 @@ No model is recommended until it passes the benchmark. Test each model before yo
 
 Warning: to judge the code tasks, the benchmark builds and runs the code the model wrote on your PC, with your rights and without a sandbox.
 
-The kinds of work are in [AGENTS.md](../../AGENTS.md#local-model-only-where-its-tools-exist).
+The kinds of work for the coding agent are in [For the coding agent](#for-the-coding-agent).
+
+## For the coding agent
+
+Only where the `local-coder` tools exist. Cloud sessions do not have them: work as usual there.
+
+- Before reading whole files, look with `search_codebase`. Run `index_codebase` first, and again after files changed.
+- Search with `paths_only` when the place is enough.
+- Hand routine work to `ask_local_llm`: file summaries, log reading, boilerplate, small isolated functions. Name files in `files` (with `repo_path`); pasting their text costs what delegating should save.
+- The model knows nothing of this project. For code, pass `skills=["coding-guidelines"]`, so the server attaches the rules.
+- Delegate: finding something in a log or a long file, summaries, a first look for simple bugs, plain records and other boilerplate.
+- Do not delegate: working out what code does when run, parsers and other logic, code that has to follow the project rules. Which work a model may take is decided by its benchmark, in [What to hand over](#what-to-hand-over).
+- Leave thinking off: it makes answers much slower.
+- Its output is a draft from a small model. Check it against the code before using it; it never replaces a review, a test or a decision.
+- Never put secrets into a prompt.
+- At the end of a coding session, or when asked to free video memory, call `unload_local_llm`.
 
 ## Traps
 
