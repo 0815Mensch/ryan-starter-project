@@ -16,16 +16,15 @@ public sealed class SandboxChecksTests : IDisposable
 
     private readonly MockSbx _sbx;
 
-    private readonly int _port = FindFreePort();
-
     public SandboxChecksTests()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock sbx is a shell script.");
         _sbx = new MockSbx();
-        _sbx.AllowOnly(_port);
     }
 
     private string FolderAbove => Path.Combine(_folder.Path, "work");
+
+    private string InstructionsOfTheUser => Path.Combine(FolderAbove, "AGENTS.md");
 
     private string SharedFolder => Path.Combine(FolderAbove, "copy");
 
@@ -34,6 +33,12 @@ public sealed class SandboxChecksTests : IDisposable
         _sbx.Dispose();
         _folder.Dispose();
     }
+
+    [Theory]
+    [InlineData(@"C:\Users\oak\copy", "/c/Users/oak", "/c/Users", "/c", "/")]
+    [InlineData("/tmp/copy", "/tmp", "/")]
+    public void Assert_every_folder_above_is_checked_up_to_the_root(string shared, params string[] above) =>
+        Assert.Equal(above, SandboxChecks.ListFoldersAbove(DockerSandbox.LocateInside(shared)));
 
     [Fact]
     public async Task Assert_a_closed_build_sandbox_has_no_opening() => Assert.Empty(await CheckBuildAsync());
@@ -50,7 +55,7 @@ public sealed class SandboxChecksTests : IDisposable
     [Fact]
     public async Task Assert_a_port_that_is_already_taken_is_checked_as_it_is()
     {
-        using TcpListener proxy = new TcpListener(IPAddress.Loopback, _port);
+        using TcpListener proxy = new TcpListener(IPAddress.Loopback, _sbx.Port);
         proxy.Start();
         Task answering = AnswerOnceAsync(proxy, "204 No Content");
 
@@ -65,17 +70,17 @@ public sealed class SandboxChecksTests : IDisposable
     {
         _sbx.IgnoreDenyRules();
 
-        Assert.Contains($"port {_port} of the computer gave the status '200'", await CheckBuildAsync());
+        Assert.Contains($"port {_sbx.Port} of the computer gave the status '200'", await CheckBuildAsync());
     }
 
     [Fact]
     public async Task Assert_an_answering_proxy_leaves_a_session_sandbox_without_an_opening()
     {
-        using TcpListener proxy = new TcpListener(IPAddress.Loopback, _port);
+        using TcpListener proxy = new TcpListener(IPAddress.Loopback, _sbx.Port);
         proxy.Start();
         Task answering = AnswerOnceAsync(proxy, "200 OK");
 
-        Assert.Empty(await CheckAsync(new ProxyOnly(_port)));
+        Assert.Empty(await CheckAsync(new ProxyOnly(_sbx.Port)));
 
         await answering;
     }
@@ -83,8 +88,8 @@ public sealed class SandboxChecksTests : IDisposable
     [Fact]
     public async Task Assert_a_closed_proxy_port_loses_a_session_sandbox() =>
         Assert.Contains(
-            $"port {_port} of the computer gave the status '000', not 200",
-            await CheckAsync(new ProxyOnly(_port)));
+            $"port {_sbx.Port} of the computer gave the status '000', not 200",
+            await CheckAsync(new ProxyOnly(_sbx.Port)));
 
     [Theory]
     [InlineData("http://example.com", "a web request to http://example.com")]
@@ -100,10 +105,30 @@ public sealed class SandboxChecksTests : IDisposable
     [Fact]
     public async Task Assert_a_visible_file_outside_loses_the_sandbox()
     {
-        _sbx.ShareTheFolderAbove();
+        _sbx.ShareToo(FolderAbove);
+        TestFile.Write(InstructionsOfTheUser, "rules of the user");
 
         Assert.Contains("a file outside the shared folder, can be seen", await CheckBuildAsync());
-        Assert.Equal([SharedFolder], Directory.EnumerateFileSystemEntries(FolderAbove));
+
+        Assert.Equal(
+            [InstructionsOfTheUser, SharedFolder],
+            Directory.EnumerateFileSystemEntries(FolderAbove).Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("", "is not a folder of the sandbox itself")]
+    [InlineData(".claude", ".claude is left")]
+    public async Task Assert_a_mounted_folder_above_keeps_its_files_and_loses_the_sandbox(
+        string mounted,
+        string opening)
+    {
+        string settings = _sbx.LocateInside(Path.Combine(_folder.Path, ".claude", "settings.json"));
+        TestFile.Write(settings, "{}");
+        _sbx.MountFromTheComputer(Path.Combine(_folder.Path, mounted));
+
+        Assert.Contains(opening, await CheckBuildAsync());
+
+        Assert.True(File.Exists(settings));
     }
 
     [Fact]
@@ -137,7 +162,7 @@ public sealed class SandboxChecksTests : IDisposable
     {
         string shared = Path.Combine(_folder.Path, ".claude", "copy");
 
-        string opening = await CheckAsync(shared, new None(_port));
+        string opening = await CheckAsync(shared, new None(_sbx.Port));
 
         Assert.Contains(".claude is left", opening);
         Assert.True(File.Exists(_sbx.LocateInside(Path.Combine(shared, CodeFile))));
@@ -150,9 +175,9 @@ public sealed class SandboxChecksTests : IDisposable
     [InlineData("", "")]
     public async Task Assert_another_or_no_allow_rule_loses_the_sandbox(string network, string http)
     {
-        _sbx.Allow(network.Replace("{0}", $"{_port}", StringComparison.Ordinal), http);
+        _sbx.Allow(network.Replace("{0}", $"{_sbx.Port}", StringComparison.Ordinal), http);
 
-        Assert.Contains($"must be localhost:{_port}, found: ", await CheckBuildAsync());
+        Assert.Contains($"must be localhost:{_sbx.Port}, found: ", await CheckBuildAsync());
     }
 
     [Theory]
@@ -165,13 +190,6 @@ public sealed class SandboxChecksTests : IDisposable
         Assert.Contains("rules of the sandbox cannot be read", await CheckBuildAsync());
     }
 
-    private static int FindFreePort()
-    {
-        using TcpListener listener = new TcpListener(IPAddress.Loopback, port: 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
-    }
-
     private static async Task AnswerOnceAsync(TcpListener listener, string status)
     {
         using TcpClient client = await listener.AcceptTcpClientAsync(TestContext.Current.CancellationToken);
@@ -181,11 +199,11 @@ public sealed class SandboxChecksTests : IDisposable
 
     private void AssertNobodyListens()
     {
-        using TcpListener listener = new TcpListener(IPAddress.Loopback, _port);
+        using TcpListener listener = new TcpListener(IPAddress.Loopback, _sbx.Port);
         listener.Start();
     }
 
-    private Task<string> CheckBuildAsync() => CheckAsync(new None(_port));
+    private Task<string> CheckBuildAsync() => CheckAsync(new None(_sbx.Port));
 
     private Task<string> CheckAsync(SandboxNetwork network) => CheckAsync(SharedFolder, network);
 
@@ -194,7 +212,7 @@ public sealed class SandboxChecksTests : IDisposable
         const string sandbox = "shed";
         TestFile.Write(Path.Combine(shared, CodeFile), "// late fee");
         SandboxProgram program = _sbx.CreateProgram();
-        string[] deny = network is None ? ["--deny-network", $"localhost:{_port}"] : [];
+        string[] deny = network is None ? ["--deny-network", $"localhost:{_sbx.Port}"] : [];
         await program.RunAsync(["create", "shell", shared, "--name", sandbox, .. deny]);
         return await new SandboxChecks(program, ["AGENTS.md", ".claude"])
             .FindOpeningAsync(sandbox, new SandboxSpec(shared, network));

@@ -12,7 +12,11 @@ public sealed class TemplateTests : IDisposable
 {
     private const string AllVersions = "2.1.358 1.19.6 0.180.0 1.12.0 0.32.0 1.64.0";
 
-    private static readonly string Image = $"docker.io/sbx/shell@sha256:{new string('a', 64)}";
+    private const string Oak = "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a";
+
+    private const string Image = $"docker.io/sbx/shell@sha256:{Oak}{Oak}";
+
+    private const string SdkHash = Oak + Oak + Oak + Oak;
 
     private static readonly Lazy<Task<Finished>> Build =
         new Lazy<Task<Finished>>(() => StartDotnetAsync(UserEnvironment.Read(), LocateTests(), "build", ScriptFile));
@@ -26,7 +30,9 @@ public sealed class TemplateTests : IDisposable
 
     private readonly TemporaryFolder _folder = TemporaryFolder.Create("test-template");
 
-    private static string ScriptFile => Path.GetFullPath(Path.Combine(LocateTests(), "../template/prepare.cs"));
+    private static string TemplateFolder => Path.GetFullPath(Path.Combine(LocateTests(), "../template"));
+
+    private static string ScriptFile => Path.Combine(TemplateFolder, "prepare.cs");
 
     private RepositoryFiles Files => new RepositoryFiles(_folder.Path);
 
@@ -83,7 +89,7 @@ public sealed class TemplateTests : IDisposable
     {
         using MockSbx sbx = CreateSbxOrSkip();
 
-        Finished run = await RunScriptAsync(sbx, Image);
+        Finished run = await RunScriptAsync(sbx, Image, SdkHash);
 
         Assert.True(run.ExitCode == 0, run.Output + run.Errors);
         TemplateManifest manifest = TemplateManifest.Read(Template.LocateManifest(Files));
@@ -96,7 +102,7 @@ public sealed class TemplateTests : IDisposable
     }
 
     [Theory]
-    [InlineData("npm install")]
+    [InlineData("npm ci")]
     [InlineData("policy allow network nodejs.org:443")]
     [UnsupportedOSPlatform("windows")]
     public async Task Assert_the_template_script_removes_its_allow_rules_after_a_failed_step(string failing)
@@ -104,7 +110,7 @@ public sealed class TemplateTests : IDisposable
         using MockSbx sbx = CreateSbxOrSkip();
         sbx.Refuse(failing, exitCode: 1);
 
-        Finished run = await RunScriptAsync(sbx, Image);
+        Finished run = await RunScriptAsync(sbx, Image, SdkHash);
 
         AssertNoTemplate(run, sbx, $"refused: {failing}");
         AssertRulesAreRemovedBefore(sbx, "rm modelbench-template-");
@@ -117,7 +123,7 @@ public sealed class TemplateTests : IDisposable
         using MockSbx sbx = CreateSbxOrSkip();
         sbx.Refuse("--resource nodejs.org:443", exitCode: 1);
 
-        Finished run = await RunScriptAsync(sbx, Image);
+        Finished run = await RunScriptAsync(sbx, Image, SdkHash);
 
         AssertNoTemplate(run, sbx, "Rules were left: nodejs.org:443");
         AssertRulesAreRemovedBefore(sbx, "rm modelbench-template-");
@@ -130,16 +136,18 @@ public sealed class TemplateTests : IDisposable
         using MockSbx sbx = CreateSbxOrSkip();
         sbx.AnswerVersions(AllVersions.Replace("1.19.6", "placeholder", StringComparison.Ordinal));
 
-        AssertNoTemplate(await RunScriptAsync(sbx, Image), sbx, "opencode is not 1.19.6");
+        AssertNoTemplate(await RunScriptAsync(sbx, Image, SdkHash), sbx, "opencode is not 1.19.6");
     }
 
-    [Fact]
+    [Theory]
+    [InlineData("docker.io/sbx/shell:latest", SdkHash)]
+    [InlineData(Image, "10.0.100")]
     [UnsupportedOSPlatform("windows")]
-    public async Task Assert_an_image_without_a_digest_is_refused()
+    public async Task Assert_a_download_without_a_hash_is_refused(string image, string sdkHash)
     {
         using MockSbx sbx = CreateSbxOrSkip();
 
-        Finished run = await RunScriptAsync(sbx, "docker.io/sbx/shell:latest");
+        Finished run = await RunScriptAsync(sbx, image, sdkHash);
 
         Assert.Equal(2, run.ExitCode);
         Assert.Empty(sbx.Calls);
@@ -195,14 +203,14 @@ public sealed class TemplateTests : IDisposable
         Assert.False(File.Exists(Template.LocateManifest(Files)));
     }
 
-    private async Task<Finished> RunScriptAsync(MockSbx sbx, string image)
+    private async Task<Finished> RunScriptAsync(MockSbx sbx, string image, string sdkHash)
     {
         Finished build = await Build.Value;
         Assert.True(build.ExitCode == 0, build.Output);
         CommitRepository();
         Dictionary<string, string> environment = UserEnvironment.Read();
         environment["PATH"] = $"{sbx.ProgramFolder}{Path.PathSeparator}{environment["PATH"]}";
-        return await StartDotnetAsync(environment, _folder.Path, "run", "--no-build", ScriptFile, "--", image);
+        return await StartDotnetAsync(environment, _folder.Path, "run", "--no-build", ScriptFile, "--", image, sdkHash);
     }
 
     private void CommitRepository()
@@ -211,9 +219,11 @@ public sealed class TemplateTests : IDisposable
             Path.Combine(_folder.Path, "global.json"),
             """{ "sdk": { "version": "10.0.100", "rollForward": "latestFeature" } }""");
         TestFile.Write(Path.Combine(_folder.Path, "src", "Toolshed.csproj"), "<Project />");
+        string wrappers = Path.Combine(_folder.Path, "tools", "model-bench", "template", "package.json");
+        TestFile.Write(wrappers, File.ReadAllText(Path.Combine(TemplateFolder, "package.json")));
         IReadOnlyDictionary<string, string> bench = Git.CreateBenchEnvironment(_folder);
         Git.Run(_folder.Path, bench, "init", "--quiet");
-        Git.Run(_folder.Path, bench, "add", "global.json", "src");
+        Git.Run(_folder.Path, bench, "add", "global.json", "src", "tools");
         Git.Run(_folder.Path, bench, "commit", "--quiet", "--message", "Start");
     }
 }

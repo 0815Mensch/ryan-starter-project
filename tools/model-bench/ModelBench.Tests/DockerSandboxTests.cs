@@ -11,8 +11,6 @@ public sealed class DockerSandboxTests : IDisposable
 {
     private const string TemplateName = "modelbench:oak";
 
-    private const int UnusedPort = 1;
-
     private static readonly TimeSpan Generous = TimeSpan.FromMinutes(1);
 
     private readonly TemporaryFolder _folder = TemporaryFolder.Create("test-sandbox");
@@ -23,7 +21,6 @@ public sealed class DockerSandboxTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock sbx is a shell script.");
         _sbx = new MockSbx();
-        _sbx.AllowOnly(UnusedPort);
         Directory.CreateDirectory(SharedFolder);
     }
 
@@ -79,7 +76,7 @@ public sealed class DockerSandboxTests : IDisposable
 
         Assert.Equal(
             $"create shell {SharedFolder} --name {Assert.Single(ListNames())} --template {TemplateName} --pull never "
-            + $"--skills off --static-mcp none --deny-network localhost:{UnusedPort}",
+            + $"--skills off --static-mcp none --deny-network localhost:{_sbx.Port}",
             Assert.Single(ListCalls("create ")));
     }
 
@@ -102,6 +99,16 @@ public sealed class DockerSandboxTests : IDisposable
             "lost during sh",
             await LoseAsync($"echo second > '{_sbx.SystemIdFile}'"),
             StringComparison.Ordinal);
+
+    [Fact]
+    public async Task Assert_a_sandbox_too_busy_to_answer_after_the_command_is_not_lost()
+    {
+        SandboxProgram impatient = _sbx.CreateProgram(answerLimit: TimeSpan.FromSeconds(3));
+
+        SandboxRun run = await RunScriptAsync(impatient, $"touch '{_sbx.BusyFile}'; exit 7", Generous);
+
+        Assert.Equal(new Ran(new Finished(ExitCode: 7, Output: "", Errors: "")), run);
+    }
 
     [Theory]
     [InlineData("create shell", "could not be made")]
@@ -146,7 +153,7 @@ public sealed class DockerSandboxTests : IDisposable
 
     private Task<SandboxRun> RunScriptAsync(SandboxProgram program, string script, TimeSpan limit) =>
         new DockerSandbox(program, TemplateName, ["AGENTS.md"]).RunAsync(
-            new SandboxSpec(SharedFolder, new None(UnusedPort)),
+            new SandboxSpec(SharedFolder, new None(_sbx.Port)),
             new ProcessRequest(
                 FileName: "sh",
                 Arguments: ["-c", script],

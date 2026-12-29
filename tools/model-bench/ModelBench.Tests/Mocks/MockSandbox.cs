@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Sandbox;
@@ -47,12 +49,13 @@ internal sealed class MockSbx : IDisposable
         create() {
           mkdir -p "$inside$(dirname "$2")"
           if [ -e "$folder/shares-too-much" ]; then
-            rm -rf "$inside$(dirname "$2")"
-            ln -s "$(dirname "$2")" "$inside$(dirname "$2")"
+            shared=$(cat "$folder/shares-too-much")
+            rm -rf "$inside$shared"
+            ln -s "$shared" "$inside$shared"
           else
             cp -r "$2" "$inside$2"
+            echo '# Rules of the sandbox' > "$inside$(dirname "$2")/AGENTS.md"
           fi
-          echo '# Rules of the sandbox' > "$inside$(dirname "$2")/AGENTS.md"
           rm -f "$folder/denied"
           [[ "$*" != *--deny-network* ]] || touch "$folder/denied"
         }
@@ -68,7 +71,10 @@ internal sealed class MockSbx : IDisposable
           done
           shift
           case "$*" in
-            "cat /proc/sys/kernel/random/boot_id") cat "$folder/system-id" ;;
+            "cat /proc/sys/kernel/random/boot_id")
+              [ ! -e "$folder/busy" ] || sleep 60
+              cat "$folder/system-id"
+              ;;
             "bash -s "*) run_check "${@:3}" ;;
             *pipefail*"find ."*) printf '%s\n' "$MOCK_PACKAGE" ;;
             *pipefail*) cat "$folder/versions" ;;
@@ -116,6 +122,18 @@ internal sealed class MockSbx : IDisposable
         printf '%s' "${status:-000}"
         """;
 
+    private const string Stat =
+        """
+        #!/bin/bash
+        [ "${*: -1}" -ef "$(cat "$MOCK_FOLDER/mounted")" ] && echo computer || echo sandbox
+        """;
+
+    private const string MountPoint =
+        """
+        #!/bin/bash
+        [ "${*: -1}" -ef "$(cat "$MOCK_FOLDER/mounted")" ]
+        """;
+
     private readonly TemporaryFolder _folder = TemporaryFolder.Create("mock-sbx");
 
     [UnsupportedOSPlatform("windows")]
@@ -123,6 +141,10 @@ internal sealed class MockSbx : IDisposable
     {
         WriteProgram(ProgramFile, Program.Replace("$MOCK_PACKAGE", PackageOfTheTemplate, StringComparison.Ordinal));
         WriteProgram(Locate("tools/curl"), Curl);
+        WriteProgram(Locate("tools/stat"), Stat);
+        WriteProgram(Locate("tools/mountpoint"), MountPoint);
+        Write("mounted", "");
+        Allow(network: $"\"localhost:{Port}\"", http: "");
         Write("calls", "");
         Write("refusals", "");
         Write("open-address", "");
@@ -130,24 +152,31 @@ internal sealed class MockSbx : IDisposable
         Write("system-id", "first");
     }
 
+    public int Port { get; } = FindFreePort();
+
     public IReadOnlyList<string> Calls => File.ReadAllLines(Locate("calls"));
 
     public string StatusOutside => File.ReadAllText(Locate("status-outside"));
 
     public string ProgramFolder => Locate("bin");
 
+    public string BusyFile => Locate("busy");
+
     public string SystemIdFile => Locate("system-id");
 
     private string ProgramFile => Locate("bin/sbx");
 
-    public SandboxProgram CreateProgram() =>
+    public SandboxProgram CreateProgram() => CreateProgram(answerLimit: TimeSpan.FromMinutes(1));
+
+    public SandboxProgram CreateProgram(TimeSpan answerLimit) =>
         new SandboxProgram(
             ProgramFile,
-            new Dictionary<string, string>(UserEnvironment.Read()) { ["GH_TOKEN"] = TokenOfTheUser });
+            new Dictionary<string, string>(UserEnvironment.Read()) { ["GH_TOKEN"] = TokenOfTheUser })
+        {
+            AnswerLimit = answerLimit,
+        };
 
     public string LocateInside(string path) => Locate("inside" + path);
-
-    public void AllowOnly(int port) => Allow(network: $"\"localhost:{port}\"", http: "");
 
     public void Allow(string network, string http)
     {
@@ -165,7 +194,9 @@ internal sealed class MockSbx : IDisposable
 
     public void IgnoreDenyRules() => Write("ignores-deny", "");
 
-    public void ShareTheFolderAbove() => Write("shares-too-much", "");
+    public void MountFromTheComputer(string folder) => Write("mounted", LocateInside(folder));
+
+    public void ShareToo(string folder) => Write("shares-too-much", folder);
 
     public void AnswerVersions(string versions) => Write("versions", versions);
 
@@ -173,6 +204,13 @@ internal sealed class MockSbx : IDisposable
     public void KeepRemovedFiles() => WriteProgram(Locate("tools/rm"), "#!/bin/sh\n");
 
     public void Dispose() => _folder.Dispose();
+
+    private static int FindFreePort()
+    {
+        using TcpListener listener = new TcpListener(IPAddress.Loopback, port: 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
 
     private static string FormatRules(string type, string resources) =>
         $$"""

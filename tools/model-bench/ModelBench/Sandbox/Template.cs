@@ -10,7 +10,7 @@ namespace ModelBench.Sandbox;
 public sealed record Template(string Name, string BuildId)
 {
     public const string HowToPrepare =
-        "Prepare the template again: dotnet run tools/model-bench/template/prepare.cs -- <image@sha256:...>";
+        "Prepare the template again: dotnet run tools/model-bench/template/prepare.cs";
 
     private const string ManifestFileName = "template.json";
 

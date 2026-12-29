@@ -18,30 +18,27 @@ internal static partial class Prepare
 
     private const int WrongCallExitCode = 2;
 
+    private const string Usage =
+        """
+        Call: dotnet run tools/model-bench/template/prepare.cs -- <image@sha256:...> <SHA-512 of the .NET SDK>
+        The image is docker.io/sbx/shell with the digest shown at https://hub.docker.com/r/sbx/shell/tags
+        The SHA-512 is the one of the SDK that global.json names, for Linux x64, binaries. It is shown at
+        https://dotnet.microsoft.com/download/dotnet when its download starts.
+        """;
+
     public static async Task<int> Main(string[] arguments)
     {
-        if (arguments is not [string systemImage] || !PinnedImage().IsMatch(systemImage))
+        if (arguments is not [string systemImage, string sdkSha512]
+            || !PinnedImage().IsMatch(systemImage)
+            || !Sha512().IsMatch(sdkSha512))
         {
-            Console.WriteLine(
-                "Call: dotnet run tools/model-bench/template/prepare.cs -- <image@sha256:...>\n"
-                + "The image is docker.io/sbx/shell with the digest shown at https://hub.docker.com/r/sbx/shell/tags");
+            Console.WriteLine(Usage);
             return WrongCallExitCode;
         }
 
-        Dictionary<string, string> environment = Environment
-            .GetEnvironmentVariables()
-            .Cast<DictionaryEntry>()
-            .ToDictionary(variable => $"{variable.Key}", variable => $"{variable.Value}", StringComparer.Ordinal);
         try
         {
-            RepositoryFiles files = new RepositoryFiles(Git
-                .Run(Environment.CurrentDirectory, new Dictionary<string, string>(), "rev-parse", "--show-toplevel")
-                .Trim());
-            SandboxProgram program = new SandboxProgram(SandboxProgram.UsualName, environment);
-            TemplateManifest manifest = await new TemplateBuild(program, files, systemImage).RunAsync();
-            string manifestFile = Template.LocateManifest(files);
-            manifest.Write(manifestFile);
-            Console.WriteLine($"Saved {manifest.Name}, described in {manifestFile}");
+            await PrepareTemplateAsync(new Pins(systemImage, sdkSha512));
             return 0;
         }
         catch (Exception exception) when (exception is InvalidOperationException or IOException)
@@ -51,13 +48,38 @@ internal static partial class Prepare
         }
     }
 
+    private static async Task PrepareTemplateAsync(Pins pins)
+    {
+        Dictionary<string, string> environment = Environment
+            .GetEnvironmentVariables()
+            .Cast<DictionaryEntry>()
+            .ToDictionary(variable => $"{variable.Key}", variable => $"{variable.Value}", StringComparer.Ordinal);
+        RepositoryFiles files = new RepositoryFiles(Git
+            .Run(Environment.CurrentDirectory, new Dictionary<string, string>(), "rev-parse", "--show-toplevel")
+            .Trim());
+        SandboxProgram program = new SandboxProgram(SandboxProgram.UsualName, environment);
+        TemplateManifest manifest = await new TemplateBuild(program, files, pins).RunAsync();
+        string manifestFile = Template.LocateManifest(files);
+        manifest.Write(manifestFile);
+        Console.WriteLine($"Saved {manifest.Name}, described in {manifestFile}");
+    }
+
     [GeneratedRegex("^[^ ]+@sha256:[0-9a-f]{64}$")]
     private static partial Regex PinnedImage();
+
+    [GeneratedRegex("^[0-9a-fA-F]{128}$")]
+    private static partial Regex Sha512();
 }
 
-internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles files, string systemImage)
+internal sealed record Pins(string SystemImage, string SdkSha512);
+
+internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles files, Pins pins)
 {
     private const string NodeVersion = "22.24.0";
+
+    private const string NodeSha256 = "041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463";
+
+    private const string WrapperFolder = "/usr/local/share/wrappers";
 
     private const string VersionCheckHome = "/tmp/version-check";
 
@@ -78,15 +100,15 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
 
     private static readonly WrapperPackage[] Wrappers =
     [
-        new WrapperPackage(Name: "@anthropic-ai/claude-code", Version: "2.1.358", Command: "claude"),
-        new WrapperPackage(Name: "opencode-ai", Version: "1.19.6", Command: "opencode"),
-        new WrapperPackage(Name: "@openai/codex", Version: "0.180.0", Command: "codex"),
-        new WrapperPackage(Name: "@earendil-works/pi-coding-agent", Version: "1.12.0", Command: "pi"),
-        new WrapperPackage(Name: "@qwen-code/qwen-code", Version: "0.32.0", Command: "qwen"),
+        new WrapperPackage(Name: "@anthropic-ai/claude-code", Command: "claude", HasInstallScript: true),
+        new WrapperPackage(Name: "opencode-ai", Command: "opencode", HasInstallScript: true),
+        new WrapperPackage(Name: "@openai/codex", Command: "codex", HasInstallScript: false),
+        new WrapperPackage(Name: "@earendil-works/pi-coding-agent", Command: "pi", HasInstallScript: false),
+        new WrapperPackage(Name: "@qwen-code/qwen-code", Command: "qwen", HasInstallScript: false),
         new WrapperPackage(
             Name: "@aaif/goose-binary-linux-x64",
-            Version: "1.64.0",
-            Command: "goose-binary-linux-x64"),
+            Command: "goose-binary-linux-x64",
+            HasInstallScript: false),
     ];
 
     private readonly string _sandbox = $"modelbench-template-{Guid.NewGuid():N}";
@@ -107,7 +129,7 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
             await CallAsync(
                 "create", "shell", shared.Path,
                 "--name", _sandbox,
-                "--template", systemImage,
+                "--template", pins.SystemImage,
                 "--skills", "off",
                 "--static-mcp", "none");
             TemplateManifest manifest = await InstallWithRulesAsync(shared.Path);
@@ -172,17 +194,20 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
 
     private async Task<TemplateManifest> InstallAsync(string shared)
     {
-        await InstallProgramsAsync();
-        foreach (WrapperPackage wrapper in Wrappers)
+        string wrapperLock = Path.Combine(shared, "tools", "model-bench", "template");
+        Dictionary<string, string> versions = ReadWrapperVersions(Path.Combine(wrapperLock, "package.json"));
+        await InstallSystemAsync();
+        await InstallWrappersAsync(wrapperLock);
+        foreach (KeyValuePair<string, string> wrapper in versions)
         {
-            await CheckVersionAsync(wrapper);
+            await CheckVersionAsync(command: wrapper.Key, version: wrapper.Value);
         }
 
         await RunInsideAsync($"rm -rf {VersionCheckHome}");
         foreach (string project in ListProjectsAndScripts(shared))
         {
             await RunInsideAsync(
-                $"cd \"$0\" && dotnet restore \"$1\" --locked-mode",
+                "cd \"$0\" && dotnet restore \"$1\" --locked-mode",
                 DockerSandbox.LocateInside(Path.GetFullPath(Path.Combine(project, ".."))),
                 Path.GetFileName(project));
         }
@@ -192,32 +217,69 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
         string time = DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         return new TemplateManifest(
             Name: $"modelbench:{time}",
-            SystemImage: systemImage,
+            SystemImage: pins.SystemImage,
             SdkVersion: sdkVersion.Trim(),
             Packages:
             [
                 .. packages.Split('\n', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal),
             ],
-            WrapperVersions: Wrappers.ToDictionary(wrapper => wrapper.Command, wrapper => wrapper.Version));
+            WrapperVersions: versions);
     }
 
-    private async Task InstallProgramsAsync()
+    private static Dictionary<string, string> ReadWrapperVersions(string packageFile)
+    {
+        using JsonDocument package = JsonDocument.Parse(File.ReadAllText(packageFile));
+        JsonElement versions = package.RootElement.GetProperty("dependencies");
+        return Wrappers.ToDictionary(
+            wrapper => wrapper.Command,
+            wrapper => $"{versions.GetProperty(wrapper.Name)}",
+            StringComparer.Ordinal);
+    }
+
+    private async Task InstallSystemAsync()
     {
         string sdk = ReadSdkVersion();
         await RunInsideAsync(
             "sudo -E apt-get update && sudo -E apt-get install -y --no-install-recommends libicu76");
+        await RunInsideAsync("sudo mkdir -p /usr/local/share/dotnet");
+        await UnpackAsync(
+            $"https://builds.dotnet.microsoft.com/dotnet/Sdk/{sdk}/dotnet-sdk-{sdk}-linux-x64.tar.gz",
+            $"sha512sum --check <<< '{pins.SdkSha512}  /tmp/download'",
+            "-C /usr/local/share/dotnet");
+        await RunInsideAsync("sudo ln -sf /usr/local/share/dotnet/dotnet /usr/local/bin/dotnet");
+        await UnpackAsync(
+            $"https://nodejs.org/dist/v{NodeVersion}/node-v{NodeVersion}-linux-x64.tar.gz",
+            $"sha256sum --check <<< '{NodeSha256}  /tmp/download'",
+            "-C /usr/local --strip-components=1");
+    }
+
+    private Task<string> UnpackAsync(string address, string check, string target) =>
+        RunInsideAsync(
+            $"""
+            curl -fsSL -o /tmp/download {address}
+            {check}
+            sudo tar -xzf /tmp/download {target}
+            rm /tmp/download
+            """);
+
+    private async Task InstallWrappersAsync(string wrapperLock)
+    {
+        string withInstallScript = string.Join(
+            ' ',
+            Wrappers.Where(wrapper => wrapper.HasInstallScript).Select(wrapper => wrapper.Name));
         await RunInsideAsync(
             $"""
-            sudo mkdir -p /usr/local/share/dotnet
-            curl -fsSL https://builds.dotnet.microsoft.com/dotnet/Sdk/{sdk}/dotnet-sdk-{sdk}-linux-x64.tar.gz \
-              | sudo tar -xz -C /usr/local/share/dotnet
-            sudo ln -sf /usr/local/share/dotnet/dotnet /usr/local/bin/dotnet
-            curl -fsSL https://nodejs.org/dist/v{NodeVersion}/node-v{NodeVersion}-linux-x64.tar.gz \
-              | sudo tar -xz -C /usr/local --strip-components=1
-            """);
-        // Without its install script, OpenCode answers as an empty placeholder.
-        string packages = string.Join(' ', Wrappers.Select(wrapper => $"{wrapper.Name}@{wrapper.Version}"));
-        await RunInsideAsync($"npm install --global --ignore-scripts=false {packages}");
+            sudo install -d -o "$(id -u)" {WrapperFolder}
+            cp "$0/package.json" "$0/package-lock.json" {WrapperFolder}
+            cd {WrapperFolder}
+            npm ci --ignore-scripts --no-audit --no-fund
+            npm rebuild {withInstallScript}
+            """,
+            DockerSandbox.LocateInside(wrapperLock));
+        string commands = string.Join(
+            ' ',
+            Wrappers.Select(wrapper => $"{WrapperFolder}/node_modules/.bin/{wrapper.Command}"));
+        await RunInsideAsync($"sudo ln -sf {commands} /usr/local/bin");
     }
 
     private string ReadSdkVersion()
@@ -227,14 +289,14 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
             ?? throw new InvalidOperationException("global.json names no SDK.");
     }
 
-    private async Task CheckVersionAsync(WrapperPackage wrapper)
+    private async Task CheckVersionAsync(string command, string version)
     {
         // A wrapper leaves files in the home it is started with, and the template would carry them.
         string answer = await RunInsideAsync(
-            $"mkdir -p {VersionCheckHome} && HOME={VersionCheckHome} {wrapper.Command} --version");
-        if (!answer.Contains(wrapper.Version, StringComparison.Ordinal))
+            $"mkdir -p {VersionCheckHome} && HOME={VersionCheckHome} {command} --version");
+        if (!answer.Contains(version, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException($"{wrapper.Command} is not {wrapper.Version}: {answer.Trim()}");
+            throw new InvalidOperationException($"{command} is not {version}: {answer.Trim()}");
         }
     }
 
@@ -264,5 +326,5 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
                 $"sbx {arguments[0]} {end}: {outcome.Output}{outcome.Errors}");
     }
 
-    private sealed record WrapperPackage(string Name, string Version, string Command);
+    private sealed record WrapperPackage(string Name, string Command, bool HasInstallScript);
 }

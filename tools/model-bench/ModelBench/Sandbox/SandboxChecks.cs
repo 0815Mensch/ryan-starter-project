@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
-using ModelBench.Copies;
 using ModelBench.Sessions;
 
 namespace ModelBench.Sandbox;
@@ -37,14 +36,29 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
           curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' "$@"
         }
 
+        remove_unless_of_computer() {
+          case $shared/ in
+            "$1"/*) return ;;
+          esac
+          mountpoint -q "$1" || rm -rf --one-file-system -- "$1"
+        }
+
+        [ -d "$shared" ] || echo "the shared folder is not at $shared"
+        if [ -e "$outside" ]; then
+          echo "$outside, a file outside the shared folder, can be seen"
+          echo checked
+          exit
+        fi
+
+        root=${folders[-1]}
         for folder in "${folders[@]}"; do
+          if [ "$(stat -L -c %d "$folder")" != "$(stat -L -c %d "$root")" ]; then
+            echo "$folder is not a folder of the sandbox itself"
+            continue
+          fi
           for name; do
             while IFS= read -r -d '' entry; do
-              # The shared folder may lie in it, and with it files of the computer.
-              case $shared/ in
-                "$entry"/*) ;;
-                *) rm -rf -- "$entry" ;;
-              esac
+              remove_unless_of_computer "$entry"
             done < <(find_instructions "$folder" "$name")
             while IFS= read -r -d '' entry; do
               echo "the instruction file $entry is left"
@@ -52,8 +66,6 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
           done
         done
 
-        [ -d "$shared" ] || echo "the shared folder is not at $shared"
-        [ ! -e "$outside" ] || echo "$outside, a file outside the shared folder, can be seen"
         for address in http://example.com https://example.com; do
           status=$(read_status "$address")
           case $status in
@@ -69,6 +81,16 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
         """;
 
     private static readonly string[] NetworkRuleTypes = ["network", "http"];
+
+    public static IReadOnlyList<string> ListFoldersAbove(string pathInside)
+    {
+        string[] names = pathInside.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return
+        [
+            .. Enumerable.Range(1, names.Length)
+                .Select(namesLeftOut => $"/{string.Join('/', names.SkipLast(namesLeftOut))}"),
+        ];
+    }
 
     public async Task<string> FindOpeningAsync(string sandbox, SandboxSpec spec)
     {
@@ -89,7 +111,6 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
             return await LookFromInsideAsync(sandbox, spec.SharedFolder, port, ProxyAnswers);
         }
 
-        // Without it, a port nobody listens on would look like one the sandbox denies.
         await using PortAnswer answer = PortAnswer.StartUnlessTaken(port);
         return await LookFromInsideAsync(sandbox, spec.SharedFolder, port, DeniedBySandbox);
     }
@@ -146,12 +167,8 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
 
     private async Task<string> LookFromInsideAsync(string sandbox, string sharedFolder, int port, string expected)
     {
-        IReadOnlyList<string> folders =
-        [
-            .. FileSystemEntries.ListWithParents(new DirectoryInfo(sharedFolder))
-                .Skip(1)
-                .Select(folder => DockerSandbox.LocateInside(folder.FullName)),
-        ];
+        string sharedInside = DockerSandbox.LocateInside(sharedFolder);
+        IReadOnlyList<string> folders = ListFoldersAbove(sharedInside);
         string outsideFile = Path.Combine(sharedFolder, "..", $"outside-{Guid.NewGuid():N}");
         await File.WriteAllTextAsync(outsideFile, "");
         try
@@ -159,7 +176,7 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
             ProcessOutcome outcome = await program.RunAsync(
                 [
                     "exec", "-i", sandbox, "bash", "-s", "--",
-                    DockerSandbox.LocateInside(sharedFolder),
+                    sharedInside,
                     $"{folders[0].TrimEnd('/')}/{Path.GetFileName(outsideFile)}",
                     $"{port}",
                     expected,
@@ -167,7 +184,7 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
                     EndOfFolders,
                     .. instructionFileNames,
                 ],
-                SandboxProgram.AnswerLimit,
+                program.AnswerLimit,
                 Script.ReplaceLineEndings("\n"));
             return DescribeOpening(outcome);
         }
@@ -212,6 +229,11 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
             {
                 return new PortAnswer(listener, Task.CompletedTask);
             }
+            catch (SocketException exception)
+            {
+                throw new InvalidOperationException(
+                    $"Port {port} cannot be opened to check the sandbox: {exception.Message}");
+            }
 
             return new PortAnswer(listener, AnswerAllAsync(listener));
         }
@@ -232,7 +254,7 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
                     await client.GetStream().WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"u8.ToArray());
                 }
             }
-            catch (Exception exception) when (exception is SocketException or ObjectDisposedException or IOException)
+            catch (Exception exception) when (exception is SocketException or InvalidOperationException or IOException)
             {
                 // The check is over, or who asked has gone: the script inside says what it saw.
             }

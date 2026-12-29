@@ -75,18 +75,26 @@ public sealed class SandboxBuildHostTests : IDisposable
 
     [Theory]
     [InlineData("tools/model-bench/project/" + ChangedLockFile)]
-    [InlineData("tools/model-bench/tickets/" + MockRepository.TicketName + "/start.diff")]
     [InlineData("Directory.Build.props")]
-    public async Task Assert_a_changed_lock_file_or_start_diff_checks_again(string file)
+    public async Task Assert_a_changed_lock_file_or_build_rule_checks_again(string file)
     {
         MockSandbox sandbox = MockSandbox.EndingWith(exitCode: 0, output: "");
         SandboxBuildHost host = new SandboxBuildHost(_repository.Files, sandbox);
         await PrepareAsync(host);
         TestFile.Write(Path.Combine(_repository.Files.Root, file), "");
-        if (file.EndsWith(".diff", StringComparison.Ordinal))
-        {
-            File.Delete(Path.Combine(_repository.Files.Root, file));
-        }
+
+        await PrepareAsync(host);
+
+        Assert.Equal(2, sandbox.Commands.Count);
+    }
+
+    [Fact]
+    public async Task Assert_a_changed_start_diff_checks_again()
+    {
+        MockSandbox sandbox = MockSandbox.EndingWith(exitCode: 0, output: "");
+        SandboxBuildHost host = new SandboxBuildHost(_repository.Files, sandbox);
+        await PrepareAsync(host);
+        File.Delete(_repository.ReadTicket().StartDiff);
 
         await PrepareAsync(host);
 

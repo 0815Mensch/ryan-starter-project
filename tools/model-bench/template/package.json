@@ -1,0 +1,12 @@
+{
+  "name": "model-bench-wrappers",
+  "private": true,
+  "dependencies": {
+    "@aaif/goose-binary-linux-x64": "1.64.0",
+    "@anthropic-ai/claude-code": "2.1.358",
+    "@earendil-works/pi-coding-agent": "1.12.0",
+    "@openai/codex": "0.180.0",
+    "@qwen-code/qwen-code": "0.32.0",
+    "opencode-ai": "1.19.6"
+  }
+}

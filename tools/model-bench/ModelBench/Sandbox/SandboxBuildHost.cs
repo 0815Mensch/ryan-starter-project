@@ -24,7 +24,7 @@ public sealed class SandboxBuildHost(RepositoryFiles files, ISandbox sandbox) : 
         ProcessRequest inside = command with
         {
             Folder = folder,
-            Environment = TranslateEnvironment(command.Environment),
+            Environment = ReplacePathsThatAreNotInside(command.Environment),
         };
         SandboxRun run = await sandbox.RunAsync(
             new SandboxSpec(folder, new None(SandboxNetwork.ModelProxyPort)),
@@ -51,8 +51,7 @@ public sealed class SandboxBuildHost(RepositoryFiles files, ISandbox sandbox) : 
         return ShellWrapper.None;
     }
 
-    // Only the shared folder is inside, neither the runner's settings file nor its temporary folder.
-    private static Dictionary<string, string> TranslateEnvironment(IReadOnlyDictionary<string, string> given)
+    private static Dictionary<string, string> ReplacePathsThatAreNotInside(IReadOnlyDictionary<string, string> given)
     {
         Dictionary<string, string> environment = new Dictionary<string, string>(given, StringComparer.Ordinal);
         foreach (string name in ClaudeCommand.TemporaryFolderVariables)

@@ -13,7 +13,6 @@ public sealed class DockerSandbox(
 
     private readonly SandboxChecks _checks = new SandboxChecks(program, instructionFileNames);
 
-    // sbx shows C:\Users as /c/Users.
     public static string LocateInside(string path) =>
         path is [char drive, ':', '\\' or '/', ..]
             ? $"/{char.ToLowerInvariant(drive)}{path[2..].Replace('\\', '/')}"
@@ -108,7 +107,6 @@ public sealed class DockerSandbox(
         return startAfterwards is not TimedOut && startAfterwards.Output != start.Output;
     }
 
-    // sbx may start a stopped sandbox again, so that it answers. The system in it then has another id.
     private Task<ProcessOutcome> ReadStartAsync(string name) =>
         program.RunAsync(["exec", name, "cat", "/proc/sys/kernel/random/boot_id"]);
 }
@@ -119,9 +117,8 @@ public sealed class SandboxProgram(string fileName, IReadOnlyDictionary<string, 
 
     public const string HowToStartDaemon = "sbx is not running. Start it with: sbx daemon start --detach";
 
-    public static readonly TimeSpan AnswerLimit = TimeSpan.FromMinutes(2);
+    public TimeSpan AnswerLimit { get; init; } = TimeSpan.FromMinutes(2);
 
-    // A daemon that a call of the runner starts would end with that call, and every sandbox with it.
     public async Task<bool> IsDaemonStoppedAsync()
     {
         ProcessOutcome status = await RunAsync(["daemon", "status"]);
@@ -134,7 +131,6 @@ public sealed class SandboxProgram(string fileName, IReadOnlyDictionary<string, 
         ProcessRunner.RunAsync(new ProcessRequest(
             FileName: fileName,
             Arguments: arguments,
-            // sbx may hand keys it finds in its variables to a sandbox.
             Environment: PassedVariables.Select(userEnvironment).ToDictionary(StringComparer.Ordinal),
             Folder: AppContext.BaseDirectory,
             Input: input,
