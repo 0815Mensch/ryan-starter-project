@@ -38,16 +38,16 @@ index 8d1e49e..2d2c4e6 100644
  
 diff --git a/tests/Toolshed.Tests/LoanDatesTests.cs b/tests/Toolshed.Tests/LoanDatesTests.cs
 new file mode 100644
-index 0000000..87cd263
+index 0000000..a247656
 --- /dev/null
 +++ b/tests/Toolshed.Tests/LoanDatesTests.cs
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,38 @@
 +namespace Toolshed.Tests;
 +
 +public class LoanDatesTests
 +{
 +    private static readonly DateOnly Sunday = new DateOnly(year: 2026, month: 3, day: 8);
-+    private static readonly DateOnly NextMonday = new DateOnly(year: 2026, month: 3, day: 9);
++    private static readonly DateOnly NextTuesday = new DateOnly(year: 2026, month: 3, day: 10);
 +
 +    [Fact]
 +    public void Assert_an_open_due_day_is_kept()
@@ -58,17 +58,20 @@ index 0000000..87cd263
 +    }
 +
 +    [Fact]
-+    public void Assert_a_closed_due_day_moves_into_the_next_week()
++    public void Assert_closed_days_in_a_row_are_skipped_into_the_next_week()
 +    {
-+        DateOnly due = DueDate(closedDays: [DayOfWeek.Sunday]);
++        DateOnly due = DueDate(closedDays: [DayOfWeek.Sunday, DayOfWeek.Monday]);
 +
-+        Assert.Equal(NextMonday, due);
++        Assert.Equal(NextTuesday, due);
 +    }
 +
 +    [Fact]
 +    public void Assert_a_library_that_never_opens_is_refused()
 +    {
-+        Assert.Throws<ArgumentException>(() => DueDate(closedDays: [.. Enum.GetValues<DayOfWeek>()]));
++        ArgumentException refusal = Assert.Throws<ArgumentException>(
++            () => DueDate(closedDays: [.. Enum.GetValues<DayOfWeek>()]));
++
++        Assert.Equal("closedDays", refusal.ParamName);
 +    }
 +
 +    private static DateOnly DueDate(HashSet<DayOfWeek> closedDays) =>
