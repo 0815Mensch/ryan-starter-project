@@ -55,7 +55,7 @@ include this section.]
 **Interfaces:**
 - Consumes: [what this task uses from earlier tasks — exact signatures]
 - Produces: [what later tasks rely on — exact type and method names, parameter
-  and return types. A task's implementer sees only their own task; this
+  and return types. A task's implementer sees only their slice ("After the plan"); this
   block is how they learn the names and types neighboring tasks use.]
 
 - [ ] **Step 1: Write the failing test**
@@ -133,4 +133,4 @@ every name and signature matches across tasks.
 
 The plan is reviewed (spec-driven-development phase 4) and then implemented (phases 5 to 9). Start no execution skill and do not ask which one to use.
 
-**Who reads how much.** The review of the whole plan reads all of it. Any other plan reviewer, such as a `fix` pass after that review, and the worker of one slice get only their slice of a long plan: its header (all before the first task) and their task. Whoever starts them names the task: in the reviewer's prompt as reviewing-work says ("One pass"), in the worker's under `Read`.
+**Who reads how much.** The review of the whole plan reads all of it. Any other plan reviewer, such as a `fix` pass after that review, and the worker of one slice get only the header (all before the first task) and their tasks: for a reviewer, every task the change or a finding touches. A finding about the plan as a whole, such as its order or a missing task, needs the whole plan, with no task named. Whoever starts them names the tasks: in the reviewer's prompt as reviewing-work says ("One pass"), in the worker's under `Read`.

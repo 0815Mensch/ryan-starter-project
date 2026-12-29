@@ -13,9 +13,9 @@ and what it builds on), the range (a git range or PR; none for a spec review;
 the plan file for a plan review) and, for kind fix, the findings. Kind docs,
 and a fix pass after it, gets criteria instead of a document.
 
-With `Task: <N>` in the prompt, read of the plan only its header (all before
-the first task) and that task, and judge only the criteria that slice's
-`tests:` part names in the spec.
+With `Task:` in the prompt, read of the plan only its header (all before the
+first task) and those tasks, and judge only the criteria those slices'
+`tests:` parts name in the spec.
 
 Apply only the section for the given kind. Kind docs: the section below.
 Every other kind: also read [kinds.md](kinds.md) and apply its section for
