@@ -15,7 +15,7 @@ public sealed class BubblewrapRunTests(BubblewrapRun run) : IClassFixture<Bubble
         ExitCode exitCode = await run.FinishOnceAsync();
 
         Assert.True(exitCode == ExitCode.Done, run.Output);
-        Finished built = Assert.IsType<Finished>(Assert.Single(run.CommandOutcomes));
+        Finished built = Assert.IsType<Finished>(run.CommandOutcomes[0]);
         Assert.True(built.ExitCode == 0, built.Output + built.Errors);
         Assert.Contains("runs-bwrap", run.RunFolder, StringComparison.Ordinal);
         Assert.True(ResultStore.TryRead(run.RunFolder, out RunResult? result));
@@ -36,6 +36,17 @@ public sealed class BubblewrapRunTests(BubblewrapRun run) : IClassFixture<Bubble
         Assert.Contains("+repository closed", change, StringComparison.Ordinal);
         Assert.Contains("+devices lo", change, StringComparison.Ordinal);
         Assert.DoesNotContain(BubblewrapFixture.TokenOfTheUser, change, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_command_that_is_not_on_the_list_runs_closed()
+    {
+        ExitCode exitCode = await run.FinishOnceAsync();
+
+        Assert.True(exitCode == ExitCode.Done, run.Output);
+        Assert.Contains("+shell of 1000", await run.ReadFileAsync("change.diff"), StringComparison.Ordinal);
+        Assert.Contains(run.EscapedFile, run.CommandOutcomes[1].Errors, StringComparison.Ordinal);
+        Assert.False(File.Exists(run.EscapedFile));
     }
 
     [Fact]

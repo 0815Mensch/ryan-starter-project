@@ -22,13 +22,18 @@ public sealed class BubblewrapRun : IDisposable
     public BubblewrapRun()
     {
         _userVariables["GH_TOKEN"] = BubblewrapFixture.TokenOfTheUser;
-        _session = new MockShellSession(MendFeeAndLookAround, command: "dotnet build", _userVariables);
+        _session = new MockShellSession(
+            MendFeeAndLookAround,
+            ["dotnet build", $"touch '{EscapedFile}'; echo shell of `id -u` > shell.txt"],
+            _userVariables);
         _exitCode = new Lazy<Task<ExitCode>>(StartAsync);
     }
 
     public string RunFolder =>
         new ResultStore(Path.Combine(_repository.Files.Root, ResultStore.FolderName))
             .RunFolder(MockRepository.TicketName, Setup.Parse("haiku@low"), repeat: 1, BuildPlace.Bubblewrap);
+
+    public string EscapedFile => Path.Combine(_repository.Files.Root, "escaped.txt");
 
     public string Output => _output.ToString();
 

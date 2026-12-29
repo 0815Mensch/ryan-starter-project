@@ -43,9 +43,9 @@ public sealed class TicketRun(
             await resolveModelAsync(setup.Writer),
             workspace,
             gitEnvironment);
-        SessionRun run = await sessions.RunAsync(request with { SettingsFile = guard.SettingsFile });
+        SessionRun run = await sessions.RunAsync(AddGuard(request, guard, wrapper));
         IReadOnlyList<string> flags =
-            GuardHook.FindOutsidePaths(run.Transcript, guard.LogFile, workspace.WorkFolder);
+            GuardHook.FindOutsidePaths(run.Transcript, guard.LogFile, workspace.WorkFolder, wrapper);
         return ReadOutcome(run, guard) switch
         {
             Completed => await StoreAsync(planned, run, await GradeAsync(ticket, workspace, flags)),
@@ -58,6 +58,13 @@ public sealed class TicketRun(
             _ => throw new UnreachableException(),
         };
     }
+
+    private static SessionRequest AddGuard(SessionRequest request, GuardFiles guard, ShellWrapper wrapper) =>
+        request with
+        {
+            Prompt = wrapper.PromptNote + request.Prompt,
+            SettingsFile = guard.SettingsFile,
+        };
 
     private static SessionOutcome ReadOutcome(SessionRun run, GuardFiles guard)
     {

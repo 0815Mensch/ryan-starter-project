@@ -53,7 +53,10 @@ public static class GuardHook
             string outputFolder = LocateSessionOutput(request.ReadText("transcript_path"));
             IReadOnlyList<string> outsidePaths = OutsidePaths.FindInCalls(
                 [call],
-                new PathScope(WorkFolder: scope.WorkFolder, SessionOutputFolder: outputFolder));
+                new PathScope(
+                    WorkFolder: scope.WorkFolder,
+                    SessionOutputFolder: outputFolder,
+                    IsShellClosedIn: scope.Wrapper.IsSandbox));
             GuardLog.AppendCall(logFile, new GuardedCall(call, outputFolder, outsidePaths));
             Console.Out.Write(Answer(call, outsidePaths, scope));
             return Answered;
@@ -76,12 +79,17 @@ public static class GuardHook
         return [.. calls.Intersect(started).Except(guarded)];
     }
 
-    public static IReadOnlyList<string> FindOutsidePaths(Transcript transcript, string logFile, string workFolder)
+    public static IReadOnlyList<string> FindOutsidePaths(
+        Transcript transcript,
+        string logFile,
+        string workFolder,
+        ShellWrapper wrapper)
     {
         IReadOnlyList<GuardedCall> guarded = GuardLog.ReadCalls(logFile);
         PathScope scope = new PathScope(
             WorkFolder: workFolder,
-            SessionOutputFolder: guarded.Select(call => call.SessionOutputFolder).LastOrDefault(""));
+            SessionOutputFolder: guarded.Select(call => call.SessionOutputFolder).LastOrDefault(""),
+            IsShellClosedIn: wrapper.IsSandbox);
         return
         [
             .. guarded

@@ -18,7 +18,15 @@ public static class OutsidePaths
         };
 
     public static IReadOnlyList<string> FindInCalls(IReadOnlyList<ToolCall> calls, PathScope scope) =>
-        [.. calls.SelectMany(call => FindInCall(call, scope)).Distinct(StringComparer.Ordinal)];
+    [
+        .. calls
+            .Where(call => !IsClosedIn(call, scope))
+            .SelectMany(call => FindInCall(call, scope))
+            .Distinct(StringComparer.Ordinal),
+    ];
+
+    private static bool IsClosedIn(ToolCall call, PathScope scope) =>
+        scope.IsShellClosedIn && call.Name == nameof(SessionTool.Bash);
 
     private static IEnumerable<string> FindInCall(ToolCall call, PathScope scope)
     {
@@ -43,4 +51,4 @@ public static class OutsidePaths
     }
 }
 
-public sealed record PathScope(string WorkFolder, string SessionOutputFolder);
+public sealed record PathScope(string WorkFolder, string SessionOutputFolder, bool IsShellClosedIn);

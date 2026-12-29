@@ -5,7 +5,7 @@ namespace ModelBench.Tests.Mocks;
 
 internal sealed class MockShellSession(
     Action<SessionRequest> work,
-    string command,
+    IReadOnlyList<string> commands,
     IReadOnlyDictionary<string, string> userVariables) : ISessionRunner
 {
     private readonly List<ProcessOutcome> _commandOutcomes = [];
@@ -15,13 +15,17 @@ internal sealed class MockShellSession(
     public async Task<SessionRun> RunAsync(SessionRequest request)
     {
         work(request);
-        string answered = await AskGuardAsync(request);
-        _commandOutcomes.Add(await RunInShellAsync(request, answered, input: ""));
+        foreach (string command in commands)
+        {
+            string answered = await AskGuardAsync(request, command);
+            _commandOutcomes.Add(await RunInShellAsync(request, answered, input: ""));
+        }
+
         MockSessions.LogRecordedCalls(request);
         return MockSessions.CreateRun(MockSessions.ReadFixture("session.jsonl"));
     }
 
-    private async Task<string> AskGuardAsync(SessionRequest request)
+    private async Task<string> AskGuardAsync(SessionRequest request, string command)
     {
         string settings = await File.ReadAllTextAsync(request.SettingsFile);
         JsonElement hook = JsonElement

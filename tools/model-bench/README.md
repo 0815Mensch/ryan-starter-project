@@ -2,7 +2,7 @@
 
 The code of the [model benchmark](../../docs/wiki/model-bench.md).
 
-**Warning: the model works on this computer, with your rights.** Its shell runs only the commands on [a short list](#what-its-shell-may-run) and its file tools are refused [paths outside its folder](#paths-outside-its-folder), but the builds and tests it starts, and those that grade its work, run code it wrote. They can read, change or delete everything you can. On Linux, [`--builds bwrap`](#builds-in-bubblewrap) closes them in.
+**Warning: the model works on this computer, with your rights.** Its shell runs only the commands on [a short list](#what-its-shell-may-run) and its file tools are refused [paths outside its folder](#paths-outside-its-folder), but the builds and tests it starts, and those that grade its work, run code it wrote. They can read, change or delete everything you can. On Linux, [`--builds bwrap`](#builds-in-bubblewrap) closes in the builds, the tests and its shell, which may then run anything.
 
 The runner gives one ticket to a Claude model, in a `claude` session without your settings, grades the work with hidden tests and the project's own check, and stores what came out. It needs `git` 2.41 or newer (on Windows with the `sh` that comes with it), the .NET SDK and a logged-in `claude`.
 
@@ -50,7 +50,7 @@ The exit code is 0 when every run has a stored result, 1 after a stop and 2 for 
 
 ## What its shell may run
 
-A hook (the guard) sees each tool call before it runs. It refuses all shell commands but these:
+A hook (the guard) sees each tool call before it runs. It refuses all shell commands but these, except [in bubblewrap](#builds-in-bubblewrap), where it refuses none:
 
 - `dotnet build`, `dotnet test` and `dotnet restore`, with a project inside the copy, `-c`, `-v`, `--no-restore`, `--no-build`, `--nologo`, `--solution`, `--filter-class` or `--filter-method`. No path holds `..`
 - `sh .githooks/check` or `bash .githooks/check`, while that file is the same as at the start
@@ -64,7 +64,7 @@ The settings of the hook and its log lie in `modelbench/guard-…` of the tempor
 
 A run in which the model gave a tool a path outside its [work folder](#the-folder-a-model-works-in) fails with `OutsidePath`, also when the call was refused. It is graded all the same. `Flags` in the result names each tool and path; a run that reached a limit keeps that reason and has its flags too.
 
-- Checked are the paths of `Read`, `Edit`, `Write`, `Glob` and `Grep` and those in shell commands. `~`, `$HOME`, Windows paths and links are followed.
+- Checked are the paths of `Read`, `Edit`, `Write`, `Glob` and `Grep` and those in shell commands. [In bubblewrap](#builds-in-bubblewrap), those in shell commands are not checked. `~`, `$HOME`, Windows paths and links are followed.
 - Allowed outside are the null device and the files in which Claude Code saves long output of the same session.
 - In a command, search patterns, text for `echo` and here-documents do not count as paths. A path inside other quoted text, such as a script for `python3 -c`, is not found. The guard refuses such a command anyway.
 
@@ -104,7 +104,11 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 - The kernel refuses the calls for its keyring, for `io_uring` and for sockets other than Unix, IP and netlink ones, since no sandbox folder or network setting closes them. The runner knows the numbers of these calls for x64 and Arm64, and stops on another processor.
 - `dotnet` and `git` must be in `/usr/bin`. A .NET SDK elsewhere is not found.
 - Setups with skills or a local model are refused.
-- [The guard](#what-its-shell-may-run) decides as before. It then hands Claude Code the same command inside the sandbox. The log and the transcript keep the command the model gave.
+- The model's shell may run any command. [The guard](#what-its-shell-may-run) checks neither what it says nor its paths, but hands it back to Claude Code so that it runs inside. The log and the transcript keep the command the model gave.
+- Each command starts in the copy, and what it leaves elsewhere, in `/tmp` too, is gone when it ends. The prompt begins with a note that says so.
+- `Read`, `Edit`, `Write`, `Glob` and `Grep` run outside, so [their paths](#paths-outside-its-folder) are checked as always. A `Read` of a file in `/tmp` is refused, and the run fails with `OutsidePath`.
+- The copy's `.git` cannot be written, so `git add`, `commit`, `stash` and `restore` fail.
+- Programs that the system links through `/etc/alternatives` are missing, on Debian and Ubuntu `awk` for one.
 
 **What it does not close:**
 

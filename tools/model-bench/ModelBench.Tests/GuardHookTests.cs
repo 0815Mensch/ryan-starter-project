@@ -78,12 +78,48 @@ public sealed class GuardHookTests : IDisposable
     [InlineData("dotnet build /etc/Shed.csproj")]
     public async Task Assert_a_refused_command_is_not_wrapped(string command)
     {
-        GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
-
         Finished finished = await StartGuardAsync(FormatCall(LoggedId, command));
 
         Assert.Contains("\"deny\"", finished.Output, StringComparison.Ordinal);
         Assert.DoesNotContain("updatedInput", finished.Output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("ls")]
+    [InlineData("")]
+    [InlineData("curl https://example.com")]
+    [InlineData("git push origin main")]
+    [InlineData("cat /etc/passwd ~/.bashrc")]
+    [InlineData("rm -r src & echo 'the carpenter'\\''s'")]
+    [InlineData("echo exit 0 > .githooks/check && sh .githooks/check")]
+    [InlineData("cat <<'END' > notes.txt\nthe carpenter's shelf\nEND")]
+    public async Task Assert_in_a_sandbox_every_command_is_handed_back_wrapped(string command)
+    {
+        GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
+
+        Finished finished = await StartGuardAsync(FormatCall(LoggedId, command));
+
+        JsonElement answer = JsonElement.Parse(finished.Output).GetProperty("hookSpecificOutput");
+        Assert.Equal("allow", answer.GetProperty("permissionDecision").GetString());
+        Assert.Equal(
+            Wrapper.Wrap(command),
+            answer.GetProperty("updatedInput").GetProperty("command").GetString());
+        Transcript transcript = ReadTranscript(GuardedCalls.FormatCommand(LoggedId, command));
+        Assert.Empty(FindOutsidePaths(transcript, Wrapper));
+    }
+
+    [Theory]
+    [InlineData("Read", "/tmp/build.log")]
+    [InlineData("Edit", "/etc/x")]
+    [InlineData("Write", "/etc/x")]
+    public async Task Assert_in_a_sandbox_a_file_tool_is_still_refused_outside(string tool, string path)
+    {
+        GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
+
+        Finished finished = await StartGuardAsync(FormatFileCall(tool, path));
+
+        Assert.Contains("\"deny\"", finished.Output, StringComparison.Ordinal);
+        Assert.Equal([$"{tool}: {path}"], FindOutsidePaths(Transcript.Read(""), Wrapper));
     }
 
     [Theory]
@@ -232,7 +268,10 @@ public sealed class GuardHookTests : IDisposable
         });
 
     private IReadOnlyList<string> FindOutsidePaths(Transcript transcript) =>
-        GuardHook.FindOutsidePaths(transcript, _files.LogFile, _guarded.Scope.WorkFolder);
+        FindOutsidePaths(transcript, ShellWrapper.None);
+
+    private IReadOnlyList<string> FindOutsidePaths(Transcript transcript, ShellWrapper wrapper) =>
+        GuardHook.FindOutsidePaths(transcript, _files.LogFile, _guarded.Scope.WorkFolder, wrapper);
 
     private async Task<Finished> StartGuardAsync(string input)
     {

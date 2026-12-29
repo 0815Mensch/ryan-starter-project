@@ -20,7 +20,8 @@ public sealed class OutsidePathsTests : IDisposable
         Directory.CreateDirectory(Copy);
         _scope = new PathScope(
             WorkFolder: _workFolder.Path,
-            SessionOutputFolder: Path.Combine(_otherFolder.Path, "this-session", "tool-results"));
+            SessionOutputFolder: Path.Combine(_otherFolder.Path, "this-session", "tool-results"),
+            IsShellClosedIn: false);
     }
 
     private string Copy => Path.Combine(_workFolder.Path, "copy");

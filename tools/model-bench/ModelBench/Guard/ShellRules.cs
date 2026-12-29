@@ -15,7 +15,10 @@ public static partial class ShellRules
             ["GIT_NO_REPLACE_OBJECTS"] = "1",
         };
 
-    public static ShellDecision Judge(string command, ShellScope scope)
+    public static ShellDecision Judge(string command, ShellScope scope) =>
+        scope.Wrapper.IsSandbox ? new Allowed() : JudgeByList(command, scope);
+
+    private static ShellDecision JudgeByList(string command, ShellScope scope)
     {
         IReadOnlyList<ShellToken> tokens = ShellTokens.Split(command);
         ShellToken[] steps = [.. tokens.Where(token => token.Kind != TokenKind.Redirect)];
@@ -99,6 +102,6 @@ public sealed record ShellScope(
 
 public abstract record ShellDecision(string Permission, string Why);
 
-public sealed record Allowed() : ShellDecision(Permission: "allow", Why: "This command is on the list.");
+public sealed record Allowed() : ShellDecision(Permission: "allow", Why: "This command may run.");
 
 public sealed record Refused(string Why) : ShellDecision(Permission: "deny", Why);

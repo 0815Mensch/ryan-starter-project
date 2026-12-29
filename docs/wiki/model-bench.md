@@ -4,7 +4,7 @@
 
 Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? The benchmark runs a model on invented tickets and grades the result with hidden tests. The [spec](../../specs/model-bench/spec.md) says what it does.
 
-It is being built: [the runner](../../tools/model-bench/README.md) can run a model on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list, flag paths outside its folder, grade the work, store the result and test a ticket itself. The first ticket is below.
+It is being built: [the runner](../../tools/model-bench/README.md) can run a model on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list (outside bubblewrap), flag paths outside its folder, grade the work, store the result and test a ticket itself. The first ticket is below.
 
 ## Tickets
 
@@ -17,7 +17,7 @@ The tier is the difficulty, from 1 (a one-line bug) upwards.
 
 ## Bubblewrap, for runs in the cloud
 
-With `--builds bwrap` on Linux, each build, test and shell command of a model runs in a [bubblewrap](https://github.com/containers/bubblewrap) sandbox: no network, and of the computer's files only its programs, the NuGet packages and the copy the model works on. Claude Code itself stays outside. [How to set it up, and what it does not close](../../tools/model-bench/README.md#builds-in-bubblewrap).
+With `--builds bwrap` on Linux, each build, test and shell command of a model runs in a [bubblewrap](https://github.com/containers/bubblewrap) sandbox: no network, and of the computer's files only its programs, the NuGet packages and the copy the model works on. So the model's shell may run any command there: the list of allowed commands holds only without bubblewrap. Claude Code itself stays outside, and its file tools are still refused paths outside the model's folder. [How to set it up, and what it does not close](../../tools/model-bench/README.md#builds-in-bubblewrap).
 
 Tried in a cloud session on 28 Dec 2026, bubblewrap 0.9.0, .NET SDK 10.0.116: the project's check took 27 s inside, and 11 s with NuGet's audit switched off, which waits for the network.
 
