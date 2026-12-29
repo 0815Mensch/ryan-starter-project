@@ -20,11 +20,15 @@ case " $* " in
     case "$MOCK $*" in
       'missing '*--locked-mode*) echo 'error NU1004: the lock file is out of date'; exit 1 ;;
       'leftover '*--force-evaluate*) echo changed >>tests/packages.lock.json ;;
+      'beside '*--locked-mode*)
+        : >"$MARKS/restore"
+        "$AWAIT_MARK" shellcheck && "$AWAIT_MARK" test-pre-push.sh && "$AWAIT_MARK" test-block-merge.sh || exit 1 ;;
     esac ;;
   *' msbuild '*)
     case "$*" in *'-v:q'*'-clp:ErrorsOnly'*) ;; *) echo 'build noise' ;; esac
     [ "$MOCK" != build ] || { echo 'A.cs(2,3): error CS0103: missing'; exit 1; }
-    [ "$MOCK" != interrupt ] || kill -INT "$PPID" ;;
+    [ "$MOCK" != interrupt ] || kill -INT "$PPID"
+    [ "$MOCK" != beside ] || { : >"$MARKS/build"; "$AWAIT_MARK" test-check.sh || exit 1; } ;;
   *' build '*) echo 'build noise' ;;
   *' test '*)
     echo 'test noise: Test run summary'
@@ -38,19 +42,38 @@ case " $* " in
 esac
 exit 0
 MOCK
-printf '#!/bin/sh\n' >"$tmp/bin/uv"
+cat >"$tmp/bin/uv" <<'MOCK'
+#!/bin/sh
+: >"$UV_MARK"
+MOCK
 chmod +x "$tmp/bin/dotnet" "$tmp/bin/uv"
-export PATH="$tmp/bin:$PATH" DOTNET_LOG="$tmp/dotnet.log"
+export PATH="$tmp/bin:$PATH" DOTNET_LOG="$tmp/dotnet.log" UV_MARK="$tmp/uv-ran"
 
 cd "$tmp/work" || exit 1
 git init -q
 mkdir -p .githooks .claude/hooks tests
 cp "$here/check" "$here/check-docs.sh" "$here/check-shell.sh" "$here/passed-check.sh" .githooks/
 hook_tests='.githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh .githooks/test-check.sh'
+cat >"$tmp/hook-test" <<'MOCK'
+#!/bin/sh
+[ "$BROKEN" != "$0" ] || { echo "FAIL mock"; exit 1; }
+name=${0##*/}
+if [ "$MOCK" = beside ]; then
+  [ "$name" != test-check.sh ] || [ -f "$MARKS/shellcheck-ended" ] || { echo 'FAIL before shellcheck'; exit 1; }
+  echo "$0 starts"
+  : >"$MARKS/$name"
+  "$AWAIT_MARK" build || exit 1
+  echo "$0 ends"
+fi
+if [ -n "${HOOK_SECONDS-}" ]; then
+  : >"$MARKS/$name"
+  sleep "$HOOK_SECONDS"
+  : >"$MARKS/$name.ended"
+fi
+echo 'all pass'
+MOCK
 for t in $hook_tests; do
-  # The mock expands them when it runs.
-  # shellcheck disable=SC2016
-  printf '%s\n' '#!/bin/sh' '[ "$BROKEN" != "$0" ] || { echo "FAIL mock"; exit 1; }; echo "all pass"' >"$t"
+  cp "$tmp/hook-test" "$t"
 done
 echo '{}' >tests/packages.lock.json
 echo base >tracked.txt
@@ -74,6 +97,7 @@ run green
 [ "$got" = 0 ] || fail 'green: want a pass'
 [ "$(wc -c <"$tmp/out")" -le 200 ] || fail 'green: more than 200 bytes'
 ! grep -q noise "$tmp/out" || fail 'green: dotnet output shown'
+[ -f "$UV_MARK" ] || fail 'green: want the Python tests'
 ran '^msbuild .*-p:Configuration=Release'
 ran '^test -c Release --no-build'
 
@@ -98,9 +122,12 @@ says 'commit the restored file'
 
 for t in $hook_tests; do
   export BROKEN="$t"
+  rm -f "$UV_MARK"
   run green
   refuses "broken $t"
   says 'FAIL mock'
+  ! grep -q '^test ' "$DOTNET_LOG" || fail "broken $t: .NET tests ran"
+  [ ! -f "$UV_MARK" ] || fail "broken $t: Python tests ran"
 done
 
 unset BROKEN
@@ -121,7 +148,7 @@ expect_finding() {
   refuses "$case_name"
   says "$script:2:"
   says "$code"
-  [ ! -s "$DOTNET_LOG" ] || fail "$case_name: dotnet ran"
+  ! grep -q '^test ' "$DOTNET_LOG" || fail "$case_name: tests ran"
   rm "$script"
 }
 expect_pass() {
@@ -313,6 +340,54 @@ expect_not_recorded 'an interrupted check'
 
 # shellcheck source=/dev/null
 . "$here/test-check-side-by-side.sh"
+
+mkdir -p "$tmp/mock-cache/shellcheck-v0.11.0"
+# Like the mocks of dotnet and of the hook tests, it waits for the marks of what has to run beside it.
+cat >"$tmp/mock-cache/shellcheck-v0.11.0/shellcheck" <<'MOCK'
+#!/bin/sh
+[ "$MOCK" = beside ] || exit 0
+: >"$MARKS/shellcheck"
+"$AWAIT_MARK" restore && "$AWAIT_MARK" test-pre-push.sh && "$AWAIT_MARK" test-block-merge.sh || exit 1
+: >"$MARKS/shellcheck-ended"
+MOCK
+cp "$tmp/mock-cache/shellcheck-v0.11.0/shellcheck" "$tmp/mock-cache/shellcheck-v0.11.0/shellcheck.exe"
+chmod +x "$tmp/mock-cache/shellcheck-v0.11.0"/*
+cache_of_computer=${XDG_CACHE_HOME-}
+export XDG_CACHE_HOME="$tmp/mock-cache" AWAIT_MARK="$tmp/side-by-side/await-mark"
+
+check_side_by_side beside
+[ "$got" = 0 ] || fail 'all beside restore and build: want a pass'
+for t in .githooks/test-pre-push.sh .claude/hooks/test-block-merge.sh; do
+  grep -A1 -xF "$t starts" "$tmp/out" | grep -qxF "$t ends" || fail "$t: want its output in one piece"
+done
+
+export HOOK_SECONDS="$MOCK_RUN_SECONDS"
+check_side_by_side build
+refuses 'a build error beside the hook tests'
+says 'error CS0103'
+[ -f "$MARKS/test-pre-push.sh.ended" ] || fail 'a build error: want an end only after the hook tests'
+
+forget_marks
+forget_passes
+# The inner bash expands them.
+# shellcheck disable=SC2016
+MOCK=green env --default-signal=INT bash -c '
+  set -m
+  sh .githooks/check &
+  check_job=$!
+  "$AWAIT_MARK" test-pre-push.sh && "$AWAIT_MARK" test-block-merge.sh && "$AWAIT_MARK" test-check.sh
+  kill -INT -- "-$check_job"
+  wait "$check_job"' >"$tmp/out" 2>&1
+got=$?
+# A hook test that lives on has left its mark by then.
+sleep $((HOOK_SECONDS + 1))
+refuses 'Ctrl-C during the hook tests'
+expect_not_recorded 'Ctrl-C during the hook tests'
+for t in $hook_tests; do
+  [ ! -f "$MARKS/${t##*/}.ended" ] || fail "Ctrl-C: want $t stopped"
+done
+unset HOOK_SECONDS
+export XDG_CACHE_HOME="$cache_of_computer"
 
 echo 'disable=SC2164' >.shellcheckrc
 export SHELLCHECK_OPTS=--exclude=SC2164

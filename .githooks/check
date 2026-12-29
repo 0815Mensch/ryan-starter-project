@@ -14,10 +14,22 @@ run_quietly() {
     exit 1
   }
 }
-sh .githooks/check-shell.sh
-sh .githooks/test-pre-push.sh
-sh .claude/hooks/test-block-merge.sh
-sh .githooks/test-check.sh
+# For a background job: a script here still ends on Ctrl-C, and the output of jobs does not mix.
+run_in_one_piece() {
+  status=0
+  output=$(for script; do env --default-signal=INT sh "$script" || exit 1; done 2>&1) || status=1
+  [ -z "$output" ] || printf '%s\n' "$output"
+  return "$status"
+}
+# A failed or interrupted check ends only after its background jobs.
+trap 'wait' EXIT
+# The test of the check runs after shellcheck, which downloads it on a new computer.
+run_in_one_piece .githooks/check-shell.sh .githooks/test-check.sh &
+shell_tests=$!
+run_in_one_piece .githooks/test-pre-push.sh &
+push_tests=$!
+run_in_one_piece .claude/hooks/test-block-merge.sh &
+merge_tests=$!
 dotnet restore --locked-mode -v q
 # A locked restore alone misses a removed package.
 dotnet restore --force-evaluate -v q
@@ -26,6 +38,11 @@ git diff --name-only --exit-code -- '**/packages.lock.json' || {
   exit 1
 }
 dotnet msbuild -p:Configuration=Release -v:q -nologo -clp:ErrorsOnly
+hooks_failed=0
+for job in "$shell_tests" "$push_tests" "$merge_tests"; do
+  wait "$job" || hooks_failed=1
+done
+[ "$hooks_failed" = 0 ] || exit 1
 run_quietly env --default-signal=INT uv run --directory tools/local-bridge --locked python -m unittest &
 python_tests=$!
 dotnet_failed=0
