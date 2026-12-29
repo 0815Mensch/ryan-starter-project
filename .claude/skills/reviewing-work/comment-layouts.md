@@ -1,6 +1,6 @@
 # Review and proof comments: layouts
 
-Two PR comments are required: the review result (after a clean final, combined, text or fix pass) and Proof of testing (for the last commit). `tools/pr-status` finds them by text: the review comment has the word **review** and a table whose first column is headed `#`; the proof comment has **Proof of testing**. Both name the commit by its first 7 characters. Keep those words.
+Two PR comments are required: the review result (after a clean final, combined, docs or fix pass) and Proof of testing (for the last commit). `tools/pr-status` finds them by text: the review comment has the word **review** and a table whose first column is headed `#`; the proof comment has **Proof of testing**. Both name the commit by its first 7 characters. Keep those words.
 
 The reader is a person who decides whether to merge. Plain words, short cells, long detail inside `<details>`. Write "none" for an empty section; do not drop it. The example values are made up.
 
@@ -11,7 +11,7 @@ In this order:
 1. First line: `**Review** on <7-character commit>`
 2. Verdict: **Clean** or **Not clean**, with the open count in a few words
 3. **Findings**: `#`, severity, where, what, status (`fixed` or `open`)
-4. **Branches and loops**: every `if` and loop the change adds, test methods and helpers included (rows from the code or combined pass and any fix pass; a final pass takes them from those): where, what, verdict (kept with reason, or the finding number). A text change leaves this section out
+4. **Branches and loops**: every `if` and loop the change adds, test methods and helpers included (rows from the code or combined pass and any fix pass; a final pass takes them from those): where, what, verdict (kept with reason, or the finding number). A docs change leaves this section out
 5. **Acceptance criteria**: `#`, result (`proven`, `not proven`, or `waiting for you`), short evidence
 6. **Passes**: one line, e.g. `code, then fix; 3 findings, 2 fixed, 1 open`
 7. **Not checked**: short bullets, also for what the reviewer set aside
@@ -68,7 +68,7 @@ In this order:
 Rules behind it:
 
 - **proven**: all of it was run. **partly**: everything that can run here passed, and only the named steps that cannot run here are left. **not proven**: anything that can run here failed or was not run.
-- Run here: build, tests, scripts, the program itself, edge cases, each with its literal result. CI alone is not enough. For a text change the push row is the whole proof.
+- Run here: build, tests, scripts, the program itself, edge cases, each with its literal result. CI alone is not enough. For a docs change the push row is the whole proof.
 
 Filled example:
 
