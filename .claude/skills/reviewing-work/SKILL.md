@@ -70,9 +70,6 @@ Unless the change is under the exact-text rule ("Docs changes"), the final, comb
 Every PR also needs a **Proof of testing** comment for its last commit. The user does not want untested PRs. The author posts a new comment with the result of its push (writing-code-well, "The full check"), also when a coordinating session finishes the PR. Its parts, its rules, and the layouts of both comments with filled examples are in [comment-layouts.md](comment-layouts.md).
 
 Never claim a run that did not happen. Anything that could run here but was not run, or failed, means not ready. After a new commit the proof is renewed from its own push; main moving on alone does not make it stale, except while CI is skipped (`[skip ci]`): then writing-code-well, "The full check", applies before READY. A coordinator who passes "ready" on checks for the table and the proof first.
-
-Just before its `READY` line, the session unsubscribes from the PR (`unsubscribe_pr_activity`) and stays unsubscribed.
-
 Every pull request is assigned to the person whose session it is. Their login is `gh api user --jq .login`; assign with `gh api -X POST repos/<owner>/<repo>/issues/<n>/assignees -f 'assignees[]=<login>'`. A reviewer is requested as that person chooses, with `gh api -X POST repos/<owner>/<repo>/pulls/<n>/requested_reviewers -f 'reviewers[]=<login>'`.
 
 ## Excuses
