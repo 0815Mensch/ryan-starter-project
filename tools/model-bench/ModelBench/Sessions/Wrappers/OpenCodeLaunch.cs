@@ -9,8 +9,6 @@ public sealed class OpenCodeLaunch : HomeFolderLaunch
 
     private const string ConfigFile = "opencode.json";
 
-    private const string Provider = "bench";
-
     // OpenCode wants a limit of the answer beside the context size. Pi and Qwen Code ask for this much.
     private const int MostOutputTokens = 16_384;
 
@@ -61,7 +59,7 @@ public sealed class OpenCodeLaunch : HomeFolderLaunch
             ["options"] = new JsonObject
             {
                 ["baseURL"] = $"{SandboxEnvironment.ProxyAddress}/v1",
-                ["apiKey"] = "ollama",
+                ["apiKey"] = SandboxEnvironment.ApiKey,
             },
             ["models"] = new JsonObject { [request.Model.Name] = model },
         };

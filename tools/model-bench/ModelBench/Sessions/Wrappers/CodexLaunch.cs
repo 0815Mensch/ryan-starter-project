@@ -7,8 +7,6 @@ public sealed class CodexLaunch : HomeFolderLaunch
 {
     private const string ConfigFile = "config.toml";
 
-    private const string Provider = "bench";
-
     public override string Program => "codex";
 
     protected override WrapperStart Start(SessionRequest request, string home) => new WrapperStart(

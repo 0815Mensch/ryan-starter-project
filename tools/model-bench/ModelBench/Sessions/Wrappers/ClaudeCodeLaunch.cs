@@ -40,7 +40,7 @@ public sealed class ClaudeCodeLaunch : IWrapperLaunch
         Dictionary<string, string> ofClaudeCode = new Dictionary<string, string>
         {
             ["ANTHROPIC_BASE_URL"] = SandboxEnvironment.ProxyAddress,
-            ["ANTHROPIC_AUTH_TOKEN"] = "ollama",
+            ["ANTHROPIC_AUTH_TOKEN"] = SandboxEnvironment.ApiKey,
             ["ANTHROPIC_DEFAULT_HAIKU_MODEL"] = model,
             ["ANTHROPIC_DEFAULT_SONNET_MODEL"] = model,
             ["ANTHROPIC_DEFAULT_OPUS_MODEL"] = model,

@@ -27,7 +27,7 @@ public sealed class GooseLaunch : HomeFolderLaunch
             ["GOOSE_PATH_ROOT"] = $"{home}/goose",
             ["OPENAI_HOST"] = SandboxEnvironment.ProxyAddress,
             ["OPENAI_BASE_PATH"] = "v1/responses",
-            ["OPENAI_API_KEY"] = "ollama",
+            ["OPENAI_API_KEY"] = SandboxEnvironment.ApiKey,
             ["GOOSE_MODE"] = "auto",
             ["GOOSE_DISABLE_KEYRING"] = "1",
             ["GOOSE_TELEMETRY_ENABLED"] = "false",

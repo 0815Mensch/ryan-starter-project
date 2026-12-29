@@ -7,8 +7,6 @@ public sealed class PiLaunch : HomeFolderLaunch
 {
     private const string ModelsFile = "models.json";
 
-    private const string Provider = "bench";
-
     public override string Program => "pi";
 
     protected override WrapperStart Start(SessionRequest request, string home) => new WrapperStart(
@@ -57,7 +55,7 @@ public sealed class PiLaunch : HomeFolderLaunch
         {
             ["baseUrl"] = SandboxEnvironment.ProxyAddress,
             ["api"] = "anthropic-messages",
-            ["apiKey"] = "ollama",
+            ["apiKey"] = SandboxEnvironment.ApiKey,
             ["models"] = new JsonArray(model),
         };
         return new JsonObject

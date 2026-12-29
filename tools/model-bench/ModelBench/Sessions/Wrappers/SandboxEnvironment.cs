@@ -6,6 +6,9 @@ namespace ModelBench.Sessions.Wrappers;
 // What every wrapper of a local session finds in its sandbox: the proxy, and the runner's variables.
 internal static class SandboxEnvironment
 {
+    // The proxy asks for no key, but every wrapper wants one.
+    public const string ApiKey = "ollama";
+
     private const string HostFromSandbox = "host.docker.internal";
 
     public static string ProxyAddress =>

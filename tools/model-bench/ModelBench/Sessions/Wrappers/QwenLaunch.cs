@@ -44,7 +44,7 @@ public sealed class QwenLaunch : HomeFolderLaunch
         Variables: new Dictionary<string, string>
         {
             ["QWEN_HOME"] = $"{home}/{SettingsFolder}",
-            ["OPENAI_API_KEY"] = "ollama",
+            ["OPENAI_API_KEY"] = SandboxEnvironment.ApiKey,
             ["QWEN_CODE_MODELS_DEV"] = "off",
             ["QWEN_USAGE_STATISTICS_ENABLED"] = "false",
             ["QWEN_CODE_SUPPRESS_YOLO_WARNING"] = "1",

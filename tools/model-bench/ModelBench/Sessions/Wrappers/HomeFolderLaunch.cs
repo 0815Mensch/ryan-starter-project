@@ -7,6 +7,9 @@ namespace ModelBench.Sessions.Wrappers;
 // session when it ends. The runner counts its turns at the proxy.
 public abstract class HomeFolderLaunch : IWrapperLaunch
 {
+    // The name a wrapper gives the proxy among its model providers.
+    protected const string Provider = "bench";
+
     public abstract string Program { get; }
 
     public ProcessRequest Prepare(SessionRequest request, string homeFolder)
