@@ -8,10 +8,13 @@ cat >"$tmp/hook-test" <<'MOCK'
 name=${0##*/}
 if [ "$MOCK" = beside ]; then
   [ "$name" != test-check.sh ] || [ -f "$MARKS/shellcheck-ended" ] || { echo 'FAIL before shellcheck'; exit 1; }
+  [ "$name" != test-select-tests.sh ] || [ -f "$MARKS/test-check.sh.ended" ] ||
+    { echo 'FAIL before the test of the check'; exit 1; }
   echo "$0 starts"
   : >"$MARKS/$name"
   "$AWAIT_MARK" build || exit 1
   echo "$0 ends"
+  : >"$MARKS/$name.ended"
 fi
 if [ -n "${HOOK_SECONDS-}" ]; then
   : >"$MARKS/$name"
