@@ -2,15 +2,11 @@ using System.Diagnostics;
 using ModelBench.Copies;
 using ModelBench.Judging;
 using ModelBench.Sessions;
-using ModelBench.Sessions.Wrappers;
-using ModelBench.Sessions.Wrappers.Skills;
 
 namespace ModelBench.Running;
 
 public sealed class SecondStage(RepeatedRuns runs, TicketRun run, RepositoryFiles files, string resultsFolder)
 {
-    public Func<Wrapper, SkillsLaunch> FindSkillsLaunch { get; init; } = SkillsLaunches.For;
-
     public async Task<SecondStageResult> RunAsync(IReadOnlyList<ModelChoice> models)
     {
         StageRecords records = new StageRecords(resultsFolder);
@@ -24,17 +20,6 @@ public sealed class SecondStage(RepeatedRuns runs, TicketRun run, RepositoryFile
 
     private async Task<SecondStageResult> RunPairAsync(StageCall call, StageRecords records)
     {
-        string[] unbuilt =
-        [
-            .. call.Wrappers
-                .Where(wrapper => FindSkillsLaunch(wrapper) is NotBuilt)
-                .Select(WrapperNames.NameOf),
-        ];
-        if (unbuilt.Length > 0)
-        {
-            return new SecondStageRefused($"Not built yet: skills in the wrapper {string.Join(", ", unbuilt)}.");
-        }
-
         StageReportResult report = await new StageRuns(runs, run, files, resultsFolder).RunAsync(call);
         await records.SaveWithSkillsAsync(report);
         return new SecondStageDone(report);

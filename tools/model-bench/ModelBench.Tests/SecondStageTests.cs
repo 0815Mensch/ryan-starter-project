@@ -4,7 +4,6 @@ using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
-using ModelBench.Sessions.Wrappers.Skills;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -14,6 +13,9 @@ public sealed class SecondStageTests : IDisposable
     private const string TwoBestRecord = "claude\nopencode\n";
 
     private const string LocalSetup = "gpt-oss:20b+skills";
+
+    private const string SubagentCall =
+        """{"model":"gpt-oss:20b","max_tokens":100,"messages":[{"role":"user","content":"Read the story"}]}""";
 
     private static readonly ModelChoice[] Models =
         [ModelChoice.Parse("gpt-oss:20b"), ModelChoice.Parse("qwen3:8b")];
@@ -98,27 +100,17 @@ public sealed class SecondStageTests : IDisposable
         });
     }
 
+    [Fact]
+    public Task Assert_it_is_refused_while_nothing_is_recorded() => AssertRefusedWithoutTwoBestAsync();
+
     [Theory]
-    [InlineData(null)]
     [InlineData("claude\n")]
     [InlineData("claude\nclaude\n")]
-    public async Task Assert_it_is_refused_while_no_two_best_are_recorded(string? record)
+    public Task Assert_it_is_refused_while_no_two_best_are_recorded(string record)
     {
-        if (record is not null)
-        {
-            WriteRecord(StageRecords.TwoBestFile, record);
-        }
+        WriteRecord(StageRecords.TwoBestFile, record);
 
-        ExitCode exitCode = await CallAsync("--wrappers-skills", "--models", "gpt-oss:20b");
-        SecondStageResult result = await RunStageAsync();
-
-        Assert.Equal(ExitCode.WrongCall, exitCode);
-        Assert.Contains(StageRecords.TwoBestFile, _output.ToString(), StringComparison.Ordinal);
-        Assert.Contains(
-            StageRecords.TwoBestFile,
-            Assert.IsType<SecondStageRefused>(result).Why,
-            StringComparison.Ordinal);
-        Assert.Empty(_sessions.Requests);
+        return AssertRefusedWithoutTwoBestAsync();
     }
 
     [Fact]
@@ -127,14 +119,9 @@ public sealed class SecondStageTests : IDisposable
         WriteRecord(StageRecords.TwoBestFile, TwoBestRecord);
 
         ExitCode exitCode = await CallAsync("--wrappers-skills", "--models", "gpt-oss:20b");
-        SecondStageResult result = await CreateStage().RunAsync(Models);
 
         Assert.Equal(ExitCode.WrongCall, exitCode);
         Assert.Contains("skills in the wrapper opencode", _output.ToString(), StringComparison.Ordinal);
-        Assert.Contains(
-            "skills in the wrapper opencode",
-            Assert.IsType<SecondStageRefused>(result).Why,
-            StringComparison.Ordinal);
         Assert.Empty(_sessions.Requests);
     }
 
@@ -262,7 +249,7 @@ public sealed class SecondStageTests : IDisposable
         run.Work = async call =>
         {
             await call.AskModelAsync();
-            await call.AskModelAsync();
+            await call.AskModelAsync(SubagentCall);
             return await call.AnswerAsync("READY");
         };
         RunResult result = await run.RunToResultAsync();
@@ -320,7 +307,7 @@ public sealed class SecondStageTests : IDisposable
         return report;
     }
 
-    private SecondStage CreateStage(Func<Wrapper, SkillsLaunch>? findSkillsLaunch = null)
+    private Task<SecondStageResult> RunStageAsync()
     {
         RunOptions options = new RunOptions(
             new ResultStore(ResultsFolder),
@@ -328,19 +315,26 @@ public sealed class SecondStageTests : IDisposable
             MockBuildHost.PassingAs(BuildPlace.Sandbox));
         TicketRun run = new TicketRun(_repository.Files, _sessions, MockSessions.LoadModelAsync, options);
         RepeatedRuns repeated = new RepeatedRuns(run, options, TimeProvider.System, _output);
-        return new SecondStage(repeated, run, _repository.Files, ResultsFolder)
-        {
-            FindSkillsLaunch = findSkillsLaunch ?? SkillsLaunches.For,
-        };
+        return new SecondStage(repeated, run, _repository.Files, ResultsFolder).RunAsync(Models);
     }
-
-    // Skills in a second wrapper are not built yet, so these runs take Claude Code's launch for both.
-    private Task<SecondStageResult> RunStageAsync() =>
-        CreateStage(_ => SkillsLaunches.For(Wrapper.ClaudeCode)).RunAsync(Models);
 
     private Task<ExitCode> CallAsync(params string[] arguments) =>
         new CommandLine(_sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), _output)
             .RunAsync(arguments, _repository.Files.ProjectFolder);
+
+    private async Task AssertRefusedWithoutTwoBestAsync()
+    {
+        ExitCode exitCode = await CallAsync("--wrappers-skills", "--models", "gpt-oss:20b");
+        SecondStageResult result = await RunStageAsync();
+
+        Assert.Equal(ExitCode.WrongCall, exitCode);
+        Assert.Contains(StageRecords.TwoBestFile, _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains(
+            StageRecords.TwoBestFile,
+            Assert.IsType<SecondStageRefused>(result).Why,
+            StringComparison.Ordinal);
+        Assert.Empty(_sessions.Requests);
+    }
 
     private void WriteRecord(string file, string text) => TestFile.Write(Path.Combine(ResultsFolder, file), text);
 
