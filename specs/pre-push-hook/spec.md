@@ -10,7 +10,7 @@ tool is not noticed.
 The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.
 
 ## Acceptance criteria
-- [ ] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI, except as 30 and 40 say.
+- [x] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI, except as 30 and 40 say.
 - [x] 2. Given a commit whose build or tests fail after that merge, when it is pushed, then the push is refused.
 - [x] 3. Given a commit that conflicts with `origin/main`, or that has a `<<<<<<<`, `|||||||` or `>>>>>>>` conflict marker line, when it is pushed, then the push is refused and the file is named.
 - [x] 4. Given `origin/main` cannot be fetched, when a commit is pushed, then the push is refused.
@@ -62,18 +62,18 @@ a shell gets its shellcheck only in the whole check, such as in CI.
 - [x] 11. Given a build error, when the check runs, then it fails and prints the error once, with file and line.
 - [x] 12. Given a failing test, when the check runs, then it fails and prints the test's name and message.
 - [x] 13. Given a package missing from or left over in a `packages.lock.json`, when the check runs, then it fails with a message.
-- [ ] 14. Given a broken git hook or merge guard, when the check runs its tests (40 to 43), as CI always does, then it fails.
-- [ ] 22. Given a failing Python test in `tools/local-bridge`, when the check runs these tests (40 to 43), as CI always does, then it fails and prints
+- [x] 14. Given a broken git hook or merge guard, when the check runs its tests (40 to 43), as CI always does, then it fails.
+- [x] 22. Given a failing Python test in `tools/local-bridge`, when the check runs these tests (40 to 43), as CI always does, then it fails and prints
   the test's name and message.
 - [x] 23. Given a machine without `uv`, when the check runs, then it fails with a message that says `uv` is missing and
   how to get it: `./install.sh` on Ubuntu, elsewhere the uv installation page.
 - [x] 24. Given a `tools/local-bridge/uv.lock` that does not match its `pyproject.toml`, when the check runs, then it
   fails with a message.
-- [ ] 34. Given a checkout that builds, when the check runs the Python tests of
+- [x] 34. Given a checkout that builds, when the check runs the Python tests of
   `tools/local-bridge` (40 to 43), then they run at the same time as the .NET tests. It ends only after both have ended, and fails if either fails. Ctrl-C stops both.
 - [x] 35. Given the ModelBench tests, when they run, then the classes of tests that build a project run beside each
   other and beside the other tests. Only the tests that change the process environment run apart from all others.
-- [ ] 38. Given the check runs, then shellcheck and those of the tests of the hooks, the check and the selection that are due
+- [x] 38. Given the check runs, then shellcheck and those of the tests of the hooks, the check and the selection that are due
   (40 to 43) run beside restore and
   build and beside each other, except that the test of the check runs after shellcheck, so that a new computer still
   downloads it once, and the test of the selection runs after the test of the check, in the same job. Each prints its output in one piece. The .NET and Python tests start only after all of them and
@@ -90,19 +90,19 @@ The tests of a tool or hook are: the four tests of the hooks, the check and this
 the tool folder tests. `.githooks/select-tests.sh` lists the files each of them reads. Shellcheck, restore, build and
 all other .NET tests, such as those of the repository's own rules, always run.
 
-- [ ] 40. Given a tool or hook whose tests read no file that differs from `origin/main`, when the check runs, then its tests do not
+- [x] 40. Given a tool or hook whose tests read no file that differs from `origin/main`, when the check runs, then its tests do not
   run, and one line of the output names all skipped tests. A difference is a committed, staged, unstaged or untracked file that Git does not
   ignore; a renamed file counts under both names.
-- [ ] 41. Given a file one of them reads differs, then its tests run. Given a file differs that every test reads (the
+- [x] 41. Given a file one of them reads differs, then its tests run. Given a file differs that every test reads (the
   check, the selection, `install.sh`, `global.json` and the other build settings in the top folder), then all run.
-- [ ] 42. Given it cannot be told, then every test runs: the checked out branch is `main` (a detached `HEAD`, as in the
+- [x] 42. Given it cannot be told, then every test runs: the checked out branch is `main` (a detached `HEAD`, as in the
   pre-push hook, is no checkout of `main` and skips by the same comparison), there is no `origin/main`,
   nothing differs from it, a file is marked `skip-worktree` or `assume-unchanged`, a file name can only be printed
   quoted, or a Git command fails.
-- [ ] 43. Given `CHECK_ALL_TESTS` is set and not empty, when the check runs, then every test runs.
+- [x] 43. Given `CHECK_ALL_TESTS` is set and not empty, when the check runs, then every test runs.
 - [ ] 44. Given the CI workflow, then its check runs every test. Besides each pull request and push to `main`, it runs
   every Monday on `main`, and it can be started by hand.
-- [ ] 45. The skills say that a check that skipped tests this way is the passing result for its commit: nobody runs every
+- [x] 45. The skills say that a check that skipped tests this way is the passing result for its commit: nobody runs every
   test for it once more.
 
 ### Shellcheck
