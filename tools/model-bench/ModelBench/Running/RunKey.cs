@@ -3,6 +3,8 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ModelBench.Copies;
+using ModelBench.Grading;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 
 namespace ModelBench.Running;
@@ -22,8 +24,17 @@ public sealed record RunKey(string Ticket, string Shared)
         "tools/shared",
     ];
 
-    public static RunKey Of(RunInputs inputs) =>
-        new RunKey(Ticket: HashTicket(inputs.Files, inputs.Ticket), Shared: Hash(ListSharedContent(inputs)));
+    public static RunKey Of(RunInputs inputs)
+    {
+        SharedContent shared = ListSharedContent(inputs);
+
+        // Only a sandbox key holds more, so the keys of results built elsewhere stay as they were stored.
+        return new RunKey(
+            Ticket: HashTicket(inputs.Files, inputs.Ticket),
+            Shared: inputs.Place == BuildPlace.Sandbox
+                ? Hash(new SandboxContent(shared, inputs.Sandbox))
+                : Hash(shared));
+    }
 
     public static string HashTicket(RepositoryFiles files, Ticket ticket) => Hash(ListTicketContent(files, ticket));
 
@@ -79,6 +90,8 @@ public sealed record RunKey(string Ticket, string Shared)
 
     private sealed record KeyFile(string Path, string Content);
 
+    private sealed record SandboxContent(SharedContent Shared, SandboxRules Sandbox);
+
     private sealed record SharedContent(
         string Writer,
         string Reviewer,
@@ -101,6 +114,15 @@ public sealed record RunInputs(
     IReadOnlyList<RuleSource> RuleSources)
 {
     public const int ModelsOwnContext = 0;
+
+    public SandboxRules Sandbox { get; init; } = SandboxRules.NotUsed;
+}
+
+public sealed record SandboxRules(string TemplateBuildId, string NetworkRules)
+{
+    public static readonly SandboxRules NotUsed = new SandboxRules(TemplateBuildId: "", NetworkRules: "");
+
+    public static SandboxRules Of(IBuildHost host) => host is SandboxBuildHost sandboxed ? sandboxed.Rules : NotUsed;
 }
 
 public sealed record ModelIds(string Writer, string Reviewer, SubagentIds Subagents);

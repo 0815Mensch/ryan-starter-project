@@ -8,6 +8,11 @@ namespace ModelBench.Tests.Mocks;
 
 internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) : IBuildHost
 {
+    public MockBuildHost(IBuildHost host)
+        : this(command => host.RunAsync(command.Folder, command))
+    {
+    }
+
     public static MockBuildHost Passing => Answering(new Ran(new Finished(ExitCode: 0, Output: "built", Errors: "")));
 
     public static MockBuildHost PassingInSandbox =>
@@ -22,7 +27,7 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
 
     public static MockBuildHost BuildingCheck => BuildingOnly("sh");
 
-    public BuildPlace Place => BuildPlace.Local;
+    public BuildPlace Place { get; init; } = BuildPlace.Local;
 
     public Func<Workspace, ShellWrapper> CreateWrapper { get; init; } = _ => ShellWrapper.None;
 
@@ -33,6 +38,7 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
         Dictionary<string, string> environment = new Dictionary<string, string>(command.Environment)
         {
             ["UseSharedCompilation"] = "true",
+            ["SharedCompilationId"] = Guid.NewGuid().ToString("N"),
         };
         foreach (string name in ClaudeCommand.TemporaryFolderVariables)
         {

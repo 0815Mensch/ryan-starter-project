@@ -11,6 +11,10 @@ public sealed class ResultStore(string resultsFolder)
 {
     public const string FolderName = "bench-results";
 
+    public const string ChangeFile = "change.diff";
+
+    public const string CheckLogFile = "check.log";
+
     private const string ResultFile = "result.json";
 
     private const string UnwrittenSuffix = ".tmp";
@@ -74,6 +78,8 @@ public sealed class ResultStore(string resultsFolder)
 
     public string RunFolder(string ticket, Setup setup, int repeat, BuildPlace place) =>
         LocateRun(ticket, setup.FolderName, repeat, place);
+
+    public string NameRun(string runFolder) => Path.GetRelativePath(resultsFolder, runFolder).Replace('\\', '/');
 
     public string CreateEmptyRunFolder(string ticket, Setup setup, int repeat, BuildPlace place)
     {

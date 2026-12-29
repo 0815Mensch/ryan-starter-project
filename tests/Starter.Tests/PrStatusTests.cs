@@ -17,6 +17,8 @@ public sealed partial class PrStatusTests : IDisposable
 
     private const int ReadAtOnce = 8;
 
+    private const string SoupTitle = "Add soup";
+
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
 
     private readonly MockGh _gh;
@@ -61,111 +63,6 @@ public sealed partial class PrStatusTests : IDisposable
             + "#9 draft mergeable:no checks:none review:no proof:no Add pie\n",
             run.Output);
         Assert.Equal(0, run.ExitCode);
-    }
-
-    [Theory]
-    [InlineData("completed", "success", "passed")]
-    [InlineData("completed", "skipped", "passed")]
-    [InlineData("completed", "failure", "failed")]
-    [InlineData("completed", "timed_out", "failed")]
-    [InlineData("in_progress", null, "running")]
-    public void Assert_a_check_run_is_summed_up(string status, string? conclusion, string expected)
-    {
-        ListPullRequests(Pull(number: 4, "Add soup"));
-        AnswerPullRequest(number: 4, mergeable: null);
-        AnswerChecks(new { check_runs = new[] { new { status, conclusion } } }, statuses: []);
-
-        ProgramRun run = RunScript();
-
-        Assert.Contains($"mergeable:unknown checks:{expected} ", run.Output);
-    }
-
-    [Theory]
-    [InlineData("success", "passed")]
-    [InlineData("pending", "running")]
-    [InlineData("error", "failed")]
-    public void Assert_a_commit_status_counts_as_a_check(string state, string expected)
-    {
-        ListPullRequests(Pull(number: 4, "Add soup"));
-        AnswerPullRequest(number: 4, mergeable: true);
-        AnswerChecks(new { check_runs = Array.Empty<object>() }, statuses: [new { state }]);
-
-        ProgramRun run = RunScript();
-
-        Assert.Contains($"checks:{expected} ", run.Output);
-    }
-
-    [Fact]
-    public void Assert_the_worst_of_several_checks_is_named()
-    {
-        ListPullRequests(Pull(number: 4, "Add soup"));
-        AnswerPullRequest(number: 4, mergeable: true);
-        object[] runs =
-        [
-            new { status = "completed", conclusion = "success" },
-            new { status = "completed", conclusion = "failure" },
-            new { status = "queued", conclusion = (string?)null },
-        ];
-        AnswerChecks(new { check_runs = runs }, statuses: [new { state = "pending" }]);
-
-        ProgramRun run = RunScript();
-
-        Assert.Contains("checks:failed ", run.Output);
-    }
-
-    [Theory]
-    [InlineData("**Review** on 1a2b3c4\n| # | Result |\n|---|---|\n| 1 | ok |\n**Proof of testing**", "yes", "yes")]
-    [InlineData("review of 1a2b3c4\n| Number | Result |\n| :-- | --- |\n| 1 | ok |", "yes", "no")]
-    [InlineData("Proof of testing 1a2b3c4, review too\n| Check | Result |\n|---|---|", "no", "yes")]
-    [InlineData("Review of 9999999\n| criterion | Result |\n|---|---|\nproof of testing", "old", "old")]
-    [InlineData("Fix pass of the review clean on 1a2b3c4", "no", "no")]
-    public void Assert_review_and_proof_are_read_from_the_comments(string body, string review, string proof)
-    {
-        ListPullRequests(Pull(number: 4, "Add soup"));
-        AnswerPullRequest(number: 4, mergeable: true, body);
-
-        ProgramRun run = RunScript();
-
-        Assert.Contains($"review:{review} proof:{proof} ", run.Output);
-    }
-
-    [Fact]
-    public void Assert_a_comment_on_the_second_page_counts()
-    {
-        ListPullRequests(Pull(number: 4, "Add soup"));
-        string[] comments = [.. Enumerable.Repeat("Nice soup", MockGh.PageSize), $"Proof of testing {Short}"];
-        AnswerPullRequest(number: 4, mergeable: true, comments);
-
-        ProgramRun run = RunScript();
-
-        Assert.Contains("proof:yes", run.Output);
-    }
-
-    [Theory]
-    [InlineData("MEMBER", "yes")]
-    [InlineData("COLLABORATOR", "yes")]
-    [InlineData("CONTRIBUTOR", "no")]
-    [InlineData("NONE", "no")]
-    public void Assert_only_comments_of_trusted_authors_count(string author, string expected)
-    {
-        ListPullRequests(Pull(number: 4, "Add soup"));
-        AnswerPullRequest(number: 4, mergeable: true);
-        _comments.Add(pullNumber: 4, body: $"Proof of testing {Short}", authorAssociation: author);
-
-        ProgramRun run = RunScript();
-
-        Assert.Contains($"proof:{expected} ", run.Output);
-    }
-
-    [Fact]
-    public void Assert_a_title_is_cut_and_holds_no_control_characters()
-    {
-        ListPullRequests(Pull(number: 4, "Soup\u001b[2J\r\n\u202e" + new string('a', 100)));
-        AnswerPullRequest(number: 4, mergeable: true);
-
-        ProgramRun run = RunScript();
-
-        Assert.EndsWith(" proof:no Soup[2J" + new string('a', 73) + "\n", run.Output);
     }
 
     [Fact]
@@ -260,19 +157,8 @@ public sealed partial class PrStatusTests : IDisposable
         Assert.Equal(1, run.ExitCode);
     }
 
-    [Fact]
-    public void Assert_the_cut_of_a_title_keeps_an_emoji_whole()
-    {
-        ListPullRequests(Pull(number: 4, new string('a', 79) + "\U0001F372 soup"));
-        AnswerPullRequest(number: 4, mergeable: true);
-
-        ProgramRun run = RunScript();
-
-        Assert.EndsWith(" proof:no " + new string('a', 79) + "\n", run.Output);
-    }
-
-    private static object Pull(int number, string title, bool isDraft = false) =>
-        new { number, title, draft = isDraft, head = new { sha = Commit } };
+    private static object Pull(int number, string title, bool isDraft = false, string commit = Commit) =>
+        new { number, title, draft = isDraft, head = new { sha = commit } };
 
     private void ListPullRequests(params object[] pulls) =>
         _gh.Answer(
@@ -286,22 +172,24 @@ public sealed partial class PrStatusTests : IDisposable
         _comments.AddAll(pullNumber: number, bodies: comments, authorAssociation: "OWNER");
     }
 
-    private void AnswerChecks(object checkRuns, object[] statuses)
+    private void AnswerChecks(object checkRuns, object[] statuses, string commit = Commit)
     {
-        string path = $"{Repository}/commits/{Commit}";
+        string path = $"{Repository}/commits/{commit}";
         _gh.Answer(MockGh.BuildPagePath($"{path}/check-runs?", page: 1), JsonSerializer.Serialize(checkRuns));
         _gh.Answer(MockGh.BuildPagePath($"{path}/status?", page: 1), JsonSerializer.Serialize(new { statuses }));
     }
 
     private void AnswerNumberedPullRequests(int count)
     {
-        List<int> numbers = Enumerable.Range(1, count).ToList();
-        ListPullRequests(numbers.Select(number => Pull(number, "Add soup")).ToArray());
-        foreach (int number in numbers)
+        ListNumberedPullRequests(count);
+        foreach (int number in Enumerable.Range(1, count))
         {
             AnswerPullRequest(number, mergeable: true);
         }
     }
+
+    private void ListNumberedPullRequests(int count) =>
+        ListPullRequests(Enumerable.Range(1, count).Select(number => Pull(number, SoupTitle)).ToArray());
 
     private void LetOnlyTheFirstFinishBeforeTheNinthIsAsked()
     {

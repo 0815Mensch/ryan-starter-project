@@ -85,6 +85,12 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("takes no setup", "--self-test", "haiku")]
     [InlineData("cannot be used together", "--report", "--self-test")]
     [InlineData("cannot be used together", "--self-test", "--report")]
+    [InlineData("cannot be used together", "--regrade", "--report")]
+    [InlineData("cannot be used together", "--self-test", "--regrade")]
+    [InlineData("takes no setup", "haiku", "--regrade")]
+    [InlineData("grades in the sandbox", "--regrade", "--builds", "local")]
+    [InlineData("grades in the sandbox", "--builds", "bwrap", "--regrade")]
+    [InlineData("takes no --ticket", "--regrade", "--ticket", MockRepository.TicketName)]
     public void Assert_a_wrong_call_is_refused_with_the_reason(string reason, params string[] arguments)
     {
         FormatException refusal =
@@ -196,7 +202,7 @@ public sealed class CommandLineTests : IDisposable
     [Theory]
     [InlineData]
     [InlineData("--builds", "sandbox")]
-    public async Task Assert_builds_in_the_sandbox_are_refused_until_it_is_built(params string[] buildsOption)
+    public async Task Assert_builds_default_to_the_sandbox(params string[] buildsOption)
     {
         MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
 
@@ -206,7 +212,22 @@ public sealed class CommandLineTests : IDisposable
 
         Assert.Equal(ExitCode.Stopped, exitCode);
         Assert.Empty(sessions.Requests);
-        Assert.Contains("sandbox is not built yet", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("There is no sandbox template yet.", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("--regrade")]
+    [InlineData("--regrade", "--builds", "sandbox")]
+    public async Task Assert_regrade_without_local_results_grades_nothing(params string[] arguments)
+    {
+        MockTemplate.Write(_repository.Files);
+        MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+
+        ExitCode exitCode = await RunAsync(sessions, arguments);
+
+        Assert.Equal(ExitCode.Done, exitCode);
+        Assert.Empty(sessions.Requests);
+        Assert.Contains("Results graded again: 0", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]
