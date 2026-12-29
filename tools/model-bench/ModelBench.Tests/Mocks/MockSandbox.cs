@@ -139,10 +139,12 @@ internal sealed class MockSbx : IDisposable
     [UnsupportedOSPlatform("windows")]
     public MockSbx()
     {
-        WriteProgram(ProgramFile, Program.Replace("$MOCK_PACKAGE", PackageOfTheTemplate, StringComparison.Ordinal));
-        WriteProgram(Locate("tools/curl"), Curl);
-        WriteProgram(Locate("tools/stat"), Stat);
-        WriteProgram(Locate("tools/mountpoint"), MountPoint);
+        TestFile.WriteProgram(
+            ProgramFile,
+            Program.Replace("$MOCK_PACKAGE", PackageOfTheTemplate, StringComparison.Ordinal));
+        TestFile.WriteProgram(Locate("tools/curl"), Curl);
+        TestFile.WriteProgram(Locate("tools/stat"), Stat);
+        TestFile.WriteProgram(Locate("tools/mountpoint"), MountPoint);
         Write("mounted", "");
         Allow(network: $"\"localhost:{Port}\"", http: "");
         Write("calls", "");
@@ -201,7 +203,7 @@ internal sealed class MockSbx : IDisposable
     public void AnswerVersions(string versions) => Write("versions", versions);
 
     [UnsupportedOSPlatform("windows")]
-    public void KeepRemovedFiles() => WriteProgram(Locate("tools/rm"), "#!/bin/sh\n");
+    public void KeepRemovedFiles() => TestFile.WriteProgram(Locate("tools/rm"), "#!/bin/sh\n");
 
     public void Dispose() => _folder.Dispose();
 
@@ -221,13 +223,6 @@ internal sealed class MockSbx : IDisposable
         [{ "policy": "local-policy", "rules": [
           { "type": "{{type}}", "decision": "allow", "resources": [{{resources}}] }] }]
         """;
-
-    [UnsupportedOSPlatform("windows")]
-    private static void WriteProgram(string file, string text)
-    {
-        TestFile.Write(file, text);
-        File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-    }
 
     private string Locate(string name) => Path.Combine(_folder.Path, name);
 

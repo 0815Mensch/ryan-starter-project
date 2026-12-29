@@ -272,8 +272,7 @@ public sealed class ClaudeCommandTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock is a shell script.");
         string program = Path.Combine(_programs.Path, "claude");
-        File.WriteAllText(program, $"#!/bin/sh\n{script}\n");
-        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        TestFile.WriteProgram(program, $"#!/bin/sh\n{script}\n");
         string path = Environment.GetEnvironmentVariable("PATH") ?? "";
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {
