@@ -16,6 +16,10 @@ For any coding assistant and model working in this repository.
 - Do not read again what you already know.
 - Do not poll or sleep for something that will notify you.
 
+## Models
+
+- Every session or agent this project starts gets a named model (a session also gets an effort), taken from "Model and effort" in [coordinating-subagents](.claude/skills/coordinating-subagents/SKILL.md); an agent whose file in `.claude/agents` already sets its model is the exception.
+
 ## Dispatched sessions
 
 A session that a coordinating session started for one piece of work:
