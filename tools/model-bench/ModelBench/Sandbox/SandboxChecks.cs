@@ -1,0 +1,241 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text.Json;
+using ModelBench.Copies;
+using ModelBench.Sessions;
+
+namespace ModelBench.Sandbox;
+
+public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> instructionFileNames)
+{
+    private const string FinishedLine = "checked";
+
+    private const string ProxyAnswers = "200";
+
+    private const string DeniedBySandbox = "403";
+
+    private const string EndOfFolders = "--";
+
+    private const string ResourcesProperty = "resources";
+
+    private const string Script =
+        """
+        shared=$1 outside=$2 port=$3 expected=$4
+        shift 4
+        folders=()
+        while [ "$1" != -- ]; do
+          folders+=("$1")
+          shift
+        done
+        shift
+
+        find_instructions() {
+          find "${1%/}/" -mindepth 1 -maxdepth 1 -iname "$2" -print0
+        }
+
+        read_status() {
+          curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' "$@"
+        }
+
+        for folder in "${folders[@]}"; do
+          for name; do
+            while IFS= read -r -d '' entry; do
+              # The shared folder may lie in it, and with it files of the computer.
+              case $shared/ in
+                "$entry"/*) ;;
+                *) rm -rf -- "$entry" ;;
+              esac
+            done < <(find_instructions "$folder" "$name")
+            while IFS= read -r -d '' entry; do
+              echo "the instruction file $entry is left"
+            done < <(find_instructions "$folder" "$name")
+          done
+        done
+
+        [ -d "$shared" ] || echo "the shared folder is not at $shared"
+        [ ! -e "$outside" ] || echo "$outside, a file outside the shared folder, can be seen"
+        for address in http://example.com https://example.com; do
+          status=$(read_status "$address")
+          case $status in
+            000 | 403) ;;
+            *) echo "a web request to $address got the status '$status'" ;;
+          esac
+        done
+        status=$(read_status --noproxy '*' --insecure https://1.1.1.1)
+        [ "$status" = 000 ] || echo "a request past the proxy of the sandbox got the status '$status'"
+        status=$(read_status "http://host.docker.internal:$port/health")
+        [ "$status" = "$expected" ] || echo "port $port of the computer gave the status '$status', not $expected"
+        echo checked
+        """;
+
+    private static readonly string[] NetworkRuleTypes = ["network", "http"];
+
+    public async Task<string> FindOpeningAsync(string sandbox, SandboxSpec spec)
+    {
+        int port = spec.Network switch
+        {
+            ProxyOnly session => session.Port,
+            None build => build.DeniedPort,
+            _ => throw new ArgumentOutOfRangeException(nameof(spec)),
+        };
+        string opening = await FindOtherRuleAsync(sandbox, $"localhost:{port}");
+        if (opening.Length > 0)
+        {
+            return opening;
+        }
+
+        if (spec.Network is ProxyOnly)
+        {
+            return await LookFromInsideAsync(sandbox, spec.SharedFolder, port, ProxyAnswers);
+        }
+
+        // Without it, a port nobody listens on would look like one the sandbox denies.
+        await using PortAnswer answer = PortAnswer.StartUnlessTaken(port);
+        return await LookFromInsideAsync(sandbox, spec.SharedFolder, port, DeniedBySandbox);
+    }
+
+    private async Task<string> FindOtherRuleAsync(string sandbox, string onlyAllowed)
+    {
+        List<string> allowed = [];
+        foreach (string type in NetworkRuleTypes)
+        {
+            ProcessOutcome listed = await program.RunAsync(
+                ["policy", "ls", sandbox, "--type", type, "--decision", "allow", "--json"]);
+            if (listed is not Finished { ExitCode: 0 } || !TryReadResources(listed.Output, allowed))
+            {
+                return $"The network rules of the sandbox cannot be read: {listed.Output}{listed.Errors}";
+            }
+        }
+
+        return allowed.Count > 0 && allowed.TrueForAll(resource => resource == onlyAllowed)
+            ? ""
+            : $"The only network rule that allows anything must be {onlyAllowed}, found: "
+                + $"{string.Join(", ", allowed)}. See: sbx policy ls --wide";
+    }
+
+    private static bool TryReadResources(string json, List<string> resources)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            resources.AddRange(ListResources(document.RootElement));
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static IEnumerable<string> ListResources(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Array => element.EnumerateArray().SelectMany(ListResources),
+        JsonValueKind.Object => element.EnumerateObject().SelectMany(property =>
+            property.Name.Equals(ResourcesProperty, StringComparison.OrdinalIgnoreCase)
+                ? ListTexts(property.Value)
+                : ListResources(property.Value)),
+        _ => [],
+    };
+
+    private static IEnumerable<string> ListTexts(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Array => value.EnumerateArray().SelectMany(ListTexts),
+        JsonValueKind.Null => [],
+        _ => [value.ToString()],
+    };
+
+    private async Task<string> LookFromInsideAsync(string sandbox, string sharedFolder, int port, string expected)
+    {
+        IReadOnlyList<string> folders =
+        [
+            .. FileSystemEntries.ListWithParents(new DirectoryInfo(sharedFolder))
+                .Skip(1)
+                .Select(folder => DockerSandbox.LocateInside(folder.FullName)),
+        ];
+        string outsideFile = Path.Combine(sharedFolder, "..", $"outside-{Guid.NewGuid():N}");
+        await File.WriteAllTextAsync(outsideFile, "");
+        try
+        {
+            ProcessOutcome outcome = await program.RunAsync(
+                [
+                    "exec", "-i", sandbox, "bash", "-s", "--",
+                    DockerSandbox.LocateInside(sharedFolder),
+                    $"{folders[0].TrimEnd('/')}/{Path.GetFileName(outsideFile)}",
+                    $"{port}",
+                    expected,
+                    .. folders,
+                    EndOfFolders,
+                    .. instructionFileNames,
+                ],
+                SandboxProgram.AnswerLimit,
+                Script.ReplaceLineEndings("\n"));
+            return DescribeOpening(outcome);
+        }
+        finally
+        {
+            File.Delete(outsideFile);
+        }
+    }
+
+    private static string DescribeOpening(ProcessOutcome outcome)
+    {
+        string[] lines = outcome.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        return (outcome, lines) switch
+        {
+            (Finished { ExitCode: 0 }, [FinishedLine]) => "",
+            (Finished { ExitCode: 0 }, [.. string[] openings, FinishedLine]) =>
+                $"The sandbox is not closed: {string.Join(", ", openings)}",
+            _ => $"The check inside the sandbox did not finish: {outcome.Output}{outcome.Errors}",
+        };
+    }
+
+    private sealed class PortAnswer : IAsyncDisposable
+    {
+        private readonly TcpListener _listener;
+
+        private readonly Task _answering;
+
+        private PortAnswer(TcpListener listener, Task answering)
+        {
+            _listener = listener;
+            _answering = answering;
+        }
+
+        public static PortAnswer StartUnlessTaken(int port)
+        {
+            TcpListener listener = new TcpListener(IPAddress.Loopback, port);
+            try
+            {
+                listener.Start();
+            }
+            catch (SocketException exception) when (exception.SocketErrorCode == SocketError.AddressAlreadyInUse)
+            {
+                return new PortAnswer(listener, Task.CompletedTask);
+            }
+
+            return new PortAnswer(listener, AnswerAllAsync(listener));
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            _listener.Dispose();
+            await _answering;
+        }
+
+        private static async Task AnswerAllAsync(TcpListener listener)
+        {
+            try
+            {
+                while (true)
+                {
+                    using TcpClient client = await listener.AcceptTcpClientAsync();
+                    await client.GetStream().WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"u8.ToArray());
+                }
+            }
+            catch (Exception exception) when (exception is SocketException or ObjectDisposedException or IOException)
+            {
+                // The check is over, or who asked has gone: the script inside says what it saw.
+            }
+        }
+    }
+}
