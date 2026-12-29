@@ -133,7 +133,7 @@ Check: the full check passes at its push, as writing-code-well's "The full check
 Commit: "<KEY>: <summary>"
 Reviews: <model, effort>, for every review (reviewing-work)
 PR: push it and open it yourself; subscribe to it (`subscribe_pr_activity`); assign it, and request the reviewer `<reviewer>` (the login the coordinating session names, or none) as reviewing-work says
-Before READY: on the PR, for its head commit, once, after the clean review: the **Review** comment (the review result, with its criteria table; a design document has no table) and the **Proof of testing** comment, which quotes its push (reviewing-work, comment-layouts.md). The PR rules require them, so post them without asking. Then unsubscribe from the PR.
+Before READY: on the PR, for its head commit, once, after the clean review (for a change under the exact-text rule in reviewing-work, "Docs changes", only the Proof of testing comment): the **Review** comment (the review result, with its criteria table; a design document has no table) and the **Proof of testing** comment, which quotes its push (reviewing-work, comment-layouts.md). The PR rules require them, so post them without asking. Then unsubscribe from the PR.
 Stop and end with `BLOCKED` if: the design is ambiguous, or a file outside "Edit only" must change
 Leave to master: the tracker, merge
 Your last message is this one line alone, with no report before it: `READY <PR URL>; <what matters, if anything>`, `BLOCKED <what you need>` or `DECIDED <what the user decided>`
