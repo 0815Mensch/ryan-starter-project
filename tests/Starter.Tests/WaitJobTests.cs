@@ -80,11 +80,11 @@ public sealed class WaitJobTests : IDisposable
     [Fact]
     public void Assert_a_process_left_behind_does_not_delay_the_result()
     {
-        Stopwatch watch = Stopwatch.StartNew();
+        string late = Path.Combine(CreateFolder(), "late");
 
-        ProgramRun run = RunShell(StartInBackground(Sleep(seconds: 40)), Print("served\n"));
+        ProgramRun run = RunShell(StartInBackground(Sleep(seconds: 40), CreateFile(late)), Print("served\n"));
 
-        Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30));
+        Assert.False(File.Exists(late));
         Assert.Contains("served", File.ReadAllLines(_log));
         Assert.Equal(0, run.ExitCode);
     }
