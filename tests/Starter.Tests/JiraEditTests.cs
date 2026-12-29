@@ -13,23 +13,9 @@ public sealed class JiraEditTests : IDisposable
 
     private const string Page = "https://menu.example/soup";
 
-    private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
+    private readonly JiraWorkspace _workspace = new JiraWorkspace();
 
-    private readonly string _file;
-
-    private readonly MockServer _jira = new MockServer();
-
-    public JiraEditTests()
-    {
-        _file = Path.Combine(_folder, "ticket.md");
-        _jira.Start();
-    }
-
-    public void Dispose()
-    {
-        _jira.Dispose();
-        Directory.Delete(_folder, recursive: true);
-    }
+    public void Dispose() => _workspace.Dispose();
 
     [Fact]
     public void Assert_a_summary_alone_is_changed_without_reading_the_issue()
@@ -38,7 +24,7 @@ public sealed class JiraEditTests : IDisposable
 
         Assert.Equal("ABC-12 summary changed.\n", run.Output);
         Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
-        Assert.Equal("""{"fields":{"summary":"Stir soup"}}""", Assert.Single(_jira.Requests).Body);
+        Assert.Equal("""{"fields":{"summary":"Stir soup"}}""", Assert.Single(_workspace.Jira.Requests).Body);
     }
 
     [Theory]
@@ -101,9 +87,9 @@ public sealed class JiraEditTests : IDisposable
                 Item(Paragraph(Text("boil")), Node("taskList", Task("DONE", Text("lid on"))))),
             Node("taskList", Task("TODO"), Node("taskList", Task("TODO", Link(Page)))),
             Node("codeBlock"));
-        _jira.AnswerIssue(original);
-        _jira.AnswerComments(total: 0);
-        string read = Run("read", "ABC-12").Output;
+        _workspace.Jira.AnswerIssue(original);
+        _workspace.Jira.AnswerComments(total: 0);
+        string read = _workspace.Run("read", "ABC-12").Output;
         string printed = read.Split("Description:\n")[1].Split("Comments:")[0];
         AnswerDescription(original);
 
@@ -175,7 +161,7 @@ public sealed class JiraEditTests : IDisposable
                 + "change it in Jira or with the tracker's own tools.\n",
             run.Output);
         Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
-        Assert.Equal(ReadDescription, Assert.Single(_jira.Requests).Line);
+        Assert.Equal(ReadDescription, Assert.Single(_workspace.Jira.Requests).Line);
     }
 
     [Theory]
@@ -185,10 +171,10 @@ public sealed class JiraEditTests : IDisposable
     [InlineData("edit", "ABC-12", "missing.md")]
     public void Assert_wrong_usage_of_edit_sends_nothing(params string[] arguments)
     {
-        ProgramRun run = Run(arguments);
+        ProgramRun run = _workspace.Run(arguments);
 
         Assert.Equal((int)JiraExitCode.WrongUsage, run.ExitCode);
-        Assert.Empty(_jira.Requests);
+        Assert.Empty(_workspace.Jira.Requests);
     }
 
     [Theory]
@@ -199,9 +185,9 @@ public sealed class JiraEditTests : IDisposable
     {
         ProgramRun run = RunAcceptedEdit(text);
 
-        Assert.Equal(_file + reason, run.Output);
+        Assert.Equal(_workspace.TicketPath + reason, run.Output);
         Assert.Equal((int)JiraExitCode.WrongUsage, run.ExitCode);
-        Assert.Empty(_jira.Requests);
+        Assert.Empty(_workspace.Jira.Requests);
     }
 
     [Theory]
@@ -209,14 +195,15 @@ public sealed class JiraEditTests : IDisposable
     [InlineData(HttpStatusCode.Unauthorized, JiraScript.LoginProblem)]
     public void Assert_a_missing_issue_or_a_refused_login_stops_an_edit(HttpStatusCode login, string expected)
     {
-        _jira.Answer(ReadDescription, HttpStatusCode.NotFound, """{"errorMessages":["Issue does not exist."]}""");
-        _jira.Answer(JiraScript.Myself, login, "{}");
+        string missing = """{"errorMessages":["Issue does not exist."]}""";
+        _workspace.Jira.Answer(ReadDescription, HttpStatusCode.NotFound, missing);
+        _workspace.Jira.Answer(JiraScript.Myself, login, "{}");
 
         ProgramRun run = RunAcceptedEdit("Leek");
 
         Assert.Equal(expected, run.Output);
         Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
-        Assert.DoesNotContain(_jira.Requests, request => request.Line == Edit);
+        Assert.DoesNotContain(_workspace.Jira.Requests, request => request.Line == Edit);
     }
 
     private static JsonObject Centre(JsonObject block)
@@ -228,21 +215,18 @@ public sealed class JiraEditTests : IDisposable
     private static string ToText(params JsonNode[] blocks) => Doc(blocks).ToJsonString();
 
     private void AnswerDescription(JsonNode? description) =>
-        _jira.AnswerFields(ReadDescription, new JsonObject { ["description"] = description?.DeepClone() });
+        _workspace.Jira.AnswerFields(ReadDescription, new JsonObject { ["description"] = description?.DeepClone() });
 
     private ProgramRun RunAcceptedEdit(string ticket)
     {
-        File.WriteAllText(_file, ticket);
-        _jira.Answer(Edit, HttpStatusCode.NoContent, "");
-        return Run("edit", "ABC-12", _file);
+        File.WriteAllText(_workspace.TicketPath, ticket);
+        _workspace.Jira.Answer(Edit, HttpStatusCode.NoContent, "");
+        return _workspace.Run("edit", "ABC-12", _workspace.TicketPath);
     }
-
-    private ProgramRun Run(params string[] arguments) =>
-        JiraScript.Run(new JiraSettings(_jira.Address), arguments);
 
     private JsonObject ReadSentFields()
     {
-        ReceivedRequest sent = Assert.Single(_jira.Requests, request => request.Line == Edit);
+        ReceivedRequest sent = Assert.Single(_workspace.Jira.Requests, request => request.Line == Edit);
         return Assert.IsType<JsonObject>(JsonNode.Parse(sent.Body)?["fields"]);
     }
 }

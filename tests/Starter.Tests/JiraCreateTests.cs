@@ -33,23 +33,9 @@ public sealed class JiraCreateTests : IDisposable
           - [x] very hot
         """;
 
-    private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
+    private readonly JiraWorkspace _workspace = new JiraWorkspace();
 
-    private readonly string _file;
-
-    private readonly MockServer _jira = new MockServer();
-
-    public JiraCreateTests()
-    {
-        _file = Path.Combine(_folder, "ticket.md");
-        _jira.Start();
-    }
-
-    public void Dispose()
-    {
-        _jira.Dispose();
-        Directory.Delete(_folder, recursive: true);
-    }
+    public void Dispose() => _workspace.Dispose();
 
     [Fact]
     public void Assert_a_story_is_created_from_the_file_and_its_key_printed()
@@ -113,10 +99,10 @@ public sealed class JiraCreateTests : IDisposable
     public void Assert_a_file_with_a_byte_order_mark_and_windows_line_ends_is_read()
     {
         byte[] file = [.. Encoding.UTF8.Preamble, .. "Summary: Crème brûlée\r\n\r\nBurn it\r\n"u8];
-        File.WriteAllBytes(_file, file);
-        _jira.Answer(Create, HttpStatusCode.Created, Created);
+        File.WriteAllBytes(_workspace.TicketPath, file);
+        _workspace.Jira.Answer(Create, HttpStatusCode.Created, Created);
 
-        ProgramRun run = Run("create", "ABC", "Story", _file);
+        ProgramRun run = _workspace.Run("create", "ABC", "Story", _workspace.TicketPath);
 
         Assert.Equal((int)JiraExitCode.Done, run.ExitCode);
         Assert.Equal("Crème brûlée", ReadSentBody()?["fields"]?["summary"]?.GetValue<string>());
@@ -127,6 +113,18 @@ public sealed class JiraCreateTests : IDisposable
     public void Assert_a_later_summary_line_stays_in_the_description()
     {
         AssertWritten("Summary: of the menu", Paragraph(Text("Summary: of the menu")));
+    }
+
+    [Fact]
+    public void Assert_a_tab_indents_a_line_by_one_character()
+    {
+        AssertWritten(
+            "  - broth\n\t- salt\n- stock\n\t- bone",
+            Node(
+                "bulletList",
+                Item(Paragraph(Text("broth"))),
+                Item(Paragraph(Text("salt"))),
+                Item(Paragraph(Text("stock")), Node("bulletList", Item(Paragraph(Text("bone")))))));
     }
 
     [Fact]
@@ -190,9 +188,9 @@ public sealed class JiraCreateTests : IDisposable
     [InlineData("ABC", "Story", "--label", "a", "--label", "b")]
     public void Assert_a_wrong_argument_sends_nothing(string project, string type, params string[] options)
     {
-        File.WriteAllText(_file, Ticket);
+        File.WriteAllText(_workspace.TicketPath, Ticket);
 
-        AssertNothingSent(Run(["create", project, type, _file, .. options]));
+        AssertNothingSent(_workspace.Run(["create", project, type, _workspace.TicketPath, .. options]));
     }
 
     [Theory]
@@ -206,31 +204,31 @@ public sealed class JiraCreateTests : IDisposable
     [InlineData("Summary: Soup\n```\nstir", " has a code block without its closing ```.\n")]
     public void Assert_a_bad_file_says_why_and_sends_nothing(string text, string reason)
     {
-        File.WriteAllText(_file, text);
+        File.WriteAllText(_workspace.TicketPath, text);
 
-        ProgramRun run = Run("create", "ABC", "Story", _file);
+        ProgramRun run = _workspace.Run("create", "ABC", "Story", _workspace.TicketPath);
 
-        Assert.Equal(_file + reason, run.Output);
+        Assert.Equal(_workspace.TicketPath + reason, run.Output);
         AssertNothingSent(run);
     }
 
     [Fact]
     public void Assert_a_missing_file_or_one_that_is_not_utf_8_sends_nothing()
     {
-        AssertNothingSent(Run("create", "ABC", "Story", _file));
-        File.WriteAllBytes(_file, [(byte)'a', 0xE4]);
-        AssertNothingSent(Run("create", "ABC", "Story", _file));
-        AssertNothingSent(Run("create", "ABC", "Story"));
+        AssertNothingSent(_workspace.Run("create", "ABC", "Story", _workspace.TicketPath));
+        File.WriteAllBytes(_workspace.TicketPath, [(byte)'a', 0xE4]);
+        AssertNothingSent(_workspace.Run("create", "ABC", "Story", _workspace.TicketPath));
+        AssertNothingSent(_workspace.Run("create", "ABC", "Story"));
     }
 
     [Fact]
     public void Assert_a_refusal_by_jira_shows_its_message()
     {
-        File.WriteAllText(_file, Ticket);
-        _jira.Answer(Create, HttpStatusCode.BadRequest, """{"errors":{"project":"No such project."}}""");
-        _jira.Answer(JiraScript.Myself, HttpStatusCode.OK, "{}");
+        File.WriteAllText(_workspace.TicketPath, Ticket);
+        _workspace.Jira.Answer(Create, HttpStatusCode.BadRequest, """{"errors":{"project":"No such project."}}""");
+        _workspace.Jira.Answer(JiraScript.Myself, HttpStatusCode.OK, "{}");
 
-        ProgramRun run = Run("create", "ABC", "Story", _file);
+        ProgramRun run = _workspace.Run("create", "ABC", "Story", _workspace.TicketPath);
 
         Assert.Equal("Jira answered 400: No such project.\n", run.Output);
         Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
@@ -260,7 +258,7 @@ public sealed class JiraCreateTests : IDisposable
         Assert.Empty(requests);
     }
 
-    private void AssertNothingSent(ProgramRun run) => AssertNothingSent(_jira.Requests, run);
+    private void AssertNothingSent(ProgramRun run) => AssertNothingSent(_workspace.Jira.Requests, run);
 
     private void AssertWritten(string description, params JsonNode[] expected)
     {
@@ -271,15 +269,12 @@ public sealed class JiraCreateTests : IDisposable
 
     private ProgramRun RunCreate(string ticket, string type = "Story", params string[] options)
     {
-        File.WriteAllText(_file, ticket);
-        _jira.Answer(Create, HttpStatusCode.Created, Created);
-        return Run(["create", "ABC", type, _file, .. options]);
+        File.WriteAllText(_workspace.TicketPath, ticket);
+        _workspace.Jira.Answer(Create, HttpStatusCode.Created, Created);
+        return _workspace.Run(["create", "ABC", type, _workspace.TicketPath, .. options]);
     }
 
-    private ProgramRun Run(params string[] arguments) =>
-        JiraScript.Run(new JiraSettings(_jira.Address), arguments);
-
-    private JsonNode? ReadSentBody() => JsonNode.Parse(Assert.Single(_jira.Requests).Body);
+    private JsonNode? ReadSentBody() => JsonNode.Parse(Assert.Single(_workspace.Jira.Requests).Body);
 
     private JsonArray ReadDescription() =>
         Assert.IsType<JsonArray>(ReadSentBody()?["fields"]?["description"]?["content"]);

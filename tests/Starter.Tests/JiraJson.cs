@@ -40,12 +40,7 @@ internal static class JiraJson
 
     public static JsonObject WithAttribute(this JsonObject node, string name, JsonNode value)
     {
-        if (node["attrs"] is not JsonObject attributes)
-        {
-            attributes = new JsonObject();
-            node["attrs"] = attributes;
-        }
-
+        JsonNode attributes = node["attrs"] ??= new JsonObject();
         attributes[name] = value;
         return node;
     }

@@ -1,6 +1,6 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
-#:property ToolHash=c4470021ef22
+#:property ToolHash=f21981b6ef94
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -174,7 +174,7 @@ internal static partial class Jira
         List<string> lines = TicketFile.ReadAllLines(file).Where(line => line.Trim().Length > 0).ToList();
         return lines.Count > 0
             ? lines
-            : throw new ProblemException(ExitCode.WrongUsage, $"{file} holds no text.");
+            : throw TicketFile.Refuse($"{file} holds no text.");
     }
 
     private static async Task<IReadOnlyList<string>> CommentAsync(string key, List<string> lines)

@@ -94,7 +94,8 @@ internal sealed class JiraMarkup
 
     private AdfNode ReadTaskList(int outerIndent)
     {
-        string localId = $"list-{++_lists}";
+        _lists++;
+        string localId = $"list-{_lists}";
         List<AdfNode> content = [];
         while (Peek(outerIndent) is ItemLine { Kind: ListKind.Checkbox } item)
         {
@@ -112,7 +113,8 @@ internal sealed class JiraMarkup
     {
         _next++;
         string state = item.IsTicked ? TaskState.Done : TaskState.Todo;
-        AdfAttributes attributes = new AdfAttributes(LocalId: $"task-{++_tasks}", State: state);
+        _tasks++;
+        AdfAttributes attributes = new AdfAttributes(LocalId: $"task-{_tasks}", State: state);
         return new AdfNode(NodeType.TaskItem, Content: ReadRuns(item.Text), Attrs: attributes);
     }
 
