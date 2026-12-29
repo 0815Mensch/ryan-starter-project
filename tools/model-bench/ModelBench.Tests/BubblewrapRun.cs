@@ -1,4 +1,3 @@
-using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;

@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using ModelBench.Bubblewrap;
-using ModelBench.Copies;
 using ModelBench.Grading;
 
 namespace ModelBench.Tests;
