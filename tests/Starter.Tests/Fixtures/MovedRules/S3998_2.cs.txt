@@ -1,0 +1,12 @@
+namespace Examples.S3998Form2;
+
+internal static class Tap
+{
+    public static void Pour(Stream glass)
+    {
+        lock (glass)
+        {
+            glass.WriteByte(1);
+        }
+    }
+}

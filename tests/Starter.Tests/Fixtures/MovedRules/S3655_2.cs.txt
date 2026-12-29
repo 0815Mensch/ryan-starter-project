@@ -1,0 +1,14 @@
+namespace Examples.S3655Form2;
+
+internal static class Booking
+{
+    public static int CountGuests(int? guests)
+    {
+        if (guests == null)
+        {
+            return (int)guests;
+        }
+
+        return 0;
+    }
+}

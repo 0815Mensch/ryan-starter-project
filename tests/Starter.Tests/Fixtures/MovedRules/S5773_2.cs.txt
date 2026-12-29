@@ -1,0 +1,18 @@
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Formatters.Binary;
+
+namespace Examples.S5773Form2;
+
+internal static class Crate
+{
+    public static object Unpack(Stream box)
+    {
+        BinaryFormatter formatter = new BinaryFormatter { Binder = new AnyTypeBinder() };
+        return formatter.Deserialize(box);
+    }
+
+    private sealed class AnyTypeBinder : SerializationBinder
+    {
+        public override Type BindToType(string assemblyName, string typeName) => typeof(object);
+    }
+}

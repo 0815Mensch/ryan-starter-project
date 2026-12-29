@@ -1,0 +1,6 @@
+namespace Examples.S6610Form2;
+
+internal static class Receipt
+{
+    public static bool IsDraft(string? number) => number?.EndsWith("d") == true;
+}

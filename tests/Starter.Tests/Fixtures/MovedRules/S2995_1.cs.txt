@@ -1,0 +1,6 @@
+namespace Examples.S2995Form1;
+
+internal static class Scale
+{
+    public static bool IsSameWeight() => object.ReferenceEquals(1, 2);
+}

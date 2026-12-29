@@ -2,6 +2,9 @@ namespace Starter.Tests;
 
 public sealed class MovedRuleTests(ExampleProjectBuild example) : IClassFixture<ExampleProjectBuild>
 {
+    // A finding about the whole project names no file.
+    private static readonly string?[] WholeProject = [null];
+
     [Fact]
     public void Assert_every_form_of_a_moved_rule_is_reported_by_its_replacement()
     {
@@ -15,7 +18,7 @@ public sealed class MovedRuleTests(ExampleProjectBuild example) : IClassFixture<
     public void Assert_every_replacement_of_a_moved_rule_reports()
     {
         IEnumerable<string> silent = MovedRules.All.SelectMany(rule => rule.ReplacementIds
-            .Except(ExampleProject.FindForms(rule).SelectMany(FindIds))
+            .Except(FindPlaces(rule).SelectMany(FindIds))
             .Select(id => $"{rule.SonarId} {id}"));
 
         Assert.Empty(silent);
@@ -30,6 +33,9 @@ public sealed class MovedRuleTests(ExampleProjectBuild example) : IClassFixture<
         Assert.Empty(stillReported);
     }
 
-    private IEnumerable<string> FindIds(string file) =>
+    private static IEnumerable<string?> FindPlaces(MovedRule rule) =>
+        rule.IsProjectWide ? WholeProject : ExampleProject.FindForms(rule).AsEnumerable<string?>();
+
+    private IEnumerable<string> FindIds(string? file) =>
         example.Findings.Where(finding => finding.File == file).Select(finding => finding.Id);
 }
