@@ -60,7 +60,7 @@ On Windows, install the .NET 10 SDK and uv yourself, then run these in Git Bash:
     sh .githooks/install
     sh .githooks/check
 
-The check builds and tests everything. The pre-push hook runs it on each push, so it must pass before you push (a push of only document text is the exception, see the next sentence). A push that changes only the text of documents runs a shorter check instead, when everything else already passed: only the .NET tests of `tests/Starter.Tests`, through `.githooks/check-docs.sh` (see [testing](wiki/testing.md)).
+The check builds everything and runs the tests; it skips those of a tool or hook when no file they read differs from `origin/main` (see [testing](wiki/testing.md)). The pre-push hook runs it on each push, so it must pass before you push (a push of only document text is the exception, see the next sentence). A push that changes only the text of documents runs a shorter check instead, when everything else already passed: only the .NET tests of `tests/Starter.Tests` and the test of the coordinating skill's text, through `.githooks/check-docs.sh` (see [testing](wiki/testing.md)).
 
 ## 6. Commit and push
 
@@ -78,7 +78,7 @@ Then push. For another language than C#, do not push yet: [Another language](#an
 For C#, skip this section. For another language, do it after the commit of step 6 and before you push. The starter's helper scripts stay in C#, so the .NET 10 SDK and uv stay needed.
 
 1. **Tools.** Choose a formatter, a linter and a test runner for your language and framework. A Claude session proposes them and waits for your yes before it changes any file.
-2. **Keep in the new check**, `.githooks/check`: the shell check, the three tests of the hooks and the check, the .NET lines (restore, lock files, build and tests of the helper scripts) and the Python tests. **Keep in the new `install.sh`**: .NET, uv and the hook install.
+2. **Keep in the new check**, `.githooks/check`: the shell check, the choice of tests (`.githooks/select-tests.sh`), the four tests of the hooks, the check and that choice, the .NET lines (restore, lock files, build and tests of the helper scripts) and the Python tests. **Keep in the new `install.sh`**: .NET, uv and the hook install.
 3. **Replace**, with pinned versions:
    - `.githooks/check`: it also installs your language's dependencies from their lock file, then runs formatter (check only), linter (warnings fail) and tests. It runs in a fresh checkout before every push, so it needs nothing that is not committed. A command that only reports success must print nothing, as the lines in it do. Put these lines before the .NET ones, so that a mistake fails fast.
    - `install.sh`: it also installs your language's toolchain.
@@ -91,7 +91,7 @@ For C#, skip this section. For another language, do it after the commit of step 
    - Keep `global.json`: the pre-push hook lets a commit without it through unchecked.
    - Add your language's dependency and build folders to `.gitignore` before you install anything. The wiki test and the shell check read every file that Git does not ignore.
    - `.githooks/test-check.sh` runs the check with mocked programs. Add an empty mock, like the one for `uv`, for each new program the check calls.
-   - `tools/local-bridge/bench.py` and `test_bench.py` name the sample's source file: name the new one. Add your language's extension to `CODE_EXTENSIONS` in `server.py` if it is missing.
+   - `tools/local-bridge/bench.py` and `test_bench.py` name the sample's source file: name the new one, also in `.githooks/select-tests.sh` and `test-select-tests.sh`. Add your language's extension to `CODE_EXTENSIONS` in `server.py` if it is missing.
    - Removing the C# sample changes a lock file: run `dotnet restore --force-evaluate`, then `git add -A`, before the check.
 5. **Model benchmark (optional).** It works with C# only. To remove it, delete `tools/model-bench`, `specs/model-bench` and `docs/wiki/model-bench.md`, their rows in `docs/README.md` and `docs/wiki/specs.md`, its projects in the `.slnx` file and its entries in `.editorconfig` and `.gitattributes`.
 6. **Check it.** Run `./install.sh` (on Windows, install the toolchain yourself), `git add -A` and `sh .githooks/check`: it must pass. Then break one line of the new sample three times, once with a wrong format, once with a lint finding and once with a failing test. Each time the check must fail. Undo the line.
