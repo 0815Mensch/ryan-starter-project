@@ -32,6 +32,7 @@ public sealed class RunKeyTests : IDisposable
     {
         MockWriterPrompt.Write(_repository.Files);
         MockReviewPrompt.Write(_repository.Files);
+        MockSkills.WriteBrief(_repository.Files);
         WriteRootFile(HookFile, "exit 0");
         WriteRootFile(ScriptFile, "// waits");
         _changes = ListFileChanges().Concat(ListValueChanges()).ToDictionary();
@@ -98,6 +99,19 @@ public sealed class RunKeyTests : IDisposable
         RunKey after = RunKey.Of(_changes[change](inputs));
 
         Assert.Equal(before, after);
+    }
+
+    [Theory]
+    [InlineData(Bare, WriterBrief.FileName)]
+    [InlineData(Skilled, "writer.md")]
+    public void Assert_the_writer_prompt_a_setup_does_not_use_keeps_its_key(string setup, string otherPrompt)
+    {
+        RunInputs inputs = CreateInputs(setup);
+        RunKey before = RunKey.Of(inputs);
+
+        Edit(inputs, Path.Combine(inputs.Files.BenchFolder, otherPrompt));
+
+        Assert.Equal(before, RunKey.Of(inputs));
     }
 
     [Fact]
@@ -272,7 +286,8 @@ public sealed class RunKeyTests : IDisposable
             [Change.ClaudeFile] = inputs => EditRootFile(inputs, "CLAUDE.md"),
             [Change.AgentsFile] = inputs => EditRootFile(inputs, "AGENTS.md"),
             [Change.ToolScript] = inputs => EditRootFile(inputs, ScriptFile),
-            [Change.WriterPrompt] = inputs => Edit(inputs, Path.Combine(inputs.Files.BenchFolder, "writer.md")),
+            [Change.WriterPrompt] =
+                inputs => Edit(inputs, Path.Combine(inputs.Files.BenchFolder, WriterBrief.FileName)),
             [Change.ReviewPrompt] = inputs => Edit(inputs, Path.Combine(inputs.Files.BenchFolder, "review.md")),
         };
 

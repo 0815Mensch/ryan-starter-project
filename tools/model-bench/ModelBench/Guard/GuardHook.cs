@@ -50,17 +50,13 @@ public static class GuardHook
                 Input: request.GetProperty("tool_input"));
             ShellScope scope = JsonSerializer.Deserialize<ShellScope>(File.ReadAllText(scopeFile))
                 ?? throw new JsonException("The scope is empty.");
+            ShellPlace place = new ShellPlace(scope, ReadCurrentFolder(request, scope));
             string outputFolder = LocateSessionOutput(
                 transcriptFile: request.ReadText("transcript_path"),
                 copy: scope.Copy);
-            IReadOnlyList<string> outsidePaths = OutsidePaths.FindInCalls(
-                [call],
-                new PathScope(
-                    WorkFolder: scope.WorkFolder,
-                    SessionOutputFolder: outputFolder,
-                    IsShellClosedIn: scope.Wrapper.IsSandbox));
+            IReadOnlyList<string> outsidePaths = FindOutsidePaths(call, place, outputFolder);
             GuardLog.AppendCall(logFile, new GuardedCall(call, outputFolder, outsidePaths));
-            Console.Out.Write(Answer(call, outsidePaths, scope));
+            Console.Out.Write(Answer(call, outsidePaths, place));
             return Answered;
         }
         catch (Exception exception)
@@ -92,13 +88,34 @@ public static class GuardHook
             WorkFolder: workFolder,
             SessionOutputFolder: guarded.Select(call => call.SessionOutputFolder).LastOrDefault(""),
             IsShellClosedIn: wrapper.IsSandbox);
+
+        // The guard judged its calls from the folder the shell was in, which the transcript does not say.
+        IEnumerable<string> judged = guarded.Select(call => call.Call.Id);
+        ToolCall[] others = [.. transcript.ToolCalls.ExceptBy(judged, call => call.Id)];
         return
         [
             .. guarded
                 .SelectMany(call => call.OutsidePaths)
-                .Union(OutsidePaths.FindInCalls(transcript.ToolCalls, scope), StringComparer.Ordinal),
+                .Union(OutsidePaths.FindInCalls(others, scope), StringComparer.Ordinal),
         ];
     }
+
+    private static string ReadCurrentFolder(JsonElement request, ShellScope scope)
+    {
+        string folder = request.ReadText("cwd");
+        return folder.Length > 0 ? folder : scope.Copy;
+    }
+
+    private static IReadOnlyList<string> FindOutsidePaths(ToolCall call, ShellPlace place, string outputFolder) =>
+        OutsidePaths.FindInCalls(
+            [call],
+            new PathScope(
+                WorkFolder: place.Scope.WorkFolder,
+                SessionOutputFolder: outputFolder,
+                IsShellClosedIn: place.Scope.Wrapper.IsSandbox)
+            {
+                ShellFolder = place.Folder,
+            });
 
     private static string FormatSettings(string scopeFile, string logFile)
     {
@@ -126,21 +143,28 @@ public static class GuardHook
                 path: Path.Combine(Path.ChangeExtension(transcriptFile, extension: null), "tool-results"),
                 copy: copy);
 
-    private static string Answer(ToolCall call, IReadOnlyList<string> outsidePaths, ShellScope scope)
+    private static string Answer(ToolCall call, IReadOnlyList<string> outsidePaths, ShellPlace place)
     {
+        ShellScope scope = place.Scope;
         ShellDecision byPath = outsidePaths.Count == 0
             ? new Allowed()
             : new Refused($"Outside your folder: {string.Join(", ", outsidePaths)}. Stay in {scope.WorkFolder}.");
         return (call.Name, byPath) switch
         {
-            (nameof(SessionTool.Bash), _) => AnswerCommand(call, JudgeCommand(call, byPath, scope), scope.Wrapper),
+            (nameof(SessionTool.Bash), _) =>
+                AnswerCommand(call, JudgeCommand(call, byPath, place), scope.Wrapper),
             (_, Refused) => FormatAnswer(CreateAnswer(byPath)),
+            (nameof(SessionTool.Write) or nameof(SessionTool.Edit), _)
+                when WritablePaths.JudgeWrite(call.Input.ReadText("file_path"), place) is Refused refused =>
+                FormatAnswer(CreateAnswer(refused)),
             _ => LeftToClaudeCode,
         };
     }
 
-    private static ShellDecision JudgeCommand(ToolCall call, ShellDecision byPath, ShellScope scope) =>
-        ShellRules.Judge(ReadRequired(call.Input, CommandField), scope) is Refused refused ? refused : byPath;
+    private static ShellDecision JudgeCommand(ToolCall call, ShellDecision byPath, ShellPlace place) =>
+        ShellRules.Judge(ReadRequired(call.Input, CommandField), place.Scope, place.Folder) is Refused refused
+            ? refused
+            : byPath;
 
     private static string AnswerCommand(ToolCall call, ShellDecision decision, ShellWrapper wrapper)
     {

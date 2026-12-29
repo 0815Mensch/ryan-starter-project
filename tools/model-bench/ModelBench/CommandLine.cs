@@ -36,7 +36,8 @@ public sealed class CommandLine(
         modelbench {JudgeFlag} [options]
         modelbench {SelfTestFlag} [--ticket <name>]... [options]
         modelbench {RegradeFlag} [options]
-          <setup>                writer[@level][/reviewer[@level]], such as haiku@low or haiku@low/opus@high
+          <setup>                writer[@level][/reviewer[@level]][+skills], such as haiku@low or
+                                 haiku@low/opus@high+skills
           {SelfTestFlag}            test the tickets themselves, all or those named
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
                                  without a session

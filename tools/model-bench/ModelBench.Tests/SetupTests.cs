@@ -85,11 +85,12 @@ public sealed class SetupTests
     }
 
     [Theory]
-    [InlineData("haiku+skills", "skills")]
-    [InlineData("gpt-oss:20b", "a local model")]
-    [InlineData("haiku/gpt-oss:20b", "a local model")]
-    public void Assert_skills_or_a_local_model_are_refused_until_built(string setup, string missing) =>
-        Assert.Contains(missing, Setup.Parse(setup).RefuseUnbuilt(), StringComparison.Ordinal);
+    [InlineData("gpt-oss:20b")]
+    [InlineData("haiku/gpt-oss:20b")]
+    [InlineData("gpt-oss:20b+skills")]
+    [InlineData("haiku/gpt-oss:20b+skills")]
+    public void Assert_a_local_model_is_refused_until_built(string setup) =>
+        Assert.Contains("a local model", Setup.Parse(setup).RefuseUnbuilt(), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("haiku+skills", "skills")]
@@ -112,6 +113,8 @@ public sealed class SetupTests
     [Theory]
     [InlineData("haiku@low")]
     [InlineData("haiku@low/opus@high")]
-    public void Assert_a_claude_writer_can_run_with_and_without_a_reviewer(string setup) =>
+    [InlineData("haiku@low+skills")]
+    [InlineData("haiku@low/opus@high+skills")]
+    public void Assert_a_claude_writer_can_run_with_and_without_a_reviewer_and_skills(string setup) =>
         Assert.Equal("", Setup.Parse(setup).RefuseUnbuilt());
 }

@@ -22,11 +22,6 @@ public static class ClaudeCommand
 
     public static ProcessRequest Build(SessionRequest request, IReadOnlyDictionary<string, string> environment)
     {
-        if (request.Skills != SkillSet.None)
-        {
-            throw new NotSupportedException("A session with skills is not built yet.");
-        }
-
         IReadOnlyDictionary<string, string> isolated = IsolateEnvironment(request, environment);
         return new ProcessRequest(
             FileName: LocateProgram(isolated),
@@ -58,7 +53,7 @@ public static class ClaudeCommand
             isolated[name] = request.TempFolder;
         }
 
-        isolated["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = On;
+        isolated[HasSkills(request) ? "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS" : "CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = On;
         isolated["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = On;
         isolated["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = On;
         BuildServers.TurnOff(isolated);
@@ -106,16 +101,23 @@ public static class ClaudeCommand
         .. ListOption("--effort", request.Model.IsThinkingSwitch ? "" : request.Model.Level),
         "--max-turns", request.TurnsLeft.ToString(CultureInfo.InvariantCulture),
         "--permission-mode", "acceptEdits",
-        "--setting-sources", "",
+        "--setting-sources", HasSkills(request) ? "project" : "",
         "--strict-mcp-config",
-        "--disable-slash-commands",
-        "--tools", ListTools(request.Role),
+        .. HasSkills(request) ? Array.Empty<string>() : ["--disable-slash-commands"],
+        "--tools", ListTools(request),
         .. ListOption("--settings", request.SettingsFile),
         .. ListOption("--resume", request.ResumeId),
     ];
 
-    private static string ListTools(Role role) =>
-        role == Role.Judge ? "" : string.Join(',', Enum.GetNames<SessionTool>());
+    private static string ListTools(SessionRequest request)
+    {
+        string[] skillTools = HasSkills(request) ? ["Skill", "Agent"] : [];
+        return request.Role == Role.Judge
+            ? ""
+            : string.Join(',', Enum.GetNames<SessionTool>().Concat(skillTools));
+    }
+
+    private static bool HasSkills(SessionRequest request) => request.Skills == SkillSet.Full;
 
     private static string[] ListOption(string name, string value) => value.Length == 0 ? [] : [name, value];
 }

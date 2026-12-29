@@ -1,4 +1,5 @@
 using System.IO.Enumeration;
+using ModelBench.Running;
 
 namespace ModelBench.Copies;
 
@@ -38,19 +39,18 @@ public sealed class Workspace
         "NuGet.Config",
     ];
 
-    private readonly RepositoryFiles _files;
+    private static readonly string[] InstructionsTakenFromParentFolders =
+        ["CLAUDE.md", Path.Combine(".claude", "CLAUDE.md"), Path.Combine(".claude", "rules")];
 
-    private readonly Ticket _ticket;
+    private readonly StartContent _start;
 
     private Workspace(
-        RepositoryFiles files,
-        Ticket ticket,
+        StartContent start,
         string workFolder,
         string startTree,
         IReadOnlyDictionary<string, string> gitEnvironment)
     {
-        _files = files;
-        _ticket = ticket;
+        _start = start;
         WorkFolder = workFolder;
         StartTree = startTree;
         GitEnvironment = gitEnvironment;
@@ -62,23 +62,45 @@ public sealed class Workspace
 
     public string TempFolder => LocateTempFolder(WorkFolder);
 
+    public string OriginFolder => Path.Combine(WorkFolder, "origin.git");
+
+    public CopyKind Kind => _start.Kind;
+
+    public bool HasSkills => Kind != CopyKind.WithoutSkills;
+
     public string StartTree { get; }
 
     public IReadOnlyDictionary<string, string> GitEnvironment { get; }
 
-    public static Workspace Create(RepositoryFiles files, Ticket ticket, TemporaryFolder workFolder)
+    public static Workspace Create(
+        RepositoryFiles files,
+        Ticket ticket,
+        TemporaryFolder workFolder,
+        CopyKind kind = CopyKind.WithoutSkills) =>
+        Create(new StartContent(files, ticket, kind), workFolder);
+
+    private static Workspace Create(StartContent start, TemporaryFolder workFolder)
     {
-        ThrowIfOtherRulesApply(workFolder.Path);
+        ThrowIfOtherRulesApply(workFolder.Path, start.Kind);
         IReadOnlyDictionary<string, string> bench = Git.CreateBenchEnvironment(workFolder);
         Git.ThrowIfTooOld(Git.Run(workFolder.Path, bench, "--version"));
-        string startTree = CommitStart(files, ticket, workFolder, bench);
+        string startTree = CommitStart(start, workFolder, bench);
         Workspace workspace = new Workspace(
-            files,
-            ticket,
+            start,
             workFolder: workFolder.Path,
             startTree: startTree,
             gitEnvironment: bench);
         Directory.CreateDirectory(workspace.TempFolder);
+        if (workspace.HasSkills)
+        {
+            SkillCopy.CreateOrigin(workspace);
+        }
+
+        if (start.Kind == CopyKind.WithSkills)
+        {
+            SkillCopy.InstallGitHook(workspace);
+        }
+
         return workspace;
     }
 
@@ -86,12 +108,20 @@ public sealed class Workspace
 
     public static string LocateTempFolder(string workFolder) => Path.Combine(workFolder, "tmp");
 
-    public Workspace CreateStartIn(TemporaryFolder workFolder) => Create(_files, _ticket, workFolder);
+    public Workspace CreateStartIn(TemporaryFolder workFolder) => Create(_start, workFolder);
+
+    public Workspace CreateStartToReadIn(TemporaryFolder workFolder) =>
+        Create(HasSkills ? _start with { Kind = CopyKind.WithSkillsToRead } : _start, workFolder);
 
     public Workspace Duplicate(TemporaryFolder workFolder)
     {
         Workspace duplicate = CreateStartIn(workFolder);
         duplicate.ReplaceFilesWith(this, isKept: _ => false);
+        if (HasSkills)
+        {
+            SkillCopy.FetchOrigin(from: this, to: duplicate);
+        }
+
         return duplicate;
     }
 
@@ -124,9 +154,9 @@ public sealed class Workspace
     {
         using TemporaryFolder diffFolder = TemporaryFolder.Create("diff");
         IReadOnlyDictionary<string, string> bench = Git.CreateBenchEnvironment(diffFolder);
-        if (CommitStart(_files, _ticket, diffFolder, bench) != StartTree)
+        if (CommitStart(_start, diffFolder, bench) != StartTree)
         {
-            throw new InvalidOperationException($"The start of {_ticket.Name} changed since the copy was made.");
+            throw new InvalidOperationException($"The start of {_start.Ticket.Name} changed since the copy was made.");
         }
 
         Dictionary<string, string> environment = new Dictionary<string, string>(bench, StringComparer.Ordinal);
@@ -161,33 +191,36 @@ public sealed class Workspace
     }
 
     private static string CommitStart(
-        RepositoryFiles files,
-        Ticket ticket,
+        StartContent start,
         TemporaryFolder folder,
         IReadOnlyDictionary<string, string> environment)
     {
         string root = LocateCopyFolder(folder.Path);
-        CopyStartFiles(files, root);
+        CopyStartFiles(start, root);
         Git.Run(root, environment, "init", "--quiet");
-        ApplyStartDiff(ticket, folder, environment);
+        ApplyStartDiff(start.Ticket, folder, environment);
         Git.Run(root, environment, "add", "--all");
         Git.Run(root, environment, "commit", "--quiet", "--message", "Start of the ticket");
         return Git.Run(root, environment, "rev-parse", "HEAD^{tree}").Trim();
     }
 
-    private static void ThrowIfOtherRulesApply(string workFolder)
+    private static void ThrowIfOtherRulesApply(string workFolder, CopyKind kind)
     {
+        string[] names = kind == CopyKind.WithoutSkills
+            ? RulesTakenFromParentFolders
+            : [.. RulesTakenFromParentFolders, .. InstructionsTakenFromParentFolders];
         string? found = FileSystemEntries.ListWithParents(new DirectoryInfo(workFolder))
-            .SelectMany(folder => RulesTakenFromParentFolders.Select(name => Path.Combine(folder.FullName, name)))
+            .SelectMany(folder => names.Select(name => Path.Combine(folder.FullName, name)))
             .FirstOrDefault(Path.Exists);
         if (found is not null)
         {
-            throw new InvalidOperationException($"No copy below a repository or build rules: {found}");
+            throw new InvalidOperationException($"No copy below a repository, build rules or instructions: {found}");
         }
     }
 
-    private static void CopyStartFiles(RepositoryFiles files, string root)
+    private static void CopyStartFiles(StartContent start, string root)
     {
+        RepositoryFiles files = start.Files;
         Directory.CreateDirectory(root);
         foreach (string file in ListFiles(files.ProjectFolder))
         {
@@ -200,6 +233,21 @@ public sealed class Workspace
         {
             CopyWithLf(source: rule, target: Path.Combine(root, Path.GetFileName(rule)));
         }
+
+        foreach (string file in ListSkillFiles(start))
+        {
+            CopyWithLf(source: Path.Combine(files.Root, file), target: Path.Combine(root, file));
+        }
+    }
+
+    private static IEnumerable<string> ListSkillFiles(StartContent start)
+    {
+        IEnumerable<string> paths = start.Kind == CopyKind.WithoutSkills ? [] : SkillCopy.Paths;
+        return paths.SelectMany(path =>
+        {
+            string source = Path.Combine(start.Files.Root, path);
+            return Directory.Exists(source) ? ListFiles(source).Select(file => $"{path}/{file}") : [path];
+        });
     }
 
     private static void CopyWithLf(string source, string target)
@@ -296,4 +344,13 @@ public sealed class Workspace
                 $"The diff cannot show these files, git refuses their names: {string.Join(", ", refused)}");
         }
     }
+
+    private sealed record StartContent(RepositoryFiles Files, Ticket Ticket, CopyKind Kind);
+}
+
+public enum CopyKind
+{
+    WithoutSkills,
+    WithSkills,
+    WithSkillsToRead,
 }

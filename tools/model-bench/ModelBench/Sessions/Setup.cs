@@ -8,6 +8,8 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
 {
     private const string Form = "writer[@level][/reviewer[@level]][+skills]";
 
+    private Part LocalPart => new Part(Writer.IsLocal || Reviewer.IsLocal, "a local model");
+
     public string FolderName => $"{Writer}{Reviewer.FolderPart}{(UsesSkills ? "+skills" : "")}".Replace(':', '=');
 
     public static Setup FromFolderName(string folderName) => Parse(folderName.Replace(',', '/').Replace('=', ':'));
@@ -30,7 +32,9 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
     public ModelChoice ModelOf(Role role) =>
         (role, Reviewer) is (Role.Reviewer, WithReviewer reviewer) ? reviewer.Model : Writer;
 
-    public string RefuseUnbuilt() => Refuse("Not built yet", ListSpecialParts());
+    public CopyKind NeededCopy => UsesSkills ? CopyKind.WithSkills : CopyKind.WithoutSkills;
+
+    public string RefuseUnbuilt() => Refuse("Not built yet", [LocalPart]);
 
     public string RefusePlace(BuildPlace place) =>
         place == BuildPlace.Bubblewrap ? Refuse("Not possible with --builds bwrap", ListSpecialParts()) : "";
@@ -41,8 +45,7 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
         return used.Length == 0 ? "" : $"{reason}: a setup with {string.Join(", ", used)}.";
     }
 
-    private Part[] ListSpecialParts() =>
-        [new Part(UsesSkills, "skills"), new Part(Writer.IsLocal || Reviewer.IsLocal, "a local model")];
+    private Part[] ListSpecialParts() => [new Part(UsesSkills, "skills"), LocalPart];
 
     [GeneratedRegex(@"\A(?<writer>[^/+]+)(/(?<reviewer>[^/+]+))?(?<skills>\+skills)?\z", RegexOptions.ExplicitCapture)]
     private static partial Regex SetupPattern();

@@ -12,25 +12,32 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
 
     public async Task<ReviewOutcome> RunAsync(ReviewInputs inputs)
     {
-        Reviewed last = Reviewed.None;
+        Reviewed last = Reviewed.None with { Reply = inputs.FirstReply };
         while (true)
         {
             SessionOutcome review = await ReviewAsync(inputs);
             if (review is not Completed { Text: string findings })
             {
-                return new Ended(last.Rounds, last.Verdict, review);
+                return new Ended(last.Rounds, last.Verdict, review) { Reply = last.Reply };
             }
 
-            last = new Reviewed(last.Rounds + 1, ReviewVerdicts.Read(findings));
+            last = new Reviewed(last.Rounds + 1, ReviewVerdicts.Read(findings)) { Reply = last.Reply };
             if (last.Verdict != ReviewVerdict.NotClean || last.Rounds == inputs.MaxReviews)
             {
                 return last;
             }
 
-            SessionOutcome fix = await inputs.Writer.AskAsync(ReviewPrompts.WriteFix(findings));
+            SessionOutcome fix = await inputs.Writer.AskAsync(
+                WriterBrief.WriteFix(files, inputs.Setup, findings));
+            last = last with { Reply = inputs.Setup.UsesSkills ? ReplyLine.ReadFrom(fix) : null };
             if (fix is not Completed)
             {
-                return new Ended(last.Rounds, last.Verdict, fix);
+                return new Ended(last.Rounds, last.Verdict, fix) { Reply = last.Reply };
+            }
+
+            if (last.Reply is Blocked)
+            {
+                return last;
             }
         }
     }
@@ -52,9 +59,15 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
     }
 }
 
-public sealed record ReviewInputs(Ticket Ticket, Setup Setup, RoleSession Writer, int MaxReviews, RunRecord Record);
+public sealed record ReviewInputs(Ticket Ticket, Setup Setup, RoleSession Writer, int MaxReviews, RunRecord Record)
+{
+    public Reply? FirstReply { get; init; }
+}
 
-public abstract record ReviewOutcome(int Rounds, ReviewVerdict Verdict);
+public abstract record ReviewOutcome(int Rounds, ReviewVerdict Verdict)
+{
+    public Reply? Reply { get; init; }
+}
 
 public sealed record Reviewed(int Rounds, ReviewVerdict Verdict) : ReviewOutcome(Rounds, Verdict)
 {

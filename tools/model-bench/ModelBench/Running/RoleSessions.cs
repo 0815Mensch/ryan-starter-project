@@ -17,7 +17,7 @@ public sealed class RoleSessions(
         ShellScope scope = new ShellScope(
             Copy: workspace.Root,
             WorkFolder: workspace.WorkFolder,
-            Skills: SkillSet.None,
+            Skills: FindSkills(workspace),
             StartTree: workspace.StartTree,
             CanBuild: start.CanBuild,
             Wrapper: wrapper);
@@ -46,8 +46,11 @@ public sealed class RoleSessions(
             TimeLeft: whole.Time,
             ExtraEnvironment: start.Workspace.GitEnvironment,
             SettingsFile: guard.SettingsFile,
-            Skills: SkillSet.None);
+            Skills: FindSkills(start.Workspace));
     }
+
+    private static SkillSet FindSkills(Workspace workspace) =>
+        workspace.HasSkills ? SkillSet.Full : SkillSet.None;
 }
 
 public sealed record RoleStart(Ticket Ticket, Role Role, ModelChoice Model, Workspace Workspace, bool CanBuild);

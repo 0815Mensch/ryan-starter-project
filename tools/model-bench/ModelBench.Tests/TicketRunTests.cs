@@ -246,7 +246,7 @@ public sealed class TicketRunTests : IDisposable
         Finished recorded = MockSessions.Finish(string.Join(
             '\n',
             GuardedCalls.FormatCommand("toolu_shell", "cat /etc/x"),
-            GuardedCalls.FormatFileCall("toolu_read", "Read", "/etc/x"),
+            GuardedCalls.FormatFileCall("toolu_unjudged", "Read", "/etc/x"),
             Fixture.Read("session.jsonl")));
 
         TicketRunOutcome outcome =

@@ -22,7 +22,8 @@ public sealed record RunResult(
     IReadOnlyList<RoleUsage> Usage,
     BuildPlace Place,
     string RegradedFrom,
-    int ServerRequests = 0)
+    int ServerRequests = 0,
+    Reply? Reply = null)
 {
     public static FailReason ReasonFor(Grade grade, IReadOnlyList<string> flags) =>
         flags.Count == 0 ? grade.FailReason : FailReason.OutsidePath;

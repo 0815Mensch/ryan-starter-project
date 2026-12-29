@@ -14,7 +14,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 
 | Part | Meaning | If left out |
 |---|---|---|
-| `<setup>...` | One or more of `writer[@level][/reviewer[@level]]`, such as `haiku@low` or `haiku@low/opus@high`. Skills and local models are refused until they are built | Refused; a missing level means `low` |
+| `<setup>...` | One or more of `writer[@level][/reviewer[@level]][+skills]`, such as `haiku@low` or `haiku@low/opus@high+skills`. `+skills` [adds the project's skills](#with-skills). Local models are refused until they are built | Refused; a missing level means `low` |
 | `--ticket <name>` | A folder of `tools/model-bench/tickets/`; give it once for each ticket. Each setup runs each of them, outside the ladder | The setups climb [the ladder](#the-ladder) |
 | `--repeats <n>` | Runs of each setup on a named ticket | 3; another number is refused without `--ticket` |
 | `--max-turns <n>` | Turns of a session | 200 |
@@ -59,6 +59,19 @@ With a setup such as `haiku@low/opus@high`, the work is reviewed before it is gr
 It ends with `Verdict: Clean`, with a last line that is neither of the two (`Unreadable`), or with the fourth review: the writer fixes at most 3 times. Then the work is graded as always. The verdict does not decide whether the run passes.
 
 The limits of a session hold for each review, and for the writer and all its fixes together. A reviewer that reaches a limit, or uses a path outside its folder, fails the run as the writer would. A fix that runs out of the writer's time before its first answer counts as the time cap. A setup that names the same model twice is a self-review, in a fresh session too.
+
+## With skills
+
+With `+skills`, as in `haiku@low+skills`, the model works with this repository's instructions, skills, hooks and subagents, as a session in this project does. Without it, it gets only the prompt and the ticket.
+
+- [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md`, the skills with their subagents and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
+- The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It says what replaces real work, such as the ticket for the tracker, and that nobody answers.
+- The writer's last line is `READY` or `BLOCKED <what it needs>`. The runner stores it and answers nothing. After `BLOCKED` no further review is made, and the work is graded as always. After a review, the writer's fix ends with such a line too, and the last one is stored.
+- A reviewer gets [review.md](review.md) as always, with the same skills and a duplicate of `origin.git`.
+- [Its shell may run more](#what-its-shell-may-run).
+- Subagents run under the same guard, and their tokens count to the role that started them. Their turns do not count toward `--max-turns` (tried with Claude Code 2.1.358).
+
+Refused are `+skills` with `--builds bwrap`, where `.git` cannot be written, and with a local model.
 
 ## Local models
 
@@ -105,6 +118,20 @@ A hook (the guard) sees each tool call before it runs. It refuses all shell comm
 - `dotnet build`, `dotnet test` and `dotnet restore`, with a project inside the copy, `-c`, `-v`, `--no-restore`, `--no-build`, `--nologo`, `--solution`, `--filter-class` or `--filter-method`. No path holds `..`
 - `sh .githooks/check` or `bash .githooks/check`, while that file is the same as at the start
 - `cd` to the copy itself, alone or before one of these with `&&`
+
+[With skills](#with-skills) it may also run these, several joined with `&&`:
+
+- `cd` to any folder in the work folder, and the commands above there, such as in a clone in `../tmp`
+- `ls`, `cat`, `grep`, `head`, `tail` and `wc`, also after a pipe
+- `mkdir`, `cp`, `mv` and `rm`, in the copy and `../tmp`
+- `git` `status`, `diff`, `log`, `show`, `add`, `commit`, `switch`, `branch`, `merge`, `rev-parse`, `remote`, `fetch`, `push`, `clone` and `worktree`, each with listed options only. Pushes and fetches go to `origin`, clones come from the work folder. `git config`, `git -c` and `git -C` are refused, and so is a push after `.githooks/check` was changed
+- `dotnet run tools/wait-job/WaitJob.cs --` before one of these commands, while the root's `tools/` is the same as at the start
+
+`tools/pr-status` is refused, since it calls GitHub with your login. So is every command with a variable, `$(...)`, `;` or a line break.
+
+`Write`, `Edit` and the file commands change files only in the copy and `../tmp`, and nothing in `.git`, `.claude`, `.githooks` or the root's `tools/`, with and without skills. So a subagent started with a worktree of Claude Code's own, which lies in `.claude/worktrees`, cannot write there; `git worktree add ../tmp/<name>` works.
+
+A Claude session that works on what a local model wrote only reads: `git` `status`, `diff`, `log` and `show` and the reading commands above, in the copy. Its file tools write only in `../tmp`.
 
 After a command, `2>&1`, output to `/dev/null` and pipes to `head` or `tail` with a number are allowed. Commands in the background are off. A refusal tells the model what is on the list. If the guard fails, the call is refused.
 
@@ -217,7 +244,7 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 
 | File | Holds |
 |---|---|
-| `result.json` | Whether it passed, both grades, reason, flags, the number of reviews and the last verdict, turns, tokens per role and model, and the version of Claude Code |
+| `result.json` | Whether it passed, both grades, reason, flags, the number of reviews and the last verdict, with skills the writer's last `Reply`, turns, tokens per role and model, and the version of Claude Code |
 | `change.diff` | What the model changed |
 | `check.log` | What both grades printed, and each weakened rule. Empty if the run was not graded |
 | `transcript-1.jsonl` | The standard output of the writer's session. With a reviewer, `transcript-2.jsonl` is the first review, `transcript-3.jsonl` the first fix, and so on |
@@ -231,7 +258,7 @@ For a local role the tokens are those Ollama reported, at no cost, and `ServerRe
 
 Tokens of a session that was cut off are counted from the messages it sent. They are too low then, and `IsCostComplete` is `false`.
 
-[writer.md](writer.md) is the prompt the writer gets. The ticket follows it.
+[writer.md](writer.md) is the prompt the writer gets. The ticket follows it. With skills it is [writer-skills.md](writer-skills.md), filled from the ticket.
 
 ## Score the changes
 
@@ -282,8 +309,11 @@ The cost measures usage. It does not say how much of your limits a run takes. To
 |---|---|
 | `copy/` | A new git repository with one commit: `project/`, the repository's build rules and the ticket's start change. No ticket, hidden test, reference solution or history |
 | `tmp/` | Temporary files of the run |
+| `origin.git/` | Only with skills: the bare repository the copy's `origin` points at. It starts with the same commit |
 
-It is made under the temporary folder of your computer, in `modelbench/`. The runner refuses to make it inside a repository or below build rules, which git or .NET would take over.
+With skills the commit also holds `CLAUDE.md`, `AGENTS.md`, `.claude/` (agents, hooks, `settings.json`, skills), `.githooks/install`, `.githooks/pre-push`, and `wait-job`, `pr-status` and `shared` of `tools/`. The pre-push hook is installed, except where the copy holds what a local model wrote.
+
+It is made under the temporary folder of your computer, in `modelbench/`. The runner refuses to make it inside a repository or below build rules, which git or .NET would take over. With skills it also refuses a place below a `CLAUDE.md`, `.claude/CLAUDE.md` or `.claude/rules`, because Claude Code reads those of parent folders. On Windows the temporary folder usually lies in your user folder: if you have a `.claude/CLAUDE.md` there, set `TEMP` and `TMP` to a folder elsewhere for the call.
 
 ## What a session gets from your environment
 

@@ -57,8 +57,9 @@ public sealed record RunKey(string Ticket, string Shared)
     private static SharedContent ListSharedContent(RunInputs inputs)
     {
         bool hasReviewer = inputs.Setup.Reviewer is WithReviewer;
-        string[] prompts = hasReviewer ? ["writer.md", "review.md"] : ["writer.md"];
         bool usesSkills = inputs.Setup.UsesSkills;
+        string writerPrompt = usesSkills ? WriterBrief.FileName : "writer.md";
+        string[] prompts = hasReviewer ? [writerPrompt, "review.md"] : [writerPrompt];
         IEnumerable<string> skillInputs = usesSkills ? SkillInputs : [];
         IEnumerable<string> rootInputs =
             inputs.Files.BuildRules.Select(rule => Path.GetFileName(rule)).Concat(skillInputs);

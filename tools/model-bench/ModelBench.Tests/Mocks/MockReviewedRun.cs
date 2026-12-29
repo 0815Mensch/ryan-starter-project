@@ -33,7 +33,10 @@ internal sealed class MockReviewedRun : IDisposable
 
     public MockSessions Sessions { get; }
 
-    public Func<string, ProcessOutcome> Fix { get; init; } = CreateDone;
+    public string FirstReply { get; init; } = "Done.";
+
+    public Func<string, ProcessOutcome> Fix { get; init; } =
+        model => Finish(session: WriterSession, model: model, reply: "Done.");
 
     public Action<SessionRequest> Write { get; init; } = _ => { };
 
@@ -65,6 +68,8 @@ internal sealed class MockReviewedRun : IDisposable
     {
         MockWriterPrompt.Write(_repository.Files);
         MockReviewPrompt.Write(_repository.Files);
+        MockSkills.Write(_repository.Files);
+        MockSkills.WriteStory(_repository.ReadTicket());
         TicketRun run = new TicketRun(
             _repository.Files,
             Sessions,
@@ -100,8 +105,6 @@ internal sealed class MockReviewedRun : IDisposable
         return MockSessions.Finish(string.Join('\n', events.Select(entry => JsonSerializer.Serialize(entry))));
     }
 
-    private static Finished CreateDone(string model) => Finish(session: WriterSession, model: model, reply: "Done.");
-
     private ProcessOutcome Answer(SessionRequest request)
     {
         if (request.Role == Role.Reviewer)
@@ -111,6 +114,8 @@ internal sealed class MockReviewedRun : IDisposable
         }
 
         Write(request);
-        return request.ResumeId.Length == 0 ? CreateDone(request.ExactModel) : Fix(request.ExactModel);
+        return request.ResumeId.Length == 0
+            ? Finish(session: WriterSession, model: request.ExactModel, reply: FirstReply)
+            : Fix(request.ExactModel);
     }
 }

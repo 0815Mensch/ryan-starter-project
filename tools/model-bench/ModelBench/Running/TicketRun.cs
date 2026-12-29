@@ -42,14 +42,12 @@ public sealed class TicketRun
         PlannedRun planned = new PlannedRun(ticket, setup, repeat, await CreateKeyAsync(ticket, setup));
         string runFolder = _options.Store.RunFolder(ticket.Name, setup, repeat, _options.BuildHost.Place);
         using RunRecord record = new RunRecord(runFolder);
-        Workspace workspace = Workspace.Create(_files, ticket, record.CreateFolder("run"));
+        Workspace workspace = Workspace.Create(_files, ticket, record.CreateFolder("run"), setup.NeededCopy);
         RoleSession writer = await _sessions.OpenAsync(
             new RoleStart(ticket, Role.Writer, setup.Writer, workspace, CanBuild: true),
             record);
-        SessionOutcome written = await writer.AskAsync($"{_files.ReadPrompt("writer.md")}\n\n{ticket.Text}");
-        ReviewOutcome reviewed = written is Completed
-            ? await ReviewAsync(planned, writer, record)
-            : new Ended(Rounds: 0, ReviewVerdict.None, written);
+        SessionOutcome written = await writer.AskAsync(WriterBrief.Write(_files, ticket, setup));
+        ReviewOutcome reviewed = await ReviewAsync(planned, writer, written, record);
         return reviewed switch
         {
             Reviewed => await StoreAsync(planned, record, reviewed, await GradeAsync(ticket, writer, record)),
@@ -63,15 +61,31 @@ public sealed class TicketRun
         };
     }
 
-    private async Task<ReviewOutcome> ReviewAsync(PlannedRun planned, RoleSession writer, RunRecord record) =>
-        planned.Setup.Reviewer is WithReviewer
-            ? await _reviewLoop.RunAsync(new ReviewInputs(
-                planned.Ticket,
-                planned.Setup,
-                writer,
-                ReviewLoop.UsualMaxReviews,
-                record))
-            : Reviewed.None;
+    private async Task<ReviewOutcome> ReviewAsync(
+        PlannedRun planned,
+        RoleSession writer,
+        SessionOutcome written,
+        RunRecord record)
+    {
+        Reply? reply = planned.Setup.UsesSkills ? ReplyLine.ReadFrom(written) : null;
+        if (written is not Completed)
+        {
+            return new Ended(Rounds: 0, ReviewVerdict.None, written) { Reply = reply };
+        }
+
+        ReviewInputs inputs = new ReviewInputs(
+            planned.Ticket,
+            planned.Setup,
+            writer,
+            ReviewLoop.UsualMaxReviews,
+            record)
+        {
+            FirstReply = reply,
+        };
+        return planned.Setup.Reviewer is WithReviewer && reply is not Blocked
+            ? await _reviewLoop.RunAsync(inputs)
+            : Reviewed.None with { Reply = reply };
+    }
 
     private async Task<Work> GradeAsync(Ticket ticket, RoleSession writer, RunRecord record)
     {
@@ -138,7 +152,8 @@ public sealed class TicketRun
             Usage: record.Totals.Usage,
             Place: _options.BuildHost.Place,
             RegradedFrom: "",
-            ServerRequests: record.Totals.ServerRequests);
+            ServerRequests: record.Totals.ServerRequests,
+            Reply: reviewed.Reply);
 
     private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat, RunKey Key);
 
