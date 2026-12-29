@@ -686,7 +686,7 @@ These results are built on the computer and stored under `bench-results/runs-loc
 
 ### Task 8: Reviewer and fix rounds (criterion 7)
 
-With `--builds bwrap` (criterion 36) the reviewer's session has a `PrepareRunAsync` and a `ShellWrapper` for its own copy, never the writer's: `Assert_a_reviewers_shell_command_runs_in_bubblewrap_on_its_own_copy()`.
+With `--builds bwrap` (criterion 36) the reviewer's session has a `PrepareRunAsync` and a `ShellWrapper` for its own copy, never the writer's: `Assert_a_reviewers_shell_command_runs_in_bubblewrap_on_its_own_copy()`. Its prompt, and that of a writer's later session, starts with the `PromptNote` of that wrapper, as the writer's first one does; `review.md` itself stays the same: `Assert_only_in_a_sandbox_the_reviewers_prompt_tells_how_the_shell_works()`.
 
 **Files:**
 - Create: `Running/ReviewLoop.cs`, `Sandbox/{Takeover,InstructionFiles}.cs` (`InstructionFiles.Names` is the list of criterion 25, written out below; Task 3A uses it too), `tools/model-bench/review.md`; tests `ReviewLoopTests.cs`, `TakeoverTests.cs`
@@ -1231,7 +1231,7 @@ public void Assert_a_ticket_with_planted_changes_has_a_clean_and_two_planted_cas
 
 ### Task 24B: Review test run, judging and report (criteria 28, 29, 34)
 
-With `--builds bwrap` (criterion 36) a call that names a local model is refused. Otherwise it makes the 36 reviews without skills, stored under `reviews-bwrap/`, says that those with skills are not run there, and the report shows them as not run: `Assert_a_local_reviewer_is_refused_with_bubblewrap()`, `Assert_reviews_in_bubblewrap_are_kept_apart()`, `Assert_only_reviews_without_skills_run_in_bubblewrap()`.
+With `--builds bwrap` (criterion 36) a call that names a local model is refused. Otherwise it makes the 36 reviews without skills, whose prompts start with the wrapper's `PromptNote` as in Task 8, stored under `reviews-bwrap/`, says that those with skills are not run there, and the report shows them as not run: `Assert_a_local_reviewer_is_refused_with_bubblewrap()`, `Assert_reviews_in_bubblewrap_are_kept_apart()`, `Assert_only_reviews_without_skills_run_in_bubblewrap()`.
 
 Needs Task 24A, Task 8 (the reviewer) and Task 10 (with skills). For a local model it also needs stage 3: the first stage's winner for the reviews without skills, and Tasks 38 and 39 for those with skills. Nothing of stage 1 or 2 is changed by it.
 
