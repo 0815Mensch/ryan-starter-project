@@ -74,6 +74,7 @@ public sealed class JiraEditTests : IDisposable
     [Theory]
     [InlineData(10, "ABC-12 description changed.\n")]
     [InlineData(11, " nests lists more than 10 deep.\n")]
+    [InlineData(5000, " nests lists more than 10 deep.\n")]
     public void Assert_lists_may_be_nested_10_deep(int levels, string expected)
     {
         AnswerDescription(Doc());

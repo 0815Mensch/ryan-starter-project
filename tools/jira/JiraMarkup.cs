@@ -6,21 +6,38 @@ namespace Tools;
 internal sealed class JiraMarkup
 {
     private const int OutsideAnyItem = -1;
+    private const int MostListLevels = 10;
 
     private readonly IReadOnlyList<string> _lines;
     private int _next;
     private int _lists;
     private int _tasks;
     private bool _isFenceOpen;
+    private int _depth;
+    private bool _isTooDeep;
 
     private JiraMarkup(IReadOnlyList<string> lines) => _lines = lines;
 
-    public static bool TryParse(IReadOnlyList<string> lines, [NotNullWhen(true)] out AdfNode? document)
+    public static bool TryParse(
+        IReadOnlyList<string> lines,
+        [NotNullWhen(true)] out AdfNode? document,
+        [NotNullWhen(false)] out string? problem)
     {
         JiraMarkup markup = new JiraMarkup(lines);
         List<AdfNode> blocks = markup.ReadBlocks(outerIndent: OutsideAnyItem);
-        document = markup._isFenceOpen ? null : AdfNode.Document(blocks);
+        problem = markup.FindProblem();
+        document = problem is null ? AdfNode.Document(blocks) : null;
         return document is not null;
+    }
+
+    private string? FindProblem()
+    {
+        if (_isTooDeep)
+        {
+            return $"nests lists more than {MostListLevels} deep.";
+        }
+
+        return _isFenceOpen ? "has a code block without its closing ```." : null;
     }
 
     private List<AdfNode> ReadBlocks(int outerIndent)
@@ -36,13 +53,27 @@ internal sealed class JiraMarkup
 
     private AdfNode ReadBlock(MarkupLine line, int outerIndent) => line switch
     {
-        ItemLine { Kind: ListKind.Checkbox } => ReadTaskList(outerIndent),
-        ItemLine first => ReadList(first, outerIndent),
+        ItemLine first => ReadAnyList(first, outerIndent),
         FenceLine fence => ReadCodeBlock(fence),
         HeadingLine heading => ReadHeading(heading),
         TextLine text => ReadParagraph(text),
         _ => throw new UnreachableException(),
     };
+
+    private AdfNode ReadAnyList(ItemLine first, int outerIndent)
+    {
+        if (_depth == MostListLevels)
+        {
+            _isTooDeep = true;
+            _next = _lines.Count;
+            return new AdfNode(NodeType.Paragraph);
+        }
+
+        _depth++;
+        AdfNode list = first.Kind == ListKind.Checkbox ? ReadTaskList(outerIndent) : ReadList(first, outerIndent);
+        _depth--;
+        return list;
+    }
 
     private MarkupLine? Peek(int outerIndent)
     {
@@ -68,9 +99,9 @@ internal sealed class JiraMarkup
         while (Peek(outerIndent) is ItemLine { Kind: ListKind.Checkbox } item)
         {
             content.Add(ReadTask(item));
-            if (Peek(item.Indent) is ItemLine { Kind: ListKind.Checkbox })
+            if (Peek(item.Indent) is ItemLine { Kind: ListKind.Checkbox } nested)
             {
-                content.Add(ReadTaskList(item.Indent));
+                content.Add(ReadAnyList(nested, item.Indent));
             }
         }
 

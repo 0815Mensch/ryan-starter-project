@@ -17,7 +17,7 @@ internal static class JiraRoundTrip
     }
 
     private static bool Survives(IReadOnlyList<AdfNode> blocks) =>
-        JiraMarkup.TryParse(Print(blocks), out AdfNode? written)
+        JiraMarkup.TryParse(Print(blocks), out AdfNode? written, out _)
         && Serialize(written.Value.Content) == Serialize(blocks);
 
     private static List<string> Print(IReadOnlyList<AdfNode> blocks) =>
