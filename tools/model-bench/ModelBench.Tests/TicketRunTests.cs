@@ -297,7 +297,7 @@ public sealed class TicketRunTests : IDisposable
         TicketRun run = new TicketRun(
             _repository.Files,
             sessions,
-            MockSessions.ResolveModelAsync,
+            MockSessions.LoadModelAsync,
             new RunOptions(_store, limits, host));
         return run.RunAsync(_repository.ReadTicket(), Haiku, repeat: 1);
     }

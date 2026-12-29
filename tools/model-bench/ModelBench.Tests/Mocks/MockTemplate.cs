@@ -7,6 +7,8 @@ internal static class MockTemplate
 {
     public const string Name = "modelbench:oak";
 
+    public const string ClaudeVersion = "2.1.358";
+
     public static readonly Template Usual = new Template(Name: Name, BuildId: "oak");
 
     public static void Write(RepositoryFiles files) =>
@@ -15,6 +17,6 @@ internal static class MockTemplate
                 SystemImage: "shell@sha256:oak",
                 SdkVersion: "10.0.100",
                 Packages: [],
-                WrapperVersions: new Dictionary<string, string>())
+                WrapperVersions: new Dictionary<string, string> { ["claude"] = ClaudeVersion })
             .Write(Template.LocateManifest(files));
 }

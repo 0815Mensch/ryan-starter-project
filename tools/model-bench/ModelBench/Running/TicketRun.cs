@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Local;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
 
 namespace ModelBench.Running;
 
@@ -23,15 +25,24 @@ public sealed class TicketRun
     public TicketRun(
         RepositoryFiles files,
         ISessionRunner sessions,
-        Func<ModelChoice, Task<string>> resolveModelAsync,
+        Func<ModelChoice, Task<string>> resolveClaudeAsync,
+        RunOptions options)
+        : this(files, sessions, model => LocalModels.ResolveAsync(model, resolveClaudeAsync), options)
+    {
+    }
+
+    public TicketRun(
+        RepositoryFiles files,
+        ISessionRunner sessions,
+        Func<ModelChoice, Task<LoadedModel>> loadModelAsync,
         RunOptions options)
     {
         _files = files;
         _options = options;
         _grader = new Grader(files, options.BuildHost);
-        _sessions = new RoleSessions(sessions, resolveModelAsync, options);
+        _sessions = new RoleSessions(sessions, loadModelAsync, options);
         _reviewLoop = new ReviewLoop(files, _sessions, options);
-        _keys = new RunKeys(files, resolveModelAsync, options.Limits);
+        _keys = new RunKeys(files, loadModelAsync, options.Limits);
     }
 
     public Task<RunKey> CreateKeyAsync(Ticket ticket, Setup setup) =>
@@ -44,7 +55,7 @@ public sealed class TicketRun
         using RunRecord record = new RunRecord(runFolder);
         Workspace workspace = Workspace.Create(_files, ticket, record.CreateFolder("run"));
         RoleSession writer = await _sessions.OpenAsync(
-            new RoleStart(ticket, Role.Writer, setup.Writer, workspace, CanBuild: true),
+            new RoleStart(ticket, Role.Writer, setup, workspace, CanBuild: true),
             record);
         SessionOutcome written = await writer.AskAsync($"{_files.ReadPrompt("writer.md")}\n\n{ticket.Text}");
         ReviewOutcome reviewed = written is Completed

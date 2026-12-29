@@ -1,12 +1,13 @@
 using ModelBench.Copies;
 using ModelBench.Guard;
+using ModelBench.Local;
 using ModelBench.Sessions;
 
 namespace ModelBench.Running;
 
 public sealed class RoleSessions(
     ISessionRunner runner,
-    Func<ModelChoice, Task<string>> resolveModelAsync,
+    Func<ModelChoice, Task<LoadedModel>> loadModelAsync,
     RunOptions options)
 {
     public async Task<RoleSession> OpenAsync(RoleStart start, RunRecord record)
@@ -22,23 +23,23 @@ public sealed class RoleSessions(
             CanBuild: start.CanBuild,
             Wrapper: wrapper);
         GuardFiles guard = GuardHook.WriteSettings(record.CreateFolder("guard").Path, scope);
-        string exactModel = await resolveModelAsync(start.Model);
+        LoadedModel model = await loadModelAsync(start.Model);
         return new RoleSession(
             runner,
-            CreateRequest(start, exactModel, guard),
+            CreateRequest(start, model, guard),
             new GuardedPlace(workspace, guard, wrapper),
             options.Limits,
             record);
     }
 
-    private SessionRequest CreateRequest(RoleStart start, string exactModel, GuardFiles guard)
+    private SessionRequest CreateRequest(RoleStart start, LoadedModel model, GuardFiles guard)
     {
         CallLimits whole = options.Limits.Left(turnsUsed: 0, timeUsed: TimeSpan.Zero);
         return new SessionRequest(
             Folder: start.Workspace.Root,
             TempFolder: start.Workspace.TempFolder,
             Model: start.Model,
-            ExactModel: exactModel,
+            ExactModel: model.ExactId,
             Role: start.Role,
             Prompt: "",
             ResumeId: "",
@@ -46,10 +47,18 @@ public sealed class RoleSessions(
             TimeLeft: whole.Time,
             ExtraEnvironment: start.Workspace.GitEnvironment,
             SettingsFile: guard.SettingsFile,
-            Skills: SkillSet.None);
+            Skills: SkillSet.None)
+        {
+            ContextSize = model.ContextSize,
+            WorkFolder = start.Workspace.WorkFolder,
+            Wrapper = start.Setup.LocalWrapper,
+        };
     }
 }
 
-public sealed record RoleStart(Ticket Ticket, Role Role, ModelChoice Model, Workspace Workspace, bool CanBuild);
+public sealed record RoleStart(Ticket Ticket, Role Role, Setup Setup, Workspace Workspace, bool CanBuild)
+{
+    public ModelChoice Model => Setup.ModelOf(Role);
+}
 
 public sealed record GuardedPlace(Workspace Workspace, GuardFiles Guard, ShellWrapper Wrapper);

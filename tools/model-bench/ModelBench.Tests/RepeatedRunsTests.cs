@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Local;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
@@ -238,10 +239,11 @@ public sealed class RepeatedRunsTests : IDisposable
     [InlineData("haiku@low+skills", "sonnet")]
     public async Task Assert_the_key_takes_the_id_behind_each_name_of_the_setup(string setup, string name)
     {
-        RunKey before = await CreateTicketRun(MockFixture("session.jsonl"), MockSessions.ResolveModelAsync)
+        RunKey before = await CreateTicketRun(MockFixture("session.jsonl"), MockSessions.LoadModelAsync)
             .CreateKeyAsync(_repository.ReadTicket(), Setup.Parse(setup));
-        Func<ModelChoice, Task<string>> moved = model =>
-            Task.FromResult(model.Name == name ? "claude-newer" : MockSessions.ExactModel);
+        Func<ModelChoice, Task<LoadedModel>> moved = model => Task.FromResult(new LoadedModel(
+            model.Name == name ? "claude-newer" : MockSessions.ExactModel,
+            RunInputs.ModelsOwnContext));
 
         RunKey after = await CreateTicketRun(MockFixture("session.jsonl"), moved)
             .CreateKeyAsync(_repository.ReadTicket(), Setup.Parse(setup));
@@ -272,15 +274,15 @@ public sealed class RepeatedRunsTests : IDisposable
     private Task<IReadOnlyList<RunResult>> RunAsync(MockSessions sessions, MockBuildHost host, int repeats)
     {
         RunOptions options = new RunOptions(_store, Limits, host);
-        TicketRun run = new TicketRun(_repository.Files, sessions, MockSessions.ResolveModelAsync, options);
+        TicketRun run = new TicketRun(_repository.Files, sessions, MockSessions.LoadModelAsync, options);
         RepeatedRuns runs = new RepeatedRuns(run, options, _time, _output);
         return runs.RunAsync(_repository.ReadTicket(), Haiku, repeats);
     }
 
-    private TicketRun CreateTicketRun(MockSessions sessions, Func<ModelChoice, Task<string>> resolveModelAsync) =>
+    private TicketRun CreateTicketRun(MockSessions sessions, Func<ModelChoice, Task<LoadedModel>> loadModelAsync) =>
         new TicketRun(
             _repository.Files,
             sessions,
-            resolveModelAsync,
+            loadModelAsync,
             new RunOptions(_store, Limits, MockBuildHost.Passing));
 }

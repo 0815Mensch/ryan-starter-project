@@ -7,8 +7,13 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Tests.Mocks;
 
-internal sealed class MockSandbox(Func<ProcessRequest, SandboxRun> answer) : ISandbox
+internal sealed class MockSandbox(Func<ProcessRequest, Task<SandboxRun>> answer) : ISandbox
 {
+    public MockSandbox(Func<ProcessRequest, SandboxRun> answer)
+        : this(command => Task.FromResult(answer(command)))
+    {
+    }
+
     public List<SandboxSpec> Specs { get; } = [];
 
     public List<ProcessRequest> Commands { get; } = [];
@@ -22,7 +27,7 @@ internal sealed class MockSandbox(Func<ProcessRequest, SandboxRun> answer) : ISa
     {
         Specs.Add(spec);
         Commands.Add(command);
-        return Task.FromResult(answer(command));
+        return answer(command);
     }
 }
 
@@ -164,7 +169,7 @@ internal sealed class MockSbx : IDisposable
 
     public string SystemIdFile => Locate("system-id");
 
-    private string ProgramFile => Locate("bin/sbx");
+    public string ProgramFile => Locate("bin/sbx");
 
     public SandboxProgram CreateProgram() => CreateProgram(answerLimit: TimeSpan.FromMinutes(1));
 
@@ -205,7 +210,7 @@ internal sealed class MockSbx : IDisposable
 
     public void Dispose() => _folder.Dispose();
 
-    private static int FindFreePort()
+    public static int FindFreePort()
     {
         // Never listens: a program that another test is starting would keep a listener's port taken for a moment.
         using Socket socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);

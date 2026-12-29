@@ -55,7 +55,7 @@ public sealed class BubblewrapReviewTests : IAsyncLifetime
         TicketRun run = new TicketRun(
             _repository.Files,
             sessions,
-            MockSessions.ResolveModelAsync,
+            MockSessions.LoadModelAsync,
             new RunOptions(
                 new ResultStore(Path.Combine(_repository.Files.Root, ResultStore.FolderName)),
                 MockReviewedRun.UsualLimits,

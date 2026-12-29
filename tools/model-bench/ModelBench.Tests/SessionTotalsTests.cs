@@ -141,6 +141,7 @@ public sealed class SessionTotalsTests
             IsCostComplete: true);
         Assert.Equal(expected, ReadOnlyTokens());
         Assert.Equal(3, _totals.ServerRequests);
+        Assert.Equal(3, _totals.Turns);
     }
 
     private static Transcript ReadFixture(string name) => Transcript.Read(Fixture.Read(name));

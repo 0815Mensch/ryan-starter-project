@@ -4,7 +4,7 @@
 
 Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? The benchmark runs a model on invented tickets and grades the result with hidden tests. The [spec](../../specs/model-bench/spec.md) says what it does.
 
-It is being built: [the runner](../../tools/model-bench/README.md) can run a model on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list (outside bubblewrap), flag paths outside its folder, have a second model review the work with [its own prompt](../../tools/model-bench/review.md) and the first one fix it, grade the work in [Docker Sandboxes](../../tools/model-bench/README.md#builds-in-the-sandbox), store the result, grade stored local results again, test a ticket itself, have a judge score the passing changes by [its rubric](../../tools/model-bench/judge.md), report on the stored results and [climb the ticket tiers](../../tools/model-bench/README.md#the-ladder). The parts for [a model that Ollama serves](../../tools/model-bench/README.md#local-models) are built and not yet used by a run: they were tried against a mock server, not against Ollama. The first ticket is below.
+It is being built: [the runner](../../tools/model-bench/README.md) can run a Claude model, or [a model that Ollama serves](../../tools/model-bench/README.md#local-models), on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list (outside bubblewrap), flag paths outside its folder, have a second model review the work with [its own prompt](../../tools/model-bench/review.md) and the first one fix it, grade the work in [Docker Sandboxes](../../tools/model-bench/README.md#builds-in-the-sandbox), store the result, grade stored local results again, test a ticket itself, have a judge score the passing changes by [its rubric](../../tools/model-bench/judge.md), report on the stored results and [climb the ticket tiers](../../tools/model-bench/README.md#the-ladder). Runs of a local model, in Claude Code inside the sandbox, were tried against a mock server and a mock sandbox, not yet against Ollama and `sbx`. The first ticket is below.
 
 ## Tickets
 
@@ -36,7 +36,7 @@ Tried in a cloud session on 28 Dec 2026, bubblewrap 0.9.0, .NET SDK 10.0.116: th
 
 ## Sandbox check
 
-The builds and tests that grade a run go to Docker Sandboxes (`sbx`), and sessions of local models are to run there too. This was tried on a Windows 11 PC on 27 Dec 2026, with `sbx` 0.57.0 and the `shell` image `docker.io/sbx/shell@sha256:8c717c549fb6…` (Debian 13). Sharing, the network rules and the offline build all worked.
+The builds and tests that grade a run go to Docker Sandboxes (`sbx`), and so do the sessions of local models. This was tried on a Windows 11 PC on 27 Dec 2026, with `sbx` 0.57.0 and the `shell` image `docker.io/sbx/shell@sha256:8c717c549fb6…` (Debian 13). Sharing, the network rules and the offline build all worked.
 
 ### Shared folder
 

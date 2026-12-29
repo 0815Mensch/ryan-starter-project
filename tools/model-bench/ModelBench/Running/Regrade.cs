@@ -1,6 +1,7 @@
 using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
 
 namespace ModelBench.Running;
 
@@ -12,7 +13,10 @@ public sealed class Regrade(
 {
     private readonly Grader _grader = new Grader(files, options.BuildHost);
 
-    private readonly RunKeys _keys = new RunKeys(files, resolveModelAsync, options.Limits);
+    private readonly RunKeys _keys = new RunKeys(
+        files,
+        model => LocalModels.ResolveAsync(model, resolveModelAsync),
+        options.Limits);
 
     public async Task<int> RunAsync()
     {

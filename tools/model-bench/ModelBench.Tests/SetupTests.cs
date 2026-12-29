@@ -85,11 +85,12 @@ public sealed class SetupTests
     }
 
     [Theory]
-    [InlineData("haiku+skills", "skills")]
-    [InlineData("gpt-oss:20b", "a local model")]
-    [InlineData("haiku/gpt-oss:20b", "a local model")]
-    public void Assert_skills_or_a_local_model_are_refused_until_built(string setup, string missing) =>
-        Assert.Contains(missing, Setup.Parse(setup).RefuseUnbuilt(), StringComparison.Ordinal);
+    [InlineData("haiku+skills")]
+    [InlineData("gpt-oss:20b+skills")]
+    [InlineData("gpt-oss:20b+skills~codex")]
+    [InlineData("haiku/gpt-oss:20b+skills")]
+    public void Assert_skills_are_refused_until_built(string setup) =>
+        Assert.Contains("skills", Setup.Parse(setup).RefuseUnbuilt(), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("haiku+skills", "skills")]
@@ -101,13 +102,21 @@ public sealed class SetupTests
 
         Assert.Contains(refused, refusal, StringComparison.Ordinal);
         Assert.Contains("--builds bwrap", refusal, StringComparison.Ordinal);
-        Assert.Equal("", Setup.Parse(setup).RefusePlace(BuildPlace.Local));
         Assert.Equal("", Setup.Parse(setup).RefusePlace(BuildPlace.Sandbox));
     }
 
     [Fact]
     public void Assert_a_claude_reviewer_is_not_refused_with_bubblewrap() =>
         Assert.Equal("", Setup.Parse("haiku/opus").RefusePlace(BuildPlace.Bubblewrap));
+
+    [Theory]
+    [InlineData("gpt-oss:20b")]
+    [InlineData("haiku/gpt-oss:20b")]
+    public void Assert_builds_on_the_computer_are_refused_with_a_local_role(string setup) =>
+        Assert.Contains(
+            "--builds local: a setup with a local model",
+            Setup.Parse(setup).RefusePlace(BuildPlace.Local),
+            StringComparison.Ordinal);
 
     [Theory]
     [InlineData("haiku@low")]
