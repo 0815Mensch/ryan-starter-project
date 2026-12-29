@@ -98,7 +98,8 @@ The coordinating session chooses both for every dispatch: session, agent or revi
 | Sweep over many files or long logs, only the answer needed | haiku, low |
 | Security, unclear cause, or sonnet failed twice | opus, high |
 | Parsers, hooks into another program (such as in a game) | opus, medium |
-| Docs or skills only | haiku, low |
+| Skill or rule text rewritten, cut or restructured | sonnet, medium |
+| Docs, or skill edits whose wording is given | haiku, low |
 | Small code change: clear criteria, existing pattern (trial) | haiku, high |
 | Anything else, ordinary code too | sonnet, high |
 
