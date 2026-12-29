@@ -77,10 +77,13 @@ public sealed class GuardHookTests : IDisposable
     public async Task Assert_the_started_guard_answers_when_the_transcript_path_is_not_full()
     {
         Finished finished = await StartGuardAsync(
-            FormatFileCall("Read", "/etc/x", transcriptFile: "sessions/this-one.jsonl"));
+            FormatFileCall(tool: "Read", path: "/etc/x", transcriptFile: "sessions/this-one.jsonl"));
 
         Assert.True(finished.ExitCode == 0, finished.Errors);
         Assert.Contains("\"deny\"", finished.Output, StringComparison.Ordinal);
+        Assert.Equal(
+            Path.Combine(_guarded.Scope.Copy, "sessions", "this-one", "tool-results"),
+            Assert.Single(GuardLog.ReadCalls(_files.LogFile)).SessionOutputFolder);
         Assert.Equal(["Read: /etc/x"], FindOutsidePaths(Transcript.Read("")));
     }
 
