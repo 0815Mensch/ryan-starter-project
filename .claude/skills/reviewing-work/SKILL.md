@@ -42,6 +42,8 @@ Under about 200 changed lines, tests not counted, one reviewer does code, securi
 
 ## Text changes
 
+A change whose exact text the user gave, word for word and with its place, gets no review at all: no pass of any kind, the text pass included. The repo check still runs at its push. Its PR gets no review comment; its Proof of testing comment is still posted. The brief's `Done when` holds that text, and the author checks that the diff adds exactly that text in that place. A change that adds or alters anything beyond that text is reviewed as below.
+
 A change of kind Text gets one `text` pass in place of code, security and final:
 
 1. Make the change, read its diff once, and search the skills and docs for other places that state the old rule.
