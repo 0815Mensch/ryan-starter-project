@@ -5,6 +5,7 @@ public class GraceAndCapTests
     private const int CentsPerDay = 50;
     private const int GraceDays = 2;
     private const int CapCents = 500;
+    private const int OtherCentsPerDay = 30;
     private const int DaysToTheCap = 12;
     private const int DaysFarPastTheCap = 40;
 
@@ -28,6 +29,16 @@ public class GraceAndCapTests
 
     [Fact]
     public void Assert_an_early_return_is_free() => Assert.Equal(0, ChargeAfterDays(-1));
+
+    [Fact]
+    public void Assert_the_rate_is_taken_from_the_rules()
+    {
+        FeeRules otherRules = Rules with { CentsPerDay = OtherCentsPerDay };
+
+        int cents = LateFee.Cents(due: Due, returned: Due.AddDays(GraceDays + 1), rules: otherRules);
+
+        Assert.Equal(OtherCentsPerDay, cents);
+    }
 
     private static int ChargeAfterDays(int days) => LateFee.Cents(due: Due, returned: Due.AddDays(days), rules: Rules);
 }
