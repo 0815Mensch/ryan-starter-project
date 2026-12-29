@@ -11,8 +11,6 @@ Adapted from the `writing-plans` skill of superpowers 7.1.0, commit 522986d (MIT
 
 Write implementation plans for an engineer who has not seen this codebase or this spec. Assume they write idiomatic code in the project's language once they know the exact interface and the exact test, and that they will make a reasonable choice wherever the plan leaves one open. What they cannot know is what you decided: which files, which names and signatures, which values from the spec, which tests prove each task. Document those. Give them the whole plan as bite-sized tasks. DRY. YAGNI. TDD. Frequent commits.
 
-**Announce at start:** "I'm using the writing-plans skill to create the implementation plan."
-
 **Save plans to:** `specs/<feature>/work/plan.md`. It is deleted at finalize.
 
 One task of the plan is one slice of the spec.

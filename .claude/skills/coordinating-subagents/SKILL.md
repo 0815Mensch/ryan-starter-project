@@ -35,7 +35,7 @@ Never work around a refusal.
 ### Messages and reports
 
 - A session sends no messages to the coordinating session: no `send_message`, no progress, no subagent reports, no acknowledgements. Its last turn ends with one line: `READY <PR URL>; <what matters, such as a split or a decision, if any>` (once per PR, again after a later change), `BLOCKED <what it needs>` (a question it cannot go on without counts here; the answer comes by `send_message`), or `DECIDED <what the user decided>`. Nothing follows that line.
-- Sessions write only what matters: no progress, no list of what was tried. The Proof of testing and the review table stay as reviewing-work requires.
+- The Proof of testing and the review table stay as reviewing-work requires.
 - A session subscribes to its PR (`subscribe_pr_activity`) when it opens it, takes it over, or works on it again. Right before its READY line, it unsubscribes (`unsubscribe_pr_activity`) and stays unsubscribed: it watches its PR only while it works on it.
 - The coordinating session answers only when an answer is needed, and collects follow-ups into one message.
 - The coordinating session checks on its sessions, not on their transcripts. How: `list_sessions` with `children` true, paged with `after_id` until `has_more` is false (it lists only sessions this session created). How a session's last turn ended: `list_events` with `kinds` `["result"]` and `limit` 100, which holds its line. `status_bucket` from `get_session` says working, blocked, review_ready, completed or failed. How often: before each dispatch, at the daily check, and, while any session runs, a `send_later` check about every 20 minutes, so that an idle session is archived soon after it ends. A session whose `status_bucket` is `blocked` or `failed` gets an answer or a fresh session at once, and so does a session that is not running and whose last result holds no line.
@@ -86,10 +86,10 @@ The user merges, except for two kinds of PR that the coordinating session, and o
 | Work | Who |
 |---|---|
 | Work that ends in a PR, a small edit too | Session |
-| Small edit or new file following an existing pattern, without a PR; lookup of up to 3 commands or tracker calls | Master |
+| Small edit or new file following an existing pattern, without a PR; lookup of up to 3 commands | Master |
 | Sweep over many files or long logs, only the answer needed | Agent, haiku |
 | Unclear cause, or sonnet failed twice | Agent, opus |
-| Tracker updates and lookups, any number | Session, which makes them itself (handling-tickets) |
+| Tracker updates and lookups, any number | Master itself (handling-tickets) |
 | Any review | Fresh subagent (reviewing-work) |
 
 - Stories sharing a file go to one worker, in sequence.
@@ -136,7 +136,7 @@ PR: push it and open it yourself; subscribe to it (`subscribe_pr_activity`); ass
 Before READY: on the PR, for its head commit, once, after the clean review (for a change under the exact-text rule in reviewing-work, "Docs changes", only the Proof of testing comment): the **Review** comment (the review result, with its criteria table; a design document has no table) and the **Proof of testing** comment, which quotes its push (reviewing-work, comment-layouts.md). The PR rules require them, so post them without asking. Then unsubscribe from the PR.
 Stop and end with `BLOCKED` if: the design is ambiguous, or a file outside "Edit only" must change
 Leave to master: the tracker, merge
-Write no text between tool calls.
+Write no text between tool calls, except brainstorming's questions and design (brainstorming, "Agree").
 Your last message is this one line alone, with no report before it: `READY <PR URL>; <what matters, if anything>`, `BLOCKED <what you need>` or `DECIDED <what the user decided>`
 ```
 

@@ -101,7 +101,6 @@ Final review with reviewing-work, until a clean pass. For a spec with several sl
 | "I verified it manually" | Manual checks leave no regression test. |
 | "No time for a review pass" | A clean pass on a small spec takes seconds. |
 | "A subagent is overkill for a tiny spec" | Self-review is anchored on what you just wrote. Every pass gets a new fresh subagent. |
-| "One pass found a real gap, that is enough" | The fix needs a fresh look too, only at the fix. |
 | "It is only an assumption" | Behavior-defining assumptions become acceptance criteria with tests. |
 
 ## Red flags: stop and go back to phase 1
@@ -112,8 +111,8 @@ Final review with reviewing-work, until a clean pass. For a spec with several sl
 - Finalize skipped on the last slice, or `work/` still present then
 - A PR called ready without a clean review for its phase (final review, or for an earlier slice its code and security pass; none for an exact-text change, reviewing-work) or a Proof of testing comment
 - A box ticked before finalize, or without a passing test or the user's confirmation
-- A Critical or Important fix that no fresh reviewer looked at
-- A commit that no reviewer saw, unless it fixes only Minor findings
+- A Critical or Important fix that no fresh reviewer looked at, unless applied word for word (reviewing-work)
+- A commit that no reviewer saw, unless it fixes only Minor findings or applies proposed fixes word for word (reviewing-work)
 - A review pass done in your own context, or a reviewer reused across passes
 - An assumption deleted at finalize that the code depends on
 
