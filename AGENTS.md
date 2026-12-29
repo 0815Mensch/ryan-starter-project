@@ -6,7 +6,7 @@ For any coding assistant and model working in this repository.
 
 ## First session (delete when setup is done)
 
-- If the git remote is not `0815Mensch/ryan-starter-project` (or there is none), read [docs/first-session.md](docs/first-session.md) before your first reply, and follow it.
+- If the git remote is not `0815Mensch/ryan-starter-project` (compare without case), or there is none, read the section "First reply" of [project-setup](.claude/skills/project-setup/SKILL.md) before your first reply, and follow it.
 
 ## Keep calls small
 
@@ -15,6 +15,17 @@ For any coding assistant and model working in this repository.
 - Combine independent commands in one call.
 - Do not read again what you already know.
 - Do not poll or sleep for something that will notify you.
+
+## Dispatched sessions
+
+A session that a coordinating session started for one piece of work:
+
+- Name the session with its PR number as soon as it has one.
+- Never work around a refusal.
+- Send no messages to the coordinating session: no progress, no list of what was tried, no subagent reports. Your last turn ends with one line, and nothing follows it: `READY <PR URL>; <what matters, such as a split or a decision, if any>` (once per PR, again after a later change), `BLOCKED <what you need>` (the answer comes by `send_message`), or `DECIDED <what the user decided>`.
+- Subscribe to your PR (`subscribe_pr_activity`) when you open it, take it over or work on it again. Just before READY, unsubscribe (`unsubscribe_pr_activity`) and stay unsubscribed.
+- Schedule no checks (no `send_later`): comments on your PR are read at the coordinating session's daily check.
+- Every subagent that writes gets a worktree.
 
 ## Skills
 
@@ -36,4 +47,4 @@ The rules of this project are skills, one folder each in `.claude/skills`. Your 
 
 ## Local model (only where its tools exist)
 
-- Where the `local-coder` tools exist (a PC with `.mcp.json` and `tools/local-bridge`), read the section "For the coding agent" of [docs/wiki/local-model.md](docs/wiki/local-model.md) before your first call, and follow it. Cloud sessions do not have these tools: work as usual there.
+- Where the `local-coder` tools exist (a PC with `.mcp.json` and `tools/local-bridge`), read the section "For the coding agent" of [docs/wiki/local-model.md](docs/wiki/local-model.md) at the start of the session, and follow it. Cloud sessions do not have these tools: work as usual there.

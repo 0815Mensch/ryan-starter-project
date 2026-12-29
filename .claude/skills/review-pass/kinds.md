@@ -1,5 +1,7 @@
 # Review kinds
 
+The code part is adapted from the code reviewer template in superpowers (MIT License, Copyright (c) 2025 Jesse Vincent, full text in [LICENSE-superpowers](LICENSE-superpowers)).
+
 Read by the reviewer of kinds spec, plan, code, security, final, combined and fix, after SKILL.md. Apply only the section for the given kind.
 
 ## Kind: spec

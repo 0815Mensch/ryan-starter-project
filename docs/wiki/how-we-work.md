@@ -19,6 +19,7 @@ A coding assistant does the coding. Who accepts a pull request is written in the
 | [Writing code well](../../.claude/skills/writing-code-well/SKILL.md) | Test first, accessibility, test layers, checklist before review |
 | [Reviewing work](../../.claude/skills/reviewing-work/SKILL.md) | Who reviews what, and when a review is clean |
 | [Review pass](../../.claude/skills/review-pass/SKILL.md) | The instructions one reviewer gets |
+| [Review kinds](../../.claude/skills/review-pass/kinds.md) | The part of the review instructions for each kind except docs |
 | [Review and proof comments](../../.claude/skills/reviewing-work/comment-layouts.md) | The layout and an example of the review and proof comments on a PR |
 | [Reviewer](../../.claude/agents/reviewer.md) | The agent type a review runs as: no edit or subagent tools |
 | [Handling PR feedback](../../.claude/skills/handling-pr-feedback/SKILL.md) | How review comments are answered |
