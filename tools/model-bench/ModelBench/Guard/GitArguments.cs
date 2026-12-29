@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ModelBench.Running;
 
 namespace ModelBench.Guard;
 
@@ -102,7 +103,7 @@ public static partial class GitArguments
             bool isAllowed = command.ClassifyOption(word) switch
             {
                 GitOption.Complete => true,
-                GitOption.NeedsValue => left.TryDequeue(out string? value) && !value.StartsWith('-'),
+                GitOption.NeedsValue => left.TryDequeue(out _),
                 _ => false,
             };
             if (!isAllowed)
@@ -124,15 +125,14 @@ public static partial class GitArguments
 
     private static bool AreLocalClone(string[] operands, ShellPlace place) =>
         operands is [string source, string target]
-        && IsLocalRepository(source, place)
+        && IsProtectedRepository(source, place)
         && WritablePaths.IsInTemporaryFolder(target, place);
 
-    private static bool IsLocalRepository(string source, ShellPlace place)
+    private static bool IsProtectedRepository(string source, ShellPlace place)
     {
-        string path = ShellPath.ResolveFullPath(source, place.Folder);
+        string[] repositories = [place.Scope.Copy, SkillCopy.LocateOrigin(place.Scope.WorkFolder)];
         return !RemoteMark().IsMatch(source)
-            && ShellPath.IsInside(path, place.Scope.WorkFolder)
-            && Directory.Exists(path);
+            && Array.Exists(repositories, repository => ShellPath.AreSame(source, repository, place.Folder));
     }
 
     private static bool AreWorktreeInside(string[] operands, ShellPlace place) => operands switch
@@ -146,7 +146,6 @@ public static partial class GitArguments
     [GeneratedRegex(@"\A[\w./-]+(:[\w./-]+)?\z")]
     private static partial Regex RefSpec();
 
-    // On Windows C:\ is a folder, not a computer named C.
     [GeneratedRegex(@"\A(?![A-Za-z]:[/\\]).*:|\A[/\\]{2}")]
     private static partial Regex RemoteMark();
 

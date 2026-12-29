@@ -62,7 +62,7 @@ public sealed class Workspace
 
     public string TempFolder => LocateTempFolder(WorkFolder);
 
-    public string OriginFolder => Path.Combine(WorkFolder, "origin.git");
+    public string OriginFolder => SkillCopy.LocateOrigin(WorkFolder);
 
     public CopyKind Kind => _start.Kind;
 

@@ -161,7 +161,7 @@ A hook (the guard) sees each tool call before it runs. It refuses all shell comm
 - `cd` to any folder in the work folder, and the commands above there, such as in a clone in `../tmp`
 - `ls`, `cat`, `grep`, `head`, `tail` and `wc`, also after a pipe
 - `mkdir`, `cp`, `mv` and `rm`, in the copy and `../tmp`
-- `git` `status`, `diff`, `log`, `show`, `add`, `commit`, `switch`, `branch`, `merge`, `rev-parse`, `remote`, `fetch`, `push`, `clone` and `worktree`, each with listed options only. Pushes and fetches go to `origin`, clones come from the work folder. `git config`, `git -c` and `git -C` are refused, and so is a push after `.githooks/check` was changed
+- `git` `status`, `diff`, `log`, `show`, `add`, `commit`, `switch`, `branch`, `merge`, `rev-parse`, `remote`, `fetch`, `push`, `clone` and `worktree`, each with listed options only. Pushes and fetches go to `origin`, clones come from `../origin.git` or the copy. `git config`, `git -c` and `git -C` are refused, and so is a push after `.githooks/check` was changed
 - `dotnet run tools/wait-job/WaitJob.cs --` before one of these commands, while the root's `tools/` is the same as at the start
 
 `tools/pr-status` is refused, since it calls GitHub with your login. So is every command with a variable, `$(...)`, `;` or a line break.

@@ -22,6 +22,8 @@ public static class SkillCopy
 
     private const string OriginName = "origin";
 
+    public static string LocateOrigin(string workFolder) => Path.Combine(workFolder, "origin.git");
+
     public static void CreateOrigin(Workspace copy)
     {
         Git.Run(copy.WorkFolder, copy.GitEnvironment, "init", "--quiet", "--bare", copy.OriginFolder);
