@@ -6,10 +6,13 @@ internal static class MovedRules
     [
         new MovedRule("S112", ["CA2201"]),
         new MovedRule("S818", ["CS0078"]),
+        new MovedRule("S1110", ["IDE0047"]),
         new MovedRule("S1116", ["MA0037"]),
+        new MovedRule("S1128", ["IDE0005"]),
         new MovedRule("S2290", ["CA1070"]),
         new MovedRule("S2995", ["CA2013"]),
         new MovedRule("S2996", ["CA2019"]),
+        new MovedRule("S3217", ["IDE0220"]),
         new MovedRule("S3904", ["CA1016"], IsProjectWide: true),
         new MovedRule("S3984", ["CA1806"]),
         new MovedRule("S3998", ["CA2002"]),

@@ -1,0 +1,8 @@
+using System.Text;
+
+namespace Examples.S1128Form1;
+
+internal static class Receipt
+{
+    public const int Width = 40;
+}

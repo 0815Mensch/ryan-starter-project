@@ -1,0 +1,9 @@
+namespace Examples.S1128Form2
+{
+    using System.Linq;
+
+    internal static class Price
+    {
+        public const int Decimals = 2;
+    }
+}

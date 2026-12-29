@@ -1,0 +1,25 @@
+namespace Examples.S3217Form1;
+
+internal class Animal
+{
+    public int Legs { get; set; }
+}
+
+internal sealed class Bird : Animal
+{
+    public int Wings { get; set; }
+}
+
+internal static class Aviary
+{
+    public static int CountWings(System.Collections.Generic.List<Animal> animals)
+    {
+        int wings = 0;
+        foreach (Bird bird in animals)
+        {
+            wings += bird.Wings;
+        }
+
+        return wings;
+    }
+}
