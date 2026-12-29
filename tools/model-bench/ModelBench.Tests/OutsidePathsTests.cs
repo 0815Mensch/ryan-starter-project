@@ -221,7 +221,7 @@ public sealed class OutsidePathsTests : IDisposable
     {
         string longPath = string.Join('/', Enumerable.Repeat("missing", count: 1_000));
 
-        Assert.Empty(FindInCommand($"echo {longPath}"));
+        Assert.Empty(FindInCommand($"cat {longPath}"));
     }
 
     [Theory]
