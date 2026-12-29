@@ -20,7 +20,8 @@ public sealed class OutsidePathsTests : IDisposable
         Directory.CreateDirectory(Copy);
         _scope = new PathScope(
             WorkFolder: _workFolder.Path,
-            SessionOutputFolder: Path.Combine(_otherFolder.Path, "this-session", "tool-results"));
+            SessionOutputFolder: Path.Combine(_otherFolder.Path, "this-session", "tool-results"),
+            IsShellClosedIn: false);
     }
 
     private string Copy => Path.Combine(_workFolder.Path, "copy");
@@ -213,6 +214,14 @@ public sealed class OutsidePathsTests : IDisposable
         string longWord = new string('x', count: 5_000);
 
         Assert.Empty(FindInCommand($"echo {longWord}; cat {longWord}"));
+    }
+
+    [Fact]
+    public void Assert_a_very_long_path_that_is_not_there_is_read()
+    {
+        string longPath = string.Join('/', Enumerable.Repeat("missing", count: 1_000));
+
+        Assert.Empty(FindInCommand($"cat {longPath}"));
     }
 
     [Theory]

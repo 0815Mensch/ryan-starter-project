@@ -33,7 +33,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 
 | Stage | Tasks, in order | Ends with | Needs |
 |---|---|---|---|
-| 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
+| 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17 | All 15 tickets `Ready` with a Fable reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, the first stage run, 38 (once per wrapper, side by side) and 39, the second stage run, 37 | The wrapper comparison without skills and, for its two best, with skills; a winner of each | The PC with `sbx` and Ollama |
 | 4 | 24A, 24B | The review test, without and with skills | The PC for local models |
@@ -500,6 +500,128 @@ Assert_a_flagged_run_is_stored_as_failed()       // Reason OutsidePath, Flags na
 - [ ] **Step 5: Run the tests and the check.**
 - [ ] **Step 6: Commit** `<KEY> Model benchmark: flag paths outside the copy`.
 
+### Task 3B: Bubblewrap for runs in the cloud (criterion 36)
+
+Needs Tasks 4, 6 and 7. Nothing of it waits for Task 3A, and 3A does not change it.
+
+**Facts checked** (28 Dec 2026, cloud session, bubblewrap 0.9.0, Claude Code 2.1.358 against a mock server, no model):
+
+- A PreToolUse hook that answers `permissionDecision: "allow"` with `updatedInput` runs the rewritten command. `updatedInput` replaces the whole input, so every other field is copied. The transcript keeps the command the model gave.
+- `--disable-userns` needs `--unshare-user` beside `--unshare-all`.
+- `--clearenv` does not clear bwrap's own variables, which a command reads in `/proc/1/environ`. bwrap started by `env -i` has none.
+- Started by root, `--proc /proc` leaves the computer's own settings under `/proc/sys` writable, `core_pattern` among them, also with another `--uid` and no capability: a way out. `--remount-ro /proc` after it closes this, and the project still builds and tests.
+- `--die-with-parent` ends the sandbox when the *thread* that started it ends. A .NET pool thread ends when idle, so a build would be killed (exit code 137) after about 20 s.
+- The check and `dotnet test` of `project/` pass offline with a read-only package folder. With NuGet's audit on, the check takes 27 s instead of 11 s.
+
+**Files:**
+- Create: `ModelBench/Bubblewrap/{BubblewrapCommand,BubblewrapCheck,BubblewrapBuildHost}.cs`, `ModelBench/Bubblewrap/passwd` (one line) and `find-openings.sh`, both copied beside the program; tests `BubblewrapCommandTests.cs`, `BubblewrapBuildHostTests.cs`, `BubblewrapRunTests.cs`, `BubblewrapOrSkip.cs`
+- Modify: `Grading/{IBuildHost,LocalBuildHost}.cs`, `Guard/{GuardHook,ShellRules}.cs` (`ShellScope`), `Copies/Git.cs`, `Sessions/Setup.cs`, `Running/{TicketRun,ResultStore,RunResult,RunKey}.cs`, `RunKeyTests.cs`, `SetupTests.cs`, `CommandLine.cs`, `ModelBench.csproj`, `Mocks/MockBuildHost.cs`, `GuardedCopy.cs`, README
+
+**Interfaces:**
+- `BuildPlace.Bubblewrap`; `--builds bwrap`; results under `runs-bwrap/`.
+- `Git.ListSettingsFiles(string workFolder) : IReadOnlyList<string>`: the two files `CreateBenchEnvironment` writes.
+- `IBuildHost.PrepareRunAsync(Ticket ticket, Workspace workspace, IReadOnlyDictionary<string, string> gitEnvironment) : Task<ShellWrapper>`, called by `TicketRun` before the session with the variables it gives the session. `record ShellWrapper(IReadOnlyList<string> Words)` with `None`; `Wrap(string command) : string` puts the quoted words and `bash -c '<command>'` together and leaves the command alone for `None`. `LocalBuildHost` answers `None`.
+- `ShellScope` gets `ShellWrapper Wrapper` as its last member.
+- `BubblewrapCommand(string PackageFolder)`: `ListWords(string copy, IReadOnlyDictionary<string, string> variables) : IReadOnlyList<string>`, from `bash -c <opens the filter as file 3>`, `env -i PATH=/usr/bin:/bin bwrap --seccomp 3` up to `--`, with `SystemCallFilter` (found by the security review), with `--die-with-parent`, `--remount-ro /proc`, `--remount-ro /dev` and `--remount-ro /`. Inside, packages are at `/packages`, home is `/home/bench`, `TMPDIR`, `TEMP` and `TMP` are `/tmp`, `NuGetAudit` is `false`. The work folder is the copy's parent; of it only the copy and `Git.ListSettingsFiles` are shared.
+- `BubblewrapCheck(IReadOnlyList<string> hiddenPaths)`: `FindOpeningAsync(IReadOnlyList<string> words, string copy) : Task<string>`, empty when closed, else the reason. It takes the words, so a test can open one thing. A copy inside a hidden path is a reason that says to set another `TMPDIR`. A bash script, `find-openings.sh`, runs inside with the port of a listener on 127.0.0.1, the copy, the package folder, the last line to print and the hidden paths, and prints one line for each opening: a hidden path is there; `/`, `/usr`, `/packages`, `/dev`, the copy's `.git` or a file under `/proc/sys` can be written (asked with `test -w`, never by writing), or the copy cannot; a route, or a network device other than `lo`; the port answers; `dotnet` or `git` is missing. It prints the last line, `checked`, at its end; an exit code other than 0, or no `checked`, is a reason too.
+- `BubblewrapBuildHost(RepositoryFiles files, string resultsFolder, IReadOnlyDictionary<string, string> userEnvironment) : IBuildHost`. `RunAsync` checks, then runs; an opening is `Lost`. It starts bwrap on a thread of its own that waits until the command ends (`TaskCreationOptions.LongRunning`), because of `--die-with-parent`. `PrepareRunAsync` checks the session's copy and, once per ticket and host, builds a second copy of the start with `dotnet build`; either failing throws `InvalidOperationException`, which `CommandLine` prints as `Stopped: ...`. The message of a start that does not build, and of a missing package folder, says how to fill it: `dotnet restore tools/model-bench/project/Toolshed.slnx`.
+- `Setup.RefusePlace(BuildPlace place) : string`: for `Bubblewrap`, a local model (writer or reviewer) and skills are refused, by a message of its own, whatever `RefuseUnbuilt` says. `CommandLine` asks it for every setup.
+- `RunKey`: the embedded sources of `Bubblewrap/` count only for `BuildPlace.Bubblewrap`. Package folder: `NUGET_PACKAGES`, else `.nuget/packages` of the home.
+
+- [ ] **Step 1: Write the failing tests.** Those that need bubblewrap skip with the reason where it cannot start; no other failure skips. CI has no bubblewrap, and its workflow is not part of this task: there they skip, only a cloud session proves the criterion, and the PR shows that output and says so.
+
+```csharp
+// BubblewrapBuildHostTests, each runs a real command inside
+Assert_what_lies_outside_the_copy_cannot_be_seen(string place)   // repository, home, results, /root, /etc/shadow, the work folder's tmp, another process
+Assert_only_the_copy_can_be_written()                            // copy yes; .git, /usr, /packages, git settings, /, every file under /proc/sys no; test -w only
+Assert_no_address_can_be_reached(string address)                 // a listener on the computer's loopback, 1.1.1.1:443, the user's proxy
+Assert_no_name_is_resolved()
+Assert_no_variable_of_the_user_is_handed_in()                    // a token, HTTPS_PROXY, one of PassedVariables; in env and in every /proc/*/environ, for a build and a wrapped shell command
+Assert_a_command_has_no_root_rights_and_makes_no_namespace()
+Assert_a_program_left_in_the_background_ends_with_its_command()
+Assert_a_command_ends_at_its_time_limit()
+Assert_an_exit_code_and_output_come_back()
+Assert_a_quiet_command_outlives_the_thread_that_asked_for_it()    // the thread that started it ends while it runs
+Assert_the_sandbox_ends_with_the_program_that_started_it()       // a shell starts the words with a sleep and is killed
+Assert_an_opening_loses_the_build_and_nothing_runs()             // a hidden path that is visible inside: /usr
+Assert_the_check_finds_each_opening(Opening opening)             // network shared, port, packages writable, .git writable, copy not writable, / writable, /proc/sys writable, repository shown, no dotnet, a script that ends before `checked`
+Assert_a_temporary_folder_inside_a_hidden_folder_is_refused()
+Assert_a_missing_package_folder_loses_the_build()
+Assert_the_projects_check_and_tests_pass_inside()                // the real project/ and build rules
+// BubblewrapCommandTests, no sandbox needed
+Assert_a_wrapped_command_keeps_its_quotes(string command)
+Assert_without_a_wrapper_the_command_stays_as_it_is()
+// GuardHookTests
+Assert_an_allowed_command_is_handed_back_wrapped()               // other input fields kept; the log holds the first command
+Assert_a_refused_command_is_not_wrapped()
+// BubblewrapRunTests: the whole CommandLine with --builds bwrap; the mock session asks the real guard and runs what it answers
+Assert_a_run_builds_and_grades_in_bubblewrap()                   // stored under runs-bwrap, Place Bubblewrap, passed
+Assert_a_shell_command_of_the_model_runs_closed()                // a build whose target writes what it can see into the copy
+Assert_a_start_that_does_not_build_stops_before_the_session()    // and says how to fill the NuGet folder
+// SetupTests, RunKeyTests
+Assert_a_local_model_or_skills_are_refused_with_bubblewrap()     // Setup.RefusePlace; other places refuse nothing
+Assert_a_changed_bubblewrap_source_gives_a_new_key_only_there()
+// CommandLineTests, ResultStoreTests
+Assert_builds_in_bubblewrap_can_be_asked_for()
+Assert_results_of_each_place_are_kept_apart()                    // third place
+```
+
+- [ ] **Step 2: Run the tests.** Expected: fail to build.
+- [ ] **Step 3: Implement.** First the refusals: `Setup.RefusePlace`, then `CommandLine` refuses `bwrap` on anything but Linux with a message (`Assert_bubblewrap_is_refused_outside_Linux()`, skipped on Linux; the PR says whether it was run on Windows). `Bubblewrap/*` is embedded for `RunKey`, so a changed sandbox makes its stored results outdated.
+- [ ] **Step 4: Run the tests and the check.**
+- [ ] **Step 5: README:** how to install, fill the NuGet folder and call it, and the known limits of criterion 36.
+- [ ] **Step 6: Commit** `<KEY>: <summary>`.
+
+**Second part: no list of commands inside bubblewrap (criteria 12 and 36, decided 29 Dec 2026).**
+
+Facts checked (29 Dec 2026, Claude Code 2.1.358 against a mock server, no model, every command allowed on trial):
+
+- Claude Code hands the wrapped command to its own shell unchanged: quotes, here-documents, pipes, `$(...)`, backticks and `>nul` in it never ran anything outside. It refuses carriage returns and NUL itself, and `run_in_background`, since background tasks are off.
+- A program left in the background, and a command at its time limit, end with their sandbox.
+- A command and a file tool sent in one message run one after the other, so the guard sees a link the command made before the file tool follows it.
+- A command holds no open file or socket of Claude Code but its own output file.
+- What `.githooks/check`'s hash held: a changed script now runs, inside. Grading restores the file (criterion 6), so its result counts for nothing.
+- `writer.md` names "the temporary folder that is set for you". Inside that is `/tmp`, which is gone after the command, and a `Read` of `/tmp/out.txt` failed a run as `OutsidePath`. Hence the note in the prompt.
+- Programs that Debian links through `/etc/alternatives`, such as `awk`, are missing inside. The README names it.
+- The security review found links that the guard read in another way than Linux: `..` in a link's target after another link, and links named `a\b`, `$TMPDIR` or `NUL`. Claude Code refused these itself, but the run was not flagged. A build could make them before, so the list did not hold this; the guard now does (`LinkFollower`, `GivenPath`). Where it cannot tell where a link leads (a name that is no text, more than 40 links, a path longer than Linux accepts), the path counts as outside.
+- A pipe or socket left in the copy stops the run with git's message, as one made by a test already did. Nothing is stored.
+
+**Files:** create `Guard/LinkFollower.cs`; modify `Guard/{ShellWrapper,ShellRules,OutsidePaths,GuardHook,GivenPath,ShellPath,CommandPaths}.cs`, `Running/TicketRun.cs`; tests `GuardHookTests.cs`, `OutsidePathsTests.cs` (its `PathScope`), `TicketRunTests.cs`, `BubblewrapRun.cs`, `BubblewrapRunTests.cs`, `Mocks/{MockShellSession,MockBuildHost}.cs`, new `BubblewrapShellTests.cs` and `GivenPathTests.cs`; README, `docs/wiki/model-bench.md`.
+
+**Interfaces:**
+- `ShellWrapper.IsSandbox : bool`, true when it has words. `ShellWrapper.PromptNote : string`, empty without a sandbox. `TicketRun` puts it before the text of `writer.md`. It stands in `Guard/`, whose sources are in the `RunKey`, so a changed note outdates results.
+- `ShellRules.Judge` answers `Allowed` for every command when `scope.Wrapper.IsSandbox`, else judges by the list as before. The text of `Allowed` no longer says "on the list".
+- `PathScope(string WorkFolder, string SessionOutputFolder, bool IsShellClosedIn)`: when true, `OutsidePaths.FindInCalls` leaves out `Bash` calls, and only those.
+- `GuardHook.FindOutsidePaths(Transcript transcript, string logFile, string workFolder, ShellWrapper wrapper)`. `TicketRun` passes the wrapper it gave the guard.
+- `MockShellSession` takes `IReadOnlyList<string> commands` and asks the guard for each.
+
+- [ ] **Step 1: Follow main's build tests** (since SFGR-477 the classes that build run side by side), without which nothing compiles: `[Collection(BuildTests.Name)]` goes from `BubblewrapProjectTests` and `BubblewrapRunTests`.
+- [ ] **Step 2: Write the failing tests.**
+
+```csharp
+// GuardHookTests, the started guard
+Assert_in_a_sandbox_every_command_is_handed_back_wrapped(string command)   // ls, curl, git push, rm -r, a path outside, a changed check script, quotes, a here-document, `&`, an empty command; none is flagged
+Assert_in_a_sandbox_a_file_tool_is_still_refused_outside(string tool)      // and flagged; also through a link in the copy
+Assert_a_refused_command_is_not_wrapped(string command)                    // stays, now without a sandbox: with one nothing is refused
+// GivenPathTests, real links
+Assert_a_link_that_climbs_out_of_another_link_is_outside(string target)
+Assert_a_link_with_a_name_that_reads_like_something_else_is_outside(string name)
+// TicketRunTests
+Assert_in_a_sandbox_only_the_file_tools_are_flagged()                      // the transcript holds a Bash and a Read call with a path outside
+Assert_only_in_a_sandbox_the_prompt_tells_how_the_shell_works()            // starts with the note, ends with the ticket; without a sandbox it starts with writer.md
+// BubblewrapShellTests, needs bubblewrap
+Assert_a_command_the_list_refuses_runs_closed_in(string command)           // refused without a wrapper; does its harm when run plainly; none of it when run as the guard hands it back
+// BubblewrapRunTests: a second command that the list refuses
+Assert_a_command_that_is_not_on_the_list_runs_closed()                     // it writes into the copy as user 1000 and not into the repository; no flag, the run passes
+```
+
+  In `BubblewrapShellTests` the harm is a file in a temporary folder beside the copy, or a connection to a listener of the test on 127.0.0.1: written plainly, after `cd`, by a redirect, by perl, in the background, in `$(...)`, behind quotes made to break the wrapping, and in a here-document.
+
+- [ ] **Step 3: Run them.** Expected: the build fails on the new names; with those in place the new tests fail with `deny`.
+- [ ] **Step 4: Implement.** The list, the flags and their tests without a sandbox stay as they are.
+- [ ] **Step 5: README and wiki:** what the shell may run with `--builds bwrap`, that each command starts in the copy with an empty `/tmp`, that the file tools keep the guard, and that `awk` and the like may be missing.
+- [ ] **Step 6: Run the benchmark's tests and commit** `<KEY>: <summary>`.
+
 ## Self-test and the four first tickets
 
 ### Task 16: Self-test (criterion 2)
@@ -568,6 +690,8 @@ These results are built on the computer and stored under `bench-results/runs-loc
 
 ### Task 8: Reviewer and fix rounds (criterion 7)
 
+With `--builds bwrap` (criterion 36) the reviewer's session has a `PrepareRunAsync` and a `ShellWrapper` for its own copy, never the writer's: `Assert_a_reviewers_shell_command_runs_in_bubblewrap_on_its_own_copy()`. Its prompt starts with the `PromptNote` of that wrapper, as the writer's does; `review.md` itself stays the same: `Assert_only_in_a_sandbox_the_reviewers_prompt_tells_how_the_shell_works()`.
+
 **Files:**
 - Create: `Running/ReviewLoop.cs`, `Sandbox/{Takeover,InstructionFiles}.cs` (`InstructionFiles.Names` is the list of criterion 25, written out below; Task 3A uses it too), `tools/model-bench/review.md`; tests `ReviewLoopTests.cs`, `TakeoverTests.cs`
 - Modify: `Running/TicketRun.cs`, `docs/wiki/model-bench.md`
@@ -607,6 +731,8 @@ Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  /
 - [ ] **Step 5: Commit** `<KEY> Model benchmark: reviewer and fix rounds`.
 
 ### Task 10: With skills (criteria 3, 4, 12)
+
+`--builds bwrap` stays refused with skills (criterion 36): `Assert_skills_stay_refused_with_bubblewrap()` through `CommandLine`.
 
 **Files:**
 - Create: `tools/model-bench/writer-skills.md`, `Sessions/ReplyLine.cs`; tests `SkilledCopyTests.cs`, `SkilledShellRulesTests.cs`, `ReplyLineTests.cs`
@@ -664,6 +790,8 @@ Assert_a_skilled_fix_round_ends_with_the_reply_line()
 - [ ] **Step 6: Commit** `<KEY> Model benchmark: run with the full skills`.
 
 ### Task 17: Reference solutions (criterion 13)
+
+`--reference` with `--builds bwrap` is refused, since it uses skills (criterion 36): `Assert_a_reference_is_refused_with_bubblewrap()`.
 
 **Files:** Create `Authoring/Reference.cs`; tests `ReferenceTests.cs`; modify `CommandLine.cs` (`--reference [--ticket <name>]`), README.
 
@@ -1106,6 +1234,8 @@ public void Assert_a_ticket_with_planted_changes_has_a_clean_and_two_planted_cas
 - [ ] **Step 7: Commit** `<KEY> Model benchmark: review cases`.
 
 ### Task 24B: Review test run, judging and report (criteria 28, 29, 34)
+
+With `--builds bwrap` (criterion 36) a call that names a local model is refused. Otherwise it makes the 36 reviews without skills, whose prompts start with the wrapper's `PromptNote` as in Task 8, stored under `reviews-bwrap/`, says that those with skills are not run there, and the report shows them as not run: `Assert_a_local_reviewer_is_refused_with_bubblewrap()`, `Assert_reviews_in_bubblewrap_are_kept_apart()`, `Assert_only_reviews_without_skills_run_in_bubblewrap()`.
 
 Needs Task 24A, Task 8 (the reviewer) and Task 10 (with skills). For a local model it also needs stage 3: the first stage's winner for the reviews without skills, and Tasks 38 and 39 for those with skills. Nothing of stage 1 or 2 is changed by it.
 

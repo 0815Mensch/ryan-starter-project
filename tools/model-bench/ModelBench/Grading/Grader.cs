@@ -251,14 +251,8 @@ internal sealed class GradingCopy : IDisposable
     private static Dictionary<string, string> CreateEnvironment(TemporaryFolder folder)
     {
         Dictionary<string, string> environment = new Dictionary<string, string>(
-            Git.CreateBenchEnvironment(folder),
-            StringComparer.Ordinal)
-        {
-            ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1",
-            ["TESTINGPLATFORM_TELEMETRY_OPTOUT"] = "1",
-            ["DOTNET_NOLOGO"] = "1",
-        };
-        BuildServers.TurnOff(environment);
+            Git.CreateBenchEnvironment(folder).Concat(DotNetSwitches.All),
+            StringComparer.Ordinal);
         string temporaryFiles = Directory.CreateDirectory(Path.Combine(folder.Path, "temporary")).FullName;
         foreach (string name in ClaudeCommand.TemporaryFolderVariables)
         {

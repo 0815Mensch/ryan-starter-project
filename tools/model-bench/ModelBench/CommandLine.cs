@@ -1,5 +1,6 @@
 using System.Globalization;
 using ModelBench.Authoring;
+using ModelBench.Bubblewrap;
 using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Judging;
@@ -34,7 +35,8 @@ public sealed class CommandLine(
           --max-turns <n>        turns of a session, usually {UsualLimits.Turns}
           --session-minutes <n>  time of a session, usually {UsualLimits.SessionMinutes}
           --build-minutes <n>    time of a build or test run, usually {UsualLimits.BuildMinutes}
-          --builds <place>       where builds and tests run: local or sandbox, usually sandbox, which is not built yet
+          --builds <place>       where builds and tests run: local, bwrap (bubblewrap, on Linux) or sandbox,
+                                 usually sandbox, which is not built yet
           --results <folder>     where results are kept, a folder named {ResultStore.FolderName}
           --report               tables of the stored results, also saved there as {Report.FileName}
         """;
@@ -44,6 +46,7 @@ public sealed class CommandLine(
         {
             ["local"] = BuildPlace.Local,
             ["sandbox"] = BuildPlace.Sandbox,
+            ["bwrap"] = BuildPlace.Bubblewrap,
         };
 
     private static readonly Dictionary<string, Func<RunCommand, string, RunCommand>> Options =
@@ -83,6 +86,7 @@ public sealed class CommandLine(
             };
         }
 
+        ThrowIfPlaceIsRefused(command);
         return CheckSetups(command);
     }
 
@@ -147,6 +151,17 @@ public sealed class CommandLine(
         return refusal.Length == 0 ? setup : throw new FormatException(refusal);
     }
 
+    private static void ThrowIfPlaceIsRefused(RunCommand command)
+    {
+        string? refusal = command.Setups
+            .Select(setup => setup.RefusePlace(command.Builds))
+            .FirstOrDefault(refusal => refusal.Length > 0);
+        if (refusal is not null)
+        {
+            throw new FormatException(refusal);
+        }
+    }
+
     private static int ParseNumber(string text) =>
         int.TryParse(text, CultureInfo.InvariantCulture, out int number) && number is > 0 and <= LargestNumber
             ? number
@@ -187,10 +202,15 @@ public sealed class CommandLine(
                 $"--ticket needs one of: {string.Join(", ", tickets.Select(ticket => ticket.Name))}");
     }
 
-    private LocalBuildHost CreateBuildHost(BuildPlace place) =>
-        place == BuildPlace.Local
-            ? new LocalBuildHost(environment)
-            : throw new InvalidOperationException("The sandbox is not built yet: call with --builds local.");
+    private IBuildHost CreateBuildHost(RunCommand command, RepositoryFiles files) => command.Builds switch
+    {
+        BuildPlace.Local => new LocalBuildHost(environment),
+        BuildPlace.Bubblewrap when OperatingSystem.IsLinux() =>
+            new BubblewrapBuildHost(files, command.ResultsFolder, environment),
+        BuildPlace.Bubblewrap => throw new InvalidOperationException("--builds bwrap needs Linux."),
+        _ => throw new InvalidOperationException(
+            "The sandbox is not built yet: call with --builds local or, on Linux, --builds bwrap."),
+    };
 
     private async Task<ExitCode> ReportAsync(string resultsFolder, RepositoryFiles files)
     {
@@ -213,7 +233,7 @@ public sealed class CommandLine(
             : [FindTicket(command.TicketName, files)];
         SelfTest selfTest = new SelfTest(
             files,
-            CreateBuildHost(command.Builds),
+            CreateBuildHost(command, files),
             TimeSpan.FromMinutes(command.Limits.BuildMinutes),
             output);
         return await selfTest.AreReadyAsync(tickets) ? ExitCode.Done : ExitCode.Stopped;
@@ -225,7 +245,7 @@ public sealed class CommandLine(
         RunOptions options = new RunOptions(
             new ResultStore(command.ResultsFolder),
             command.Limits,
-            CreateBuildHost(command.Builds));
+            CreateBuildHost(command, files));
         TicketRun run = new TicketRun(files, sessions, resolveModelAsync, options);
         RepeatedRuns runs = new RepeatedRuns(run, options, TimeProvider.System, output);
         foreach (Setup setup in command.Setups)

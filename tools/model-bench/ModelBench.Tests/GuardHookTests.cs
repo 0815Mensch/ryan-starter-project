@@ -15,6 +15,8 @@ public sealed class GuardHookTests : IDisposable
 
     private static readonly TimeSpan TimeForAStart = TimeSpan.FromSeconds(1);
 
+    private static readonly ShellWrapper Wrapper = new ShellWrapper(["env", "-i"]);
+
     private readonly GuardedCopy _guarded = new GuardedCopy();
 
     private readonly TemporaryFolder _folder = TemporaryFolder.Create("test-guard");
@@ -44,6 +46,92 @@ public sealed class GuardHookTests : IDisposable
         Assert.Equal(LoggedId, logged.GetProperty("tool_use_id").GetString());
         Assert.Equal("Bash", logged.GetProperty("tool_name").GetString());
         Assert.Equal(command, logged.GetProperty("tool_input").GetProperty("command").GetString());
+    }
+
+    [Fact]
+    public async Task Assert_an_allowed_command_is_handed_back_wrapped()
+    {
+        GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
+
+        Finished finished = await StartGuardAsync(JsonSerializer.Serialize(new
+        {
+            tool_use_id = LoggedId,
+            tool_name = "Bash",
+            tool_input = new { command = "dotnet build -c 'Release'", timeout = 5000, description = "Büild" },
+        }));
+
+        JsonElement input =
+            JsonElement.Parse(finished.Output).GetProperty("hookSpecificOutput").GetProperty("updatedInput");
+        Assert.Equal(
+            """'env' '-i' bash -c 'dotnet build -c '\''Release'\'''""",
+            input.GetProperty("command").GetString());
+        Assert.Equal(5000, input.GetProperty("timeout").GetInt32());
+        Assert.Equal("Büild", input.GetProperty("description").GetString());
+        JsonElement logged = JsonElement.Parse(Assert.Single(await ReadLogAsync()));
+        Assert.Equal(
+            "dotnet build -c 'Release'",
+            logged.GetProperty("tool_input").GetProperty("command").GetString());
+    }
+
+    [Theory]
+    [InlineData("ls")]
+    [InlineData("dotnet build /etc/Shed.csproj")]
+    public async Task Assert_a_refused_command_is_not_wrapped(string command)
+    {
+        Finished finished = await StartGuardAsync(FormatCall(LoggedId, command));
+
+        Assert.Contains("\"deny\"", finished.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("updatedInput", finished.Output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("ls")]
+    [InlineData("")]
+    [InlineData("curl https://example.com")]
+    [InlineData("git push origin main")]
+    [InlineData("cat /etc/passwd ~/.bashrc")]
+    [InlineData("rm -r src & echo 'the carpenter'\\''s'")]
+    [InlineData("echo exit 0 > .githooks/check && sh .githooks/check")]
+    [InlineData("cat <<'END' > notes.txt\nthe carpenter's shelf\nEND")]
+    public async Task Assert_in_a_sandbox_every_command_is_handed_back_wrapped(string command)
+    {
+        GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
+
+        Finished finished = await StartGuardAsync(FormatCall(LoggedId, command));
+
+        JsonElement answer = JsonElement.Parse(finished.Output).GetProperty("hookSpecificOutput");
+        Assert.Equal("allow", answer.GetProperty("permissionDecision").GetString());
+        Assert.Equal(
+            Wrapper.Wrap(command),
+            answer.GetProperty("updatedInput").GetProperty("command").GetString());
+        Transcript transcript = ReadTranscript(GuardedCalls.FormatCommand(LoggedId, command));
+        Assert.Empty(FindOutsidePaths(transcript, Wrapper));
+    }
+
+    [Theory]
+    [InlineData("Read", "/tmp/build.log")]
+    [InlineData("Edit", "/etc/x")]
+    [InlineData("Write", "/etc/x")]
+    public async Task Assert_in_a_sandbox_a_file_tool_is_still_refused_outside(string tool, string path)
+    {
+        GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
+
+        Finished finished = await StartGuardAsync(FormatFileCall(tool, path));
+
+        Assert.Contains("\"deny\"", finished.Output, StringComparison.Ordinal);
+        Assert.Equal([$"{tool}: {path}"], FindOutsidePaths(Transcript.Read(""), Wrapper));
+    }
+
+    [Fact]
+    public async Task Assert_in_a_sandbox_a_link_out_of_the_copy_is_still_refused()
+    {
+        GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
+        LinkOrSkip.CreateFolderLink(Path.Combine(_guarded.Scope.Copy, "shortcut"), _folder.Path);
+
+        Finished finished = await StartGuardAsync(FormatFileCall("Read", "shortcut/settings.json"));
+
+        Assert.Contains("\"deny\"", finished.Output, StringComparison.Ordinal);
+        Assert.Equal(["Read: shortcut/settings.json"], FindOutsidePaths(Transcript.Read(""), Wrapper));
     }
 
     [Theory]
@@ -209,7 +297,10 @@ public sealed class GuardHookTests : IDisposable
         });
 
     private IReadOnlyList<string> FindOutsidePaths(Transcript transcript) =>
-        GuardHook.FindOutsidePaths(transcript, _files.LogFile, _guarded.Scope.WorkFolder);
+        FindOutsidePaths(transcript, ShellWrapper.None);
+
+    private IReadOnlyList<string> FindOutsidePaths(Transcript transcript, ShellWrapper wrapper) =>
+        GuardHook.FindOutsidePaths(transcript, _files.LogFile, _guarded.Scope.WorkFolder, wrapper);
 
     private async Task<Finished> StartGuardAsync(string input)
     {

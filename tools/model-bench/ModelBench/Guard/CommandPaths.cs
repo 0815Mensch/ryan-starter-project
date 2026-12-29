@@ -45,7 +45,7 @@ public static partial class CommandPaths
                 yield return path;
             }
 
-            folder = kind == Argument.Folder ? path.EnterFolder() : folder;
+            folder = kind == Argument.Folder ? path.ListFolders()[0] : folder;
             expected = expected.AdvancePastWord(word);
         }
     }

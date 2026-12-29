@@ -59,15 +59,17 @@ public sealed class ResultStoreTests : IDisposable
     }
 
     [Fact]
-    public void Assert_results_of_the_two_build_places_lie_in_two_folders()
+    public void Assert_results_of_each_place_are_kept_apart()
     {
         _store.Save(CreateResult(BuildPlace.Local));
         _store.Save(CreateResult(BuildPlace.Sandbox));
+        _store.Save(CreateResult(BuildPlace.Bubblewrap));
 
         string run = Path.Combine(TicketName, "haiku@low", "2");
         Assert.EndsWith(Path.Combine("runs-local", run), LocateRun(BuildPlace.Local), StringComparison.Ordinal);
         Assert.EndsWith(Path.Combine("runs", run), LocateRun(BuildPlace.Sandbox), StringComparison.Ordinal);
-        Assert.Equal([BuildPlace.Local, BuildPlace.Sandbox], _store.ReadAll().Select(result => result.Place));
+        Assert.EndsWith(Path.Combine("runs-bwrap", run), LocateRun(BuildPlace.Bubblewrap), StringComparison.Ordinal);
+        Assert.Equal(Enum.GetValues<BuildPlace>(), _store.ReadAll().Select(result => result.Place));
     }
 
     [Fact]

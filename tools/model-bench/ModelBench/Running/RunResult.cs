@@ -26,4 +26,5 @@ public enum BuildPlace
 {
     Local,
     Sandbox,
+    Bubblewrap,
 }

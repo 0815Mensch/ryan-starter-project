@@ -17,6 +17,10 @@ public static partial class ShellPath
             || ResolveFullPath(path, copy).StartsWith(folder + Path.DirectorySeparatorChar, PathComparison);
     }
 
+    public static bool StartsWithTwoSlashes(string path) => TwoSlashes().IsMatch(path);
+
+    public static bool IsOnServer(string path) => OperatingSystem.IsWindows() && StartsWithTwoSlashes(path);
+
     public static string ResolveFullPath(string path, string copy)
     {
         // The shell of Git for Windows writes C:\ as /c/.
@@ -26,4 +30,7 @@ public static partial class ShellPath
 
     [GeneratedRegex(@"\A/(?<drive>[A-Za-z])(/|\z)", RegexOptions.ExplicitCapture)]
     private static partial Regex DriveFolder();
+
+    [GeneratedRegex(@"\A[/\\]{2}")]
+    private static partial Regex TwoSlashes();
 }

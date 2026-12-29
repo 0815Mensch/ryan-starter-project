@@ -240,6 +240,39 @@ public sealed class TicketRunTests : IDisposable
         Assert.Contains("built", ReadRunFile("check.log"), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Assert_in_a_sandbox_only_the_file_tools_are_flagged()
+    {
+        Finished recorded = MockSessions.Finish(string.Join(
+            '\n',
+            GuardedCalls.FormatCommand("toolu_shell", "cat /etc/x"),
+            GuardedCalls.FormatFileCall("toolu_read", "Read", "/etc/x"),
+            Fixture.Read("session.jsonl")));
+
+        TicketRunOutcome outcome =
+            await RunAsync(new MockSessions(_ => recorded), MockBuildHost.PassingInSandbox);
+
+        Assert.Equal(["Read: /etc/x"], Assert.IsType<Stored>(outcome).Result.Flags);
+    }
+
+    [Fact]
+    public async Task Assert_only_in_a_sandbox_the_prompt_tells_how_the_shell_works()
+    {
+        MockSessions sessions = MockFixture("session.jsonl");
+
+        await RunAsync(sessions, MockBuildHost.Passing);
+        await RunAsync(sessions, MockBuildHost.PassingInSandbox);
+
+        string plain = sessions.Requests[0].Prompt;
+        string closedIn = sessions.Requests[1].Prompt;
+        Assert.DoesNotContain("sandbox", plain, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "Each of your shell commands runs in a new sandbox",
+            closedIn,
+            StringComparison.Ordinal);
+        Assert.EndsWith($"\n\n{plain}", closedIn, StringComparison.Ordinal);
+    }
+
     private static MockSessions MockFixture(string name) => new MockSessions(_ => MockSessions.ReadFixture(name));
 
     private static Finished MendFee(SessionRequest request, Finished outcome)

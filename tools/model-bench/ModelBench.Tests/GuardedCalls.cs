@@ -11,7 +11,9 @@ internal static class GuardedCalls
     public const string TextNotFound =
         "<tool_use_error>String to replace not found in file.\nString: seven</tool_use_error>";
 
-    public static string FormatCall(string id) => FormatCall(id, "Bash", new { command = "dotnet build" });
+    public static string FormatCall(string id) => FormatCommand(id, "dotnet build");
+
+    public static string FormatCommand(string id, string command) => FormatCall(id, "Bash", new { command });
 
     public static string FormatFileCall(string id, string tool, string path) =>
         FormatCall(id, tool, new { file_path = path });

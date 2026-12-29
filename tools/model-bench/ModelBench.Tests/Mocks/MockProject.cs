@@ -95,10 +95,12 @@ internal static class MockProject
 
     public static async Task RestoreAsync(string folder)
     {
+        Dictionary<string, string> environment = new Dictionary<string, string>();
+        BuildServers.TurnOff(environment);
         ProcessRequest restore = new ProcessRequest(
             FileName: "dotnet",
             Arguments: ["restore", "-v", "q"],
-            Environment: new Dictionary<string, string>(),
+            Environment: environment,
             Folder: folder,
             Input: "",
             TimeLimit: RestoreLimit);

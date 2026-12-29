@@ -78,7 +78,7 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("many", "haiku", "--max-turns", "many")]
     [InlineData("10001", "haiku", "--session-minutes", "10001")]
     [InlineData("bench-results", "haiku", "--results", "my-results")]
-    [InlineData("local, sandbox", "haiku", "--builds", "cloud")]
+    [InlineData("local, sandbox, bwrap", "haiku", "--builds", "cloud")]
     [InlineData("a reviewer", "haiku/sonnet")]
     [InlineData("a local model", "gpt-oss:20b", "--builds", "local")]
     [InlineData("takes no setup", "haiku", "--report")]
@@ -91,6 +91,31 @@ public sealed class CommandLineTests : IDisposable
             Assert.Throws<FormatException>(() => CommandLine.Parse(arguments, _repository.Files));
 
         Assert.Contains(reason, refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_builds_in_bubblewrap_can_be_asked_for() =>
+        Assert.Equal(
+            BuildPlace.Bubblewrap,
+            CommandLine.Parse(["--builds", "bwrap", "haiku"], _repository.Files).Builds);
+
+    [Fact]
+    public async Task Assert_bubblewrap_is_refused_outside_Linux()
+    {
+        Assert.SkipWhen(OperatingSystem.IsLinux(), "Linux has bubblewrap.");
+        MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+
+        ExitCode exitCode = await RunAsync(
+            sessions,
+            "haiku",
+            "--ticket",
+            MockRepository.TicketName,
+            "--builds",
+            "bwrap");
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.Empty(sessions.Requests);
+        Assert.Contains("needs Linux", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
