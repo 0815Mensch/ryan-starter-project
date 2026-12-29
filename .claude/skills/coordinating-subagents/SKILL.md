@@ -34,7 +34,7 @@ Never work around a refusal.
 
 ### Messages and reports
 
-- A session sends no messages to the coordinating session: no `send_message`, no progress, no subagent reports, no acknowledgements. Its last turn ends with one line, as the prompt says.
+- A session sends no messages to the coordinating session: no `send_message`, no progress, no subagent reports, no acknowledgements. Its last turn ends with one line, as the Prompt section below says.
 - The Proof of testing and the review table stay as reviewing-work requires.
 - The coordinating session answers only when an answer is needed, and collects follow-ups into one message.
 - The coordinating session checks on its sessions, not on their transcripts. How: `list_sessions` with `children` true, paged with `after_id` until `has_more` is false (it lists only sessions this session created). How a session's last turn ended: `list_events` with `kinds` `["result"]` and `limit` 100, which holds its line. `status_bucket` from `get_session` says working, blocked, review_ready, completed or failed. How often: before each dispatch, at the daily check, and, while any session runs, a `send_later` check about every 20 minutes, so that an idle session is archived soon after it ends. A session whose `status_bucket` is `blocked` or `failed` gets an answer or a fresh session at once, and so does a session that is not running and whose last result holds no line.
