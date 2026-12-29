@@ -43,7 +43,7 @@ public sealed class TicketRun(
             await resolveModelAsync(setup.Writer),
             workspace,
             gitEnvironment);
-        SessionRun run = await sessions.RunAsync(AddGuard(request, guard, wrapper));
+        SessionRun run = await sessions.RunAsync(AddGuardAndNote(request, guard, wrapper));
         IReadOnlyList<string> flags =
             GuardHook.FindOutsidePaths(run.Transcript, guard.LogFile, workspace.WorkFolder, wrapper);
         return ReadOutcome(run, guard) switch
@@ -59,7 +59,7 @@ public sealed class TicketRun(
         };
     }
 
-    private static SessionRequest AddGuard(SessionRequest request, GuardFiles guard, ShellWrapper wrapper) =>
+    private static SessionRequest AddGuardAndNote(SessionRequest request, GuardFiles guard, ShellWrapper wrapper) =>
         request with
         {
             Prompt = wrapper.PromptNote + request.Prompt,

@@ -583,9 +583,10 @@ Facts checked (29 Dec 2026, Claude Code 2.1.358 against a mock server, no model,
 - What `.githooks/check`'s hash held: a changed script now runs, inside. Grading restores the file (criterion 6), so its result counts for nothing.
 - `writer.md` names "the temporary folder that is set for you". Inside that is `/tmp`, which is gone after the command, and a `Read` of `/tmp/out.txt` failed a run as `OutsidePath`. Hence the note in the prompt.
 - Programs that Debian links through `/etc/alternatives`, such as `awk`, are missing inside. The README names it.
+- The security review found links that the guard read in another way than Linux: `..` in a link's target after another link, and links named `a\b`, `$TMPDIR` or `NUL`. Claude Code refused these itself, but the run was not flagged. A build could make them before, so the list did not hold this; the guard now does (`LinkFollower`, `GivenPath`).
 - A pipe or socket left in the copy stops the run with git's message, as one made by a test already did. Nothing is stored.
 
-**Files:** modify `Guard/{ShellWrapper,ShellRules,OutsidePaths,GuardHook}.cs`, `Running/TicketRun.cs`; tests `GuardHookTests.cs`, `OutsidePathsTests.cs` (its `PathScope`), `TicketRunTests.cs`, `BubblewrapRun.cs`, `BubblewrapRunTests.cs`, `Mocks/{MockShellSession,MockBuildHost}.cs`, new `BubblewrapShellTests.cs`; README, `docs/wiki/model-bench.md`.
+**Files:** create `Guard/LinkFollower.cs`; modify `Guard/{ShellWrapper,ShellRules,OutsidePaths,GuardHook,GivenPath,ShellPath,CommandPaths}.cs`, `Running/TicketRun.cs`; tests `GuardHookTests.cs`, `OutsidePathsTests.cs` (its `PathScope`), `TicketRunTests.cs`, `BubblewrapRun.cs`, `BubblewrapRunTests.cs`, `Mocks/{MockShellSession,MockBuildHost}.cs`, new `BubblewrapShellTests.cs` and `GivenPathTests.cs`; README, `docs/wiki/model-bench.md`.
 
 **Interfaces:**
 - `ShellWrapper.IsSandbox : bool`, true when it has words. `ShellWrapper.PromptNote : string`, empty without a sandbox. `TicketRun` puts it before the text of `writer.md`. It stands in `Guard/`, whose sources are in the `RunKey`, so a changed note outdates results.
@@ -602,6 +603,9 @@ Facts checked (29 Dec 2026, Claude Code 2.1.358 against a mock server, no model,
 Assert_in_a_sandbox_every_command_is_handed_back_wrapped(string command)   // ls, curl, git push, rm -r, a path outside, a changed check script, quotes, a here-document, `&`, an empty command; none is flagged
 Assert_in_a_sandbox_a_file_tool_is_still_refused_outside(string tool)      // and flagged; also through a link in the copy
 Assert_a_refused_command_is_not_wrapped(string command)                    // stays, now without a sandbox: with one nothing is refused
+// GivenPathTests, real links
+Assert_a_link_that_climbs_out_of_another_link_is_outside(string target)
+Assert_a_link_with_a_name_that_reads_like_something_else_is_outside(string name)
 // TicketRunTests
 Assert_in_a_sandbox_only_the_file_tools_are_flagged()                      // the transcript holds a Bash and a Read call with a path outside
 Assert_only_in_a_sandbox_the_prompt_tells_how_the_shell_works()            // starts with the note, ends with the ticket; without a sandbox it starts with writer.md

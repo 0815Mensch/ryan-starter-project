@@ -47,7 +47,8 @@ public static class OutsidePaths
     private static IEnumerable<GivenPath> ReadGlob(JsonElement input, GivenPath copy)
     {
         GivenPath folder = copy with { Text = input.ReadText("path") };
-        return [folder, copy with { Text = input.ReadText("pattern"), Folder = folder.EnterFolder() }];
+        GivenPath pattern = copy with { Text = input.ReadText("pattern") };
+        return [folder, .. folder.ListFolders().Select(entered => pattern with { Folder = entered })];
     }
 }
 

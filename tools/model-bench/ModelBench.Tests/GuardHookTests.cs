@@ -122,6 +122,18 @@ public sealed class GuardHookTests : IDisposable
         Assert.Equal([$"{tool}: {path}"], FindOutsidePaths(Transcript.Read(""), Wrapper));
     }
 
+    [Fact]
+    public async Task Assert_in_a_sandbox_a_link_out_of_the_copy_is_still_refused()
+    {
+        GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
+        LinkOrSkip.CreateFolderLink(Path.Combine(_guarded.Scope.Copy, "shortcut"), _folder.Path);
+
+        Finished finished = await StartGuardAsync(FormatFileCall("Read", "shortcut/settings.json"));
+
+        Assert.Contains("\"deny\"", finished.Output, StringComparison.Ordinal);
+        Assert.Equal(["Read: shortcut/settings.json"], FindOutsidePaths(Transcript.Read(""), Wrapper));
+    }
+
     [Theory]
     [InlineData("Read")]
     [InlineData("Edit")]
