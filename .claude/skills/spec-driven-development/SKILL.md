@@ -87,7 +87,7 @@ Final review with reviewing-work, until a clean pass. Then the Proof of testing 
 - A PR called ready without a clean review for its phase (final review, or for an earlier slice its code and security pass; none for an exact-text change, reviewing-work) or a Proof of testing comment
 - A box ticked before finalize, or without a passing test or the user's confirmation
 - A Critical or Important fix that no fresh reviewer looked at, unless applied word for word (reviewing-work)
-- A commit that no reviewer saw, unless it fixes only Minor findings or applies proposed fixes word for word (reviewing-work)
+- A commit that no reviewer saw, unless reviewing-work ("The loop") asks no pass for it
 - A review pass done in your own context, or a reviewer reused across passes
 - An assumption deleted at finalize that the code depends on
 
