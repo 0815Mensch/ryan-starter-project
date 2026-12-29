@@ -4,10 +4,10 @@ cd "$(dirname "$0")/.."
 dir=.claude/skills/coordinating-subagents
 skill=$dir/SKILL.md
 fail=0
-expect_line() { # file, text: the text must be a whole line of the file
+expect_line() {
   grep -qxF -- "$2" "$1" || { echo "missing in $1: $2" >&2; fail=1; }
 }
-expect_text() { # file, text: the text must appear in the file
+expect_text() {
   grep -qF -- "$2" "$1" || { echo "missing in $1: $2" >&2; fail=1; }
 }
 for file in daily-check.md worker-environments.md; do
@@ -34,6 +34,6 @@ done <<'WORDS'
 - When a kind of work could drop another set of tools, the coordinating session tells the user which tools and proposes an environment for it. The user approves it; nothing is created or changed without that approval.
 - The tools blocked in a worker environment are for workers only; the coordinating session keeps all of its tools. A worker in such an environment cannot schedule checks, so it follows its PR through its subscription and never asks for a `send_later` check.
 WORDS
-[ -f docs/wiki/setup.md ] || { echo 'docs/wiki/setup.md does not resolve' >&2; fail=1; }
+[ -f docs/wiki/setup.md ] || { echo 'docs/wiki/setup.md is missing' >&2; fail=1; }
 [ "$fail" = 0 ] || exit 1
 echo 'coordinating-subagents: moved sections and links pass'
