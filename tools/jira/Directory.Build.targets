@@ -1,5 +1,14 @@
 <Project>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)AdfNode.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)JiraInline.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)JiraIssues.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)JiraMarkup.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)JiraRoundTrip.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)JiraSite.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)JiraText.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)MarkupLine.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NewIssue.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TicketFile.cs" />
   </ItemGroup>
 </Project>

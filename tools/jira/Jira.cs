@@ -1,7 +1,6 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
-#:property ToolHash=a71aff7c52aa
-using System.Globalization;
+#:property ToolHash=d2056a9b4746
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -15,18 +14,11 @@ internal static partial class Jira
     private const string EmailVariable = "JIRA_EMAIL";
     private const string TokenVariable = "JIRA_API_TOKEN";
     private const string Usage =
-        "Wrong command or arguments. Usage: search <jql> | move <key> <status> | comment <key> <file>"
-        + " | assign <key> <person>";
-    private const string SentenceMarks = ".,;:!?'";
+        "Wrong command or arguments. Usage: search <jql> | read <key>"
+        + " | create <project> <type> <file> [--parent <key>] [--label <label>] | edit <key> <file>"
+        + " | move <key> <status> | comment <key> <file> | assign <key> <person>";
     private const int MostIssues = 50;
     private const int MostAssignable = 1000;
-    private const int FormatVersion = 1;
-
-    private static readonly UTF8Encoding StrictUtf8 =
-        new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
-
-    private static readonly Dictionary<char, char> OpeningBrackets =
-        new Dictionary<char, char> { [')'] = '(', [']'] = '[', ['}'] = '{' };
 
     public static async Task<int> Main(string[] arguments)
     {
@@ -46,16 +38,9 @@ internal static partial class Jira
     {
         foreach (string line in lines)
         {
-            string printable = string.Concat(line.ReplaceLineEndings(" ").EnumerateRunes().Where(IsPrintable));
-            Console.Write(printable + "\n");
+            Console.Write(JiraText.RemoveUnprintable(line.ReplaceLineEndings(" ")) + "\n");
         }
     }
-
-    private static bool IsPrintable(Rune character) => Rune.GetUnicodeCategory(character) is not
-        (UnicodeCategory.Control
-        or UnicodeCategory.Format
-        or UnicodeCategory.LineSeparator
-        or UnicodeCategory.ParagraphSeparator);
 
     private static Task<IReadOnlyList<string>> RunAsync(string[] arguments) => arguments switch
     {
@@ -63,6 +48,15 @@ internal static partial class Jira
         ["move", string key, string status] => MoveAsync(ReadKey(key), status),
         ["assign", string key, string person] when person.Trim().Length > 0 => AssignAsync(ReadKey(key), person),
         ["comment", string key, string file] => CommentAsync(ReadKey(key), ReadLines(file)),
+        _ => RunIssueCommandAsync(arguments),
+    };
+
+    private static Task<IReadOnlyList<string>> RunIssueCommandAsync(string[] arguments) => arguments switch
+    {
+        ["read", string key] => JiraIssues.ReadAsync(Connect, ReadKey(key)),
+        ["create", string project, string type, string file, .. string[] options] =>
+            JiraIssues.CreateAsync(Connect, NewIssue.Read(project, type, file, options)),
+        ["edit", string key, string file] => JiraIssues.EditAsync(Connect, ReadKey(key), TicketFile.Read(file)),
         _ => throw new ProblemException(ExitCode.WrongUsage, Usage),
     };
 
@@ -83,7 +77,7 @@ internal static partial class Jira
         return [.. lines, .. moreNote];
     }
 
-    private static string ReadKey(string entered) => IssueKey().IsMatch(entered)
+    internal static string ReadKey(string entered) => IssueKey().IsMatch(entered)
         ? entered
         : throw new ProblemException(ExitCode.WrongUsage, $"{entered} is not an issue key like ABC-12.");
 
@@ -177,63 +171,19 @@ internal static partial class Jira
 
     private static List<string> ReadLines(string file)
     {
-        try
-        {
-            List<string> lines = File.ReadAllLines(file, StrictUtf8).Where(line => line.Trim().Length > 0).ToList();
-            return lines.Count > 0
-                ? lines
-                : throw new ProblemException(ExitCode.WrongUsage, $"{file} holds no text.");
-        }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            throw new ProblemException(ExitCode.WrongUsage, $"Cannot read {file}: {failure.Message}");
-        }
+        List<string> lines = TicketFile.ReadAllLines(file).Where(line => line.Trim().Length > 0).ToList();
+        return lines.Count > 0
+            ? lines
+            : throw TicketFile.Refuse($"{file} holds no text.");
     }
 
     private static async Task<IReadOnlyList<string>> CommentAsync(string key, List<string> lines)
     {
         using JiraSite site = Connect();
-        Document body = new Document(lines.Select(line => new Paragraph(SplitIntoTextParts(line))).ToList());
+        AdfNode body = AdfNode.Document(
+            lines.Select(line => new AdfNode(NodeType.Paragraph, Content: JiraInline.SplitAddresses(line))).ToList());
         JiraSite.Read<AddedComment>(await site.PostAsync($"issue/{key}/comment", new { body }));
         return [$"{key} comment added."];
-    }
-
-    private static List<TextPart> SplitIntoTextParts(string line)
-    {
-        List<TextPart> parts = [];
-        int partStart = 0;
-        foreach (Match match in Address().Matches(line))
-        {
-            string address = CutEnd(match.Value);
-            if (Uri.TryCreate(address, UriKind.Absolute, out _))
-            {
-                parts.Add(new TextPart(line[partStart..match.Index]));
-                parts.Add(new TextPart(address, [new LinkMark(new LinkTarget(address))]));
-                partStart = match.Index + address.Length;
-            }
-        }
-
-        parts.Add(new TextPart(line[partStart..]));
-        return parts.Where(part => part.Text.Length > 0).ToList();
-    }
-
-    private static string CutEnd(string address)
-    {
-        int length = address.Length;
-        while (EndsOutsideAddress(address.AsSpan(0, length)))
-        {
-            length--;
-        }
-
-        return address[..length];
-    }
-
-    private static bool EndsOutsideAddress(ReadOnlySpan<char> text)
-    {
-        char end = text[^1];
-        return OpeningBrackets.TryGetValue(end, out char opening)
-            ? text.Count(opening) < text.Count(end)
-            : SentenceMarks.Contains(end);
     }
 
     private static JiraSite Connect() => new JiraSite(ReadAddress(), ReadLogin());
@@ -283,16 +233,6 @@ internal static partial class Jira
     [method: JsonConstructor]
     private readonly record struct Transition(string Id, Status To);
 
-    private sealed record Document(IReadOnlyList<Paragraph> Content, string Type = "doc", int Version = FormatVersion);
-
-    private sealed record Paragraph(IReadOnlyList<TextPart> Content, string Type = "paragraph");
-
-    private sealed record TextPart(string Text, IReadOnlyList<LinkMark>? Marks = null, string Type = "text");
-
-    private sealed record LinkMark(LinkTarget Attrs, string Type = "link");
-
-    private sealed record LinkTarget(string Href);
-
     private sealed record AddedComment(string Id);
 
     private sealed record AssignableUser(string AccountId, string DisplayName);
@@ -302,9 +242,6 @@ internal static partial class Jira
         ByName,
         ByAccountId,
     }
-
-    [GeneratedRegex("""https?://[^\s<>"]+""", RegexOptions.IgnoreCase)]
-    private static partial Regex Address();
 
     [GeneratedRegex(@"^[A-Z][A-Z0-9_]*-[0-9]+\z")]
     private static partial Regex IssueKey();
