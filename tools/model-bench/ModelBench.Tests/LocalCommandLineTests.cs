@@ -109,6 +109,26 @@ public sealed class LocalCommandLineTests : IDisposable
         Assert.True(File.Exists(Path.Combine(results, StageReport.FileName)));
     }
 
+    [Fact]
+    public async Task Assert_a_first_stage_that_lacks_a_run_exits_as_stopped()
+    {
+        await using MockModelServer server = await MockModelServer.StartAsync();
+        MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+        File.Delete(Path.Combine(_programs.Path, "claude"));
+        WriteProgram("claude", "#!/bin/sh\nexit 1\n");
+        foreach (string ticket in FirstStage.TicketNames)
+        {
+            _repository.AddTicket(ticket);
+        }
+
+        ExitCode exitCode = await CreateCommandLine(claude, server.Address).RunAsync(
+            ["--wrappers", "claude", "--models", MockModelServer.Model],
+            _repository.Files.ProjectFolder);
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.Contains("# First stage", _output.ToString(), StringComparison.Ordinal);
+    }
+
     private CommandLine CreateCommandLine(MockSessions claude, Uri modelServer)
     {
         Dictionary<string, string> environment = UserEnvironment.Read();

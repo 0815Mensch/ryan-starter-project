@@ -74,31 +74,34 @@ public sealed class CommandLine(
         {
             ["--ticket"] = (command, value) => command with { TicketNames = [.. command.TicketNames, value] },
             ["--repeats"] = (command, value) => command with { Repeats = ParseNumber(value) },
-            ["--max-turns"] = (command, value) =>
+            [SharedOptions.MaxTurns] = (command, value) =>
                 command with { Limits = command.Limits with { Turns = ParseNumber(value) } },
-            ["--session-minutes"] = (command, value) =>
+            [SharedOptions.SessionMinutes] = (command, value) =>
                 command with { Limits = command.Limits with { SessionMinutes = ParseNumber(value) } },
-            ["--build-minutes"] = (command, value) =>
+            [SharedOptions.BuildMinutes] = (command, value) =>
                 command with { Limits = command.Limits with { BuildMinutes = ParseNumber(value) } },
-            ["--builds"] = (command, value) => command with { Builds = ParsePlace(value) },
-            ["--results"] = (command, value) => command with { ResultsFolder = ParseResultsFolder(value) },
+            [SharedOptions.Builds] = (command, value) => command with { Builds = ParsePlace(value) },
+            [SharedOptions.Results] = (command, value) => command with { ResultsFolder = ParseResultsFolder(value) },
         };
 
     public Uri ModelServer { get; init; } = OllamaServer.UsualAddress;
 
     public string SandboxProgramName { get; init; } = SandboxProgram.UsualName;
 
-    public static RunCommand Parse(IReadOnlyList<string> arguments, RepositoryFiles files)
+    public static RunCommand Parse(IReadOnlyList<string> arguments, RepositoryFiles files) =>
+        Parse(new NoStage(arguments), files);
+
+    private static RunCommand Parse(StageArguments arguments, RepositoryFiles files)
     {
         RunCommand command = new RunCommand(
-            Setups: [],
+            Setups: arguments.Setups,
             TicketNames: [],
             Repeats: UsualRepeats,
             Limits: UsualLimits,
             Builds: BuildPlace.Sandbox,
             ResultsFolder: Path.Combine(files.Root, ResultStore.FolderName),
             Task: BenchTask.Runs);
-        Queue<string> left = new Queue<string>(arguments);
+        Queue<string> left = new Queue<string>(arguments.CommandArguments);
         while (left.TryDequeue(out string? argument))
         {
             command = argument switch
@@ -123,7 +126,7 @@ public sealed class CommandLine(
         {
             RepositoryFiles files = FindRepository(currentFolder);
             StageArguments stage = StageArguments.Read(arguments);
-            RunCommand command = Parse(stage.CommandArguments, files);
+            RunCommand command = Parse(stage, files);
             return command.Task switch
             {
                 BenchTask.Report => await ReportAsync(command.ResultsFolder, files),
@@ -315,7 +318,7 @@ public sealed class CommandLine(
         RepeatedRuns repeated = new RepeatedRuns(run, options, TimeProvider.System, output);
         if (stage is NamedStage first)
         {
-            FirstStage firstStage = new FirstStage(repeated, files, command.ResultsFolder);
+            FirstStage firstStage = new FirstStage(repeated, run, files, command.ResultsFolder);
             StageReportResult report = await firstStage.RunAsync(first.Call.Wrappers, first.Call.Models);
             await output.WriteAsync(report.Markdown);
             return report.HasEveryRun ? ExitCode.Done : ExitCode.Stopped;

@@ -19,7 +19,7 @@ public abstract record TwoBest
                 .Take(PairSize),
         ];
         return able.Length == PairSize
-            ? new Pair(able[0], able[1])
+            ? new Pair(First: able[0], Second: able[1])
             : new NoPair("fewer than two wrappers with a passed run are not known to lack subagents.");
     }
 }

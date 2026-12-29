@@ -285,7 +285,7 @@ public sealed class StageReportTests : IDisposable
     private static StageReportResult Write(StageCall call, IReadOnlyList<RunResult> results)
     {
         Dictionary<StageRun, RunKey> currentKeys = results
-            .Select(result => new StageRun(result.Setup, result.Ticket))
+            .Select(result => new StageRun(Setup: result.Setup, Ticket: result.Ticket))
             .Distinct()
             .ToDictionary(run => run, _ => CurrentKey);
         return StageReport.Write(results, call, currentKeys);

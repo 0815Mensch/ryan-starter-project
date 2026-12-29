@@ -91,6 +91,25 @@ public sealed class FirstStageTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_stopped_stage_still_reports_the_stored_runs_it_did_not_reach()
+    {
+        await RunStageAsync(_sessions, Wrappers);
+        string first = new ResultStore(ResultsFolder).RunFolder(
+            FirstStage.TicketNames[0],
+            Setup.Parse("gpt-oss:20b@nothink~claude").Resolve(Winners.NoneRecorded),
+            repeat: 1,
+            BuildPlace.Sandbox);
+        Directory.Delete(first, recursive: true);
+        MockSessions broken = new MockSessions(_ => MockSessions.Finish(""));
+
+        StageReportResult report = await RunStageAsync(broken, Wrappers);
+
+        Assert.False(report.HasEveryRun);
+        Assert.Contains("| claude | gpt-oss:20b@nothink | 3 of 4 | 1 |", report.Markdown, StringComparison.Ordinal);
+        Assert.Contains("| opencode | qwen3:8b@nothink | 4 of 4 | 0 |", report.Markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_a_second_call_starts_no_session_and_writes_the_two_best_anew()
     {
         await RunStageAsync(_sessions, Wrappers);
@@ -107,7 +126,6 @@ public sealed class FirstStageTests : IDisposable
     [Theory]
     [InlineData("haiku", "A Claude model is refused")]
     [InlineData("gpt-oss:20b,sonnet@low", "A Claude model is refused")]
-    [InlineData("gpt-oss:20b@think", "Thinking is off")]
     public async Task Assert_a_claude_model_is_refused(string models, string refusal)
     {
         ExitCode exitCode = await CallAsync("--wrappers", "claude", "--models", models);
@@ -131,6 +149,7 @@ public sealed class FirstStageTests : IDisposable
     [InlineData("--models gpt-oss:20b", "--models needs --wrappers")]
     [InlineData("--wrappers claude --models gpt-oss:20b qwen3:8b", "take no qwen3:8b")]
     [InlineData("--wrappers claude --models gpt-oss:20b --repeats 3", "take no --repeats")]
+    [InlineData("--wrappers claude --models gpt-oss:20b@think", "Thinking is off")]
     [InlineData("--wrappers claude --models gpt-oss:20b --builds local", "Not possible with --builds local")]
     [InlineData("--wrappers claude,codex --models gpt-oss:20b", "the wrapper codex")]
     public async Task Assert_a_call_the_stage_cannot_make_is_refused(string arguments, string refusal)
@@ -166,7 +185,7 @@ public sealed class FirstStageTests : IDisposable
             MockBuildHost.PassingAs(BuildPlace.Sandbox));
         TicketRun run = new TicketRun(_repository.Files, sessions, MockSessions.LoadModelAsync, options);
         RepeatedRuns repeated = new RepeatedRuns(run, options, TimeProvider.System, _output);
-        return new FirstStage(repeated, _repository.Files, ResultsFolder).RunAsync(wrappers, Models);
+        return new FirstStage(repeated, run, _repository.Files, ResultsFolder).RunAsync(wrappers, Models);
     }
 
     private Task<ExitCode> CallAsync(params string[] arguments) =>

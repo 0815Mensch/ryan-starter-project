@@ -62,7 +62,6 @@ public static class StageReport
         return new StageReportResult(string.Join("\n\n", blocks) + "\n", winner, best, hasEveryRun);
     }
 
-    // The other wrappers are free and open source, so Claude Code loses a tie.
     public static IReadOnlyList<WrapperRuns> Order(IEnumerable<WrapperRuns> wrappers) =>
     [
         .. wrappers
@@ -74,19 +73,20 @@ public static class StageReport
 
     private static bool IsCurrent(RunResult result, IReadOnlyDictionary<StageRun, RunKey> currentKeys) =>
         result is { Repeat: 1, Place: BuildPlace.Sandbox }
-        && currentKeys.TryGetValue(new StageRun(result.Setup, result.Ticket), out RunKey? key)
+        && currentKeys.TryGetValue(new StageRun(Setup: result.Setup, Ticket: result.Ticket), out RunKey? key)
         && key == result.Key;
 
     private static StageRow[] ListRows(IEnumerable<RunResult> current, StageCall call)
     {
         Dictionary<StageRun, RunResult> byRun =
-            current.ToDictionary(result => new StageRun(result.Setup, result.Ticket));
+            current.ToDictionary(result => new StageRun(Setup: result.Setup, Ticket: result.Ticket));
         return
         [
             .. call.Wrappers.SelectMany(wrapper => call.Models.Select(model =>
             {
                 string setup = StageCall.CreateSetup(model, wrapper).FolderName;
-                IEnumerable<StageRun> wanted = FirstStage.TicketNames.Select(ticket => new StageRun(setup, ticket));
+                IEnumerable<StageRun> wanted =
+                    FirstStage.TicketNames.Select(ticket => new StageRun(Setup: setup, Ticket: ticket));
                 return new StageRow(wrapper, model, [.. wanted.Where(byRun.ContainsKey).Select(run => byRun[run])]);
             })),
         ];
