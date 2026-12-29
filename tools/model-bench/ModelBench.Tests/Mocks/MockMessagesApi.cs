@@ -19,22 +19,14 @@ internal static class MockMessagesApi
         start["stop_reason"] = null;
         start["usage"] = DescribeUsage(answer, output: 0);
         await MockStream.WriteAsync(context, new JsonObject { ["type"] = "message_start", ["message"] = start });
-        if (answer is CutOffAnswer)
+        Task rest = answer switch
         {
-            await MockStream.CutOffAsync(context);
-        }
-        else if (answer is SilentAnswer)
-        {
-            await MockStream.WaitForTheReaderToLeaveAsync(context);
-        }
-        else if (answer is StreamErrorAnswer error)
-        {
-            await MockStream.WriteAsync(context, DescribeError(error.Message));
-        }
-        else
-        {
-            await StreamBlockAsync(context, answer);
-        }
+            CutOffAnswer => MockStream.CutOffAsync(context),
+            SilentAnswer => MockStream.WaitForTheReaderToLeaveAsync(context),
+            StreamErrorAnswer error => MockStream.WriteAsync(context, DescribeError(error.Message)),
+            _ => StreamBlockAsync(context, answer),
+        };
+        await rest;
     }
 
     private static async Task StreamBlockAsync(HttpContext context, MockAnswer answer)

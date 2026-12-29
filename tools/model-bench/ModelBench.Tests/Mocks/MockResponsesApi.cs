@@ -16,18 +16,14 @@ internal static class MockResponsesApi
     {
         context.Response.ContentType = "text/event-stream";
         await MockStream.WriteAsync(context, DescribeEvent("response.created", DescribeResponse("in_progress")));
-        if (answer is CutOffAnswer)
+        Task rest = answer switch
         {
-            await MockStream.CutOffAsync(context);
-        }
-        else if (answer is StreamErrorAnswer error)
-        {
-            await context.Response.WriteAsync($"data: {DescribeError(error.Message).ToJsonString()}\n\n");
-        }
-        else
-        {
-            await StreamItemAsync(context, answer);
-        }
+            CutOffAnswer => MockStream.CutOffAsync(context),
+            StreamErrorAnswer error => context.Response.WriteAsync(
+                $"data: {DescribeError(error.Message).ToJsonString()}\n\n"),
+            _ => StreamItemAsync(context, answer),
+        };
+        await rest;
     }
 
     private static async Task StreamItemAsync(HttpContext context, MockAnswer answer)
