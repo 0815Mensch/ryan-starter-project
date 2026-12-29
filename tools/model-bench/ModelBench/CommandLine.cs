@@ -27,6 +27,8 @@ public sealed class CommandLine(
 
     private const string JudgeFlag = "--judge";
 
+    private const string ReferenceFlag = "--reference";
+
     private static readonly Limits UsualLimits = new Limits(Turns: 200, SessionMinutes: 60, BuildMinutes: 10);
 
     private static readonly string Usage =
@@ -35,9 +37,11 @@ public sealed class CommandLine(
         modelbench --report [--results <folder>]
         modelbench {JudgeFlag} [options]
         modelbench {SelfTestFlag} [--ticket <name>]... [options]
+        modelbench {ReferenceFlag} [--ticket <name>]... [options]
         modelbench {RegradeFlag} [options]
           <setup>                writer[@level][/reviewer[@level]], such as haiku@low or haiku@low/opus@high
           {SelfTestFlag}            test the tickets themselves, all or those named
+          {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
                                  without a session
           --ticket <name>        a folder of tools/model-bench/tickets, once for each ticket; without it
@@ -95,6 +99,7 @@ public sealed class CommandLine(
                 SelfTestFlag => WithTask(command, BenchTask.SelfTest),
                 RegradeFlag => WithTask(command, BenchTask.Regrade),
                 JudgeFlag => WithTask(command, BenchTask.Judge),
+                ReferenceFlag => WithTask(command, BenchTask.Reference),
                 _ when argument.StartsWith("--", StringComparison.Ordinal) => SetOption(command, argument, left),
                 _ => command with { Setups = [.. command.Setups.Append(ParseSetup(argument)).Distinct()] },
             };
@@ -115,6 +120,7 @@ public sealed class CommandLine(
                 BenchTask.Report => await ReportAsync(command.ResultsFolder, files),
                 BenchTask.SelfTest => await RunSelfTestsAsync(command, files),
                 BenchTask.Regrade => await RegradeAsync(command, files),
+                BenchTask.Reference => await CreateReferencesAsync(command, files),
                 BenchTask.Judge =>
                     await new JudgeCommand(files, sessions, resolveModelAsync, output).RunAsync(command),
                 _ => await RunSetupsAsync(command, files),
@@ -148,7 +154,7 @@ public sealed class CommandLine(
         command.Task is BenchTask.Runs || command.Task == task
             ? command with { Task = task }
             : throw new FormatException(
-                $"--report, {JudgeFlag}, {RegradeFlag} and {SelfTestFlag} cannot be used together.");
+                $"--report, {JudgeFlag}, {ReferenceFlag}, {RegradeFlag} and {SelfTestFlag} cannot be used together.");
 
     private static RunCommand CheckSetups(RunCommand command)
     {
@@ -164,6 +170,10 @@ public sealed class CommandLine(
                 $"{RegradeFlag} grades in the sandbox: leave --builds out.",
             (BenchTask.Regrade, _) when command.TicketNames.Count > 0 =>
                 $"{RegradeFlag} takes no --ticket: it grades every current local result.",
+            (BenchTask.Reference, > 0) => $"{ReferenceFlag} takes no setup: its sessions are fixed.",
+            (BenchTask.Reference, _) when command.Builds == BuildPlace.Bubblewrap =>
+                $"{ReferenceFlag} uses skills, which --builds bwrap refuses.",
+            (BenchTask.Reference, _) => Reference.SolvingSetup.RefuseUnbuilt(),
             (BenchTask.Judge, > 0) => $"{JudgeFlag} takes no setup: it scores the stored results.",
             (BenchTask.Judge, _) when command.TicketNames.Count > 0 =>
                 $"{JudgeFlag} takes no --ticket: it scores every current passing change.",
@@ -233,6 +243,11 @@ public sealed class CommandLine(
     private static Ticket[] FindTickets(IReadOnlyList<string> names, RepositoryFiles files) =>
         [.. names.Select(name => FindTicket(name, files))];
 
+    private static IReadOnlyList<Ticket> SelectTickets(RunCommand command, RepositoryFiles files) =>
+        command.TicketNames.Count == 0
+            ? Ticket.ReadAll(files.BenchFolder)
+            : FindTickets(command.TicketNames, files);
+
     private IBuildHost CreateBuildHost(RunCommand command, RepositoryFiles files) => command.Builds switch
     {
         BuildPlace.Sandbox =>
@@ -261,15 +276,21 @@ public sealed class CommandLine(
 
     private async Task<ExitCode> RunSelfTestsAsync(RunCommand command, RepositoryFiles files)
     {
-        IReadOnlyList<Ticket> tickets = command.TicketNames.Count == 0
-            ? Ticket.ReadAll(files.BenchFolder)
-            : FindTickets(command.TicketNames, files);
+        IReadOnlyList<Ticket> tickets = SelectTickets(command, files);
         SelfTest selfTest = new SelfTest(
             files,
             CreateBuildHost(command, files),
             TimeSpan.FromMinutes(command.Limits.BuildMinutes),
             output);
         return await selfTest.AreReadyAsync(tickets) ? ExitCode.Done : ExitCode.Stopped;
+    }
+
+    private async Task<ExitCode> CreateReferencesAsync(RunCommand command, RepositoryFiles files)
+    {
+        ResultStore store = new ResultStore(Path.Combine(command.ResultsFolder, Reference.StoreFolder));
+        RunOptions runOptions = CreateOptions(command, files) with { Store = store };
+        Reference reference = new Reference(files, sessions, resolveModelAsync, runOptions, output);
+        return await reference.AreCreatedAsync(SelectTickets(command, files)) ? ExitCode.Done : ExitCode.Stopped;
     }
 
     private async Task<ExitCode> RegradeAsync(RunCommand command, RepositoryFiles files)
@@ -297,29 +318,4 @@ public sealed class CommandLine(
             : await runs.ClimbAsync(command.Setups, Ticket.ReadAll(files.BenchFolder));
         return isDone ? ExitCode.Done : ExitCode.Stopped;
     }
-}
-
-public sealed record RunCommand(
-    IReadOnlyList<Setup> Setups,
-    IReadOnlyList<string> TicketNames,
-    int Repeats,
-    Limits Limits,
-    BuildPlace Builds,
-    string ResultsFolder,
-    BenchTask Task);
-
-public enum BenchTask
-{
-    Runs,
-    SelfTest,
-    Report,
-    Regrade,
-    Judge,
-}
-
-public enum ExitCode
-{
-    Done,
-    Stopped,
-    WrongCall,
 }

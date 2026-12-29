@@ -9,10 +9,14 @@ public sealed partial record CodeChange(string Text, string Hash)
 {
     public static CodeChange Of(string diff)
     {
-        string lines = diff.Replace("\r\n", "\n", StringComparison.Ordinal);
-        string code = string.Concat(FileStart().Split(lines).Where(IsCode));
-        string text = StrayLineBreak().Replace(code, found => Escape(found.Value[0]));
+        string text = StrayLineBreak().Replace(KeepCode(diff), found => Escape(found.Value[0]));
         return new CodeChange(Text: text, Hash: HashText(text));
+    }
+
+    public static string KeepCode(string diff)
+    {
+        string lines = diff.Replace("\r\n", "\n", StringComparison.Ordinal);
+        return string.Concat(FileStart().Split(lines).Where(IsCode));
     }
 
     public static string HashText(string text) =>

@@ -804,6 +804,8 @@ Assert_a_skilled_fix_round_ends_with_the_reply_line()
 - [ ] Run `-- --reference --builds local` for the four first tickets (Tasks 18 to 21), read each new `reference.diff`, then `-- --self-test --builds local`: all four `Ready`. Their author's references are replaced in this pull request.
 - [ ] Verify; commit `<KEY> Model benchmark: reference solutions`.
 
+The code is built (29 Dec 2026); the real runs are not. `--reference` is refused while `Setup.RefuseUnbuilt` refuses skills, so it starts working with Task 10. Left for after Task 10: run it for the four first tickets and `2-1-opening-hours`, read each `reference.diff`, run the self-test, and mark no reference as "by the author" any more. Task 10 also takes over the `BLOCKED` reading in `Reference` (`BlockedWatch`) with its `ReplyLine` and the stored reply.
+
 ### Task 22: Ladder (criterion 5)
 
 **Files:** Create `Running/Ladder.cs`; tests `LadderTests.cs`; modify `CommandLine.cs` (`--ticket` becomes optional and may be given more than once: `RunCommand.TicketName` becomes `IReadOnlyList<string> TicketNames`), `CommandLineTests.cs`, `Mocks/MockRepository.cs` (`AddTicket(string name)`: a ticket with a reference), the README and the wiki page. `--self-test` tests each ticket named; the `--repeats` refusal is for runs only. The loops over the setups go into `Running/SetupRuns.cs`, so that `CommandLine.cs` stays under 300 lines. In `Assert_a_missing_or_unknown_ticket_names_the_known_ones` the case without `--ticket` is dropped: that call now climbs.
