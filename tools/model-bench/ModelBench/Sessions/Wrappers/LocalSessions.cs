@@ -8,7 +8,9 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
     public async Task<SessionRun> RunAsync(SessionRequest request)
     {
         IWrapperLaunch launch = WrapperLaunches.Find(request.Wrapper);
-        ProcessRequest command = launch.Prepare(request, Path.Combine(request.WorkFolder, "home"));
+        string homeFolder = Path.Combine(request.WorkFolder, "home");
+        Directory.CreateDirectory(homeFolder);
+        ProcessRequest command = launch.Prepare(request, homeFolder);
         ProxySettings settings = new ProxySettings(
             services.ServerAddress,
             request.Model,
@@ -36,6 +38,7 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
         ProcessOutcome process,
         ProxyUsage usage)
     {
+        await SharedCopy.RemoveTrapsAsync(request.WorkFolder);
         WrapperResult result = launch.Read(process);
         bool isServerUp = result.Outcome is not Broken || await CanLoadAsync(request.Model);
         return CreateRun(
@@ -62,16 +65,19 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
         SessionRequest request,
         ProcessOutcome process,
         WrapperResult result,
-        ProxyUsage usage)
-    {
-        // Its tool calls are left out: the runner would stop, since no guard has logged them.
-        Transcript transcript = Transcript.Read("") with
+        ProxyUsage usage) =>
+        new LocalRun(
+            process,
+            CreateTranscriptWithoutToolCalls(request.Wrapper, result.SessionId),
+            result.Outcome,
+            usage);
+
+    private Transcript CreateTranscriptWithoutToolCalls(Wrapper wrapper, string sessionId) =>
+        Transcript.Read("") with
         {
-            SessionId = result.SessionId,
-            WrapperVersion = services.WrapperVersions[WrapperLaunches.Find(request.Wrapper).Program],
+            SessionId = sessionId,
+            WrapperVersion = services.WrapperVersions[WrapperLaunches.Find(wrapper).Program],
         };
-        return new LocalRun(process, transcript, result.Outcome, usage);
-    }
 }
 
 public sealed record LocalServices(

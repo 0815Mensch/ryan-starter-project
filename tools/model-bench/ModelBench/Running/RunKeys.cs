@@ -17,6 +17,7 @@ public sealed class RunKeys(
         LoadedModel writer = await loadModelAsync(setup.Writer);
         LoadedModel reviewer =
             setup.Reviewer is WithReviewer named ? await loadModelAsync(named.Model) : NoModel;
+        int largestContextSize = Math.Max(writer.ContextSize, reviewer.ContextSize);
         return RunKey.Of(new RunInputs(
             Files: files,
             Ticket: ticket,
@@ -27,9 +28,7 @@ public sealed class RunKeys(
                 Subagents: setup.UsesSkills ? await ResolveSubagentsAsync() : SubagentIds.None),
             Limits: limits,
             Place: place,
-
-            // A model's size is the server's or its own smaller limit, so the largest shows any change of the server's.
-            ContextTokens: Math.Max(writer.ContextSize, reviewer.ContextSize),
+            ContextTokens: largestContextSize,
             RuleSources: RuleSource.ReadEmbedded())
         {
             Sandbox = sandbox,

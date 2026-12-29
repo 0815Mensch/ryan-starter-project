@@ -6,22 +6,22 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class ClaudeCodeLaunchTests : IDisposable
+public sealed class ClaudeCodeLaunchTests
 {
-    private readonly TemporaryFolder _work = TemporaryFolder.Create("test-launch");
+    private const string WorkFolder = "/work";
+
+    private const string CopyFolder = WorkFolder + "/copy";
+
+    private const string HomeFolder = WorkFolder + "/home";
+
+    private const string TempFolder = WorkFolder + "/tmp";
+
+    private const string GitSettings = WorkFolder + "/git-settings";
 
     private readonly ClaudeCodeLaunch _launch = new ClaudeCodeLaunch();
 
-    private string HomeFolder => Path.Combine(_work.Path, "home");
-
-    private string TempFolder => Path.Combine(_work.Path, "tmp");
-
-    private string GitSettings => Path.Combine(_work.Path, "git-settings");
-
-    public void Dispose() => _work.Dispose();
-
     [Fact]
-    public void Assert_claude_code_in_the_sandbox_gets_these_arguments_and_an_empty_config_folder()
+    public void Assert_claude_code_in_the_sandbox_gets_these_arguments_and_its_own_config_folder()
     {
         ProcessRequest command = Prepare(CreateRequest());
 
@@ -41,11 +41,10 @@ public sealed class ClaudeCodeLaunchTests : IDisposable
             ],
             command.Arguments);
         Assert.Equal(HomeFolder, command.Environment["CLAUDE_CONFIG_DIR"]);
-        Assert.Empty(Directory.EnumerateFileSystemEntries(HomeFolder));
         Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_CLAUDE_MDS"]);
         Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]);
         Assert.Equal("Mend the shelf", command.Input);
-        Assert.Equal(_work.Path, command.Folder);
+        Assert.Equal(CopyFolder, command.Folder);
         Assert.Equal(TimeSpan.FromMinutes(3), command.TimeLimit);
     }
 
@@ -79,17 +78,11 @@ public sealed class ClaudeCodeLaunchTests : IDisposable
         Assert.Contains("--effort high", JoinArguments(CreateRequest("high")), StringComparison.Ordinal);
 
     [Fact]
-    public void Assert_a_resumed_session_names_its_id_and_keeps_its_config_folder()
-    {
-        Prepare(CreateRequest());
-        string earlier = Path.Combine(HomeFolder, "earlier.jsonl");
-        File.WriteAllText(earlier, "{}");
-
-        string arguments = JoinArguments(CreateRequest() with { ResumeId = "earlier" });
-
-        Assert.EndsWith("--resume earlier", arguments, StringComparison.Ordinal);
-        Assert.True(File.Exists(earlier), "The transcript that a resume reads is gone.");
-    }
+    public void Assert_a_resumed_session_names_its_id() =>
+        Assert.EndsWith(
+            "--resume earlier",
+            JoinArguments(CreateRequest() with { ResumeId = "earlier" }),
+            StringComparison.Ordinal);
 
     [Fact]
     public void Assert_only_variables_of_the_runner_reach_the_sandbox()
@@ -112,8 +105,9 @@ public sealed class ClaudeCodeLaunchTests : IDisposable
             ExtraEnvironment = new Dictionary<string, string> { ["GIT_CONFIG_GLOBAL"] = settings },
         };
 
-        ProcessRequest command = Prepare(request);
+        ProcessRequest command = _launch.Prepare(request, @"C:\Users\oak\work\home");
 
+        Assert.Equal("/c/Users/oak/work/home", command.Environment["CLAUDE_CONFIG_DIR"]);
         Assert.Equal("/c/Users/oak/work/git-settings", command.Environment["GIT_CONFIG_GLOBAL"]);
         Assert.Equal("/c/Users/oak/work/tmp", command.Environment["TMPDIR"]);
     }
@@ -144,8 +138,8 @@ public sealed class ClaudeCodeLaunchTests : IDisposable
 
     private string JoinArguments(SessionRequest request) => string.Join(' ', Prepare(request).Arguments);
 
-    private SessionRequest CreateRequest(string level = "nothink") => new SessionRequest(
-        Folder: _work.Path,
+    private static SessionRequest CreateRequest(string level = "nothink") => new SessionRequest(
+        Folder: CopyFolder,
         TempFolder: TempFolder,
         Model: new ModelChoice(MockModelServer.Model, level),
         ExactModel: $"{MockModelServer.Model}@{MockModelServer.Digest}",

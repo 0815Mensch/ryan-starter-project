@@ -31,6 +31,7 @@ public sealed class LocalRunKeyTests : IDisposable
 
     [Theory]
     [InlineData("LocalSessions.cs")]
+    [InlineData("IWrapperLaunch.cs")]
     [InlineData("ClaudeCodeLaunch.cs")]
     public void Assert_a_changed_wrapper_file_gives_a_new_key_for_local_setups_only(string file) =>
         AssertOnlyLocalKeysChange($".Sessions.Wrappers.{file}");

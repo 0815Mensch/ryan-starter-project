@@ -68,7 +68,7 @@ Any model name that is not one of Claude's is a model that Ollama serves, as wri
 
 Each session of a local model runs in a new sandbox, and so does each fix after a review. The sandbox shares only [the work folder](#the-folder-a-model-works-in) and reaches only the runner's proxy, at port 11500. Inside, nothing is refused: there is no shell list, no guard and no path flag. A Claude model in the same setup still runs on this computer, but the build place must be the sandbox: `--builds local` and `bwrap` are refused.
 
-The runner trusts nothing such a session leaves. It takes only the plain files into a new copy, with every instruction and settings file as in the start, before it makes the diff, asks a reviewer or grades.
+The runner trusts nothing such a session leaves. It takes only the plain files of the copy, no links or pipes, into a new copy, with every instruction and settings file as in the start, before it makes the diff, asks a reviewer or grades.
 
 The wrapper is the tool that runs the model. `~<wrapper>` after the setup names it:
 

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sandbox;
@@ -188,6 +189,70 @@ public sealed class LocalSessionsTests
     }
 
     [Fact]
+    public async Task Assert_a_link_in_place_of_the_copy_leads_to_no_file_of_the_computer()
+    {
+        const string secret = "the key of the shed";
+        using TemporaryFolder outside = TemporaryFolder.Create("test-outside");
+        TestFile.Write(Path.Combine(outside.Path, "secret.txt"), secret);
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
+        run.Work = call =>
+        {
+            Directory.Delete(call.Command.Folder, recursive: true);
+            LinkOrSkip.CreateFolderLink(call.Command.Folder, outside.Path);
+            return call.AnswerAsync("Done.");
+        };
+
+        await run.RunToResultAsync();
+
+        Assert.DoesNotContain(secret, run.ReadRunFile(ResultStore.ChangeFile), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(outside.Path, "secret.txt")), "The runner deleted through the link.");
+    }
+
+    [Fact]
+    public async Task Assert_a_deleted_copy_is_graded_as_work_without_files()
+    {
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
+        run.Work = call =>
+        {
+            Directory.Delete(call.Command.Folder, recursive: true);
+            return call.AnswerAsync("Done.");
+        };
+
+        await run.RunToResultAsync();
+
+        Assert.Contains(
+            "deleted file mode 100644",
+            run.ReadRunFile(ResultStore.ChangeFile),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task Assert_a_pipe_in_the_copy_does_not_hold_up_the_runner()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no pipes in folders.");
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
+        run.Work = async call =>
+        {
+            await ProcessRunner.RunAsync(new ProcessRequest(
+                FileName: "mkfifo",
+                Arguments: ["src/pipe"],
+                Environment: new Dictionary<string, string>(),
+                Folder: call.Command.Folder,
+                Input: "",
+                TimeLimit: TimeSpan.FromSeconds(30)));
+            Assert.True(File.Exists(Path.Combine(call.Command.Folder, "src/pipe")), "No pipe was made.");
+            return await call.AnswerAsync("Done.");
+        };
+
+        RunResult result = await run.RunToResultAsync().WaitAsync(
+            TimeSpan.FromSeconds(60),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsPassed);
+    }
+
+    [Fact]
     public async Task Assert_claude_roles_always_run_on_the_computer()
     {
         await using MockLocalRun run = await MockLocalRun.StartAsync("haiku/gpt-oss:20b");
@@ -220,10 +285,18 @@ public sealed class LocalSessionsTests
         await using MockLocalRun run = await MockLocalRun.StartAsync("gpt-oss:20b/gpt-oss:20b@think");
         Queue<string> replies = new Queue<string>(
             ["Done.", MockReviewedRun.FindsFault, "Fixed.", MockReviewedRun.FindsNothing]);
-        run.Work = call => call.AnswerAsync(replies.Dequeue());
+        List<int> filesInHome = [];
+        run.Work = call =>
+        {
+            string home = call.Command.Environment["CLAUDE_CONFIG_DIR"];
+            filesInHome.Add(Directory.GetFiles(home).Length);
+            TestFile.Write(Path.Combine(home, "session.jsonl"), "{}");
+            return call.AnswerAsync(replies.Dequeue());
+        };
 
         RunResult result = await run.RunToResultAsync();
 
+        Assert.Equal([0, 0, 1, 0], filesInHome);
         ProcessRequest first = run.Sandbox.Commands[0];
         ProcessRequest fix = run.Sandbox.Commands[2];
         Assert.Equal(4, run.Sandbox.Commands.Count);

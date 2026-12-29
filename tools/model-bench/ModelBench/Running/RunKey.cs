@@ -151,15 +151,17 @@ public sealed record RuleSource(string Name, string Text)
 
     private bool IsForTheModels(Setup setup)
     {
-        bool isOfClaudeCode = IsPartOf(".Sessions.ClaudeCommand.");
-        bool isOfLocalRoles = isOfClaudeCode || IsPartOf(".Local.") || IsPartOf(".Sessions.Wrappers.");
-        return !isOfLocalRoles || (setup.HasLocalRole && !IsOfAnotherWrapper(setup.LocalWrapper, isOfClaudeCode));
+        bool isOfLocalRoles =
+            IsPartOf(".Local.") || IsPartOf(".Sessions.Wrappers.") || IsStartOf(Wrapper.ClaudeCode);
+        return !isOfLocalRoles || (setup.HasLocalRole && !IsStartOfAnother(setup.LocalWrapper));
     }
 
-    private bool IsOfAnotherWrapper(Wrapper used, bool isOfClaudeCode) =>
-        isOfClaudeCode
-            ? used != Wrapper.ClaudeCode
-            : IsPartOf("Launch.") && !IsPartOf($".Sessions.Wrappers.{used}Launch.");
+    private bool IsStartOfAnother(Wrapper used) =>
+        Array.Exists(Enum.GetValues<Wrapper>(), wrapper => wrapper != used && IsStartOf(wrapper));
+
+    private bool IsStartOf(Wrapper wrapper) =>
+        IsPartOf($".Sessions.Wrappers.{wrapper}Launch.")
+        || (wrapper == Wrapper.ClaudeCode && IsPartOf(".Sessions.ClaudeCommand."));
 
     private bool IsPartOf(string part) => Name.Contains(part, StringComparison.Ordinal);
 

@@ -13,17 +13,14 @@ public sealed class ClaudeCodeLaunch : IWrapperLaunch
 
     public string Program => "claude";
 
-    public ProcessRequest Prepare(SessionRequest request, string homeFolder)
-    {
-        Directory.CreateDirectory(homeFolder);
-        return new ProcessRequest(
+    public ProcessRequest Prepare(SessionRequest request, string homeFolder) =>
+        new ProcessRequest(
             FileName: Program,
             Arguments: ClaudeCommand.ListArguments(request with { SettingsFile = "" }, "bypassPermissions"),
             Environment: CreateEnvironment(request, homeFolder),
             Folder: request.Folder,
             Input: request.Prompt,
             TimeLimit: request.TimeLeft);
-    }
 
     public RequestCap LimitRequests(SessionRequest request) =>
         RequestCap.ForClaudeCode(request.Skills, request.TurnsLeft);
