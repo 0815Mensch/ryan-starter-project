@@ -81,7 +81,10 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("local, sandbox, bwrap", "haiku", "--builds", "cloud")]
     [InlineData("a reviewer", "haiku/sonnet")]
     [InlineData("a local model", "gpt-oss:20b", "--builds", "local")]
+    [InlineData("takes no setup", "haiku", "--report")]
     [InlineData("takes no setup", "--self-test", "haiku")]
+    [InlineData("cannot be used together", "--report", "--self-test")]
+    [InlineData("cannot be used together", "--self-test", "--report")]
     public void Assert_a_wrong_call_is_refused_with_the_reason(string reason, params string[] arguments)
     {
         FormatException refusal =
@@ -130,6 +133,46 @@ public sealed class CommandLineTests : IDisposable
 
         Assert.Equal(ExitCode.Done, exitCode);
         Assert.Equal([1, 2], Store.ReadAll().Select(result => result.Repeat));
+    }
+
+    [Fact]
+    public async Task Assert_the_report_of_a_run_is_printed_and_saved()
+    {
+        await RunAsync("session.jsonl", "haiku", "--ticket", MockRepository.TicketName, "--builds", "local");
+
+        ExitCode exitCode = await RunAsync("session.jsonl", "--report");
+
+        Assert.Equal(ExitCode.Done, exitCode);
+        string saved = await ReadReportAsync(Path.Combine(_repository.Files.Root, ResultStore.FolderName));
+        Assert.Contains("| haiku@low |", saved, StringComparison.Ordinal);
+        Assert.EndsWith(saved, _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_report_of_an_empty_results_folder_says_so()
+    {
+        string results = Path.Combine(_repository.Files.Root, "other", "bench-results");
+
+        ExitCode exitCode = await RunAsync("session.jsonl", "--report", "--results", results);
+
+        Assert.Equal(ExitCode.Done, exitCode);
+        string saved = await ReadReportAsync(results);
+        Assert.Contains("No results to show.", saved, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_ticket_without_results_does_not_stop_the_report()
+    {
+        string broken = Path.Combine(_repository.Files.BenchFolder, "tickets", "3-1-broken");
+        Directory.CreateDirectory(broken);
+        await File.WriteAllTextAsync(
+            Path.Combine(broken, "start.diff"),
+            "not a diff",
+            TestContext.Current.CancellationToken);
+
+        ExitCode exitCode = await RunAsync("session.jsonl", "--report");
+
+        Assert.Equal(ExitCode.Done, exitCode);
     }
 
     [Fact]
@@ -200,6 +243,9 @@ public sealed class CommandLineTests : IDisposable
 
         Assert.Equal(ExitCode.Stopped, await commandLine.RunAsync(["haiku"], elsewhere.Path));
     }
+
+    private static Task<string> ReadReportAsync(string resultsFolder) =>
+        File.ReadAllTextAsync(Path.Combine(resultsFolder, "report.md"), TestContext.Current.CancellationToken);
 
     private Task<ExitCode> RunAsync(string fixture, params string[] arguments) =>
         RunAsync(new MockSessions(_ => MockSessions.ReadFixture(fixture)), arguments);

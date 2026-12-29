@@ -23,21 +23,23 @@ public sealed record RunKey(string Ticket, string Shared)
     ];
 
     public static RunKey Of(RunInputs inputs) =>
-        new RunKey(Ticket: Hash(ListTicketContent(inputs)), Shared: Hash(ListSharedContent(inputs)));
+        new RunKey(Ticket: HashTicket(inputs.Files, inputs.Ticket), Shared: Hash(ListSharedContent(inputs)));
+
+    public static string HashTicket(RepositoryFiles files, Ticket ticket) => Hash(ListTicketContent(files, ticket));
 
     private static string Hash<T>(T content) =>
         Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(content)));
 
-    private static List<KeyFile> ListTicketContent(RunInputs inputs)
+    private static List<KeyFile> ListTicketContent(RepositoryFiles files, Ticket ticket)
     {
         using TemporaryFolder workFolder = TemporaryFolder.Create("key");
-        Workspace workspace = Workspace.Create(inputs.Files, inputs.Ticket, workFolder);
-        IEnumerable<string> buildRules = inputs.Files.BuildRules.Select(rule => Path.GetFileName(rule));
+        Workspace workspace = Workspace.Create(files, ticket, workFolder);
+        IEnumerable<string> buildRules = files.BuildRules.Select(rule => Path.GetFileName(rule));
         IEnumerable<string> project = workspace.ListModelFiles().Except(buildRules, StringComparer.Ordinal);
         return
         [
             .. project.SelectMany(file => ReadFiles(workspace.Root, file)),
-            .. TicketInputs.SelectMany(path => ReadFiles(inputs.Ticket.Folder, path)),
+            .. TicketInputs.SelectMany(path => ReadFiles(ticket.Folder, path)),
         ];
     }
 
