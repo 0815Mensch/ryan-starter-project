@@ -1,3 +1,4 @@
+using System.Globalization;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sandbox;
@@ -225,9 +226,10 @@ public sealed class SkilledCopyTests : IDisposable
     {
         Workspace copy = CreateCopy(CopyKind.WithSkills);
 
-        string dates = RunGit(copy, "log", "-1", "--format=%ad %cd", "--date=iso-strict").Trim();
+        string[] dates = RunGit(copy, "log", "-1", "--format=%aI %cI").Split(' ');
 
-        Assert.Equal($"{Git.FixedDate} {Git.FixedDate}", dates);
+        DateTimeOffset start = DateTimeOffset.Parse(Git.FixedDate, CultureInfo.InvariantCulture);
+        Assert.Equal([start, start], dates.Select(date => DateTimeOffset.Parse(date, CultureInfo.InvariantCulture)));
     }
 
     [Fact]
