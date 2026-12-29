@@ -31,7 +31,7 @@ The coordinating session moves the tickets.
 |---|---|
 | Preparation | It is created |
 | In Progress | Work starts |
-| Human Review | The pull request is ready: its final or combined review is clean and its Proof of testing is posted |
+| Human Review | The pull request is ready: its final, combined or docs review is clean and its Proof of testing is posted |
 | Human Test | The user tests it |
 | Second Human Test | The pull request is merged; a second tester tests it |
 | Done | The second tester has approved. Never before |

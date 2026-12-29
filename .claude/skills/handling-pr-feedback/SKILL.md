@@ -9,7 +9,7 @@ Each review thread that needs a change gets exactly one commit of its own, and t
 
 ## Watching the PR
 
-A session watches its PR (subscribed with `subscribe_pr_activity`) only while it works on it. It unsubscribes just before its READY line (coordinating-subagents, "Messages and reports"). Comments that come later are read at the coordinating session's daily check, or when the user says they commented; a comment that needs a change goes to a small fresh session, which follows this skill.
+A session watches its PR (subscribed with `subscribe_pr_activity`) only while it works on it. It subscribes when it opens the PR or works on it again, and unsubscribes (`unsubscribe_pr_activity`) just before its READY line, then stays unsubscribed. Comments that come later are read at the coordinating session's daily check, or when the user says they commented; a comment that needs a change goes to a small fresh session, which follows this skill.
 
 ## Per thread
 
