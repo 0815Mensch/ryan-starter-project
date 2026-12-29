@@ -13,6 +13,8 @@ public sealed class SharedCodeHashTests : IDisposable
 
     private const string SoupFile = "soup.cs";
 
+    private const string BreadFile = "bread.cs";
+
     private const string Recipe = "chop\nsimmer\n";
 
     private readonly string _sharedFolder = Directory.CreateTempSubdirectory().FullName;
@@ -70,11 +72,11 @@ public sealed class SharedCodeHashTests : IDisposable
     public void Assert_a_renamed_empty_file_changes_the_hash()
     {
         WriteSharedFile(name: SoupFile, content: Recipe);
-        WriteSharedFile(name: "bread.cs", content: "");
+        WriteSharedFile(name: BreadFile, content: "");
         string hashBefore = ComputeHash(_sharedFolder);
 
         File.Move(
-            sourceFileName: Path.Combine(_sharedFolder, "bread.cs"),
+            sourceFileName: Path.Combine(_sharedFolder, BreadFile),
             destFileName: Path.Combine(_sharedFolder, "roll.cs"));
 
         Assert.NotEqual(hashBefore, ComputeHash(_sharedFolder));

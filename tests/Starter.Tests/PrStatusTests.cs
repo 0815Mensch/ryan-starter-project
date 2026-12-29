@@ -17,6 +17,8 @@ public sealed partial class PrStatusTests : IDisposable
 
     private const int ReadAtOnce = 8;
 
+    private const string SoupTitle = "Add soup";
+
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
 
     private readonly MockGh _gh;
@@ -177,9 +179,6 @@ public sealed partial class PrStatusTests : IDisposable
         _gh.Answer(MockGh.BuildPagePath($"{path}/status?", page: 1), JsonSerializer.Serialize(new { statuses }));
     }
 
-    private void ListNumberedPullRequests(int count) =>
-        ListPullRequests(Enumerable.Range(1, count).Select(number => Pull(number, "Add soup")).ToArray());
-
     private void AnswerNumberedPullRequests(int count)
     {
         ListNumberedPullRequests(count);
@@ -188,6 +187,9 @@ public sealed partial class PrStatusTests : IDisposable
             AnswerPullRequest(number, mergeable: true);
         }
     }
+
+    private void ListNumberedPullRequests(int count) =>
+        ListPullRequests(Enumerable.Range(1, count).Select(number => Pull(number, SoupTitle)).ToArray());
 
     private void LetOnlyTheFirstFinishBeforeTheNinthIsAsked()
     {

@@ -63,22 +63,22 @@ public sealed partial class PrStatusTests
     [Fact]
     public void Assert_the_checks_of_each_pull_request_are_summed_up()
     {
-        ListPullRequests(ChecksCases.Index()
-            .Select(entry => Pull(entry.Index + 1, "Add soup", commit: BuildCommit(entry.Index + 1)))
+        ListPullRequests(NumberCases(ChecksCases)
+            .Select(pull => Pull(pull.PullNumber, SoupTitle, commit: BuildCommit(pull.PullNumber)))
             .ToArray());
-        foreach ((int index, ChecksCase checks) in ChecksCases.Index())
+        foreach ((int number, ChecksCase checks) in NumberCases(ChecksCases))
         {
-            AnswerPullRequest(number: index + 1, mergeable: checks.Mergeable);
-            AnswerChecks(new { check_runs = checks.Runs }, checks.Statuses, commit: BuildCommit(index + 1));
+            AnswerPullRequest(number, mergeable: checks.Mergeable);
+            AnswerChecks(new { check_runs = checks.Runs }, checks.Statuses, commit: BuildCommit(number));
         }
 
         ProgramRun run = RunScript();
 
         Assert.Equal(
-            string.Concat(ChecksCases.Index().Select(entry => BuildLine(entry.Index + 1) with
+            string.Concat(NumberCases(ChecksCases).Select(pull => BuildLine(pull.PullNumber) with
             {
-                Mergeable = entry.Item.MergeableWord,
-                Checks = entry.Item.Checks,
+                Mergeable = pull.Case.MergeableWord,
+                Checks = pull.Case.Checks,
             })),
             run.Output);
     }
@@ -87,18 +87,18 @@ public sealed partial class PrStatusTests
     public void Assert_review_and_proof_are_read_from_the_comments()
     {
         ListNumberedPullRequests(CommentsCases.Length);
-        foreach ((int index, CommentsCase read) in CommentsCases.Index())
+        foreach ((int number, CommentsCase read) in NumberCases(CommentsCases))
         {
-            AnswerPullRequest(number: index + 1, mergeable: true, read.Comments);
+            AnswerPullRequest(number, mergeable: true, read.Comments);
         }
 
         ProgramRun run = RunScript();
 
         Assert.Equal(
-            string.Concat(CommentsCases.Index().Select(entry => BuildLine(entry.Index + 1) with
+            string.Concat(NumberCases(CommentsCases).Select(pull => BuildLine(pull.PullNumber) with
             {
-                Review = entry.Item.Review,
-                Proof = entry.Item.Proof,
+                Review = pull.Case.Review,
+                Proof = pull.Case.Proof,
             })),
             run.Output);
     }
@@ -107,16 +107,16 @@ public sealed partial class PrStatusTests
     public void Assert_only_comments_of_trusted_authors_count()
     {
         AnswerNumberedPullRequests(AuthorCases.Length);
-        foreach ((int index, AuthorCase comment) in AuthorCases.Index())
+        foreach ((int number, AuthorCase comment) in NumberCases(AuthorCases))
         {
-            _comments.Add(pullNumber: index + 1, body: $"Proof of testing {Short}", authorAssociation: comment.Author);
+            _comments.Add(pullNumber: number, body: $"Proof of testing {Short}", authorAssociation: comment.Author);
         }
 
         ProgramRun run = RunScript();
 
         Assert.Equal(
-            string.Concat(AuthorCases.Index()
-                .Select(entry => BuildLine(entry.Index + 1) with { Proof = entry.Item.Proof })),
+            string.Concat(NumberCases(AuthorCases)
+                .Select(pull => BuildLine(pull.PullNumber) with { Proof = pull.Case.Proof })),
             run.Output);
     }
 
@@ -138,6 +138,9 @@ public sealed partial class PrStatusTests
             run.Output);
     }
 
+    private static IEnumerable<NumberedCase<TCase>> NumberCases<TCase>(TCase[] cases) =>
+        cases.Select((item, index) => new NumberedCase<TCase>(PullNumber: index + 1, Case: item));
+
     private static string BuildCommit(int number) => $"{number:x40}";
 
     private static object BuildRun(string status, string? conclusion) => new { status, conclusion };
@@ -157,6 +160,8 @@ public sealed partial class PrStatusTests
 
     private sealed record AuthorCase(string Author, string Proof);
 
+    private sealed record NumberedCase<TCase>(int PullNumber, TCase Case);
+
     private sealed record ListedLine(int Number)
     {
         public string Mergeable { get; init; } = "yes";
@@ -167,7 +172,7 @@ public sealed partial class PrStatusTests
 
         public string Proof { get; init; } = "no";
 
-        public string Title { get; init; } = "Add soup";
+        public string Title { get; init; } = SoupTitle;
 
         public override string ToString() =>
             $"#{Number} mergeable:{Mergeable} checks:{Checks} review:{Review} proof:{Proof} {Title}\n";
