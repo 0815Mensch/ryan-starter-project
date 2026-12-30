@@ -1,8 +1,15 @@
+using System.Text.Json.Nodes;
+using ModelBench.Sessions;
+
 namespace ModelBench.Local;
 
 internal sealed class ProxyTally(int contextSize)
 {
     private readonly Lock _lock = new Lock();
+
+    private readonly HashSet<string> _reviewPrompts = new HashSet<string>(StringComparer.Ordinal);
+
+    private readonly List<string> _reviewKinds = [];
 
     private ProxyUsage _usage = ProxyUsage.None;
 
@@ -15,6 +22,29 @@ internal sealed class ProxyTally(int contextSize)
             lock (_lock)
             {
                 return _usage;
+            }
+        }
+    }
+
+    public IReadOnlyList<string> ReviewKinds
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _reviewKinds];
+            }
+        }
+    }
+
+    public void SeeConversation(JsonObject call)
+    {
+        foreach (string prompt in ReadOpeningTexts(call["messages"] ?? call["input"]).Where(ReviewPrompt.OpensAReview))
+        {
+            string kind = ReviewPrompt.ReadKind(prompt);
+            if (kind.Length > 0)
+            {
+                CountOnce(prompt, kind);
             }
         }
     }
@@ -67,6 +97,43 @@ internal sealed class ProxyTally(int contextSize)
             _usage = _usage with { Stop = ProxyStop.Unreachable };
         }
     }
+
+    private void CountOnce(string prompt, string kind)
+    {
+        lock (_lock)
+        {
+            bool isNewPrompt = _reviewPrompts.Add(prompt);
+            if (isNewPrompt)
+            {
+                _reviewKinds.Add(kind);
+            }
+        }
+    }
+
+    private static IEnumerable<string> ReadOpeningTexts(JsonNode? history) =>
+        history switch
+        {
+            JsonArray items => items
+                .OfType<JsonObject>()
+                .TakeWhile(item => !IsFromTheModel(item))
+                .Where(item => ReadString(item["role"]) == "user")
+                .SelectMany(ReadContent),
+            _ => [ReadString(history)],
+        };
+
+    private static bool IsFromTheModel(JsonObject item) =>
+        ReadString(item["role"]) == "assistant" || ReadString(item["type"]) is "reasoning" or "function_call";
+
+    private static IEnumerable<string> ReadContent(JsonObject message) =>
+        message["content"] switch
+        {
+            JsonArray blocks => blocks.OfType<JsonObject>().Select(block => ReadString(block["text"])),
+            JsonNode content => [ReadString(content)],
+            _ => [],
+        };
+
+    private static string ReadString(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue(out string? text) ? text : "";
 
     private void CountErrorsInARow(ModelAnswer answer)
     {

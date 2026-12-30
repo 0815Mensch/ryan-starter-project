@@ -93,6 +93,8 @@ With `+skills`, as in `haiku@low+skills`, the model works with this repository's
 - The writer's last line is `READY` or `BLOCKED <what it needs>`, in a handoff also `REVIEW <kind>; <spec path>; <range>`. The runner stores the last one of the run and answers no `BLOCKED`. The work is graded as always.
 - [Its shell may run more](#what-its-shell-may-run).
 - The limits hold for the whole run, all its sessions and subagents together: 6 times `--max-turns` and 4 times `--session-minutes`. Every request to the model counts as a turn. At the first request past the cap the runner stops the session. In [the review test](#the-review-test) this holds for each review with skills.
+- The runner stores the reviews of the run (`ReviewKinds`). In a handoff these are the kinds of the `REVIEW` lines that got a reviewer. In a continuous run it is the `Kind:` of each review subagent's prompt. For Claude Code, that is a prompt of an `Agent` call that names `review-pass`, if the call did not fail. For another wrapper, it is a first message of a conversation at the proxy that begins with `Read .claude/skills/review-pass/SKILL.md` (Pi's `Task:` may stand before it); there the same prompt counts once. A prompt without a `Kind:` is no review's.
+- It also stores whether the run followed the workflow (`WorkflowFollowed`): its last reply is `READY`, its change adds or changes a `.md` file under `specs/`, and it had the reviews of its size. A change of under 200 changed lines, not counting tests and `.md` files, needs `spec` and `combined`. A larger one needs `spec`, `plan`, `code` or `combined`, and `final`; a smaller change that had these counts too. The flag changes no grade and no ladder step.
 
 The setup says how the reviews are made:
 
@@ -153,8 +155,10 @@ These parts do the work:
 | [OpenCodeSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/OpenCodeSkillsLaunch.cs) | The same with skills: the copy's `AGENTS.md` and `.claude/skills` are read and the skill tool is on, without the skill that comes with OpenCode. Web and task tools stay off |
 | [SubagentSupport](ModelBench/Sessions/Wrappers/Subagents/SubagentSupport.cs) | Which wrappers can run a continuous worker, and how each gets its subagents |
 | [CodexLaunch](ModelBench/Sessions/Wrappers/CodexLaunch.cs) | How Codex CLI is started inside: the Responses API, the context size, no bundled skills, no subagents, no web search |
+| [CodexSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/CodexSkillsLaunch.cs) | The same with skills: the copy's `AGENTS.md` is read, and its `.claude/skills` are copied into an emptied home, where Codex CLI finds them |
 | [PiLaunch](ModelBench/Sessions/Wrappers/PiLaunch.cs) | How Pi is started inside: the Messages API, the context size, its file and shell tools only, no extensions, skills or context files |
 | [PiSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/PiSkillsLaunch.cs) | The same with skills: each session starts with a fresh home that holds the copy's `.claude/skills`, and the copy's `AGENTS.md` is read. Project files of Pi's own in the copy are not read, and there is no subagent tool |
+| [HomeSkills](ModelBench/Sessions/Wrappers/Skills/HomeSkills.cs) | Copies the copy's `.claude/skills` into a session's home, without following links, for Codex CLI and Pi |
 | [QwenLaunch](ModelBench/Sessions/Wrappers/QwenLaunch.cs) | How Qwen Code is started inside: the Responses API, the context size, no memory, no tools for subagents, the web, skills, schedules, worktrees or other sessions |
 | [GooseLaunch](ModelBench/Sessions/Wrappers/GooseLaunch.cs) | How Goose is started inside: the Responses API, the context size, only its developer tools. Two skills that come with Goose stay in its instructions |
 | [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID, its context size and Ollama's version from Ollama at `127.0.0.1:11434` |
@@ -189,7 +193,7 @@ A run that stores nothing ends the stage, and the report shows what there is. Th
 
     dotnet run --project tools/model-bench/ModelBench -- --wrappers-skills --models gpt-oss:20b,qwen3:8b
 
-It compares the two wrappers in `two-best.txt` [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are only built for `claude`, `opencode` and `pi` today**, so a call with any other recorded wrapper is refused.
+It compares the two wrappers in `two-best.txt` [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are only built for `claude`, `opencode`, `codex` and `pi` today**, so a call with any other recorded wrapper is refused.
 
 The report is saved as `second-stage.md`. Like the first stage's report, it shows the table, the order and the winner, but names no two best. No session has subagents: the requests and tokens of the reviewers' sessions count to the run.
 
@@ -358,7 +362,7 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 
 | File | Holds |
 |---|---|
-| `result.json` | Whether it passed, both grades, reason, flags, the number of reviews and the last verdict, with skills the writer's last `Reply` and the number of reviews inside the work (`Reviews`), turns, tokens per role and model, the version of Claude Code, and [what a run records](#what-a-run-records) |
+| `result.json` | Whether it passed, both grades, reason, flags, the number of reviews and the last verdict, with skills the writer's last `Reply`, the reviews inside the work (`ReviewKinds`) and whether it [followed the workflow](#with-skills) (`WorkflowFollowed`), turns, tokens per role and model, the version of Claude Code, and [what a run records](#what-a-run-records) |
 | `change.diff` | What the model changed |
 | `check.log` | What both grades printed, and each weakened rule. Empty if the run was not graded |
 | `transcript-1.jsonl` | The standard output of the writer's session. With a reviewer, `transcript-2.jsonl` is the first review, `transcript-3.jsonl` the first fix, and so on |
@@ -421,6 +425,7 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 | Column | Meaning |
 |---|---|
 | Passed | Passed runs of the runs made. A whole tier is 9: 3 tickets, 3 times each |
+| Passed, not followed | With skills, the passed runs that did not [follow the workflow](#with-skills). `none` without skills |
 | Runs made | Stored runs |
 | Regraded | `yes` if a run of the row was [graded again](#grade-local-results-again) |
 | Flagged | Runs with a flag |
@@ -431,7 +436,7 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 | Ollama versions | For a local model, the versions of Ollama. Runs of differing versions count together |
 | Subagent models | Models used beside the one of the session. A subagent on the session's own model cannot be told apart from it |
 | Review method | With skills `handoff` or `continuous`. `none` without skills |
-| Reviews | With skills, how many reviews each run had, by ticket and repeat: the reviewer sessions of a handoff, or the review subagents a continuous worker started, those whose prompt names `review-pass`. `none` without skills |
+| Reviews | With skills, how many reviews each run had, by ticket and repeat: the number of its `ReviewKinds`. `none` without skills |
 | Score | The mean [score](#score-the-changes) of the row's passing runs that have one, with their number if not all have one. `none` without a score |
 | Reference score | The mean score of the reference for the same runs: compare the two |
 | Judge | The model that gave the scores |

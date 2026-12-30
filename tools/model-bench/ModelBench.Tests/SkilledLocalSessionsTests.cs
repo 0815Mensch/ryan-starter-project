@@ -135,7 +135,7 @@ public sealed class SkilledLocalSessionsTests
             run.Sandbox.Commands,
             command => Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,TodoWrite,Skill", ReadValue(command, "--tools")));
         Assert.Equal(new Ready(), result.Reply);
-        Assert.Equal(1, result.Reviews);
+        Assert.Equal(["spec"], result.ReviewKinds);
     }
 
     private static async Task MakePipeAsync(string folder)

@@ -23,6 +23,7 @@ public static class Report
     [
         .. IdentifyBy<Row>(row => row.Key),
         new Column<Row>("Passed", row => $"{Format(row.Runs.Count(run => run.IsPassed))} of {Format(row.Runs.Count)}"),
+        new Column<Row>("Passed, not followed", CountNotFollowed),
         new Column<Row>("Runs made", row => Format(row.Runs.Count)),
         new Column<Row>("Regraded", row => row.Runs.Any(run => run.RegradedFrom.Length > 0) ? "yes" : "no"),
         new Column<Row>("Flagged", row => Format(row.Runs.Count(run => run.Flags.Count > 0))),
@@ -236,6 +237,11 @@ public static class Report
 
     private static string FormatAverage(IEnumerable<int> points) =>
         points.Any() ? points.Average().ToString("0.00", CultureInfo.InvariantCulture) : NoneNamed;
+
+    private static string CountNotFollowed(Row row) =>
+        Setup.FromFolderName(row.Key.Setup).UsesSkills
+            ? Format(row.Runs.Count(run => run.IsPassed && !run.WorkflowFollowed))
+            : "none";
 
     private static bool IsFlaggedOnly(RunResult run) =>
         run is { Flags.Count: > 0, HasPassedHidden: true, HasPassedCheck: true };
