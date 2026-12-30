@@ -132,6 +132,7 @@ public sealed class DockerSandboxTests : IDisposable
         Ran run = Assert.IsType<Ran>(await RunScriptAsync($": > '{_sbx.SystemIdFile}'", Generous));
 
         Assert.Contains("did not say whether it started again", run.Warning, StringComparison.Ordinal);
+        Assert.Contains("sbx printed nothing.", run.Warning, StringComparison.Ordinal);
         Assert.Contains("could not be removed", run.Warning, StringComparison.Ordinal);
     }
 
