@@ -56,7 +56,6 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         return await writer.AskAsync(HandoffPrompts.WriteNext(brief, kind, findings));
     }
 
-    // A run whose turns or time are used up gets no reviewer for its last REVIEW line.
     private async Task<SessionOutcome> AskReviewerAsync(ReviewInputs inputs, Handover handover)
     {
         int reviewersBefore = inputs.Record.ReviewerSessions;

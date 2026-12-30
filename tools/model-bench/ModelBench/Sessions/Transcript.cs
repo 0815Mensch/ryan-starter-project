@@ -34,10 +34,11 @@ public sealed record Transcript(
     public IReadOnlyList<string> ReviewKinds =>
     [
         .. ToolCalls
-            .Where(call => call.Name == ClaudeCommand.SubagentTool)
+            .Where(call => call.Name == ClaudeCommand.SubagentTool && !HasFailed(call))
             .Select(call => call.Input.ReadText("prompt"))
             .Where(ReviewPrompt.IsReview)
-            .Select(ReviewPrompt.ReadKind),
+            .Select(ReviewPrompt.ReadKind)
+            .Where(kind => kind.Length > 0),
     ];
 
     public static Transcript Read(string output)
@@ -61,6 +62,8 @@ public sealed record Transcript(
         };
     }
 
+    private bool HasFailed(ToolCall call) => ToolResults.Any(result => result.CallId == call.Id && result.IsError);
+
     private static bool IsCompaction(JsonElement entry) =>
         entry.Find("isSynthetic").ValueKind == JsonValueKind.True
         && entry.Find("message").ReadList("content").Any(block =>
@@ -78,7 +81,10 @@ public sealed record Transcript(
 
     private static IEnumerable<ToolResult> ReadToolResults(JsonElement message) =>
         SelectType([.. message.ReadList("content")], "tool_result")
-            .Select(block => new ToolResult(CallId: block.ReadText("tool_use_id"), Text: block.ReadText("content")));
+            .Select(block => new ToolResult(CallId: block.ReadText("tool_use_id"), Text: block.ReadText("content"))
+            {
+                IsError = block.Find("is_error").ValueKind == JsonValueKind.True,
+            });
 
     private static MessageUsage[] ReadUsage(JsonElement[] messages) =>
     [
@@ -110,15 +116,23 @@ internal static partial class ReviewPrompt
 
     public static bool IsReview(string prompt) => prompt.Contains(ReviewSkill, StringComparison.Ordinal);
 
+    public static bool OpensAReview(string text) => OpeningSentence().IsMatch(text);
+
     public static string ReadKind(string prompt) => KindField().Match(prompt).Groups["kind"].Value;
 
-    [GeneratedRegex(@"\bKind:[\s*_`]*(?<kind>[A-Za-z]+)")]
+    [GeneratedRegex(@"\A\s*(?<prefixOfPi>Task:\s+)?Read\s+`?\.claude/skills/review-pass/SKILL\.md")]
+    private static partial Regex OpeningSentence();
+
+    [GeneratedRegex(@"\bKind:[\s*_`]*(?<kind>[A-Za-z]+)", RegexOptions.IgnoreCase)]
     private static partial Regex KindField();
 }
 
 public sealed record ToolCall(string Id, string Name, JsonElement Input);
 
-public sealed record ToolResult(string CallId, string Text);
+public sealed record ToolResult(string CallId, string Text)
+{
+    public bool IsError { get; init; }
+}
 
 public sealed record MessageUsage(string Id, string Model, TokenCount Tokens);
 

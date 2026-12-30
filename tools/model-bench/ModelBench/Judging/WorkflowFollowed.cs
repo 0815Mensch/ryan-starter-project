@@ -10,10 +10,10 @@ public static partial class WorkflowFollowed
     public static bool Of(Reply? reply, string diff, IReadOnlyList<string> reviewKinds)
     {
         ChangedFile[] files = [.. ReadFiles(diff)];
-        int size = files.Where(file => file.CountsForSize).Sum(file => file.ChangedLines);
+        int countedLines = files.Where(file => file.CountsForSize).Sum(file => file.ChangedLines);
         return reply is Ready
             && Array.Exists(files, file => file.IsSpec)
-            && HasReviews(reviewKinds, size >= LargerChangeLines);
+            && HasReviews(reviewKinds, countedLines >= LargerChangeLines);
     }
 
     private static bool HasReviews(IReadOnlyList<string> kinds, bool isLarger)
@@ -47,14 +47,12 @@ public static partial class WorkflowFollowed
     [GeneratedRegex("""^(rename|copy) to "?(?<path>[^\n]*?)"?$""", RegexOptions.Multiline)]
     private static partial Regex MovedTo();
 
-    [GeneratedRegex("""\Aspecs/((?!work/)[^/]+/)*spec\.md\z""")]
-    private static partial Regex SpecPath();
-
     private sealed record ChangedFile(string Path, bool IsDeleted, int ChangedLines)
     {
-        public bool IsSpec => !IsDeleted && SpecPath().IsMatch(Path);
+        public bool IsSpec => !IsDeleted && IsMarkdown && Path.StartsWith("specs/", StringComparison.Ordinal);
 
-        public bool CountsForSize =>
-            !Path.StartsWith("tests/", StringComparison.Ordinal) && !Path.EndsWith(".md", StringComparison.Ordinal);
+        public bool CountsForSize => !IsMarkdown && !Path.StartsWith("tests/", StringComparison.Ordinal);
+
+        private bool IsMarkdown => Path.EndsWith(".md", StringComparison.Ordinal);
     }
 }

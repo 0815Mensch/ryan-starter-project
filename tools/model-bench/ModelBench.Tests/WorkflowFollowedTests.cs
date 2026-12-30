@@ -19,11 +19,17 @@ public sealed class WorkflowFollowedTests
 
     private const int TurnsOfAWholeRun = 6;
 
-    private static readonly string Spec = AddFile("specs/fee/spec.md", lines: 5);
+    private const int SmallLines = 3;
 
-    private static readonly string SmallCode = AddFile("src/Toolshed/Fee.cs", lines: 3);
+    private const int LargerLines = 200;
 
-    private static readonly string LargeCode = AddFile("src/Toolshed/Fee.cs", lines: 200);
+    private const string CodeFile = "src/Toolshed/Fee.cs";
+
+    private static readonly string Spec = WriteAddedFileDiff("specs/fee/spec.md", lines: 5);
+
+    private static readonly string SmallCode = WriteAddedFileDiff(CodeFile, SmallLines);
+
+    private static readonly string LargeCode = WriteAddedFileDiff(CodeFile, LargerLines);
 
     [Theory]
     [InlineData("spec combined")]
@@ -50,14 +56,26 @@ public sealed class WorkflowFollowedTests
     }
 
     [Theory]
-    [InlineData("specs/fee/work/plan.md")]
-    [InlineData("specs/fee/work/spec.md")]
+    [InlineData("docs/fee.md")]
+    [InlineData("specs/fee/spec.txt")]
     [InlineData("src/specs/fee/spec.md")]
-    [InlineData("specs/fee/notes.md")]
     [InlineData("tests/specs/spec.md")]
     public void Assert_a_change_without_a_spec_file_is_not_followed(string path)
     {
-        Assert.False(WorkflowFollowed.Of(new Ready(), AddFile(path, lines: 5) + SmallCode, ["spec", "combined"]));
+        string diff = WriteAddedFileDiff(path, lines: 5) + SmallCode;
+
+        Assert.False(WorkflowFollowed.Of(new Ready(), diff, ["spec", "combined"]));
+    }
+
+    [Theory]
+    [InlineData("specs/fee/spec.md")]
+    [InlineData("specs/fee.md")]
+    [InlineData("specs/fee/work/plan.md")]
+    public void Assert_every_markdown_file_under_specs_is_a_spec_file(string path)
+    {
+        string diff = WriteAddedFileDiff(path, lines: 5) + SmallCode;
+
+        Assert.True(WorkflowFollowed.Of(new Ready(), diff, ["spec", "combined"]));
     }
 
     [Fact]
@@ -79,18 +97,18 @@ public sealed class WorkflowFollowedTests
     }
 
     [Theory]
-    [InlineData("spec", false)]
-    [InlineData("spec", true)]
-    [InlineData("combined", false)]
-    [InlineData("spec plan code", true)]
-    [InlineData("spec plan final", true)]
-    [InlineData("spec code final", true)]
-    [InlineData("plan code final", true)]
-    [InlineData("spec combined", true)]
-    [InlineData("spec plan fix final", true)]
-    public void Assert_a_missing_required_review_is_not_followed(string kinds, bool isLarger)
+    [InlineData("spec", SmallLines)]
+    [InlineData("spec", LargerLines)]
+    [InlineData("combined", SmallLines)]
+    [InlineData("spec plan code", LargerLines)]
+    [InlineData("spec plan final", LargerLines)]
+    [InlineData("spec code final", LargerLines)]
+    [InlineData("plan code final", LargerLines)]
+    [InlineData("spec combined", LargerLines)]
+    [InlineData("spec plan fix final", LargerLines)]
+    public void Assert_a_missing_required_review_is_not_followed(string kinds, int codeLines)
     {
-        string diff = Spec + (isLarger ? LargeCode : SmallCode);
+        string diff = Spec + WriteAddedFileDiff(CodeFile, codeLines);
 
         Assert.False(WorkflowFollowed.Of(new Ready(), diff, kinds.Split(' ')));
     }
@@ -108,11 +126,12 @@ public sealed class WorkflowFollowedTests
     public void Assert_the_size_counts_200_lines_as_larger_and_no_tests_or_markdown()
     {
         string uncounted = Spec
-            + AddFile("tests/Toolshed.Tests/FeeTests.cs", lines: 500)
-            + AddFile("README.md", lines: 500);
-        string below = uncounted + AddFile("src/Toolshed/Fee.cs", lines: 199);
+            + WriteAddedFileDiff("tests/Toolshed.Tests/FeeTests.cs", lines: 500)
+            + WriteAddedFileDiff("README.md", lines: 500);
+        string below = uncounted + WriteAddedFileDiff(CodeFile, LargerLines - 1);
         string removedAndAdded = uncounted
-            + "diff --git a/src/A.cs b/src/A.cs\n--- a/src/A.cs\n+++ b/src/A.cs\n@@ -1,100 +1,100 @@\n"
+            + "diff --git a/src/Toolshed/Loan.cs b/src/Toolshed/Loan.cs\n--- a/src/Toolshed/Loan.cs\n"
+            + "+++ b/src/Toolshed/Loan.cs\n@@ -1,100 +1,100 @@\n"
             + string.Concat(Enumerable.Repeat("---x;\n+++x;\n", 100));
 
         Assert.True(WorkflowFollowed.Of(new Ready(), below, ["spec", "combined"]));
@@ -157,26 +176,63 @@ public sealed class WorkflowFollowedTests
                 $"{ReviewPass} Kind: spec. Spec: specs/fee/spec.md.",
                 "Find where the late fee is counted. Kind: plan.",
                 $"{ReviewPass} Kind: **combined**.",
+                $"{ReviewPass} kind: plan.",
                 ReviewPass,
             ],
         };
         await using ProxyFixture proxy = await ProxyFixture.StartAsync();
-        const string instructions = "- [review-pass](.claude/skills/review-pass/SKILL.md): running one review pass.";
-        object[] asked = [Say("user", instructions), Say("user", $"{ReviewPass} Kind: code.")];
-        object[] later = [.. asked, Say("assistant", "Read it."), Say("user", $"{ReviewPass} Kind: security.")];
         object block = new { type = "input_text", text = $"{ReviewPass} Kind: final." };
         object fromUser = new { type = "message", role = "user", content = new[] { block } };
-        object[] blocks = [Say("developer", "Be brief."), fromUser];
+        object[] blocks = [CreateMessage("developer", "Be brief."), fromUser];
+        string fromPi = $"Task: {ReviewPass} Kind: plan.";
 
         RunResult result = await claude.RunToResultAsync();
         await proxy.PostAsync(ProxyFixture.Messages, ProxyFixture.MessagesCall);
-        await proxy.PostAsync(ProxyFixture.Messages, Call(new { messages = asked }));
-        await proxy.PostAsync(ProxyFixture.Messages, Call(new { messages = later }));
-        await proxy.PostAsync(ProxyFixture.Responses, Call(new { input = blocks }));
-        await proxy.PostAsync(ProxyFixture.Responses, Call(new { input = $"{ReviewPass} Kind: plan." }));
+        await proxy.PostAsync(ProxyFixture.Messages, WriteRequestBody(new { messages = AskForCodeReview() }));
+        await proxy.PostAsync(ProxyFixture.Responses, WriteRequestBody(new { input = blocks }));
+        await proxy.PostAsync(ProxyFixture.Responses, WriteRequestBody(new { input = fromPi }));
 
-        Assert.Equal(["spec", "combined", ""], result.ReviewKinds);
+        Assert.Equal(["spec", "combined", "plan"], result.ReviewKinds);
         Assert.Equal(["code", "final", "plan"], proxy.Proxy.ReviewKinds);
+    }
+
+    [Fact]
+    public async Task Assert_the_proxy_reads_a_review_once_and_only_from_a_prompt_that_opens_a_conversation()
+    {
+        await using ProxyFixture proxy = await ProxyFixture.StartAsync();
+        string prompt = $"{ReviewPass} Kind: docs.";
+        object[] opening = AskForCodeReview();
+        object[] longer = [.. opening, CreateMessage("assistant", "Read it."), CreateMessage("user", prompt)];
+        object[] afterReasoning = [new { type = "reasoning" }, CreateMessage("user", prompt)];
+        object[] afterCall = [new { type = "function_call", name = "shell" }, CreateMessage("user", prompt)];
+        string summary = $"This session is being continued. Next: {prompt}";
+
+        await proxy.PostAsync(ProxyFixture.Messages, WriteRequestBody(new { messages = opening }));
+        await proxy.PostAsync(ProxyFixture.Messages, WriteRequestBody(new { messages = longer }));
+        await proxy.PostAsync(ProxyFixture.Responses, WriteRequestBody(new { input = afterReasoning }));
+        await proxy.PostAsync(ProxyFixture.Responses, WriteRequestBody(new { input = afterCall }));
+        await proxy.PostAsync(ProxyFixture.Responses, WriteRequestBody(new { input = summary }));
+
+        Assert.Equal(["code"], proxy.Proxy.ReviewKinds);
+    }
+
+    [Fact]
+    public void Assert_an_agent_call_that_failed_started_no_review()
+    {
+        object[] calls =
+        [
+            new { type = "tool_use", id = "a", name = "Agent", input = new { prompt = $"{ReviewPass} Kind: spec." } },
+            new { type = "tool_use", id = "b", name = "Agent", input = new { prompt = $"{ReviewPass} Kind: code." } },
+        ];
+        object[] results =
+        [
+            new { type = "tool_result", tool_use_id = "a", content = "No such agent type", is_error = true },
+            new { type = "tool_result", tool_use_id = "b", content = "Verdict: Clean" },
+        ];
+        string output = JsonSerializer.Serialize(new { type = "assistant", message = new { content = calls } })
+            + "\n" + JsonSerializer.Serialize(new { type = "user", message = new { content = results } });
+
+        Assert.Equal(["code"], Transcript.Read(output).ReviewKinds);
     }
 
     [Theory]
@@ -192,7 +248,8 @@ public sealed class WorkflowFollowedTests
         string output = JsonSerializer.Serialize(assistant);
         run.Work = async session =>
         {
-            await session.AskModelAsync(Call(new { messages = new[] { Say("user", $"{ReviewPass} Kind: code.") } }));
+            object[] messages = [CreateMessage("user", $"{ReviewPass} Kind: code.")];
+            await session.AskModelAsync(WriteRequestBody(new { messages }));
             return MockWrapperCall.EndWith(MockSessions.Finish(output));
         };
 
@@ -234,11 +291,17 @@ public sealed class WorkflowFollowedTests
         Assert.True(stored.WorkflowFollowed);
     }
 
-    private static object Say(string role, string content) => new { role, content };
+    private static object[] AskForCodeReview() =>
+    [
+        CreateMessage("user", "- [review-pass](.claude/skills/review-pass/SKILL.md): running one review pass."),
+        CreateMessage("user", $"{ReviewPass} Kind: code."),
+    ];
 
-    private static string Call(object history) => JsonSerializer.Serialize(history);
+    private static object CreateMessage(string role, string content) => new { role, content };
 
-    private static string AddFile(string path, int lines) =>
+    private static string WriteRequestBody(object history) => JsonSerializer.Serialize(history);
+
+    private static string WriteAddedFileDiff(string path, int lines) =>
         $"diff --git a/{path} b/{path}\nnew file mode 100644\n--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{lines} @@\n"
         + string.Concat(Enumerable.Repeat("+x\n", lines));
 }

@@ -37,19 +37,14 @@ internal sealed class ProxyTally(int contextSize)
         }
     }
 
-    // A request holds its whole conversation, so a review's prompt is seen again in every later one.
     public void SeeConversation(JsonObject call)
     {
-        foreach (string prompt in ReadOpeningTexts(call["messages"] ?? call["input"]).Where(ReviewPrompt.IsReview))
+        foreach (string prompt in ReadOpeningTexts(call["messages"] ?? call["input"]).Where(ReviewPrompt.OpensAReview))
         {
-            // Instructions that only name the skill are no review's prompt: they have no kind.
             string kind = ReviewPrompt.ReadKind(prompt);
-            lock (_lock)
+            if (kind.Length > 0)
             {
-                if (kind.Length > 0 && _reviewPrompts.Add(prompt))
-                {
-                    _reviewKinds.Add(kind);
-                }
+                CountOnce(prompt, kind);
             }
         }
     }
@@ -100,6 +95,18 @@ internal sealed class ProxyTally(int contextSize)
         lock (_lock)
         {
             _usage = _usage with { Stop = ProxyStop.Unreachable };
+        }
+    }
+
+    private void CountOnce(string prompt, string kind)
+    {
+        lock (_lock)
+        {
+            bool isNewPrompt = _reviewPrompts.Add(prompt);
+            if (isNewPrompt)
+            {
+                _reviewKinds.Add(kind);
+            }
         }
     }
 
