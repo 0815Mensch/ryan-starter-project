@@ -11,10 +11,19 @@ internal static class FileSystemEntries
 
     public static bool IsLink(FileAttributes attributes) => attributes.HasFlag(FileAttributes.ReparsePoint);
 
-    // Paths relative to the folder. A link below it is neither listed nor followed.
-    public static IEnumerable<string> ListPlainFiles(string folder) => Directory
+    public static IEnumerable<string> ListRelativePlainFiles(string folder) => Directory
         .EnumerateFiles(folder, "*", EveryPlainFile)
         .Select(file => Path.GetRelativePath(folder, file));
+
+    public static void CopyFiles(IEnumerable<string> files, string from, string to)
+    {
+        foreach (string file in files)
+        {
+            string target = Path.Combine(to, file);
+            Directory.CreateDirectory(Path.Combine(target, ".."));
+            File.Copy(Path.Combine(from, file), target);
+        }
+    }
 
     public static IEnumerable<DirectoryInfo> ListWithParents(DirectoryInfo folder)
     {

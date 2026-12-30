@@ -76,12 +76,9 @@ public sealed class QwenSkillsLaunch : IWrapperLaunch
             }
         }
 
-        string target = Path.Combine(homeFolder, ".agents", "skills");
-        foreach (string file in FileSystemEntries.ListPlainFiles(source.FullName))
-        {
-            string copied = Path.Combine(target, file);
-            Directory.CreateDirectory(Path.Combine(copied, ".."));
-            File.Copy(Path.Combine(source.FullName, file), copied);
-        }
+        FileSystemEntries.CopyFiles(
+            FileSystemEntries.ListRelativePlainFiles(source.FullName),
+            from: source.FullName,
+            to: Path.Combine(homeFolder, ".agents", "skills"));
     }
 }
