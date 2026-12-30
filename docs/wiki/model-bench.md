@@ -144,17 +144,23 @@ Also seen in the check:
 
 ### Skills in the wrappers
 
-Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session against the mock server, in a clone of this repository, started as a handoff starts it. Not yet repeated in the sandbox.
+Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session per wrapper against the mock server, started as a handoff starts it. Not yet repeated in the sandbox.
 
 | Wrapper | Version | `AGENTS.md` in the first request | A skill's text after the skill tool | Tools offered |
 |---|---|---|---|---|
 | OpenCode | 1.19.6 | yes | yes | `bash`, `edit`, `glob`, `grep`, `read`, `skill`, `todowrite`, `write` |
+| Goose | 1.64.0 | yes | yes | `edit`, `load_skill`, `read_image`, `shell`, `tree`, `write` |
 | Codex CLI | 0.180.0 | yes | yes, read with its shell: it has no skill tool | `exec_command`, `write_stdin`, `message_user`, `view_image`, `goals` |
 | Pi | 1.12.0 | yes | yes, read with `read` (Pi has no skill tool) | `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls` |
 
 - OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
 - A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
 - The only other host OpenCode asked was `registry.npmjs.org`, as without skills.
+- OpenCode and Codex CLI were checked in a clone of this repository, Goose in a new repository with the files a copy with skills gets.
+- Goose brings two skills of its own, `web-search` and `goose-doc-guide`, with and without skills. They are in the list the model sees, and no setting to turn them off was found. They are text only: the sandbox reaches no web.
+- A call of `delegate`, Goose's tool for subagents, was answered as a tool that is not available, and no request came from it.
+- The only other host Goose asked was `models.dev`, as without skills.
+- Goose also reads skills from the copy's `.agents/skills` and `.goose/skills`, and hooks of plugins in `.agents/plugins`. It looks for `.config/goose/settings.json` and `settings.local.json` in the copy too; hooks and MCP servers written into these did not start. The runner restores all of these after a session.
 - Codex CLI reads skills from `.agents/skills` of its home, so the runner copies the copy's `.claude/skills` there. Its own skills stay off.
 - Codex CLI lists each skill by name and path only, without its description, also with a context of 200,000 tokens. The skill list in `AGENTS.md` says when each one applies.
 - `--ignore-rules` does not drop `AGENTS.md`.

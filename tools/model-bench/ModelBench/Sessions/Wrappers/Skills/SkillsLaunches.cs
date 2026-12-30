@@ -6,6 +6,7 @@ public static class SkillsLaunches
     {
         [Wrapper.ClaudeCode] = new ClaudeCodeLaunch(),
         [Wrapper.OpenCode] = new OpenCodeSkillsLaunch(),
+        [Wrapper.Goose] = new GooseSkillsLaunch(),
         [Wrapper.Codex] = new CodexSkillsLaunch(),
         [Wrapper.Pi] = new PiSkillsLaunch(),
     };
