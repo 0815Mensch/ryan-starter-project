@@ -353,7 +353,7 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 
 - Start a long call in the background, with the limit of 2 hours that background commands have there.
 - Give `--builds bwrap` or `--builds local`: a cloud session has no `sbx`.
-- An error of the API stops the call. At a usage limit it [waits for the reset](#how-a-run-ends), which may take longer than the 2 hours. After either, give the same command again: it skips the runs that are stored.
+- An error of the API stops the call, or in a stage it goes on as in [How a run ends](#how-a-run-ends). At a usage limit it [waits for the reset](#how-a-run-ends), which may take longer than the 2 hours. After either, give the same command again: it skips the runs that are stored.
 - Make all runs and the report in one container. The results lie on its disk and are gone with it.
 - The runner does not watch how much of the 5-hour limit is used. Between calls, read the last `rate_limit_event` line of the newest transcript: it names the limit, its status and when it resets.
 

@@ -128,10 +128,7 @@ public sealed class FirstStageTests : IDisposable
     public async Task Assert_a_reused_run_starts_the_count_again()
     {
         await RunStageAsync(_sessions, Wrappers);
-        foreach (int planned in new[] { 0, 1, 3, 4 })
-        {
-            Directory.Delete(RunFolderOfPlanned(planned), recursive: true);
-        }
+        DeleteStoredRuns(0, 1, 3, 4);
         MockSessions broken = new MockSessions(_ => MockSessions.Finish(""));
 
         StageReportResult report = await RunStageAsync(broken, Wrappers);
@@ -155,11 +152,7 @@ public sealed class FirstStageTests : IDisposable
     public async Task Assert_three_failures_at_the_end_leave_no_run_unattempted()
     {
         await RunStageAsync(_sessions, Wrappers);
-        int lastThree = StageSetups.Length * FirstStage.TicketNames.Count - 3;
-        foreach (int planned in Enumerable.Range(lastThree, 3))
-        {
-            Directory.Delete(RunFolderOfPlanned(planned), recursive: true);
-        }
+        DeleteStoredRuns(13, 14, 15);
         MockSessions broken = new MockSessions(_ => MockSessions.Finish(""));
 
         StageReportResult report = await RunStageAsync(broken, Wrappers);
@@ -197,12 +190,7 @@ public sealed class FirstStageTests : IDisposable
     public async Task Assert_a_stopped_stage_still_reports_the_stored_runs_it_did_not_reach()
     {
         await RunStageAsync(_sessions, Wrappers);
-        string first = new ResultStore(ResultsFolder).RunFolder(
-            FirstStage.TicketNames[0],
-            Setup.Parse("gpt-oss:20b@nothink~claude").Resolve(Winners.NoneRecorded),
-            repeat: 1,
-            BuildPlace.Sandbox);
-        Directory.Delete(first, recursive: true);
+        DeleteStoredRuns(0);
         MockSessions broken = new MockSessions(_ => MockSessions.Finish(""));
 
         StageReportResult report = await RunStageAsync(broken, Wrappers);
@@ -312,20 +300,23 @@ public sealed class FirstStageTests : IDisposable
         return new FirstStage(repeated, run, _repository.Files, ResultsFolder).RunAsync(wrappers, Models);
     }
 
-    private static readonly string[] StageSetupNames =
-    [
-        "gpt-oss:20b@nothink~claude",
-        "gpt-oss:20b@nothink~opencode",
-        "qwen3:8b@nothink~claude",
-        "qwen3:8b@nothink~opencode",
-    ];
-
-    private string RunFolderOfPlanned(int planned) =>
-        new ResultStore(ResultsFolder).RunFolder(
+    private string RunFolderOfPlanned(int planned)
+    {
+        Setup setup = new StageCall(Wrappers, Models).ListSetups().ElementAt(planned / FirstStage.TicketNames.Count);
+        return new ResultStore(ResultsFolder).RunFolder(
             FirstStage.TicketNames[planned % FirstStage.TicketNames.Count],
-            Setup.Parse(StageSetupNames[planned / FirstStage.TicketNames.Count]).Resolve(Winners.NoneRecorded),
+            setup,
             repeat: 1,
             BuildPlace.Sandbox);
+    }
+
+    private void DeleteStoredRuns(params int[] planned)
+    {
+        foreach (int run in planned)
+        {
+            Directory.Delete(RunFolderOfPlanned(run), recursive: true);
+        }
+    }
 
     private async Task AssertThrowingRunGoesOnAsync(Func<string, Exception> thrown)
     {

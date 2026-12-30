@@ -22,8 +22,6 @@ public sealed class RepeatedRuns(TicketRun run, RunOptions options, TimeProvider
         return results;
     }
 
-    // A run that throws an invalid operation or an I/O error stores nothing, like a stopped run,
-    // so the caller can count it. Other exceptions, such as a user's cancel, still end the call.
     public async Task<TicketRunOutcome> RunOnceAsync(Ticket ticket, Setup setup, int repeat)
     {
         try
