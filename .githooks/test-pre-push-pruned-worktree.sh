@@ -1,5 +1,4 @@
 #!/bin/sh
-# test-pre-push.sh reads this file: the names not set here are set there.
 
 : "${tmp:?test-pre-push.sh reads this file, so run that one}"
 export PRUNES_LEFT_FILE="$tmp/prunes-left"
