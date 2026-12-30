@@ -146,6 +146,17 @@ public sealed class ClaudeCommandTests : IDisposable
         Assert.DoesNotContain("--resume", Build(CreateRequest()).Arguments);
     }
 
+    [Theory]
+    [InlineData(SkillSet.None)]
+    [InlineData(SkillSet.WithoutSubagents)]
+    [InlineData(SkillSet.Full)]
+    public void Assert_a_session_fetches_no_feature_flags(SkillSet skills)
+    {
+        ProcessRequest command = Build(CreateRequest() with { Skills = skills });
+
+        Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_FEATURE_FLAGS"]);
+    }
+
     [Fact]
     public void Assert_temporary_files_go_to_the_work_folder()
     {
@@ -213,7 +224,12 @@ public sealed class ClaudeCommandTests : IDisposable
     public async Task Assert_the_prompt_goes_in_as_utf8_input()
     {
         string received = Path.Combine(_programs.Path, "prompt");
-        Dictionary<string, string> environment = WriteMockClaude($"cat > '{received}'; cat '{RecordedSession}'");
+        string session = Path.Combine(_programs.Path, "session.jsonl");
+        string recorded = await File.ReadAllTextAsync(RecordedSession, TestContext.Current.CancellationToken);
+        TestFile.Write(
+            session,
+            MockLaunch.NameMissingLists(recorded, MockLaunch.Expect(LaunchMode.WithoutSkills)));
+        Dictionary<string, string> environment = WriteMockClaude($"cat > '{received}'; cat '{session}'");
 
         SessionRun run = await new ClaudeSessions(environment).RunAsync(CreateRequest());
 

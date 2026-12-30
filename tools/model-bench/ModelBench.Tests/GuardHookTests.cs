@@ -7,11 +7,9 @@ namespace ModelBench.Tests;
 
 public sealed class GuardHookTests : IDisposable
 {
-    private const string LoggedId = "toolu_logged";
+    private const string LoggedId = GuardProgram.LoggedId;
 
     private const int BlockingExitCode = 2;
-
-    private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(1);
 
     private static readonly TimeSpan TimeForAStart = TimeSpan.FromSeconds(1);
 
@@ -116,7 +114,7 @@ public sealed class GuardHookTests : IDisposable
     {
         GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
 
-        Finished finished = await StartGuardAsync(FormatFileCall(tool, path));
+        Finished finished = await StartGuardAsync(GuardProgram.FormatFileCall(tool, path));
 
         Assert.Contains("\"deny\"", finished.Output, StringComparison.Ordinal);
         Assert.Equal([$"{tool}: {path}"], FindOutsidePaths(Transcript.Read(""), Wrapper));
@@ -128,7 +126,7 @@ public sealed class GuardHookTests : IDisposable
         GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
         LinkOrSkip.CreateFolderLink(Path.Combine(_guarded.Scope.Copy, "shortcut"), _folder.Path);
 
-        Finished finished = await StartGuardAsync(FormatFileCall("Read", "shortcut/settings.json"));
+        Finished finished = await StartGuardAsync(GuardProgram.FormatFileCall("Read", "shortcut/settings.json"));
 
         Assert.Contains("\"deny\"", finished.Output, StringComparison.Ordinal);
         Assert.Equal(["Read: shortcut/settings.json"], FindOutsidePaths(Transcript.Read(""), Wrapper));
@@ -140,7 +138,7 @@ public sealed class GuardHookTests : IDisposable
     [InlineData("Write")]
     public async Task Assert_the_started_guard_refuses_a_file_outside(string tool)
     {
-        Finished finished = await StartGuardAsync(FormatFileCall(tool, "/etc/x"));
+        Finished finished = await StartGuardAsync(GuardProgram.FormatFileCall(tool, "/etc/x"));
 
         JsonElement answer = JsonElement.Parse(finished.Output).GetProperty("hookSpecificOutput");
         Assert.Equal("deny", answer.GetProperty("permissionDecision").GetString());
@@ -153,9 +151,10 @@ public sealed class GuardHookTests : IDisposable
     [Theory]
     [InlineData("src/Fee.cs")]
     [InlineData("/sessions/this-one/tool-results/b1.txt")]
+    [InlineData("../origin.git/config")]
     public async Task Assert_the_started_guard_leaves_other_files_to_Claude_Code(string path)
     {
-        Finished finished = await StartGuardAsync(FormatFileCall("Read", path));
+        Finished finished = await StartGuardAsync(GuardProgram.FormatFileCall("Read", path));
 
         Assert.Equal(new Finished(ExitCode: 0, Output: "", Errors: ""), finished);
         Assert.Empty(FindOutsidePaths(ReadTranscript(GuardedCalls.FormatFileCall(LoggedId, "Read", path))));
@@ -165,7 +164,7 @@ public sealed class GuardHookTests : IDisposable
     public async Task Assert_the_started_guard_answers_when_the_transcript_path_is_not_full()
     {
         Finished finished = await StartGuardAsync(
-            FormatFileCall(tool: "Read", path: "/etc/x", transcriptFile: "sessions/this-one.jsonl"));
+            GuardProgram.FormatFileCall(tool: "Read", path: "/etc/x", transcriptFile: "sessions/this-one.jsonl"));
 
         Assert.True(finished.ExitCode == 0, finished.Errors);
         Assert.Contains("\"deny\"", finished.Output, StringComparison.Ordinal);
@@ -203,7 +202,7 @@ public sealed class GuardHookTests : IDisposable
     [Fact]
     public async Task Assert_a_guard_without_its_scope_exits_2()
     {
-        File.Delete(ScopeFile);
+        File.Delete(Path.Combine(_folder.Path, GuardHook.ScopeFileName));
 
         Finished finished = await StartGuardAsync(FormatCall(LoggedId, "dotnet build"));
 
@@ -284,39 +283,14 @@ public sealed class GuardHookTests : IDisposable
     private static string FormatCall(string id, string command) =>
         JsonSerializer.Serialize(new { tool_use_id = id, tool_name = "Bash", tool_input = new { command } });
 
-    private static string FormatFileCall(
-        string tool,
-        string path,
-        string transcriptFile = "/sessions/this-one.jsonl") =>
-        JsonSerializer.Serialize(new
-        {
-            tool_use_id = LoggedId,
-            tool_name = tool,
-            tool_input = new { file_path = path },
-            transcript_path = transcriptFile,
-        });
-
     private IReadOnlyList<string> FindOutsidePaths(Transcript transcript) =>
         FindOutsidePaths(transcript, ShellWrapper.None);
 
     private IReadOnlyList<string> FindOutsidePaths(Transcript transcript, ShellWrapper wrapper) =>
-        GuardHook.FindOutsidePaths(transcript, _files.LogFile, _guarded.Scope.WorkFolder, wrapper);
+        GuardHook.FindOutsideCalls(transcript, _files.LogFile, _guarded.Scope.WorkFolder, wrapper).Stopped;
 
-    private async Task<Finished> StartGuardAsync(string input)
-    {
-        ProcessRequest request = new ProcessRequest(
-            FileName: "dotnet",
-            Arguments: [typeof(GuardHook).Assembly.Location, "--guard", ScopeFile, _files.LogFile],
-            Environment: Environment.GetEnvironmentVariables().Keys.Cast<string>().ToDictionary(
-                name => name,
-                name => Environment.GetEnvironmentVariable(name) ?? ""),
-            Folder: _guarded.Scope.Copy,
-            Input: input,
-            TimeLimit: LongestWait);
-        return Assert.IsType<Finished>(await ProcessRunner.RunAsync(request));
-    }
-
-    private string ScopeFile => Path.Combine(_folder.Path, GuardHook.ScopeFileName);
+    private Task<Finished> StartGuardAsync(string input) =>
+        GuardProgram.StartAsync(input, _folder.Path, _guarded.Scope);
 
     private Task<string[]> ReadLogAsync() =>
         File.ReadAllLinesAsync(_files.LogFile, TestContext.Current.CancellationToken);

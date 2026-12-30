@@ -51,6 +51,18 @@ public sealed class DockerSandboxTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_command_is_stopped_at_its_last_line()
+    {
+        SandboxRun run = await RunAsync(CreateCommand("echo stop; sleep 60", Generous) with
+        {
+            IsLastLine = line => line == "stop",
+        });
+
+        Assert.IsType<CutShort>(Assert.IsType<Ran>(run).Outcome);
+        Assert.Equal($"rm {Assert.Single(ListNames())} --force", _sbx.Calls[^1]);
+    }
+
+    [Fact]
     public async Task Assert_each_run_gets_a_new_sandbox_that_is_removed_after()
     {
         await RunScriptAsync("true", Generous);
@@ -180,15 +192,23 @@ public sealed class DockerSandboxTests : IDisposable
         RunScriptAsync(_sbx.CreateProgram(), script, limit);
 
     private Task<SandboxRun> RunScriptAsync(SandboxProgram program, string script, TimeSpan limit) =>
+        RunAsync(program, CreateCommand(script, limit));
+
+    private Task<SandboxRun> RunAsync(ProcessRequest command) => RunAsync(_sbx.CreateProgram(), command);
+
+    private Task<SandboxRun> RunAsync(SandboxProgram program, ProcessRequest command) =>
         new DockerSandbox(program, TemplateName, ["AGENTS.md"]).RunAsync(
             new SandboxSpec(SharedFolder, new None(_sbx.Port)),
-            new ProcessRequest(
-                FileName: "sh",
-                Arguments: ["-c", script],
-                Environment: new Dictionary<string, string> { ["SHELF"] = "oak" },
-                Folder: SharedFolder,
-                Input: "late fee\n",
-                TimeLimit: limit));
+            command);
+
+    private ProcessRequest CreateCommand(string script, TimeSpan limit) =>
+        new ProcessRequest(
+            FileName: "sh",
+            Arguments: ["-c", script],
+            Environment: new Dictionary<string, string> { ["SHELF"] = "oak" },
+            Folder: SharedFolder,
+            Input: "late fee\n",
+            TimeLimit: limit);
 
     private IEnumerable<string> ListCalls(string start) =>
         _sbx.Calls.Where(call => call.StartsWith(start, StringComparison.Ordinal));

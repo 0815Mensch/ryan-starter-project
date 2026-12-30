@@ -165,6 +165,20 @@ public sealed class LadderTests : IDisposable
         Assert.Single(sessions.Requests);
     }
 
+    [Fact]
+    public async Task Assert_a_hole_in_the_guard_ends_the_call_with_its_tier_not_judged()
+    {
+        AddTickets("1-1-late-fee", "1-2-search", "1-3-return");
+        MockSessions sessions = new MockSessions(request =>
+            MockOutsideRead.GotThrough(request, MockSessions.ReadFixture("session.jsonl")));
+
+        bool isDone = await CreateSetupRuns(sessions).ClimbAsync([Haiku, Sonnet], ReadTickets());
+
+        Assert.False(isDone);
+        Assert.Single(sessions.Requests);
+        Assert.Contains("haiku@low: Interrupted at tier 1.", _output.ToString(), StringComparison.Ordinal);
+    }
+
     private static MockSessions MockFailing(params int[] failedCalls)
     {
         int call = 0;

@@ -18,6 +18,11 @@ public static partial class WritablePaths
     public static bool IsInTemporaryFolder(string path, ShellPlace place) =>
         IsBelowRoot(path, place, [Workspace.LocateTempFolder(place.Scope.WorkFolder)]);
 
+    public static bool IsAtOrBelowTemporaryFolder(string path, ShellPlace place) =>
+        LinkFollower.TryFollow(ShellPath.ResolveFullPath(path, place.Folder), out string followed)
+        && LinkFollower.TryFollow(Workspace.LocateTempFolder(place.Scope.WorkFolder), out string temporary)
+        && ShellPath.IsInside(followed, temporary);
+
     public static bool IsRoot(string path, ShellPlace place) =>
         Array.Exists(ListRoots(place.Scope), root => ShellPath.AreSame(path, root, place.Folder));
 

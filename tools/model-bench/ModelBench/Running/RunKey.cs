@@ -35,6 +35,9 @@ public sealed record RunKey(string Ticket, string Shared)
         return run with { Ticket = Hash(new CaseContent(run.Ticket, diffs)) };
     }
 
+    public static RunKey ForPrompt(RunKey run, string prompt) =>
+        run with { Shared = Hash(new PromptContent(run.Shared, prompt)) };
+
     private static string Hash<T>(T content) =>
         Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(content)));
 
@@ -92,6 +95,8 @@ public sealed record RunKey(string Ticket, string Shared)
     private sealed record KeyFile(string Path, string Content);
 
     private sealed record CaseContent(string Ticket, IReadOnlyList<string> Diffs);
+
+    private sealed record PromptContent(string Shared, string Prompt);
 
     private sealed record SandboxContent(SharedContent Shared, SandboxRules Sandbox);
 

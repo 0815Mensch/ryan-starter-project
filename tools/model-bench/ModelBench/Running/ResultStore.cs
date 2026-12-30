@@ -50,6 +50,15 @@ public sealed class ResultStore(string resultsFolder)
 
     public string NameRun(string runFolder) => Path.GetRelativePath(resultsFolder, runFolder).Replace('\\', '/');
 
+    public static string Name(RunResult result) => string.Join(
+        '/',
+        PlaceFolders[result.Place],
+        result.Ticket,
+        result.Setup,
+        result.Repeat.ToString(CultureInfo.InvariantCulture));
+
+    public HoleStore Holes => new HoleStore(resultsFolder);
+
     public string CreateEmptyRunFolder(string ticket, Setup setup, int repeat, BuildPlace place)
     {
         string folder = RunFolder(ticket, setup, repeat, place);

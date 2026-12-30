@@ -79,11 +79,11 @@ public sealed class LaunchSurfaceTests
         Assert.DoesNotContain("TodoWrite", matcher.Split('|'));
         Assert.Single(transcript.ToolCalls);
         Assert.Empty(GuardHook.FindUnguarded(transcript, files.LogFile));
-        Assert.Empty(GuardHook.FindOutsidePaths(
+        Assert.Empty(GuardHook.FindOutsideCalls(
             transcript,
             files.LogFile,
             guarded.Scope.WorkFolder,
-            ShellWrapper.None));
+            ShellWrapper.None).Stopped);
     }
 
     [Theory]

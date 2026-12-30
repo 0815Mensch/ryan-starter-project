@@ -504,6 +504,22 @@ Assert_a_flagged_run_is_stored_as_failed()       // Reason OutsidePath, Flags na
 - [ ] **Step 5: Run the tests and the check.**
 - [ ] **Step 6: Commit** `<KEY> Model benchmark: flag paths outside the copy`.
 
+### Task 7A: A refused call does not fail a run, a hole throws it out (criteria 12, 13, 15; SFGR-600)
+
+**Files:**
+- Create: `Running/HoleStore.cs`, `Judging/ReportCalls.cs`, `Judging/ReportInputs.cs`; tests `GuardHoleTests.cs`
+- Modify: `Guard/GuardHook.cs`, `Sessions/Transcript.cs`, `Sessions/SessionOutcome.cs`, `Running/RoleSession.cs`, `Running/TicketRun.cs`, `Running/ReviewTest.cs`, `Running/Regrade.cs`, `Running/RunResult.cs`, `Judging/Report.cs`, `Running/ResultStore.cs`, `Running/ReviewStore.cs`, `README.md`
+
+**Interfaces:**
+- `GuardHook.FindOutsideCalls(...)` gives `OutsideCalls(IReadOnlyList<string> Stopped, IReadOnlyList<string> GotThrough)`. `ToolResult.DidNotRun`: `non_execution_kind` for its call in the event's `tool_result_meta`, or a `<tool_use_error>` text.
+- `GuardHole(IReadOnlyList<string> Calls) : SessionOutcome`; `HoleStore(string resultsFolder)` with `SaveAsync` and `ReadAll`.
+
+- [ ] **Step 1: Write the failing tests,** for a benchmark run and a reference run: a refused call leaves the grade to decide and is named in the report; a call that got through stores no result, starts no further session, is named as a hole and the next call runs again. A hole ends the call with exit 1 and prints the calls that got through: no further ticket or setup runs, a tier with such a run is not judged, and a stage command treats it as a stop. A call with no result is named with the refused ones and makes no hole. Also a review of the review test with a hole.
+- [ ] **Step 2: Run the tests.** Expected: fail.
+- [ ] **Step 3: Implement.** Keep `FailReason.OutsidePath`: stored results name it.
+- [ ] **Step 4: Run the tests and the check.**
+- [ ] **Step 5: Commit** `SFGR-600: <summary>`.
+
 ### Task 3B: Bubblewrap for runs in the cloud (criterion 36)
 
 Needs Tasks 4, 6 and 7. Nothing of it waits for Task 3A, and 3A does not change it.
@@ -1733,11 +1749,11 @@ Assert_a_changed_worktree_is_noted()
 
 **New by the design review.** Needs Tasks 24B and 41. It changes no file that a ticket run's key takes; if it must, it is merged before the screen's tag.
 
-**Files:** Modify `Running/ReviewTest.cs`, `ReviewTestTests.cs`, README.
+**Files:** Create `Running/ChainReview.cs`, `ReviewTestTests.Chain.cs`; modify `Running/{ReviewTest,RunKey,ReviewFindings}.cs`, `ReviewTestTests.cs`, `ReviewFindingsTests.cs`, README. `RunKey.ForPrompt` gives a review with skills a new key when its prompt changes (criterion 11).
 
 **Interfaces:** Consumes the reviewer prompt that `HandoffLoop` builds (Task 41) and `ReviewFindings.Read`.
 
-- [ ] Write the failing tests; see them fail:
+- [x] Write the failing tests; see them fail:
 
 ```csharp
 Assert_a_review_with_skills_gets_the_chains_reviewer_prompt()     // kind combined, spec, range, push output
@@ -1746,7 +1762,7 @@ Assert_findings_and_verdict_in_the_form_of_review_pass_are_read()
 Assert_a_review_without_skills_still_gets_the_bench_prompt()
 ```
 
-- [ ] Implement, drop the test of Task 24B that expects the same prompt, run the tests and the check; commit `<KEY> Model benchmark: chain review prompt`.
+- [x] Implement, drop the test of Task 24B that expects the same prompt, run the tests and the check; commit `<KEY> Model benchmark: chain review prompt`.
 
 ### Task 51: Bubblewrap for Claude sessions with skills (criteria 12, 36)
 

@@ -60,6 +60,7 @@ public static class ClaudeCommand
             skills == SkillSet.None ? "CLAUDE_CODE_DISABLE_CLAUDE_MDS" : "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS"] = On;
         environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = On;
         environment["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = On;
+        environment["CLAUDE_CODE_DISABLE_FEATURE_FLAGS"] = On;
         environment["CLAUDE_CODE_ENABLE_TODO_TOOLS"] = On;
         environment["CLAUDE_CODE_ENABLE_TASKS"] = Off;
     }
@@ -198,10 +199,20 @@ public sealed class ClaudeSessions(IReadOnlyDictionary<string, string> environme
     public async Task<SessionRun> RunAsync(SessionRequest request)
     {
         ProcessRequest command = ClaudeCommand.Build(request, environment);
-        ProcessOutcome outcome = request.Skills == SkillSet.None
-            ? await ProcessRunner.RunAsync(command)
-            : await ProcessRunner.RunAsync(command, new RequestCounter(request.TurnsLeft).AddAndCheckCap);
+        ProcessOutcome outcome = await ProcessRunner.RunAsync(command with { IsLastLine = CreateStop(request) });
         return SessionRun.Read(request, outcome);
+    }
+
+    private static Func<string, bool> CreateStop(SessionRequest request)
+    {
+        LaunchWatch launch = new LaunchWatch(request);
+        if (request.Skills == SkillSet.None)
+        {
+            return launch.AddAndCheckDifference;
+        }
+
+        RequestCounter requests = new RequestCounter(request.TurnsLeft);
+        return line => requests.AddAndCheckCap(line) || launch.AddAndCheckDifference(line);
     }
 }
 
