@@ -24,6 +24,8 @@ A push that changes only the text of documents (`.md` files under `.claude/skill
 | Which tests the check skips | [`.githooks/test-select-tests.sh`](../../.githooks/test-select-tests.sh), run by the check, [spec](../../specs/pre-push-hook/spec.md) |
 | The check: quiet when green, fails with a message | [`.githooks/test-check.sh`](../../.githooks/test-check.sh), run by the check |
 
+The ModelBench tests run side by side, also those of one class, twice as many as there are processors ([`xunit.runner.json`](../../tools/model-bench/ModelBench.Tests/xunit.runner.json)). So a test writes only to folders and fixtures that no other running test reads. A test that needs the usual port of the proxy takes it with [`UsualProxyPort`](../../tools/model-bench/ModelBench.Tests/UsualProxyPort.cs), and a class whose tests change the process environment joins [`ProcessEnvironment`](../../tools/model-bench/ModelBench.Tests/ProcessEnvironment.cs), which runs alone.
+
 [Writing code well](../../.claude/skills/writing-code-well/SKILL.md) says which test layer a change needs.
 
 [Back to wiki home](../README.md)

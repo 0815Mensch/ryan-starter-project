@@ -10,8 +10,7 @@ using ModelBench.Tests.Mocks;
 namespace ModelBench.Tests;
 
 [UnsupportedOSPlatform("windows")]
-[Collection(UsualProxyPort.Name)]
-public sealed class LocalCommandLineTests : IDisposable
+public sealed class LocalCommandLineTests : IAsyncLifetime
 {
     private static readonly string MockClaude =
         $$"""
@@ -34,6 +33,8 @@ public sealed class LocalCommandLineTests : IDisposable
 
     private readonly MockSbx _sbx;
 
+    private UsualProxyPort? _port;
+
     public LocalCommandLineTests()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock sbx is a shell script.");
@@ -45,12 +46,16 @@ public sealed class LocalCommandLineTests : IDisposable
         WriteProgram("dotnet", "#!/bin/sh\n");
     }
 
-    public void Dispose()
+    public async ValueTask InitializeAsync() => _port = await UsualProxyPort.TakeAsync();
+
+    public ValueTask DisposeAsync()
     {
+        _port?.Dispose();
         _sbx.Dispose();
         _repository.Dispose();
         _programs.Dispose();
         _output.Dispose();
+        return ValueTask.CompletedTask;
     }
 
     [Fact]
