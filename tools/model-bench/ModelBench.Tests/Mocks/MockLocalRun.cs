@@ -53,7 +53,11 @@ internal sealed class MockLocalRun : IAsyncDisposable
         repeat: 1,
         BuildPlace.Sandbox);
 
-    private ResultStore Store => new ResultStore(Path.Combine(_repository.Files.Root, ResultStore.FolderName));
+    public string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
+
+    public bool HasAskedTheModel => _server.Requests.Any(request => request.Path == ProxyFixture.Messages);
+
+    private ResultStore Store => new ResultStore(ResultsFolder);
 
     public static async Task<MockLocalRun> StartAsync(string setup, params MockAnswer[] answers) =>
         new MockLocalRun(await MockModelServer.StartAsync(answers)) { Setup = setup };
@@ -63,31 +67,43 @@ internal sealed class MockLocalRun : IAsyncDisposable
 
     public async Task<TicketRunOutcome> RunAsync()
     {
-        MockWriterPrompt.Write(_repository.Files);
-        MockReviewPrompt.Write(_repository.Files);
-        MockSkills.Write(_repository.Files);
-        MockSkills.WriteStory(_repository.ReadTicket());
+        WriteRepositoryInputs();
         using HttpClient client = new HttpClient { BaseAddress = _server.Address };
         OllamaServer server = new OllamaServer(client);
-        LocalSessions local = new LocalSessions(new LocalServices(
-            ServerAddress: _server.Address,
-            Server: server,
-            Sandbox: Sandbox,
-            WrapperVersions: new Dictionary<string, string>
-            {
-                ["claude"] = TemplateVersion,
-                ["opencode"] = TemplateVersion,
-            },
-            ProxyPort: ProxyPort));
         TicketRun run = new TicketRun(
             _repository.Files,
-            new SessionsByModel(Claude, local),
-            model => model.IsLocal ? server.LoadAsync(model.Name) : MockSessions.LoadModelAsync(model),
-            new RunOptions(Store, Limits, MockBuildHost.PassingAs(BuildPlace.Sandbox))
-            {
-                ReviewerAfterSkills = ReviewerAfterSkills,
-            });
+            CreateSessions(server),
+            model => LoadModelAsync(server, model),
+            CreateOptions());
         return await run.RunAsync(_repository.ReadTicket(), ModelBench.Sessions.Setup.Parse(Setup), repeat: 1);
+    }
+
+    public async Task<ReviewTestResult> RunReviewTestAsync()
+    {
+        _repository.AddPlantedChanges(MockRepository.TicketName);
+        WriteRepositoryInputs();
+        using HttpClient client = new HttpClient { BaseAddress = _server.Address };
+        OllamaServer server = new OllamaServer(client);
+        ReviewTest test = new ReviewTest(new ReviewBench(
+            _repository.Files,
+            CreateSessions(server),
+            model => LoadModelAsync(server, model),
+            CreateOptions(),
+            ResultsFolder,
+            TimeProvider.System,
+            TextWriter.Null));
+        return await test.RunAsync([ModelChoice.Parse(Setup)]);
+    }
+
+    public async Task<string> WriteReportAsync()
+    {
+        CommandLine command = new CommandLine(
+            Claude,
+            MockSessions.ResolveModelAsync,
+            UserEnvironment.Read(),
+            TextWriter.Null);
+        Assert.Equal(ExitCode.Done, await command.RunAsync(["--report"], _repository.Files.Root));
+        return await File.ReadAllTextAsync(Path.Combine(ResultsFolder, "report.md"));
     }
 
     public async Task<RunResult> RunToResultAsync() => Assert.IsType<Stored>(await RunAsync()).Result;
@@ -101,6 +117,36 @@ internal sealed class MockLocalRun : IAsyncDisposable
         await _server.DisposeAsync();
         _repository.Dispose();
     }
+
+    private static Task<LoadedModel> LoadModelAsync(OllamaServer server, ModelChoice model) =>
+        model.IsLocal ? server.LoadAsync(model.Name) : MockSessions.LoadModelAsync(model);
+
+    private void WriteRepositoryInputs()
+    {
+        MockWriterPrompt.Write(_repository.Files);
+        MockReviewPrompt.Write(_repository.Files);
+        MockSkills.Write(_repository.Files);
+        MockSkills.WriteStory(_repository.ReadTicket());
+    }
+
+    private RunOptions CreateOptions() =>
+        new RunOptions(Store, Limits, MockBuildHost.PassingAs(BuildPlace.Sandbox))
+        {
+            ReviewerAfterSkills = ReviewerAfterSkills,
+        };
+
+    private SessionsByModel CreateSessions(OllamaServer server) => new SessionsByModel(
+        Claude,
+        new LocalSessions(new LocalServices(
+            ServerAddress: _server.Address,
+            Server: server,
+            Sandbox: Sandbox,
+            WrapperVersions: new Dictionary<string, string>
+            {
+                ["claude"] = TemplateVersion,
+                ["opencode"] = TemplateVersion,
+            },
+            ProxyPort: ProxyPort)));
 
     private int FindLastProxyPort() => Assert.IsType<ProxyOnly>(Sandbox.Specs[^1].Network).Port;
 }

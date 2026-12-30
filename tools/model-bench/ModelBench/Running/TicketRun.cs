@@ -167,7 +167,13 @@ public sealed class TicketRun
             RegradedFrom: "",
             ServerRequests: record.Totals.ServerRequests,
             Reply: reviewed.Reply,
-            Reviews: record.WriterReviews);
+            Reviews: record.WriterReviews)
+        {
+            WallTime = record.Elapsed,
+            SessionTimes = record.Totals.Times,
+            OllamaVersions = record.Totals.OllamaVersions,
+            FirstRequest = record.Totals.FirstRequest,
+        };
 
     private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat, RunKey Key);
 

@@ -137,11 +137,11 @@ These parts do the work:
 | [PiLaunch](ModelBench/Sessions/Wrappers/PiLaunch.cs) | How Pi is started inside: the Messages API, the context size, its file and shell tools only, no extensions, skills or context files |
 | [QwenLaunch](ModelBench/Sessions/Wrappers/QwenLaunch.cs) | How Qwen Code is started inside: the Responses API, the context size, no memory, no tools for subagents, the web, skills, schedules, worktrees or other sessions |
 | [GooseLaunch](ModelBench/Sessions/Wrappers/GooseLaunch.cs) | How Goose is started inside: the Responses API, the context size, only its developer tools. Two skills that come with Goose stay in its instructions |
-| [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID and context size from Ollama at `127.0.0.1:11434` |
-| [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, and counts requests and tokens. It serves the Messages and Responses APIs, not the chat API |
+| [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID, its context size and Ollama's version from Ollama at `127.0.0.1:11434` |
+| [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, counts requests and tokens, and notes a line per request. It serves the Messages and Responses APIs, not the chat API |
 | [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run |
 
-Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. As a second barrier, turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs. The proxy also refuses a request with an `Origin` header, which only a web page sends.
+Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. It changes none of the sampling fields `temperature`, `top_p` and `top_k`. As a second barrier, turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs. The proxy also refuses a request with an `Origin` header, which only a web page sends.
 
 Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Without skills Claude Code keeps the turn cap itself; with skills, and for every other wrapper, the proxy does. A prompt and an answer that together reach the context size count as the context limit.
 
@@ -159,7 +159,7 @@ The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `
 
 It compares the wrappers on local models: each named wrapper runs each named model once on each of the tickets `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`, without skills or reviewer and with thinking off. Commas separate the names of a list. A Claude model is refused, and no model is picked by default.
 
-It then shows a report and saves it as `first-stage.md` in the results folder. Per wrapper and model it gives the passed runs, those without a current result, the failures per reason, the turns (requests to the model server) and the tokens.
+It then shows a report and saves it as `first-stage.md` in the results folder. Per wrapper and model it gives the passed runs, those without a current result, the failures per reason, the turns (requests to the model server) and the tokens. Per wrapper it lists under "First requests" each different combination of API, tools and sampling fields that its runs' [first requests](#what-a-run-records) had. It says so if differing versions of Ollama were counted together.
 
 A winner takes at least two named wrappers, a current result of each for every named model and ticket, and a passed run. The most passed runs win. In a tie Claude Code loses, as the others are free and open source, and among those the fewest input and output tokens win. The winner goes into `winner.txt`, and from then on a local model that names no wrapper uses it. The first two in that order that have a passed run and are not known to lack subagents go into `two-best.txt`, for the second stage. If there is a winner but no two such wrappers, `two-best.txt` is removed. Without a winner both files stay as they were. The report also shows, beside the two best, the first two in that order with a passed run whatever their subagents, labelled as not recorded: they are for comparison only.
 
@@ -338,15 +338,16 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 
 | File | Holds |
 |---|---|
-| `result.json` | Whether it passed, both grades, reason, flags, the number of reviews and the last verdict, with skills the writer's last `Reply` and the number of its review subagents (`Reviews`), turns, tokens per role and model, and the version of Claude Code |
+| `result.json` | Whether it passed, both grades, reason, flags, the number of reviews and the last verdict, with skills the writer's last `Reply` and the number of its review subagents (`Reviews`), turns, tokens per role and model, the version of Claude Code, and [what a run records](#what-a-run-records) |
 | `change.diff` | What the model changed |
 | `check.log` | What both grades printed, and each weakened rule. Empty if the run was not graded |
 | `transcript-1.jsonl` | The standard output of the writer's session. With a reviewer, `transcript-2.jsonl` is the first review, `transcript-3.jsonl` the first fix, and so on |
 | `stopped.jsonl` | The same of the session that ended a run without a result. The next attempt removes it |
+| `requests.log` | Only for a local model: [a line per request](#what-a-run-records) |
 
 `scores/<ticket>/<hash of the change>.json` holds a [score](#score-the-changes), and `scores/findings/<hash>.json` [whether a finding names a planted defect](#match-the-findings).
 
-A review lies in `reviews/<ticket>/<case>/<setup>/<repeat>/`, or in `reviews-local/` or `reviews-bwrap/`: `result.json` holds the verdict, the reply with the findings, the reason of a failure, tokens, requests and versions, and `transcript-1.jsonl` stands beside it. The setup is the model, its level, `+skills` and the wrapper, unless that is Claude Code. `--regrade` leaves reviews alone.
+A review lies in `reviews/<ticket>/<case>/<setup>/<repeat>/`, or in `reviews-local/` or `reviews-bwrap/`: `result.json` holds the verdict, the reply with the findings, the reason of a failure, tokens, requests, versions and [what a run records](#what-a-run-records), and `transcript-1.jsonl` stands beside it, for a local model with `requests.log`. The setup is the model, its level, `+skills` and the wrapper, unless that is Claude Code. `--regrade` leaves reviews alone.
 
 `<repeat>.work-folders`, beside the folder of a run, lists the work and guard folders of its last attempts, the reviewer's too. The next attempt empties those that a killed runner left behind.
 
@@ -355,6 +356,14 @@ For a local role the tokens are those Ollama reported, at no cost. Its turns are
 Tokens of a session that was cut off are counted from the messages it sent. They are too low then, and `IsCostComplete` is `false`.
 
 [writer.md](writer.md) is the prompt the writer gets. The ticket follows it. With skills it is [writer-skills.md](writer-skills.md), filled from the ticket.
+
+### What a run records
+
+A run and a review store the wall time of the whole (`WallTime`) and of each session with its role (`SessionTimes`). For a local model they also store:
+
+- `OllamaVersions`: what Ollama gave at `/api/version`.
+- `FirstRequest`: the API, the tool names and `temperature`, `top_p` and `top_k` (empty if not sent) of the first request the proxy passed on.
+- `requests.log`: a line per request the proxy got, refused ones too, with these fields split by tabs: path, prompt tokens, output tokens, milliseconds, status. Tokens are `-` where Ollama gave no answer, and the status is 499 if the session left before one. A request still open when the session ends is cut off and logged the same way. A path is cut after 200 characters, and after 10,000 requests of a session a last line only counts the rest.
 
 ## Score the changes
 
@@ -399,6 +408,7 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 | Check failures | Graded runs that did not pass the project's check |
 | Failures | Runs per failure reason |
 | Wrapper versions | The versions of Claude Code. Runs of differing versions count together |
+| Ollama versions | For a local model, the versions of Ollama. Runs of differing versions count together |
 | Subagent models | Models used beside the one of the session. A subagent on the session's own model cannot be told apart from it |
 | Review subagents | With skills, how many review subagents the writer started in each run, by ticket and repeat: those whose prompt names `review-pass`. `none` without skills |
 | Score | The mean [score](#score-the-changes) of the row's passing runs that have one, with their number if not all have one. `none` without a score |
@@ -415,7 +425,7 @@ With stored reviews the report has three more tables. Their rows stand for one s
 | Unmatched | Critical and Important findings that name no planted defect, those on the clean case too |
 | Wrongly not clean | Reviews of the clean case that end with `Verdict: Not clean`, of those reviews: 12 for a whole part |
 | Failed, Failures | Reviews that reached a limit, failed or have an unreadable reply, and their number per reason |
-| Wrapper versions | As for the runs |
+| Wrapper versions, Ollama versions | As for the runs |
 | Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet: they count neither as found nor as unmatched |
 
 The third table has the mean tokens of a review by role and model, as the second table of the runs does.

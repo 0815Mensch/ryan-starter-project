@@ -10,11 +10,21 @@ public sealed class SessionTotals
 
     private readonly HashSet<WrapperVersion> _versions = [];
 
+    private readonly HashSet<string> _ollamaVersions = new HashSet<string>(StringComparer.Ordinal);
+
+    private readonly List<SessionTime> _times = [];
+
     public int Turns { get; private set; }
 
     public int ServerRequests { get; private set; }
 
     public IReadOnlyList<WrapperVersion> Versions => [.. _versions];
+
+    public IReadOnlyList<string> OllamaVersions => [.. _ollamaVersions.Order(StringComparer.Ordinal)];
+
+    public IReadOnlyList<SessionTime> Times => [.. _times];
+
+    public FirstRequest? FirstRequest { get; private set; }
 
     public IReadOnlyList<RoleUsage> Usage =>
     [
@@ -42,6 +52,14 @@ public sealed class SessionTotals
         {
             AddMessages(role, transcript);
         }
+    }
+
+    public void AddTime(SessionTime time) => _times.Add(time);
+
+    public void AddSeenByProxy(ProxyRecord seen)
+    {
+        _ollamaVersions.Add(seen.OllamaVersion);
+        FirstRequest ??= seen.First;
     }
 
     public void AddServerUsage(Role role, string model, ProxyUsage usage)
@@ -130,3 +148,5 @@ public sealed record TokenCount(
 public sealed record RoleUsage(Role Role, string Model, TokenCount Tokens);
 
 public sealed record WrapperVersion(Role Role, string Version);
+
+public sealed record SessionTime(Role Role, TimeSpan Wall);

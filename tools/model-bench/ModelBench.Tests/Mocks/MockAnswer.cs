@@ -35,3 +35,5 @@ public sealed record StreamErrorAnswer(string Message) : MockAnswer;
 public sealed record CutOffAnswer : MockAnswer;
 
 public sealed record SilentAnswer : MockAnswer;
+
+public sealed record NoAnswer : MockAnswer;

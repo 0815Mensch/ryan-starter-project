@@ -68,14 +68,7 @@ internal sealed class ProxyFixture : IAsyncDisposable
 
     public async Task<ProxyUsage> WaitForInputAsync()
     {
-        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(
-            TestContext.Current.CancellationToken);
-        limit.CancelAfter(TimeSpan.FromSeconds(30));
-        while (Proxy.Usage.Input == 0)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(10), limit.Token);
-        }
-
+        await Wait.UntilAsync(() => Proxy.Usage.Input != 0);
         return Proxy.Usage;
     }
 

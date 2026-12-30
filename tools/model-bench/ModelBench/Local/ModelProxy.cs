@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Mime;
 using System.Text;
@@ -24,6 +25,8 @@ public sealed class ModelProxy : IAsyncDisposable
 
     private readonly ProxyTally _tally;
 
+    private readonly RequestLog _log = new RequestLog();
+
     private readonly WebApplication _application;
 
     private readonly HttpClient _server = new HttpClient(new SocketsHttpHandler { UseProxy = false })
@@ -42,6 +45,10 @@ public sealed class ModelProxy : IAsyncDisposable
 
     public ProxyUsage Usage => _tally.Usage;
 
+    public FirstRequest? FirstRequest => _log.First;
+
+    public IReadOnlyList<string> RequestLines => _log.Lines;
+
     public static Task<ModelProxy> StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) =>
         StartAsync(new ProxySettings(server, model, contextSize, cap), SandboxNetwork.ModelProxyPort);
 
@@ -52,15 +59,30 @@ public sealed class ModelProxy : IAsyncDisposable
         builder.Services.AddSingleton<IHostLifetime, UnwatchedLifetime>();
         WebApplication application = builder.Build();
         ModelProxy proxy = new ModelProxy(application, settings);
-        application.Run(proxy.HandleAsync);
+        application.Run(proxy.HandleAndLogAsync);
         await application.StartAsync();
         return proxy;
     }
+
+    public Task StopAtOnceAsync() => _application.StopAsync(new CancellationToken(canceled: true));
 
     public async ValueTask DisposeAsync()
     {
         await _application.DisposeAsync();
         _server.Dispose();
+    }
+
+    private async Task HandleAndLogAsync(HttpContext context)
+    {
+        long startedAt = Stopwatch.GetTimestamp();
+        try
+        {
+            await HandleAsync(context);
+        }
+        finally
+        {
+            _log.Add(context, Stopwatch.GetElapsedTime(startedAt));
+        }
     }
 
     private async Task HandleAsync(HttpContext context)
@@ -123,6 +145,7 @@ public sealed class ModelProxy : IAsyncDisposable
 
     private async Task PassOnAsync(HttpContext context, ModelApi api, JsonObject call)
     {
+        _log.SeePassedOn(api, call);
         Uri target = new Uri(_settings.Server, context.Request.Path.Value + context.Request.QueryString.Value);
         using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, target);
         request.Content = new StringContent(call.ToJsonString(), Encoding.UTF8, MediaTypeNames.Application.Json);
@@ -161,6 +184,10 @@ public sealed class ModelProxy : IAsyncDisposable
         {
             ModelAnswer read = AnswerReader.Read(api, answer, Encoding.UTF8.GetString(seen.ToArray()));
             _tally.Add(read with { IsWhole = isWhole, HasError = read.HasError || isCutOff });
+            if (answer.IsSuccessStatusCode)
+            {
+                context.Features.Set(read);
+            }
         }
 
         if (isCutOff)

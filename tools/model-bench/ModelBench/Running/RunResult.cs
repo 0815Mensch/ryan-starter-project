@@ -1,4 +1,5 @@
 using ModelBench.Grading;
+using ModelBench.Local;
 using ModelBench.Sessions;
 
 namespace ModelBench.Running;
@@ -26,6 +27,14 @@ public sealed record RunResult(
     Reply? Reply = null,
     int Reviews = 0)
 {
+    public TimeSpan WallTime { get; init; }
+
+    public IReadOnlyList<SessionTime> SessionTimes { get; init; } = [];
+
+    public IReadOnlyList<string> OllamaVersions { get; init; } = [];
+
+    public FirstRequest? FirstRequest { get; init; }
+
     public static FailReason ReasonFor(Grade grade, IReadOnlyList<string> flags) =>
         flags.Count == 0 ? grade.FailReason : FailReason.OutsidePath;
 

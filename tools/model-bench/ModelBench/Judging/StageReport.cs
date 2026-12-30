@@ -79,9 +79,11 @@ public static class StageReport
             "Turns are requests to the model server, and tokens are counted there, alike for every wrapper.",
             .. wording.Notes,
             .. SayDifferingVersions(ordered),
+            .. LocalRunNotes.SayDifferingOllamaVersions(ordered),
             .. SayOrder(ordered, winner, call),
             Describe(wording, winner),
             .. SayTwoBest(call, ordered, best, ignoringSubagents),
+            .. LocalRunNotes.ListFirstRequests(ordered),
         ];
         return new StageReportResult(
             string.Join("\n\n", blocks) + "\n",

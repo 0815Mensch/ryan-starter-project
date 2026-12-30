@@ -8,6 +8,7 @@ internal static class MockMessagesApi
     public static Task AnswerAsync(HttpContext context, ReceivedRequest request, MockAnswer answer) => answer switch
     {
         ErrorAnswer error => MockStream.WriteErrorAsync(context, error, DescribeError(error.Message)),
+        NoAnswer => MockStream.WaitForTheReaderToLeaveAsync(context),
         _ when MockStream.IsAskedFor(request) => StreamAsync(context, answer),
         _ => MockStream.WriteWholeAsync(context, DescribeMessage(answer, DescribeBlock(answer))),
     };

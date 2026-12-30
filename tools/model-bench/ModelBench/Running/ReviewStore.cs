@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using ModelBench.Copies;
+using ModelBench.Local;
 using ModelBench.Sessions;
 
 namespace ModelBench.Running;
@@ -54,7 +55,16 @@ public sealed record ReviewResult(
     IReadOnlyList<RoleUsage> Usage,
     int ServerRequests,
     IReadOnlyList<WrapperVersion> Versions,
-    BuildPlace Place);
+    BuildPlace Place)
+{
+    public TimeSpan WallTime { get; init; }
+
+    public IReadOnlyList<SessionTime> SessionTimes { get; init; } = [];
+
+    public IReadOnlyList<string> OllamaVersions { get; init; } = [];
+
+    public FirstRequest? FirstRequest { get; init; }
+}
 
 public sealed record ReviewSlot(string Ticket, string Case, string Setup, int Repeat);
 
