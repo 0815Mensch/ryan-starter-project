@@ -45,7 +45,7 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
     private async Task<SessionOutcome> ReviewAsync(ReviewInputs inputs)
     {
         Workspace work = inputs.Writer.HandOver().Copy;
-        await inputs.Record.KeepUnfinishedAsync(work);
+        string diff = await inputs.Record.KeepUnfinishedAsync(work);
         TimeSpan buildLimit = TimeSpan.FromMinutes(options.Limits.BuildMinutes);
         CheckGrade check = await _grader.CheckAsync(inputs.Ticket, work, buildLimit);
         Workspace copy = work.Duplicate(inputs.Record.CreateFolder("review"));
@@ -58,7 +58,7 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
             CanBuild: !inputs.Setup.Writer.IsLocal);
         RoleSession reviewer = await sessions.OpenAsync(start, inputs.Record);
         return await reviewer.AskAsync(
-            ReviewPrompts.WriteReview(files, inputs.Ticket, check, work.DiffFromStart()));
+            ReviewPrompts.WriteReview(files, inputs.Ticket, check, diff));
     }
 }
 

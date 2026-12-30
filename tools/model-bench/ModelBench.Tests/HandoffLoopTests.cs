@@ -269,6 +269,7 @@ public sealed class HandoffLoopTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => run.RunAsync());
 
         Assert.Contains("+" + MendedLine, run.ReadRunFile("unfinished/change.diff"), StringComparison.Ordinal);
+        Assert.NotEmpty(run.ReadRunFile("unfinished/transcript-1.jsonl"));
         Assert.False(ResultStore.TryRead(run.RunFolder, out _));
     }
 

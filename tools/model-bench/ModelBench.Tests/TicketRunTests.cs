@@ -138,6 +138,7 @@ public sealed class TicketRunTests : IDisposable
     [Fact]
     public async Task Assert_a_stop_whose_diff_throws_keeps_the_transcripts_and_the_error()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no mkfifo.");
         Finished stopped = MockSessions.ReadFixture("not-logged-in.jsonl");
 
         TicketRunOutcome outcome = await RunAsync(new MockSessions(request => BreakDiff(request, stopped)));
@@ -151,6 +152,7 @@ public sealed class TicketRunTests : IDisposable
     [Fact]
     public async Task Assert_a_usage_limit_whose_diff_throws_is_still_waited_out()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no mkfifo.");
         Finished limited = MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp);
 
         TicketRunOutcome outcome = await RunAsync(new MockSessions(request => BreakDiff(request, limited)));
@@ -174,11 +176,12 @@ public sealed class TicketRunTests : IDisposable
     [Fact]
     public async Task Assert_a_stopped_repeat_keeps_the_earlier_result_until_one_is_stored()
     {
-        await RunAsync(MockFixture("session.jsonl"));
+        await RunAsync(new MockSessions(request => MendFee(request, MockSessions.ReadFixture("session.jsonl"))));
         await RunAsync(MockFixture("not-logged-in.jsonl"));
 
         Assert.Equal(["change.diff", "check.log", "result.json", "transcript-1.jsonl"], ListRunFiles());
         Assert.Equal(NameLists(Fixture.Read("session.jsonl")), ReadRunFile("transcript-1.jsonl"));
+        Assert.Contains("+" + MendedLine, ReadRunFile("change.diff"), StringComparison.Ordinal);
         Assert.Equal(["change.diff", "stopped.jsonl", "transcript-1.jsonl"], ListUnfinishedFiles());
 
         await RunAsync(MockFixture("turn-cap.jsonl"));
@@ -333,7 +336,6 @@ public sealed class TicketRunTests : IDisposable
         return outcome;
     }
 
-    // Adds a named pipe to the copy, which git refuses to index, so reading the change fails after the session ends.
     private static Finished BreakDiff(SessionRequest request, Finished outcome)
     {
         using Process mkfifo = Process.Start("mkfifo", Path.Combine(request.Folder, "pipe"));

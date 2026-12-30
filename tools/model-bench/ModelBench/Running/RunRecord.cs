@@ -82,15 +82,9 @@ public sealed class RunRecord(string runFolder) : IDisposable
         await SaveRequestsAsync(folder);
     }
 
-    // What a run that has no result keeps: its transcripts first, since they need nothing from git.
     public async Task<string> KeepTranscriptsAsync()
     {
         string folder = Path.Combine(runFolder, UnfinishedFolder);
-        if (Directory.Exists(folder))
-        {
-            TemporaryFolder.Empty(folder);
-        }
-
         Directory.CreateDirectory(folder);
         await SaveTranscriptsAsync(folder);
         return folder;

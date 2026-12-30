@@ -145,7 +145,6 @@ public sealed class TicketRun
         return new Stored(result);
     }
 
-    // A stop keeps the transcripts before the handover, so they survive a handover or diff that throws.
     private static async Task<TicketRunOutcome> KeepAsync(
         RunRecord record,
         RoleSession writer,
