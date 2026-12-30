@@ -65,9 +65,9 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given a run, then its result is the files in the copy when the session ends, committed or not and without build output (`bin/`, `obj/`),
   - and it passes only if
-  - the hidden tests pass on the model's `src/` and
-  - the project's check passes on the whole change with the build rules, check script, `CLAUDE.md`, `AGENTS.md`, `.claude`, `.githooks` and the root's `tools/` restored from the start
-    - and added `Directory.Build.*`, `.editorconfig` and `.globalconfig` files removed.
+    - the hidden tests pass on the model's `src/` and
+    - the project's check passes on the whole change with the build rules, check script, `CLAUDE.md`, `AGENTS.md`, `.claude`, `.githooks` and the root's `tools/` restored from the start
+      - and added `Directory.Build.*`, `.editorconfig` and `.globalconfig` files removed.
 - Any addition that weakens warnings or analyzers fails the check, such as `NoWarn`, `WarningsNotAsErrors`, `TreatWarningsAsErrors`, `RunAnalyzers`, `EnforceCodeStyleInBuild`, `#pragma warning disable` or `SuppressMessage`.
 - Both results are recorded, and whether the model touched any of this.
 
@@ -140,10 +140,10 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - A later call finds no result and makes the run again.
 - The call prints what got through and that nothing is stored, and a hole is handled as a stop of criterion 9 in every way: it ends the call (criterion 5: a tier with such a run is not judged, exit 1), and a stage command tries it again as it does a stop.
 - Reading the .NET install folders is no such path: the roots are that of the .NET running the guard, `/usr/share/dotnet`, `/usr/lib/dotnet` and `~/.dotnet`;
-- a root inside the home folder counts only with its folders `host`, `library-packs`, `metadata`, `packs`, `sdk`, `sdk-manifests`, `shared` and `templates`;
-- only `Read`, `Glob`, `Grep` and the arguments of `ls`, `cat`, `grep`, `head`, `tail`, `wc` and `sha256sum` count as reading;
-- links of the path and the root are followed;
-- writing there, a redirect included, stays outside.
+  - a root inside the home folder counts only with its folders `host`, `library-packs`, `metadata`, `packs`, `sdk`, `sdk-manifests`, `shared` and `templates`;
+  - only `Read`, `Glob`, `Grep` and the arguments of `ls`, `cat`, `grep`, `head`, `tail`, `wc` and `sha256sum` count as reading;
+  - links of the path and the root are followed;
+  - writing there, a redirect included, stays outside.
 - No file tool, file command (`cp`, `mv`, `rm`, `mkdir`) or redirect of a Claude session writes under `.git`, `.claude`, `.githooks` or the root's `tools/`, git takes no settings or templates from a command, and a push is refused when the check script differs from the start.
 - With `--builds bwrap` a shell command is held to none of this (criterion 36): what it can write is what criterion 36 names, and grading takes the rule files from the start (criterion 6).
 - The file tools are held to it as always.
@@ -273,9 +273,9 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - (Numbers 39 and 40 follow criterion 38.) Given `--finals` with a list of wrappers and a list of local models, those the screen round ran,
   - then the runner orders the wrappers and names the finalists (criterion 21)
     - and, for each finalist, model and screen ticket, makes:
-    - runs 2 and 3 without skills,
-    - runs 2 and 3 with skills by handoff (run 1 of each is the screen run, not made again)
-    - and, where the finalist has subagents, 3 runs with skills as a continuous worker (criterion 38).
+      - runs 2 and 3 without skills,
+      - runs 2 and 3 with skills by handoff (run 1 of each is the screen run, not made again)
+      - and, where the finalist has subagents, 3 runs with skills as a continuous worker (criterion 38).
 - It skips a model and half (without skills, or with skills, the continuous worker included) in which no finalist has a passed screen run: it makes none of those runs, and its output and report name each one skipped and why.
 - Everything else is as in the screen round.
 - While a named wrapper lacks a current screen result of either half for a named model and ticket, it makes no run, names no finalist and says which is missing.
@@ -395,14 +395,14 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given a writer's session with skills (a local writer in any wrapper too; the first session, or a fresh one after a handoff review), then its prompt is `tools/model-bench/writer-skills.md`: the Prompt template of `coordinating-subagents`, each line filled from the ticket as this table says.
 - Its first paragraph is fixed text: nobody answers questions, so decide and go on, and a clean review is all the acceptance a spec gets;
-- the ticket is the tracker entry;
-- follow the skills' workflow as any worker does, spec, plan, reviews and finalize included;
-- `origin` in the copy is all there is of GitHub, so there is no pull request and no comment on one, and no CI;
-- there is no merge either, so each slice goes on top of the last, on the branch the session ends on;
-- temporary clones go in the temporary folder;
-- the finished work stays in the copy, committed or not;
-- the project is set up, so `AGENTS.md`'s first session does not apply;
-- and this session is a worker of a coordinating session that is not here, so it is not the master session.
+  - the ticket is the tracker entry;
+  - follow the skills' workflow as any worker does, spec, plan, reviews and finalize included;
+  - `origin` in the copy is all there is of GitHub, so there is no pull request and no comment on one, and no CI;
+  - there is no merge either, so each slice goes on top of the last, on the branch the session ends on;
+  - temporary clones go in the temporary folder;
+  - the finished work stays in the copy, committed or not;
+  - the project is set up, so `AGENTS.md`'s first session does not apply;
+  - and this session is a worker of a coordinating session that is not here, so it is not the master session.
 
 | Line | Filled with |
 |---|---|
