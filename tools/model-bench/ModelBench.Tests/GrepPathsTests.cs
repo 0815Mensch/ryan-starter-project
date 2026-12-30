@@ -1,7 +1,5 @@
-using System.Text.Json;
 using ModelBench.Copies;
 using ModelBench.Guard;
-using ModelBench.Sessions;
 
 namespace ModelBench.Tests;
 
@@ -62,6 +60,8 @@ public sealed class GrepPathsTests : IDisposable
     [InlineData("dotnet run tools/wait-job/WaitJob.cs -- grep --reg=root /etc/x")]
     [InlineData("find . -exec grep --reg=root /etc/x {} +")]
     [InlineData(@"find . -exec grep -q root {} \; -exec cat /etc/x \;")]
+    [InlineData(@"find . -name a -exec grep root + -regex /etc/x \;")]
+    [InlineData(@"find . -exec grep root + echo /etc/x \;")]
     public void Assert_an_outside_file_is_found_however_grep_is_given_its_options(string command) =>
         Assert.Equal(["Bash: /etc/x"], FindInCommand(command));
 
@@ -77,6 +77,7 @@ public sealed class GrepPathsTests : IDisposable
     [InlineData("dotnet test -- --filter-query '/*/*/LoanTests/*'")]
     [InlineData("find . -exec grep -- /class/ {} +")]
     [InlineData("find . -exec grep -l foo {} + -exec grep -n '/class/' {} +")]
+    [InlineData(@"find . -exec echo a + b /class/ \;")]
     [InlineData(@"find . -exec grep -q '// Arrange' {} \; -exec cat {} \;")]
     [InlineData(@"find . -exec grep -q foo {} \; -exec grep -n '/class/' {} \;")]
     [InlineData(@"find . -exec grep -q foo {} \; -exec sed -n '/class/p' {} \;")]
@@ -89,12 +90,7 @@ public sealed class GrepPathsTests : IDisposable
         Assert.Equal(["Bash: ../../x"], FindInCommand("grep root cd src && cat ../../x"));
 
     private IReadOnlyList<string> FindInCommand(string command) =>
-        OutsidePaths.FindInCalls(
-            [
-                new ToolCall(
-                    Id: "toolu_1",
-                    Name: nameof(SessionTool.Bash),
-                    Input: JsonSerializer.SerializeToElement(new { command })),
-            ],
+        GivenCommand.FindOutsidePaths(
+            command,
             new PathScope(WorkFolder: _workFolder.Path, SessionOutputFolder: "", IsShellClosedIn: false));
 }

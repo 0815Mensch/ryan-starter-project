@@ -8,6 +8,8 @@ public sealed partial record ExpectedArgument
 
     private const string EndOfOptions = "--";
 
+    private const string FoundFiles = "{}";
+
     private static readonly Dictionary<string, Argument> NoOptions = [];
 
     private static readonly string[] ContextOptions =
@@ -41,6 +43,13 @@ public sealed partial record ExpectedArgument
     {
         IsGrep = true,
     };
+
+    private static readonly ProgramArguments Find = new ProgramArguments(
+        Argument.Path,
+        CreateOptions(
+            text: ["-name", "-iname", "-path", "-ipath", "-wholename", "-regex", "-iregex"],
+            pattern: [],
+            path: []));
 
     private static readonly ProgramArguments OtherProgram = new ProgramArguments(Argument.Path, NoOptions);
 
@@ -77,10 +86,7 @@ public sealed partial record ExpectedArgument
                 path: ["-f", "--file"])),
             ["perl"] = new ProgramArguments(Argument.Path, CreateOptions(text: [], pattern: ["-e", "-E"], path: [])),
             ["cut"] = new ProgramArguments(Argument.Path, CreateOptions(text: ["-d"], pattern: [], path: [])),
-            ["find"] = new ProgramArguments(Argument.Path, CreateOptions(
-                text: ["-name", "-iname", "-path", "-ipath", "-wholename", "-regex", "-iregex"],
-                pattern: [],
-                path: [])),
+            ["find"] = Find,
             ["dotnet"] = new ProgramArguments(Argument.Path, CreateOptions(
                 text:
                 [
@@ -113,6 +119,8 @@ public sealed partial record ExpectedArgument
 
     private bool IsStartedByFind { get; init; }
 
+    private bool IsAfterFoundFiles { get; init; }
+
     private string AssumedPattern { get; init; } = "";
 
     public ExpectedArgument ExpectRedirectTarget(Argument target) => this with { RedirectTarget = target };
@@ -125,21 +133,8 @@ public sealed partial record ExpectedArgument
         _ => Positional,
     };
 
-    public ExpectedArgument AdvancePastWord(string word) => this switch
-    {
-        { RedirectTarget: not Argument.None } => this with { RedirectTarget = Argument.None },
-        { OptionValue: Argument.Text or Argument.ExtraFile } => this with { OptionValue = Argument.None },
-        { OptionValue: not Argument.None } => this with
-        {
-            OptionValue = Argument.None,
-            Positional = Argument.Path,
-        },
-        { IsStartedByFind: true } when word is ";" or "+" => StartProgram(Programs["find"]),
-        { Program.IsGrep: true, HasEndedOptions: false } when word == EndOfOptions =>
-            this with { HasEndedOptions = true },
-        _ when IsOption(word) => AfterOption(ReadOption(word)),
-        _ => AdvancePastPositional(word),
-    };
+    public ExpectedArgument AdvancePastWord(string word) =>
+        Advance(word) with { IsAfterFoundFiles = word == FoundFiles };
 
     public string FindFileTakenForPattern(string word) =>
         IsOption(word) && ReadOption(word).Kind is Argument.Pattern or Argument.Path ? AssumedPattern : "";
@@ -158,6 +153,22 @@ public sealed partial record ExpectedArgument
             .Concat(standalone.Select(name => KeyValuePair.Create(name, Argument.Standalone)))
             .ToDictionary(StringComparer.Ordinal);
 
+    private ExpectedArgument Advance(string word) => this switch
+    {
+        { RedirectTarget: not Argument.None } => this with { RedirectTarget = Argument.None },
+        { OptionValue: Argument.Text or Argument.ExtraFile } => this with { OptionValue = Argument.None },
+        { OptionValue: not Argument.None } => this with
+        {
+            OptionValue = Argument.None,
+            Positional = Argument.Path,
+        },
+        { IsStartedByFind: true } when word == ";" || (IsAfterFoundFiles && word == "+") => StartProgram(Find),
+        { Program.IsGrep: true, HasEndedOptions: false } when word == EndOfOptions =>
+            this with { HasEndedOptions = true },
+        _ when IsOption(word) => AfterOption(ReadOption(word)),
+        _ => AdvancePastPositional(word),
+    };
+
     private ExpectedArgument AdvancePastPositional(string word) => this switch
     {
         { Positional: Argument.Text } => this,
@@ -165,7 +176,7 @@ public sealed partial record ExpectedArgument
             this with { Positional = Argument.Path, AssumedPattern = word },
         { Program.IsGrep: false, Positional: Argument.Path }
             when Programs.TryGetValue(word, out ProgramArguments? program) =>
-            StartProgram(program) with { IsStartedByFind = IsStartedByFind || Program == Programs["find"] },
+            StartProgram(program) with { IsStartedByFind = IsStartedByFind || Program == Find },
         _ => this with { Positional = Argument.Path },
     };
 
