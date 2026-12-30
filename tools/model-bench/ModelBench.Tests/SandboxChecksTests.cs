@@ -131,13 +131,15 @@ public sealed class SandboxChecksTests : IDisposable
     }
 
     [Theory]
-    [InlineData("", "is not a folder of the sandbox itself")]
-    [InlineData(".claude", ".claude is left")]
+    [InlineData("", ".claude/settings.json", "is not a folder of the sandbox itself")]
+    [InlineData(".claude", ".claude/settings.json", ".claude is left")]
+    [InlineData(".config", ".config/goose/settings.json", ".config/goose is left")]
     public async Task Assert_a_mounted_folder_above_keeps_its_files_and_loses_the_sandbox(
         string mounted,
+        string file,
         string opening)
     {
-        string settings = _sbx.LocateInside(Path.Combine(_folder.Path, ".claude", "settings.json"));
+        string settings = _sbx.LocateInside(Path.Combine(_folder.Path, file));
         TestFile.Write(settings, "{}");
         _sbx.MountFromTheComputer(Path.Combine(_folder.Path, mounted));
 
@@ -153,6 +155,8 @@ public sealed class SandboxChecksTests : IDisposable
         TestFile.Write(Path.Combine(root, "agents.MD"), "rules");
         TestFile.Write(Path.Combine(root, "tmp", ".Claude", "settings.json"), "{}");
         TestFile.Write(Path.Combine(root, "AGENTS.md.txt"), "notes");
+        TestFile.Write(Path.Combine(root, ".Config", "Goose", "settings.json"), "{}");
+        TestFile.Write(Path.Combine(root, ".Config", "dotnet-tools.json"), "{}");
         TestFile.Write(Path.Combine(SharedFolder, "AGENTS.md"), "rules of the project");
 
         Assert.Empty(await CheckBuildAsync());
@@ -161,6 +165,8 @@ public sealed class SandboxChecksTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(root, "tmp", ".Claude")));
         Assert.False(File.Exists(_sbx.LocateInside(Path.Combine(FolderAbove, "AGENTS.md"))));
         Assert.True(File.Exists(Path.Combine(root, "AGENTS.md.txt")));
+        Assert.False(Directory.Exists(Path.Combine(root, ".Config", "Goose")));
+        Assert.True(File.Exists(Path.Combine(root, ".Config", "dotnet-tools.json")));
         Assert.True(File.Exists(_sbx.LocateInside(Path.Combine(SharedFolder, "AGENTS.md"))));
     }
 
@@ -241,7 +247,7 @@ public sealed class SandboxChecksTests : IDisposable
         SandboxProgram program = _sbx.CreateProgram();
         string[] deny = network is None ? ["--deny-network", $"localhost:{_sbx.Port}"] : [];
         await program.RunAsync(["create", "shell", shared, "--name", sandbox, .. deny]);
-        return await new SandboxChecks(program, ["AGENTS.md", ".claude"])
+        return await new SandboxChecks(program, ["AGENTS.md", ".claude", ".config/goose"])
             .FindOpeningAsync(sandbox, new SandboxSpec(shared, network));
     }
 }

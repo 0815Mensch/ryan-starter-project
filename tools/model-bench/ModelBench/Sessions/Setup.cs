@@ -74,10 +74,12 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
 
     public CopyKind NeededCopy => UsesSkills ? CopyKind.WithSkills : CopyKind.WithoutSkills;
 
-    public string RefuseUnbuilt() => Refuse(
+    public string RefuseUnbuilt() => RefuseUnbuilt(SkillsLaunches.Usual);
+
+    public string RefuseUnbuilt(SkillsLaunches skillsLaunches) => Refuse(
         "Not built yet",
         new Part(
-            UsesSkills && SkillsLaunches.For(LocalWrapper) is Wrappers.Skills.NotBuilt,
+            UsesSkills && skillsLaunches.Find(LocalWrapper) is Wrappers.Skills.NotBuilt,
             $"skills in the wrapper {WrapperNames.NameOf(LocalWrapper)}"),
         new Part(
             Method == ReviewMethod.Continuous

@@ -118,6 +118,8 @@ public sealed class TakeoverTests : IDisposable
     [InlineData("opencode.jsonc")]
     [InlineData(".qwen/settings.json")]
     [InlineData(".goose/config.yaml")]
+    [InlineData(".config/goose/settings.json")]
+    [InlineData("src/.Config/Goose/settings.local.json")]
     [InlineData(".qwenignore")]
     [InlineData(".agentignore")]
     [InlineData(".aiignore")]
@@ -132,6 +134,8 @@ public sealed class TakeoverTests : IDisposable
     [InlineData("src/tools/Hammer.cs")]
     [InlineData("src/Toolshed/ClaudeNotes.md")]
     [InlineData("src/Toolshed/.environment")]
+    [InlineData(".config/dotnet-tools.json")]
+    [InlineData("src/goose/Nest.cs")]
     public void Assert_takeover_keeps_files_with_a_similar_name(string file)
     {
         Write(file, "kept");

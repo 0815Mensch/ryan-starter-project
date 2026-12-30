@@ -41,6 +41,10 @@ public sealed class LocalRunKeyTests : IDisposable
         "gpt-oss:20b+skills~opencode",
         "gpt-oss:20b+skills~claude")]
     [InlineData(
+        "ModelBench.Sessions.Wrappers.Skills.GooseSkillsLaunch.cs",
+        "gpt-oss:20b+skills~goose",
+        "gpt-oss:20b+skills~claude")]
+    [InlineData(
         "ModelBench.Sessions.Wrappers.Skills.CodexSkillsLaunch.cs",
         "gpt-oss:20b+skills~codex",
         "gpt-oss:20b+skills~opencode")]

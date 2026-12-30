@@ -153,6 +153,7 @@ These parts do the work:
 | [HomeFolderLaunch](ModelBench/Sessions/Wrappers/HomeFolderLaunch.cs) | What the other wrappers share: an empty home folder with their settings, and how their session is judged |
 | [OpenCodeLaunch](ModelBench/Sessions/Wrappers/OpenCodeLaunch.cs) | How OpenCode is started inside: the Messages API, the context size, web, task and skill tools off. It asks again after every error of the server, so after 5 in a row the proxy refuses the next request: OpenCode then ends, and the run is stored as an error of the model |
 | [OpenCodeSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/OpenCodeSkillsLaunch.cs) | The same with skills: the copy's `AGENTS.md` and `.claude/skills` are read and the skill tool is on, without the skill that comes with OpenCode. Web and task tools stay off |
+| [GooseSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/GooseSkillsLaunch.cs) | Goose with skills: started as without them, since it reads the copy's `AGENTS.md` and `.claude/skills` by itself and has no subagent tool |
 | [SubagentSupport](ModelBench/Sessions/Wrappers/Subagents/SubagentSupport.cs) | Which wrappers can run a continuous worker, and how each gets its subagents |
 | [CodexLaunch](ModelBench/Sessions/Wrappers/CodexLaunch.cs) | How Codex CLI is started inside: the Responses API, the context size, no bundled skills, no subagents, no web search |
 | [CodexSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/CodexSkillsLaunch.cs) | The same with skills: the copy's `AGENTS.md` is read, and its `.claude/skills` are copied into an emptied home, where Codex CLI finds them |
@@ -194,7 +195,7 @@ A run that stores nothing ends the stage, and the report shows what there is. Th
 
     dotnet run --project tools/model-bench/ModelBench -- --wrappers-skills --models gpt-oss:20b,qwen3:8b
 
-It compares the two wrappers in `two-best.txt` [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are only built for `claude`, `opencode`, `codex`, `pi` and `qwen` today**, so a call with any other recorded wrapper is refused.
+It compares the two wrappers in `two-best.txt` [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are built for every wrapper today:** `claude`, `opencode`, `goose`, `codex`, `pi` and `qwen`.
 
 The report is saved as `second-stage.md`. Like the first stage's report, it shows the table, the order and the winner, but names no two best. No session has subagents: the requests and tokens of the reviewers' sessions count to the run.
 
@@ -490,7 +491,7 @@ Every session with tools has the todo tool `TodoWrite`. It takes no path, so the
 
     dotnet run --project tools/model-bench/ModelBench -- --check-launch
 
-This starts Claude Code once as a Claude setup without skills does, but with an empty settings folder and against a small server inside the runner, so no model is asked and no login is needed. It prints one hash of the system text and one of the tools in the first request, after replacing paths, dates and the lines about the platform. Call it on each computer: the same hashes mean that Claude Code tells the model the same there. If they differ, compare `launch-system.txt` and `launch-tools.json` in `bench-results/`. Do not commit them. [The results so far](../../docs/wiki/model-bench.md#claude-codes-launch).
+This starts Claude Code once as a Claude setup without skills does, but with an empty settings folder and against a small server inside the runner, so no model is asked and no login is needed. It prints one hash of the system text and one of the tools in the first request. Before hashing, it replaces paths, dates, the lines about the platform and the version in the billing line (`x-anthropic-billing-header: cc_version=...;` becomes `cc_version=<version>;`). It also removes from the Bash tool's description the two paragraphs that only the Windows build sends, the ones that start "This tool runs Git Bash" and "Git Bash converts", each with the blank line after it. They are removed only when their text is exactly the one in [LaunchCheck.cs](ModelBench/Sessions/LaunchCheck.cs): another wording stays in the text and gives another hash. Nothing else is removed. Call it on each computer, with the same Claude Code version: the same hashes mean that Claude Code tells the model the same there. If they differ, compare `launch-system.txt` and `launch-tools.json` in `bench-results/`. Do not commit them. [The results so far](../../docs/wiki/model-bench.md#claude-codes-launch).
 
 ## Its tests
 

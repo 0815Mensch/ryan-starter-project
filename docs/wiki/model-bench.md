@@ -51,8 +51,10 @@ Tried in a cloud session on 28 Dec 2026, bubblewrap 0.9.0, .NET SDK 10.0.116: th
 
 | Where | Date | Claude Code | System text | Tools |
 |---|---|---|---|---|
-| Cloud session, Linux | 30 Dec 2026 | 2.1.358 | `070778182ad41cb60f673a842a4373069a0f9e61176c9d349c68e06611631afb` | `e365bad7dfc74c835ac683e6b83706aa065cd7fba73127e0241c362b63b0571a` |
-| PC, Windows | not run yet | | | |
+| Cloud session, Linux | 30 Dec 2026 | 2.1.358 | `0c10a543b010e5d7d61720db7c09b2dc95ec84b005f102cee27371b0708a2083` | `03173e54d7a1d452ac1fe5ad290412802dd715f19c9efd5e248e31d583748e78` |
+| PC, Windows | 30 Dec 2026 | 2.1.356 | `0c10a543b010e5d7d61720db7c09b2dc95ec84b005f102cee27371b0708a2083` | `03173e54d7a1d452ac1fe5ad290412802dd715f19c9efd5e248e31d583748e78` |
+
+Known difference, now removed before hashing: the Windows build adds two paragraphs to the Bash tool's description ("This tool runs Git Bash" and "Git Bash converts"), and the billing line carries the Claude Code version. The check replaces the version and removes the two paragraphs, so Windows and Linux should give the same hashes with the same Claude Code version. The PC run (Windows, Claude Code 2.1.356, on main after PR 198) and the cloud run (Linux, 2.1.358) give the same two hashes, so both hashes are confirmed equal on the two computers. The hashes of the cloud run before this change were `070778182ad41cb60f673a842a4373069a0f9e61176c9d349c68e06611631afb` and `e365bad7dfc74c835ac683e6b83706aa065cd7fba73127e0241c362b63b0571a`; they are not comparable with the new ones.
 
 ## Sandbox check
 
@@ -142,11 +144,12 @@ Also seen in the check:
 
 ### Skills in the wrappers
 
-Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session against the mock server, in a clone of this repository, started as a handoff starts it. Not yet repeated in the sandbox.
+Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session per wrapper against the mock server, started as a handoff starts it. Not yet repeated in the sandbox.
 
 | Wrapper | Version | `AGENTS.md` in the first request | A skill's text after the skill tool | Tools offered |
 |---|---|---|---|---|
 | OpenCode | 1.19.6 | yes | yes | `bash`, `edit`, `glob`, `grep`, `read`, `skill`, `todowrite`, `write` |
+| Goose | 1.64.0 | yes | yes | `edit`, `load_skill`, `read_image`, `shell`, `tree`, `write` |
 | Codex CLI | 0.180.0 | yes | yes, read with its shell: it has no skill tool | `exec_command`, `write_stdin`, `message_user`, `view_image`, `goals` |
 | Pi | 1.12.0 | yes | yes, read with `read` (Pi has no skill tool) | `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls` |
 | Qwen Code | 0.32.0 | yes | yes | `edit`, `glob`, `grep_search`, `read_file`, `run_shell_command`, `skill`, `tool_call`, `tool_search`, `write_file` |
@@ -154,6 +157,11 @@ Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session 
 - OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
 - A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
 - The only other host OpenCode asked was `registry.npmjs.org`, as without skills.
+- OpenCode and Codex CLI were checked in a clone of this repository, Goose in a new repository with the files a copy with skills gets.
+- Goose brings two skills of its own, `web-search` and `goose-doc-guide`, with and without skills. They are in the list the model sees, and no setting to turn them off was found. They are text only: the sandbox reaches no web.
+- A call of `delegate`, Goose's tool for subagents, was answered as a tool that is not available, and no request came from it.
+- The only other host Goose asked was `models.dev`, as without skills.
+- Goose also reads skills from the copy's `.agents/skills` and `.goose/skills`, and hooks of plugins in `.agents/plugins`. It looks for `.config/goose/settings.json` and `settings.local.json` in the copy too; hooks and MCP servers written into these did not start. The runner restores all of these after a session.
 - Codex CLI reads skills from `.agents/skills` of its home, so the runner copies the copy's `.claude/skills` there. Its own skills stay off.
 - Codex CLI lists each skill by name and path only, without its description, also with a context of 200,000 tokens. The skill list in `AGENTS.md` says when each one applies.
 - `--ignore-rules` does not drop `AGENTS.md`.
