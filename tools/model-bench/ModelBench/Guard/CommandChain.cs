@@ -72,11 +72,16 @@ public static class CommandChain
     {
         "tail" => !words.Skip(1).Any(WaitsForMore),
         "grep" => !words.Skip(1).Any(HasPatternFile),
+        "wc" => !words.Skip(1).Any(HasFileList),
         "sha256sum" => !words.Skip(1).Any(word => word.StartsWith('-')),
         string program => ReadingPrograms.Contains(program),
     };
 
-    private static bool HasPatternFile(string option) => option is ['-', not '-', ..] && option.Contains('f');
+    private static bool HasPatternFile(string option) =>
+        option.StartsWith("--exclude-f", StringComparison.Ordinal)
+        || (option is ['-', not '-', ..] && option.Contains('f'));
+
+    private static bool HasFileList(string option) => option.StartsWith("--f", StringComparison.Ordinal);
 
     private static bool WaitsForMore(string option) =>
         option.StartsWith("--f", StringComparison.Ordinal)
