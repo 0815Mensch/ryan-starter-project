@@ -68,7 +68,7 @@ internal sealed class ProxyFixture : IAsyncDisposable
 
     public async Task<ProxyUsage> WaitForInputAsync()
     {
-        await Wait.UntilAsync(() => Proxy.Usage.Input != 0);
+        await Wait.PollAsync(() => Proxy.Usage.Input != 0);
         return Proxy.Usage;
     }
 
