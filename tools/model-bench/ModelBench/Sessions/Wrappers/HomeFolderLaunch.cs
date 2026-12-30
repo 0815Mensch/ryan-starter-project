@@ -32,7 +32,7 @@ public abstract class HomeFolderLaunch : IWrapperLaunch
             TimeLimit: request.TimeLeft);
     }
 
-    public RequestCap LimitRequests(SessionRequest request) => new AtMost(request.TurnsLeft);
+    public virtual RequestCap LimitRequests(SessionRequest request) => new AtMost(request.TurnsLeft);
 
     public WrapperResult Read(ProcessOutcome process)
     {

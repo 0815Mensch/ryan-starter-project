@@ -90,13 +90,15 @@ public sealed class ModelProxy : IAsyncDisposable
         {
             await RefuseAsync(context, "The request is no JSON object.");
         }
-        else if (!_tally.TryCountRequest(_settings.Cap))
-        {
-            await RefuseAsync(context, "The cap of requests of this session is reached.");
-        }
         else
         {
-            await PassOnAsync(context, api, ProxyRules.Rewrite(api, call, _settings.Model));
+            Task answered = _tally.CountRequest(_settings.Cap) switch
+            {
+                RequestCount.TurnCapReached => RefuseAsync(context, "The cap of requests of this session is reached."),
+                RequestCount.ServerKeepsFailing => RefuseAsync(context, "The model server failed too often in a row."),
+                _ => PassOnAsync(context, api, ProxyRules.Rewrite(api, call, _settings.Model)),
+            };
+            await answered;
         }
     }
 
@@ -158,12 +160,11 @@ public sealed class ModelProxy : IAsyncDisposable
         finally
         {
             ModelAnswer read = AnswerReader.Read(api, answer, Encoding.UTF8.GetString(seen.ToArray()));
-            _tally.Add(read with { IsWhole = isWhole });
+            _tally.Add(read with { IsWhole = isWhole, HasError = read.HasError || isCutOff });
         }
 
         if (isCutOff)
         {
-            _tally.AddServerError();
             context.Abort();
         }
     }
