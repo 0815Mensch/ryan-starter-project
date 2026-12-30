@@ -149,7 +149,7 @@ The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `
 
     dotnet run --project tools/model-bench/ModelBench -- --wrappers claude --models gpt-oss:20b,qwen3:8b
 
-It compares the wrappers on local models: each named wrapper runs each named model once on each of the tickets `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`, without skills or reviewer and with thinking off. Commas separate the names of a list. A Claude model is refused, and no model is picked by default. **Only `claude` is built today**, so no winner can be named yet: that takes two wrappers.
+It compares the wrappers on local models: each named wrapper runs each named model once on each of the tickets `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`, without skills or reviewer and with thinking off. Commas separate the names of a list. A Claude model is refused, and no model is picked by default.
 
 It then shows a report and saves it as `first-stage.md` in the results folder. Per wrapper and model it gives the passed runs, those without a current result, the failures per reason, the turns (requests to the model server) and the tokens.
 
