@@ -38,6 +38,7 @@ public sealed class CommandLine(
         modelbench <setup>... [--ticket <name>]... [options]
         modelbench --wrappers <list> --models <list> [options]
         modelbench --wrappers-skills --models <list> [options]
+        modelbench {ReviewCall.Option} <list> [options]
         modelbench --report [--results <folder>]
         modelbench {JudgeFlag} [options]
         modelbench {SelfTestFlag} [--ticket <name>]... [options]
@@ -48,6 +49,7 @@ public sealed class CommandLine(
           --wrappers, --models   the first stage: each wrapper runs each local model once on each of its tickets
           --wrappers-skills      the second stage: the two best wrappers of the first run the models with skills
           {SelfTestFlag}            test the tickets themselves, all or those named
+          {ReviewCall.Option} <list>   the review test: each model, such as haiku,gpt-oss:20b, reviews every case
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
                                  without a session
@@ -60,7 +62,7 @@ public sealed class CommandLine(
           --builds <place>       where builds and tests run: sandbox (usual), local or bwrap (bubblewrap,
                                  on Linux)
           --results <folder>     where results are kept, a folder named {ResultStore.FolderName}
-          {JudgeFlag}                score the current passing changes and their references
+          {JudgeFlag}                score the current passing changes and references, match review findings
           --report               tables of the stored results, also saved there as {Report.FileName}
         """;
 
@@ -96,6 +98,14 @@ public sealed class CommandLine(
 
     private static RunCommand Parse(StageArguments arguments, RepositoryFiles files)
     {
+        RunCommand command = ParseArguments(arguments.CommandArguments, files);
+        StageRecords records = new StageRecords(command.ResultsFolder);
+        Setup[] setups = records.CompleteSetups([.. arguments.ListSetups(records), .. command.Setups], command.Builds);
+        return CheckSetups(command with { Setups = setups });
+    }
+
+    private static RunCommand ParseArguments(IReadOnlyList<string> arguments, RepositoryFiles files)
+    {
         RunCommand command = new RunCommand(
             Setups: [],
             TicketNames: [],
@@ -104,7 +114,7 @@ public sealed class CommandLine(
             Builds: BuildPlace.Sandbox,
             ResultsFolder: Path.Combine(files.Root, ResultStore.FolderName),
             Task: BenchTask.Runs);
-        Queue<string> left = new Queue<string>(arguments.CommandArguments);
+        Queue<string> left = new Queue<string>(arguments);
         while (left.TryDequeue(out string? argument))
         {
             command = argument switch
@@ -119,10 +129,7 @@ public sealed class CommandLine(
             };
         }
 
-        StageRecords records = new StageRecords(command.ResultsFolder);
-        Setup[] setups =
-            records.CompleteSetups([.. arguments.ListSetups(records), .. command.Setups], command.Builds);
-        return CheckSetups(command with { Setups = setups });
+        return command;
     }
 
     public async Task<ExitCode> RunAsync(IReadOnlyList<string> arguments, string currentFolder)
@@ -130,6 +137,11 @@ public sealed class CommandLine(
         try
         {
             RepositoryFiles files = FindRepository(currentFolder);
+            if (arguments.Contains(ReviewCall.Option))
+            {
+                return await RunReviewTestAsync(ReviewCall.Read(arguments), files);
+            }
+
             StageArguments stage = StageArguments.Read(arguments);
             RunCommand command = Parse(stage, files);
             return command.Task switch
@@ -138,8 +150,7 @@ public sealed class CommandLine(
                 BenchTask.SelfTest => await RunSelfTestsAsync(command, files),
                 BenchTask.Regrade => await RegradeAsync(command, files),
                 BenchTask.Reference => await CreateReferencesAsync(command, files),
-                BenchTask.Judge =>
-                    await new JudgeCommand(files, sessions, resolveModelAsync, output).RunAsync(command),
+                BenchTask.Judge => await new JudgeRun(files, sessions, resolveModelAsync, output).RunAsync(command),
                 _ => await RunSetupsAsync(command, files, stage),
             };
         }
@@ -155,17 +166,9 @@ public sealed class CommandLine(
         }
     }
 
-    private static RunCommand SetOption(RunCommand command, string name, Queue<string> left)
-    {
-        if (!Options.TryGetValue(name, out Func<RunCommand, string, RunCommand>? set))
-        {
-            throw new FormatException($"Unknown option: {name}");
-        }
-
-        return left.TryDequeue(out string? value)
-            ? set(command, value)
-            : throw new FormatException($"{name} needs a value.");
-    }
+    private static RunCommand SetOption(RunCommand command, string name, Queue<string> left) =>
+        Options.TryGetValue(name, out Func<RunCommand, string, RunCommand>? set)
+            ? set(command, ReviewCall.ReadValue(name, left)) : throw new FormatException($"Unknown option: {name}");
 
     private static RunCommand WithTask(RunCommand command, BenchTask task) =>
         command.Task is BenchTask.Runs || command.Task == task
@@ -243,14 +246,11 @@ public sealed class CommandLine(
         [.. names.Select(name => FindTicket(name, files))];
 
     private static IReadOnlyList<Ticket> SelectTickets(RunCommand command, RepositoryFiles files) =>
-        command.TicketNames.Count == 0
-            ? Ticket.ReadAll(files.BenchFolder)
-            : FindTickets(command.TicketNames, files);
+        command.TicketNames.Count == 0 ? Ticket.ReadAll(files.BenchFolder) : FindTickets(command.TicketNames, files);
 
     private IBuildHost CreateBuildHost(RunCommand command, RepositoryFiles files) => command.Builds switch
     {
-        BuildPlace.Sandbox =>
-            SandboxBuildHost.Create(files, CreateSandboxProgram()),
+        BuildPlace.Sandbox => SandboxBuildHost.Create(files, CreateSandboxProgram()),
         BuildPlace.Local => new LocalBuildHost(environment),
         BuildPlace.Bubblewrap when OperatingSystem.IsLinux() =>
             new BubblewrapBuildHost(files, command.ResultsFolder, environment),
@@ -262,13 +262,7 @@ public sealed class CommandLine(
 
     private async Task<ExitCode> ReportAsync(string resultsFolder, RepositoryFiles files)
     {
-        IReadOnlyList<RunResult> results = new ResultStore(resultsFolder).ReadAll();
-        HashSet<string> ran = results.Select(result => result.Ticket).ToHashSet(StringComparer.Ordinal);
-        Dictionary<string, string> ticketKeys = Ticket.ReadAll(files.BenchFolder)
-            .Where(ticket => ran.Contains(ticket.Name))
-            .ToDictionary(ticket => ticket.Name, ticket => RunKey.HashTicket(files, ticket), StringComparer.Ordinal);
-        IReadOnlyList<RunScore> scores = new RunScores(files, resultsFolder).Find(results, ticketKeys);
-        string report = Report.Write(results, ticketKeys, scores);
+        string report = Report.Write(ReportInputs.Read(files, resultsFolder));
         Directory.CreateDirectory(resultsFolder);
         await File.WriteAllTextAsync(Path.Combine(resultsFolder, Report.FileName), report);
         await output.WriteAsync(report);
@@ -278,11 +272,8 @@ public sealed class CommandLine(
     private async Task<ExitCode> RunSelfTestsAsync(RunCommand command, RepositoryFiles files)
     {
         IReadOnlyList<Ticket> tickets = SelectTickets(command, files);
-        SelfTest selfTest = new SelfTest(
-            files,
-            CreateBuildHost(command, files),
-            TimeSpan.FromMinutes(command.Limits.BuildMinutes),
-            output);
+        TimeSpan buildLimit = TimeSpan.FromMinutes(command.Limits.BuildMinutes);
+        SelfTest selfTest = new SelfTest(files, CreateBuildHost(command, files), buildLimit, output);
         return await selfTest.AreReadyAsync(tickets) ? ExitCode.Done : ExitCode.Stopped;
     }
 
@@ -305,21 +296,15 @@ public sealed class CommandLine(
     }
 
     private RunOptions CreateOptions(RunCommand command, RepositoryFiles files) =>
-        new RunOptions(
-            new ResultStore(command.ResultsFolder),
-            command.Limits,
-            CreateBuildHost(command, files));
+        new RunOptions(new ResultStore(command.ResultsFolder), command.Limits, CreateBuildHost(command, files));
 
     private async Task<ExitCode> RunSetupsAsync(RunCommand command, RepositoryFiles files, StageArguments stage)
     {
         Ticket[] named = FindTickets(command.TicketNames, files);
         RunOptions options = CreateOptions(command, files);
         using LocalModels models = new LocalModels(ModelServer);
-        ISessionRunner runner = command.Setups.Any(setup => setup.HasLocalRole)
-            ? new SessionsByModel(sessions, models.CreateSessions(files, CreateSandboxProgram()))
-            : sessions;
-        TicketRun run =
-            new TicketRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
+        ISessionRunner runner = CreateRunner(command.Setups.Any(setup => setup.HasLocalRole), models, files);
+        TicketRun run = new TicketRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
         RepeatedRuns repeated = new RepeatedRuns(run, options, TimeProvider.System, output);
         if (stage is not NoStage)
         {
@@ -331,5 +316,26 @@ public sealed class CommandLine(
             ? await runs.RunNamedAsync(command.Setups, named, command.Repeats)
             : await runs.ClimbAsync(command.Setups, Ticket.ReadAll(files.BenchFolder));
         return isDone ? ExitCode.Done : ExitCode.Stopped;
+    }
+
+    private ISessionRunner CreateRunner(bool hasLocalModel, LocalModels models, RepositoryFiles files) => hasLocalModel
+        ? new SessionsByModel(claude: sessions, local: models.CreateSessions(files, CreateSandboxProgram()))
+        : sessions;
+
+    private async Task<ExitCode> RunReviewTestAsync(ReviewCall call, RepositoryFiles files)
+    {
+        RunCommand command = ParseArguments(call.Options, files);
+        call.ThrowIfNotPossibleIn(command.Builds);
+        using LocalModels models = new LocalModels(ModelServer);
+        ReviewBench bench = new ReviewBench(
+            Files: files,
+            Sessions: CreateRunner(call.Reviewers.Any(model => model.IsLocal), models, files),
+            LoadModelAsync: model => models.LoadAsync(model, resolveModelAsync),
+            Options: CreateOptions(command, files),
+            ResultsFolder: command.ResultsFolder,
+            Time: TimeProvider.System,
+            Output: output);
+        ReviewTest test = new ReviewTest(bench);
+        return await test.RunAsync(call.Reviewers) is ReviewTestResult.Done ? ExitCode.Done : ExitCode.Stopped;
     }
 }

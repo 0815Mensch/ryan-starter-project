@@ -1,0 +1,256 @@
+using ModelBench.Copies;
+using ModelBench.Judging;
+using ModelBench.Running;
+using ModelBench.Sessions;
+using ModelBench.Tests.Mocks;
+
+namespace ModelBench.Tests;
+
+public sealed class FindingMatchesTests : IDisposable
+{
+    private const string Planted = "planted-1";
+    private const string Named = "- Important: src/Toolshed/Fee.cs:3: the fee is a cent high";
+    private const string Other = "- Critical: src/Toolshed/Fee.cs:9: the due day is charged";
+
+    private static readonly ModelChoice Judge = new ModelChoice(Name: "fable", Level: "high");
+
+    private readonly MockRepository _repository = MockRepository.Create("\n");
+
+    private readonly StringWriter _output = new StringWriter();
+
+    private readonly Ticket _ticket;
+
+    private string _judgeModel = "claude-fable-5-2";
+
+    private string _answer = "1: yes";
+
+    private readonly MockSessions _sessions;
+
+    public FindingMatchesTests()
+    {
+        _ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
+        TestFile.Write(
+            path: Path.Combine(_repository.Files.BenchFolder, FindingMatches.PromptFile),
+            text: "Say yes or no.");
+        _sessions = new MockSessions(_ =>
+            MockReviewedRun.Finish(session: "judge", model: _judgeModel, reply: _answer));
+    }
+
+    public void Dispose()
+    {
+        _repository.Dispose();
+        _output.Dispose();
+    }
+
+    [Fact]
+    public async Task Assert_a_finding_is_matched_once_until_finding_line_or_judge_model_changes()
+    {
+        Save(caseName: Planted, findings: Named);
+        await MatchAsync();
+        await MatchAsync();
+        int first = _sessions.Requests.Count;
+        Save(caseName: Planted, findings: Other);
+        await MatchAsync();
+        int newFinding = _sessions.Requests.Count;
+        TestFile.Write(path: Path.Combine(_ticket.Folder, Planted + ".md"), text: "Another line.");
+        await MatchAsync();
+        int newLine = _sessions.Requests.Count;
+        _judgeModel = "claude-fable-6";
+
+        await MatchAsync();
+
+        Assert.Equal([1, 2, 3, 4], [first, newFinding, newLine, _sessions.Requests.Count]);
+    }
+
+    [Fact]
+    public async Task Assert_findings_on_a_clean_case_are_unmatched_without_a_judge_call()
+    {
+        ReviewResult review = Save(caseName: "clean", findings: Named);
+
+        await MatchAsync();
+
+        Assert.Empty(_sessions.Requests);
+        JudgedReview judged = JudgedReview.Of(review, new Planted.None(), Matches);
+        Assert.Equal([FindingAnswer.NotNamed], judged.Answers);
+    }
+
+    [Fact]
+    public async Task Assert_minor_findings_are_not_judged()
+    {
+        const string minor = "- Minor: src/Toolshed/Fee.cs:1: a short name";
+        Save(caseName: Planted, findings: minor);
+        await MatchAsync();
+        Assert.Empty(_sessions.Requests);
+        Save(caseName: Planted, findings: minor + "\n" + Named);
+
+        await MatchAsync();
+
+        string prompt = Assert.Single(_sessions.Requests).Prompt;
+        Assert.DoesNotContain("a short name", prompt, StringComparison.Ordinal);
+        Assert.Single(Matches);
+    }
+
+    [Fact]
+    public async Task Assert_an_answer_with_a_missing_number_stores_nothing_for_the_review()
+    {
+        Save(caseName: Planted, findings: Named + "\n" + Other);
+
+        MatchResult result = await MatchAsync();
+
+        Assert.Equal(1, Assert.IsType<Matched>(result).UnreadableReviews);
+        Assert.Empty(Matches);
+        _answer = "2: no\n1: yes";
+        await MatchAsync();
+        Assert.True(Matches.Single(match => match.Finding.Contains("Fee.cs:3:", StringComparison.Ordinal)).IsMatch);
+        Assert.False(Matches.Single(match => match.Finding.Contains("Fee.cs:9:", StringComparison.Ordinal)).IsMatch);
+    }
+
+    [Fact]
+    public async Task Assert_an_unreadable_review_finds_nothing_and_is_not_judged()
+    {
+        ReviewResult unreadable =
+            Create(caseName: Planted, findings: Named) with { Verdict = ReviewVerdict.Unreadable };
+        ReviewResult review = Save(unreadable);
+
+        await MatchAsync();
+
+        Assert.Empty(_sessions.Requests);
+        JudgedReview judged = JudgedReview.Of(review, new Planted.Defect(MockRepository.PlantedLine), Matches);
+        Assert.Empty(judged.Answers);
+    }
+
+    [Fact]
+    public void Assert_the_review_tables_name_differing_wrapper_versions()
+    {
+        ReviewResult newer = Create(caseName: Planted, findings: Named);
+        Save(newer with { Versions = [new WrapperVersion(Role.Reviewer, "2.1.1")] });
+        Save(Create(caseName: "clean", findings: "") with { Versions = [new WrapperVersion(Role.Reviewer, "2.1.0")] });
+
+        string report = Report.Write(ReportInputs.Read(_repository.Files, ResultsFolder));
+
+        Assert.Equal(
+            ["reviewer 2.1.0, reviewer 2.1.1"],
+            ReportColumns.Read(report: report, header: "Wrapper versions"));
+    }
+
+    [Theory]
+    [InlineData("1: yes", ExitCode.Done, 1)]
+    [InlineData("Yes, it does.", ExitCode.Stopped, 0)]
+    public async Task Assert_the_judge_call_also_matches_the_findings(string answer, ExitCode exit, int stored)
+    {
+        Save(caseName: Planted, findings: Named);
+        _answer = answer;
+        CommandLine command = new CommandLine(
+            _sessions,
+            _ => Task.FromResult(_judgeModel),
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            _output);
+
+        ExitCode ended = await command.RunAsync(["--judge"], _repository.Files.Root);
+
+        Assert.Equal((exit, stored), (ended, Matches.Count));
+    }
+
+    [Fact]
+    public async Task Assert_findings_are_matched_by_fable_at_high_effort()
+    {
+        Save(caseName: Planted, findings: Named);
+
+        await MatchAsync();
+
+        SessionRequest call = Assert.Single(_sessions.Requests);
+        Assert.Equal((Judge, Role.Judge, SkillSet.None, 1), (call.Model, call.Role, call.Skills, call.TurnsLeft));
+        Assert.Contains(MockRepository.PlantedLine, call.Prompt, StringComparison.Ordinal);
+        Assert.Contains("1. src/Toolshed/Fee.cs:3: the fee is a cent high", call.Prompt, StringComparison.Ordinal);
+        FindingMatch match = Assert.Single(Matches);
+        Assert.Equal((MockRepository.PlantedLine, _judgeModel, "judge"),
+            (match.DefectLine, match.JudgeModel, match.JudgeSession));
+    }
+
+    [Fact]
+    public async Task Assert_the_report_shows_the_review_figures_per_model_level_and_wrapper()
+    {
+        const string skilled = "haiku@low+skills";
+        ReviewResult[] saved =
+        [
+            .. SaveThrice(caseName: Planted, findings: Named, setup: "haiku@low"),
+            .. SaveThrice(caseName: "planted-2", findings: "", setup: "haiku@low"),
+            .. SaveThrice(caseName: "clean", findings: "", setup: "haiku@low"),
+            .. SaveThrice(caseName: Planted, findings: Named, setup: skilled),
+            .. SaveThrice(caseName: "planted-2", findings: "", setup: skilled),
+            .. SaveThrice(caseName: "clean", findings: "", setup: skilled),
+        ];
+        Save(saved[2] with { Findings = "", Verdict = ReviewVerdict.None, Reason = FailReason.TurnCap });
+        Save(saved[6] with { Findings = Other, Verdict = ReviewVerdict.NotClean });
+        await MatchAsync();
+
+        string report = Report.Write(ReportInputs.Read(_repository.Files, ResultsFolder));
+
+        Assert.Contains("| haiku@low | 2/6 | 1 | 1/3 | 1 | 0 |", report, StringComparison.Ordinal);
+        Assert.Contains("| haiku@low+skills | 3/6 | 0 | 0/3 | 0 | 0 |", report, StringComparison.Ordinal);
+        Assert.Contains($"| {_ticket.Name} planted-1 | 2/3 |", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("not run", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("No results to show.", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_usage_limit_stops_the_matching_and_stores_nothing()
+    {
+        Save(caseName: Planted, findings: Named);
+        MockSessions limited = new MockSessions(_ => MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp));
+
+        MatchResult result = await MatchAsync(limited);
+
+        Assert.IsType<MatchStopped>(result);
+        Assert.Empty(Matches);
+        Assert.Contains("Stopped: Usage limit", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    private string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
+
+    private IReadOnlyList<FindingMatch> Matches => new MatchStore(ResultsFolder).ReadAll();
+
+    private ReviewResult Save(string caseName, string findings) => Save(Create(caseName: caseName, findings: findings));
+
+    private ReviewResult Save(ReviewResult review)
+    {
+        new ReviewStore(ResultsFolder).Save(review);
+        return review;
+    }
+
+    private IEnumerable<ReviewResult> SaveThrice(string caseName, string findings, string setup) =>
+        Enumerable.Range(1, 3).Select(repeat => Save(Create(caseName: caseName, findings: findings) with
+        {
+            Repeat = repeat,
+            Setup = setup,
+            Verdict = findings.Length == 0 ? ReviewVerdict.Clean : ReviewVerdict.NotClean,
+        }));
+
+    private ReviewResult Create(string caseName, string findings)
+    {
+        ReviewCase reviewCase = ReviewCases.Of(_ticket).Single(found => found.Name == caseName);
+        RunKey ticketKey = new RunKey(Ticket: RunKey.HashTicket(_repository.Files, _ticket), Shared: "shared");
+        return new ReviewResult(
+            Ticket: _ticket.Name,
+            Case: caseName,
+            Setup: "haiku@low",
+            Repeat: 1,
+            Key: RunKey.ForCase(ticketKey, reviewCase),
+            Verdict: ReviewVerdict.NotClean,
+            Findings: findings,
+            Reason: FailReason.None,
+            Usage: [],
+            ServerRequests: 0,
+            Versions: [],
+            Place: BuildPlace.Sandbox);
+    }
+
+    private Task<MatchResult> MatchAsync() => MatchAsync(_sessions);
+
+    private Task<MatchResult> MatchAsync(ISessionRunner sessions) =>
+        new FindingMatches(
+            _repository.Files,
+            sessions,
+            _ => Task.FromResult(_judgeModel),
+            new JudgeOptions(ResultsFolder, TimeSpan.FromMinutes(1), Random.Shared, _output)).RunAsync();
+}

@@ -61,6 +61,112 @@ public sealed class ReportTests
         CostUsd = 0.04m,
     };
 
+    private const string FeeTicket = "1-1-due-day-fee";
+    private const string Finding = "- Important: Fee.cs:3: the fee is a cent high";
+
+    private static readonly FindingMatch Match = new FindingMatch(
+        Finding: "Fee.cs:3: the fee is a cent high",
+        DefectLine: MockRepository.PlantedLine,
+        JudgeModel: "claude-fable-5-2",
+        JudgeSession: "judge",
+        IsMatch: true);
+
+    private static readonly CurrentCases Cases = new CurrentCases(
+    [
+        Current("clean", new Planted.None()),
+        Current("planted-1", new Planted.Defect(MockRepository.PlantedLine)),
+        Current("planted-2", new Planted.Defect(MockRepository.PlantedLine)),
+    ]);
+
+    private static readonly ReviewResult Review = new ReviewResult(
+        Ticket: FeeTicket,
+        Case: "planted-1",
+        Setup: "haiku@low",
+        Repeat: 1,
+        Key: new RunKey(Ticket: "planted-1", Shared: "shared-a"),
+        Verdict: ReviewVerdict.NotClean,
+        Findings: Finding,
+        Reason: FailReason.None,
+        Usage: [],
+        ServerRequests: 1,
+        Versions: [],
+        Place: BuildPlace.Local);
+
+    [Fact]
+    public void Assert_an_unjudged_finding_is_shown_as_unjudged()
+    {
+        string report = WriteReviews(Review with { Findings = "- Critical: Fee.cs:9: something else" });
+
+        Assert.Equal(["1"], ReportColumns.Read(report: report, header: "Unjudged"));
+        Assert.Equal(["0"], ReportColumns.Read(report: report, header: "Unmatched"));
+        Assert.Contains("0/1 (1 unjudged)", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_review_tokens_are_means_per_review_by_model()
+    {
+        ReviewResult first = Review with { Usage = [Use(Role.Reviewer, HaikuId, SmallRun)] };
+        ReviewResult second = Review with { Repeat = 2, Usage = [Use(Role.Reviewer, HaikuId, LargeRun)] };
+
+        string report = WriteReviews(first, second);
+
+        Assert.Equal(["reviewer"], ReportColumns.Read(report: report, header: "Role"));
+        Assert.Equal(["200"], ReportColumns.Read(report: report, header: "Input"));
+        Assert.Equal(["0.0300"], ReportColumns.Read(report: report, header: "Cost in USD"));
+    }
+
+    [Fact]
+    public void Assert_two_wrappers_of_a_model_are_two_rows()
+    {
+        ReviewResult local = Review with { Setup = "gpt-oss=20b@nothink" };
+
+        string report = WriteReviews(local, local with { Setup = "gpt-oss=20b@nothink~pi" });
+
+        Assert.Equal(
+            ["gpt-oss=20b@nothink", "gpt-oss=20b@nothink~pi"],
+            ReportColumns.Read(report: report, header: "Setup"));
+    }
+
+    [Fact]
+    public void Assert_a_model_without_reviews_with_skills_shows_that_part_as_not_run()
+    {
+        string report = WriteReviews(Review);
+
+        Assert.Contains("Reviews with skills not run: haiku@low", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("Reviews without skills not run", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_an_outdated_case_review_is_left_out_and_said()
+    {
+        ReviewResult outdated = Review with { Repeat = 2, Key = Review.Key with { Ticket = "older-key" } };
+
+        string report = WriteReviews(Review, outdated);
+
+        Assert.Equal(["1/1"], ReportColumns.Read(report: report, header: "Found"));
+        Assert.Contains($"changed or is gone: {FeeTicket} planted-1 (reviews: 1)", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_reviews_with_different_shared_keys_are_never_added_up()
+    {
+        ReviewResult other = Review with { Key = Review.Key with { Shared = "shared-b-and-more" } };
+
+        string report = WriteReviews(Review, other);
+
+        Assert.Equal(["shared-a", "shared-b"], ReportColumns.Read(report: report, header: "Key"));
+        Assert.Equal(["1/1", "1/1"], ReportColumns.Read(report: report, header: "Found"));
+    }
+
+    [Fact]
+    public void Assert_the_review_tables_name_the_build_place()
+    {
+        string report = WriteReviews(Review, Review with { Place = BuildPlace.Sandbox });
+
+        Assert.Equal(["local", "sandbox"], ReportColumns.Read(report: report, header: "Built"));
+        Assert.Equal(["1/1", "1/1"], ReportColumns.Read(report: report, header: "Found"));
+    }
+
     [Fact]
     public void Assert_passes_flags_and_check_failures_are_counted()
     {
@@ -246,11 +352,7 @@ public sealed class ReportTests
     [Fact]
     public void Assert_a_bare_and_a_skilled_run_of_a_ticket_both_count()
     {
-        RunResult skilled = Passed with
-        {
-            Setup = "haiku@low+skills",
-            Key = Passed.Key with { Shared = "shared-s" },
-        };
+        RunResult skilled = Passed with { Setup = "haiku@low+skills", Key = Passed.Key with { Shared = "shared-s" } };
 
         string report = Write(Passed, skilled);
 
@@ -263,5 +365,12 @@ public sealed class ReportTests
 
     private static RoleUsage Use(Role role, string model, TokenCount tokens) => new RoleUsage(role, model, tokens);
 
-    private static string Write(params RunResult[] results) => Report.Write(results, CurrentKeys, scores: []);
+    private static CurrentCase Current(string name, Planted defect) =>
+        new CurrentCase(new CaseName(Ticket: FeeTicket, Case: name), Key: name, defect);
+
+    private static string Write(params RunResult[] results) =>
+        Report.Write(new ReportInputs(results, CurrentKeys, Scores: [], Reviews: [], Matches: [], Cases));
+
+    private static string WriteReviews(params ReviewResult[] reviews) =>
+        Report.Write(new ReportInputs(Results: [], CurrentKeys, Scores: [], reviews, [Match], Cases));
 }

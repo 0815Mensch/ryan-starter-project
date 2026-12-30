@@ -5,10 +5,6 @@ namespace ModelBench.Running;
 
 public sealed class RepeatedRuns(TicketRun run, RunOptions options, TimeProvider time, TextWriter output)
 {
-    private static readonly TimeSpan ResetMargin = TimeSpan.FromMinutes(1);
-
-    private static readonly TimeSpan UnknownResetWait = TimeSpan.FromMinutes(15);
-
     public async Task<IReadOnlyList<RunResult>> RunAsync(Ticket ticket, Setup setup, int repeats)
     {
         List<RunResult> results = [];
@@ -42,7 +38,7 @@ public sealed class RepeatedRuns(TicketRun run, RunOptions options, TimeProvider
         while (outcome is Waiting waiting)
         {
             await output.WriteLineAsync($"  {waiting.Summary}");
-            await WaitAsync(waiting.ResetsAt);
+            await new UsageWait(time, output).ForAsync(waiting.ResetsAt);
             outcome = await RunEmptiedAsync(folder, ticket, setup, repeat);
         }
 
@@ -53,17 +49,5 @@ public sealed class RepeatedRuns(TicketRun run, RunOptions options, TimeProvider
     {
         ResultStore.EmptyRun(folder);
         return run.RunAsync(ticket, setup, repeat);
-    }
-
-    private async Task WaitAsync(DateTimeOffset resetsAt)
-    {
-        DateTimeOffset now = time.GetUtcNow();
-        TimeSpan untilReset = resetsAt == UsageLimited.UnknownReset
-            ? UnknownResetWait
-            : resetsAt + ResetMargin - now;
-        TimeSpan wait = TimeSpan.FromTicks(Math.Max(untilReset.Ticks, ResetMargin.Ticks));
-        DateTimeOffset resumesAt = TimeZoneInfo.ConvertTime(now + wait, time.LocalTimeZone);
-        await output.WriteLineAsync($"  Waiting, resumes at {resumesAt:g}.");
-        await Task.Delay(wait, time);
     }
 }
