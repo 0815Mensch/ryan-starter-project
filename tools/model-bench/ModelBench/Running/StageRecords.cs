@@ -8,14 +8,25 @@ public sealed class StageRecords(string resultsFolder)
 {
     public const string WinnerFile = "winner.txt";
 
+    public const string SkillsWinnerFile = "winner-skills.txt";
+
     public const string TwoBestFile = "two-best.txt";
 
-    public Winners ReadWinners()
+    public Winners ReadWinners() => new Winners(
+        WithoutSkills: ReadWinner(WinnerFile, Winners.NoneRecorded.WithoutSkills),
+        WithSkills: ReadWinner(SkillsWinnerFile, Winners.NoneRecorded.WithSkills));
+
+    public TwoBest ReadTwoBest()
     {
-        string file = Locate(WinnerFile);
-        return File.Exists(file)
-            ? Winners.NoneRecorded with { WithoutSkills = WrapperNames.Parse(File.ReadAllText(file).Trim()) }
-            : Winners.NoneRecorded;
+        string file = Locate(TwoBestFile);
+        Wrapper[] named = File.Exists(file)
+            ? [.. File.ReadAllLines(file).Select(line => WrapperNames.Parse(line.Trim())).Distinct()]
+            : [];
+        return named is [Wrapper first, Wrapper second]
+            ? new Pair(First: first, Second: second)
+            : new NoPair(
+                $"The second stage needs two best wrappers in {TwoBestFile} of the results folder. "
+                + "The first stage (--wrappers) records them.");
     }
 
     public Setup[] CompleteSetups(IReadOnlyList<Setup> setups, BuildPlace place)
@@ -30,8 +41,7 @@ public sealed class StageRecords(string resultsFolder)
 
     public async Task SaveAsync(StageReportResult report)
     {
-        Directory.CreateDirectory(resultsFolder);
-        await File.WriteAllTextAsync(Locate(StageReport.FileName), report.Markdown);
+        await SaveReportAsync(StageReport.FileName, report);
         if (report.Winner is not Chosen winner)
         {
             return;
@@ -48,8 +58,29 @@ public sealed class StageRecords(string resultsFolder)
         }
     }
 
+    public async Task SaveWithSkillsAsync(StageReportResult report)
+    {
+        await SaveReportAsync(StageReport.SkillsFileName, report);
+        if (report.Winner is Chosen winner)
+        {
+            await File.WriteAllTextAsync(Locate(SkillsWinnerFile), ListLines(winner.Value));
+        }
+    }
+
     private static string ListLines(params Wrapper[] wrappers) =>
         string.Concat(wrappers.Select(wrapper => WrapperNames.NameOf(wrapper) + "\n"));
+
+    private Wrapper ReadWinner(string name, Wrapper unrecorded)
+    {
+        string file = Locate(name);
+        return File.Exists(file) ? WrapperNames.Parse(File.ReadAllText(file).Trim()) : unrecorded;
+    }
+
+    private async Task SaveReportAsync(string name, StageReportResult report)
+    {
+        Directory.CreateDirectory(resultsFolder);
+        await File.WriteAllTextAsync(Locate(name), report.Markdown);
+    }
 
     private string Locate(string file) => Path.Combine(resultsFolder, file);
 }

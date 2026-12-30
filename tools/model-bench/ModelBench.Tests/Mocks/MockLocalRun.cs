@@ -101,13 +101,13 @@ internal sealed record MockWrapperCall(ProcessRequest Command, int ProxyPort)
         return EndWith(MockReviewedRun.Finish(MockLocalRun.LocalSession, MockModelServer.Model, reply));
     }
 
-    public async Task AskModelAsync()
+    public async Task AskModelAsync(string body = ProxyFixture.MessagesCall)
     {
         using HttpClient proxy = new HttpClient
         {
             BaseAddress = new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", ProxyPort).Uri,
         };
-        using StringContent call = new StringContent(ProxyFixture.MessagesCall, Encoding.UTF8, "application/json");
+        using StringContent call = new StringContent(body, Encoding.UTF8, "application/json");
         using HttpResponseMessage answer = await proxy.PostAsync(
             ProxyFixture.Messages,
             call,

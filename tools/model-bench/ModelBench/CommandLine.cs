@@ -37,6 +37,7 @@ public sealed class CommandLine(
         $"""
         modelbench <setup>... [--ticket <name>]... [options]
         modelbench --wrappers <list> --models <list> [options]
+        modelbench --wrappers-skills --models <list> [options]
         modelbench --report [--results <folder>]
         modelbench {JudgeFlag} [options]
         modelbench {SelfTestFlag} [--ticket <name>]... [options]
@@ -45,6 +46,7 @@ public sealed class CommandLine(
           <setup>                writer[@level][/reviewer[@level]][+skills][~wrapper], such as haiku@low,
                                  haiku@low/opus@high+skills or gpt-oss:20b
           --wrappers, --models   the first stage: each wrapper runs each local model once on each of its tickets
+          --wrappers-skills      the second stage: the two best wrappers of the first run the models with skills
           {SelfTestFlag}            test the tickets themselves, all or those named
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
@@ -95,7 +97,7 @@ public sealed class CommandLine(
     private static RunCommand Parse(StageArguments arguments, RepositoryFiles files)
     {
         RunCommand command = new RunCommand(
-            Setups: arguments.Setups,
+            Setups: [],
             TicketNames: [],
             Repeats: UsualRepeats,
             Limits: UsualLimits,
@@ -117,7 +119,9 @@ public sealed class CommandLine(
             };
         }
 
-        Setup[] setups = new StageRecords(command.ResultsFolder).CompleteSetups(command.Setups, command.Builds);
+        StageRecords records = new StageRecords(command.ResultsFolder);
+        Setup[] setups =
+            records.CompleteSetups([.. arguments.ListSetups(records), .. command.Setups], command.Builds);
         return CheckSetups(command with { Setups = setups });
     }
 
@@ -317,12 +321,9 @@ public sealed class CommandLine(
         TicketRun run =
             new TicketRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
         RepeatedRuns repeated = new RepeatedRuns(run, options, TimeProvider.System, output);
-        if (stage is NamedStage first)
+        if (stage is not NoStage)
         {
-            FirstStage firstStage = new FirstStage(repeated, run, files, command.ResultsFolder);
-            StageReportResult report = await firstStage.RunAsync(first.Call.Wrappers, first.Call.Models);
-            await output.WriteAsync(report.Markdown);
-            return report.HasEveryRun ? ExitCode.Done : ExitCode.Stopped;
+            return await new StageCommand(repeated, run, files, command.ResultsFolder, output).RunAsync(stage);
         }
 
         SetupRuns runs = new SetupRuns(repeated, output);
