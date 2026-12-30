@@ -34,12 +34,9 @@ public sealed class CodexSkillsLaunch : IWrapperLaunch
             return;
         }
 
-        foreach (FileInfo skill in skills.EnumerateFiles("*", FileSystemEntries.EveryPlainFile))
-        {
-            string below = Path.GetRelativePath(skills.FullName, skill.FullName);
-            string target = Path.Combine(homeFolder, ".agents", "skills", below);
-            Directory.CreateDirectory(Path.Combine(target, ".."));
-            skill.CopyTo(target);
-        }
+        FileSystemEntries.CopyFiles(
+            FileSystemEntries.ListRelativePlainFiles(skills.FullName),
+            from: skills.FullName,
+            to: Path.Combine(homeFolder, ".agents", "skills"));
     }
 }

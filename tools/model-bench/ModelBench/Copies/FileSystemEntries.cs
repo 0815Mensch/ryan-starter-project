@@ -2,7 +2,7 @@ namespace ModelBench.Copies;
 
 internal static class FileSystemEntries
 {
-    public static readonly EnumerationOptions EveryPlainFile = new EnumerationOptions
+    private static readonly EnumerationOptions EveryPlainFile = new EnumerationOptions
     {
         AttributesToSkip = FileAttributes.ReparsePoint,
         IgnoreInaccessible = false,
