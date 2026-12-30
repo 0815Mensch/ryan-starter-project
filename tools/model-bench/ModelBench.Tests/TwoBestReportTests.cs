@@ -8,6 +8,9 @@ namespace ModelBench.Tests;
 
 public sealed class TwoBestReportTests : IDisposable
 {
+    private const string IgnoringLine =
+        "Two best without the subagent condition, for comparison and not recorded: ";
+
     private readonly TemporaryFolder _results = TemporaryFolder.Create("test-two-best-report");
 
     public void Dispose() => _results.Dispose();
@@ -31,12 +34,9 @@ public sealed class TwoBestReportTests : IDisposable
         Assert.Equal(new Pair(Wrapper.OpenCode, Wrapper.Codex), report.Best);
         Assert.Equal(new Pair(Wrapper.ClaudeCode, Wrapper.OpenCode), report.BestIgnoringSubagents);
         Assert.Contains("Two best for the second stage: opencode, codex", report.Markdown, StringComparison.Ordinal);
+        Assert.Contains(IgnoringLine + "claude, opencode", report.Markdown, StringComparison.Ordinal);
         Assert.Contains(
-            "Two best without the subagent condition, for comparison and not recorded: claude, opencode",
-            report.Markdown,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "Known to lack subagents, so not chosen for the second stage: claude.",
+            "Known to lack subagents, so not among the two best: claude.",
             report.Markdown,
             StringComparison.Ordinal);
         Assert.Equal("claude\n", ReadRecord(StageRecords.WinnerFile));
@@ -53,10 +53,7 @@ public sealed class TwoBestReportTests : IDisposable
         Assert.Equal(new Pair(Wrapper.OpenCode, Wrapper.Codex), report.Best);
         Assert.Equal(report.Best, report.BestIgnoringSubagents);
         Assert.Contains("Two best for the second stage: opencode, codex", report.Markdown, StringComparison.Ordinal);
-        Assert.Contains(
-            "Two best without the subagent condition, for comparison and not recorded: opencode, codex",
-            report.Markdown,
-            StringComparison.Ordinal);
+        Assert.Contains(IgnoringLine + "opencode, codex", report.Markdown, StringComparison.Ordinal);
         Assert.DoesNotContain("Known to lack subagents", report.Markdown, StringComparison.Ordinal);
     }
 
@@ -76,10 +73,7 @@ public sealed class TwoBestReportTests : IDisposable
             $"Two best for the second stage: none, because {recorded.Why}",
             report.Markdown,
             StringComparison.Ordinal);
-        Assert.Contains(
-            "Two best without the subagent condition, for comparison and not recorded: opencode, codex",
-            report.Markdown,
-            StringComparison.Ordinal);
+        Assert.Contains(IgnoringLine + "opencode, codex", report.Markdown, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -91,10 +85,20 @@ public sealed class TwoBestReportTests : IDisposable
 
         NoPair ignoring = Assert.IsType<NoPair>(report.BestIgnoringSubagents);
         Assert.Equal("fewer than two wrappers have a passed run.", ignoring.Why);
-        Assert.Contains(
-            "Two best without the subagent condition, for comparison and not recorded: none, because " + ignoring.Why,
-            report.Markdown,
-            StringComparison.Ordinal);
+        Assert.Contains(IgnoringLine + "none, because " + ignoring.Why, report.Markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_no_winner_shows_no_pair_without_the_subagent_condition_either()
+    {
+        StageReportResult report = Write(
+            Call(Wrapper.OpenCode, Wrapper.Codex),
+            [.. Runs(Wrapper.OpenCode, passed: 4), .. Runs(Wrapper.Codex, passed: 3).SkipLast(1)]);
+
+        Assert.IsType<NoWinner>(report.Winner);
+        NoPair ignoring = Assert.IsType<NoPair>(report.BestIgnoringSubagents);
+        Assert.Equal("a named wrapper lacks a current result for a named model and ticket.", ignoring.Why);
+        Assert.Contains(IgnoringLine + "none, because " + ignoring.Why, report.Markdown, StringComparison.Ordinal);
     }
 
     private async Task<StageReportResult> SaveAsync(StageCall call, IReadOnlyList<RunResult> results)

@@ -15,7 +15,6 @@ public abstract record TwoBest
             runs => !withoutSubagents.Contains(runs.Wrapper),
             "fewer than two wrappers with a passed run are not known to lack subagents.");
 
-    // Shown beside the recorded pair for comparison only; it is never written to two-best.txt.
     public static TwoBest ChooseIgnoringSubagents(IReadOnlyList<WrapperRuns> ordered) =>
         Pick(ordered, _ => true, "fewer than two wrappers have a passed run.");
 

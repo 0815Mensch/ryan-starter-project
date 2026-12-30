@@ -17,6 +17,8 @@ public static class StageReport
 
     private const string NoValue = "-";
 
+    private const string RecordedLabel = "Two best for the second stage";
+
     private const string IgnoringLabel =
         "Two best without the subagent condition, for comparison and not recorded";
 
@@ -61,9 +63,9 @@ public static class StageReport
             .. SayDifferingVersions(ordered),
             .. SayOrder(ordered, winner, call),
             Describe(winner),
-            Describe(best),
+            Describe(RecordedLabel, best),
             .. SaySkipped(ordered, call),
-            DescribeIgnoringSubagents(ignoringSubagents),
+            Describe(IgnoringLabel, ignoringSubagents),
         ];
         return new StageReportResult(
             string.Join("\n\n", blocks) + "\n",
@@ -201,22 +203,12 @@ public static class StageReport
         _ => throw new System.Diagnostics.UnreachableException(),
     };
 
-    private static string Describe(TwoBest best) => best switch
+    private static string Describe(string label, TwoBest best) => best switch
     {
-        Pair pair => $"Two best for the second stage: {NamesOf(pair)}",
-        NoPair none => $"Two best for the second stage: none, because {none.Why}",
+        Pair pair => $"{label}: {WrapperNames.NameOf(pair.First)}, {WrapperNames.NameOf(pair.Second)}",
+        NoPair none => $"{label}: none, because {none.Why}",
         _ => throw new System.Diagnostics.UnreachableException(),
     };
-
-    private static string DescribeIgnoringSubagents(TwoBest best) => best switch
-    {
-        Pair pair => $"{IgnoringLabel}: {NamesOf(pair)}",
-        NoPair none => $"{IgnoringLabel}: none, because {none.Why}",
-        _ => throw new System.Diagnostics.UnreachableException(),
-    };
-
-    private static string NamesOf(Pair pair) =>
-        $"{WrapperNames.NameOf(pair.First)}, {WrapperNames.NameOf(pair.Second)}";
 
     private static IEnumerable<string> SaySkipped(IReadOnlyList<WrapperRuns> ordered, StageCall call)
     {
@@ -228,7 +220,7 @@ public static class StageReport
         ];
         return skipped.Length == 0
             ? []
-            : [$"Known to lack subagents, so not chosen for the second stage: {Join(skipped)}."];
+            : [$"Known to lack subagents, so not among the two best: {Join(skipped)}."];
     }
 
     private static string Join(IEnumerable<string> names)
