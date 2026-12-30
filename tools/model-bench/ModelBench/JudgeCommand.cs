@@ -10,7 +10,9 @@ public sealed class JudgeCommand(
     Func<ModelChoice, Task<string>> resolveModelAsync,
     TextWriter output)
 {
-    public async Task<ExitCode> RunAsync(RunCommand command)
+    public async Task<ExitCode> RunAsync(RunCommand command) => ExitCodeOf(await ScoreAsync(command));
+
+    public async Task<JudgeResult> ScoreAsync(RunCommand command)
     {
         JudgeOptions options = new JudgeOptions(
             command.ResultsFolder,
@@ -19,6 +21,9 @@ public sealed class JudgeCommand(
             output);
         JudgeResult result = await new Judge(files, sessions, resolveModelAsync, options).RunAsync();
         await output.WriteLineAsync($"Changes scored: {result.Scored}");
-        return result is Judged { UnreadableGroups: 0 } ? ExitCode.Done : ExitCode.Stopped;
+        return result;
     }
+
+    public static ExitCode ExitCodeOf(JudgeResult result) =>
+        result is Judged { UnreadableGroups: 0 } ? ExitCode.Done : ExitCode.Stopped;
 }

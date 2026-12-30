@@ -207,6 +207,37 @@ public sealed class JudgeTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_usage_limit_in_scoring_stops_the_matching_of_findings_too()
+    {
+        _scoring.AddRun(Rough);
+        _scoring.SavePlantedReview(findings: "- Important: src/Toolshed/Fee.cs:3: the fee is a cent high");
+        _scoring.WriteBenchFile(FindingMatches.PromptFile, "Say yes or no.");
+        _scoring.Sessions.Answer = _ => MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp);
+
+        ExitCode ended = await _scoring.RunCommandAsync("--judge");
+
+        Assert.Equal(ExitCode.Stopped, ended);
+        Assert.Single(_scoring.Sessions.Requests);
+        Assert.Empty(new MatchStore(_scoring.ResultsFolder).ReadAll());
+    }
+
+    [Fact]
+    public async Task Assert_an_unreadable_scoring_answer_still_matches_the_findings_and_stops()
+    {
+        _scoring.AddRun(Rough);
+        _scoring.SavePlantedReview(findings: "- Important: src/Toolshed/Fee.cs:3: the fee is a cent high");
+        _scoring.WriteBenchFile(FindingMatches.PromptFile, "Say yes or no.");
+        _scoring.Sessions.Answer = _ =>
+            MockJudgeSessions.Reply(_scoring.Sessions.Requests.Count == 1 ? "A: 4" : "1: yes");
+
+        ExitCode ended = await _scoring.RunCommandAsync("--judge");
+
+        Assert.Equal(ExitCode.Stopped, ended);
+        Assert.Equal(2, _scoring.Sessions.Requests.Count);
+        Assert.Single(new MatchStore(_scoring.ResultsFolder).ReadAll());
+    }
+
+    [Fact]
     public async Task Assert_a_stopped_judge_session_keeps_what_is_scored_and_stops()
     {
         foreach (int number in Enumerable.Range(1, 4))
