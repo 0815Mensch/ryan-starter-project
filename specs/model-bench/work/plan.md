@@ -1682,11 +1682,11 @@ Assert_a_changed_worktree_is_noted()
 
 **New by the design review.** Needs Tasks 24B and 41. It changes no file that a ticket run's key takes; if it must, it is merged before the screen's tag.
 
-**Files:** Modify `Running/ReviewTest.cs`, `ReviewTestTests.cs`, README.
+**Files:** Create `Running/ChainReview.cs`, `ReviewTestTests.Chain.cs`; modify `Running/{ReviewTest,RunKey,ReviewFindings}.cs`, `ReviewTestTests.cs`, `ReviewFindingsTests.cs`, README. `RunKey.ForPrompt` gives a review with skills a new key when its prompt changes (criterion 11).
 
 **Interfaces:** Consumes the reviewer prompt that `HandoffLoop` builds (Task 41) and `ReviewFindings.Read`.
 
-- [ ] Write the failing tests; see them fail:
+- [x] Write the failing tests; see them fail:
 
 ```csharp
 Assert_a_review_with_skills_gets_the_chains_reviewer_prompt()     // kind combined, spec, range, push output
@@ -1695,7 +1695,7 @@ Assert_findings_and_verdict_in_the_form_of_review_pass_are_read()
 Assert_a_review_without_skills_still_gets_the_bench_prompt()
 ```
 
-- [ ] Implement, drop the test of Task 24B that expects the same prompt, run the tests and the check; commit `<KEY> Model benchmark: chain review prompt`.
+- [x] Implement, drop the test of Task 24B that expects the same prompt, run the tests and the check; commit `<KEY> Model benchmark: chain review prompt`.
 
 ### Task 51: Bubblewrap for Claude sessions with skills (criteria 12, 36)
 

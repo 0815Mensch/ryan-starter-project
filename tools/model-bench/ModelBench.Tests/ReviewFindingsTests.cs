@@ -24,6 +24,22 @@ public sealed class ReviewFindingsTests
     }
 
     [Theory]
+    [InlineData("Findings: Important, Fee.cs:4, the fee is wrong.")]
+    [InlineData("**Findings:** Important, Fee.cs:4, the fee is wrong.")]
+    public void Assert_a_finding_on_the_findings_line_is_read(string review) =>
+        Assert.Equal(Severity.Important, Assert.Single(ReviewFindings.Read(review)).Severity);
+
+    [Theory]
+    [InlineData("1. Important, Fee.cs:4, the fee is wrong.")]
+    [InlineData("2) Important: the fee is wrong.")]
+    [InlineData("1. **Important** Fee.cs:4: the fee is wrong.")]
+    [InlineData("**1. Important:** the fee is wrong.")]
+    [InlineData("Findings: 1. Important, Fee.cs:4, the fee is wrong.")]
+    public void Assert_a_numbered_finding_is_read(string review) =>
+        Assert.Equal(Severity.Important, Assert.Single(ReviewFindings.Read(review)).Severity);
+
+    [Theory]
+    [InlineData("Findings: none")]
     [InlineData("# Findings")]
     [InlineData("## Critical")]
     [InlineData("**Critical**\n\nVerdict: Clean")]
