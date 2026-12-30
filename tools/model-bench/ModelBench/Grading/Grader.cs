@@ -51,7 +51,7 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
     private Submission ReadSubmission(Ticket ticket, Workspace model)
     {
         using TemporaryFolder startFolder = TemporaryFolder.Create("grade-start");
-        Workspace start = Workspace.Create(files, ticket, startFolder, model.Kind);
+        Workspace start = Workspace.CreateToCompare(files, ticket, startFolder, comparedWith: model.Kind);
         SourceFile[] modelFiles = ReadPlainFiles(model);
         IReadOnlyList<string> weakenings = Weakening.Find(
             startFolder: start.Root,

@@ -31,7 +31,9 @@ public sealed class StageRecords(string resultsFolder)
 
     public Setup[] CompleteSetups(IReadOnlyList<Setup> setups, BuildPlace place)
     {
-        Winners recorded = ReadWinners();
+        Winners recorded = setups.Any(setup => setup.Wrapper is NotNamed && setup.HasLocalRole)
+            ? ReadWinners()
+            : Winners.NoneRecorded;
         Setup[] complete = [.. setups.Select(setup => setup.Resolve(recorded)).Distinct()];
         string? refusal = complete
             .SelectMany(setup => new[] { setup.RefuseUnbuilt(), setup.RefusePlace(place) })
@@ -73,7 +75,21 @@ public sealed class StageRecords(string resultsFolder)
     private Wrapper ReadWinner(string name, Wrapper unrecorded)
     {
         string file = Locate(name);
-        return File.Exists(file) ? WrapperNames.Parse(File.ReadAllText(file).Trim()) : unrecorded;
+        if (!File.Exists(file))
+        {
+            return unrecorded;
+        }
+
+        try
+        {
+            return WrapperNames.Parse(File.ReadAllText(file).Trim());
+        }
+        catch (FormatException exception)
+        {
+            throw new FormatException(
+                $"The recorded winner in \"{file}\" is damaged: {exception.Message}\n" +
+                "Delete the file to go back to Claude Code.");
+        }
     }
 
     private async Task SaveReportAsync(string name, StageReportResult report)

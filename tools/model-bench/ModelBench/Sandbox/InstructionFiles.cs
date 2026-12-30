@@ -33,4 +33,6 @@ public static class InstructionFiles
             ".rgignore",
         ],
         StringComparer.OrdinalIgnoreCase);
+
+    public static bool Contain(string file) => Array.Exists(file.Split('/'), Names.Contains);
 }

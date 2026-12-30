@@ -85,7 +85,7 @@ With `+skills`, as in `haiku@low+skills`, the model works with this repository's
 - [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md`, the skills with their subagents and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
 - The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It says what replaces real work, such as the ticket for the tracker, and that nobody answers.
 - The writer's last line is `READY` or `BLOCKED <what it needs>`. The runner stores it and answers nothing. After `BLOCKED` no further review is made, and the work is graded as always. After a review, the writer's fix ends with such a line too, and the last one is stored.
-- A reviewer gets [review.md](review.md) as always, with the same skills and a duplicate of `origin.git`.
+- A reviewer gets [review.md](review.md) as always, with the same skills and a duplicate of `origin.git`. Its instruction and settings files are those of the start, whatever the writer changed in them.
 - [Its shell may run more](#what-its-shell-may-run).
 - Subagents run under the same guard, and their tokens count to the role that started them. Their turns do not count toward `--max-turns` (tried with Claude Code 2.1.358).
 
@@ -142,7 +142,7 @@ It compares the wrappers on local models: each named wrapper runs each named mod
 
 It then shows a report and saves it as `first-stage.md` in the results folder. Per wrapper and model it gives the passed runs, those without a current result, the failures per reason, the turns (requests to the model server) and the tokens.
 
-A winner takes at least two named wrappers, a current result of each for every named model and ticket, and a passed run. The most passed runs win. In a tie Claude Code loses, as the others are free and open source, and among those the fewest input and output tokens win. The winner goes into `winner.txt`, and from then on a local model that names no wrapper uses it. The first two in that order that have a passed run and are not known to lack subagents go into `two-best.txt`, for the second stage. If there is a winner but no two such wrappers, `two-best.txt` is removed. Without a winner both files stay as they were.
+A winner takes at least two named wrappers, a current result of each for every named model and ticket, and a passed run. The most passed runs win. In a tie Claude Code loses, as the others are free and open source, and among those the fewest input and output tokens win. The winner goes into `winner.txt`, and from then on a local model that names no wrapper uses it. The first two in that order that have a passed run and are not known to lack subagents go into `two-best.txt`, for the second stage. If there is a winner but no two such wrappers, `two-best.txt` is removed. Without a winner both files stay as they were. The report also shows, beside the two best, the first two in that order with a passed run whatever their subagents, labelled as not recorded: they are for comparison only.
 
 A run that stores nothing ends the stage, and the report shows what there is. The exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again.
 
