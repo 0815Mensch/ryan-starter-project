@@ -72,6 +72,8 @@ Fable at high effort solves the ticket [with skills](#with-skills) as a continuo
 
 Else the old `reference.diff` is deleted, the runner says that a person has to look, and the exit code is 1. A usage limit is waited out, [as for a run](#how-a-run-ends), and the ticket is solved again. A stop leaves the old one. After a `BLOCKED` reply there is no further review. Transcripts and the whole change are kept under `bench-results/references/`, apart from the runs. `--builds bwrap` is refused. Test the new reference with [the self-test](#test-the-tickets) and read it.
 
+The solving run is kept with its reviews. While nothing it depends on has changed, [as for a run](#how-a-run-ends) and with `review.md` and the review rules, the next call starts no solving or review session: it reads the stored reply, result and review verdict again and grades the stored change alone again. So a rejection from those three stays: for a new solution, delete the run's folder under `bench-results/references/`.
+
 ## With a reviewer
 
 With a setup such as `haiku@low/opus@high`, the work is reviewed before it is graded:

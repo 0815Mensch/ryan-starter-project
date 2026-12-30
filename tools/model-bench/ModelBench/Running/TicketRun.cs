@@ -46,7 +46,10 @@ public sealed class TicketRun
         _sessions = new RoleSessions(sessions, loadModelAsync, options);
         _reviewLoop = new ReviewLoop(files, _sessions, options);
         _handoffLoop = new HandoffLoop(files, _sessions, options);
-        _keys = new RunKeys(files, loadModelAsync, options.Limits);
+        _keys = new RunKeys(files, loadModelAsync, options.Limits)
+        {
+            ReviewerAfterSkills = options.ReviewerAfterSkills,
+        };
     }
 
     public Task<RunKey> CreateKeyAsync(Ticket ticket, Setup setup) =>
