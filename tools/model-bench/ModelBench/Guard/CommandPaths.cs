@@ -28,19 +28,27 @@ public static partial class CommandPaths
     public static IEnumerable<GivenPath> ReadPaths(string command, GivenPath copy)
     {
         string folder = copy.Folder;
+        string program = "";
         ExpectedArgument expected = ExpectedArgument.FirstOfCommand;
         foreach (Match part in CommandPart().Matches(HereDocument().Replace(command, "${rest}\n")))
         {
             if (!part.Groups["word"].Success)
             {
                 expected = PassSign(part, expected);
+                program = part.Groups["end"].Success ? "" : program;
                 continue;
             }
 
             string word = string.Concat(part.Groups["part"].Captures);
+            if (program.Length == 0 && !expected.IsRedirectTarget)
+            {
+                program = word;
+            }
+
             Argument kind = expected.ClassifyWord(word);
             string value = OptionNameOrMsBuildSwitch().Replace(expected.RemoveJoinedLetters(word), "");
-            GivenPath path = copy with { Text = value, Folder = folder };
+            bool isReadOnly = !expected.IsRedirectTarget && CommandChain.ReadingPrograms.Contains(program);
+            GivenPath path = copy with { Text = value, Folder = folder, IsReadOnly = isReadOnly };
             if (kind is Argument.Path or Argument.Folder && !LineBreak().IsMatch(word))
             {
                 yield return path;

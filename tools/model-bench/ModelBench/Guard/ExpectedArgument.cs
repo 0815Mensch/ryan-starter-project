@@ -88,6 +88,8 @@ public sealed partial record ExpectedArgument
 
     private Argument RedirectTarget { get; init; } = Argument.None;
 
+    public bool IsRedirectTarget => RedirectTarget != Argument.None;
+
     public ExpectedArgument ExpectRedirectTarget(Argument target) => this with { RedirectTarget = target };
 
     public Argument ClassifyWord(string word) => this switch

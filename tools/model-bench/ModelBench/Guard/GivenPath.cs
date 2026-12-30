@@ -6,6 +6,8 @@ namespace ModelBench.Guard;
 
 public sealed partial record GivenPath(string Text, string Folder, PathScope Scope)
 {
+    public bool IsReadOnly { get; init; }
+
     private string LiteralText => Text.Replace("\0", "", StringComparison.Ordinal);
 
     private string CleanText => LiteralText.Trim();
@@ -38,8 +40,12 @@ public sealed partial record GivenPath(string Text, string Folder, PathScope Sco
     }
 
     private bool LeadsOutside(string path) =>
-        !LinkFollower.TryFollow(path, out string followed)
-        || (!IsInside(followed, Scope.WorkFolder) && !IsInside(followed, Scope.SessionOutputFolder));
+        !LinkFollower.TryFollow(path, out string followed) || !IsOpen(followed);
+
+    private bool IsOpen(string followed) =>
+        IsInside(followed, Scope.WorkFolder)
+        || IsInside(followed, Scope.SessionOutputFolder)
+        || (IsReadOnly && DotnetFolders.Holds(followed));
 
     private static bool IsInside(string path, string folder) =>
         folder.Length > 0
