@@ -354,5 +354,5 @@ public sealed class CommandLineTests : IDisposable
         CreateCommandLine(sessions).RunAsync(arguments, _repository.Files.ProjectFolder);
 
     private CommandLine CreateCommandLine(MockSessions sessions) =>
-        new CommandLine(sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), _output);
+        MockCommandLine.Create(sessions, _output);
 }

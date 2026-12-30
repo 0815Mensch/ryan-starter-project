@@ -35,7 +35,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
-| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
+| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 44, 54, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | The review test runs; their tasks (24A, 24B, 50) are done in stage 3 | The review test, without and with skills | The PC for local models |
 | Last | 36 | The full run and Fable's comparison | The PC |
 
@@ -1770,6 +1770,69 @@ Assert_other_use_of_the_dotnet_folders_in_a_command_is_found()           // rm, 
 ```
 
 - [ ] Implement; run the tests and the check; commit `SFGR-587: Model benchmark: reading the .NET folders is not outside`.
+
+### Task 54: Start check (criterion 45)
+
+**New, from a gap review of 30 Dec 2026 (SFGR-602):** build, guard and session-end faults showed only after the first session.
+
+**Files** (under `tools/model-bench/`):
+- Create: `ModelBench/Running/StartCheck.cs`, `ModelBench/Running/OneCallMockModel.cs`, `ModelBench/Running/MockReply.cs`, `ModelBench.Tests/StartCheckTests.cs`, `ModelBench.Tests/StartCheckCallTests.cs`, `ModelBench.Tests/Mocks/MockTrialSession.cs`, `ModelBench.Tests/Mocks/MockCommandLine.cs`, `ModelBench.Tests/OneCallMockModelTests.cs`, `ModelBench.Tests/Mocks/MockStartCheck.cs`
+- Create also: `ModelBench/Sessions/MockModelVariables.cs`
+- Modify: `ModelBench/CommandLine.cs`, `ModelBench/Running/RoleSession.cs`, `ModelBench/Running/ReviewTest.cs`, `ModelBench/Sessions/LaunchCheck.cs`, `ModelBench/Sessions/Setup.cs`, `ModelBench/Running/RunKey.cs`, `README.md`, the tests that construct a `CommandLine` that starts sessions
+
+No file of this task is in `Grading/`, `Guard/`, `Sessions/ClaudeCommand.cs` or another embedded source, so no stored result goes outdated.
+
+**Interfaces:**
+- Consumes: `IBuildHost.RunAsync`, `GradingCopy.Create(IEnumerable<SourceFile>)`, `RoleSessions.OpenAsync(RoleStart.OfWriter(...), RunRecord)`, `GuardLog.ReadCalls`, `ISessionRunner`.
+- Produces:
+  - `interface IStartCheck { Task CheckAsync(StartCheckRequest request); }`
+  - `record StartCheckRequest(RepositoryFiles Files, Ticket Ticket, RunOptions Options, IReadOnlyList<SkillSet> TrialSkills)`, one session for each entry, none: the build only. The `SkillSet` is the launch mode of criterion 43. `CommandLine` takes them from `Setup.WriterSkills` of the setups with a Claude role (`Setup.HasClaudeRole`, which `RunKey` uses too), for `--reference` from `Reference.SolvingSetup.WriterSkills`, and for `--review-test` with a Claude reviewer from `ReviewTest.ListSkillSets(place)`: `None` and, outside bubblewrap, `Full`. `CommandLine` picks `Ticket`: the call's first named ticket, else the first ticket
+  - `sealed class StartCheck(ISessionRunner sessions) : IStartCheck`: its trial sessions use the model `haiku` at `low` and `request.Options` with `Limits.Turns` 5 and `Limits.SessionMinutes` 5 (not the call's usual 200 and 60). A failure is an `InvalidOperationException` whose message begins `The start check`.
+  - `MockModelVariables.For(string address, string homeFolder)`: `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN=none`, `CLAUDE_CONFIG_DIR`, `NO_PROXY` and `no_proxy=127.0.0.1`, used by `LaunchCheck` and `StartCheck`.
+  - `sealed class OneCallMockModel : IAsyncDisposable` with `const string CallId = "toolu_start_check"`, `const string Command = "dotnet restore"`, `static Task<OneCallMockModel> StartAsync()`, `string Address`.
+  - `CommandLine.StartCheck { get; init; }`, default `new StartCheck(sessions)`.
+  - `RoleSession.GuardLogFile : string`.
+
+- [ ] **Step 1: Failing tests of the mock model** (`OneCallMockModelTests`, over HTTP):
+
+```csharp
+Assert_a_request_with_the_Bash_tool_is_asked_for_one_call()      // stop_reason "tool_use", id CallId, input.command Command
+Assert_a_request_with_the_result_of_the_call_ends_the_turn()     // stop_reason "end_turn"
+Assert_a_request_without_the_Bash_tool_gets_no_call()            // stop_reason "end_turn"
+Assert_a_streamed_answer_ends_with_message_stop()                // "stream": true -> text/event-stream
+```
+
+- [ ] **Step 2: Failing tests of the check** (`StartCheckTests`, mock runner and mock build host):
+
+```csharp
+Assert_a_failed_build_stops_before_any_session()                 // message holds the build's output, no request
+Assert_a_call_without_a_Claude_model_is_only_built()             // one build ["build"], no request
+Assert_each_mode_of_the_call_gets_its_own_session()              // None, WithoutSubagents: two requests with these Skills
+Assert_a_call_the_guard_did_not_see_stops()
+Assert_a_session_without_the_call_in_the_guard_log_stops()
+Assert_a_session_that_does_not_end_as_completed_stops()
+Assert_a_Bash_call_that_failed_stops()                           // the message holds the result's text
+Assert_the_trial_session_is_haiku_at_low_with_5_turns_and_5_minutes() // without skills: 5 and 5
+Assert_the_trial_session_reaches_the_mock_model_without_a_proxy()     // NO_PROXY and no_proxy
+```
+
+- [ ] **Step 3: Implement** `OneCallMockModel` (Kestrel on loopback port 0 as `LaunchListener`; `/v1/messages` streamed or whole, `/v1/messages/count_tokens`, else 404) and `StartCheck` (the runner handed to `RoleSessions` adds `MockModelVariables` to the request and keeps the `SessionRun`); run the tests to green.
+
+- [ ] **Step 4: Failing tests of the wiring**, then wire `CommandLine` (setups and stages, `--reference`, `--review-test`):
+
+```csharp
+Assert_a_failed_start_check_stops_before_any_session()           // setups, --reference, --review-test, a stage; exit Stopped
+Assert_the_start_check_gets_the_modes_of_the_Claude_setups()     // `haiku haiku+skills gpt-oss:20b`: None, WithoutSubagents
+Assert_the_start_check_of_a_review_test_gets_both_modes()        // `--review-test haiku`: None, Full
+Assert_the_start_check_of_reference_is_continuous()              // `--reference`: Full
+Assert_local_setups_get_no_trial_session()                       // and `--review-test gpt-oss:20b`
+Assert_a_Claude_reviewer_of_a_local_writer_gets_a_trial_session()
+Assert_the_start_check_gets_the_first_named_ticket_else_the_first()
+Assert_a_call_with_every_run_stored_is_checked_once()
+Assert_a_command_without_sessions_of_a_model_makes_no_start_check()  // --judge, --regrade, --self-test, --report, --check-launch
+```
+
+- [ ] **Step 5:** README: a short section on the start check. Try it once for real with the installed `claude` (no tokens: the mock model). Run `sh .githooks/check`; commit `SFGR-602: The benchmark checks a build and a guarded session before the first session`.
 
 ## After the last task
 

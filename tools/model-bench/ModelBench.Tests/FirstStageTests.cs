@@ -344,6 +344,6 @@ public sealed class FirstStageTests : IDisposable
     }
 
     private Task<ExitCode> CallAsync(params string[] arguments) =>
-        new CommandLine(_sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), _output)
+        MockCommandLine.Create(_sessions, _output)
             .RunAsync(arguments, _repository.Files.ProjectFolder);
 }

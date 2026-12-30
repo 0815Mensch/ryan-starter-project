@@ -137,6 +137,7 @@ public sealed class LocalCommandLineTests : IDisposable
         {
             ModelServer = modelServer,
             SandboxProgramName = _sbx.ProgramFile,
+            StartCheck = new MockStartCheck(),
         };
     }
 

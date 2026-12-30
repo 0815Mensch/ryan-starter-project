@@ -259,7 +259,7 @@ public sealed partial class ReviewTestTests : IDisposable
     private ReviewStore Store => new ReviewStore(ResultsFolder);
 
     private CommandLine Command(ISessionRunner sessions) =>
-        new CommandLine(sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), _output);
+        MockCommandLine.Create(sessions, _output);
 
     private static Finished Reply(string review) =>
         MockReviewedRun.Finish(session: "review", model: MockSessions.ExactModel, reply: review);

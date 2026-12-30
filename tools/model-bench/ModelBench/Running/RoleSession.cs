@@ -45,6 +45,8 @@ public sealed class RoleSession(
 
     public Workspace Workspace => place.Workspace;
 
+    public string GuardLogFile => place.Guard.LogFile;
+
     public TakenOver HandOver() =>
         start.Model.IsLocal
             ? Takeover.Create(place.Workspace, record.CreateFolder("takeover"))

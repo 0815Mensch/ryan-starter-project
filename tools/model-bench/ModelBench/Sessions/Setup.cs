@@ -26,6 +26,8 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
 
     public bool HasLocalRole => Writer.IsLocal || Reviewer.IsLocal;
 
+    public bool HasClaudeRole => !Writer.IsLocal || Reviewer is WithReviewer { IsLocal: false };
+
     public string FolderName =>
         $"{Writer}{Reviewer.FolderPart}{MethodParts[Method]}{WrapperPart}".Replace(':', '=');
 

@@ -33,6 +33,15 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 
 A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews, for a local continuous worker also how its wrapper gets subagents. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
+## The start check
+
+Before the first session of a call that runs a model (setups, both stages, `--reference` and `--review-test`), the runner checks, for free, what would else show only after a paid session:
+
+1. A trivial .NET project without packages builds in the call's build place.
+2. For each mode the call's Claude sessions have (without skills, with skills, with skills as one continuous session), the installed Claude Code runs one trial session against a small server inside the runner, so no model is asked and no login is needed. That server answers with one call of `dotnet restore` in the Bash tool. The session passes if it ends as completed, the guard log holds the call and the call succeeds.
+
+If one of them fails, the runner stops with `Stopped: The start check: ...` and starts no session. It checks once per call, also when every run is already stored. `--judge`, `--regrade`, `--self-test`, `--report` and `--check-launch` make no check. A local model has no trial session.
+
 ## The ladder
 
     dotnet run --project tools/model-bench/ModelBench -- haiku@low sonnet@low

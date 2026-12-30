@@ -46,7 +46,6 @@ public sealed class LaunchCheck(ISessionRunner sessions, TextWriter output)
 
     private static SessionRequest CreateRequest(string folder, string address)
     {
-        const string loopback = "127.0.0.1";
         string copy = Directory.CreateDirectory(Path.Combine(folder, "copy")).FullName;
         return new SessionRequest(
             Folder: copy,
@@ -58,14 +57,7 @@ public sealed class LaunchCheck(ISessionRunner sessions, TextWriter output)
             ResumeId: "",
             TurnsLeft: 1,
             TimeLeft: SessionLimit,
-            ExtraEnvironment: new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["ANTHROPIC_BASE_URL"] = address,
-                ["ANTHROPIC_AUTH_TOKEN"] = "none",
-                ["CLAUDE_CONFIG_DIR"] = Path.Combine(folder, "home"),
-                ["NO_PROXY"] = loopback,
-                ["no_proxy"] = loopback,
-            },
+            ExtraEnvironment: MockModelVariables.For(address, Path.Combine(folder, "home")),
             SettingsFile: "",
             Skills: SkillSet.None);
     }

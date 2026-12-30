@@ -337,8 +337,8 @@ public sealed class SecondStageTests : IDisposable
     private Task<ExitCode> CallAsync(params string[] arguments) => CallAsync(SkillsLaunches.Usual, arguments);
 
     private Task<ExitCode> CallAsync(SkillsLaunches skillsLaunches, params string[] arguments) =>
-        new CommandLine(_sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), _output)
-        { SkillsLaunches = skillsLaunches }.RunAsync(arguments, _repository.Files.ProjectFolder);
+        MockCommandLine.Create(_sessions, _output, skillsLaunches)
+            .RunAsync(arguments, _repository.Files.ProjectFolder);
 
     private async Task AssertRefusedWithoutTwoBestAsync()
     {
