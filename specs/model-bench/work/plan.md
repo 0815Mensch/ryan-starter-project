@@ -1486,7 +1486,7 @@ Assert_a_passed_run_that_did_not_follow_counts_in_no_ranking_with_skills()
 Assert_tokens_of_runs_that_did_not_count_break_no_tie()
 Assert_a_model_and_half_without_a_passed_screen_run_is_skipped_and_named()
 Assert_the_finals_name_the_finalists_and_wait_while_subagents_are_due()
-Assert_as_good_needs_at_most_2_of_24_and_half_a_point(int passedApart, decimal scoreApart)   // theory, at and over the limits
+Assert_as_good_needs_at_most_2_of_24_fewer_and_half_a_point_lower(int passedFewer, decimal scoreLower)   // theory, at and over the limits, and better by more
 Assert_each_model_and_context_size_gets_its_own_conclusion()
 Assert_an_unscored_passed_run_gives_no_conclusion()
 ```
@@ -1552,14 +1552,15 @@ The hours are a rough guess: the trial times `3-3-loan-limit` only, and of the o
 - Consumes: `RunResult` with its reply, the run's change, `HandoffLoop`'s `ReviewAsked`.
 - Produces: `RunResult.ReviewKinds : IReadOnlyList<string>`, in place of the number `Reviews` (which is its length): in a handoff the kinds of the `REVIEW` lines that got a reviewer; in a continuous run the `Kind:` of each review subagent's prompt, from the Agent calls of Claude Code, and from the conversations at the proxy whose first message names `review-pass` for another wrapper. `RunResult.WorkflowFollowed : bool`.
 
-- [ ] Get the owner's decision on the open point of criterion 41: which kinds a small change needs.
 - [ ] Write the failing tests; see them fail:
 
 ```csharp
 Assert_a_ready_run_with_a_spec_and_every_required_review_followed()
 Assert_a_blocked_or_unreadable_reply_is_not_followed()
 Assert_a_change_without_a_spec_file_is_not_followed()
-Assert_a_missing_required_review_is_not_followed(string kind)     // theory
+Assert_a_missing_required_review_is_not_followed(string kind)     // theory, small and larger changes
+Assert_a_small_change_followed_with_spec_and_combined_or_the_larger_set()
+Assert_the_size_counts_200_lines_as_larger_and_no_tests_or_markdown()
 Assert_combined_counts_as_the_code_review()
 Assert_a_review_line_without_a_reviewer_does_not_count()
 Assert_the_kinds_of_review_subagents_are_read_for_claude_and_at_the_proxy()
