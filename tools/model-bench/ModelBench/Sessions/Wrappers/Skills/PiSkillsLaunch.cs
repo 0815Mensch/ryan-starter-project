@@ -18,7 +18,8 @@ public sealed class PiSkillsLaunch : IWrapperLaunch
 
     public ProcessRequest Prepare(SessionRequest request, string homeFolder)
     {
-        MakeFresh(homeFolder);
+        // A later session of a handoff finds the home as the sandbox of the one before left it, links included.
+        TemporaryFolder.Empty(homeFolder);
         CopySkills(copy: request.Folder, homeFolder);
         ProcessRequest command = _withoutSkills.Prepare(request, homeFolder);
         ProcessRequest skilled = command with
@@ -35,13 +36,6 @@ public sealed class PiSkillsLaunch : IWrapperLaunch
     public RequestCap LimitRequests(SessionRequest request) => _withoutSkills.LimitRequests(request);
 
     public WrapperResult Read(ProcessOutcome process) => _withoutSkills.Read(process);
-
-    // A later session of a handoff finds the home as the sandbox of the one before left it, links included.
-    private static void MakeFresh(string homeFolder)
-    {
-        Directory.Delete(homeFolder, recursive: true);
-        Directory.CreateDirectory(homeFolder);
-    }
 
     // The copy is as a sandbox left it: a followed link would hand files of the computer to the next one.
     private static void CopySkills(string copy, string homeFolder)
