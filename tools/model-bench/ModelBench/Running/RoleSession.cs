@@ -36,9 +36,10 @@ public sealed class RoleSession(
             TurnsLeft = left.Turns,
             TimeLeft = left.Time,
         });
-        budget.Spent.Add(run.Turns, Stopwatch.GetElapsedTime(startedAt));
+        TimeSpan wall = Stopwatch.GetElapsedTime(startedAt);
+        budget.Spent.Add(run.Turns, wall);
         _next = start with { ResumeId = run.Transcript.SessionId };
-        record.Add(start.Role, run, FindFlags(run));
+        record.Add(start.Role, run, FindFlags(run), wall);
         return ReadOutcome(run, hasSpentBefore);
     }
 

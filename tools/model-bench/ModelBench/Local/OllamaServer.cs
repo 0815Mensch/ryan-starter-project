@@ -9,6 +9,8 @@ public sealed class OllamaServer(HttpClient client)
 {
     private const int UsualPort = 11434;
 
+    private const string AnyRun = "a run";
+
     public static readonly Uri UsualAddress =
         new UriBuilder(Uri.UriSchemeHttp, IPAddress.Loopback.ToString(), UsualPort).Uri;
 
@@ -23,6 +25,13 @@ public sealed class OllamaServer(HttpClient client)
         return contextSize > 0
             ? new LoadedModel($"{model}@{loaded.ReadText("digest")}", checked((int)contextSize))
             : throw Refuse(model, "it names no context size for the loaded model");
+    }
+
+    public async Task<string> VersionAsync()
+    {
+        string answer = await AskAsync(AnyRun, () => client.GetAsync(new Uri("api/version", UriKind.Relative)));
+        string version = JsonElement.Parse(answer).ReadText("version");
+        return version.Length > 0 ? version : throw Refuse(AnyRun, "it names no version");
     }
 
     private async Task<string> AskAsync(string model, Func<Task<HttpResponseMessage>> send)

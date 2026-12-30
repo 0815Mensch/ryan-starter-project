@@ -14,7 +14,7 @@ internal static class ProxyRules
 
     private static readonly string[] ResponsesFields =
     [
-        "input", "instructions", "max_output_tokens", "temperature", "top_p", "text", "stream",
+        "input", "instructions", "max_output_tokens", "temperature", "top_p", "top_k", "text", "stream",
     ];
 
     public static ModelApi FindApi(PathString path) => path.Value switch
