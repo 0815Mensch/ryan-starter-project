@@ -114,6 +114,20 @@ public sealed class SecondStageTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_damaged_two_best_file_is_refused_and_names_the_file()
+    {
+        string twoBestFile = Path.Combine(ResultsFolder, StageRecords.TwoBestFile);
+        WriteRecord(StageRecords.TwoBestFile, "claude\nnot-a-wrapper\n");
+
+        ExitCode exitCode = await CallAsync("--wrappers-skills", "--models", "gpt-oss:20b");
+
+        Assert.Equal(ExitCode.WrongCall, exitCode);
+        Assert.Contains(twoBestFile, _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Correct the file", _output.ToString(), StringComparison.Ordinal);
+        Assert.Empty(_sessions.Requests);
+    }
+
+    [Fact]
     public async Task Assert_it_is_refused_while_skills_are_not_built_for_one_of_the_two()
     {
         WriteRecord(StageRecords.TwoBestFile, TwoBestRecord);
