@@ -113,7 +113,6 @@ starter_tool_tests='jira pr-status check-open-prs wait-job tool-folders'
   expect_due_for 'docs/a note.md'
 }
 
-# No test reads the benchmark's README: only the other files under its folder select its tests.
 return_to_main_files
 write_file tools/model-bench/README.md
 expect_due 'the README of the model benchmark only'

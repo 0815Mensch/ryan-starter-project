@@ -78,7 +78,6 @@ list_changed_files() {
   git -c core.quotePath=false ls-files --others --exclude-standard
 }
 
-# A changed file that no test reads can be ignored by one test: the benchmark's README is read by none.
 list_ignored_inputs() {
   reading_test=$1
   case $reading_test in
@@ -86,11 +85,15 @@ list_ignored_inputs() {
   esac
 }
 
-is_ignored() {
-  for ignored_pattern in $ignored_inputs; do
+# True when the file given first matches one of the patterns given after it.
+matches_any() {
+  matched_file=$1
+  shift
+  for pattern; do
+    # The variable holds a pattern.
     # shellcheck disable=SC2254
-    case $1 in
-      $ignored_pattern) return 0 ;;
+    case $matched_file in
+      $pattern) return 0 ;;
     esac
   done
   return 1
@@ -98,14 +101,9 @@ is_ignored() {
 
 is_any_changed() {
   while IFS= read -r changed_file; do
-    is_ignored "$changed_file" && continue
-    for pattern; do
-      # The variable holds a pattern.
-      # shellcheck disable=SC2254
-      case $changed_file in
-        $pattern) return 0 ;;
-      esac
-    done
+    # shellcheck disable=SC2086
+    matches_any "$changed_file" $ignored_inputs && continue
+    matches_any "$changed_file" "$@" && return 0
   done <"$changed_files"
   return 1
 }
