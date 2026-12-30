@@ -24,8 +24,7 @@ public sealed record RunResult(
     BuildPlace Place,
     string RegradedFrom,
     int ServerRequests = 0,
-    Reply? Reply = null,
-    int Reviews = 0)
+    Reply? Reply = null)
 {
     public TimeSpan WallTime { get; init; }
 
@@ -34,6 +33,10 @@ public sealed record RunResult(
     public IReadOnlyList<string> OllamaVersions { get; init; } = [];
 
     public FirstRequest? FirstRequest { get; init; }
+
+    public IReadOnlyList<string> ReviewKinds { get; init; } = [];
+
+    public bool WorkflowFollowed { get; init; }
 
     public IReadOnlyList<RoleSurface> LaunchSurfaces { get; init; } = [];
 

@@ -21,7 +21,13 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
         await using ModelProxy proxy = await ModelProxy.StartAsync(settings, services.ProxyPort);
         LocalRun run = await RunBehindAsync(proxy, request, launch, command);
         await proxy.StopAtOnceAsync();
-        return run with { Seen = new ProxyRecord(proxy.FirstRequest, proxy.RequestLines, ollamaVersion) };
+        return run with
+        {
+            Seen = new ProxyRecord(proxy.FirstRequest, proxy.RequestLines, ollamaVersion),
+            StartedReviews = request.Wrapper == Wrapper.ClaudeCode
+                ? Transcript.Read(run.Process.Output).ReviewKinds
+                : proxy.ReviewKinds,
+        };
     }
 
     private async Task<LocalRun> RunBehindAsync(
@@ -128,7 +134,9 @@ public sealed record LocalRun(
 
     public override int Turns => Usage.Requests;
 
-    public override int Reviews => Transcript.Read(Process.Output).Reviews;
+    public IReadOnlyList<string> StartedReviews { get; init; } = [];
+
+    public override IReadOnlyList<string> ReviewKinds => StartedReviews;
 
     protected override SessionOutcome OwnOutcome => End;
 }

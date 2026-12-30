@@ -31,7 +31,7 @@ public sealed class HandoffLoopTests
         Assert.Contains("stopped for a `spec` review", next.Prompt, StringComparison.Ordinal);
         Assert.Contains(MockReviewedRun.FindsFault, next.Prompt, StringComparison.Ordinal);
         Assert.Equal(new Ready(), result.Reply);
-        Assert.Equal(1, result.Reviews);
+        Assert.Equal(["spec"], result.ReviewKinds);
         Assert.True(result.IsPassed);
     }
 
@@ -74,7 +74,7 @@ public sealed class HandoffLoopTests
             + $"Kind: fix. Spec: {SpecFile}. Range: HEAD~2..HEAD. Push output: ../tmp/check.txt.\n\n"
             + $"Findings: {MockReviewedRun.FindsFault}\n\n{NothingMissing}",
             run.ReviewerCalls.Last().Prompt);
-        Assert.Equal(2, result.Reviews);
+        Assert.Equal(["code", "fix"], result.ReviewKinds);
         Assert.Equal(nameof(ReviewVerdict.Clean), result.ReviewVerdict);
     }
 
@@ -203,7 +203,7 @@ public sealed class HandoffLoopTests
         RunResult result = await run.RunToResultAsync();
 
         Assert.Equal(FailReason.TimeCap, result.Reason);
-        Assert.Equal(1, result.Reviews);
+        Assert.Equal(["spec"], result.ReviewKinds);
     }
 
     [Theory]
