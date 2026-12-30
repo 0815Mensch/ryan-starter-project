@@ -63,7 +63,10 @@ public sealed class BubblewrapRun : IDisposable
     public Task<ExitCode> CallAsync()
     {
         CommandLine commandLine =
-            new CommandLine(_session, MockSessions.ResolveModelAsync, _userVariables, _output);
+            new CommandLine(_session, MockSessions.ResolveModelAsync, _userVariables, _output)
+            {
+                StartCheck = new MockStartCheck(),
+            };
         return commandLine.RunAsync(
             ["haiku", "--ticket", MockRepository.TicketName, "--builds", "bwrap", "--repeats", "1"],
             _repository.Files.ProjectFolder);

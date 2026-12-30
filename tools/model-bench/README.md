@@ -16,7 +16,8 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 |---|---|---|
 | `<setup>...` | One or more of `writer[@level][/reviewer[@level]][+skills[-continuous]]`, such as `haiku@low/opus@high` or `haiku@low+skills`. A name that is not Claude's is [a local model](#local-models), such as `gpt-oss:20b@think`. `+skills` [adds the project's skills](#with-skills), with its reviews by handoff; `+skills-continuous` lets one session do all of the work, and is refused with a reviewer | Refused; a missing level means `low`, for a local model `nothink` |
 | `--wrappers <list>`, `--models <list>` | Runs [the first stage](#the-first-stage), with no setup. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken | Runs the setups |
-| `--wrappers-skills`, `--models <list>` | Runs [the second stage](#the-second-stage), with no setup. Takes the same other options as the first stage, and no `--wrappers` | Runs the setups |
+| `--wrappers-skills <list>`, `--models <list>` | Runs [the second stage](#the-second-stage), with no setup. Takes the same other options as the first stage | Runs the setups |
+| `--finals <list>`, `--models <list>` | Runs [the finals](#the-finals), with no setup. Takes the same other options as the first stage. One of `--wrappers`, `--wrappers-skills` and `--finals` a call | Runs the setups |
 | `--ticket <name>` | A folder of `tools/model-bench/tickets/`; give it once for each ticket. Each setup runs each of them, outside the ladder | The setups climb [the ladder](#the-ladder) |
 | `--repeats <n>` | Runs of each setup on a named ticket | 3; another number is refused without `--ticket` |
 | `--max-turns <n>` | Turns of a session. [With skills](#with-skills) a whole run has 6 times as many | 200 |
@@ -33,6 +34,15 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
 
 A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews, for a local continuous worker also how its wrapper gets subagents. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
+
+## The start check
+
+Before the first session of a call that runs a model (setups, both stages, `--reference` and `--review-test`), the runner checks, for free, what would else show only after a paid session:
+
+1. A trivial .NET project without packages builds in the call's build place.
+2. For each mode the call's Claude sessions have (without skills, with skills, with skills as one continuous session), the installed Claude Code runs one trial session against a small server inside the runner, so no model is asked and no login is needed. That server answers with one call of `dotnet restore` in the Bash tool. The session passes if it ends as completed, the guard log holds the call and the call succeeds.
+
+If one of them fails, the runner stops with `Stopped: The start check: ...` and starts no session. It checks once per call, also when every run is already stored. `--judge`, `--regrade`, `--self-test`, `--report`, `--check-launch` and `--rehearse` make no check. A local model has no trial session.
 
 ## The ladder
 
@@ -136,7 +146,7 @@ The wrapper is the tool that runs the model. `~<wrapper>` after the setup names 
 
 | Wrapper | Tool |
 |---|---|
-| `claude` | Claude Code, used if none is named and no winner is recorded: of [the first stage](#the-first-stage) for a setup without `+skills`, of [the second stage](#the-second-stage) for one with it |
+| `claude` | Claude Code, used if none is named and no winner is recorded: of [the finals](#the-finals) without skills for a setup without `+skills`, with skills for one with it |
 | `opencode` | OpenCode |
 | `codex` | Codex CLI |
 | `pi` | Pi |
@@ -202,19 +212,33 @@ It compares the wrappers on local models: each named wrapper runs each named mod
 
 It then shows a report and saves it as `first-stage.md` in the results folder. Per wrapper and model it gives the passed runs, those without a current result, the failures per reason, the turns (requests to the model server) and the tokens. Per wrapper it lists under "First requests" each different combination of API, tools and sampling fields that its runs' [first requests](#what-a-run-records) had. It says so if differing versions of Ollama were counted together.
 
-A winner takes at least two named wrappers, a current result of each for every named model and ticket, and a passed run. The most passed runs win. In a tie Claude Code loses, as the others are free and open source, and among those the fewest input and output tokens win. The winner goes into `winner.txt`, and from then on a local model that names no wrapper uses it. The first two in that order that have a passed run and are not known to lack subagents go into `two-best.txt`, for the second stage. If there is a winner but no two such wrappers, `two-best.txt` is removed. Without a winner both files stay as they were. The report also shows, beside the two best, the first two in that order with a passed run whatever their subagents, labelled as not recorded: they are for comparison only.
+It names no winner and no order: this is the screen without skills, which [the finals](#the-finals) read.
 
 A run that stores nothing does not end the stage: the next run goes on. Three runs in a row that store nothing end it, and the report shows what there is, with those runs and their reasons at the end. The exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again.
 
 ## The second stage
 
-    dotnet run --project tools/model-bench/ModelBench -- --wrappers-skills --models gpt-oss:20b,qwen3:8b
+    dotnet run --project tools/model-bench/ModelBench -- --wrappers-skills claude,opencode,codex,pi,goose,qwen --models gpt-oss:20b,qwen3:8b
 
-It compares the two wrappers in `two-best.txt` [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are built for every wrapper today:** `claude`, `opencode`, `goose`, `codex`, `pi` and `qwen`.
+It compares the named wrappers [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while skills are not built for one of the wrappers. **Skills are built for every wrapper today:** `claude`, `opencode`, `goose`, `codex`, `pi` and `qwen`.
 
-The report is saved as `second-stage.md`. Like the first stage's report, it shows the table, the order and the winner, but names no two best. No session has subagents: the requests and tokens of the reviewers' sessions count to the run.
+The report is saved as `second-stage.md`. It gives what the first stage's report gives, with the passed runs that [followed the workflow](#with-skills) and those that did not in columns of their own, and the reviews per run. No session has subagents: the requests and tokens of the reviewers' sessions count to the run. It names no winner. A run that stores nothing does not end this stage either: three in a row do, as in the first stage.
 
-With a current result of both wrappers for every named model and ticket, and a passed run, the winner by the order of the first stage goes into `winner-skills.txt`. From then on a setup with `+skills` whose local model names no wrapper uses it. Otherwise the file stays as it was. `winner.txt` and `two-best.txt` are never changed here. A run that stores nothing does not end this stage either: three in a row do, as in the first stage.
+## The finals
+
+    dotnet run --project tools/model-bench/ModelBench -- --finals claude,opencode,codex,pi,goose,qwen --models gpt-oss:20b,qwen3:8b
+
+The two stages above are the screen, and its runs are the first of the 3 runs of the finals. Name at least two wrappers. While a screen run of a named wrapper, model and ticket, without or with skills, is missing or no longer current, no finalist is named, the call says which, and nothing runs.
+
+- **Order:** the wrappers with the most counted runs first, over both halves, all named models and tickets. A run counts if it passed, and with skills only if it also followed the workflow. In a tie Claude Code loses, as the others are free and open source, and among those the fewest input and output tokens of counted runs win.
+- **Finalists:** the first two of that order with a counted run, and a third if it has one and at most 1 fewer than the second.
+- **Subagents:** a finalist other than Claude Code needs its subagents built, or the record that it has none ([TwoBest](ModelBench/Running/TwoBest.cs)). Until then the call names the finalists and makes no run. **Today subagents are built for `claude` only, and no wrapper is recorded as without.**
+- **Runs:** per finalist, model and ticket, runs 2 and 3 without skills and by handoff, and runs 1 to 3 [by continuous worker](#with-skills) where the wrapper has subagents. A model is skipped without skills, or with them, if no finalist passed a screen run there. A call again makes only the runs that are missing or outdated.
+
+The report is saved as `finals.md`. It shows the screen order, what was skipped, the figures of each finalist and model without skills, by handoff and by continuous worker, and the mean blind score of the passed runs, once [`--judge`](#score-the-changes) has scored them.
+
+- **Winners:** one without skills (`winner.txt`) and one with them (`winner-skills.txt`, from the handoff runs), by the order above over the finalists' runs of that half. A local model that names no wrapper uses them. A half names a winner only if every finalist has all 3 current runs for every model and ticket not skipped, and a run counts. Otherwise the file stays as it was.
+- **Handoff against continuous:** per model and context size, over the finalists with subagents, handoff is as good if its share of passed runs is at most 1 in 12 lower (2 of 24 runs) and its mean blind score at most 0.5 lower. While a passed run is not scored or a method has no run, nothing is concluded: run `--judge`, then `--finals` again.
 
 ## The review test
 
@@ -225,7 +249,8 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 - Without skills the session is that of [a reviewer](#with-a-reviewer): it gets review.md, the ticket, the measured result of the check and the change, which is not committed.
 - With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the ticket, `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
 - With skills the folder is a [with-skills copy](#with-skills) with its own `origin`, and the session has the instructions, skills and subagents of the project. One commit on `main` adds the spec file, the next is the case's change, and `origin` has both. It gets them by a fetch, not a push, so no hook runs and nothing is built.
-- A local model reviews without skills in the wrapper that `winner.txt` names, with them in that of `winner-skills.txt`, and in Claude Code while there is none.
+- A local model reviews without skills in the wrapper that `winner.txt` names, with them in that of `winner-skills.txt` ([the finals](#the-finals) write both), and in Claude Code while there is none.
+- One call checks identical files once: every repeat and model gets that result, and changed files are checked again. So a flaky check is not run again for the same files, and only the first of those reviews has the check in its stored wall time. A check stopped at its time limit is run again.
 - A review that reaches a limit or ends with an unreadable reply is stored as it is: it finds nothing and is not repeated.
 - At a usage limit the runner waits and repeats the review. A failed login, a lost sandbox and the other ends that [store nothing](#how-a-run-ends) stop the call.
 - A stored review is not run again while the case's diffs, the ticket and what [a run depends on](#run-it) are unchanged.

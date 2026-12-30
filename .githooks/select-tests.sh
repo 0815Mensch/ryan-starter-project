@@ -78,15 +78,32 @@ list_changed_files() {
   git -c core.quotePath=false ls-files --others --exclude-standard
 }
 
+list_ignored_inputs() {
+  reading_test=$1
+  case $reading_test in
+    model-bench) printf '%s\n' tools/model-bench/README.md ;;
+  esac
+}
+
+matches_any() {
+  matched_file=$1
+  shift
+  for pattern; do
+    # The variable holds a pattern.
+    # shellcheck disable=SC2254
+    case $matched_file in
+      $pattern) return 0 ;;
+    esac
+  done
+  return 1
+}
+
 is_any_changed() {
   while IFS= read -r changed_file; do
-    for pattern; do
-      # The variable holds a pattern.
-      # shellcheck disable=SC2254
-      case $changed_file in
-        $pattern) return 0 ;;
-      esac
-    done
+    # Split on purpose: one word per pattern.
+    # shellcheck disable=SC2086
+    matches_any "$changed_file" $ignored_inputs && continue
+    matches_any "$changed_file" "$@" && return 0
   done <"$changed_files"
   return 1
 }
@@ -103,6 +120,7 @@ skipped_tests=
 # The lists are split on purpose: one word per test or pattern.
 for test_name in $all_tests; do
   inputs=$(list_inputs "$test_name")
+  ignored_inputs=$(list_ignored_inputs "$test_name")
   # shellcheck disable=SC2086
   is_any_changed $read_by_every_test $inputs || skipped_tests="$skipped_tests${skipped_tests:+ }$test_name"
 done

@@ -35,7 +35,8 @@ public sealed partial class CommandLine(
         $"""
         modelbench <setup>... [--ticket <name>]... [options]
         modelbench --wrappers <list> --models <list> [options]
-        modelbench --wrappers-skills --models <list> [options]
+        modelbench --wrappers-skills <list> --models <list> [options]
+        modelbench --finals <list> --models <list> [options]
         modelbench {ReviewCall.Option} <list> [options]
         modelbench --report [--results <folder>]
         modelbench {JudgeFlag} [options]
@@ -46,8 +47,10 @@ public sealed partial class CommandLine(
         modelbench {RehearsalCall.Option} [<model>] [--list] [options]
           <setup>                writer[@level][/reviewer[@level]][+skills[-continuous]][~wrapper], such as
                                  haiku@low, haiku@low/opus@high+skills or gpt-oss:20b
-          --wrappers, --models   the first stage: each wrapper runs each local model once on each of its tickets
-          --wrappers-skills      the second stage: the two best wrappers of the first run the models with skills
+          --wrappers, --models   the screen without skills: each wrapper runs each local model once on each
+                                 ticket of the screen
+          --wrappers-skills      the screen with skills, reviews by handoff: the same runs
+          --finals <list>        the finalists of these wrappers run 3 times each, and the winners are recorded
           {SelfTestFlag}            test the tickets themselves, all or those named
           {ReviewCall.Option} <list>   the review test: each model, such as haiku,gpt-oss:20b, reviews every case
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
@@ -75,6 +78,8 @@ public sealed partial class CommandLine(
 
     public SkillsLaunches SkillsLaunches { get; init; } = SkillsLaunches.Usual;
 
+    public IStartCheck StartCheck { get; init; } = new StartCheck(sessions);
+
     public static RunCommand Parse(IReadOnlyList<string> arguments, RepositoryFiles files) =>
         Parse(arguments, files, SkillsLaunches.Usual);
 
@@ -92,7 +97,7 @@ public sealed partial class CommandLine(
         RunCommand command = ParseArguments(arguments.CommandArguments, files);
         StageRecords records = new StageRecords(command.ResultsFolder);
         Setup[] setups = records.CompleteSetups(
-            [.. arguments.ListSetups(records), .. command.Setups],
+            [.. arguments.ListSetups(), .. command.Setups],
             command.Builds,
             skillsLaunches);
         return CheckSetups(command with { Setups = setups });
@@ -256,6 +261,7 @@ public sealed partial class CommandLine(
         RunOptions runOptions = CreateOptions(command, files) with { Store = store };
         SolverSessions solvers = new SolverSessions(sessions, resolveModelAsync, TimeProvider.System);
         Reference reference = new Reference(files, solvers, runOptions, output);
+        await ThrowIfStartFailsAsync(command, files, runOptions, [Reference.SolvingSetup.WriterSkills]);
         bool isDone = await reference.CreateOrDeleteAllAsync(SelectTickets(command, files));
         return isDone ? ExitCode.Done : ExitCode.Stopped;
     }
@@ -275,6 +281,7 @@ public sealed partial class CommandLine(
         Ticket[] named = Ticket.Find(command.TicketNames, files.BenchFolder);
         RunOptions options = CreateOptions(command, files);
         using LocalModels models = new LocalModels(ModelServer);
+        await ThrowIfStartFailsAsync(command, files, options, StartCheckRequest.ListTrialSkills(command.Setups));
         ISessionRunner runner = CreateRunner(command.Setups.Any(setup => setup.HasLocalRole), models, files);
         TicketRun run = new TicketRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
         RepeatedRuns repeated = new RepeatedRuns(run, options, TimeProvider.System, output);
@@ -290,6 +297,17 @@ public sealed partial class CommandLine(
         return isDone ? ExitCode.Done : ExitCode.Stopped;
     }
 
+    private Task ThrowIfStartFailsAsync(
+        RunCommand command,
+        RepositoryFiles files,
+        RunOptions options,
+        IEnumerable<SkillSet> trialSkills) =>
+        StartCheck.ThrowIfStartFailsAsync(new StartCheckRequest(
+            files,
+            SelectTickets(command, files)[0],
+            options,
+            [.. trialSkills.Distinct()]));
+
     private ISessionRunner CreateRunner(bool hasLocalModel, LocalModels models, RepositoryFiles files) => hasLocalModel
         ? new SessionsByModel(claude: sessions, local: models.CreateSessions(files, CreateSandboxProgram()))
         : sessions;
@@ -298,12 +316,15 @@ public sealed partial class CommandLine(
     {
         RunCommand command = ParseArguments(call.Options, files);
         call.ThrowIfNotPossibleIn(command.Builds);
+        RunOptions options = CreateOptions(command, files);
+        IEnumerable<SkillSet> trialSkills = StartCheckRequest.ListTrialSkills(call.Reviewers, command.Builds);
+        await ThrowIfStartFailsAsync(command, files, options, trialSkills);
         using LocalModels models = new LocalModels(ModelServer);
         ReviewBench bench = new ReviewBench(
             Files: files,
             Sessions: CreateRunner(call.Reviewers.Any(model => model.IsLocal), models, files),
             LoadModelAsync: model => models.LoadAsync(model, resolveModelAsync),
-            Options: CreateOptions(command, files),
+            Options: options,
             ResultsFolder: command.ResultsFolder,
             Time: TimeProvider.System,
             Output: output);

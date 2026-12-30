@@ -10,15 +10,9 @@ public sealed class FirstStage(RepeatedRuns runs, TicketRun run, RepositoryFiles
     public static readonly IReadOnlyList<string> TicketNames =
         ["1-1-due-day-fee", "1-2-search-capitals", "1-3-returned-tool", "3-3-loan-limit"];
 
-    public async Task<StageReportResult> RunAsync(
-        IReadOnlyList<Wrapper> wrappers,
-        IReadOnlyList<ModelChoice> models)
-    {
-        StageRuns stageRuns = new StageRuns(runs, run, files, resultsFolder);
-        StageReportResult report = await stageRuns.RunAsync(new StageCall(wrappers, models));
-        await new StageRecords(resultsFolder).SaveAsync(report);
-        return report;
-    }
+    public Task<StageReportResult> RunAsync(IReadOnlyList<Wrapper> wrappers, IReadOnlyList<ModelChoice> models) =>
+        new StageRuns(runs, run, files, resultsFolder)
+            .RunAsync(new StageCall(wrappers, models), StageReport.FileName);
 }
 
 public sealed record StageCall(IReadOnlyList<Wrapper> Wrappers, IReadOnlyList<ModelChoice> Models)
@@ -27,13 +21,10 @@ public sealed record StageCall(IReadOnlyList<Wrapper> Wrappers, IReadOnlyList<Mo
 
     public bool UsesSkills => Method != ReviewMethod.WithoutSkills;
 
-    public IReadOnlySet<Wrapper> WithoutSubagents { get; init; } = TwoBest.WithoutSubagents;
+    public static Setup CreateSetup(ModelChoice model, Wrapper wrapper, ReviewMethod method) =>
+        new Setup(model, new NoReviewer(), method) { Wrapper = new Named(wrapper) };
 
-    public static StageCall WithSkills(Pair best, IReadOnlyList<ModelChoice> models) =>
-        new StageCall([best.First, best.Second], models) { Method = ReviewMethod.Handoff };
-
-    public Setup CreateSetup(ModelChoice model, Wrapper wrapper) =>
-        new Setup(model, new NoReviewer(), Method) { Wrapper = new Named(wrapper) };
+    public Setup CreateSetup(ModelChoice model, Wrapper wrapper) => CreateSetup(model, wrapper, Method);
 
     public IEnumerable<Setup> ListSetups() =>
         Models.SelectMany(model => Wrappers.Select(wrapper => CreateSetup(model, wrapper)));

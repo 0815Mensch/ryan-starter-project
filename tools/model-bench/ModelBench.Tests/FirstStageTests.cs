@@ -39,8 +39,6 @@ public sealed class FirstStageTests : IDisposable
 
     private string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
 
-    private string TwoBestFile => Path.Combine(ResultsFolder, StageRecords.TwoBestFile);
-
     public void Dispose()
     {
         _repository.Dispose();
@@ -66,6 +64,18 @@ public sealed class FirstStageTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_the_first_stage_runs_each_ticket_once_and_records_no_winner()
+    {
+        StageReportResult report = await RunStageAsync(_sessions, Wrappers);
+
+        Assert.All(new ResultStore(ResultsFolder).ReadAll(), result => Assert.Equal(1, result.Repeat));
+        Assert.DoesNotContain("Winner", report.Markdown, StringComparison.Ordinal);
+        Assert.DoesNotContain("Two best", report.Markdown, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(ResultsFolder, StageRecords.WinnerFile)));
+        Assert.True(File.Exists(Path.Combine(ResultsFolder, StageReport.FileName)));
+    }
+
+    [Fact]
     public async Task Assert_stage_runs_have_no_skills_reviewer_or_thinking()
     {
         await RunStageAsync(_sessions, Wrappers);
@@ -87,7 +97,6 @@ public sealed class FirstStageTests : IDisposable
 
         Assert.Equal(3, broken.Requests.Count);
         Assert.False(report.HasEveryRun);
-        Assert.IsType<NoWinner>(report.Winner);
     }
 
     [Fact]
@@ -214,17 +223,14 @@ public sealed class FirstStageTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_a_second_call_starts_no_session_and_writes_the_two_best_anew()
+    public async Task Assert_a_second_call_starts_no_session()
     {
         await RunStageAsync(_sessions, Wrappers);
         int sessions = _sessions.Requests.Count;
-        string first = await File.ReadAllTextAsync(TwoBestFile, TestContext.Current.CancellationToken);
-        File.Delete(TwoBestFile);
 
         await RunStageAsync(_sessions, Wrappers);
 
         Assert.Equal(sessions, _sessions.Requests.Count);
-        Assert.Equal(first, await File.ReadAllTextAsync(TwoBestFile, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -250,7 +256,7 @@ public sealed class FirstStageTests : IDisposable
     }
 
     [Theory]
-    [InlineData("--models gpt-oss:20b", "--models needs --wrappers")]
+    [InlineData("--models gpt-oss:20b", "--models needs --wrappers, --wrappers-skills or --finals")]
     [InlineData("--wrappers claude --models gpt-oss:20b qwen3:8b", "take no qwen3:8b")]
     [InlineData("--wrappers claude --models gpt-oss:20b --repeats 3", "take no --repeats")]
     [InlineData("--wrappers claude --models gpt-oss:20b@think", "Thinking is off")]
@@ -357,6 +363,6 @@ public sealed class FirstStageTests : IDisposable
     }
 
     private Task<ExitCode> CallAsync(params string[] arguments) =>
-        new CommandLine(_sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), _output)
+        MockCommandLine.Create(_sessions, _output)
             .RunAsync(arguments, _repository.Files.ProjectFolder);
 }

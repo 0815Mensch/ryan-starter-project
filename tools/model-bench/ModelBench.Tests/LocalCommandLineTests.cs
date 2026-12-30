@@ -31,6 +31,8 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
 
     private readonly StringWriter _output = new StringWriter();
 
+    private readonly MockStartCheck _startCheck = new MockStartCheck();
+
     private readonly MockSbx _sbx;
 
     private UsualProxyPort? _port;
@@ -109,7 +111,6 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
 
         Assert.True(exitCode == ExitCode.Done, _output.ToString());
         Assert.Contains("| claude | gpt-oss:20b@nothink |", _output.ToString(), StringComparison.Ordinal);
-        Assert.Contains("Winner: none, because fewer than two", _output.ToString(), StringComparison.Ordinal);
         string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName);
         Assert.Equal(FirstStage.TicketNames.Count, new ResultStore(results).ReadAll().Count);
         Assert.True(File.Exists(Path.Combine(results, StageReport.FileName)));
@@ -161,6 +162,20 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
         Assert.Equal("gpt-oss=20b@nothink", result.Setup);
     }
 
+    [Fact]
+    public async Task Assert_a_rehearsal_makes_no_start_check()
+    {
+        await using MockModelServer server = await MockModelServer.StartAsync();
+        MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+        _repository.AddTicket("3-1-tool-condition");
+
+        await CreateCommandLine(claude, server.Address)
+            .RunAsync(["--rehearse", MockModelServer.Model], _repository.Files.ProjectFolder);
+
+        Assert.NotEqual(0, CountModelRequests(server));
+        Assert.Empty(_startCheck.Requests);
+    }
+
     private string LeaveInRehearsal(Wrapper wrapper)
     {
         ModelChoice model = ModelChoice.Parse(MockModelServer.Model);
@@ -185,6 +200,7 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
         {
             ModelServer = modelServer,
             SandboxProgramName = _sbx.ProgramFile,
+            StartCheck = _startCheck,
         };
     }
 

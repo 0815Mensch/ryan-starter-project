@@ -15,6 +15,8 @@ Reviews are done by fresh subagents, never by the author. Only the user can waiv
 
 At most 5 passes for one review, the first and its `fix` passes counted together. That is a limit, not a goal: never run a pass only to reach a number. Later commits, such as from PR feedback, get a pass of their own ("The loop").
 
+A large change (not kind `combined`) gets its code pass and its security pass at the same time: start both reviewers in one message and wait for both. Their passes share one limit of 5, `fix` passes included. The findings of both are fixed in one commit, which gets one `fix` pass.
+
 ## Kinds of review
 
 | Kind | When | The reviewer gets |
@@ -22,7 +24,7 @@ At most 5 passes for one review, the first and its `fix` passes counted together
 | Spec | A spec or design document is written | The document and the documents it builds on |
 | Plan | The implementation plan is written, before any code | Spec, plan |
 | Code | The change is implemented, or one slice of a multi-slice spec | Spec, git range, coding-guidelines |
-| Security | Together with or after the code review | Spec, git range |
+| Security | At the same time as the code review, never after it (large changes; see "How reviews are used") | Spec, git range |
 | Docs | Only `.md` files changed, none of them a spec, plan or design document, or under `tools` or `tests` | The criteria from the brief, git range |
 | Final | The spec is finalized (for several slices, in the last slice's PR) | Finalized spec, branch, PR link |
 
@@ -55,6 +57,10 @@ A change of kind Docs gets one `docs` pass in place of code, security and final:
 - **A merge of main that had no conflict** gets no pass: the merge commit as git made it. A change made by hand in it, or after it, gets one.
 - **At the limit,** with the fifth pass not clean: stop and end with `BLOCKED` and what is still open. The coordinating session decides: fix, split, simplify or accept. Without one, ask the user.
 - A fix adds no new behavior. A criterion that describes behavior already needed is fine. If a finding asks for more than that, it is an idea for later.
+
+## Who waits for CI
+
+CI takes longer than a review, so no review waits for it. The author does not wait for CI before READY: its Proof of testing says whether CI had run on the commit when it was posted, and `[skip ci]` is said there too. The coordinating session waits for CI before a merge and checks it on each report (coordinating-subagents, merging.md); where there is no coordinating session, the user does, before merging. Reviewers never wait for CI or count its state as a finding (review-pass, kinds.md).
 
 ## Before calling a PR ready
 

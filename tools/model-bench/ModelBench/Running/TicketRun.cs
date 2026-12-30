@@ -25,6 +25,8 @@ public sealed class TicketRun
 
     private readonly RunKeys _keys;
 
+    private readonly Func<ModelChoice, Task<LoadedModel>> _loadModelAsync;
+
     private const string StoppedFile = "stopped.jsonl";
 
     private const string KeepErrorFile = "keep-error.txt";
@@ -46,6 +48,7 @@ public sealed class TicketRun
     {
         _files = files;
         _options = options;
+        _loadModelAsync = loadModelAsync;
         _grader = new Grader(files, options.BuildHost);
         _sessions = new RoleSessions(sessions, loadModelAsync, options);
         _reviewLoop = new ReviewLoop(files, _sessions, options);
@@ -58,6 +61,8 @@ public sealed class TicketRun
 
     public Task<RunKey> CreateKeyAsync(Ticket ticket, Setup setup) =>
         _keys.CreateAsync(ticket, setup, _options.BuildHost.Place, SandboxRules.Of(_options.BuildHost));
+
+    public Task<LoadedModel> LoadModelAsync(ModelChoice model) => _loadModelAsync(model);
 
     public async Task<TicketRunOutcome> RunAsync(Ticket ticket, Setup setup, int repeat)
     {
