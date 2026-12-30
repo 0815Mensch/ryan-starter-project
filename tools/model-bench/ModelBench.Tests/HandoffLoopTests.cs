@@ -253,4 +253,34 @@ public sealed class HandoffLoopTests
         Assert.Equal(run.Sessions.Requests[0].Prompt, repeated.Prompt);
         Assert.NotEqual(run.Sessions.Requests[0].Folder, repeated.Folder);
     }
+
+    [Fact]
+    public async Task Assert_a_check_that_throws_in_the_handoff_keeps_the_change_and_transcripts()
+    {
+        using MockReviewedRun run = new MockReviewedRun(MockReviewedRun.FindsNothing)
+        {
+            Setup = Handoff,
+            FirstReply = AskForCode,
+            LaterReplies = new Queue<string>(["READY"]),
+            Host = MockBuildHost.Answering(new Lost("the sandbox is gone")),
+            Write = MendFee,
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => run.RunAsync());
+
+        Assert.Contains("+" + MendedLine, run.ReadRunFile("unfinished/change.diff"), StringComparison.Ordinal);
+        Assert.False(ResultStore.TryRead(run.RunFolder, out _));
+    }
+
+    private const string MendedLine = "    public const int Cents = 7;";
+
+    private static void MendFee(SessionRequest request)
+    {
+        string file = Path.Combine(request.Folder, MockRepository.CodeFile);
+        string mended = File.ReadAllText(file).Replace(
+            MockRepository.StartLine,
+            MendedLine,
+            StringComparison.Ordinal);
+        File.WriteAllText(file, mended);
+    }
 }

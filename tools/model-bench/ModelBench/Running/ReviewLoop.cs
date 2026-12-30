@@ -45,6 +45,7 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
     private async Task<SessionOutcome> ReviewAsync(ReviewInputs inputs)
     {
         Workspace work = inputs.Writer.HandOver().Copy;
+        await inputs.Record.KeepUnfinishedAsync(work);
         TimeSpan buildLimit = TimeSpan.FromMinutes(options.Limits.BuildMinutes);
         CheckGrade check = await _grader.CheckAsync(inputs.Ticket, work, buildLimit);
         Workspace copy = work.Duplicate(inputs.Record.CreateFolder("review"));

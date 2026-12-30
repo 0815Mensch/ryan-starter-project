@@ -367,8 +367,8 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 | `change.diff` | What the model changed |
 | `check.log` | What both grades printed, and each weakened rule. Empty if the run was not graded |
 | `transcript-1.jsonl` | The standard output of the writer's session. With a reviewer, `transcript-2.jsonl` is the first review, `transcript-3.jsonl` the first fix, and so on |
-| `stopped.jsonl` | The same of the session that ended a run without a result. The next attempt removes it |
 | `requests.log` | Only for a local model: [a line per request](#what-a-run-records) |
+| `unfinished/` | What a run without a result keeps: `change.diff` as it stood before each grade or when the session ended, the transcripts and `requests.log`, `stopped.jsonl` (the last transcript) when a session ended broken or at a usage limit, and `keep-error.txt` if the change could not be read. A stored result removes it, and so does the next attempt of the same run, which is not counted |
 
 `scores/<ticket>/<hash of the change>.json` holds a [score](#score-the-changes), and `scores/findings/<hash>.json` [whether a finding names a planted defect](#match-the-findings).
 

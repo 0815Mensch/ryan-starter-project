@@ -8,6 +8,8 @@ namespace ModelBench.Running;
 
 public sealed class RunRecord(string runFolder) : IDisposable
 {
+    public const string UnfinishedFolder = "unfinished";
+
     private const string RequestsFile = "requests.log";
 
     private readonly long _startedAt = Stopwatch.GetTimestamp();
@@ -78,6 +80,33 @@ public sealed class RunRecord(string runFolder) : IDisposable
         }
 
         await SaveRequestsAsync(folder);
+    }
+
+    // What a run that has no result keeps: its transcripts first, since they need nothing from git.
+    public async Task<string> KeepTranscriptsAsync()
+    {
+        string folder = Path.Combine(runFolder, UnfinishedFolder);
+        if (Directory.Exists(folder))
+        {
+            TemporaryFolder.Empty(folder);
+        }
+
+        Directory.CreateDirectory(folder);
+        await SaveTranscriptsAsync(folder);
+        return folder;
+    }
+
+    public static async Task<string> KeepChangeAsync(string folder, Workspace copy)
+    {
+        string diff = copy.DiffFromStart();
+        await File.WriteAllTextAsync(Path.Combine(folder, ResultStore.ChangeFile), diff);
+        return diff;
+    }
+
+    public async Task<string> KeepUnfinishedAsync(Workspace copy)
+    {
+        string folder = await KeepTranscriptsAsync();
+        return await KeepChangeAsync(folder, copy);
     }
 
     public async Task SaveLastTranscriptAsync(string file)
