@@ -69,7 +69,7 @@ public sealed partial record ExpectedArgument
                 pattern: [],
                 path: ["-o", "--output"]))
             {
-                MaxJoinedLetters = 1,
+                MaxJoinedLetters = 0,
             },
             ["git"] = new ProgramArguments(Argument.Path, CreateOptions(
                 text: ["-m", "--message", "--grep", "-S", "-G"],
