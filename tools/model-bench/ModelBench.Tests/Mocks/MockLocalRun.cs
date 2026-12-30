@@ -39,6 +39,8 @@ internal sealed class MockLocalRun : IAsyncDisposable
 
     public Limits Limits { get; init; } = MockReviewedRun.UsualLimits;
 
+    public ReviewerChoice ReviewerAfterSkills { get; set; } = new NoReviewer();
+
     public int ProxyPort { get; set; }
 
     public MockSandbox Sandbox { get; }
@@ -128,7 +130,10 @@ internal sealed class MockLocalRun : IAsyncDisposable
     }
 
     private RunOptions CreateOptions() =>
-        new RunOptions(Store, Limits, MockBuildHost.PassingAs(BuildPlace.Sandbox));
+        new RunOptions(Store, Limits, MockBuildHost.PassingAs(BuildPlace.Sandbox))
+        {
+            ReviewerAfterSkills = ReviewerAfterSkills,
+        };
 
     private SessionsByModel CreateSessions(OllamaServer server) => new SessionsByModel(
         Claude,

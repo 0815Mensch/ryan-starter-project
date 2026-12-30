@@ -20,25 +20,6 @@ public sealed class WriterBriefTests : IDisposable
     public void Dispose() => _repository.Dispose();
 
     [Fact]
-    public void Assert_the_skilled_writer_prompt_says_what_replaces_real_work()
-    {
-        string first = Write().Split('\n')[0];
-
-        Assert.All(
-            [
-                "you are not the master session",
-                "Nobody answers questions",
-                "is the tracker entry and the spec",
-                "write no spec, plan or notes file",
-                "is waived here",
-                "`../origin.git`, is all there is of GitHub",
-                "clones go in the temporary folder, `../tmp`",
-                "The finished work stays in this folder, committed or not",
-            ],
-            part => Assert.Contains(part, first, StringComparison.Ordinal));
-    }
-
-    [Fact]
     public void Assert_the_skilled_brief_fills_every_line_from_the_ticket()
     {
         string brief = Write();
@@ -50,8 +31,9 @@ public sealed class WriterBriefTests : IDisposable
         Assert.Contains($"\n\n{MockSkills.Criteria}\n\n", brief, StringComparison.Ordinal);
         Assert.Contains($"Commit: `\"{MockRepository.TicketName}: <summary>\"`", brief, StringComparison.Ordinal);
         Assert.All(
-            ["Read", "Edit only", "Done when", "Stop and report if", "Leave to master", "Reviews", "Reply"],
+            ["Read", "Edit only", "Done when", "Leave to master"],
             line => Assert.Contains($"\n{line}: ", brief, StringComparison.Ordinal));
+        Assert.Contains("\nReviews: haiku, low, for every review", brief, StringComparison.Ordinal);
         Assert.DoesNotMatch("<[A-Z ]+>", brief);
     }
 

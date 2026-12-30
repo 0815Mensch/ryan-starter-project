@@ -6,7 +6,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class ReportTests
+public sealed partial class ReportTests
 {
     private const string TicketName = "1-1-late-fee";
 

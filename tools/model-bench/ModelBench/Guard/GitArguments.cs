@@ -55,7 +55,7 @@ public static partial class GitArguments
                 ["-m"],
                 AcceptAny),
             ["rev-parse"] = new GitCommand(
-                ["--abbrev-ref", "--short", "--verify", "--show-toplevel", "-q"],
+                ["--abbrev-ref", "--short", "--verify", "--show-toplevel", "--git-path", "-q"],
                 Valued: [],
                 AcceptAny),
             ["remote"] = new GitCommand(["-v"], Valued: [], AreRemoteRead),

@@ -10,7 +10,7 @@ public sealed class SkilledSetupTests : IDisposable
 
     [Theory]
     [InlineData("haiku+skills", "--builds", "bwrap")]
-    [InlineData("--builds", "bwrap", "haiku/opus+skills")]
+    [InlineData("--builds", "bwrap", "haiku+skills")]
     public void Assert_skills_stay_refused_with_bubblewrap(params string[] arguments)
     {
         FormatException refusal =

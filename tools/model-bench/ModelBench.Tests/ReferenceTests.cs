@@ -42,6 +42,20 @@ public sealed class ReferenceTests
     }
 
     [Fact]
+    public async Task Assert_the_reference_session_gets_the_full_brief_and_stores_only_src_and_tests()
+    {
+        using MockReference reference = new MockReference { ExtraFile = "specs/late-fee/spec.md" };
+
+        Accepted accepted = Assert.IsType<Accepted>(await reference.CreateOrDeleteAsync());
+
+        SessionRequest solving = reference.Sessions.Requests[0];
+        Assert.Equal(SkillSet.Full, solving.Skills);
+        Assert.Contains("spec, plan, every review and finalize included", solving.Prompt, StringComparison.Ordinal);
+        Assert.Contains("Reviews: fable, high, for every review", solving.Prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("specs/", accepted.Diff, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_a_change_that_needs_a_file_outside_src_and_tests_stores_nothing()
     {
         using MockReference reference = new MockReference

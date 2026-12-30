@@ -82,7 +82,7 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("local, sandbox, bwrap", "haiku", "--builds", "cloud")]
     [InlineData("a local model", "haiku/gpt-oss:20b", "--builds", "local")]
     [InlineData("a local model", "gpt-oss:20b", "--builds", "local")]
-    [InlineData("a local model", "haiku/gpt-oss:20b+skills", "--builds", "local")]
+    [InlineData("a local model", "gpt-oss:20b+skills", "--builds", "local")]
     [InlineData("takes no setup", "haiku", "--report")]
     [InlineData("takes no setup", "--self-test", "haiku")]
     [InlineData("cannot be used together", "--report", "--self-test")]

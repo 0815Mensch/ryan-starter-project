@@ -185,7 +185,7 @@ public sealed class ReviewTest
             SettingsFile: "",
             Skills: SkillSet.None),
         new GuardedPlace(copy, new GuardFiles(SettingsFile: "", LogFile: ""), ShellWrapper.None),
-        _bench.Options.Limits,
+        new Budget(_bench.Options.Limits, new Spent()),
         record);
 
     private async Task<ReviewStep> StoreAsync(PlannedReview planned, RunKey key, RunRecord record, Answer answer)

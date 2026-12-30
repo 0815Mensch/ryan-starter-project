@@ -24,7 +24,8 @@ public sealed record RunResult(
     BuildPlace Place,
     string RegradedFrom,
     int ServerRequests = 0,
-    Reply? Reply = null)
+    Reply? Reply = null,
+    int Reviews = 0)
 {
     public TimeSpan WallTime { get; init; }
 

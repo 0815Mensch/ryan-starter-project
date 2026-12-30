@@ -49,6 +49,10 @@ internal sealed class MockReviewedRun : IDisposable
 
     public string Setup { get; init; } = "haiku@low/sonnet@high";
 
+    public ReviewerChoice ReviewerAfterSkills { get; init; } = new NoReviewer();
+
+    public IReadOnlyList<string> SubagentPrompts { get; init; } = [];
+
     public IEnumerable<SessionRequest> WriterCalls => Sessions.Requests.Where(call => call.Role == Role.Writer);
 
     public IEnumerable<SessionRequest> ReviewerCalls => Sessions.Requests.Where(call => call.Role == Role.Reviewer);
@@ -75,7 +79,7 @@ internal sealed class MockReviewedRun : IDisposable
             _repository.Files,
             Sessions,
             model => Task.FromResult(new LoadedModel(CreateModelId(model.Name), RunInputs.ModelsOwnContext)),
-            new RunOptions(Store, Limits, Host));
+            new RunOptions(Store, Limits, Host) { ReviewerAfterSkills = ReviewerAfterSkills });
         return run.RunAsync(_repository.ReadTicket(), ModelBench.Sessions.Setup.Parse(Setup), repeat: 1);
     }
 
@@ -93,6 +97,7 @@ internal sealed class MockReviewedRun : IDisposable
         object[] events =
         [
             new { type = "system", subtype = "init", session_id = session, model },
+            .. Enumerable.Range(1, TurnsOfACall).Select(number => CreateAnswer(model, $"answer-{number}")),
             new
             {
                 type = "result",
@@ -116,7 +121,24 @@ internal sealed class MockReviewedRun : IDisposable
 
         Write(request);
         return request.ResumeId.Length == 0
-            ? Finish(session: WriterSession, model: request.ExactModel, reply: FirstReply)
+            ? FinishFirst(request.ExactModel)
             : Fix(request.ExactModel);
     }
+
+    private Finished FinishFirst(string model)
+    {
+        Finished finished = Finish(session: WriterSession, model: model, reply: FirstReply);
+        IEnumerable<string> calls =
+            SubagentPrompts.Select(prompt => JsonSerializer.Serialize(CreateSubagentCall(prompt)));
+        return finished with { Output = string.Join('\n', calls.Append(finished.Output)) };
+    }
+
+    private static object CreateAnswer(string model, string id) =>
+        new { type = "assistant", message = new { id, model } };
+
+    private static object CreateSubagentCall(string prompt) => new
+    {
+        type = "assistant",
+        message = new { content = new[] { new { type = "tool_use", name = "Agent", input = new { prompt } } } },
+    };
 }

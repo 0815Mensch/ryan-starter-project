@@ -17,8 +17,7 @@ public static class Report
 
     private const string Dollars = "0.0000";
 
-    private const string CostNote =
-        "Cost is Claude Code's figure at API prices: a measure of usage, not money paid.";
+    private const string CostNote = "Cost is Claude Code's figure at API prices: a measure of usage, not money paid.";
 
     private static readonly Column<Row>[] RunColumns =
     [
@@ -33,6 +32,7 @@ public static class Report
         new Column<Row>("Wrapper versions", row => ListVersions(row.Runs.SelectMany(run => run.Versions))),
         new Column<Row>("Ollama versions", row => ListDistinct(row.Runs.SelectMany(run => run.OllamaVersions))),
         new Column<Row>("Subagent models", row => ListSubagentModels(row.Runs)),
+        new Column<Row>("Review subagents", row => Join(ReviewCounts.ListPerRun(row.Runs))),
         new Column<Row>("Score", FormatScore),
         new Column<Row>("Reference score", row => FormatAverage(row.Scores.Select(score => score.Reference.Points))),
         new Column<Row>("Judge", row => Join(row.Scores.Select(score => score.Change.JudgeModel).Distinct())),

@@ -24,6 +24,10 @@ public sealed class RunRecord(string runFolder) : IDisposable
 
     public TimeSpan Elapsed => Stopwatch.GetElapsedTime(_startedAt);
 
+    public Spent Spent { get; } = new Spent();
+
+    public int WriterReviews { get; private set; }
+
     public IReadOnlyList<string> Flags => [.. _flags.Distinct(StringComparer.Ordinal)];
 
     public TemporaryFolder CreateFolder(string label)
@@ -45,6 +49,7 @@ public sealed class RunRecord(string runFolder) : IDisposable
             _requests.AddRange(local.Seen.RequestLines);
         }
 
+        WriterReviews += role == Role.Writer ? run.Reviews : 0;
         _transcripts.Add(run.Process.Output);
         _flags.AddRange(flags);
     }

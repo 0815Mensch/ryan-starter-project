@@ -13,8 +13,12 @@ public abstract record SessionOutcome
             ["blocking_limit"] = FailReason.ContextLimit,
         };
 
-    public static SessionOutcome Of(SessionRun run) =>
-        run.Process is TimedOut ? OfTimedOut(run) : OfEnded(run);
+    public static SessionOutcome Of(SessionRun run) => run.Process switch
+    {
+        TimedOut => OfTimedOut(run),
+        CutShort => new ModelFailed(FailReason.TurnCap),
+        _ => OfEnded(run),
+    };
 
     private static SessionOutcome OfTimedOut(SessionRun run)
     {
