@@ -14,7 +14,11 @@ REQUIRED: reviewing-work defines every review: who does it, the prompt, the loop
 **Files:** spec at `specs/<feature>/spec.md`. Temporary material (implementation plan, findings, task lists) in `specs/<feature>/work/`.
 
 ## Size and slices
-A change under about 200 changed lines, tests not counted, is a small change: its spec and plan are one short document, the plan a `## Plan` section of spec.md (writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4. Then phases 6, 7 and 9 are one `combined` pass after phase 8. An earlier slice of a multi-slice spec gets phases 6 and 7 as one `combined` pass on its own diff under the same size, with no phase 8 or 9. Larger changes and slices get separate reviews.
+A change under about 200 changed lines, tests not counted, is a small change: its spec and plan are one short document, the plan a `## Plan` section of spec.md (writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4.
+
+- Then phases 6, 7 and 9 are one `combined` pass after phase 8.
+- An earlier slice of a multi-slice spec gets phases 6 and 7 as one `combined` pass on its own diff under the same size, with no phase 8 or 9.
+- Larger changes and slices get separate reviews.
 
 ## Scale to the task, never skip
 A one-line bug fix gets a three-line spec (Description, one acceptance criterion that reproduces the bug, one slice) and a plan of one short task inside that same document, and still gets every phase.
@@ -56,7 +60,11 @@ Plan review with reviewing-work, until a clean pass. Write no code before it. A 
 
 ## 5. Implement slices
 - Test first, smallest diff. After each slice run its tests, not all.
-- If the directory is a git repo whose baseline is committed, put each slice on its own branch, one commit each. Stack a branch only if it cannot build or make sense on main alone; otherwise it goes straight onto main. Check this again whenever the stack changes, and move a PR that no longer needs the stack onto main. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
+- If the directory is a git repo whose baseline is committed, put each slice on its own branch, one commit each.
+  - Stack a branch only if it cannot build or make sense on main alone; otherwise it goes straight onto main.
+  - Check this again whenever the stack changes, and move a PR that no longer needs the stack onto main.
+  - After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files.
+  - Never force-push.
 - Open PRs without asking. The user merges them, or the coordinating session where its merge rules allow. No other session merges.
 - Write and update each description with writing-pr-descriptions.
 
@@ -71,7 +79,10 @@ After implementation. A spec with several slices is finalized in the last slice'
 
 1. Turn every assumption that defines behavior into an acceptance criterion with a test.
 2. Delete `specs/<feature>/work/`.
-3. Rewrite `spec.md` to only Description and Acceptance criteria (a small change's `## Plan` section goes with the rest), one spec per feature. Make it quick to read: plain words, a clear order, related criteria grouped under short headings. No longer than needed, and no added sections such as "how it works". Criteria keep their numbers and are never weakened or changed in meaning.
+3. Rewrite `spec.md` to only Description and Acceptance criteria (a small change's `## Plan` section goes with the rest), one spec per feature.
+   - Make it quick to read: plain words, a clear order, related criteria grouped under short headings.
+   - No longer than needed, and no added sections such as "how it works".
+   - Criteria keep their numbers and are never weakened or changed in meaning.
 4. Verify each criterion maps to a passing test and the spec states nothing the code does not do.
 5. Tick `[x]` for every criterion that is fulfilled and tested. A criterion only the user can check, such as behaviour on real hardware, stays `[ ]` until they confirm it.
 
@@ -94,4 +105,7 @@ Final review with reviewing-work, until a clean pass. Then the Proof of testing 
 **All of these mean: create or fix the spec, then continue from the earliest skipped phase.**
 
 ## Final message
-Short summary: what changed, slice list, assumptions, every open box (phase 8) and ideas for later (writing-code-well). No process recap. A dispatched session has no final message to the user: decisions and assumptions go into a PR comment, open boxes into its "Proof of testing" comment, ideas for later under "Not included" in its PR description (writing-pr-descriptions, "Template"), and its last turn ends with its one line (AGENTS.md, "Dispatched sessions").
+Short summary: what changed, slice list, assumptions, every open box (phase 8) and ideas for later (writing-code-well).
+
+- No process recap.
+- A dispatched session has no final message to the user: decisions and assumptions go into a PR comment, open boxes into its "Proof of testing" comment, ideas for later under "Not included" in its PR description (writing-pr-descriptions, "Template"), and its last turn ends with its one line (AGENTS.md, "Dispatched sessions").
