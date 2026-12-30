@@ -259,7 +259,7 @@ A hook (the guard) sees each tool call before it runs. It refuses all shell comm
 
 [With skills](#with-skills) it may also run these, several joined with `&&`:
 
-- `cd` to any folder in the work folder, and the commands above there, such as in a clone in `../tmp`
+- `cd` to any folder in the work folder, and the commands above there, such as in a clone in `../tmp`. `dotnet build`, `dotnet test` and `dotnet restore` also take the absolute path of a project in the copy or `../tmp`, without `cd`
 - `ls`, `cat`, `grep`, `head`, `tail`, `wc` and `sha256sum` (without options), also after a pipe. `wc --files0-from` and `grep --exclude-from` are refused: the path check cannot see every file they open
 - `mkdir`, `cp`, `mv` and `rm`, in the copy and `../tmp`
 - `git` `status`, `diff`, `log`, `show`, `add`, `commit`, `switch`, `branch`, `merge`, `rev-parse`, `remote`, `fetch`, `push`, `clone` and `worktree`, each with listed options only. Pushes and fetches go to `origin`, clones come from `../origin.git` or the copy. `git config`, `git -c` and `git -C` are refused, and so is a push after `.githooks/check` was changed
@@ -271,7 +271,7 @@ A hook (the guard) sees each tool call before it runs. It refuses all shell comm
 
 A Claude session that works on what a local model wrote only reads: `git` `status`, `diff`, `log` and `show` and the reading commands above, in the copy. Its file tools write only in `../tmp`.
 
-After a command, `2>&1`, output to `/dev/null` and pipes to `head` or `tail` with a number are allowed. Commands in the background are off. A refusal tells the model what is on the list. If the guard fails, the call is refused.
+After a command, `2>&1`, output to `/dev/null` and pipes to `head` or `tail` with a number are allowed. Commands in the background are off. A refusal tells the model what is on the list, and names an unquoted `*` when it is the first thing it cannot read. If the guard fails, the call is refused.
 
 The settings of the hook and its log lie in `modelbench/guard-…` of the temporary folder, not in the work folder, and are removed after the run.
 
@@ -382,6 +382,12 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 - An error of the API stops the call, or in a stage it goes on as in [How a run ends](#how-a-run-ends). At a usage limit it [waits for the reset](#how-a-run-ends), which may take longer than the 2 hours. After either, give the same command again: it skips the runs that are stored.
 - Make all runs and the report in one container. The results lie on its disk and are gone with it.
 - The runner does not watch how much of the 5-hour limit is used. Between calls, read the last `rate_limit_event` line of the newest transcript: it names the limit, its status and when it resets.
+
+## The full run in two parts
+
+- Part C runs the setups whose models are all Claude, in a cloud session with `--builds bwrap`. Part P runs the setups with a local model, as writer or reviewer, on the PC (the sandbox, as usual).
+- Both parts run from the same tagged commit, with the same Claude Code version and launch hash ([criterion 43](../../specs/model-bench/work/rules.md)). Each part judges and reports in its own session or computer; a cloud batch is graded in the session that ran it.
+- The runner has no step that joins the two results folders, so the rows stay apart by build place (`runs-bwrap`, `runs`) and key. Each part's `report.md` text is handed to the comparison as text, not as files.
 
 ## What is stored
 

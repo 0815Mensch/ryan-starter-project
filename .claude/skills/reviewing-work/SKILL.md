@@ -11,7 +11,7 @@ Reviews are done by fresh subagents, never by the author. Only the user can waiv
 
 1. Run one pass.
 2. No Critical or Important finding: the review is clean. Fix or leave the Minor ones, and stop.
-3. A Critical or Important finding: fix it, then run another pass, of kind `fix`, unless the fix is applied word for word as proposed (see The loop). Go back to 2.
+3. A Critical or Important finding: fix it, and the Minor ones worth fixing, in one commit, then run another pass, of kind `fix`, unless the fix is applied word for word as proposed (see The loop). Go back to 2.
 
 At most 5 passes for one review, the first and its `fix` passes counted together. That is a limit, not a goal: never run a pass only to reach a number. Later commits, such as from PR feedback, get a pass of their own ("The loop").
 
@@ -26,19 +26,15 @@ At most 5 passes for one review, the first and its `fix` passes counted together
 | Docs | Only `.md` files changed, none of them a spec, plan or design document, or under `tools` or `tests` | The criteria from the brief, git range |
 | Final | The spec is finalized (for several slices, in the last slice's PR) | Finalized spec, branch, PR link |
 
-Two more kinds: `combined` ("Small changes") and `fix` ("The loop").
+Two more kinds: `combined` (spec-driven-development, "Size and slices") and `fix` ("The loop").
 
 ## One pass
 
 1. Take model and effort from your brief. Without a brief, unless you are the coordinating session: sonnet, high.
-2. Before starting the reviewer, note `git rev-parse HEAD`, `git status --porcelain` and `git diff | sha256sum`. Start one new subagent of type `reviewer` ([reviewer.md](../../agents/reviewer.md)), or `text-reviewer` ([text-reviewer.md](../../agents/text-reviewer.md)) for kind `docs` and a `fix` pass after it (both have no edit or subagent tools), with that `model` and `effort`, and wait for it. If the type is not loaded, start a `general-purpose` one the same way (not a fork), and add to the review line in the PR that it ran without the tool block. The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `docs`, and a `fix` pass after it, write `Criteria: <the brief's Done when, word for word>` instead of `Spec:`. For kind `fix`, add `Findings: <the findings>`. For a plan pass on only some tasks (writing-plans, "After the plan"), add `Task: <N>, <M>`. For kinds code, final and combined, and a `fix` pass after one of them, add `Push output: <file of the push's output, or none yet>` (writing-code-well, "The full check"). Do not add your own conclusions or say what you expect. When it ends, compare all three again. If any differs, the reviewer changed the work: do not count this pass, report to the coordinating session what changed, and look at each change before discarding it, since some may be yours.
+2. Before starting the reviewer, note `git rev-parse HEAD`, `git status --porcelain` and `git diff | sha256sum`. Start one new subagent of type `reviewer` ([reviewer.md](../../agents/reviewer.md)), or `text-reviewer` ([text-reviewer.md](../../agents/text-reviewer.md)) for kind `docs` and a `fix` pass after it (both have no edit or subagent tools), with that `model` and `effort`, and wait for it. If the type is not loaded, start a `general-purpose` one the same way (not a fork), and add to the review line in the PR that it ran without the tool block. The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `docs`, and a `fix` pass after it, write `Criteria: <the brief's Done when, word for word>` instead of `Spec:`. For kind `fix`, add `Findings: <the findings>`. For a plan pass on only some tasks (writing-plans, "After the plan"), add `Task: <N>, <M>`. For kinds code, final and combined, and a `fix` pass after one of them, add `Push output: <file of the push's output>`; that push starts at the same time (writing-code-well, "The full check"). Do not add your own conclusions or say what you expect. When it ends, compare all three again. If any differs, the reviewer changed the work: do not count this pass, report to the coordinating session what changed, and look at each change before discarding it, since some may be yours.
 3. If there is no subagent tool, do not review your own work and do not call it ready. Commit what you have, and end with `BLOCKED` naming the reviews that are missing, for whoever gave you the task, who runs them. Write no code against a spec, plan or design that had no clean review and was not accepted or waived.
 4. Apply the findings. If one is wrong, answer it with proof in the PR instead of dropping it silently. If one changes something the user decided, ask the user first.
 5. In the PR description, the result is one line: see writing-pr-descriptions.
-
-## Small changes
-
-Small changes: see spec-driven-development, "Size and slices".
 
 ## Docs changes
 

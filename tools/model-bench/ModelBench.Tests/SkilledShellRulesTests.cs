@@ -314,9 +314,5 @@ public sealed class SkilledShellRulesTests : IDisposable
     }
 
     private static ShellDecision Judge(string command, GuardedCopy guarded) =>
-        ShellRules.Judge(
-            command
-                .Replace("<tmp>", guarded.Workspace.TempFolder, StringComparison.Ordinal)
-                .Replace("<origin>", guarded.Workspace.OriginFolder, StringComparison.Ordinal),
-            guarded.Scope);
+        ShellRules.Judge(guarded.FillInPaths(command), guarded.Scope);
 }
