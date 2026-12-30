@@ -33,7 +33,7 @@ Each stage ends with something that runs. A stage's tasks are in the [plan](work
 | 2 | Reviewer, with skills, Fable reference, blind scores, ladder, the other 11 tickets | All 15 tickets and every setup, for Claude models (with skills the workflow's reviews are waived there; the continuous worker and the handoff come in stage 3) | No |
 | 3 | Sandbox, local models, six wrappers, a one-ticket trial, then the screen round (first and second stage) and the finals | Local models; all six wrappers screened without and with skills, the best compared with 3 runs, and the two review methods | Yes |
 | 4 | Review test, without and with skills | How well each model reviews | For local models |
-| Last | The full run; Fable writes the comparison, a fresh Fable session reviews it | The answer to the question above | Yes |
+| Last | The full run, in two parts that may run side by side: the setups of Claude models in cloud sessions (`--builds bwrap`), the setups with a local model on the PC; Fable writes the one comparison, a fresh Fable session reviews it | The answer to the question above | Partly: the local-model part only |
 
 ## Scope
 In:
@@ -81,6 +81,7 @@ Decided by the owner:
   - Claude Code gets its todo tool in the benchmark. The sampling settings of the wrappers are recorded, not made equal.
   - The campaign runs from a worktree at a tagged commit (criterion 44), and a stage command goes past a stop (criterion 9).
   - Claude Code's launch is checked in every session and compared between cloud and PC (criterion 43).
+- The full run is split (30 Dec 2026, to save PC days). A setup whose models are all Claude runs in cloud sessions with `--builds bwrap`; a setup with a local model, as writer or reviewer, runs on the PC. The two parts may run side by side on the same Claude login, and their results are compared as one, under Task 36: the same commit and tag, the same Claude Code version and launch hash (criterion 43), the same key hashes and the same judge. Raw result files are not committed (the repository is public); each part's `report.md` text is what reaches Fable's comparison.
   - Times, versions and requests are recorded (criterion 42), and every wrapper is probed for compaction (criterion 19).
 
 Assumptions, for the owner to change:

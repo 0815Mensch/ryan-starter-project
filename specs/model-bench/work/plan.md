@@ -37,7 +37,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | The review test runs; their tasks (24A, 24B, 50) are done in stage 3 | The review test, without and with skills | The PC for local models |
-| Last | 36 | The full run and Fable's comparison | The PC |
+| Last | 36, in two parts that may run side by side: C (cloud, all-Claude setups, `--builds bwrap`) and P (PC, setups with a local model) | The full run and Fable's comparison | P: the PC. C: a cloud session |
 
 Stage 3 hardly waits for stage 2: Task 0a needs nothing, Task 3A needs stage 1 and what Task 0a noted, Tasks 9 and 9A need Task 8 as well (a reviewer's own thinking switch; `Takeover` and `InstructionFiles`), and the skills part of 9A and Tasks 39 to 43 need Task 10. Nothing of stage 1 or 2 waits for the second stage. Tasks 40 and 41 change what Task 10 built.
 
@@ -1391,16 +1391,20 @@ public void Assert_the_report_shows_the_review_figures_per_model_level_and_wrapp
 
 ### Task 36: The full run and the comparison
 
-**Files:** Modify `tools/model-bench/README.md`. Needs every task above merged, and the owner's Windows PC with the template prepared (`template/prepare.cs`).
+**Files:** Modify `tools/model-bench/README.md`. Needs every task above merged. Two parts, which may run side by side (owner, 30 Dec 2026, to save PC days):
+- **Part C, cloud:** every setup whose models are all Claude. A cloud session on Linux, `--builds bwrap`, as the README's "In a cloud session" says. No `sbx`, no PC.
+- **Part P, PC:** every setup with a local model, as writer or reviewer. Needs the owner's Windows PC with the template prepared (`template/prepare.cs`).
 
-- [ ] On Windows: `sh .githooks/check`, then `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`.
-- [ ] Try the points of the Windows table that no earlier run covered (Ctrl+C mid run, the outside-path flag).
-- [ ] Note the 5-hour and weekly use (`/usage`), with nothing else using the account.
-- [ ] The owner names the setups. Each climbs the ladder from tier 1, lowest level first; a setup is run with skills, and with a reviewer, as the owner picks from the results so far and from the review test (`-- --review-test <models>`).
-- [ ] **Added by the design review:** run from a worktree at a tagged commit (criterion 44).
+- [ ] Before either part starts: put one tag on the commit (criterion 44) and push it to `origin`; both parts run from a worktree at that tag. Each side runs `sh .githooks/check` and `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`.
+- [ ] Part P only: try the points of the Windows table that no earlier run covered (Ctrl+C mid run, the outside-path flag).
+- [ ] Both parts share one Claude login, so their use adds up: note the 5-hour and weekly use (`/usage`) once for both, with nothing else using the account.
+- [ ] The owner names the setups. Each climbs the ladder from tier 1, lowest level first; a setup is run with skills, and with a reviewer, as the owner picks from the results so far and from the review test (`-- --review-test <models>`). A setup goes to Part C if all its models are Claude, otherwise to Part P.
 - [ ] Tasks 40 to 50 are done first. A setup with skills uses the handoff unless it names `+skills-continuous`; a Claude model with skills is run once with each.
-- [ ] `-- --judge`, `-- --report`. Note the use again and add one line to the README with what the run used of the limits; commit `<KEY> Model benchmark: full run`. No result files are committed.
-- [ ] The comparison of the results: Fable writes it from the reports, and a fresh Fable session reviews it.
+- [ ] Each part, in the session or computer that ran it: `-- --judge`, then `-- --report`. The judge is Fable at high on both sides; a cloud batch is graded in the session that ran it, and its results are gone with that container (README, "In a cloud session"), so the report is taken there before it ends.
+- [ ] Each part: note its use again and add one line to the README with what the part used of the limits; commit `<KEY> Model benchmark: full run` once, for both parts' notes. No result files are committed.
+- [ ] What must be the same on both sides, or the parts are not compared: the commit and tag (each report prints it); the Claude Code version (each `result.json`) and the launch hash of criterion 43 (run once per machine against the mock server); the key hashes of the tickets and the skills hashes in each report (criterion 44); the judge model; the limits (`--max-turns`, `--session-minutes`, `--build-minutes`) and the repeats. A difference is named in the reports and that side's part is redone before it is compared.
+- [ ] How the two parts reach one comparison, with what the runner already does: each part makes its own `report.md`. The runner has no step that joins the two results folders, and no raw result file is committed or pasted. The comparison takes the two `report.md` texts as text. Rows stay apart by build place (Part C's Claude runs are in `runs-bwrap`; Part P's local-model runs in the sandbox are in `runs`) and by key, so the parts are never added up in a row; the comparison puts them side by side.
+- [ ] The comparison of the results: Fable writes it from the two reports, and a fresh Fable session reviews it.
 
 # Added 30 Dec 2026: the full workflow and every wrapper with skills
 
