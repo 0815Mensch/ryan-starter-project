@@ -14,8 +14,7 @@ public sealed class LocalOutcomeTests
     [Fact]
     public async Task Assert_a_rejected_tool_call_is_a_model_error()
     {
-        ProxyUsage usage = await AskAsync(
-            new ErrorAnswer(HttpStatusCode.InternalServerError, "error parsing tool call: raw='{'"));
+        ProxyUsage usage = await AskAsync(MockServerError.RejectedToolCall);
 
         SessionOutcome outcome = LocalOutcome.Of(FailedSession, usage, isServerUp: true);
 

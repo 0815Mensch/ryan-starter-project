@@ -6,6 +6,8 @@ internal sealed class ProxyTally(int contextSize)
 
     private ProxyUsage _usage = ProxyUsage.None;
 
+    private int _errorsInARow;
+
     public ProxyUsage Usage
     {
         get
@@ -17,18 +19,23 @@ internal sealed class ProxyTally(int contextSize)
         }
     }
 
-    public bool TryCountRequest(RequestCap cap)
+    public RequestCount CountRequest(RequestCap cap)
     {
         lock (_lock)
         {
+            if (cap is AtMost limit && _errorsInARow >= limit.ErrorsInARow)
+            {
+                return RequestCount.ServerKeepsFailing;
+            }
+
             if (cap is AtMost most && _usage.Requests >= most.Requests)
             {
                 Stop(ProxyStop.TurnCap);
-                return false;
+                return RequestCount.TurnCapReached;
             }
 
             _usage = _usage with { Requests = _usage.Requests + 1 };
-            return true;
+            return RequestCount.Counted;
         }
     }
 
@@ -45,18 +52,11 @@ internal sealed class ProxyTally(int contextSize)
                 HasServerError = _usage.HasServerError || answer.HasError,
                 HasAnswered = _usage.HasAnswered || (answer.IsWhole && !answer.HasError && !answer.IsTooLong),
             };
+            CountErrorsInARow(answer);
             if (answer.IsTooLong || answer.PromptTokens + answer.Output >= contextSize)
             {
                 Stop(ProxyStop.ContextLimit);
             }
-        }
-    }
-
-    public void AddServerError()
-    {
-        lock (_lock)
-        {
-            _usage = _usage with { HasServerError = true };
         }
     }
 
@@ -68,6 +68,18 @@ internal sealed class ProxyTally(int contextSize)
         }
     }
 
+    private void CountErrorsInARow(ModelAnswer answer)
+    {
+        if (answer.HasError)
+        {
+            _errorsInARow++;
+        }
+        else if (answer.IsWhole)
+        {
+            _errorsInARow = 0;
+        }
+    }
+
     private void Stop(ProxyStop stop)
     {
         if (_usage.Stop == ProxyStop.None)
@@ -75,4 +87,11 @@ internal sealed class ProxyTally(int contextSize)
             _usage = _usage with { Stop = stop };
         }
     }
+}
+
+internal enum RequestCount
+{
+    Counted,
+    TurnCapReached,
+    ServerKeepsFailing,
 }

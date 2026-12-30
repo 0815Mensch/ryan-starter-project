@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using ModelBench.Local;
 using ModelBench.Running;
@@ -70,7 +71,11 @@ internal sealed class MockLocalRun : IAsyncDisposable
             ServerAddress: _server.Address,
             Server: server,
             Sandbox: Sandbox,
-            WrapperVersions: new Dictionary<string, string> { ["claude"] = TemplateVersion },
+            WrapperVersions: new Dictionary<string, string>
+            {
+                ["claude"] = TemplateVersion,
+                ["opencode"] = TemplateVersion,
+            },
             ProxyPort: ProxyPort));
         TicketRun run = new TicketRun(
             _repository.Files,
@@ -101,7 +106,7 @@ internal sealed record MockWrapperCall(ProcessRequest Command, int ProxyPort)
         return EndWith(MockReviewedRun.Finish(MockLocalRun.LocalSession, MockModelServer.Model, reply));
     }
 
-    public async Task AskModelAsync()
+    public async Task<HttpStatusCode> AskModelAsync()
     {
         using HttpClient proxy = new HttpClient
         {
@@ -113,6 +118,7 @@ internal sealed record MockWrapperCall(ProcessRequest Command, int ProxyPort)
             call,
             TestContext.Current.CancellationToken);
         await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        return answer.StatusCode;
     }
 
     public static SandboxRun EndWith(ProcessOutcome outcome) => new Ran(outcome);

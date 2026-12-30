@@ -1206,6 +1206,7 @@ Once for each wrapper other than Claude Code that `winner.txt` or `winner-skills
 
 - [ ] Write `Assert_a_fix_resumes_the_writers_session()`, `Assert_a_review_is_a_new_session()`, `Assert_the_turn_and_time_left_apply_to_the_resumed_call()`; see them fail.
 - [ ] Probe the resume against `MockModelServer` (the second request holds the first answer), implement, verify; commit `<KEY> Model benchmark: resume for the winner`.
+- [ ] Write no settings file through a link the earlier session left in the home, as the file or as a folder above it (`HomeFolderLaunch.Prepare` in `HomeFolderLaunch.cs` follows links today).
 - [ ] Note in the README that changing a launch file makes that wrapper's stage results outdated: a stage report is read before this task, not written again after it.
 
 # Stage 4: the review test
