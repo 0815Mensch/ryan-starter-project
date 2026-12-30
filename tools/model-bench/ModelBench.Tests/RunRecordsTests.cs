@@ -228,7 +228,7 @@ public sealed class RunRecordsTests
         run.Work = async call =>
         {
             open = call.AskModelAsync();
-            await WaitUntilAsync(() => run.HasAskedTheModel);
+            await Wait.UntilAsync(() => run.HasAskedTheModel);
             return MockWrapperCall.EndWith(MockReviewedRun.Finish(
                 MockLocalRun.LocalSession,
                 MockModelServer.Model,
@@ -251,10 +251,10 @@ public sealed class RunRecordsTests
         using CancellationTokenSource leave = CancellationTokenSource.CreateLinkedTokenSource(
             TestContext.Current.CancellationToken);
         Task<HttpResponseMessage> asked = client.PostAsync(ProxyFixture.Messages, content, leave.Token);
-        await WaitUntilAsync(() => fixture.Server.Requests.Count > 0);
+        await Wait.UntilAsync(() => fixture.Server.Requests.Count > 0);
 
         await leave.CancelAsync();
-        await WaitUntilAsync(() => fixture.Proxy.RequestLines.Count > 0);
+        await Wait.UntilAsync(() => fixture.Proxy.RequestLines.Count > 0);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked);
         string[] line = Assert.Single(fixture.Proxy.RequestLines).Split('\t');
@@ -287,17 +287,6 @@ public sealed class RunRecordsTests
         await fixture.PostAsync(ProxyFixture.Responses, NamespacedCall);
 
         Assert.Equal(["shelf.mend", "tool_search"], fixture.Proxy.FirstRequest?.Tools);
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> isThere)
-    {
-        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(
-            TestContext.Current.CancellationToken);
-        limit.CancelAfter(TimeSpan.FromSeconds(30));
-        while (!isThere())
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(10), limit.Token);
-        }
     }
 
     private static ReportInputs ReportOf(IReadOnlyList<RunResult> runs) => new ReportInputs(
