@@ -14,6 +14,20 @@ public sealed record RepositoryFiles(string Root)
         "global.json",
     ];
 
+    public static RepositoryFiles FindAbove(string currentFolder)
+    {
+        for (DirectoryInfo? folder = new DirectoryInfo(currentFolder); folder is not null; folder = folder.Parent)
+        {
+            RepositoryFiles files = new RepositoryFiles(folder.FullName);
+            if (Directory.Exists(files.BenchFolder))
+            {
+                return files;
+            }
+        }
+
+        throw new InvalidOperationException("Start the benchmark inside its repository.");
+    }
+
     public string BenchFolder => Path.Combine(Root, "tools", "model-bench");
 
     public string ProjectFolder => Path.Combine(BenchFolder, "project");
