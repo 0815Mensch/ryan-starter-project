@@ -130,6 +130,7 @@ expect_due 'the README with another file of the model benchmark' model-bench
 return_to_main_files
 write_file tools/model-bench/README.md
 write_file tools/shared/GitHub.cs
+# shellcheck disable=SC2086
 expect_due 'the README with a shared tool file' model-bench $starter_tool_tests
 
 for file in \
