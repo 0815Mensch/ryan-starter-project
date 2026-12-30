@@ -13,8 +13,6 @@ public sealed class ResultStore(string resultsFolder)
 
     public const string CheckLogFile = "check.log";
 
-    private const string ResultFile = "result.json";
-
     private const string WorkFoldersSuffix = ".work-folders";
 
     private static readonly Dictionary<BuildPlace, string> PlaceFolders = new Dictionary<BuildPlace, string>
@@ -25,7 +23,7 @@ public sealed class ResultStore(string resultsFolder)
     };
 
     public static bool TryRead(string folder, [NotNullWhen(true)] out RunResult? result) =>
-        JsonFile.TryRead(Path.Combine(folder, ResultFile), out result);
+        JsonFile.TryRead(Path.Combine(folder, ResultFiles.ResultFile), out result);
 
     public static void RecordWorkFolder(string runFolder, string workFolder)
     {
@@ -61,25 +59,14 @@ public sealed class ResultStore(string resultsFolder)
     }
 
     public void Save(RunResult result) =>
-        JsonFile.Write(Path.Combine(LocateRun(result), ResultFile), result);
+        JsonFile.Write(Path.Combine(LocateRun(result), ResultFiles.ResultFile), result);
 
     public string ReadChange(RunResult result) => File.ReadAllText(Path.Combine(LocateRun(result), ChangeFile));
 
-    public IReadOnlyList<RunResult> ReadAll() => [.. PlaceFolders.Values.SelectMany(ReadPlace)];
-
-    private IEnumerable<RunResult> ReadPlace(string placeFolder)
-    {
-        DirectoryInfo place = new DirectoryInfo(Path.Combine(resultsFolder, placeFolder));
-        IEnumerable<FileInfo> files =
-            place.Exists ? place.EnumerateFiles(ResultFile, SearchOption.AllDirectories) : [];
-        foreach (FileInfo file in files.OrderBy(file => file.FullName, StringComparer.Ordinal))
-        {
-            if (TryRead(Path.Combine(file.FullName, ".."), out RunResult? result))
-            {
-                yield return result;
-            }
-        }
-    }
+    public IReadOnlyList<RunResult> ReadAll() =>
+    [
+        .. PlaceFolders.Values.SelectMany(place => ResultFiles.ReadPlace<RunResult>(resultsFolder, place, TryRead)),
+    ];
 
     private string LocateRun(RunResult result) =>
         LocateRun(result.Ticket, result.Setup, result.Repeat, result.Place);
