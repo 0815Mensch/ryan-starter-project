@@ -153,12 +153,44 @@ public sealed class GuardHookTests : IDisposable
     [Theory]
     [InlineData("src/Fee.cs")]
     [InlineData("/sessions/this-one/tool-results/b1.txt")]
+    [InlineData("../origin.git/config")]
     public async Task Assert_the_started_guard_leaves_other_files_to_Claude_Code(string path)
     {
         Finished finished = await StartGuardAsync(FormatFileCall("Read", path));
 
         Assert.Equal(new Finished(ExitCode: 0, Output: "", Errors: ""), finished);
         Assert.Empty(FindOutsidePaths(ReadTranscript(GuardedCalls.FormatFileCall(LoggedId, "Read", path))));
+    }
+
+    [Theory]
+    [InlineData("Read", "file_path", "push.txt")]
+    [InlineData("Write", "file_path", "push.txt")]
+    [InlineData("Edit", "file_path", "next.md")]
+    [InlineData("Glob", "path", "")]
+    [InlineData("Grep", "path", "")]
+    [InlineData("Read", "file_path", "clone/.claude/skills/review-pass/SKILL.md")]
+    public async Task Assert_the_started_guard_allows_a_file_tool_in_the_temporary_folder(
+        string tool,
+        string field,
+        string name)
+    {
+        string path = Path.Combine(_guarded.Workspace.TempFolder, name);
+
+        Dictionary<string, string> input = new Dictionary<string, string> { [field] = path };
+
+        Finished finished = await StartGuardAsync(FormatToolCall(tool, input));
+
+        Assert.Contains("\"permissionDecision\":\"allow\"", finished.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_the_started_guard_still_refuses_to_write_settings_in_the_temporary_folder()
+    {
+        string path = Path.Combine(_guarded.Workspace.TempFolder, "clone", ".claude", "settings.json");
+
+        Finished finished = await StartGuardAsync(FormatFileCall("Write", path));
+
+        Assert.Contains("\"permissionDecision\":\"deny\"", finished.Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -288,11 +320,17 @@ public sealed class GuardHookTests : IDisposable
         string tool,
         string path,
         string transcriptFile = "/sessions/this-one.jsonl") =>
+        FormatToolCall(tool, new Dictionary<string, string> { ["file_path"] = path }, transcriptFile);
+
+    private static string FormatToolCall(
+        string tool,
+        Dictionary<string, string> input,
+        string transcriptFile = "/sessions/this-one.jsonl") =>
         JsonSerializer.Serialize(new
         {
             tool_use_id = LoggedId,
             tool_name = tool,
-            tool_input = new { file_path = path },
+            tool_input = input,
             transcript_path = transcriptFile,
         });
 

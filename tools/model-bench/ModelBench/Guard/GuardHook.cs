@@ -156,8 +156,18 @@ public static class GuardHook
             (nameof(SessionTool.Write) or nameof(SessionTool.Edit), _)
                 when WritablePaths.JudgeWrite(call.Input.ReadText("file_path"), place) is Refused refused =>
                 FormatAnswer(CreateAnswer(refused)),
-            _ => LeftToClaudeCode,
+            _ => AnswerFileTool(call, place),
         };
+    }
+
+    // Claude Code denies a file tool outside the copy, the temporary folder too, unless the guard allows it.
+    private static string AnswerFileTool(ToolCall call, ShellPlace place)
+    {
+        string field = call.Name is nameof(SessionTool.Glob) or nameof(SessionTool.Grep) ? "path" : "file_path";
+        string target = call.Input.ReadText(field);
+        return target.Length > 0 && WritablePaths.IsAtOrBelowTemporaryFolder(target, place)
+            ? FormatAnswer(CreateAnswer(new Allowed()))
+            : LeftToClaudeCode;
     }
 
     private static ShellDecision JudgeCommand(ToolCall call, ShellDecision byPath, ShellPlace place) =>
