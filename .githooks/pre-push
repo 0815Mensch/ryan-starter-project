@@ -37,8 +37,18 @@ choose_check() {
   fi
 }
 
+# A git maintenance in the background can remove a worktree that git is still creating.
+create_worktree() {
+  commit=$1 commit_ref=$2 tries_left=5
+  until git worktree add --quiet --detach "$tree" "$commit"; do
+    tries_left=$((tries_left - 1))
+    [ "$tries_left" -gt 0 ] || refuse "cannot check out $commit_ref"
+    echo "pre-push: trying again to check out $commit_ref" >&2
+  done
+}
+
 check_commit() {
-  git worktree add -q --detach "$tree" "$1" || refuse "cannot check out $2"
+  create_worktree "$1" "$2"
   [ -z "$base" ] || git -C "$tree" merge -q --no-edit "$base" >&2 || {
     git -C "$tree" diff --name-only --diff-filter=U >&2
     refuse "$2 does not merge with origin/main"
