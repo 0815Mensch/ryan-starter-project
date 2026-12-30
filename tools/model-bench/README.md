@@ -155,6 +155,7 @@ These parts do the work:
 | [OpenCodeSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/OpenCodeSkillsLaunch.cs) | The same with skills: the copy's `AGENTS.md` and `.claude/skills` are read and the skill tool is on, without the skill that comes with OpenCode. Web and task tools stay off |
 | [SubagentSupport](ModelBench/Sessions/Wrappers/Subagents/SubagentSupport.cs) | Which wrappers can run a continuous worker, and how each gets its subagents |
 | [CodexLaunch](ModelBench/Sessions/Wrappers/CodexLaunch.cs) | How Codex CLI is started inside: the Responses API, the context size, no bundled skills, no subagents, no web search |
+| [CodexSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/CodexSkillsLaunch.cs) | The same with skills: the copy's `AGENTS.md` is read, and its `.claude/skills` are copied into an emptied home, where Codex CLI finds them |
 | [PiLaunch](ModelBench/Sessions/Wrappers/PiLaunch.cs) | How Pi is started inside: the Messages API, the context size, its file and shell tools only, no extensions, skills or context files |
 | [QwenLaunch](ModelBench/Sessions/Wrappers/QwenLaunch.cs) | How Qwen Code is started inside: the Responses API, the context size, no memory, no tools for subagents, the web, skills, schedules, worktrees or other sessions |
 | [GooseLaunch](ModelBench/Sessions/Wrappers/GooseLaunch.cs) | How Goose is started inside: the Responses API, the context size, only its developer tools. Two skills that come with Goose stay in its instructions |
@@ -190,7 +191,7 @@ A run that stores nothing ends the stage, and the report shows what there is. Th
 
     dotnet run --project tools/model-bench/ModelBench -- --wrappers-skills --models gpt-oss:20b,qwen3:8b
 
-It compares the two wrappers in `two-best.txt` [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are only built for `claude` and `opencode` today**, so a call with any other recorded wrapper is refused.
+It compares the two wrappers in `two-best.txt` [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are only built for `claude`, `opencode` and `codex` today**, so a call with any other recorded wrapper is refused.
 
 The report is saved as `second-stage.md`. Like the first stage's report, it shows the table, the order and the winner, but names no two best. No session has subagents: the requests and tokens of the reviewers' sessions count to the run.
 
