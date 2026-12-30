@@ -513,7 +513,7 @@ Assert_a_flagged_run_is_stored_as_failed()       // Reason OutsidePath, Flags na
 - `GuardHook.FindOutsidePaths(...)` gives `OutsideCalls(IReadOnlyList<string> Stopped, IReadOnlyList<string> GotThrough)`. `ToolResult.DidNotRun`: `non_execution_kind` for its call in the event's `tool_result_meta`, or a `<tool_use_error>` text.
 - `GuardHole(IReadOnlyList<string> Calls) : SessionOutcome`; `HoleStore(string resultsFolder)` with `Save` and `ReadAll`.
 
-- [ ] **Step 1: Write the failing tests,** for a benchmark run and a reference run: a refused call leaves the grade to decide and is named in the report; a call that got through stores no result, is named as a hole and the next call runs again. Also a review of the review test with a hole.
+- [ ] **Step 1: Write the failing tests,** for a benchmark run and a reference run: a refused call leaves the grade to decide and is named in the report; a call that got through stores no result, starts no further session, is named as a hole and the next call runs again. Also a review of the review test with a hole.
 - [ ] **Step 2: Run the tests.** Expected: fail.
 - [ ] **Step 3: Implement.** Keep `FailReason.OutsidePath`: stored results name it.
 - [ ] **Step 4: Run the tests and the check.**
