@@ -6,7 +6,7 @@ internal static class Wait
 
     private static readonly TimeSpan BetweenLooks = TimeSpan.FromMilliseconds(10);
 
-    public static async Task UntilAsync(Func<bool> isThere)
+    public static async Task PollAsync(Func<bool> isThere)
     {
         using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(
             TestContext.Current.CancellationToken);

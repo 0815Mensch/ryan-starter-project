@@ -41,9 +41,15 @@ public static partial class CommandPaths
             Argument kind = expected.ClassifyWord(word);
             string value = OptionNameOrMsBuildSwitch().Replace(expected.RemoveJoinedLetters(word), "");
             GivenPath path = copy with { Text = value, Folder = folder };
-            if (kind is Argument.Path or Argument.Folder && !LineBreak().IsMatch(word))
+            if (kind is Argument.Path or Argument.ExtraFile or Argument.Folder && !LineBreak().IsMatch(word))
             {
                 yield return path;
+            }
+
+            string file = expected.FindFileTakenForPattern(word);
+            if (file.Length > 0)
+            {
+                yield return copy with { Text = file, Folder = folder };
             }
 
             folder = kind == Argument.Folder ? path.ListFolders()[0] : folder;
