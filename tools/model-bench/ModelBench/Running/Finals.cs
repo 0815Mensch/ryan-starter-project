@@ -104,10 +104,12 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
             return new FinalsAwaitSubagents(standing.Finalists) { Due = due };
         }
 
-        ScheduledRun[] planned = [.. ListPlanned(standing, tickets)];
+        CampaignState campaign = CampaignState.Read(files, CampaignState.HashTickets(files, tickets));
+        FinalsStanding sized = standing with { ContextSizes = await LoadContextSizesAsync(standing.Models) };
+        ScheduledRun[] planned = [.. ListPlanned(sized, tickets)];
         Dictionary<StageRun, RunKey> keys = await _plannedRuns.CreateKeysAsync(planned);
         string end = await _plannedRuns.RunAndDescribeStoredNothingAsync(planned);
-        return await ReportAsync(await CompleteAsync(standing, tickets, keys), end);
+        return await ReportAsync(Complete(sized, campaign, keys), campaign.Describe() + end);
     }
 
     private static bool IsDue(FinalsStanding standing, Wrapper wrapper) =>
@@ -123,25 +125,27 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
         from ticket in tickets
         select new ScheduledRun(StageCall.CreateSetup(model, wrapper, method), ticket, repeat);
 
-    private async Task<FinalsStanding> CompleteAsync(
-        FinalsStanding standing,
-        Ticket[] tickets,
-        Dictionary<StageRun, RunKey> keys)
+    private async Task<Dictionary<ModelChoice, int>> LoadContextSizesAsync(IEnumerable<ModelChoice> models)
     {
-        RunResult[] current = ReadCurrent(keys);
-        Dictionary<string, string> ticketKeys =
-            tickets.ToDictionary(ticket => ticket.Name, ticket => RunKey.HashTicket(files, ticket));
         Dictionary<ModelChoice, int> contextSizes = [];
-        foreach (ModelChoice model in standing.Models)
+        foreach (ModelChoice model in models)
         {
             contextSizes[model] = (await run.LoadModelAsync(model)).ContextSize;
         }
 
+        return contextSizes;
+    }
+
+    private FinalsStanding Complete(
+        FinalsStanding standing,
+        CampaignState campaign,
+        Dictionary<StageRun, RunKey> keys)
+    {
+        RunResult[] current = ReadCurrent(keys);
         return standing with
         {
             Runs = current,
-            Scores = new RunScores(files, resultsFolder).Find(current, ticketKeys),
-            ContextSizes = contextSizes,
+            Scores = new RunScores(files, resultsFolder).Find(current, campaign.TicketHashes),
         };
     }
 
@@ -153,10 +157,10 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
             && key == result.Key),
     ];
 
-    private async Task<FinalsDone> ReportAsync(FinalsStanding standing, string end)
+    private async Task<FinalsDone> ReportAsync(FinalsStanding standing, string appendix)
     {
         FinalsReportResult report = FinalsReport.Write(standing);
-        string markdown = report.Markdown + end;
+        string markdown = report.Markdown + appendix;
         StageRecords records = new StageRecords(resultsFolder);
         await records.SaveReportAsync(FinalsReport.FileName, markdown);
         if (report.WithoutSkills is Chosen withoutSkills)

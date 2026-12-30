@@ -24,12 +24,14 @@ public sealed record ReportInputs(
         IReadOnlyList<RunResult> results = new ResultStore(resultsFolder).ReadAll();
         ResultStore references = new ResultStore(Path.Combine(resultsFolder, Reference.StoreFolder));
         IReadOnlyList<RunResult> referenceRuns = references.ReadAll();
-        HashSet<string> ran =
-            results.Concat(referenceRuns).Select(result => result.Ticket).ToHashSet(StringComparer.Ordinal);
-        Dictionary<string, string> ticketKeys = Ticket.ReadAll(files.BenchFolder)
-            .Where(ticket => ran.Contains(ticket.Name))
-            .ToDictionary(ticket => ticket.Name, ticket => RunKey.HashTicket(files, ticket), StringComparer.Ordinal);
         IReadOnlyList<ReviewResult> reviews = new ReviewStore(resultsFolder).ReadAll();
+        HashSet<string> ran = results.Concat(referenceRuns)
+            .Select(result => result.Ticket)
+            .Concat(reviews.Select(review => review.Ticket))
+            .ToHashSet(StringComparer.Ordinal);
+        Dictionary<string, string> ticketKeys = CampaignState.HashTickets(
+            files,
+            [.. Ticket.ReadAll(files.BenchFolder).Where(ticket => ran.Contains(ticket.Name))]);
         return new ReportInputs(
             results,
             ticketKeys,

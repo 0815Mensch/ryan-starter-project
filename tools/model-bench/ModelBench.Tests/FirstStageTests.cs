@@ -9,6 +9,8 @@ namespace ModelBench.Tests;
 
 public sealed class FirstStageTests : IDisposable
 {
+    private const int TriesOfOneRun = 4;
+
     private static readonly ModelChoice[] Models =
         [ModelChoice.Parse("gpt-oss:20b"), ModelChoice.Parse("qwen3:8b")];
 
@@ -89,75 +91,35 @@ public sealed class FirstStageTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_three_runs_in_a_row_that_store_nothing_end_the_stage()
+    public async Task Assert_holed_runs_are_tried_again_and_do_not_end_the_stage()
     {
-        MockSessions broken = new MockSessions(_ => MockSessions.Finish(""));
-
-        StageReportResult report = await RunStageAsync(broken, Wrappers);
-
-        Assert.Equal(3, broken.Requests.Count);
-        Assert.False(report.HasEveryRun);
-    }
-
-    [Fact]
-    public async Task Assert_a_hole_in_the_guard_counts_toward_the_runs_that_end_the_stage()
-    {
-        MockSessions holed = new MockSessions(request =>
-            MockOutsideRead.GotThrough(request, MockSessions.ReadFixture("session.jsonl")));
+        MockSessions holed = MockHoledSessions();
 
         await RunStageAsync(holed, Wrappers);
 
-        Assert.Equal(3, holed.Requests.Count);
-        Assert.Equal(3, new HoleStore(ResultsFolder).ReadAll().Count);
+        int tries = StageSetups.Length * FirstStage.TicketNames.Count * TriesOfOneRun;
+        Assert.Equal(tries, holed.Requests.Count);
+        Assert.Equal(tries, new HoleStore(ResultsFolder).ReadAll().Count);
         Assert.Empty(new ResultStore(ResultsFolder).ReadAll());
     }
 
     [Fact]
-    public async Task Assert_a_run_that_stores_nothing_does_not_end_the_stage()
+    public async Task Assert_a_run_thrown_out_for_a_hole_does_not_end_the_stage()
     {
         int calls = 0;
-        MockSessions sessions = new MockSessions(_ =>
-            calls++ == 0 ? MockSessions.Finish("") : MockSessions.ReadFixture("session.jsonl"));
+        MockSessions sessions = new MockSessions(request => calls++ < TriesOfOneRun
+            ? MockOutsideRead.GotThrough(request, MockSessions.ReadFixture("session.jsonl"))
+            : MockSessions.ReadFixture("session.jsonl"));
 
         StageReportResult report = await RunStageAsync(sessions, Wrappers);
 
-        Assert.Equal(StageSetups.Length * FirstStage.TicketNames.Count, sessions.Requests.Count);
+        Assert.Equal(StageSetups.Length * FirstStage.TicketNames.Count - 1 + TriesOfOneRun, sessions.Requests.Count);
         Assert.Equal(
             StageSetups.Length * FirstStage.TicketNames.Count - 1,
             new ResultStore(ResultsFolder).ReadAll().Count);
         Assert.False(report.HasEveryRun);
         Assert.Contains(
-            "gpt-oss=20b@nothink on 1-1-due-day-fee: Stopped, nothing stored:",
-            report.Markdown,
-            StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Assert_a_stored_run_starts_the_count_again()
-    {
-        int calls = 0;
-        MockSessions sessions = new MockSessions(_ =>
-            calls++ % 3 == 2 ? MockSessions.ReadFixture("session.jsonl") : MockSessions.Finish(""));
-
-        StageReportResult report = await RunStageAsync(sessions, Wrappers);
-
-        Assert.Equal(StageSetups.Length * FirstStage.TicketNames.Count, sessions.Requests.Count);
-        Assert.Equal(5, new ResultStore(ResultsFolder).ReadAll().Count);
-        Assert.False(report.HasEveryRun);
-    }
-
-    [Fact]
-    public async Task Assert_a_reused_run_starts_the_count_again()
-    {
-        await RunStageAsync(_sessions, Wrappers);
-        DeleteStoredRuns(0, 1, 3, 4);
-        MockSessions broken = new MockSessions(_ => MockSessions.Finish(""));
-
-        StageReportResult report = await RunStageAsync(broken, Wrappers);
-
-        Assert.Equal(4, broken.Requests.Count);
-        Assert.Contains(
-            "gpt-oss=20b@nothink on 3-3-loan-limit: Stopped, nothing stored:",
+            "gpt-oss=20b@nothink on 1-1-due-day-fee, repeat 1: Nothing stored, a hole in the guard",
             report.Markdown,
             StringComparison.Ordinal);
     }
@@ -171,31 +133,15 @@ public sealed class FirstStageTests : IDisposable
         await AssertThrowingRunGoesOnAsync(message => new IOException(message));
 
     [Fact]
-    public async Task Assert_three_failures_at_the_end_leave_no_run_unattempted()
-    {
-        await RunStageAsync(_sessions, Wrappers);
-        DeleteStoredRuns(13, 14, 15);
-        MockSessions broken = new MockSessions(_ => MockSessions.Finish(""));
-
-        StageReportResult report = await RunStageAsync(broken, Wrappers);
-
-        Assert.Equal(3, broken.Requests.Count);
-        Assert.DoesNotContain("Runs not attempted", report.Markdown, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task Assert_the_runs_that_store_nothing_are_listed_at_the_end()
     {
-        MockSessions broken = new MockSessions(_ => MockSessions.Finish(""));
-
-        StageReportResult report = await RunStageAsync(broken, Wrappers);
+        StageReportResult report = await RunStageAsync(MockHoledSessions(), Wrappers);
 
         Assert.Contains("## Runs that stored nothing", report.Markdown, StringComparison.Ordinal);
-        Assert.Contains(
-            "- gpt-oss=20b@nothink on 1-1-due-day-fee: Stopped, nothing stored:",
+        Assert.All(FirstStage.TicketNames, ticket => Assert.Contains(
+            $"- gpt-oss=20b@nothink on {ticket}, repeat 1: Nothing stored, a hole in the guard",
             report.Markdown,
-            StringComparison.Ordinal);
-        Assert.Contains("Runs not attempted: 13.", report.Markdown, StringComparison.Ordinal);
+            StringComparison.Ordinal));
     }
 
     [Fact]
@@ -308,14 +254,17 @@ public sealed class FirstStageTests : IDisposable
         Assert.Equal(Wrapper.ClaudeCode, setup.LocalWrapper);
     }
 
+    private static MockSessions MockHoledSessions() => new MockSessions(request =>
+        MockOutsideRead.GotThrough(request, MockSessions.ReadFixture("session.jsonl")));
+
     private Task<StageReportResult> RunStageAsync(MockSessions sessions, Wrapper[] wrappers)
     {
-        RunOptions options = new RunOptions(
-            new ResultStore(ResultsFolder),
-            MockReviewedRun.UsualLimits,
-            MockBuildHost.PassingAs(BuildPlace.Sandbox));
-        TicketRun run = new TicketRun(_repository.Files, sessions, MockSessions.LoadModelAsync, options);
-        RepeatedRuns repeated = new RepeatedRuns(run, options, TimeProvider.System, _output);
+        (TicketRun run, RepeatedRuns repeated) = MockStageRuns.Create(
+            _repository.Files,
+            sessions,
+            new MockTime(DateTimeOffset.UnixEpoch),
+            _output,
+            MockSessions.LoadModelAsync);
         return new FirstStage(repeated, run, _repository.Files, ResultsFolder).RunAsync(wrappers, Models);
     }
 
@@ -343,7 +292,7 @@ public sealed class FirstStageTests : IDisposable
         int calls = 0;
         MockSessions sessions = new MockSessions(_ =>
         {
-            if (calls++ == 0)
+            if (calls++ < TriesOfOneRun)
             {
                 throw thrown(message);
             }
@@ -352,12 +301,12 @@ public sealed class FirstStageTests : IDisposable
 
         StageReportResult report = await RunStageAsync(sessions, Wrappers);
 
-        Assert.Equal(StageSetups.Length * FirstStage.TicketNames.Count, sessions.Requests.Count);
+        Assert.Equal(StageSetups.Length * FirstStage.TicketNames.Count - 1 + TriesOfOneRun, sessions.Requests.Count);
         Assert.Equal(
             StageSetups.Length * FirstStage.TicketNames.Count - 1,
             new ResultStore(ResultsFolder).ReadAll().Count);
         Assert.Contains(
-            "gpt-oss=20b@nothink on 1-1-due-day-fee: Stopped, nothing stored: broken again",
+            "gpt-oss=20b@nothink on 1-1-due-day-fee, repeat 1: Stopped, nothing stored: broken again",
             report.Markdown,
             StringComparison.Ordinal);
     }

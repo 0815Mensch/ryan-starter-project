@@ -60,6 +60,7 @@ internal sealed class MockRepository : IDisposable
         repository.WriteRootFiles();
         repository.WriteProject();
         repository.AddTicket(TicketName);
+        repository.CreateGitRepository();
         return repository;
     }
 
@@ -89,6 +90,25 @@ internal sealed class MockRepository : IDisposable
     }
 
     public void Dispose() => _folder.Dispose();
+
+    public string CommitAll()
+    {
+        RunGit("add", "--all");
+        RunGit("commit", "--quiet", "--allow-empty", "--message", "Mock repository");
+        return RunGit("rev-parse", "HEAD").Trim();
+    }
+
+    private void CreateGitRepository()
+    {
+        RunGit("init", "--quiet");
+        RunGit("commit", "--quiet", "--allow-empty", "--message", "Mock repository");
+    }
+
+    private string RunGit(params string[] arguments)
+    {
+        using TemporaryFolder settings = TemporaryFolder.Create("mock-git");
+        return Git.Run(Files.Root, Git.CreateBenchEnvironment(settings), arguments);
+    }
 
     private void WriteRootFiles()
     {

@@ -157,6 +157,19 @@ public sealed class FinalsTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_the_skipped_runs_are_listed_when_the_model_server_is_gone()
+    {
+        await _finals.ScreenAsync(Wrappers);
+        _finals.LoseModelServerAfterOneSession();
+
+        FinalsDone done = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
+
+        Assert.Contains("## Runs that stored nothing", done.Markdown, StringComparison.Ordinal);
+        Assert.Contains(", repeat 2: ", done.Markdown, StringComparison.Ordinal);
+        Assert.Contains(", repeat 3: ", done.Markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_a_finalist_gets_2_more_runs_of_both_halves_and_3_continuous_runs()
     {
         await _finals.ScreenAsync(Wrappers);

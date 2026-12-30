@@ -178,7 +178,7 @@ These parts do the work:
 | [GooseLaunch](ModelBench/Sessions/Wrappers/GooseLaunch.cs) | How Goose is started inside: the Responses API, the context size, only its developer tools. Two skills that come with Goose stay in its instructions |
 | [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID, its context size and Ollama's version from Ollama at `127.0.0.1:11434` |
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, counts requests and tokens, and notes a line per request. It serves the Messages and Responses APIs, not the chat API |
-| [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing |
+| [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run. A stage [tries the run again](#the-first-stage), then skips it and goes on |
 
 Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. It changes none of the sampling fields `temperature`, `top_p` and `top_k`. As a second barrier, turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs. The proxy also refuses a request with an `Origin` header, which only a web page sends.
 
@@ -214,7 +214,7 @@ It then shows a report and saves it as `first-stage.md` in the results folder. P
 
 It names no winner and no order: this is the screen without skills, which [the finals](#the-finals) read.
 
-A run that stores nothing does not end the stage: the next run goes on. Three runs in a row that store nothing end it, and the report shows what there is, with those runs and their reasons at the end. The exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again.
+A stop, one of the ends that [store nothing](#how-a-run-ends), does not end the stage. The runner tries the same run again after 5 minutes, at most 3 times, each try with its checks as always, then skips it and goes on. A usage limit is waited out as always and counts as no try. A run thrown out for [a hole in the guard](#paths-outside-its-folder) is tried again in the same way. The report lists every run that stored nothing with its last reason at the end, and the exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again. Ladder calls and calls with named setups stop at once.
 
 ## The second stage
 
@@ -222,7 +222,7 @@ A run that stores nothing does not end the stage: the next run goes on. Three ru
 
 It compares the named wrappers [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while skills are not built for one of the wrappers. **Skills are built for every wrapper today:** `claude`, `opencode`, `goose`, `codex`, `pi` and `qwen`.
 
-The report is saved as `second-stage.md`. It gives what the first stage's report gives, with the passed runs that [followed the workflow](#with-skills) and those that did not in columns of their own, and the reviews per run. No session has subagents: the requests and tokens of the reviewers' sessions count to the run. It names no winner. A run that stores nothing does not end this stage either: three in a row do, as in the first stage.
+The report is saved as `second-stage.md`. It gives what the first stage's report gives, with the passed runs that [followed the workflow](#with-skills) and those that did not in columns of their own, and the reviews per run. No session has subagents: the requests and tokens of the reviewers' sessions count to the run. It names no winner. A run that stores nothing is handled as in the first stage.
 
 ## The finals
 
@@ -233,7 +233,7 @@ The two stages above are the screen, and its runs are the first of the 3 runs of
 - **Order:** the wrappers with the most counted runs first, over both halves, all named models and tickets. A run counts if it passed, and with skills only if it also followed the workflow. In a tie Claude Code loses, as the others are free and open source, and among those the fewest input and output tokens of counted runs win.
 - **Finalists:** the first two of that order with a counted run, and a third if it has one and at most 1 fewer than the second.
 - **Subagents:** a finalist other than Claude Code needs its subagents built, or the record that it has none ([TwoBest](ModelBench/Running/TwoBest.cs)). Until then the call names the finalists and makes no run. **Today subagents are built for `claude` only, and no wrapper is recorded as without.**
-- **Runs:** per finalist, model and ticket, runs 2 and 3 without skills and by handoff, and runs 1 to 3 [by continuous worker](#with-skills) where the wrapper has subagents. A model is skipped without skills, or with them, if no finalist passed a screen run there. A call again makes only the runs that are missing or outdated.
+- **Runs:** per finalist, model and ticket, runs 2 and 3 without skills and by handoff, and runs 1 to 3 [by continuous worker](#with-skills) where the wrapper has subagents. A model is skipped without skills, or with them, if no finalist passed a screen run there. A call again makes only the runs that are missing or outdated. A run that stores nothing is handled as in [the first stage](#the-first-stage).
 
 The report is saved as `finals.md`. It shows the screen order, what was skipped, the figures of each finalist and model without skills, by handoff and by continuous worker, and the mean blind score of the passed runs, once [`--judge`](#score-the-changes) has scored them.
 
@@ -264,13 +264,13 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 | The writer ends by itself, and the reviews are over | Graded, then stored as passed or as failed: `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
 | A local model causes an error of the server, such as a malformed tool call, or its wrapper fails after the server answered | Stored as failed with `ModelError` or `WrapperError`, not graded |
-| A call with a path outside its folder [got through](#paths-outside-its-folder) | Nothing is stored and the runner stops. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing |
+| A call with a path outside its folder [got through](#paths-outside-its-folder) | Nothing is stored and the runner stops. A stage [tries the run again](#the-first-stage), then skips it and goes on |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
-| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone or unable to load the model, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing |
+| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone or unable to load the model, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason. A stage [tries the run again](#the-first-stage), then skips it and goes on |
 
 The exit code is 0 when every run has a stored result, 1 after a stop or a halted ladder and 2 for a wrong call.
 
-After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing. Builds start no shared build server, except those in [the sandbox](#builds-in-the-sandbox): there the projects of one build share a compiler, which is gone with the sandbox.
+After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. A stage [tries the run again](#the-first-stage). Builds start no shared build server, except those in [the sandbox](#builds-in-the-sandbox): there the projects of one build share a compiler, which is gone with the sandbox.
 
 A few programs are not found. On Linux: one whose parent has ended and whose environment is empty, overwritten or unreadable, one that keeps replacing itself, or one that belongs to another user. On Windows: one started in the first instant of a run, or through a Windows service.
 
@@ -343,7 +343,7 @@ Set it up once:
         sbx policy init deny-all
         sbx policy allow network localhost:11500
 
-   The preset is global: it holds for every sandbox on your computer, not only the benchmark's. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing.
+   The preset is global: it holds for every sandbox on your computer, not only the benchmark's. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`. A stage [tries the run again](#the-first-stage), then skips it and goes on.
 4. Prepare the template from the repository root. It takes the files of the last commit, and some minutes:
 
         dotnet run tools/model-bench/template/prepare.cs -- <image@sha256:...> <SHA-512 of the .NET SDK>
@@ -422,6 +422,10 @@ The check before a session also covers these folders, the protected paths and th
 - Make all runs and the report in one container. The results lie on its disk and are gone with it.
 - The runner does not watch how much of the 5-hour limit is used. Between calls, read the last `rate_limit_event` line of the newest transcript: it names the limit, its status and when it resets.
 
+## The campaign
+
+The one-ticket trial, the screen, the finals, the review test and the full run are one campaign. Run it from a git worktree at a tagged commit, not from a checkout that moves: `git worktree add <folder> <tag>`, then make the calls in that folder. Results are kept in that folder's `bench-results/`, unless `--results` names another one.
+
 ## The full run in two parts
 
 - Part C runs the setups whose models are all Claude, in a cloud session with `--builds bwrap`. Part P runs the setups with a local model, as writer or reviewer, on the PC (the sandbox, as usual).
@@ -491,6 +495,8 @@ After a new Fable model, run `--judge` again before `--report`: the report shows
     dotnet run --project tools/model-bench/ModelBench -- --report
 
 It prints two tables of the stored results and saves them as `report.md` in the results folder. Below them it lists, run by run, the [stopped calls](#paths-outside-its-folder) of current runs, reference runs and reviews, and every hole in the guard that is still kept. Runs of a ticket that has changed or is gone are left out and named.
+
+Every report, this one and those of the stages and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
 A row stands for one setup, tier, build place and `Key`. The key is short for all that a run depends on beside its ticket, so runs that differ there are never added up.
 
