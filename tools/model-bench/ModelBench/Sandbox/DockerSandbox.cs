@@ -34,7 +34,7 @@ public sealed class DockerSandbox(
         }
         finally
         {
-            removal = await RemoveTwiceAsync(name);
+            removal = await UpToTwiceAsync(() => program.RemoveSandboxAsync(name), IsRemoved);
         }
 
         if (run is not Ran ran || IsRemoved(removal))
@@ -46,10 +46,12 @@ public sealed class DockerSandbox(
         return ran with { Warning = JoinWarnings(ran.Warning, warning) };
     }
 
-    private async Task<ProcessOutcome> RemoveTwiceAsync(string name)
+    private static async Task<ProcessOutcome> UpToTwiceAsync(
+        Func<Task<ProcessOutcome>> attempt,
+        Func<ProcessOutcome, bool> isDone)
     {
-        ProcessOutcome removal = await program.RemoveSandboxAsync(name);
-        return IsRemoved(removal) ? removal : await program.RemoveSandboxAsync(name);
+        ProcessOutcome first = await attempt();
+        return isDone(first) ? first : await attempt();
     }
 
     private static bool IsRemoved(ProcessOutcome removal) => removal is Finished { ExitCode: 0 };
@@ -80,8 +82,16 @@ public sealed class DockerSandbox(
         .. command.Arguments,
     ];
 
-    private static string Describe(ProcessOutcome outcome) =>
-        outcome is TimedOut ? "sbx did not answer in time." : (outcome.Output + outcome.Errors).Trim();
+    private static string Describe(ProcessOutcome outcome)
+    {
+        if (outcome is TimedOut)
+        {
+            return "sbx did not answer in time.";
+        }
+
+        string text = (outcome.Output + outcome.Errors).Trim();
+        return text.Length == 0 ? "sbx printed nothing." : text;
+    }
 
     private async Task<SandboxRun> RunInNewAsync(string name, SandboxSpec spec, ProcessRequest command)
     {
@@ -121,7 +131,7 @@ public sealed class DockerSandbox(
             return new Lost($"The sandbox was lost during {command.FileName}: {Describe(outcome)}");
         }
 
-        ProcessOutcome startAfterwards = await ReadStartAgainAsync(name);
+        ProcessOutcome startAfterwards = await UpToTwiceAsync(() => ReadStartAsync(name), IsStartRead);
         if (!IsStartRead(startAfterwards))
         {
             return new Ran(
@@ -132,12 +142,6 @@ public sealed class DockerSandbox(
         return startAfterwards.Output == start.Output
             ? new Ran(outcome)
             : new Lost($"The sandbox was lost during {command.FileName}: {Describe(outcome)}");
-    }
-
-    private async Task<ProcessOutcome> ReadStartAgainAsync(string name)
-    {
-        ProcessOutcome first = await ReadStartAsync(name);
-        return IsStartRead(first) ? first : await ReadStartAsync(name);
     }
 
     private Task<ProcessOutcome> ReadStartAsync(string name) =>

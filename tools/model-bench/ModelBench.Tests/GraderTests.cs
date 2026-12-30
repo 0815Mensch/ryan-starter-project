@@ -83,6 +83,18 @@ public sealed class GraderTests(GraderFixture repository) : IClassFixture<Grader
     }
 
     [Fact]
+    public async Task Assert_a_warning_of_a_run_that_timed_out_is_in_the_grade_log()
+    {
+        Workspace model = repository.CreateMendedCopy(_work);
+        MockBuildHost host = MockBuildHost.Answering(
+            new Ran(new TimedOut(Output: "", Errors: ""), Warning: "The sandbox was not removed"));
+
+        Grade grade = await repository.GradeAsync(model, host);
+
+        Assert.Contains("== Warning: The sandbox was not removed\n", grade.Log, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_a_warning_of_a_run_that_ran_stays_out_of_the_check_before_a_review()
     {
         Workspace model = repository.CreateMendedCopy(_work);
