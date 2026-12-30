@@ -14,64 +14,24 @@ public sealed class FirstStage(RepeatedRuns runs, TicketRun run, RepositoryFiles
         IReadOnlyList<Wrapper> wrappers,
         IReadOnlyList<ModelChoice> models)
     {
-        StageCall call = new StageCall(wrappers, models);
-        PlannedRun[] planned = PlanRuns(call, FindTickets());
-        Dictionary<StageRun, RunKey> currentKeys = await CreateKeysAsync(planned);
-        await RunUntilOneStoresNothingAsync(planned);
-        IReadOnlyList<RunResult> stored = new ResultStore(resultsFolder).ReadAll();
-        StageReportResult report = StageReport.Write(stored, call, currentKeys);
+        StageRuns stageRuns = new StageRuns(runs, run, files, resultsFolder);
+        StageReportResult report = await stageRuns.RunAsync(new StageCall(wrappers, models));
         await new StageRecords(resultsFolder).SaveAsync(report);
         return report;
     }
-
-    private static PlannedRun[] PlanRuns(StageCall call, Ticket[] tickets) =>
-    [
-        .. call.ListSetups()
-            .SelectMany(setup => tickets.Select(ticket => new PlannedRun(setup, ticket))),
-    ];
-
-    private async Task<Dictionary<StageRun, RunKey>> CreateKeysAsync(PlannedRun[] planned)
-    {
-        Dictionary<StageRun, RunKey> keys = [];
-        foreach (PlannedRun next in planned)
-        {
-            StageRun stageRun = new StageRun(Setup: next.Setup.FolderName, Ticket: next.Ticket.Name);
-            keys[stageRun] = await run.CreateKeyAsync(next.Ticket, next.Setup);
-        }
-
-        return keys;
-    }
-
-    private async Task RunUntilOneStoresNothingAsync(PlannedRun[] planned)
-    {
-        foreach (PlannedRun next in planned)
-        {
-            if ((await runs.RunAsync(next.Ticket, next.Setup, repeats: 1)).Count == 0)
-            {
-                return;
-            }
-        }
-    }
-
-    private Ticket[] FindTickets()
-    {
-        IReadOnlyList<Ticket> tickets = Ticket.ReadAll(files.BenchFolder);
-        return
-        [
-            .. TicketNames.Select(name => tickets.FirstOrDefault(ticket => ticket.Name == name)
-                ?? throw new InvalidOperationException($"The first stage needs the ticket {name}.")),
-        ];
-    }
-
-    private sealed record PlannedRun(Setup Setup, Ticket Ticket);
 }
 
 public sealed record StageCall(IReadOnlyList<Wrapper> Wrappers, IReadOnlyList<ModelChoice> Models)
 {
+    public bool UsesSkills { get; init; }
+
     public IReadOnlySet<Wrapper> WithoutSubagents { get; init; } = TwoBest.WithoutSubagents;
 
-    public static Setup CreateSetup(ModelChoice model, Wrapper wrapper) =>
-        new Setup(model, new NoReviewer(), UsesSkills: false) { Wrapper = new Named(wrapper) };
+    public static StageCall WithSkills(Pair best, IReadOnlyList<ModelChoice> models) =>
+        new StageCall([best.First, best.Second], models) { UsesSkills = true };
+
+    public Setup CreateSetup(ModelChoice model, Wrapper wrapper) =>
+        new Setup(model, new NoReviewer(), UsesSkills) { Wrapper = new Named(wrapper) };
 
     public IEnumerable<Setup> ListSetups() =>
         Models.SelectMany(model => Wrappers.Select(wrapper => CreateSetup(model, wrapper)));

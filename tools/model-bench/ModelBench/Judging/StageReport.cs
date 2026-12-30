@@ -9,6 +9,8 @@ public static class StageReport
 {
     public const string FileName = "first-stage.md";
 
+    public const string SkillsFileName = "second-stage.md";
+
     private const int FewestWrappers = 2;
 
     private const string WholeTokens = "N0";
@@ -40,6 +42,23 @@ public static class StageReport
         "Wrapper versions",
     ];
 
+    private static readonly StageWording WithoutSkills = new StageWording(
+        Title: "# First stage",
+        Setups: "One run of each wrapper and model on each of these tickets, without skills or reviewer",
+        Notes: [],
+        WinnerLabel: "Winner");
+
+    private static readonly StageWording WithSkills = new StageWording(
+        Title: "# Second stage",
+        Setups: "One run of each of the two best wrappers and each model on each of these tickets, with skills, "
+            + "without reviewer",
+        Notes:
+        [
+            "A subagent's requests and tokens count to its session. Only Claude Code has the repository's agent "
+                + "types: another wrapper gives its own general subagent.",
+        ],
+        WinnerLabel: "Winner with skills");
+
     public static StageReportResult Write(
         IReadOnlyList<RunResult> results,
         StageCall call,
@@ -50,22 +69,19 @@ public static class StageReport
             new WrapperRuns(wrapper, [.. rows.Where(row => row.Wrapper == wrapper).SelectMany(row => row.Runs)])));
         bool hasEveryRun = Array.TrueForAll(rows, row => row.Runs.Count == FirstStage.TicketNames.Count);
         Winner winner = ChooseWinner(ordered, hasEveryRun);
-        (TwoBest best, TwoBest ignoringSubagents) = winner is NoWinner none
-            ? (new NoPair(none.Why), new NoPair(none.Why))
-            : (TwoBest.Choose(ordered, call.WithoutSubagents), TwoBest.ChooseIgnoringSubagents(ordered));
+        StageWording wording = call.UsesSkills ? WithSkills : WithoutSkills;
+        (TwoBest best, TwoBest ignoringSubagents) = ChooseTwoBest(call, winner, ordered);
         string[] blocks =
         [
-            "# First stage",
-            "One run of each wrapper and model on each of these tickets, without skills or reviewer and with "
-                + $"thinking off: {string.Join(", ", FirstStage.TicketNames)}.",
+            wording.Title,
+            $"{wording.Setups} and with thinking off: {string.Join(", ", FirstStage.TicketNames)}.",
             WriteTable(rows, call),
             "Turns are requests to the model server, and tokens are counted there, alike for every wrapper.",
+            .. wording.Notes,
             .. SayDifferingVersions(ordered),
             .. SayOrder(ordered, winner, call),
-            Describe(winner),
-            Describe(RecordedLabel, best),
-            .. SaySkipped(ordered, call),
-            Describe(IgnoringLabel, ignoringSubagents),
+            Describe(wording, winner),
+            .. SayTwoBest(call, ordered, best, ignoringSubagents),
         ];
         return new StageReportResult(
             string.Join("\n\n", blocks) + "\n",
@@ -97,11 +113,46 @@ public static class StageReport
         [
             .. call.Wrappers.SelectMany(wrapper => call.Models.Select(model =>
             {
-                string setup = StageCall.CreateSetup(model, wrapper).FolderName;
+                string setup = call.CreateSetup(model, wrapper).FolderName;
                 IEnumerable<StageRun> wanted =
                     FirstStage.TicketNames.Select(ticket => new StageRun(Setup: setup, Ticket: ticket));
                 return new StageRow(wrapper, model, [.. wanted.Where(byRun.ContainsKey).Select(run => byRun[run])]);
             })),
+        ];
+    }
+
+    private static (TwoBest Best, TwoBest IgnoringSubagents) ChooseTwoBest(
+        StageCall call,
+        Winner winner,
+        IReadOnlyList<WrapperRuns> ordered)
+    {
+        if (call.UsesSkills)
+        {
+            TwoBest onlyFirst = new NoPair("only the first stage chooses them.");
+            return (onlyFirst, onlyFirst);
+        }
+
+        return winner is NoWinner none
+            ? (new NoPair(none.Why), new NoPair(none.Why))
+            : (TwoBest.Choose(ordered, call.WithoutSubagents), TwoBest.ChooseIgnoringSubagents(ordered));
+    }
+
+    private static IEnumerable<string> SayTwoBest(
+        StageCall call,
+        IReadOnlyList<WrapperRuns> ordered,
+        TwoBest best,
+        TwoBest ignoringSubagents)
+    {
+        if (call.UsesSkills)
+        {
+            return [];
+        }
+
+        return
+        [
+            Describe(RecordedLabel, best),
+            .. SaySkipped(ordered, call),
+            Describe(IgnoringLabel, ignoringSubagents),
         ];
     }
 
@@ -196,10 +247,10 @@ public static class StageReport
         return ["## Order", string.Join('\n', lines)];
     }
 
-    private static string Describe(Winner winner) => winner switch
+    private static string Describe(StageWording wording, Winner winner) => winner switch
     {
-        Chosen chosen => $"Winner: {WrapperNames.NameOf(chosen.Value)}",
-        NoWinner none => $"Winner: none, because {none.Why} The stored records stay as they were.",
+        Chosen chosen => $"{wording.WinnerLabel}: {WrapperNames.NameOf(chosen.Value)}",
+        NoWinner none => $"{wording.WinnerLabel}: none, because {none.Why} The stored records stay as they were.",
         _ => throw new System.Diagnostics.UnreachableException(),
     };
 
@@ -234,6 +285,8 @@ public static class StageReport
     private static string FormatTokens(long tokens) => tokens.ToString(WholeTokens, CultureInfo.InvariantCulture);
 
     private sealed record StageRow(Wrapper Wrapper, ModelChoice Model, IReadOnlyList<RunResult> Runs);
+
+    private sealed record StageWording(string Title, string Setups, IReadOnlyList<string> Notes, string WinnerLabel);
 }
 
 public sealed record StageRun(string Setup, string Ticket);
