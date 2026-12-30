@@ -26,6 +26,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
 | `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge`, `--reference` or `--self-test` | Runs the setups |
 | `--judge` | [Scores the current passing changes and their references](#score-the-changes). Then [judges which review findings name the planted defect](#match-the-findings). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference` or `--self-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
+| `--rehearse [<model>]` | Runs [the rehearsal](#the-rehearsal): one short run of each wrapper setup. Of the other options only `--list`, `--ticket`, `--max-turns`, `--session-minutes` and `--build-minutes` are taken, and no setup | Runs the setups |
 | `--review-test <list>` | Runs [the review test](#the-review-test) with each model of the comma-separated list, such as `haiku,gpt-oss:20b`. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken, and no setup | Runs the setups |
 | `--reference` | [Writes the reference solutions](#write-a-reference) of all or the named tickets. Refused with a setup, `--builds bwrap` or another of these tasks | Runs the setups |
 | `--check-launch` | [Prints the hashes of what Claude Code sends first](#how-claude-code-starts), to compare computers. Takes no other option and no setup | Runs the setups |
@@ -74,7 +75,7 @@ This writes the `reference.diff` of a ticket with a model, for all tickets or th
 Fable at high effort solves the ticket [with skills](#with-skills) as a continuous worker, its own reviews in subagents included, and never sees the hidden tests or the old reference. After its reply, fresh Fable sessions at high effort review the work, [as for a run](#with-a-reviewer), but with the skills and within the limits of the whole run. The changes under `src/` and `tests/` become the new `reference.diff` only if all of this holds:
 
 1. The solver never replied `BLOCKED`.
-2. The work passes both grades, with no path outside its folder.
+2. The work passes both grades, and [no call got through](#paths-outside-its-folder) to a path outside its folder.
 3. A review, at the latest the fourth, ends with `Verdict: Clean`.
 4. The stored change alone, on a fresh start, passes both grades too.
 
@@ -92,7 +93,7 @@ With a setup such as `haiku@low/opus@high`, the work is reviewed before it is gr
 
 It ends with `Verdict: Clean`, with a last line that is neither of the two (`Unreadable`), or with the fourth review: the writer fixes at most 3 times. Then the work is graded as always. The verdict does not decide whether the run passes.
 
-The limits of a session hold for each review, and for the writer and all its fixes together. A reviewer that reaches a limit, or uses a path outside its folder, fails the run as the writer would. A fix that runs out of the writer's time before its first answer counts as the time cap. A setup that names the same model twice is a self-review, in a fresh session too.
+The limits of a session hold for each review, and for the writer and all its fixes together. A reviewer that reaches a limit fails the run as the writer would, and a [hole in the guard](#paths-outside-its-folder) it gets through throws the run out too. A fix that runs out of the writer's time before its first answer counts as the time cap. A setup that names the same model twice is a self-review, in a fresh session too.
 
 ## With skills
 
@@ -136,7 +137,7 @@ How a Claude session's requests are counted was tried with Claude Code 2.1.358: 
 
 Any model name that is not one of Claude's is a model that Ollama serves, as writer, as reviewer or as both. Its level is `nothink` (usual) or `think`. Set up [the sandbox](#builds-in-the-sandbox), start Ollama and pull the model first. The context size is the one Ollama runs it with.
 
-Each session of a local model runs in a new sandbox, and so does each fix after a review. The sandbox shares only [the work folder](#the-folder-a-model-works-in) and reaches only the runner's proxy, at port 11500. Inside, nothing is refused: there is no shell list, no guard and no path flag. A Claude model in the same setup still runs on this computer, but the build place must be the sandbox: `--builds local` and `bwrap` are refused.
+Each session of a local model runs in a new sandbox, and so does each fix after a review. The sandbox shares only [the work folder](#the-folder-a-model-works-in) and reaches only the runner's proxy, at port 11500. Inside, nothing is refused: there is no shell list, no guard and no path check. A Claude model in the same setup still runs on this computer, but the build place must be the sandbox: `--builds local` and `bwrap` are refused.
 
 The runner trusts nothing such a session leaves. It takes only the plain files of the copy, no links or pipes, into a new copy, with every instruction and settings file as in the start, before it makes the diff, asks a reviewer or grades. Only a local reviewer in a [handoff](#with-skills) also gets the writer's git history and `origin`, as plain files.
 
@@ -190,6 +191,18 @@ To try a session without Ollama, a mock server answers as Ollama does, from a sc
 
 The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `{"tool": {"name": "Read", "input": {...}}}` or `{"error": {"status": 500, "message": "..."}}`, and may name the `inputTokens` it reports. After the list it keeps answering with one fixed text. Its code is that of the tests, in [Mocks](ModelBench.Tests/Mocks): after a change there, the tests name the new `MocksHash` line for [MockServer.cs](mock-server/MockServer.cs), which makes `dotnet run` build it again.
 
+## The rehearsal
+
+Before a long run on the PC, one short run of each wrapper setup shows what is broken. From the repository root:
+
+    dotnet run --project tools/model-bench/ModelBench -- --rehearse
+
+It runs each wrapper without skills and in each skill mode built for it, one after the other, once on `3-1-tool-condition` with `gpt-oss:20b@nothink`. Name another local model after `--rehearse`; `gpt-oss=20b@nothink`, as results folders write it, is accepted too. `--list` only names the setups and starts no model, sandbox or `claude`. A run needs what every run of a local model needs: [the template](#builds-in-the-sandbox) prepared and Ollama running with the model pulled. The setups with skills also need a logged-in `claude`, which is asked for the names of the Claude models.
+
+A setup passes if its run was stored, the model gave output, and neither the wrapper (`WrapperError`) nor the model server (`ModelError`) broke. Whether the model solved the ticket does not matter, and neither does a reached limit. A setup that fails does not stop the others. The summary at the end names each one, and the exit code is 1 if any failed.
+
+A session has 5 turns and 3 minutes; with skills a whole run, all its sessions together, has 30 turns and 12 minutes. A build or test run has 10 minutes. `--max-turns`, `--session-minutes`, `--build-minutes` and `--ticket` change these for one call. The benchmark's own limits stay. Every call runs everything afresh and keeps its results in `bench-results/rehearsal/`, which the report and the stages do not read. A stored run of a failed setup has its transcripts and `requests.log` there. A stopped run keeps its files under `unfinished/` in its run folder there: the transcripts, `stopped.jsonl` (the last one) and `change.diff`.
+
 ## The first stage
 
     dotnet run --project tools/model-bench/ModelBench -- --wrappers claude --models gpt-oss:20b,qwen3:8b
@@ -232,9 +245,10 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 
 | End | What happens |
 |---|---|
-| The writer ends by itself, and the reviews are over | Graded, then stored as passed or as failed: `OutsidePath`, `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
+| The writer ends by itself, and the reviews are over | Graded, then stored as passed or as failed: `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
 | A local model causes an error of the server, such as a malformed tool call, or its wrapper fails after the server answered | Stored as failed with `ModelError` or `WrapperError`, not graded |
+| A call with a path outside its folder [got through](#paths-outside-its-folder) | Nothing is stored and the runner stops. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
 | Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone or unable to load the model, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing |
 
@@ -272,12 +286,17 @@ The settings of the hook and its log lie in `modelbench/guard-…` of the tempor
 
 ## Paths outside its folder
 
-A run in which the model gave a tool a path outside its [work folder](#the-folder-a-model-works-in) fails with `OutsidePath`, also when the call was refused. It is graded all the same. `Flags` in the result names each tool and path; a run that reached a limit keeps that reason and has its flags too.
+A call with a path outside the model's [work folder](#the-folder-a-model-works-in) is either stopped or gets through.
+
+- **Stopped:** the guard or Claude Code refused it, or it has no result. The grades decide the run. `Flags` in the result names each tool and path, and the report lists them for each run.
+- **Got through:** it has a result and was not refused, so this is a hole in the guard. It says nothing about the model, so the run is stored neither as passed nor as failed, no further session of it starts, and the runner prints the call and stops, or in a stage goes on as in [How a run ends](#how-a-run-ends). The calls and transcripts are kept in `guard-holes/<folder of the run>/<number>/` of the results folder, for a reference in that of `references/`. The report lists them under "Holes in the guard, to fix" until you delete that folder. The same command makes the run again.
+
+What counts as a path outside:
 
 - Checked are the paths of `Read`, `Edit`, `Write`, `Glob` and `Grep` and those in shell commands. [In bubblewrap](#builds-in-bubblewrap), those in shell commands are not checked. `~`, `$HOME`, Windows paths and links are followed. A path is refused if it leads outside with these expanded or taken literally, or if the guard cannot tell where its links lead.
 - The guard itself allows the file tools in the run's temporary folder, `../tmp`. It lies outside the copy, where Claude Code would otherwise ask first and, as nobody can answer, deny the call.
 - Allowed outside are the null device and the files in which Claude Code saves long output of the same session.
-- Reading the .NET install folders is allowed too: below the root of the .NET that runs the guard, `/usr/share/dotnet`, `/usr/lib/dotnet` and `~/.dotnet`. A root inside your home folder counts only with `host`, `library-packs`, `metadata`, `packs`, `sdk`, `sdk-manifests`, `shared` and `templates`. Reading is `Read`, `Glob`, `Grep` and the paths given to `ls`, `cat`, `grep`, `head`, `tail`, `wc` and `sha256sum`. Writing there, also with a redirect, is flagged.
+- Reading the .NET install folders is allowed too: below the root of the .NET that runs the guard, `/usr/share/dotnet`, `/usr/lib/dotnet` and `~/.dotnet`. A root inside your home folder counts only with `host`, `library-packs`, `metadata`, `packs`, `sdk`, `sdk-manifests`, `shared` and `templates`. Reading is `Read`, `Glob`, `Grep` and the paths given to `ls`, `cat`, `grep`, `head`, `tail`, `wc` and `sha256sum`. Writing there, also with a redirect, counts as outside.
 - In a command, search patterns, text for `echo` and here-documents do not count as paths. The arguments of `grep` are read as GNU grep reads them, also shortened options, `--` and a pattern given after the files. A path inside other quoted text, such as a script for `python3 -c`, is not found. The guard refuses such a command anyway.
 
 ## How work is graded
@@ -297,7 +316,7 @@ Both grades always run, each in a new folder that is thrown away. Only the exit 
 
 ## Builds in the sandbox
 
-With `--builds sandbox`, the usual place, each build and test that grades a run, and the check before a review, runs in a new [Docker Sandbox](https://docs.docker.com/sandboxes/get-started/) (`sbx`), made from a template that holds the .NET SDK and the packages. The session of a Claude model and what it builds itself run on your computer, that of [a local model](#local-models) in a sandbox of its own.
+With `--builds sandbox`, the usual place, each build and test that grades a run, and the check before a review, runs in a new [Docker Sandbox](https://docs.docker.com/sandboxes/get-started/) (`sbx`), made from a template that holds the .NET SDK and the packages. The session of a Claude model and what it builds itself run on your computer, that of [a local model](#local-models) in a sandbox of its own. If `sbx rm` fails after a run that ran, it is tried once more; if it still fails, the run is kept and the grade log of its build says so in a `== Warning:` line (the check before a review and a local session's run do not record it). The same goes for a boot-id read after the command that fails twice. A changed boot id still loses the run.
 
 Set it up once:
 
@@ -354,7 +373,7 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 - Setups with skills or a local model are refused. [The review test](#the-review-test) refuses a local model and leaves out the reviews with skills.
 - The model's shell may run any command. [The guard](#what-its-shell-may-run) checks neither what it says nor its paths, but hands it back to Claude Code so that it runs inside. The log and the transcript keep the command the model gave.
 - Each command starts in the copy, and what it leaves elsewhere, in `/tmp` too, is gone when it ends. The prompt begins with a note that says so.
-- `Read`, `Edit`, `Write`, `Glob` and `Grep` run outside, so [their paths](#paths-outside-its-folder) are checked as always. A `Read` of a file in `/tmp` is refused, and the run fails with `OutsidePath`.
+- `Read`, `Edit`, `Write`, `Glob` and `Grep` run outside, so [their paths](#paths-outside-its-folder) are checked as always. A `Read` of a file in `/tmp` is refused: the grades still decide the run, and the report names the call.
 - The copy's `.git` cannot be written, so `git add`, `commit`, `stash` and `restore` fail.
 - Programs that the system links through `/etc/alternatives`, on Debian and Ubuntu `awk` and `which` for two, run inside if they lie in `/usr`.
 
@@ -384,7 +403,7 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 | `check.log` | What both grades printed, and each weakened rule. Empty if the run was not graded |
 | `transcript-1.jsonl` | The standard output of the writer's session. With a reviewer, `transcript-2.jsonl` is the first review, `transcript-3.jsonl` the first fix, and so on |
 | `requests.log` | Only for a local model: [a line per request](#what-a-run-records) |
-| `unfinished/` | What a run without a result keeps: `change.diff` as it stood before each grade or when the session ended, the transcripts and `requests.log`, `stopped.jsonl` (the last transcript) when a session ended broken or at a usage limit, and `keep-error.txt` if the change could not be read. A run without a result is not counted. A stored result removes the folder, and so does the next attempt of the same run |
+| `unfinished/` | What a run without a result keeps: `change.diff` as it stood before each grade or when the session ended, the transcripts and `requests.log`, `stopped.jsonl` (the last transcript) when a session ended broken, at a usage limit or with a hole in the guard, and `keep-error.txt` if the change could not be read. A run without a result is not counted. A stored result removes the folder, and so does the next attempt of the same run |
 
 `scores/<ticket>/<hash of the change>.json` holds a [score](#score-the-changes), and `scores/findings/<hash>.json` [whether a finding names a planted defect](#match-the-findings).
 
@@ -435,7 +454,7 @@ After a new Fable model, run `--judge` again before `--report`: the report shows
 
     dotnet run --project tools/model-bench/ModelBench -- --report
 
-It prints two tables of the stored results and saves them as `report.md` in the results folder. Runs of a ticket that has changed or is gone are left out and named.
+It prints two tables of the stored results and saves them as `report.md` in the results folder. Below them it lists, run by run, the [stopped calls](#paths-outside-its-folder) of current runs, reference runs and reviews, and every hole in the guard that is still kept. Runs of a ticket that has changed or is gone are left out and named.
 
 A row stands for one setup, tier, build place and `Key`. The key is short for all that a run depends on beside its ticket, so runs that differ there are never added up.
 
@@ -445,8 +464,7 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 | Passed, not followed | With skills, the passed runs that did not [follow the workflow](#with-skills). `none` without skills |
 | Runs made | Stored runs |
 | Regraded | `yes` if a run of the row was [graded again](#grade-local-results-again) |
-| Flagged | Runs with a flag |
-| Flagged, both grades passed | Those of them whose work passed the hidden tests and the check |
+| Runs with refused calls | Runs with a [stopped call](#paths-outside-its-folder) |
 | Check failures | Graded runs that did not pass the project's check |
 | Failures | Runs per failure reason |
 | Wrapper versions | The versions of Claude Code. Runs of differing versions count together |

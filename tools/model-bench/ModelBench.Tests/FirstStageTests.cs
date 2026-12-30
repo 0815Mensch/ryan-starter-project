@@ -91,6 +91,19 @@ public sealed class FirstStageTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_hole_in_the_guard_counts_toward_the_runs_that_end_the_stage()
+    {
+        MockSessions holed = new MockSessions(request =>
+            MockOutsideRead.GotThrough(request, MockSessions.ReadFixture("session.jsonl")));
+
+        await RunStageAsync(holed, Wrappers);
+
+        Assert.Equal(3, holed.Requests.Count);
+        Assert.Equal(3, new HoleStore(ResultsFolder).ReadAll().Count);
+        Assert.Empty(new ResultStore(ResultsFolder).ReadAll());
+    }
+
+    [Fact]
     public async Task Assert_a_run_that_stores_nothing_does_not_end_the_stage()
     {
         int calls = 0;

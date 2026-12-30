@@ -39,8 +39,11 @@ public sealed class RoleSession(
         TimeSpan wall = Stopwatch.GetElapsedTime(startedAt);
         budget.Spent.Add(run.Turns, wall);
         _next = start with { ResumeId = run.Transcript.SessionId };
-        record.Add(start.Role, run, FindFlags(run), wall);
-        return ReadOutcome(run, hasSpentBefore);
+        OutsideCalls outside = FindOutsideCalls(run);
+        record.Add(start.Role, run, outside.Stopped, wall);
+        return outside.GotThrough.Count > 0
+            ? new GuardHole(outside.GotThrough)
+            : ReadOutcome(run, hasSpentBefore);
     }
 
     public Workspace Workspace => place.Workspace;
@@ -52,8 +55,8 @@ public sealed class RoleSession(
             ? Takeover.Create(place.Workspace, record.CreateFolder("takeover"))
             : new TakenOver(place.Workspace, HasTouchedRules: false);
 
-    private IReadOnlyList<string> FindFlags(SessionRun run) =>
-        GuardHook.FindOutsidePaths(
+    private OutsideCalls FindOutsideCalls(SessionRun run) =>
+        GuardHook.FindOutsideCalls(
             run.Transcript,
             place.Guard.LogFile,
             place.Workspace.WorkFolder,

@@ -24,6 +24,14 @@ public sealed class ReviewStore(string resultsFolder)
             slot.Setup,
             slot.Repeat.ToString(CultureInfo.InvariantCulture));
 
+    public static string Name(ReviewResult result) => string.Join(
+        '/',
+        PlaceFolders[result.Place],
+        result.Ticket,
+        result.Case,
+        result.Setup,
+        result.Repeat.ToString(CultureInfo.InvariantCulture));
+
     public void Save(ReviewResult result)
     {
         ReviewSlot slot = new ReviewSlot(
@@ -66,6 +74,8 @@ public sealed record ReviewResult(
     public FirstRequest? FirstRequest { get; init; }
 
     public IReadOnlyList<RoleSurface> LaunchSurfaces { get; init; } = [];
+
+    public IReadOnlyList<string> Flags { get; init; } = [];
 }
 
 public sealed record ReviewSlot(string Ticket, string Case, string Setup, int Repeat);

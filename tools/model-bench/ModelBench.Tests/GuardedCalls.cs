@@ -21,6 +21,16 @@ internal static class GuardedCalls
     public static string FormatResult(string id, string content) =>
         FormatEvent("user", new { type = "tool_result", tool_use_id = id, content });
 
+    public static string FormatRefusal(string id) => JsonSerializer.Serialize(new
+    {
+        type = "user",
+        message = new
+        {
+            content = new[] { new { type = "tool_result", tool_use_id = id, content = "Outside your folder" } },
+        },
+        tool_result_meta = new[] { new { id, non_execution_kind = "permission-rule" } },
+    });
+
     private static string FormatCall<T>(string id, string tool, T input) =>
         FormatEvent("assistant", new { type = "tool_use", id, name = tool, input });
 

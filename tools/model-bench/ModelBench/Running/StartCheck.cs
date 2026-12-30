@@ -69,6 +69,7 @@ public sealed class StartCheck(ISessionRunner sessions) : IStartCheck
     {
         ModelFailed failed => $"{failed.Reason}",
         Broken broken => broken.Reason,
+        GuardHole hole => hole.Message,
         _ => $"{outcome}",
     };
 

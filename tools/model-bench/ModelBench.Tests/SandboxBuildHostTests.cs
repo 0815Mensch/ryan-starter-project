@@ -36,6 +36,20 @@ public sealed class SandboxBuildHostTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_warning_of_a_run_that_ran_reaches_the_build()
+    {
+        SandboxBuildHost host = CreateHost(
+            MockSandbox.Answering(
+                new Sandbox.Ran(new Finished(ExitCode: 0, Output: "built", Errors: ""), Warning: "not removed")));
+
+        BuildRun run = await host.RunAsync(_folder.Path, CreateRequest());
+
+        Assert.Equal(
+            new Grading.Ran(new Finished(ExitCode: 0, Output: "built", Errors: ""), Warning: "not removed"),
+            run);
+    }
+
+    [Fact]
     public async Task Assert_a_lost_sandbox_is_a_lost_build()
     {
         SandboxBuildHost host = CreateHost(MockSandbox.Answering(new Sandbox.Lost("no sbx")));

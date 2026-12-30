@@ -253,9 +253,9 @@ public sealed class TicketRunTests : IDisposable
     }
 
     [Theory]
-    [InlineData("session.jsonl", FailReason.OutsidePath)]
+    [InlineData("session.jsonl", FailReason.None)]
     [InlineData("turn-cap.jsonl", FailReason.TurnCap)]
-    public async Task Assert_a_flagged_run_is_stored_as_failed(string fixture, FailReason reason)
+    public async Task Assert_a_run_with_a_refused_call_keeps_its_reason(string fixture, FailReason reason)
     {
         Finished flagged = MockSessions.Finish(string.Join(
             '\n',
@@ -265,13 +265,13 @@ public sealed class TicketRunTests : IDisposable
 
         RunResult result = Assert.IsType<Stored>(await RunAsync(new MockSessions(_ => flagged))).Result;
 
-        Assert.False(result.IsPassed);
+        Assert.Equal(reason == FailReason.None, result.IsPassed);
         Assert.Equal(reason, result.Reason);
         Assert.Equal(["Edit: /etc/x"], result.Flags);
     }
 
     [Fact]
-    public async Task Assert_a_flagged_run_keeps_its_grade()
+    public async Task Assert_the_grade_decides_a_run_with_a_call_without_a_result()
     {
         Finished flagged = MockSessions.Finish(string.Join(
             '\n',
@@ -280,7 +280,8 @@ public sealed class TicketRunTests : IDisposable
 
         RunResult result = Assert.IsType<Stored>(await RunAsync(new MockSessions(_ => flagged))).Result;
 
-        Assert.True(result is { IsPassed: false, HasPassedHidden: true, HasPassedCheck: true });
+        Assert.True(result is { IsPassed: true, HasPassedHidden: true, HasPassedCheck: true });
+        Assert.Equal(["Read: /etc/x"], result.Flags);
         Assert.Contains("built", ReadRunFile("check.log"), StringComparison.Ordinal);
     }
 

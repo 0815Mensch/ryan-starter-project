@@ -34,13 +34,32 @@ public sealed class DockerSandbox(
         }
         finally
         {
-            removal = await program.RemoveSandboxAsync(name);
+            removal = await UpToTwiceAsync(() => program.RemoveSandboxAsync(name), IsRemoved);
         }
 
-        return run is Lost || removal is Finished { ExitCode: 0 }
-            ? run
-            : new Lost($"The sandbox {name} could not be removed: {Describe(removal)}");
+        if (run is not Ran ran || IsRemoved(removal))
+        {
+            return run;
+        }
+
+        string warning = $"The sandbox {name} could not be removed: {Describe(removal)}";
+        return ran with { Warning = JoinWarnings(ran.Warning, warning) };
     }
+
+    private static async Task<ProcessOutcome> UpToTwiceAsync(
+        Func<Task<ProcessOutcome>> attempt,
+        Func<ProcessOutcome, bool> isDone)
+    {
+        ProcessOutcome first = await attempt();
+        return isDone(first) ? first : await attempt();
+    }
+
+    private static bool IsRemoved(ProcessOutcome removal) => removal is Finished { ExitCode: 0 };
+
+    private static string JoinWarnings(string warnings, string warning) =>
+        warnings.Length == 0 ? warning : $"{warnings}\n{warning}";
+
+    private static bool IsStartRead(ProcessOutcome read) => read is Finished { ExitCode: 0, Output.Length: > 0 };
 
     private static string[] ListCreateArguments(string name, string templateName, SandboxSpec spec) =>
     [
@@ -63,8 +82,16 @@ public sealed class DockerSandbox(
         .. command.Arguments,
     ];
 
-    private static string Describe(ProcessOutcome outcome) =>
-        outcome is TimedOut ? "sbx did not answer in time." : (outcome.Output + outcome.Errors).Trim();
+    private static string Describe(ProcessOutcome outcome)
+    {
+        if (outcome is TimedOut)
+        {
+            return "sbx did not answer in time.";
+        }
+
+        string text = (outcome.Output + outcome.Errors).Trim();
+        return text.Length == 0 ? "sbx printed nothing." : text;
+    }
 
     private async Task<SandboxRun> RunInNewAsync(string name, SandboxSpec spec, ProcessRequest command)
     {
@@ -81,26 +108,37 @@ public sealed class DockerSandbox(
         }
 
         ProcessOutcome start = await ReadStartAsync(name);
-        if (start is not Finished { ExitCode: 0, Output.Length: > 0 })
+        if (!IsStartRead(start))
         {
             return new Lost($"The sandbox does not say when it started: {Describe(start)}");
         }
 
         ProcessOutcome outcome = await program.RunCommandAsync(ListExecArguments(name, command), command);
-        return await IsLostAsync(name, start, outcome)
-            ? new Lost($"The sandbox was lost during {command.FileName}: {Describe(outcome)}")
-            : new Ran(outcome);
+        return await EndOfCommandAsync(name, command, start, outcome);
     }
 
-    private async Task<bool> IsLostAsync(string name, ProcessOutcome start, ProcessOutcome outcome)
+    private async Task<SandboxRun> EndOfCommandAsync(
+        string name,
+        ProcessRequest command,
+        ProcessOutcome start,
+        ProcessOutcome outcome)
     {
         if (outcome is NotStarted or Finished { ExitCode: CouldNotRunExitCode })
         {
-            return true;
+            return new Lost($"The sandbox was lost during {command.FileName}: {Describe(outcome)}");
         }
 
-        ProcessOutcome startAfterwards = await ReadStartAsync(name);
-        return startAfterwards is not TimedOut && startAfterwards.Output != start.Output;
+        ProcessOutcome startAfterwards = await UpToTwiceAsync(() => ReadStartAsync(name), IsStartRead);
+        if (!IsStartRead(startAfterwards))
+        {
+            return new Ran(
+                outcome,
+                $"The sandbox did not say whether it started again, so its run is kept: {Describe(startAfterwards)}");
+        }
+
+        return startAfterwards.Output == start.Output
+            ? new Ran(outcome)
+            : new Lost($"The sandbox was lost during {command.FileName}: {Describe(outcome)}");
     }
 
     private Task<ProcessOutcome> ReadStartAsync(string name) =>

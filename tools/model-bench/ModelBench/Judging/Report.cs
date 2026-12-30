@@ -1,5 +1,4 @@
 using System.Globalization;
-using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
@@ -26,8 +25,7 @@ public static class Report
         new Column<Row>("Passed, not followed", CountNotFollowed),
         new Column<Row>("Runs made", row => Format(row.Runs.Count)),
         new Column<Row>("Regraded", row => row.Runs.Any(run => run.RegradedFrom.Length > 0) ? "yes" : "no"),
-        new Column<Row>("Flagged", row => Format(row.Runs.Count(run => run.Flags.Count > 0))),
-        new Column<Row>("Flagged, both grades passed", row => Format(row.Runs.Count(IsFlaggedOnly))),
+        new Column<Row>("Runs with refused calls", row => Format(row.Runs.Count(run => run.Flags.Count > 0))),
         new Column<Row>("Check failures", row => Format(row.Runs.Count(HasFailedCheck))),
         new Column<Row>("Failures", row => ListFailures(row.Runs)),
         new Column<Row>("Wrapper versions", row => ListVersions(row.Runs.SelectMany(run => run.Versions))),
@@ -85,8 +83,7 @@ public static class Report
 
     public static string Write(ReportInputs inputs)
     {
-        ILookup<bool, RunResult> isCurrent = inputs.Results.ToLookup(run =>
-            inputs.CurrentTicketKeys.TryGetValue(run.Ticket, out string? key) && key == run.Key.Ticket);
+        ILookup<bool, RunResult> isCurrent = inputs.Results.ToLookup(inputs.IsCurrent);
         Row[] rows = GroupRows(isCurrent[true], inputs.Scores.ToDictionary(score => score.Run));
         string[] reviews = [.. WriteReviews(inputs)];
         string[] blocks =
@@ -95,6 +92,8 @@ public static class Report
             .. SayLeftOut(isCurrent[false]),
             .. rows.Length == 0 && reviews.Length > 0 ? [] : WriteTables(rows),
             .. reviews,
+            .. ReportCalls.Refused(inputs, isCurrent[true]),
+            .. ReportCalls.Holes(inputs.Holes),
         ];
         return string.Join("\n\n", blocks) + "\n";
     }
@@ -243,9 +242,6 @@ public static class Report
             ? Format(row.Runs.Count(run => run.IsPassed && !run.WorkflowFollowed))
             : "none";
 
-    private static bool IsFlaggedOnly(RunResult run) =>
-        run is { Flags.Count: > 0, HasPassedHidden: true, HasPassedCheck: true };
-
     private static bool HasFailedCheck(RunResult run) => !run.HasPassedCheck && !RunResult.IsSessionLimit(run.Reason);
 
     private static string ListFailures(IReadOnlyList<RunResult> runs) =>
@@ -323,30 +319,4 @@ public static class Report
     }
 
     private sealed record CaseRow(string Case, ReviewRow Row);
-}
-
-public sealed record ReportInputs(
-    IReadOnlyList<RunResult> Results,
-    IReadOnlyDictionary<string, string> CurrentTicketKeys,
-    IReadOnlyList<RunScore> Scores,
-    IReadOnlyList<ReviewResult> Reviews,
-    IReadOnlyList<FindingMatch> Matches,
-    CurrentCases CurrentCaseKeys)
-{
-    public static ReportInputs Read(RepositoryFiles files, string resultsFolder)
-    {
-        IReadOnlyList<RunResult> results = new ResultStore(resultsFolder).ReadAll();
-        HashSet<string> ran = results.Select(result => result.Ticket).ToHashSet(StringComparer.Ordinal);
-        Dictionary<string, string> ticketKeys = Ticket.ReadAll(files.BenchFolder)
-            .Where(ticket => ran.Contains(ticket.Name))
-            .ToDictionary(ticket => ticket.Name, ticket => RunKey.HashTicket(files, ticket), StringComparer.Ordinal);
-        IReadOnlyList<ReviewResult> reviews = new ReviewStore(resultsFolder).ReadAll();
-        return new ReportInputs(
-            results,
-            ticketKeys,
-            new RunScores(files, resultsFolder).Find(results, ticketKeys),
-            reviews,
-            new MatchStore(resultsFolder).ReadAll(),
-            CurrentCases.Read(files, reviews));
-    }
 }

@@ -142,7 +142,7 @@ public sealed class SkilledRunTests
     }
 
     [Fact]
-    public async Task Assert_an_outside_path_of_a_subagent_is_flagged()
+    public async Task Assert_an_outside_path_of_a_subagent_is_named()
     {
         using MockReviewedRun run = new MockReviewedRun
         {
@@ -154,7 +154,7 @@ public sealed class SkilledRunTests
         RunResult result = await run.RunToResultAsync();
 
         Assert.Equal(["Read: /etc/x"], result.Flags);
-        Assert.Equal(FailReason.OutsidePath, result.Reason);
+        Assert.Equal(FailReason.None, result.Reason);
         Assert.DoesNotContain("/etc/x", run.ReadRunFile("transcript-1.jsonl"), StringComparison.Ordinal);
     }
 

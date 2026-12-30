@@ -256,7 +256,7 @@ public sealed class ReviewLoopTests
     }
 
     [Fact]
-    public async Task Assert_an_outside_path_of_the_reviewer_fails_the_run()
+    public async Task Assert_an_outside_path_of_the_reviewer_without_a_result_is_named()
     {
         using MockReviewedRun run = new MockReviewedRun();
         run.AddReview(MockSessions.Finish(string.Join(
@@ -266,7 +266,7 @@ public sealed class ReviewLoopTests
 
         RunResult result = await run.RunToResultAsync();
 
-        Assert.Equal(FailReason.OutsidePath, result.Reason);
+        Assert.Equal(FailReason.None, result.Reason);
         Assert.Equal(["Read: /etc/x"], result.Flags);
     }
 

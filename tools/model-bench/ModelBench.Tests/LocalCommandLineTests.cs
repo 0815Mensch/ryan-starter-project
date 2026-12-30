@@ -4,6 +4,7 @@ using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -128,6 +129,48 @@ public sealed class LocalCommandLineTests : IDisposable
         Assert.Equal(ExitCode.Stopped, exitCode);
         Assert.Contains("# First stage", _output.ToString(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Assert_a_rehearsal_runs_afresh_with_short_limits_apart_from_the_benchmark()
+    {
+        await using MockModelServer server = await MockModelServer.StartAsync();
+        MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+        _repository.AddTicket("3-1-tool-condition");
+        CommandLine command = CreateCommandLine(claude, server.Address);
+        string[] arguments = ["--rehearse", MockModelServer.Model];
+        await command.RunAsync(arguments, _repository.Files.ProjectFolder);
+        int askedByTheFirst = CountModelRequests(server);
+        string leftover = LeaveInRehearsal(Wrapper.OpenCode);
+
+        ExitCode exitCode = await command.RunAsync(arguments, _repository.Files.ProjectFolder);
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.Contains("passed  claude, without skills", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("failed  opencode, without skills", _output.ToString(), StringComparison.Ordinal);
+        Assert.Equal(2 * askedByTheFirst, CountModelRequests(server));
+        Assert.False(File.Exists(leftover));
+        Assert.Contains(_sbx.Calls, call => call.Contains("--max-turns 5", StringComparison.Ordinal));
+        string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName);
+        Assert.Empty(new ResultStore(results).ReadAll());
+        RunResult result = Assert.Single(new ResultStore(Path.Combine(results, "rehearsal")).ReadAll());
+        Assert.Equal("gpt-oss=20b@nothink", result.Setup);
+    }
+
+    private string LeaveInRehearsal(Wrapper wrapper)
+    {
+        ModelChoice model = ModelChoice.Parse(MockModelServer.Model);
+        Setup setup = new Setup(model, new NoReviewer(), ReviewMethod.WithoutSkills) { Wrapper = new Named(wrapper) };
+        ResultStore store =
+            new ResultStore(Path.Combine(_repository.Files.Root, ResultStore.FolderName, "rehearsal"));
+        string folder = store.RunFolder("3-1-tool-condition", setup, repeat: 1, BuildPlace.Sandbox);
+        Directory.CreateDirectory(folder);
+        string leftover = Path.Combine(folder, "leftover.txt");
+        File.WriteAllText(leftover, string.Empty);
+        return leftover;
+    }
+
+    private static int CountModelRequests(MockModelServer server) =>
+        server.Requests.Count(request => request.Path == ProxyFixture.Messages);
 
     private CommandLine CreateCommandLine(MockSessions claude, Uri modelServer)
     {
