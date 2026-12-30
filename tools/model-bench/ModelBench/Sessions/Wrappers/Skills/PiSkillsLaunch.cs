@@ -49,9 +49,9 @@ public sealed class PiSkillsLaunch : IWrapperLaunch
     {
         foreach (FileInfo file in source.EnumerateFiles("*", FileSystemEntries.EveryPlainFile))
         {
-            string copy = Path.Combine(target, Path.GetRelativePath(source.FullName, file.FullName));
-            Directory.CreateDirectory(Path.Combine(copy, ".."));
-            file.CopyTo(copy);
+            string targetFile = Path.Combine(target, Path.GetRelativePath(source.FullName, file.FullName));
+            Directory.CreateDirectory(Path.Combine(targetFile, ".."));
+            file.CopyTo(targetFile);
         }
     }
 
