@@ -149,10 +149,7 @@ public sealed class ReviewTest
     private Workspace CreateCopy(PlannedReview planned, TemporaryFolder folder)
     {
         Workspace copy = Workspace.Create(_bench.Files, planned.Ticket, folder, planned.Setup.NeededCopy);
-        foreach (string diff in planned.Case.Diffs)
-        {
-            copy.Apply(diff);
-        }
+        planned.Case.ApplyTo(copy);
 
         return copy;
     }

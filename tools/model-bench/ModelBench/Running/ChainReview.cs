@@ -43,10 +43,7 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
         Directory.CreateDirectory(Path.Combine(spec, ".."));
         File.WriteAllText(spec, ticket.Text.ReplaceLineEndings("\n"));
         SkillCopy.Commit(copy, message: "The ticket as the spec");
-        foreach (string diff in reviewCase.Diffs)
-        {
-            copy.Apply(diff);
-        }
+        reviewCase.ApplyTo(copy);
 
         SkillCopy.Commit(copy, message: "The change to review");
         FillOrigin(copy);

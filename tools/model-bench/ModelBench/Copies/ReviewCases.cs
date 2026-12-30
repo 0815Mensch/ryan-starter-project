@@ -42,7 +42,16 @@ public static class ReviewCases
     }
 }
 
-public sealed record ReviewCase(string Name, IReadOnlyList<string> Diffs, Planted Defect);
+public sealed record ReviewCase(string Name, IReadOnlyList<string> Diffs, Planted Defect)
+{
+    public void ApplyTo(Workspace copy)
+    {
+        foreach (string diff in Diffs)
+        {
+            copy.Apply(diff);
+        }
+    }
+}
 
 public abstract record Planted
 {
