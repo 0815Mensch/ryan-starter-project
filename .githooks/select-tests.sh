@@ -85,7 +85,6 @@ list_ignored_inputs() {
   esac
 }
 
-# True when the file given first matches one of the patterns given after it.
 matches_any() {
   matched_file=$1
   shift
@@ -101,6 +100,7 @@ matches_any() {
 
 is_any_changed() {
   while IFS= read -r changed_file; do
+    # Split on purpose: one word per pattern.
     # shellcheck disable=SC2086
     matches_any "$changed_file" $ignored_inputs && continue
     matches_any "$changed_file" "$@" && return 0

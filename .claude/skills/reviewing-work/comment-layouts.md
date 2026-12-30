@@ -103,6 +103,8 @@ Verdict: **partly**. Everything that can run here passed.
 | `sh .githooks/check` (pre-push, `origin/main` `9f8e7d6` merged in) | passed, push exit 0 |
 | Broke `Invoice.Total` once | `Total_adds_tax` failed, then passed after restore |
 
+**CI**: not waited for
+
 **Not tested**
 - Printing on the office printer: you
 
