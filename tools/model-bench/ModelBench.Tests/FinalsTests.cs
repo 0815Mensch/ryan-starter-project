@@ -36,6 +36,19 @@ public sealed class FinalsTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_later_run_does_not_stand_in_for_a_missing_screen_run()
+    {
+        await _finals.ScreenAsync(Wrappers);
+        await _finals.RunAsync(Wrappers, Wrapper.OpenCode);
+        _finals.DeleteRun(Wrapper.ClaudeCode, ReviewMethod.WithoutSkills, repeat: 1);
+        int before = _finals.Sessions;
+
+        Assert.IsType<FinalsRefused>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
+
+        Assert.Equal(before, _finals.Sessions);
+    }
+
+    [Fact]
     public async Task Assert_the_finals_refuse_fewer_than_two_wrappers()
     {
         await _finals.ScreenAsync([Wrapper.ClaudeCode]);
@@ -135,11 +148,12 @@ public sealed class FinalsTests : IDisposable
         ExitCode whole = await _finals.RunCommandAsync(Wrappers);
         _finals.DeleteRun(Wrapper.ClaudeCode, ReviewMethod.Handoff, repeat: 2);
         _finals.BreakSessions();
+        int written = _finals.Output.Length;
         ExitCode lacking = await _finals.RunCommandAsync(Wrappers);
 
         Assert.Equal(ExitCode.Done, whole);
         Assert.Equal(ExitCode.Stopped, lacking);
-        Assert.Contains("# Finals", _finals.Output, StringComparison.Ordinal);
+        Assert.Contains("# Finals", _finals.Output[written..], StringComparison.Ordinal);
     }
 
     [Fact]
