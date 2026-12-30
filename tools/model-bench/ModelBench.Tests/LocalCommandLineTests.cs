@@ -95,7 +95,7 @@ public sealed class LocalCommandLineTests : IDisposable
     {
         await using MockModelServer server = await MockModelServer.StartAsync();
         MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
-        foreach (string ticket in FirstStage.TicketNames)
+        foreach (string ticket in ScreenTickets.Names)
         {
             _repository.AddTicket(ticket);
         }
@@ -107,7 +107,7 @@ public sealed class LocalCommandLineTests : IDisposable
         Assert.True(exitCode == ExitCode.Done, _output.ToString());
         Assert.Contains("| claude | gpt-oss:20b@nothink |", _output.ToString(), StringComparison.Ordinal);
         string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName);
-        Assert.Equal(FirstStage.TicketNames.Count, new ResultStore(results).ReadAll().Count);
+        Assert.Equal(ScreenTickets.Names.Count, new ResultStore(results).ReadAll().Count);
         Assert.True(File.Exists(Path.Combine(results, StageReport.FileName)));
     }
 
@@ -118,7 +118,7 @@ public sealed class LocalCommandLineTests : IDisposable
         MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
         File.Delete(Path.Combine(_programs.Path, "claude"));
         WriteProgram("claude", "#!/bin/sh\nexit 1\n");
-        foreach (string ticket in FirstStage.TicketNames)
+        foreach (string ticket in ScreenTickets.Names)
         {
             _repository.AddTicket(ticket);
         }

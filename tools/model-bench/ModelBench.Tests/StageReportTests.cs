@@ -56,6 +56,17 @@ public sealed class StageReportTests
     }
 
     [Fact]
+    public void Assert_the_stage_report_names_the_screen_tickets()
+    {
+        StageReportResult report = Write(Call(Wrapper.OpenCode), []);
+
+        Assert.Contains(
+            ": 2-1-opening-hours, 3-1-tool-condition, 3-3-loan-limit, 4-1-reservation-queue.",
+            report.Markdown,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Assert_runs_outside_the_call_are_not_counted()
     {
         RunResult[] claude = [.. Runs(Wrapper.ClaudeCode, passed: 4)];
@@ -69,7 +80,7 @@ public sealed class StageReportTests
                 .. Runs(Wrapper.OpenCode, passed: 4, model: Qwen),
                 .. Runs(Wrapper.OpenCode, passed: 4).Select(run => run with { Repeat = 2 }),
                 .. Runs(Wrapper.OpenCode, passed: 4).Select(run => run with { Place = BuildPlace.Local }),
-                Template with { Ticket = "2-1-opening-hours", Setup = claude[0].Setup },
+                Template with { Ticket = "1-1-due-day-fee", Setup = claude[0].Setup },
             ]);
 
         Assert.Contains("| opencode | gpt-oss:20b@nothink | 1 of 4 |", report.Markdown, StringComparison.Ordinal);
