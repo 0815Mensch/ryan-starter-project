@@ -61,6 +61,9 @@ internal sealed class MockReference : IDisposable
 
     public string ReadReference() => File.ReadAllText(ReferenceFile);
 
+    public void ChangeReviewPrompt() =>
+        File.AppendAllText(Path.Combine(_repository.Files.BenchFolder, "review.md"), "changed\n");
+
     public Task<ReferenceResult> CreateOrDeleteAsync() =>
         CreateCommand().CreateOrDeleteAsync(_repository.ReadTicket());
 

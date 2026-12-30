@@ -68,7 +68,6 @@ public sealed class Reference(RepositoryFiles files, SolverSessions sessions, Ru
 
     private async Task<ReferenceResult> SolveAsync(Ticket ticket)
     {
-        ResultStore.EmptyRun(LocateRun(ticket));
         TicketRun run = new TicketRun(
             files,
             sessions.Runner,

@@ -15,7 +15,10 @@ public sealed class LocalModels(Uri serverAddress) : IDisposable
         Timeout = LoadLimit,
     };
 
-    private OllamaServer Server => new OllamaServer(_client);
+    private OllamaServer? _server;
+
+    // One server for the whole benchmark call, so that its version is asked once.
+    private OllamaServer Server => _server ??= new OllamaServer(_client);
 
     public static async Task<LoadedModel> ResolveAsync(
         ModelChoice claude,
