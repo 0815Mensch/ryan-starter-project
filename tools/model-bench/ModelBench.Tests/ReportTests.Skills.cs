@@ -1,4 +1,5 @@
 using ModelBench.Running;
+using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -22,9 +23,10 @@ public sealed partial class ReportTests
         await run.RunToResultAsync();
 
         Assert.True(ResultStore.TryRead(run.RunFolder, out RunResult? stored));
-        Assert.Equal(2, stored.Reviews);
-        RunResult second = Passed with { Setup = stored.Setup, Repeat = 2, Reviews = stored.Reviews };
-        string report = Write(Passed, second, second with { Repeat = 1, Reviews = 5 });
+        Assert.Equal(["spec", "combined"], stored.ReviewKinds);
+        RunResult second = Passed with { Setup = stored.Setup, Repeat = 2, ReviewKinds = stored.ReviewKinds };
+        RunResult first = second with { Repeat = 1, ReviewKinds = Enumerable.Repeat("code", 5).ToArray() };
+        string report = Write(Passed, second, first);
         Assert.Equal(["none", "5, 2"], ReportColumns.Read(report, "Reviews"));
     }
 
@@ -51,7 +53,7 @@ public sealed partial class ReportTests
             .. results.Select(result => Passed with
             {
                 Setup = result.Setup,
-                Reviews = result.Reviews,
+                ReviewKinds = result.ReviewKinds,
                 Usage = result.Usage,
             }),
         ]);
@@ -59,6 +61,19 @@ public sealed partial class ReportTests
         Assert.Equal(["none", "1", "1"], ReportColumns.Read(report, "Reviews"));
         Assert.Equal(["writer", "reviewer", "whole run", "writer", "whole run"], ReadTokens(report, "Role"));
         Assert.Equal(["20", "10", "30", "10", "10"], ReadTokens(report, "Output"));
+    }
+
+    [Fact]
+    public void Assert_the_report_shows_passed_but_not_followed_apart()
+    {
+        RunResult followed = Passed with { Setup = "haiku@low+skills", WorkflowFollowed = true };
+        RunResult skipped = followed with { Repeat = 2, WorkflowFollowed = false };
+        RunResult failed = skipped with { Repeat = 3, IsPassed = false, Reason = FailReason.TurnCap };
+
+        string report = Write(Passed, followed, skipped, failed);
+
+        Assert.Equal(["1 of 1", "2 of 3"], ReportColumns.Read(report, "Passed"));
+        Assert.Equal(["none", "1"], ReportColumns.Read(report, "Passed, not followed"));
     }
 
     private static string[] ReadTokens(string report, string header) =>

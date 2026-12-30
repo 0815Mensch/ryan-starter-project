@@ -49,6 +49,8 @@ public sealed class ModelProxy : IAsyncDisposable
 
     public IReadOnlyList<string> RequestLines => _log.Lines;
 
+    public IReadOnlyList<string> ReviewKinds => _tally.ReviewKinds;
+
     public static Task<ModelProxy> StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) =>
         StartAsync(new ProxySettings(server, model, contextSize, cap), SandboxNetwork.ModelProxyPort);
 
@@ -146,6 +148,7 @@ public sealed class ModelProxy : IAsyncDisposable
     private async Task PassOnAsync(HttpContext context, ModelApi api, JsonObject call)
     {
         _log.SeePassedOn(api, call);
+        _tally.SeeConversation(call);
         Uri target = new Uri(_settings.Server, context.Request.Path.Value + context.Request.QueryString.Value);
         using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, target);
         request.Content = new StringContent(call.ToJsonString(), Encoding.UTF8, MediaTypeNames.Application.Json);

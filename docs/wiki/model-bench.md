@@ -147,11 +147,17 @@ Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session 
 | Wrapper | Version | `AGENTS.md` in the first request | A skill's text after the skill tool | Tools offered |
 |---|---|---|---|---|
 | OpenCode | 1.19.6 | yes | yes | `bash`, `edit`, `glob`, `grep`, `read`, `skill`, `todowrite`, `write` |
+| Codex CLI | 0.180.0 | yes | yes, read with its shell: it has no skill tool | `exec_command`, `write_stdin`, `message_user`, `view_image`, `goals` |
 | Qwen Code | 0.32.0 | yes | yes | `edit`, `glob`, `grep_search`, `read_file`, `run_shell_command`, `skill`, `tool_call`, `tool_search`, `write_file` |
 
 - OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
 - A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
 - The only other host OpenCode asked was `registry.npmjs.org`, as without skills.
+- Codex CLI reads skills from `.agents/skills` of its home, so the runner copies the copy's `.claude/skills` there. Its own skills stay off.
+- Codex CLI lists each skill by name and path only, without its description, also with a context of 200,000 tokens. The skill list in `AGENTS.md` says when each one applies.
+- `--ignore-rules` does not drop `AGENTS.md`.
+- With `--no-subagents`, a call of `spawn_agent`, which starts subagents, was answered as unsupported, and no request came from it.
+- The other hosts Codex CLI asked were `github.com`, `api.github.com`, `chatgpt.com` and `ab.chatgpt.com`, the same as without skills.
 - For Qwen Code the folder held only the files the with-skills copy takes, not a whole clone, and the session was started by `QwenSkillsLaunch`.
 - Qwen Code does not read `.claude/skills`. It reads `.agents/skills` of its home folder, where the runner copies them. Its bundled skills are turned off by `skills.disabledLevels`: loading one fails.
 - Qwen Code started the server of a `.mcp.json` planted in the copy. With `mcp.excluded` it did not. The copy has no `.mcp.json` unless a session writes it. It does hold the repository's `.claude/settings.json`, and Qwen Code did not run a hook in it.

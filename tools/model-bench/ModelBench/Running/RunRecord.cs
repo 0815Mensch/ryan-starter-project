@@ -20,13 +20,19 @@ public sealed class RunRecord(string runFolder) : IDisposable
 
     private readonly List<string> _flags = [];
 
+    private readonly List<string> _writerReviews = [];
+
+    private readonly List<string> _askedReviews = [];
+
     public SessionTotals Totals { get; } = new SessionTotals();
 
     public TimeSpan Elapsed => Stopwatch.GetElapsedTime(_startedAt);
 
     public Spent Spent { get; } = new Spent();
 
-    public int WriterReviews { get; private set; }
+    public IReadOnlyList<string> WriterReviews => [.. _writerReviews];
+
+    public IReadOnlyList<string> AskedReviews => [.. _askedReviews];
 
     public int ReviewerSessions { get; private set; }
 
@@ -51,11 +57,17 @@ public sealed class RunRecord(string runFolder) : IDisposable
             _requests.AddRange(local.Seen.RequestLines);
         }
 
-        WriterReviews += role == Role.Writer ? run.Reviews : 0;
+        if (role == Role.Writer)
+        {
+            _writerReviews.AddRange(run.ReviewKinds);
+        }
+
         ReviewerSessions += role == Role.Reviewer ? 1 : 0;
         _transcripts.Add(run.Process.Output);
         _flags.AddRange(flags);
     }
+
+    public void AddAskedReview(string kind) => _askedReviews.Add(kind);
 
     public async Task SaveTranscriptsAsync(string folder)
     {
