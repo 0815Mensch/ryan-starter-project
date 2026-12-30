@@ -5,10 +5,21 @@ namespace ModelBench.Guard;
 
 public static partial class ShellRules
 {
+    private const string UnquotedStar =
+        "An unquoted * is a reason for this refusal. Quote it, such as '*Fee*', or write the names out.";
+
     public static ShellDecision Judge(string command, ShellScope scope) =>
         Judge(command, scope, currentFolder: scope.Copy);
 
-    public static ShellDecision Judge(string command, ShellScope scope, string currentFolder) => scope switch
+    public static ShellDecision Judge(string command, ShellScope scope, string currentFolder)
+    {
+        ShellDecision decision = JudgeByScope(command, scope, currentFolder);
+        return decision is Refused refused && ShellTokens.HasUnquotedStar(command)
+            ? new Refused($"{refused.Why}\n{UnquotedStar}")
+            : decision;
+    }
+
+    private static ShellDecision JudgeByScope(string command, ShellScope scope, string currentFolder) => scope switch
     {
         { Wrapper.IsSandbox: true } => new Allowed(),
         { Skills: SkillSet.None, CanBuild: true } => JudgeByList(command, scope),
@@ -54,7 +65,9 @@ public static partial class ShellRules
 
     private static ShellDecision JudgeProgram(string[] words, ShellScope scope) => words switch
     {
-        ["dotnet", .. string[] arguments] when DotnetArguments.AreAllowed(arguments, scope.Copy) => new Allowed(),
+        ["dotnet", .. string[] arguments]
+            when DotnetArguments.AreAllowed(arguments, path => ShellPath.IsInside(path, scope.Copy)) =>
+            new Allowed(),
         ["sh" or "bash", string script] when ShellPath.AreSame(script, StartScripts.CheckFile, scope.Copy) =>
             StartScripts.JudgeCheck(scope, scope.Copy),
         _ => RefuseUnlisted(scope),

@@ -4,8 +4,6 @@ namespace ModelBench.Tests;
 
 public sealed class ShellRulesTests : IDisposable
 {
-    private const string CopyMark = "<copy>";
-
     private readonly GuardedCopy _guarded = new GuardedCopy();
 
     public void Dispose() => _guarded.Dispose();
@@ -63,6 +61,7 @@ public sealed class ShellRulesTests : IDisposable
     [InlineData("dotnet build -c -bl")]
     [InlineData("dotnet build --no-restore=-bl")]
     [InlineData("dotnet test --project ../other")]
+    [InlineData("dotnet test \"<tmp>\"")]
     [InlineData("dotnet build \"<copy>-other/Toolshed.csproj\"")]
     [InlineData("dotnet build \"/p:PreBuildEvent=ls #/../../../../../..<copy>\"")]
     [InlineData("dotnet test \"--project=/p:PreBuildEvent=ls #/../../../../../..<copy>\"")]
@@ -148,6 +147,6 @@ public sealed class ShellRulesTests : IDisposable
 
     private ShellDecision Judge(string command) => Judge(command, _guarded.Scope);
 
-    private static ShellDecision Judge(string command, ShellScope scope) =>
-        ShellRules.Judge(command.Replace(CopyMark, scope.Copy, StringComparison.Ordinal), scope);
+    private ShellDecision Judge(string command, ShellScope scope) =>
+        ShellRules.Judge(_guarded.FillInPaths(command), scope);
 }

@@ -6,7 +6,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class RunKeyTests : IDisposable
+public sealed partial class RunKeyTests : IDisposable
 {
     private const string Bare = "haiku@low/sonnet@low";
 
