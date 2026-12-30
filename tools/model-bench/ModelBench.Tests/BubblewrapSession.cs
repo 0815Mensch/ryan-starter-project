@@ -20,7 +20,7 @@ internal sealed class BubblewrapSession : IDisposable
     public BubblewrapSession(BubblewrapFixture fixture)
     {
         _fixture = fixture;
-        _record = new RunRecord(_records.Path);
+        _record = new RunRecord(Path.Combine(_records.Path, "run"));
         Host = new MockBuildHost(MockBuildHost.Passing)
         {
             CreateWrapper = _ => new ShellWrapper(fixture.Words) { KeepsWorkFolder = fixture.Workspace.HasSkills },

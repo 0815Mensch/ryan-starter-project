@@ -587,7 +587,7 @@ Needs Tasks 4, 6 and 7. Nothing of it waits for Task 3A, and 3A does not change 
 - `BubblewrapCommand(string PackageFolder)`: `ListWords(string copy, IReadOnlyDictionary<string, string> variables) : IReadOnlyList<string>`, from `bash -c <opens the filter as file 3>`, `env -i PATH=/usr/bin:/bin bwrap --seccomp 3` up to `--`, with `SystemCallFilter` (found by the security review), with `--die-with-parent`, `--remount-ro /proc`, `--remount-ro /dev` and `--remount-ro /`. Inside, packages are at `/packages`, home is `/home/bench`, `TMPDIR`, `TEMP` and `TMP` are `/tmp`, `NuGetAudit` is `false`. The work folder is the copy's parent; of it only the copy and `Git.ListSettingsFiles` are shared.
 - `BubblewrapCheck(IReadOnlyList<string> hiddenPaths)`: `FindOpeningAsync(IReadOnlyList<string> words, string copy) : Task<string>`, empty when closed, else the reason. It takes the words, so a test can open one thing. A copy inside a hidden path is a reason that says to set another `TMPDIR`. A bash script, `find-openings.sh`, runs inside with the port of a listener on 127.0.0.1, the copy, the package folder, the last line to print and the hidden paths, and prints one line for each opening: a hidden path is there; `/`, `/usr`, `/packages`, `/dev`, the copy's `.git` or a file under `/proc/sys` can be written (asked with `test -w`, never by writing), or the copy cannot; a route, or a network device other than `lo`; the port answers; `dotnet` or `git` is missing. It prints the last line, `checked`, at its end; an exit code other than 0, or no `checked`, is a reason too.
 - `BubblewrapBuildHost(RepositoryFiles files, string resultsFolder, IReadOnlyDictionary<string, string> userEnvironment) : IBuildHost`. `RunAsync` checks, then runs; an opening is `Lost`. It starts bwrap on a thread of its own that waits until the command ends (`TaskCreationOptions.LongRunning`), because of `--die-with-parent`. `PrepareRunAsync` checks the session's copy and, once per ticket and host, builds a second copy of the start with `dotnet build`; either failing throws `InvalidOperationException`, which `CommandLine` prints as `Stopped: ...`. The message of a start that does not build, and of a missing package folder, says how to fill it: `dotnet restore tools/model-bench/project/Toolshed.slnx`.
-- `Setup.RefusePlace(BuildPlace place) : string`: for `Bubblewrap`, a local model (writer or reviewer) and skills are refused, by a message of its own, whatever `RefuseUnbuilt` says. `CommandLine` asks it for every setup.
+- `Setup.RefusePlace(BuildPlace place) : string`: for `Bubblewrap`, a local model (writer or reviewer) and skills are refused, by a message of its own, whatever `RefuseUnbuilt` says. `CommandLine` asks it for every setup. Skills until Task 51.
 - `RunKey`: the embedded sources of `Bubblewrap/` count only for `BuildPlace.Bubblewrap`. Package folder: `NUGET_PACKAGES`, else `.nuget/packages` of the home.
 
 - [ ] **Step 1: Write the failing tests.** Those that need bubblewrap skip with the reason where it cannot start; no other failure skips. CI has no bubblewrap, and its workflow is not part of this task: there they skip, only a cloud session proves the criterion, and the PR shows that output and says so.
@@ -796,7 +796,7 @@ Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  /
 
 **Needs Tasks 1, 6, 7 and 8:** it modifies their files (`Copies/Workspace.cs`, `Guard/*`, `Sandbox/Takeover.cs`, `Running/ReviewLoop.cs`), and the skills' copy needs `Takeover` and `InstructionFiles` from Task 8.
 
-`--builds bwrap` stays refused with skills (criterion 36): `Assert_skills_stay_refused_with_bubblewrap()` through `CommandLine`.
+`--builds bwrap` stays refused with skills (criterion 36): `Assert_skills_stay_refused_with_bubblewrap()` through `CommandLine`. Until Task 51, which allows it.
 
 **Files:**
 - Create: `tools/model-bench/writer-skills.md`, `Sessions/ReplyLine.cs`; tests `SkilledCopyTests.cs`, `SkilledShellRulesTests.cs`, `ReplyLineTests.cs`
@@ -860,7 +860,7 @@ Assert_a_skilled_fix_round_ends_with_the_reply_line()
 
 ### Task 17: Reference solutions (criterion 13)
 
-`--reference` with `--builds bwrap` is refused, since it uses skills (criterion 36): `Assert_a_reference_is_refused_with_bubblewrap()`.
+`--reference` with `--builds bwrap` is refused, since it uses skills (criterion 36): `Assert_a_reference_is_refused_with_bubblewrap()`. Until Task 51, which allows it.
 
 **Files:** Create `Authoring/Reference.cs`; tests `ReferenceTests.cs`; modify `CommandLine.cs` (`--reference [--ticket <name>]`), README.
 
@@ -1354,7 +1354,7 @@ Task 17 had not run, so the planted changes lie on the author's references: afte
 
 **Changed by the design review:** what this task says of the prompt of a review with skills (the bench prompt, "the same review prompt") is changed by Task 50.
 
-With `--builds bwrap` (criterion 36) a call that names a local model is refused. Otherwise it makes the 36 reviews without skills, whose prompts start with the wrapper's `PromptNote` as in Task 8, stored under `reviews-bwrap/`, says that those with skills are not run there, and the report shows them as not run: `Assert_a_local_reviewer_is_refused_with_bubblewrap()`, `Assert_reviews_in_bubblewrap_are_kept_apart()`, `Assert_only_reviews_without_skills_run_in_bubblewrap()`.
+With `--builds bwrap` (criterion 36) a call that names a local model is refused. Otherwise it makes the 36 reviews without skills, whose prompts start with the wrapper's `PromptNote` as in Task 8, stored under `reviews-bwrap/`, says that those with skills are not run there, and the report shows them as not run: `Assert_a_local_reviewer_is_refused_with_bubblewrap()`, `Assert_reviews_in_bubblewrap_are_kept_apart()`, `Assert_only_reviews_without_skills_run_in_bubblewrap()`. Since Task 51 the 36 with skills are made there too.
 
 Needs Task 24A, Task 8 (the reviewer) and Task 10 (with skills). For a local model it also needs stage 3: the winner without skills of the finals run for the reviews without skills, and Tasks 42 and 43 for those with skills. Nothing of stage 1 or 2 is changed by it.
 
@@ -1845,7 +1845,11 @@ Assert_a_review_without_skills_still_gets_the_bench_prompt()
 
 What follows for the session: git settings cannot be changed, so `git push --set-upstream` works but prints that it could not write the settings; a subagent cannot get a worktree from Claude Code, which makes them below `.claude`, but `git worktree add` in `../tmp` works.
 
-- [ ] Write the failing tests; see them fail:
+**Tried again when built** (30 Dec 2026, same versions, Claude Code against the mock server): the planted `core.fsmonitor` program ran only inside, where the file it writes is not there; the runner's `commondir` replaced the planted one; both skills with a command got `[shell command execution disabled by policy]` instead of its output; Claude Code's own files lay in its own folder; the worktree for a subagent failed with `Read-only file system`; two subagents worked side by side. A `CLAUDE.md` below `src` that imports a file outside the work folder did not bring that file in.
+
+**What is new, beside the files named above:** `Bubblewrap/{SharedFolders,RepositorySettings,ClosedInGit}.cs`; `SessionRequest.OwnFolder` (programs first on the `PATH`, `TMPDIR`), set by `RoleSessions`; `Workspace.Duplicate` no longer fetches. The tests with a session are in `BubblewrapSkillsTests.cs` and `BubblewrapSkillsCheckTests.cs`. `Guard/{GuardHook,ShellWrapper}.cs`, `ClaudeCommand.cs` and `SkillCopy.cs` count for local keys too, so this is merged before the campaign's tag.
+
+- [x] Write the failing tests; see them fail:
 
 ```csharp
 Assert_a_session_with_skills_is_allowed_with_bwrap()        // replaces the skills tests that expect a refusal; the local model rows stay
@@ -1859,7 +1863,7 @@ Assert_the_check_before_a_session_covers_the_skills_folders()
 Assert_a_review_test_with_bwrap_makes_all_72_reviews()
 ```
 
-- [ ] Implement; run the tests and the check on Linux; commit `<KEY> Model benchmark: bubblewrap with skills`.
+- [x] Implement; run the tests and the check on Linux; commit `<KEY> Model benchmark: bubblewrap with skills`.
 
 ### Task 52: The screen tickets (criteria 20, 27, 31, 39)
 
@@ -1985,7 +1989,7 @@ No file of this task is in `Grading/`, `Guard/`, `Sessions/ClaudeCommand.cs` or 
 - Consumes: `IBuildHost.RunAsync`, `GradingCopy.Create(IEnumerable<SourceFile>)`, `RoleSessions.OpenAsync(RoleStart.OfWriter(...), RunRecord)`, `GuardLog.ReadCalls`, `ISessionRunner`.
 - Produces:
   - `interface IStartCheck { Task ThrowIfStartFailsAsync(StartCheckRequest request); }`
-  - `record StartCheckRequest(RepositoryFiles Files, Ticket Ticket, RunOptions Options, IReadOnlyList<SkillSet> TrialSkills)`, one session for each entry, none: the build only. The `SkillSet` is the launch mode of criterion 43. `CommandLine` takes them from `Setup.WriterSkills` of the setups with a Claude role (`Setup.HasClaudeRole`, which `RunKey` uses too), for `--reference` from `Reference.SolvingSetup.WriterSkills`, and for `--review-test` with a Claude reviewer from `ReviewTest.ListSkillSets(place)`: `None` and, outside bubblewrap, `Full`. `CommandLine` picks `Ticket`: the call's first named ticket, else the first ticket
+  - `record StartCheckRequest(RepositoryFiles Files, Ticket Ticket, RunOptions Options, IReadOnlyList<SkillSet> TrialSkills)`, one session for each entry, none: the build only. The `SkillSet` is the launch mode of criterion 43. `CommandLine` takes them from `Setup.WriterSkills` of the setups with a Claude role (`Setup.HasClaudeRole`, which `RunKey` uses too), for `--reference` from `Reference.SolvingSetup.WriterSkills`, and for `--review-test` with a Claude reviewer from `ReviewTest.ListSkillSets(place)`: `None` and, outside bubblewrap, `Full` (since Task 51 `ReviewTest.SkillSets`, both everywhere). `CommandLine` picks `Ticket`: the call's first named ticket, else the first ticket
   - `sealed class StartCheck(ISessionRunner sessions) : IStartCheck`: its trial sessions use the model `haiku` at `low` and `request.Options` with `Limits.Turns` 5 and `Limits.SessionMinutes` 5 (not the call's usual 200 and 60). A failure is an `InvalidOperationException` whose message begins `The start check`.
   - `MockModelVariables.For(string address, string homeFolder)`: `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN=none`, `CLAUDE_CONFIG_DIR`, `NO_PROXY` and `no_proxy=127.0.0.1`, used by `LaunchCheck` and `StartCheck`.
   - `sealed class OneCallMockModel : IAsyncDisposable` with `const string CallId = "toolu_start_check"`, `const string Command = "dotnet restore"`, `static Task<OneCallMockModel> StartAsync()`, `string Address`.
@@ -2011,7 +2015,7 @@ Assert_a_call_the_guard_did_not_see_stops()
 Assert_a_session_without_the_call_in_the_guard_log_stops()
 Assert_a_session_that_does_not_end_as_completed_stops()
 Assert_only_a_mode_with_skills_gets_a_copy_with_them()
-Assert_a_review_test_in_bubblewrap_is_tried_without_skills_only()
+Assert_a_review_test_in_bubblewrap_is_tried_without_skills_only()  // Task 51: ..._is_tried_without_and_with_skills_for_a_Claude_reviewer_only()
 Assert_a_Bash_call_that_failed_stops()                           // the message holds the result's text
 Assert_the_trial_session_is_haiku_at_low_with_5_turns_and_5_minutes() // without skills: 5 and 5
 Assert_the_trial_session_reaches_the_mock_model_without_a_proxy()     // NO_PROXY and no_proxy

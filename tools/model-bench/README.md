@@ -29,7 +29,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--judge` | [Scores the current passing changes and their references](#score-the-changes). Then [judges which review findings name the planted defect](#match-the-findings). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference` or `--self-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
 | `--rehearse [<model>]` | Runs [the rehearsal](#the-rehearsal): one short run of each wrapper setup. Of the other options only `--list`, `--ticket`, `--max-turns`, `--session-minutes` and `--build-minutes` are taken, and no setup | Runs the setups |
 | `--review-test <list>` | Runs [the review test](#the-review-test) with each model of the comma-separated list, such as `haiku,gpt-oss:20b`. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken, and no setup | Runs the setups |
-| `--reference` | [Writes the reference solutions](#write-a-reference) of all or the named tickets. Refused with a setup, `--builds bwrap` or another of these tasks | Runs the setups |
+| `--reference` | [Writes the reference solutions](#write-a-reference) of all or the named tickets. Refused with a setup or another of these tasks | Runs the setups |
 | `--check-launch` | [Prints the hashes of what Claude Code sends first](#how-claude-code-starts), to compare computers. Takes no other option and no setup | Runs the setups |
 | `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
 
@@ -80,7 +80,7 @@ Fable at high effort solves the ticket [with skills](#with-skills) as a continuo
 3. A review, at the latest the fourth, ends with `Verdict: Clean`.
 4. The stored change alone, on a fresh start, passes both grades too.
 
-Else the old `reference.diff` is deleted, the runner says that a person has to look, and the exit code is 1. A usage limit is waited out, [as for a run](#how-a-run-ends), and the ticket is solved again. A stop leaves the old one. After a `BLOCKED` reply there is no further review. Transcripts and the whole change are kept under `bench-results/references/`, apart from the runs. `--builds bwrap` is refused. Test the new reference with [the self-test](#test-the-tickets) and read it.
+Else the old `reference.diff` is deleted, the runner says that a person has to look, and the exit code is 1. A usage limit is waited out, [as for a run](#how-a-run-ends), and the ticket is solved again. A stop leaves the old one. After a `BLOCKED` reply there is no further review. Transcripts and the whole change are kept under `bench-results/references/`, apart from the runs. Test the new reference with [the self-test](#test-the-tickets) and read it.
 
 The solving run is kept with its reviews. While nothing it depends on has changed, [as for a run](#how-a-run-ends) and with `review.md` and the review rules, the next call starts no solving or review session: it reads the stored reply, result and review verdict again and grades the stored change alone again. So a rejection from those three stays: for a new solution, delete the run's folder under `bench-results/references/`.
 
@@ -130,7 +130,7 @@ A local model gets the same: its session in the sandbox has the copy's instructi
 
 How a Claude session's requests are counted was tried with Claude Code 2.1.358: with `--forward-subagent-text` its output holds every request of a subagent, also of one started by a subagent. Without it the last request of each is missing. A compaction, of the session or a subagent, is a request too. It has no answer in the output, so the runner counts the summary that follows it.
 
-`+skills` is refused with `--builds bwrap`, where `.git` cannot be written.
+With `--builds bwrap` the shell of a Claude model may run anything, and commits and pushes to `origin` work there too: [with skills](#with-skills-in-bubblewrap).
 
 ## Local models
 
@@ -253,7 +253,7 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 - A review that reaches a limit or ends with an unreadable reply is stored as it is: it finds nothing and is not repeated.
 - At a usage limit the runner waits and repeats the review. A failed login, a lost sandbox and the other ends that [store nothing](#how-a-run-ends) stop the call.
 - A stored review is not run again while the case's diffs, the ticket and what [a run depends on](#run-it) are unchanged.
-- With `--builds bwrap` a local model is refused. The reviews without skills run, and are kept apart from those of the other build places; those with skills are not run there.
+- With `--builds bwrap` a local model is refused. The reviews are kept apart from those of the other build places.
 - With `--builds local` a local model is refused too.
 
 ## How a run ends
@@ -377,7 +377,7 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 
 | Inside | |
 |---|---|
-| Can be written | The copy without its `.git`, and a home and `/tmp` in memory, both empty at first and gone after the command |
+| Can be written | The copy without its `.git` ([more with skills](#with-skills-in-bubblewrap)), and a home and `/tmp` in memory, both empty at first and gone after the command |
 | Can be read | `/usr`, the links in `/etc/alternatives`, the NuGet folder, the copy's `.git` and two git settings files of the runner |
 | Is not there | The repository, your home, the results, the rest of `/etc`, other programs, any network, your variables, the keys in the kernel's keyring |
 | Rights | An ordinary user without any capability, who cannot make a sandbox of its own. All it started ends with the command |
@@ -386,19 +386,32 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 - The temporary folder (`TMPDIR`) must not lie inside your home, the repository or the results.
 - The kernel refuses the calls for its keyring, for `io_uring` and for sockets other than Unix, IP and netlink ones, since no sandbox folder or network setting closes them. The runner knows the numbers of these calls for x64 and Arm64, and stops on another processor.
 - `dotnet` and `git` must be in `/usr/bin`. A .NET SDK elsewhere is not found.
-- Setups with skills or a local model are refused. [The review test](#the-review-test) refuses a local model and leaves out the reviews with skills.
+- A setup with a local model is refused, and so is a local model in [the review test](#the-review-test).
 - The model's shell may run any command. [The guard](#what-its-shell-may-run) checks neither what it says nor its paths, but hands it back to Claude Code so that it runs inside. The log and the transcript keep the command the model gave.
-- Each command starts in the copy, and what it leaves elsewhere, in `/tmp` too, is gone when it ends. The prompt begins with a note that says so.
+- Each command starts in the copy, and what it leaves in its home and in `/tmp` is gone when it ends. The prompt begins with a note that says what is kept.
 - `Read`, `Edit`, `Write`, `Glob` and `Grep` run outside, so [their paths](#paths-outside-its-folder) are checked as always. A `Read` of a file in `/tmp` is refused: the grades still decide the run, and the report names the call.
-- The copy's `.git` cannot be written, so `git add`, `commit`, `stash` and `restore` fail.
+- Without skills the copy's `.git` cannot be written, so `git add`, `commit`, `stash` and `restore` fail.
 - Programs that the system links through `/etc/alternatives`, on Debian and Ubuntu `awk` and `which` for two, run inside if they lie in `/usr`.
 
-**What it does not close:**
+### With skills in bubblewrap
+
+A session with skills commits, pushes and keeps notes, so its shell can also write the copy's `.git`, `origin` and the temporary folder `../tmp`, which `TMPDIR` names there. Nothing it leaves in them starts a program outside:
+
+- `.claude`, `.githooks`, the root's `tools/`, and the settings and hooks of both repositories cannot be written. So `git config` fails, and `git push --set-upstream` pushes but says that it could not write the config file.
+- Git that Claude Code starts by itself, such as `git status`, runs in the same sandbox. So Claude Code cannot make a worktree for a subagent below `.claude`; `git worktree add ../tmp/<name>` works.
+- Commands inside a skill, which Claude Code would run outside, are switched off. No skill of this project has one.
+- Claude Code keeps its own temporary files in a folder that no sandbox sees.
+- No symbolic link can be made, since one could lead a file tool outside while the guard has just checked the path.
+- The runner runs no git in these folders. A reviewer gets their plain files, without settings and hooks.
+
+The check before a session covers these too.
+
+**What bubblewrap does not close:**
 
 - The kernel is your computer's own, so a hole in it is a way out.
 - CPU, memory and disk are not limited. Only the time limits end a command.
 - Claude Code itself runs outside, and so do its file tools `Read`, `Edit`, `Write`, `Glob` and `Grep`. Only the guard holds them.
-- The guard hands the command back wrapped, and Claude Code has to run that one. Tried with 2.1.358: a version that ignored it would run the model's command outside.
+- The guard hands the command back wrapped, and Claude Code has to run that one. Tried with 2.1.358: a version that ignored it would run the model's command outside. The same holds for the switch for commands in skills, for the git it finds first on its `PATH`, and for what else it takes from a folder the model writes: 2.1.358 refuses hooks and tool rights that such a skill asks for.
 
 ## In a cloud session
 
