@@ -72,6 +72,7 @@ public static class CommandChain
     {
         "tail" => !words.Skip(1).Any(WaitsForMore),
         "grep" => !words.Skip(1).Any(HasPatternFile),
+        "sha256sum" => !words.Skip(1).Any(word => word.StartsWith('-')),
         string program => ReadingPrograms.Contains(program),
     };
 
