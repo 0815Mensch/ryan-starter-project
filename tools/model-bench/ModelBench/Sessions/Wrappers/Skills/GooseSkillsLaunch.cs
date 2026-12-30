@@ -3,8 +3,6 @@ using ModelBench.Sessions.Wrappers.Subagents;
 
 namespace ModelBench.Sessions.Wrappers.Skills;
 
-// Goose needs no setting for this: it reads the copy's AGENTS.md and .claude/skills by itself, and the arguments
-// without skills give it no subagent tool.
 public sealed class GooseSkillsLaunch : IWrapperLaunch
 {
     private readonly GooseLaunch _withoutSkills = new GooseLaunch();

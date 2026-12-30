@@ -47,7 +47,6 @@ public sealed class GooseSkillsLaunchTests : IDisposable
             MockWrapperSession.CreateRequest() with { Wrapper = Wrapper.Goose },
             _home.Path);
 
-        // Goose reads the copy's AGENTS.md and .claude/skills by itself, and --no-profile keeps every extension off.
         Assert.Equal(bare.Environment, skilled.Environment);
         Assert.Equal(bare.Arguments, skilled.Arguments);
         Assert.Empty(Directory.EnumerateFileSystemEntries(_home.Path));

@@ -133,7 +133,7 @@ Also seen in the check:
 
 ### Skills in the wrappers
 
-Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session against the mock server, in a clone of this repository, started as a handoff starts it. Not yet repeated in the sandbox.
+Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session per wrapper against the mock server, started as a handoff starts it. Not yet repeated in the sandbox.
 
 | Wrapper | Version | `AGENTS.md` in the first request | A skill's text after the skill tool | Tools offered |
 |---|---|---|---|---|
@@ -143,7 +143,7 @@ Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session 
 - OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
 - A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
 - The only other host OpenCode asked was `registry.npmjs.org`, as without skills.
-- Goose was checked with the files a copy with skills gets, in a new repository.
+- OpenCode was checked in a clone of this repository, Goose in a new repository with the files a copy with skills gets.
 - Goose brings two skills of its own, `web-search` and `goose-doc-guide`, with and without skills. They are in the list the model sees, and no setting to turn them off was found. They are text only: the sandbox reaches no web.
 - A call of `delegate`, Goose's tool for subagents, was answered as a tool that is not available, and no request came from it.
 - The only other host Goose asked was `models.dev`, as without skills.
