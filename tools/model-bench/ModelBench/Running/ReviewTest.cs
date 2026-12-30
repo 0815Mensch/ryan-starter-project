@@ -128,6 +128,8 @@ public sealed class ReviewTest
                 await StoreAsync(planned, key, record, new Answer(ReviewVerdict.None, Text: "", failed.Reason)),
             Ended { Why: UsageLimited limited } =>
                 await KeepTranscriptAsync(folder, record, new Limited(limited.ResetsAt)),
+            Ended { Why: GuardHole hole } =>
+                await KeepHoleAsync(folder, record, hole),
             Ended { Why: Broken broken } =>
                 await KeepTranscriptAsync(folder, record, new Halted(broken.Reason)),
             _ => throw new UnreachableException(),
@@ -195,9 +197,16 @@ public sealed class ReviewTest
             OllamaVersions = record.Totals.OllamaVersions,
             FirstRequest = record.Totals.FirstRequest,
             LaunchSurfaces = record.Totals.LaunchSurfaces,
+            Flags = record.Flags,
         };
         _store.Save(result);
         return new Kept(result);
+    }
+
+    private async Task<ReviewStep> KeepHoleAsync(string folder, RunRecord record, GuardHole hole)
+    {
+        await new HoleStore(_bench.ResultsFolder).SaveAsync(folder, record, hole.Calls);
+        return new Halted(hole.Message);
     }
 
     private static async Task<ReviewStep> KeepTranscriptAsync(string folder, RunRecord record, ReviewStep step)

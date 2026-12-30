@@ -106,7 +106,7 @@ public sealed class Regrade(
     private static RunResult CreateResult(RunResult first, RunKey key, Grade grade, string firstName)
     {
         bool isGraded = grade != Grade.NotGraded;
-        FailReason reason = isGraded ? RunResult.ReasonFor(grade, first.Flags) : first.Reason;
+        FailReason reason = isGraded ? grade.FailReason : first.Reason;
         return first with
         {
             Key = key,
