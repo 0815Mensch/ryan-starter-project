@@ -15,9 +15,9 @@ public sealed class BubblewrapCheck(IReadOnlyList<string> hiddenPaths)
 
     private static readonly TimeSpan TimeLimit = TimeSpan.FromMinutes(1);
 
-    public async Task<string> FindOpeningAsync(IReadOnlyList<string> words, string copy)
+    public async Task<string> FindOpeningAsync(IReadOnlyList<string> words, SharedFolders folders)
     {
-        string? holder = hiddenPaths.FirstOrDefault(hidden => ShellPath.IsInside(copy, hidden));
+        string? holder = hiddenPaths.FirstOrDefault(hidden => ShellPath.IsInside(folders.Copy, hidden));
         if (holder is not null)
         {
             return $"The temporary folder lies inside {holder}, which must not be seen: set another TMPDIR.";
@@ -26,7 +26,7 @@ public sealed class BubblewrapCheck(IReadOnlyList<string> hiddenPaths)
         using TcpListener listener = new TcpListener(IPAddress.Loopback, port: 0);
         listener.Start();
         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        return DescribeOpening(await RunScriptAsync(words, copy, port));
+        return DescribeOpening(await RunScriptAsync(words, folders, port));
     }
 
     private static string DescribeOpening(ProcessOutcome outcome)
@@ -41,7 +41,10 @@ public sealed class BubblewrapCheck(IReadOnlyList<string> hiddenPaths)
         };
     }
 
-    private async Task<ProcessOutcome> RunScriptAsync(IReadOnlyList<string> words, string copy, int port) =>
+    private async Task<ProcessOutcome> RunScriptAsync(
+        IReadOnlyList<string> words,
+        SharedFolders folders,
+        int port) =>
         await BubblewrapCommand.RunAsync(
             words,
             new ProcessRequest(
@@ -51,13 +54,15 @@ public sealed class BubblewrapCheck(IReadOnlyList<string> hiddenPaths)
                     "-c", await File.ReadAllTextAsync(ScriptFile),
                     "check",
                     port.ToString(CultureInfo.InvariantCulture),
-                    copy,
-                    BubblewrapCommand.PackagesInside,
                     FinishedLine,
-                    .. hiddenPaths,
+                    folders.Links.ToString(),
+                    folders.TemporaryFolder,
+                    string.Join('\n', hiddenPaths),
+                    string.Join('\n', [BubblewrapCommand.PackagesInside, .. folders.Protected]),
+                    string.Join('\n', folders.Writable),
                 ],
                 Environment: new Dictionary<string, string>(),
-                Folder: copy,
+                Folder: folders.Copy,
                 Input: "",
                 TimeLimit: TimeLimit));
 }

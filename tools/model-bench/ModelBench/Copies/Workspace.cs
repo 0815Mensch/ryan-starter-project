@@ -83,10 +83,13 @@ public sealed class Workspace
     {
         CopyKind kind = Kind == CopyKind.WithSkillsToCompare ? CopyKind.WithSkillsToRead : Kind;
         Workspace duplicate = Create(_start with { Kind = kind }, workFolder);
-        duplicate.ReplaceWorkWith(this);
         if (HasOrigin)
         {
-            SkillCopy.FetchOrigin(from: this, to: duplicate);
+            duplicate.ReplaceFilesAndHistoryWith(this, isKept: InstructionFiles.Contain);
+        }
+        else
+        {
+            duplicate.ReplaceWorkWith(this);
         }
 
         return duplicate;

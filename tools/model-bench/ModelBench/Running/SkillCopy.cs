@@ -68,17 +68,4 @@ public static class SkillCopy
             "--message",
             message);
     }
-
-    public static void FetchOrigin(Workspace from, Workspace to)
-    {
-        Git.Run(
-            to.WorkFolder,
-            to.GitEnvironment,
-            $"--git-dir={to.OriginFolder}",
-            "fetch",
-            "--quiet",
-            from.OriginFolder,
-            "+refs/heads/*:refs/heads/*");
-        Git.Run(to.Root, to.GitEnvironment, "fetch", "--quiet", OriginName);
-    }
 }

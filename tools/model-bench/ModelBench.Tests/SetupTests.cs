@@ -133,14 +133,14 @@ public sealed class SetupTests
     }
 
     [Theory]
-    [InlineData("haiku+skills", "skills")]
-    [InlineData("gpt-oss:20b", "a local model")]
-    [InlineData("haiku/gpt-oss:20b", "a local model")]
-    public void Assert_a_local_model_or_skills_are_refused_with_bubblewrap(string setup, string refused)
+    [InlineData("gpt-oss:20b")]
+    [InlineData("gpt-oss:20b+skills")]
+    [InlineData("haiku/gpt-oss:20b")]
+    public void Assert_a_local_model_is_refused_with_bubblewrap(string setup)
     {
         string refusal = Setup.Parse(setup).RefusePlace(BuildPlace.Bubblewrap);
 
-        Assert.Contains(refused, refusal, StringComparison.Ordinal);
+        Assert.Contains("a local model", refusal, StringComparison.Ordinal);
         Assert.Contains("--builds bwrap", refusal, StringComparison.Ordinal);
         Assert.Equal("", Setup.Parse(setup).RefusePlace(BuildPlace.Sandbox));
     }

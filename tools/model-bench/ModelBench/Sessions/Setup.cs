@@ -101,8 +101,7 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
         return place switch
         {
             BuildPlace.Local => Refuse("Not possible with --builds local", local),
-            BuildPlace.Bubblewrap =>
-                Refuse("Not possible with --builds bwrap", new Part(UsesSkills, "skills"), local),
+            BuildPlace.Bubblewrap => Refuse("Not possible with --builds bwrap", local),
             _ => "",
         };
     }

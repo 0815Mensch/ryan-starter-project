@@ -8,6 +8,8 @@ internal sealed class MockShellSession(
     IReadOnlyList<string> commands,
     IReadOnlyDictionary<string, string> userVariables) : ISessionRunner
 {
+    public const string CallId = "toolu_build";
+
     private readonly List<ProcessOutcome> _commandOutcomes = [];
 
     public IReadOnlyList<ProcessOutcome> CommandOutcomes => _commandOutcomes;
@@ -34,7 +36,7 @@ internal sealed class MockShellSession(
             .GetProperty("PreToolUse")[0]
             .GetProperty("hooks")[0];
         string call = JsonSerializer.Serialize(
-            new { tool_use_id = "toolu_build", tool_name = "Bash", tool_input = new { command } });
+            new { tool_use_id = CallId, tool_name = "Bash", tool_input = new { command } });
         ProcessOutcome answer = await UserShell.RunAsync(
             request.Folder,
             hook.GetProperty("command").GetString() ?? "",

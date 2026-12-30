@@ -235,17 +235,25 @@ public sealed partial class ReviewTestTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_only_reviews_without_skills_run_in_bubblewrap()
+    public async Task Assert_a_review_test_with_bwrap_makes_all_72_reviews()
     {
+        foreach (string name in new[] { "1-2-second", "1-3-third", "1-4-fourth" })
+        {
+            _repository.AddTicket(name);
+            _repository.AddPlantedChanges(name);
+        }
+
         MockSessions sessions = Reviewing(MockReviewedRun.FindsNothing);
 
-        await RunAsync(sessions, Bubblewrap(), Haiku);
+        ReviewTestResult result = await RunAsync(sessions, Bubblewrap(), Haiku);
 
-        Assert.Equal(ReviewsOfASetup, sessions.Requests.Count);
-        Assert.All(sessions.Requests, call => Assert.Equal(SkillSet.None, call.Skills));
-        string note = new ShellWrapper(["sandbox"]).PromptNote;
-        Assert.All(sessions.Requests, call => Assert.StartsWith(note, call.Prompt, StringComparison.Ordinal));
-        Assert.Contains("with skills are not run", _output.ToString(), StringComparison.Ordinal);
+        Assert.Equal(72, Assert.IsType<ReviewTestResult.Done>(result).Results.Count);
+        Assert.Equal(36, PromptsOf(sessions, SkillSet.None).Count());
+        Assert.Equal(36, PromptsOf(sessions, SkillSet.Full).Count());
+        Assert.StartsWith(
+            new ShellWrapper(["sandbox"]).PromptNote,
+            PromptsOf(sessions, SkillSet.None).First(),
+            StringComparison.Ordinal);
     }
 
     [Fact]

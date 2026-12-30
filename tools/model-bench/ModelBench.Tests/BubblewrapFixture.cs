@@ -12,15 +12,29 @@ internal sealed class BubblewrapFixture : IDisposable
 {
     public const string TokenOfTheUser = "token-of-the-user";
 
+    public const string RemountReadOnly = "--remount-ro";
+
     public static readonly TimeSpan Generous = TimeSpan.FromMinutes(5);
+
+    private const string TrivialProject =
+        """
+        <Project Sdk="Microsoft.NET.Sdk">
+          <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+        </Project>
+        """;
 
     private readonly MockRepository _repository = MockRepository.Create("\n");
 
     private readonly TemporaryFolder _workFolder = TemporaryFolder.Create("test-bubblewrap");
 
-    public BubblewrapFixture()
+    public BubblewrapFixture(CopyKind kind = CopyKind.WithoutSkills)
     {
-        Workspace = Workspace.Create(_repository.Files, _repository.ReadTicket(), _workFolder);
+        MockSkills.Write(_repository.Files);
+        TestFile.Write(Path.Combine(_repository.Files.ProjectFolder, ".githooks/check"), "exit 0\n");
+        TestFile.Write(Path.Combine(_repository.Files.ProjectFolder, "Toolshed.csproj"), TrivialProject);
+        Ticket = _repository.ReadTicket();
+        Workspace = Workspace.Create(_repository.Files, Ticket, _workFolder, kind);
+        Folders = SharedFolders.PrepareSession(Workspace);
         GitEnvironment = Git.CreateBenchEnvironment(_workFolder);
         UserVariables = UserEnvironment.Read();
         PackageFolder = UserVariables.GetValueOrDefault(
@@ -29,7 +43,11 @@ internal sealed class BubblewrapFixture : IDisposable
         Directory.CreateDirectory(ResultsFolder);
     }
 
+    public Ticket Ticket { get; }
+
     public Workspace Workspace { get; }
+
+    public SharedFolders Folders { get; }
 
     public string Copy => Workspace.Root;
 
@@ -45,7 +63,7 @@ internal sealed class BubblewrapFixture : IDisposable
 
     public string PackageFolder { get; }
 
-    public IReadOnlyList<string> Words => new BubblewrapCommand(PackageFolder).ListWords(Copy, GitEnvironment);
+    public IReadOnlyList<string> Words => new BubblewrapCommand(PackageFolder).ListWords(Folders, GitEnvironment);
 
     public BubblewrapBuildHost CreateHost() => CreateHostThatHides(RepositoryFolder, ResultsFolder, HomeFolder);
 
@@ -60,7 +78,7 @@ internal sealed class BubblewrapFixture : IDisposable
             });
 
     public Task<ShellWrapper> PrepareRunAsync(BubblewrapBuildHost host) =>
-        host.PrepareRunAsync(_repository.ReadTicket(), Workspace, GitEnvironment);
+        host.PrepareRunAsync(Ticket, Workspace, GitEnvironment);
 
     public BubblewrapCheck CreateCheck() => new BubblewrapCheck([RepositoryFolder, HomeFolder, ResultsFolder]);
 
@@ -89,6 +107,13 @@ internal sealed class BubblewrapFixture : IDisposable
         UserShell.RunAsync(Copy, command, UserVariables, input: "");
 
     public string Wrap(string command) => new ShellWrapper(Words).Wrap(command);
+
+    public string[] InsertBeforeRemounts(params string[] added)
+    {
+        string[] words = [.. Words];
+        int remounts = Array.IndexOf(words, RemountReadOnly);
+        return [.. words[..remounts], .. added, .. words[remounts..]];
+    }
 
     public void Dispose()
     {

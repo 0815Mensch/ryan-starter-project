@@ -1,3 +1,4 @@
+using ModelBench.Running;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -11,15 +12,12 @@ public sealed class SkilledSetupTests : IDisposable
     [Theory]
     [InlineData("haiku+skills", "--builds", "bwrap")]
     [InlineData("--builds", "bwrap", "haiku+skills")]
-    public void Assert_skills_stay_refused_with_bubblewrap(params string[] arguments)
+    public void Assert_a_session_with_skills_is_allowed_with_bwrap(params string[] arguments)
     {
-        FormatException refusal =
-            Assert.Throws<FormatException>(() => CommandLine.Parse(arguments, _repository.Files));
+        RunCommand command = CommandLine.Parse(arguments, _repository.Files);
 
-        Assert.Contains(
-            "Not possible with --builds bwrap: a setup with skills",
-            refusal.Message,
-            StringComparison.Ordinal);
+        Assert.Equal(BuildPlace.Bubblewrap, command.Builds);
+        Assert.True(Assert.Single(command.Setups).UsesSkills);
     }
 
     [Fact]

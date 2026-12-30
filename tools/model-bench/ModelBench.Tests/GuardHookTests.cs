@@ -47,6 +47,18 @@ public sealed class GuardHookTests : IDisposable
     }
 
     [Fact]
+    public void Assert_commands_in_skills_are_off_in_a_sandbox_only()
+    {
+        GuardFiles closedIn = GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
+        bool isOffInSandbox = AreSkillCommandsOff(closedIn);
+
+        GuardFiles open = GuardHook.WriteSettings(_folder.Path, _guarded.Scope);
+
+        Assert.True(isOffInSandbox);
+        Assert.False(AreSkillCommandsOff(open));
+    }
+
+    [Fact]
     public async Task Assert_an_allowed_command_is_handed_back_wrapped()
     {
         GuardHook.WriteSettings(_folder.Path, _guarded.Scope with { Wrapper = Wrapper });
@@ -279,6 +291,12 @@ public sealed class GuardHookTests : IDisposable
     }
 
     private static Transcript ReadTranscript(params string[] lines) => Transcript.Read(string.Join('\n', lines));
+
+    private static bool AreSkillCommandsOff(GuardFiles files) =>
+        JsonElement
+            .Parse(File.ReadAllText(files.SettingsFile))
+            .GetProperty("disableSkillShellExecution")
+            .GetBoolean();
 
     private static string FormatCall(string id, string command) =>
         JsonSerializer.Serialize(new { tool_use_id = id, tool_name = "Bash", tool_input = new { command } });

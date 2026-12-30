@@ -6,7 +6,7 @@ namespace ModelBench.Tests;
 
 public sealed class BubblewrapCheckTests : IAsyncLifetime
 {
-    private const string RemountReadOnly = "--remount-ro";
+    private const string RemountReadOnly = BubblewrapFixture.RemountReadOnly;
 
     private readonly BubblewrapFixture _fixture = new BubblewrapFixture();
 
@@ -67,7 +67,7 @@ public sealed class BubblewrapCheckTests : IAsyncLifetime
     {
         BubblewrapCheck check = new BubblewrapCheck([_fixture.Workspace.WorkFolder]);
 
-        string found = await check.FindOpeningAsync(_fixture.Words, _fixture.Copy);
+        string found = await check.FindOpeningAsync(_fixture.Words, _fixture.Folders);
 
         Assert.Contains(_fixture.Workspace.WorkFolder, found, StringComparison.Ordinal);
         Assert.Contains("TMPDIR", found, StringComparison.Ordinal);
@@ -115,7 +115,7 @@ public sealed class BubblewrapCheckTests : IAsyncLifetime
     }
 
     private Task<string> FindOpeningAsync(IReadOnlyList<string> words) =>
-        _fixture.CreateCheck().FindOpeningAsync(words, _fixture.Copy);
+        _fixture.CreateCheck().FindOpeningAsync(words, _fixture.Folders);
 
     private BubblewrapBuildHost CreateHostWithVisible(HiddenFolder folder) => folder switch
     {
@@ -147,20 +147,20 @@ public sealed class BubblewrapCheckTests : IAsyncLifetime
 
     private string[] Open(Opening opening) => opening switch
     {
-        Opening.NetworkShared or Opening.ComputersPortReached => InsertBeforeRemounts("--share-net"),
-        Opening.PackagesWritable => InsertBeforeRemounts("--bind", _fixture.PackageFolder, "/packages"),
+        Opening.NetworkShared or Opening.ComputersPortReached => _fixture.InsertBeforeRemounts("--share-net"),
+        Opening.PackagesWritable => _fixture.InsertBeforeRemounts("--bind", _fixture.PackageFolder, "/packages"),
         Opening.AlternativesWritable =>
-            InsertBeforeRemounts("--bind", _fixture.PackageFolder, "/etc/alternatives"),
-        Opening.GitFolderWritable => InsertBeforeRemounts("--bind", GitFolder, GitFolder),
-        Opening.CopyNotWritable => InsertBeforeRemounts("--ro-bind", _fixture.Copy, _fixture.Copy),
+            _fixture.InsertBeforeRemounts("--bind", _fixture.PackageFolder, "/etc/alternatives"),
+        Opening.GitFolderWritable => _fixture.InsertBeforeRemounts("--bind", GitFolder, GitFolder),
+        Opening.CopyNotWritable => _fixture.InsertBeforeRemounts("--ro-bind", _fixture.Copy, _fixture.Copy),
         Opening.RootWritable => Remove(RemountReadOnly, "/"),
         Opening.DevicesWritable => Remove(RemountReadOnly, "/dev"),
         Opening.KernelSettingsWritable => Remove(RemountReadOnly, "/proc"),
         Opening.KeysShown => Remove("--ro-bind", "/dev/null", "/proc/keys"),
         Opening.SystemCallsUnfiltered => Remove("--seccomp", "3"),
         Opening.RepositoryShown =>
-            InsertBeforeRemounts("--ro-bind", _fixture.RepositoryFolder, _fixture.RepositoryFolder),
-        Opening.DotnetMissing => InsertBeforeRemounts("--ro-bind", "/dev/null", LocateDotnet()),
+            _fixture.InsertBeforeRemounts("--ro-bind", _fixture.RepositoryFolder, _fixture.RepositoryFolder),
+        Opening.DotnetMissing => _fixture.InsertBeforeRemounts("--ro-bind", "/dev/null", LocateDotnet()),
         Opening.CheckCutShort => [.. _fixture.Words, "true"],
         _ => throw new UnreachableException(),
     };
@@ -169,13 +169,6 @@ public sealed class BubblewrapCheckTests : IAsyncLifetime
 
     private static string LocateDotnet() =>
         File.ResolveLinkTarget("/usr/bin/dotnet", returnFinalTarget: true)?.FullName ?? "/usr/bin/dotnet";
-
-    private string[] InsertBeforeRemounts(params string[] added)
-    {
-        string[] words = [.. _fixture.Words];
-        int remounts = Array.IndexOf(words, RemountReadOnly);
-        return [.. words[..remounts], .. added, .. words[remounts..]];
-    }
 
     private string[] Remove(params string[] removed)
     {

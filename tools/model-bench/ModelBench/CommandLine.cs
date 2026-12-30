@@ -210,8 +210,6 @@ public sealed partial class CommandLine(
             (BenchTask.Regrade, _) when command.TicketNames.Count > 0 =>
                 $"{RegradeFlag} takes no --ticket: it grades every current local result.",
             (BenchTask.Reference, > 0) => $"{ReferenceFlag} takes no setup: its sessions are fixed.",
-            (BenchTask.Reference, _) when command.Builds == BuildPlace.Bubblewrap =>
-                $"{ReferenceFlag} uses skills, which --builds bwrap refuses.",
             (BenchTask.Reference, _) => Reference.SolvingSetup.RefuseUnbuilt(),
             (BenchTask.Judge, > 0) => $"{JudgeFlag} takes no setup: it scores the stored results.",
             (BenchTask.Judge, _) when command.TicketNames.Count > 0 =>
@@ -317,7 +315,7 @@ public sealed partial class CommandLine(
         RunCommand command = ParseArguments(call.Options, files);
         call.ThrowIfNotPossibleIn(command.Builds);
         RunOptions options = CreateOptions(command, files);
-        IEnumerable<SkillSet> trialSkills = StartCheckRequest.ListTrialSkills(call.Reviewers, command.Builds);
+        IEnumerable<SkillSet> trialSkills = StartCheckRequest.ListTrialSkills(call.Reviewers);
         await ThrowIfStartFailsAsync(command, files, options, trialSkills);
         using LocalModels models = new LocalModels(ModelServer);
         ReviewBench bench = new ReviewBench(

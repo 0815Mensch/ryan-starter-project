@@ -1,3 +1,4 @@
+using ModelBench.Bubblewrap;
 using ModelBench.Copies;
 using ModelBench.Guard;
 using ModelBench.Local;
@@ -22,7 +23,8 @@ public sealed class RoleSessions(
             StartTree: workspace.StartTree,
             CanBuild: start.CanBuild,
             Wrapper: wrapper);
-        GuardFiles guard = GuardHook.WriteSettings(record.CreateFolder("guard").Path, scope);
+        string guardFolder = record.CreateFolder("guard").Path;
+        GuardFiles guard = GuardHook.WriteSettings(guardFolder, scope);
         LoadedModel model = await loadModelAsync(start.Model);
 
         Budget budget = workspace.HasSkills
@@ -30,7 +32,10 @@ public sealed class RoleSessions(
             : new Budget(options.Limits, new Spent());
         return new RoleSession(
             runner,
-            CreateRequest(start, model, guard, budget.Left),
+            CreateRequest(start, model, guard, budget.Left) with
+            {
+                OwnFolder = ClosedInGit.CreateFolder(guardFolder, wrapper),
+            },
             new GuardedPlace(workspace, guard, wrapper),
             budget,
             record);

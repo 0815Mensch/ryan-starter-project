@@ -27,8 +27,9 @@ public sealed class BubblewrapBuildHost(
 
     public async Task<BuildRun> RunAsync(string folder, ProcessRequest command)
     {
-        IReadOnlyList<string> words = _command.ListWords(folder, command.Environment);
-        string opening = await FindOpeningAsync(words, folder);
+        SharedFolders folders = SharedFolders.OfBuild(folder);
+        IReadOnlyList<string> words = _command.ListWords(folders, command.Environment);
+        string opening = await FindOpeningAsync(words, folders);
         return opening.Length > 0
             ? new Lost(opening)
             : new Ran(await BubblewrapCommand.RunAsync(words, command));
@@ -39,8 +40,9 @@ public sealed class BubblewrapBuildHost(
         Workspace workspace,
         IReadOnlyDictionary<string, string> gitEnvironment)
     {
-        IReadOnlyList<string> words = _command.ListWords(workspace.Root, gitEnvironment);
-        string opening = await FindOpeningAsync(words, workspace.Root);
+        SharedFolders folders = SharedFolders.PrepareSession(workspace);
+        IReadOnlyList<string> words = _command.ListWords(folders, gitEnvironment);
+        string opening = await FindOpeningAsync(words, folders);
         if (opening.Length > 0)
         {
             throw new InvalidOperationException(opening);
@@ -52,7 +54,7 @@ public sealed class BubblewrapBuildHost(
             _ticketsWhoseStartBuilds.Add(ticket.Name);
         }
 
-        return new ShellWrapper(words);
+        return new ShellWrapper(words) { KeepsWorkFolder = workspace.HasSkills };
     }
 
     private static string LocatePackages(IReadOnlyDictionary<string, string> environment)
@@ -67,9 +69,9 @@ public sealed class BubblewrapBuildHost(
     private static IEnumerable<string> ListHomes(IReadOnlyDictionary<string, string> environment) =>
         environment.Where(variable => variable is { Key: "HOME", Value.Length: > 0 }).Select(home => home.Value);
 
-    private async Task<string> FindOpeningAsync(IReadOnlyList<string> words, string copy) =>
+    private async Task<string> FindOpeningAsync(IReadOnlyList<string> words, SharedFolders folders) =>
         Directory.Exists(_command.PackageFolder)
-            ? await _check.FindOpeningAsync(words, copy)
+            ? await _check.FindOpeningAsync(words, folders)
             : $"There are no NuGet packages in {_command.PackageFolder}. {HowToFillPackages}";
 
     private async Task BuildStartAsync(Ticket ticket)

@@ -194,6 +194,25 @@ public sealed class SkilledCopyTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_duplicate_runs_no_git_in_the_repositories_of_a_session()
+    {
+        Workspace copy = CreateCopy(CopyKind.WithSkills);
+        CommitNotesAndPush(copy, branch: "notes");
+        string pushed = RunGitInOrigin(copy, "rev-parse", "notes");
+        string[] repositories = [Path.Combine(copy.Root, ".git"), copy.OriginFolder];
+        foreach (string repository in repositories)
+        {
+            TestFile.Write(Path.Combine(repository, "commondir"), "../nowhere\n");
+            TestFile.Write(Path.Combine(repository, "config"), "not settings of git");
+        }
+
+        Workspace duplicate = copy.Duplicate(_review);
+
+        Assert.Equal(pushed, RunGit(duplicate, "rev-parse", "HEAD"));
+        Assert.Equal(pushed, RunGitInOrigin(duplicate, "rev-parse", "notes"));
+    }
+
+    [Fact]
     public void Assert_a_reviewer_does_not_get_the_writers_instruction_files()
     {
         Workspace copy = CreateCopy(CopyKind.WithSkills);

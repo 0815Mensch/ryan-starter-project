@@ -37,8 +37,10 @@ public static class SystemCallFilter
 
     private static readonly Dictionary<Architecture, CallNumbers> Numbers = new Dictionary<Architecture, CallNumbers>
     {
-        [Architecture.X64] = new CallNumbers(Platform: 0xC000_003E, Keys: [248, 249, 250], Socket: 41),
-        [Architecture.Arm64] = new CallNumbers(Platform: 0xC000_00B7, Keys: [217, 218, 219], Socket: 198),
+        [Architecture.X64] =
+            new CallNumbers(Platform: 0xC000_003E, Keys: [248, 249, 250], Links: [88, 266], Socket: 41),
+        [Architecture.Arm64] =
+            new CallNumbers(Platform: 0xC000_00B7, Keys: [217, 218, 219], Links: [36], Socket: 198),
     };
 
     private enum AllowedSocket : uint
@@ -49,15 +51,15 @@ public static class SystemCallFilter
         Netlink = 16,
     }
 
-    public static string FormatForPrintf()
+    public static string FormatForPrintf(SymbolicLinks links)
     {
         Architecture architecture = RuntimeInformation.OSArchitecture;
         return Numbers.TryGetValue(architecture, out CallNumbers? numbers)
-            ? string.Concat(ListSteps(numbers).SelectMany(ToBytes).Select(FormatOctal))
+            ? string.Concat(ListSteps(numbers, links).SelectMany(ToBytes).Select(FormatOctal))
             : throw new InvalidOperationException($"--builds bwrap does not know the system calls of {architecture}.");
     }
 
-    private static IEnumerable<Step> ListSteps(CallNumbers numbers) =>
+    private static IEnumerable<Step> ListSteps(CallNumbers numbers, SymbolicLinks links) =>
     [
         new Step(Load, CallArchitecture),
         new Step(JumpIfEqual, numbers.Platform, StepsIfTrue: 1, StepsIfFalse: 0),
@@ -65,7 +67,7 @@ public static class SystemCallFilter
         new Step(Load, CallNumber),
         new Step(JumpIfAtLeast, FirstNumberOfOtherConvention),
         new Step(Return, RefuseWith | NotPermitted),
-        .. numbers.Keys.SelectMany(key => ReturnIfEqual(key, RefuseWith | NotPermitted)),
+        .. ListRefused(numbers, links).SelectMany(call => ReturnIfEqual(call, RefuseWith | NotPermitted)),
         .. ReturnIfEqual(IoUringSetup, RefuseWith | NotImplemented),
         new Step(JumpIfEqual, numbers.Socket, StepsIfTrue: 1, StepsIfFalse: 0),
         new Step(Return, Allow),
@@ -73,6 +75,9 @@ public static class SystemCallFilter
         .. Enum.GetValues<AllowedSocket>().SelectMany(family => ReturnIfEqual((uint)family, Allow)),
         new Step(Return, RefuseWith | AddressFamilyNotSupported),
     ];
+
+    private static IEnumerable<uint> ListRefused(CallNumbers numbers, SymbolicLinks links) =>
+        links == SymbolicLinks.Refused ? numbers.Keys.Concat(numbers.Links) : numbers.Keys;
 
     private static Step[] ReturnIfEqual(uint value, uint answer) =>
         [new Step(JumpIfEqual, value), new Step(Return, answer)];
@@ -90,7 +95,11 @@ public static class SystemCallFilter
     private static string FormatOctal(byte value) =>
         "\\" + Convert.ToString(value, toBase: 8).PadLeft(totalWidth: 3, '0');
 
-    private sealed record CallNumbers(uint Platform, IReadOnlyList<uint> Keys, uint Socket);
+    private sealed record CallNumbers(
+        uint Platform,
+        IReadOnlyList<uint> Keys,
+        IReadOnlyList<uint> Links,
+        uint Socket);
 
     private sealed record Step(ushort Code, uint Value, byte StepsIfTrue = 0, byte StepsIfFalse = 1);
 }
