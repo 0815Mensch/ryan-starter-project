@@ -19,7 +19,7 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
             launch.LimitRequests(request));
         await using ModelProxy proxy = await ModelProxy.StartAsync(settings, services.ProxyPort);
         SandboxRun run = await services.Sandbox.RunAsync(
-            new SandboxSpec(request.WorkFolder, new ProxyOnly(services.ProxyPort)),
+            new SandboxSpec(request.WorkFolder, new ProxyOnly(proxy.Address.Port)),
             command);
         return run switch
         {

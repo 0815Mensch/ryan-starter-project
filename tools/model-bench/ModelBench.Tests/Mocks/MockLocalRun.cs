@@ -21,7 +21,7 @@ internal sealed class MockLocalRun : IAsyncDisposable
     private MockLocalRun(MockModelServer server)
     {
         _server = server;
-        Sandbox = new MockSandbox(async command => await Work(new MockWrapperCall(command, ProxyPort)));
+        Sandbox = new MockSandbox(async command => await Work(new MockWrapperCall(command, FindLastProxyPort())));
         Claude = new MockSessions(request =>
         {
             OnClaude(request);
@@ -39,7 +39,7 @@ internal sealed class MockLocalRun : IAsyncDisposable
 
     public Limits Limits { get; init; } = MockReviewedRun.UsualLimits;
 
-    public int ProxyPort { get; } = MockSbx.FindFreePort();
+    public int ProxyPort { get; set; }
 
     public MockSandbox Sandbox { get; }
 
@@ -96,6 +96,8 @@ internal sealed class MockLocalRun : IAsyncDisposable
         await _server.DisposeAsync();
         _repository.Dispose();
     }
+
+    private int FindLastProxyPort() => Assert.IsType<ProxyOnly>(Sandbox.Specs[^1].Network).Port;
 }
 
 internal sealed record MockWrapperCall(ProcessRequest Command, int ProxyPort)

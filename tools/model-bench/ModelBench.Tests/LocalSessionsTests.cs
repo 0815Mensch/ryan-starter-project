@@ -20,13 +20,14 @@ public sealed class LocalSessionsTests
     {
         await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
 
-        await run.RunToResultAsync();
+        RunResult result = await run.RunToResultAsync();
 
         ProcessRequest command = Assert.Single(run.Sandbox.Commands);
         string workFolder = Path.GetFullPath(Path.Combine(command.Folder, ".."));
-        Assert.Equal(
-            new SandboxSpec(workFolder, new ProxyOnly(run.ProxyPort)),
-            Assert.Single(run.Sandbox.Specs));
+        SandboxSpec spec = Assert.Single(run.Sandbox.Specs);
+        Assert.Equal(workFolder, spec.SharedFolder);
+        Assert.IsType<ProxyOnly>(spec.Network);
+        Assert.Equal(1, result.ServerRequests);
         Assert.Equal(Workspace.LocateCopyFolder(workFolder), command.Folder);
         Assert.Equal(Path.Combine(workFolder, "home"), command.Environment["CLAUDE_CONFIG_DIR"]);
         Assert.Equal($"{MockModelServer.ContextSize}", command.Environment["CLAUDE_CODE_MAX_CONTEXT_TOKENS"]);
@@ -93,8 +94,9 @@ public sealed class LocalSessionsTests
     public async Task Assert_a_proxy_that_cannot_start_stops_and_stores_nothing()
     {
         await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
-        using TcpListener other = new TcpListener(IPAddress.Loopback, run.ProxyPort);
+        using TcpListener other = new TcpListener(IPAddress.Loopback, port: 0);
         other.Start();
+        run.ProxyPort = ((IPEndPoint)other.LocalEndpoint).Port;
 
         await Assert.ThrowsAsync<IOException>(run.RunAsync);
 
