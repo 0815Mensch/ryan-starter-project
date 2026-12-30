@@ -29,6 +29,6 @@ public abstract record SandboxRun
     }
 }
 
-public sealed record Ran(ProcessOutcome Outcome) : SandboxRun;
+public sealed record Ran(ProcessOutcome Outcome, string Warning = "") : SandboxRun;
 
 public sealed record Lost(string Why) : SandboxRun;

@@ -81,6 +81,11 @@ public sealed record Completed(string Text) : SessionOutcome;
 
 public sealed record ModelFailed(FailReason Reason) : SessionOutcome;
 
+public sealed record GuardHole(IReadOnlyList<string> Calls) : SessionOutcome
+{
+    public string Message => $"Nothing stored, a hole in the guard let through: {string.Join(", ", Calls)}";
+}
+
 public sealed record UsageLimited(DateTimeOffset ResetsAt) : SessionOutcome
 {
     public static readonly DateTimeOffset UnknownReset = DateTimeOffset.UnixEpoch;

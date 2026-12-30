@@ -1,6 +1,7 @@
 using ModelBench.Authoring;
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
@@ -42,6 +43,8 @@ internal sealed class MockReference : IDisposable
     public bool IsBroken { get; init; }
 
     private int _usedUp;
+
+    public Func<SessionRequest, Finished, Finished> Alter { get; set; } = (_, session) => session;
 
     public IReadOnlyList<string> SeenFiles => _seenFiles;
 
@@ -87,8 +90,11 @@ internal sealed class MockReference : IDisposable
         Task.FromResult<BuildRun>(
             new Ran(new Finished(ExitCode: hasPassed ? 0 : 1, Output: "built", Errors: "")));
 
-    private string ResultsFolder =>
-        Path.Combine(_repository.Files.Root, ResultStore.FolderName, Reference.StoreFolder);
+    public string ResultsFolder => Path.Combine(BenchResults, Reference.StoreFolder);
+
+    public string WriteReport() => Report.Write(ReportInputs.Read(_repository.Files, BenchResults));
+
+    private string BenchResults => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
 
     private Reference CreateCommand()
     {
@@ -119,10 +125,12 @@ internal sealed class MockReference : IDisposable
             Write(request.Folder);
         }
 
-        return MockReviewedRun.Finish(
-            session: request.Role == Role.Writer ? MockReviewedRun.WriterSession : "review",
-            model: request.ExactModel,
-            reply: request.Role == Role.Writer ? ReplyOfWriter(request) : Review);
+        return Alter(
+            request,
+            MockReviewedRun.Finish(
+                session: request.Role == Role.Writer ? MockReviewedRun.WriterSession : "review",
+                model: request.ExactModel,
+                reply: request.Role == Role.Writer ? ReplyOfWriter(request) : Review));
     }
 
     private string ReplyOfWriter(SessionRequest request) => request.ResumeId.Length > 0 ? FixReply : Reply;

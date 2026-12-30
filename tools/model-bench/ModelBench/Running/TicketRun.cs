@@ -75,6 +75,8 @@ public sealed class TicketRun
             Ended { Why: ModelFailed failed } =>
                 await StoreAsync(planned, record, reviewed, DescribeUngraded(writer, failed)),
             Ended { Why: UsageLimited limited } => await KeepAsync(record, writer, new Waiting(limited.ResetsAt)),
+            Ended { Why: GuardHole hole } =>
+                await KeepAsync(record, writer, await KeepHoleAsync(runFolder, record, hole)),
             Ended { Why: Broken broken } => await KeepAsync(record, writer, new Stopped(broken.Reason)),
             _ => throw new UnreachableException(),
         };
@@ -121,7 +123,7 @@ public sealed class TicketRun
         return new Work(
             diff,
             grade with { HasTouchedRules = grade.HasTouchedRules || work.HasTouchedRules },
-            RunResult.ReasonFor(grade, record.Flags));
+            grade.FailReason);
     }
 
     private static Work DescribeUngraded(RoleSession writer, ModelFailed failed)
@@ -165,6 +167,12 @@ public sealed class TicketRun
         }
 
         return outcome;
+    }
+
+    private async Task<ThrownOut> KeepHoleAsync(string runFolder, RunRecord record, GuardHole hole)
+    {
+        await _options.Store.Holes.SaveAsync(runFolder, record, hole.Calls);
+        return new ThrownOut(hole);
     }
 
     private static RunResult RecordWorkflow(RunResult result, Setup setup, RunRecord record, Work work)
@@ -248,3 +256,5 @@ public sealed record Waiting(DateTimeOffset ResetsAt)
     : TicketRunOutcome("Usage limit reached, nothing stored.");
 
 public sealed record Stopped(string Reason) : TicketRunOutcome($"Stopped, nothing stored: {Reason}");
+
+public sealed record ThrownOut(GuardHole Hole) : TicketRunOutcome(Hole.Message);
