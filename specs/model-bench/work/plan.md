@@ -37,7 +37,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 44, 54, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | The review test runs; their tasks (24A, 24B, 50) are done in stage 3 | The review test, without and with skills | The PC for local models |
-| Last | 36 | The full run and Fable's comparison | The PC |
+| Last | 36, in two parts that may run side by side: C (cloud, all-Claude setups, `--builds bwrap`) and P (PC, setups with a local model) | The full run and Fable's comparison | P: the PC. C: a cloud session |
 
 Stage 3 hardly waits for stage 2: Task 0a needs nothing, Task 3A needs stage 1 and what Task 0a noted, Tasks 9 and 9A need Task 8 as well (a reviewer's own thinking switch; `Takeover` and `InstructionFiles`), and the skills part of 9A and Tasks 39 to 43 need Task 10. Nothing of stage 1 or 2 waits for the second stage. Tasks 40 and 41 change what Task 10 built.
 
@@ -520,6 +520,48 @@ Assert_a_flagged_run_is_stored_as_failed()       // Reason OutsidePath, Flags na
 - [ ] **Step 4: Run the tests and the check.**
 - [ ] **Step 5: Commit** `SFGR-600: <summary>`.
 
+### Task 7B: An absolute path for `dotnet` passes like a relative one (criterion 12; SFGR-606)
+
+With skills a clone in `../tmp` could be tested only after `cd` into it: `dotnet test --project <its absolute path>` was refused.
+
+**Files:**
+- Modify: `Guard/{DotnetArguments,CommandChain,ShellRules,ShellTokens,WritablePaths}.cs`, `README.md`; tests `ShellRulesTests.cs`, `SkilledShellRulesTests.cs` and `GuardedCopy.cs` (`FillInPaths` puts the real paths in for `<copy>`, `<tmp>` and `<origin>`, for all of these tests)
+- Create: tests `SkilledDotnetPathTests.cs` and `UnquotedStarTests.cs` (`SkilledShellRulesTests.cs` is at the limit of 300 lines)
+
+**Interfaces:**
+- `DotnetArguments.AreAllowed(string[] words, Func<string, bool> isOpenPath) : bool` replaces the parameter `copy`. A path with `..` stays refused before `isOpenPath` is asked. `OptionValue.PathInCopy` becomes `ProjectPath`.
+- `ShellRules` (without skills) passes `path => ShellPath.IsInside(path, scope.Copy)`: nothing changes there. `CommandChain` (with skills) passes `path => WritablePaths.IsAtOrBelowRoot(path, place)`, so a relative and an absolute path get the same answer from every folder.
+- `WritablePaths.IsAtOrBelowRoot(string path, ShellPlace place) : bool`: the path, a relative one from `place.Folder`, with its links followed is at or below the copy or the temporary folder, with theirs followed. It shares its code with `IsAtOrBelowTemporaryFolder`.
+- `ShellTokens.HasUnquotedStar(string command) : bool`: the first unreadable token is a `*`. A `*` after another unreadable character may stand in quotes, so it is not named. For this an unreadable token keeps its character as `Text`.
+- `ShellRules.Judge` adds one sentence to the `Why` of a `Refused` when `HasUnquotedStar`: `An unquoted * is a reason for this refusal. Quote it, such as '*Fee*', or write the names out.`
+
+- [ ] **Step 1: Write the failing tests:**
+
+```csharp
+// SkilledDotnetPathTests
+Assert_a_path_in_an_allowed_folder_passes(string command)
+    // "dotnet test <tmp>/clone", "dotnet test --project <tmp>/clone/tests", "dotnet build --solution=<tmp>/clone/Toolshed.slnx",
+    // "dotnet restore <copy>/src", "cd ../tmp/clone && dotnet test <copy>", "cd .. && dotnet test tmp/clone",
+    // "dotnet run tools/wait-job/WaitJob.cs -- dotnet test --project <tmp>/clone"
+Assert_a_path_outside_the_allowed_folders_is_refused(string command)
+    // "dotnet test /elsewhere", "dotnet test --project <tmp>-other", "dotnet test <origin>", "dotnet test <tmp>/../../elsewhere",
+    // "dotnet test <tmp>/clone/../../copy", "dotnet test ../tmp/clone", "dotnet build -o <tmp>/clone"
+Assert_a_link_does_not_lead_dotnet_out_of_the_allowed_folders(string command)
+    // <tmp>/shortcut leads to a folder outside the work folder: "dotnet test <tmp>/shortcut", "cd ../tmp && dotnet test <tmp>/shortcut",
+    // "cd ../tmp && dotnet test shortcut"
+// ShellRulesTests, Assert_refused_commands: "dotnet test \"<tmp>\"" stays refused without skills
+// UnquotedStarTests
+Assert_the_refusal_names_an_unquoted_star(CopyKind kind, string command)
+    // "dotnet test --filter-method *Fee*" without and with skills, "ls *.md" with skills
+Assert_the_refusal_names_no_star_that_is_no_reason(CopyKind kind, string command)
+    // "curl '*Fee*'", "curl example.com", "dotnet build \"$HOME *\"", without and with skills
+```
+
+- [ ] **Step 2: Run the tests.** Expected: the allowed paths, the two link cases from `../tmp` and the star tests fail.
+- [ ] **Step 3: Implement;** the README's section "What its shell may run" says both.
+- [ ] **Step 4: Run the tests.** Expected: pass. The check runs at the push.
+- [ ] **Step 5: Commit** `SFGR-606: <summary>`.
+
 ### Task 3B: Bubblewrap for runs in the cloud (criterion 36)
 
 Needs Tasks 4, 6 and 7. Nothing of it waits for Task 3A, and 3A does not change it.
@@ -752,6 +794,8 @@ Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  /
 
 ### Task 10: With skills (criteria 3, 4, 12)
 
+**Needs Tasks 1, 6, 7 and 8:** it modifies their files (`Copies/Workspace.cs`, `Guard/*`, `Sandbox/Takeover.cs`, `Running/ReviewLoop.cs`), and the skills' copy needs `Takeover` and `InstructionFiles` from Task 8.
+
 `--builds bwrap` stays refused with skills (criterion 36): `Assert_skills_stay_refused_with_bubblewrap()` through `CommandLine`.
 
 **Files:**
@@ -930,7 +974,7 @@ Seen on the PC on 2026-12-26, to be confirmed here: a `shell` sandbox reached Ol
   - `Regrade.RunAsync() : Task<int>` (the number graded): for every current result with `BuildPlace.Local`, a fresh start with its stored `change.diff` applied is graded with `SandboxBuildHost` and saved under `bench-results/runs/` with the sandbox key, the first result's session figures and a note naming it; the first stays under `runs-local/`. "Current" means current but for the build place. No session is started.
   - `ResultStore` already keeps the two places apart (Task 3); `Regrade` sets `RegradedFrom` to the first result's folder.
   - `record SandboxSpec(string SharedFolder, SandboxNetwork Network)`; `SandboxNetwork` = `ProxyOnly(int Port)` | `None(int DeniedPort)`.
-  - `ISandbox.RunAsync(SandboxSpec spec, ProcessRequest command) : Task<SandboxRun>` = `Ran(ProcessOutcome Outcome)` | `Lost(string Why)` (cannot be made, a check fails, `sbx` exits 125, or the sandbox is gone afterwards). `DockerSandbox` makes a new sandbox, removes the instruction files (`InstructionFiles.Names`, the list of criterion 25) from every folder above the shared folder (with `sudo` if Task 0a found that needed), checks it, runs, removes it. When nothing listens on the proxy's port, as during most builds, the check opens a listener there for its duration.
+  - `ISandbox.RunAsync(SandboxSpec spec, ProcessRequest command) : Task<SandboxRun>` = `Ran(ProcessOutcome Outcome)` | `Lost(string Why)` (cannot be made, a check fails, `sbx` exits 125, or the sandbox is gone afterwards, unless criterion 9's exception applies: a finished run is `Ran` with a `Warning`). `DockerSandbox` makes a new sandbox, removes the instruction files (`InstructionFiles.Names`, the list of criterion 25) from every folder above the shared folder (with `sudo` if Task 0a found that needed), checks it, runs, removes it. When nothing listens on the proxy's port, as during most builds, the check opens a listener there for its duration.
   - `Template.Read(string manifest) : Template(string Name, string BuildId)`; `BuildId` hashes system image, SDK and packages, not wrapper versions.
   - `Template.CheckTicketAsync(Ticket) : Task<bool>`: the unchanged start restores and builds in a sandbox, once per content of the start (project, lock files, `start.diff`, build rules) and `BuildId`.
 
@@ -969,7 +1013,7 @@ Assert_a_stored_change_that_does_not_apply_stops_with_the_reason()
 ```
 
 - [ ] **Step 2: Run the tests.** Expected: fail.
-- [ ] **Step 3: Implement** with the commands in "Facts checked", names and paths as Task 0a found them. `Lost` stops the runner; nothing is stored.
+- [ ] **Step 3: Implement** with the commands in "Facts checked", names and paths as Task 0a found them. `Lost` stops the runner; nothing is stored, except criterion 9's exception: a finished run is stored, with its `Warning` in the grade log, when the sandbox cannot be removed or its boot id cannot be read after the command fails twice (each tried once more first). A boot id that changed still loses the run. The check before a review and a local session's run do not record the warning. Tests: `Assert_a_finished_run_is_kept_with_a_warning_when_the_sandbox_cannot_be_removed()`, `Assert_a_changed_boot_id_loses_the_run()`.
 - [ ] **Step 4: Run the tests and the check.**
 - [ ] **Step 5: Commit** `<KEY> Model benchmark: sandbox for builds`.
 - [ ] **Step 6: On the PC** run `template/prepare.cs`, then build and test the starter in a new sandbox without network. Expected: passes. In a cloud session the PR lists this under "Not tested".
@@ -983,7 +1027,7 @@ Assert_a_stored_change_that_does_not_apply_stops_with_the_reason()
 **Interfaces:**
 - Produces:
   - `OllamaServer(HttpClient)`: `LoadAsync(string model) : Task<LoadedModel(string ExactId, int ContextSize)>`, `ExactId` = `name@digest`. Base address `http://127.0.0.1:11434`.
-  - `ModelProxy.StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) : Task<ModelProxy>` with `Address`, `Usage`, `IAsyncDisposable`; `record RequestCap` = `NoCap` | `AtMost(int Requests)`. A cap is set for every wrapper but Claude Code (OpenCode, Codex and Pi have no turn flag; how Qwen Code and Goose end at theirs is not checked, so they get the runner's cap too): Claude Code keeps `--max-turns`, which leaves subagents out. With skills every wrapper, Claude Code too, gets `AtMost(3 x the turn cap)` (rules, criterion 10; Task 9A).
+  - `ModelProxy.StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) : Task<ModelProxy>` with `Address`, `Usage`, `IAsyncDisposable`; `record RequestCap` = `NoCap` | `AtMost(int Requests)`. A cap is set for every wrapper but Claude Code (OpenCode, Codex and Pi have no turn flag; how Qwen Code and Goose end at theirs is not checked, so they get the runner's cap too): Claude Code keeps `--max-turns`, which leaves subagents out. With skills the cap is not per session: Task 40 gives the whole run `Limits.ForSkills()` (6 times the turns, subagents included, criterion 10), and the proxies of Task 9A take their share of it. This task sets no cap with skills.
   - `SessionTotals` gains `int ServerRequests`.
   - `record ProxyUsage(int Requests, long Input, long Output, long CacheRead, long LargestPromptTokens, ProxyStop Stop, bool HasServerError)`; `enum ProxyStop { None, TurnCap, ContextLimit, Unreachable }`. `RunResult` gains `int ServerRequests` (0 for a Claude setup).
   - `LocalOutcome.Of(SessionOutcome session, ProxyUsage usage, bool isServerUp) : SessionOutcome`; `FailReason` gains `ModelError` and `WrapperError`.
@@ -1049,8 +1093,8 @@ No code and no pull request of its own: what was seen goes into the wiki section
   - `LocalSessions : ISessionRunner`: picks the launch, runs it through `ISandbox` with `ProxyOnly(11500)` and the session's work folder shared, saves the output as the transcript, and takes the outcome from the exit status and `ProxyUsage` with `LocalOutcome`. Turns and tokens come from the proxy, never from wrapper output.
   - `RunResult.Versions` (Task 3) is filled from the template manifest for local roles, and from their own `--version` for Claude roles on the computer.
 - Claude Code inside the sandbox: `-p --output-format stream-json --verbose --permission-mode bypassPermissions --setting-sources "" --strict-mcp-config --max-turns <left>`, without skills `--disable-slash-commands` and `--tools Bash,Read,Edit,Write,Glob,Grep`; environment as in Task 9, `CLAUDE_CONFIG_DIR=<work>/home`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and, without skills, `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`. No shell list, hook or path flag.
-- With skills, `LocalSessions` takes the launch from `SkillsLaunches.For(Wrapper) : SkillsLaunch` = `Built(IWrapperLaunch)` | `NotBuilt`, in `Sessions/Wrappers/Skills/SkillsLaunches.cs`, and gives the proxy `RequestCap.AtMost(3 x turns)` in every wrapper (rules, criterion 10). The files of `Skills/` are in the key of with-skills runs only, so Task 38 can add to them after the first stage run without making its results outdated. Here only Claude Code is `Built`: Task 10's Claude Code arguments inside the sandbox, without hook, shell list or `--max-turns`. If Task 10 is not merged yet, `+skills` with any local role is refused and this part moves to Task 10's pull request.
-- Refused at start, after `Setup.Resolve`: `+skills` with a local role in a wrapper that is `NotBuilt` (all but Claude Code, until Task 38); a reviewer with a local writer outside Claude Code (no resume until Task 37); `--builds local`.
+- With skills, `LocalSessions` takes the launch from `SkillsLaunches.For(Wrapper) : SkillsLaunch` = `Built(IWrapperLaunch)` | `NotBuilt`, in `Sessions/Wrappers/Skills/SkillsLaunches.cs`, and gives the proxy its share of `Limits.ForSkills()` (criterion 10, Task 40) in every wrapper; the earlier 3 times the turns is replaced. The files of `Skills/` are in the key of with-skills runs only, so Task 38 can add to them after the first stage run without making its results outdated. Here only Claude Code is `Built`: Task 10's Claude Code arguments inside the sandbox, without hook, shell list or `--max-turns`. If Task 10 is not merged yet, `+skills` with any local role is refused and this part moves to Task 10's pull request.
+- Refused at start, after `Setup.Resolve`: `+skills` with a local role in a wrapper that is `NotBuilt` (all but Claude Code, until the wrapper's task of Tasks 41 to 49); a reviewer with a local writer outside Claude Code (no resume until Task 37); `--builds local`.
 
 - [ ] Check criterion 25's list of instruction, settings and ignore files against the pinned Claude Code; if a file it reads is missing, add it to the spec's list, `Takeover` and its test. The README says to repeat this check for a wrapper whose pinned version changes.
 - [ ] **Step 1: Write the failing tests:**
@@ -1068,8 +1112,8 @@ Assert_a_time_limit_ends_the_sandbox_as_time_cap()
 Assert_a_local_writers_work_is_taken_over_before_diff_and_grading()
 Assert_a_local_reviewers_verdict_is_read()
 Assert_a_local_claude_code_writer_resumes_in_a_new_sandbox()
-Assert_skills_with_a_local_role_outside_claude_code_are_refused()      // "x+skills~codex", until Task 38; the message names the reason
-Assert_a_local_session_with_skills_is_capped_at_three_times_the_turns_subagents_included()
+Assert_skills_with_a_local_role_outside_claude_code_are_refused()      // "x+skills~codex", until the wrapper's task of Tasks 41 to 49; the message names the reason
+Assert_a_local_session_with_skills_is_capped_by_the_run_limit_subagents_included()   // replaces the 3 times test; Task 40 sets the number
 Assert_a_skills_file_changes_only_with_skills_keys()
 Assert_a_local_skilled_claude_code_session_gets_project_settings_and_agent_tool()
 Assert_builds_on_the_computer_are_refused_with_a_local_role()          // --builds local
@@ -1442,16 +1486,20 @@ A later task that gives a wrapper a skill mode (42, 49) adds its setup to the li
 
 ### Task 36: The full run and the comparison
 
-**Files:** Modify `tools/model-bench/README.md`. Needs every task above merged, and the owner's Windows PC with the template prepared (`template/prepare.cs`).
+**Files:** Modify `tools/model-bench/README.md`. Needs every task above merged. Two parts, which may run side by side (owner, 30 Dec 2026, to save PC days):
+- **Part C, cloud:** every setup whose models are all Claude. A cloud session on Linux, `--builds bwrap`, as the README's "In a cloud session" says. No `sbx`, no PC.
+- **Part P, PC:** every setup with a local model, as writer or reviewer. Needs the owner's Windows PC with the template prepared (`template/prepare.cs`).
 
-- [ ] On Windows: `sh .githooks/check`, then `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`.
-- [ ] Try the points of the Windows table that no earlier run covered (Ctrl+C mid run, the outside-path flag).
-- [ ] Note the 5-hour and weekly use (`/usage`), with nothing else using the account.
-- [ ] The owner names the setups. Each climbs the ladder from tier 1, lowest level first; a setup is run with skills, and with a reviewer, as the owner picks from the results so far and from the review test (`-- --review-test <models>`).
-- [ ] **Added by the design review:** run from a worktree at a tagged commit (criterion 44).
+- [ ] Before either part starts: put one tag on the commit (criterion 44) and push it to `origin`; both parts run from a worktree at that tag. Each side runs `sh .githooks/check` and `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`.
+- [ ] Part P only: try the points of the Windows table that no earlier run covered (Ctrl+C mid run, the outside-path flag).
+- [ ] Both parts share one Claude login, so their use adds up: note the 5-hour and weekly use (`/usage`) once for both, with nothing else using the account.
+- [ ] The owner names the setups. Each climbs the ladder from tier 1, lowest level first; a setup is run with skills, and with a reviewer, as the owner picks from the results so far and from the review test (`-- --review-test <models>`). A setup goes to Part C if all its models are Claude, otherwise to Part P.
 - [ ] Tasks 40 to 50 are done first. A setup with skills uses the handoff unless it names `+skills-continuous`; a Claude model with skills is run once with each.
-- [ ] `-- --judge`, `-- --report`. Note the use again and add one line to the README with what the run used of the limits; commit `<KEY> Model benchmark: full run`. No result files are committed.
-- [ ] The comparison of the results: Fable writes it from the reports, and a fresh Fable session reviews it.
+- [ ] Each part, in the session or computer that ran it: `-- --judge`, then `-- --report`. The judge is Fable at high on both sides; a cloud batch is graded in the session that ran it, and its results are gone with that container (README, "In a cloud session"), so the report is taken there before it ends.
+- [ ] Each part: note its use again and add one line to the README with what the part used of the limits; commit `<KEY> Model benchmark: full run` once, for both parts' notes. No result files are committed.
+- [ ] What must be the same on both sides, or the parts are not compared: the commit and tag (each report prints it); the Claude Code version (each `result.json`) and the launch hash of criterion 43 (run once per machine against the mock server); the key hashes of the tickets and the skills hashes in each report (criterion 44); the judge model; the limits (`--max-turns`, `--session-minutes`, `--build-minutes`) and the repeats. A difference is named in the reports and that side's part is redone before it is compared.
+- [ ] How the two parts reach one comparison, with what the runner already does: each part makes its own `report.md`. The runner has no step that joins the two results folders, and no raw result file is committed or pasted. The comparison takes the two `report.md` texts as text. Rows stay apart by build place (Part C's Claude runs are in `runs-bwrap`; Part P's local-model runs in the sandbox are in `runs`) and by key, so the parts are never added up in a row; the comparison puts them side by side.
+- [ ] The comparison of the results: Fable writes it from the two reports, and a fresh Fable session reviews it.
 
 # Added 30 Dec 2026: the full workflow and every wrapper with skills
 
@@ -1664,7 +1712,7 @@ Assert_the_report_shows_passed_but_not_followed_apart()
 - Modify: `Local/{ModelProxy,ProxyTally,ProxyUsage,OllamaServer}.cs`, `Running/{RunResult,TicketRun}.cs`, `Judging/{StageReport,Report}.cs`, README
 
 **Interfaces:**
-- Produces: a wall time on every session total and `RunResult`; `OllamaServer.VersionAsync() : Task<string>` (`/api/version`), stored with the run's versions; `FirstRequest(string Api, IReadOnlyList<string> Tools, Sampling Sampling)` on `RunResult`; `requests.log` beside the transcripts, one line per request (path, prompt tokens, output tokens, milliseconds, status).
+- Produces: a wall time on every session total and `RunResult`; `OllamaServer.VersionAsync() : Task<string>` (`/api/version`), stored with the run's versions; `FirstRequest(string Api, IReadOnlyList<string> Tools, Sampling Sampling)` on `RunResult`; `requests.log` beside the transcripts, one line per request (path, prompt tokens, output tokens, milliseconds, status); at most 10,000 lines per session, then one line with the count of the rest; a path is cut at 200 characters (criterion 42). The reviews of `--review-test` store the same: wall time, Ollama's version, first request and request log.
 
 - [ ] Write the failing tests; see them fail:
 
@@ -1672,6 +1720,9 @@ Assert_the_report_shows_passed_but_not_followed_apart()
 Assert_each_session_and_the_run_store_their_wall_time()
 Assert_a_local_run_stores_ollamas_version_and_differing_ones_are_named()
 Assert_the_proxy_writes_one_line_per_request()
+Assert_the_request_log_stops_at_10000_lines_and_counts_the_rest()
+Assert_a_path_is_cut_at_200_characters()
+Assert_a_review_test_review_stores_wall_time_version_first_request_and_log()
 Assert_a_refused_request_is_logged_too()
 Assert_the_first_requests_api_tools_and_sampling_fields_are_stored()
 Assert_the_stage_report_lists_them_per_wrapper()
@@ -1837,6 +1888,69 @@ Assert_other_use_of_the_dotnet_folders_in_a_command_is_found()           // rm, 
 ```
 
 - [ ] Implement; run the tests and the check; commit `SFGR-587: Model benchmark: reading the .NET folders is not outside`.
+
+### Task 55: The copy's AGENTS.md without the master's start lines (criterion 46)
+
+A change of the runner after the stages started; its results with skills are outdated by the key (criterion 11).
+
+**Files:**
+- Create: `tools/model-bench/ModelBench/Running/WorkerInstructions.cs`, `tools/model-bench/ModelBench.Tests/WorkerInstructionsTests.cs`
+- Modify: `tools/model-bench/ModelBench/Copies/Workspace.cs` (`CopyStartFiles`), `tools/model-bench/ModelBench/Running/RunKey.cs` (`ListSharedContent`), `tools/model-bench/ModelBench.Tests/Mocks/MockRepository.cs` (its `AGENTS.md` holds both parts, then a `## Keep calls small` section, as the real file does), `tools/model-bench/ModelBench.Tests/SkilledCopyTests.cs`, `tools/model-bench/ModelBench.Tests/RunKeyTests.cs`, `tools/model-bench/README.md`
+
+**Interfaces:**
+- Produces: `WorkerInstructions.FileName` (`"AGENTS.md"`); `string WorkerInstructions.Strip(string text)`, which removes the line that starts with `"Start as master session` (and the blank line after it) and the `## First session` section (from its heading to the next line that starts with `## `, blank lines included); it throws `InvalidOperationException` unless the start line is found exactly once and the section at most once; `string WorkerInstructions.ReadFrom(string file)`, the stripped text of a file.
+- Consumes: nothing.
+
+- [ ] **Step 1: Write the failing tests**
+
+In `WorkerInstructionsTests.cs`:
+
+```csharp
+[Fact]
+public void Assert_the_start_line_and_the_first_session_go_and_the_rest_stays()
+// input: the real AGENTS.md layout (sample text in the test); expected: the same text without those parts
+[Fact]
+public void Assert_line_ends_come_out_as_lf()
+[Fact]
+public void Assert_a_file_without_the_first_session_keeps_the_rest()
+// a project after setup: the start line goes, nothing else changes
+[Theory]
+// InlineData: no start line, two start lines, two first session sections
+public void Assert_a_file_with_the_start_line_missing_or_twice_fails_loudly(string text)
+[Fact]
+public void Assert_the_real_agents_file_still_holds_the_start_line()
+// Fixture.Locate("../../../..") as SkilledCopyTests does; Strip must not throw and no line starts with the start line
+```
+
+In `SkilledCopyTests.cs`:
+```csharp
+[Fact]
+public void Assert_a_skilled_copy_has_the_instructions_without_the_start_lines()
+// the mock repository's AGENTS.md holds both parts; the copy's AGENTS.md is Strip of it, status is empty, the repository's file is unchanged
+```
+
+In `RunKeyTests.cs`:
+```csharp
+[Fact]
+public void Assert_the_key_of_a_run_with_skills_holds_the_instructions_the_copy_gets()
+// the mock's AGENTS.md holds both parts: an edit inside the first session section, or on the start line, keeps the skilled key; an edit of another line changes it; without skills an edit of AGENTS.md keeps the key
+```
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `dotnet test --project tools/model-bench/ModelBench.Tests --filter "FullyQualifiedName~WorkerInstructions|FullyQualifiedName~SkilledCopyTests|FullyQualifiedName~RunKeyTests"`
+Expected: the build fails, `WorkerInstructions` does not exist
+
+- [ ] **Step 3: Implement `WorkerInstructions` in `WorkerInstructions.cs`, and use it in `Workspace.CopyStartFiles` (written with UTF-8 without a byte order mark) and in `RunKey.ListSharedContent` (the root file's content is `WorkerInstructions.ReadFrom`, base64 as the other key files)**
+
+Run: as Step 2
+Expected: PASS
+
+- [ ] **Step 4: Update the README's description of the copy and the outdated rule**
+
+- [ ] **Step 5: Commit**
+
+Message: `SFGR-605: The copy's AGENTS.md drops the master session's start lines`
 
 ## After the last task
 

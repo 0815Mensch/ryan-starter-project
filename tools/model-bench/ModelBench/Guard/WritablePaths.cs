@@ -19,9 +19,10 @@ public static partial class WritablePaths
         IsBelowRoot(path, place, [Workspace.LocateTempFolder(place.Scope.WorkFolder)]);
 
     public static bool IsAtOrBelowTemporaryFolder(string path, ShellPlace place) =>
-        LinkFollower.TryFollow(ShellPath.ResolveFullPath(path, place.Folder), out string followed)
-        && LinkFollower.TryFollow(Workspace.LocateTempFolder(place.Scope.WorkFolder), out string temporary)
-        && ShellPath.IsInside(followed, temporary);
+        IsAtOrBelow(path, place, [Workspace.LocateTempFolder(place.Scope.WorkFolder)]);
+
+    public static bool IsAtOrBelowRoot(string path, ShellPlace place) =>
+        IsAtOrBelow(path, place, ListRoots(place.Scope));
 
     public static bool IsRoot(string path, ShellPlace place) =>
         Array.Exists(ListRoots(place.Scope), root => ShellPath.AreSame(path, root, place.Folder));
@@ -37,6 +38,12 @@ public static partial class WritablePaths
         string temporary = Workspace.LocateTempFolder(scope.WorkFolder);
         return scope.CanBuild ? [scope.Copy, temporary] : [temporary];
     }
+
+    private static bool IsAtOrBelow(string path, ShellPlace place, string[] roots) =>
+        LinkFollower.TryFollow(ShellPath.ResolveFullPath(path, place.Folder), out string followed)
+        && Array.Exists(
+            roots,
+            root => LinkFollower.TryFollow(root, out string real) && ShellPath.IsInside(followed, real));
 
     private static bool IsBelowRoot(string path, ShellPlace place, string[] roots)
     {

@@ -55,7 +55,7 @@ The first step of implementation. A small change: see "Size and slices". REQUIRE
 Plan review with reviewing-work, until a clean pass. Write no code before it. A small change: see "Size and slices".
 
 ## 5. Implement slices
-- Test first, smallest diff. Run the tests after each slice.
+- Test first, smallest diff. After each slice run its tests, not all.
 - If the directory is a git repo whose baseline is committed, put each slice on its own branch, one commit each. Stack a branch only if it cannot build or make sense on main alone; otherwise it goes straight onto main. Check this again whenever the stack changes, and move a PR that no longer needs the stack onto main. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
 - Open PRs without asking. The user merges them, or the coordinating session where its merge rules allow. No other session merges.
 - Write and update each description with writing-pr-descriptions.
@@ -64,7 +64,7 @@ Plan review with reviewing-work, until a clean pass. Write no code before it. A 
 Code review with reviewing-work, until a clean pass. If the code shows the spec is wrong, update the spec first, then the code.
 
 ## 7. Security review
-Security review with reviewing-work, until a clean pass. Record findings in `work/`. Fix each as its own slice with a test, then rerun all tests.
+Security review with reviewing-work, until a clean pass. Record findings in `work/`. Fix each as its own slice with a test.
 
 ## 8. Finalize spec
 After implementation. A spec with several slices is finalized in the last slice's PR. Until then `specs/<feature>/work/` stays and every box stays `[ ]`. The finalized spec is documentation, mainly for people.
@@ -72,7 +72,7 @@ After implementation. A spec with several slices is finalized in the last slice'
 1. Turn every assumption that defines behavior into an acceptance criterion with a test.
 2. Delete `specs/<feature>/work/`.
 3. Rewrite `spec.md` to only Description and Acceptance criteria (a small change's `## Plan` section goes with the rest), one spec per feature. Make it quick to read: plain words, a clear order, related criteria grouped under short headings. No longer than needed, and no added sections such as "how it works". Criteria keep their numbers and are never weakened or changed in meaning.
-4. Verify each criterion maps to a passing test and the spec states nothing the code does not do (the full check runs at the push, writing-code-well, "The full check").
+4. Verify each criterion maps to a passing test and the spec states nothing the code does not do.
 5. Tick `[x]` for every criterion that is fulfilled and tested. A criterion only the user can check, such as behaviour on real hardware, stays `[ ]` until they confirm it.
 
 ## 9. Final review

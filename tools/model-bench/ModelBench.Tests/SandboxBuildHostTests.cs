@@ -75,6 +75,21 @@ public sealed class SandboxBuildHostTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_build_shares_the_compiler_but_no_build_nodes()
+    {
+        MockSandbox sandbox = MockSandbox.EndingWith(exitCode: 0, output: "");
+        ProcessRequest request = CreateRequest();
+        Dictionary<string, string> withoutServers = new Dictionary<string, string>(request.Environment);
+        BuildServers.TurnOff(withoutServers);
+
+        await CreateHost(sandbox).RunAsync(_folder.Path, request with { Environment = withoutServers });
+
+        IReadOnlyDictionary<string, string> environment = Assert.Single(sandbox.Commands).Environment;
+        Assert.Equal("true", environment["UseSharedCompilation"]);
+        Assert.Equal("1", environment["MSBUILDDISABLENODEREUSE"]);
+    }
+
+    [Fact]
     public async Task Assert_the_start_of_a_ticket_is_built_once()
     {
         MockSandbox sandbox = MockSandbox.EndingWith(exitCode: 0, output: "");

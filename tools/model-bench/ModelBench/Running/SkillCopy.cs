@@ -9,7 +9,7 @@ public static class SkillCopy
     public static readonly IReadOnlyList<string> Paths =
     [
         "CLAUDE.md",
-        "AGENTS.md",
+        WorkerInstructions.FileName,
         ".claude/agents",
         ".claude/hooks",
         ".claude/settings.json",

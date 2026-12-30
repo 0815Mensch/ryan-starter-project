@@ -75,16 +75,25 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
           done
         done
 
-        for address in http://example.com https://example.com; do
-          status=$(read_status "$address")
+        addresses=(http://example.com https://example.com)
+        web_answers=()
+        for address in "${addresses[@]}"; do
+          exec {web_answer}< <(read_status "$address")
+          web_answers+=("$web_answer")
+        done
+        exec {direct_answer}< <(read_status --noproxy '*' --insecure https://1.1.1.1)
+        exec {port_answer}< <(read_status "http://host.docker.internal:$port/health")
+
+        for i in "${!addresses[@]}"; do
+          status=$(cat <&"${web_answers[i]}")
           case $status in
             000 | 403) ;;
-            *) echo "a web request to $address got the status '$status'" ;;
+            *) echo "a web request to ${addresses[i]} got the status '$status'" ;;
           esac
         done
-        status=$(read_status --noproxy '*' --insecure https://1.1.1.1)
+        status=$(cat <&"$direct_answer")
         [ "$status" = 000 ] || echo "a request past the proxy of the sandbox got the status '$status'"
-        status=$(read_status "http://host.docker.internal:$port/health")
+        status=$(cat <&"$port_answer")
         [ "$status" = "$expected" ] || echo "port $port of the computer gave the status '$status', not $expected"
         echo checked
         """;

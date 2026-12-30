@@ -90,7 +90,7 @@ The limits of a session hold for each review, and for the writer and all its fix
 
 With `+skills`, as in `haiku@low+skills`, the model works with this repository's instructions, skills and hooks, as a session in this project does. Without it, it gets only the prompt and the ticket.
 
-- [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md`, the skills with their agent files and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
+- [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md` without the master session's start line and first-session section, the skills with their agent files and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
 - The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It follows the full workflow, with spec, plan and every review. Left out is only what cannot exist here: pull request, CI, tracker, merge and answers. The brief also says what to do instead of a command its shell refuses.
 - Its reviews are the workflow's own, inside the work. The bench review does not follow.
 - The writer's last line is `READY` or `BLOCKED <what it needs>`, in a handoff also `REVIEW <kind>; <spec path>; <range>`. The runner stores the last one of the run and answers no `BLOCKED`. The work is graded as always.
@@ -245,7 +245,7 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 
 The exit code is 0 when every run has a stored result, 1 after a stop or a halted ladder and 2 for a wrong call.
 
-After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing. Builds start no shared build server.
+After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing. Builds start no shared build server, except those in [the sandbox](#builds-in-the-sandbox): there the projects of one build share a compiler, which is gone with the sandbox.
 
 A few programs are not found. On Linux: one whose parent has ended and whose environment is empty, overwritten or unreadable, one that keeps replacing itself, or one that belongs to another user. On Windows: one started in the first instant of a run, or through a Windows service.
 
@@ -259,7 +259,7 @@ A hook (the guard) sees each tool call before it runs. It refuses all shell comm
 
 [With skills](#with-skills) it may also run these, several joined with `&&`:
 
-- `cd` to any folder in the work folder, and the commands above there, such as in a clone in `../tmp`
+- `cd` to any folder in the work folder, and the commands above there, such as in a clone in `../tmp`. `dotnet build`, `dotnet test` and `dotnet restore` also take the absolute path of a project in the copy or `../tmp`, without `cd`
 - `ls`, `cat`, `grep`, `head`, `tail`, `wc` and `sha256sum` (without options), also after a pipe. `wc --files0-from` and `grep --exclude-from` are refused: the path check cannot see every file they open
 - `mkdir`, `cp`, `mv` and `rm`, in the copy and `../tmp`
 - `git` `status`, `diff`, `log`, `show`, `add`, `commit`, `switch`, `branch`, `merge`, `rev-parse`, `remote`, `fetch`, `push`, `clone` and `worktree`, each with listed options only. Pushes and fetches go to `origin`, clones come from `../origin.git` or the copy. `git config`, `git -c` and `git -C` are refused, and so is a push after `.githooks/check` was changed
@@ -271,7 +271,7 @@ A hook (the guard) sees each tool call before it runs. It refuses all shell comm
 
 A Claude session that works on what a local model wrote only reads: `git` `status`, `diff`, `log` and `show` and the reading commands above, in the copy. Its file tools write only in `../tmp`.
 
-After a command, `2>&1`, output to `/dev/null` and pipes to `head` or `tail` with a number are allowed. Commands in the background are off. A refusal tells the model what is on the list. If the guard fails, the call is refused.
+After a command, `2>&1`, output to `/dev/null` and pipes to `head` or `tail` with a number are allowed. Commands in the background are off. A refusal tells the model what is on the list, and names an unquoted `*` when it is the first thing it cannot read. If the guard fails, the call is refused.
 
 The settings of the hook and its log lie in `modelbench/guard-…` of the temporary folder, not in the work folder, and are removed after the run.
 
@@ -328,6 +328,7 @@ Set it up once:
 - Prepare the template again when the SDK or a package changes: a sandbox has no network to fetch one from. One with another image, SDK or packages outdates the sandbox results.
 - Before the first session of a ticket, the runner builds the unchanged start in the sandbox. If that fails, it stops and stores nothing; in a stage it goes on as in [How a run ends](#how-a-run-ends).
 - A sandbox shares one folder with your computer: the copy, or the work folder for a session. The runner removes the instruction files that the folders above it hold, such as the `AGENTS.md` that `sbx` writes there, and checks the network rules before it runs the command.
+- The hidden tests and the check of a run go at the same time, each in a sandbox of its own, so two sandboxes run at once. The build limit counts for each. In the other build places they go at the same time too.
 
 ## Grade local results again
 
@@ -382,6 +383,12 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 - An error of the API stops the call, or in a stage it goes on as in [How a run ends](#how-a-run-ends). At a usage limit it [waits for the reset](#how-a-run-ends), which may take longer than the 2 hours. After either, give the same command again: it skips the runs that are stored.
 - Make all runs and the report in one container. The results lie on its disk and are gone with it.
 - The runner does not watch how much of the 5-hour limit is used. Between calls, read the last `rate_limit_event` line of the newest transcript: it names the limit, its status and when it resets.
+
+## The full run in two parts
+
+- Part C runs the setups whose models are all Claude, in a cloud session with `--builds bwrap`. Part P runs the setups with a local model, as writer or reviewer, on the PC (the sandbox, as usual).
+- Both parts run from the same tagged commit, with the same Claude Code version and launch hash ([criterion 43](../../specs/model-bench/work/rules.md)). Each part judges and reports in its own session or computer; a cloud batch is graded in the session that ran it.
+- The runner has no step that joins the two results folders, so the rows stay apart by build place (`runs-bwrap`, `runs`) and key. Each part's `report.md` text is handed to the comparison as text, not as files.
 
 ## What is stored
 
@@ -493,7 +500,7 @@ The cost measures usage. It does not say how much of your limits a run takes. To
 | `origin.git/` | Only with skills: the bare repository the copy's `origin` points at. It starts with the same commit |
 | `home/` | Only for a local model: the settings folder of its wrapper, empty at first. A fix resumes the session from it, and the next writer session of a handoff finds it |
 
-With skills the commit also holds `CLAUDE.md`, `AGENTS.md`, `.claude/` (agents, hooks, `settings.json`, skills), `.githooks/install`, `.githooks/pre-push`, and `wait-job`, `pr-status` and `shared` of `tools/`. The pre-push hook is installed, except where the copy holds what a local model wrote.
+With skills the commit also holds `CLAUDE.md`, `AGENTS.md` (without the master session's start line and first-session section), `.claude/` (agents, hooks, `settings.json`, skills), `.githooks/install`, `.githooks/pre-push`, and `wait-job`, `pr-status` and `shared` of `tools/`. The pre-push hook is installed, except where the copy holds what a local model wrote.
 
 It is made under the temporary folder of your computer, in `modelbench/`. The runner refuses to make it inside a repository or below build rules, which git or .NET would take over. With skills it also refuses a place below a `CLAUDE.md`, `.claude/CLAUDE.md` or `.claude/rules`, because Claude Code reads those of parent folders. On Windows the temporary folder usually lies in your user folder: if you have a `.claude/CLAUDE.md` there, set `TEMP` and `TMP` to a folder elsewhere for the call.
 

@@ -227,7 +227,10 @@ public sealed class Workspace
 
         foreach (string file in ListSkillFiles(start))
         {
-            CopyWithLf(source: Path.Combine(files.Root, file), target: Path.Combine(root, file));
+            string source = Path.Combine(files.Root, file);
+            string target = Path.Combine(root, file);
+            if (file == WorkerInstructions.FileName) { WorkerInstructions.CopyTo(source, target); }
+            else { CopyWithLf(source: source, target: target); }
         }
     }
 

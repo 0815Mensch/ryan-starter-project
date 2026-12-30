@@ -19,6 +19,22 @@ internal sealed class MockRepository : IDisposable
 
     public const string TicketTitle = "# Late fee";
 
+    public const string InstructionsStartLine =
+        "\"Start as master session like the project says\": load the skill `coordinating-subagents` "
+        + "and begin with \"Starting as the master session\".";
+
+    public const string FirstSessionBullet =
+        "- If the git remote is not `0815Mensch/ryan-starter-project`, read the section \"First reply\".";
+
+    public const string Instructions =
+        "# Agent instructions\n\n"
+        + "For any coding assistant and model working in this repository.\n\n"
+        + InstructionsStartLine
+        + "\n\n## First session (delete when setup is done)\n\n"
+        + FirstSessionBullet
+        + "\n\n## Keep calls small\n\n"
+        + "- Every call re-reads the whole context, so read only the part of a file you need.\n";
+
     private const string Project = "tools/model-bench/project/";
 
     private const string TicketsFolder = "tools/model-bench/tickets/";
@@ -85,7 +101,9 @@ internal sealed class MockRepository : IDisposable
         WriteRepositoryFile("SonarLint.xml", "<AnalysisInput />");
         WriteRepositoryFile("global.json", "{}");
         WriteRepositoryFile("CLAUDE.md", "@AGENTS.md");
-        WriteRepositoryFile("AGENTS.md", "# Agent instructions");
+        TestFile.Write(
+            path: Path.Combine(_folder.Path, "AGENTS.md"),
+            text: Instructions.Replace("\n", _lineEnd, StringComparison.Ordinal));
         WriteRepositoryFile(".claude/skills/coding-guidelines/SKILL.md", "# Coding guidelines");
     }
 

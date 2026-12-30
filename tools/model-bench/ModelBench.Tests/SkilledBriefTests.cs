@@ -47,6 +47,15 @@ public sealed class SkilledBriefTests
     }
 
     [Fact]
+    public void Assert_the_brief_does_not_name_the_master_sessions_start_line()
+    {
+        Assert.All(
+            ["starting as one", "Start as master session", "says about starting"],
+            phrase => Assert.DoesNotContain(phrase, _brief, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("you are not the master session.", Introduction, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Assert_the_brief_keeps_every_line_of_the_template()
     {
         string skill = Path.Combine(Files.LocateSkillFolder("coordinating-subagents"), "SKILL.md");
