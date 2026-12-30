@@ -1372,7 +1372,7 @@ public void Assert_the_report_shows_the_review_figures_per_model_level_and_wrapp
 - `--list` prints the setups and runs nothing: no model, no sandbox, no `claude`.
 
 **Files:**
-- Create: `Running/{Rehearsal,RehearsalCall}.cs`, `RehearsalTests.cs`, `RehearsalCommandTests.cs`
+- Create: `Running/{Rehearsal,RehearsalCall,RehearsalPlan}.cs`, `CommandLine.Rehearsal.cs`, `RehearsalTests.cs`, `RehearsalCommandTests.cs`
 - Modify: `LocalCommandLineTests.cs`, `CommandLine.cs` (`FindRepository` moves to `RepositoryFiles.FindAbove`, `FindTicket` and `FindTickets` to `Ticket`, to stay within 300 lines), `Copies/{RepositoryFiles,Ticket}.cs`, README, `docs/wiki/model-bench.md`
 
 **Interfaces:**
@@ -1397,7 +1397,8 @@ Assert_a_call_the_rehearsal_cannot_take_is_refused(string arguments)    // haiku
 Assert_a_rehearsal_runs_afresh_with_short_limits_apart_from_the_benchmark()
     // in LocalCommandLineTests (mock sbx and model server), two calls: claude passes and asks the model both
     // times, with --max-turns 5; a wrapper the mock lacks fails, exit Stopped; the run is under
-    // bench-results/rehearsal, none under bench-results/runs
+    // bench-results/rehearsal, none under bench-results/runs; a file left in the run folder of a setup that
+    // stores nothing is gone after the second call
 ```
 
 - [ ] Implement; run the tests and the check; write the README section and the wiki line; commit `SFGR-595: Model benchmark: rehearsal of the wrapper setups`.

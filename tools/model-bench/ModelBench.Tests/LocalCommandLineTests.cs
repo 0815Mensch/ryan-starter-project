@@ -4,6 +4,7 @@ using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -139,6 +140,7 @@ public sealed class LocalCommandLineTests : IDisposable
         string[] arguments = ["--rehearse", MockModelServer.Model];
         await command.RunAsync(arguments, _repository.Files.ProjectFolder);
         int askedByTheFirst = CountModelRequests(server);
+        string leftover = LeaveInRehearsal(Wrapper.OpenCode);
 
         ExitCode exitCode = await command.RunAsync(arguments, _repository.Files.ProjectFolder);
 
@@ -146,11 +148,25 @@ public sealed class LocalCommandLineTests : IDisposable
         Assert.Contains("passed  claude, without skills", _output.ToString(), StringComparison.Ordinal);
         Assert.Contains("failed  opencode, without skills", _output.ToString(), StringComparison.Ordinal);
         Assert.Equal(2 * askedByTheFirst, CountModelRequests(server));
+        Assert.False(File.Exists(leftover));
         Assert.Contains(_sbx.Calls, call => call.Contains("--max-turns 5", StringComparison.Ordinal));
         string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName);
         Assert.Empty(new ResultStore(results).ReadAll());
         RunResult result = Assert.Single(new ResultStore(Path.Combine(results, "rehearsal")).ReadAll());
         Assert.Equal("gpt-oss=20b@nothink", result.Setup);
+    }
+
+    private string LeaveInRehearsal(Wrapper wrapper)
+    {
+        ModelChoice model = ModelChoice.Parse(MockModelServer.Model);
+        Setup setup = new Setup(model, new NoReviewer(), ReviewMethod.WithoutSkills) { Wrapper = new Named(wrapper) };
+        ResultStore store =
+            new ResultStore(Path.Combine(_repository.Files.Root, ResultStore.FolderName, "rehearsal"));
+        string folder = store.RunFolder("3-1-tool-condition", setup, repeat: 1, BuildPlace.Sandbox);
+        Directory.CreateDirectory(folder);
+        string leftover = Path.Combine(folder, "leftover.txt");
+        File.WriteAllText(leftover, string.Empty);
+        return leftover;
     }
 
     private static int CountModelRequests(MockModelServer server) =>
