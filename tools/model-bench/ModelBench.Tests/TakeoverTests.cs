@@ -124,6 +124,7 @@ public sealed class TakeoverTests : IDisposable
     [InlineData(".gooseignore")]
     [InlineData(".ignore")]
     [InlineData(".rgignore")]
+    [InlineData(".fdignore")]
     public void Assert_takeover_removes_every_wrappers_instruction_and_settings_files(string file) =>
         AssertRemoved(file);
 

@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Tests.Mocks;
 
@@ -50,6 +51,7 @@ public sealed class GitVersionTests : IDisposable
     }
 
     [Fact]
+    [UnsupportedOSPlatform("windows")]
     public void Assert_no_copy_is_made_with_a_git_that_is_too_old()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock git is a shell script.");
@@ -65,13 +67,7 @@ public sealed class GitVersionTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_work.Path, "copy")));
     }
 
-    private void WriteMockGit(string reported)
-    {
-        string path = Path.Combine(_programs.Path, "git");
-        TestFile.Write(path: path, text: $"#!/bin/sh\necho '{reported}'\n");
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-        }
-    }
+    [UnsupportedOSPlatform("windows")]
+    private void WriteMockGit(string reported) =>
+        TestFile.WriteProgram(Path.Combine(_programs.Path, "git"), $"#!/bin/sh\necho '{reported}'\n");
 }

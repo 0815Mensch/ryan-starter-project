@@ -31,6 +31,9 @@ public static class InstructionFiles
             ".gooseignore",
             ".ignore",
             ".rgignore",
+            ".fdignore",
         ],
         StringComparer.OrdinalIgnoreCase);
+
+    public static bool Contain(string file) => Array.Exists(file.Split('/'), Names.Contains);
 }

@@ -45,8 +45,7 @@ public sealed class LocalBuildHostTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "A script cannot stand in for a program on Windows.");
         string shellFile = Path.Combine(_folder.Path, shell);
-        TestFile.Write(shellFile, "#!/bin/sh\necho found beside git\n");
-        File.SetUnixFileMode(shellFile, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        TestFile.WriteProgram(shellFile, "#!/bin/sh\necho found beside git\n");
         TestFile.Write(Path.Combine(_folder.Path, "cmd", "git.exe"), "");
 
         string output = await RunWithAsync("PATH", Path.Combine(_folder.Path, "cmd"), "sh");

@@ -305,6 +305,9 @@ commit code.txt theirs 'their code'
 git push -q --no-verify origin main
 expect_run 'main moved with code' docs-main-moved:refs/heads/docs-main-code
 
+# shellcheck source=/dev/null
+. "$here/test-pre-push-pruned-worktree.sh"
+
 git checkout -qf good
 check refuse 'one bad ref of two' good:refs/heads/g2 bad:refs/heads/b2
 

@@ -15,4 +15,7 @@ public abstract record RequestCap
 
 public sealed record NoCap : RequestCap;
 
-public sealed record AtMost(int Requests) : RequestCap;
+public sealed record AtMost(int Requests) : RequestCap
+{
+    public int ErrorsInARow { get; init; } = int.MaxValue;
+}

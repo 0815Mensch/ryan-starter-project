@@ -1,5 +1,4 @@
 using System.Globalization;
-using ModelBench.Grading;
 using ModelBench.Local;
 using ModelBench.Sandbox;
 
@@ -8,8 +7,6 @@ namespace ModelBench.Sessions.Wrappers;
 public sealed class ClaudeCodeLaunch : IWrapperLaunch
 {
     private const string On = "1";
-
-    private const string HostFromSandbox = "host.docker.internal";
 
     public string Program => "claude";
 
@@ -39,11 +36,10 @@ public sealed class ClaudeCodeLaunch : IWrapperLaunch
     private static Dictionary<string, string> CreateEnvironment(SessionRequest request, string homeFolder)
     {
         string model = request.Model.Name;
-        UriBuilder proxy = new UriBuilder(Uri.UriSchemeHttp, HostFromSandbox, SandboxNetwork.ModelProxyPort);
-        Dictionary<string, string> environment = new Dictionary<string, string>(DotNetSwitches.All)
+        Dictionary<string, string> ofClaudeCode = new Dictionary<string, string>
         {
-            ["ANTHROPIC_BASE_URL"] = proxy.Uri.GetLeftPart(UriPartial.Authority),
-            ["ANTHROPIC_AUTH_TOKEN"] = "ollama",
+            ["ANTHROPIC_BASE_URL"] = SandboxEnvironment.ProxyAddress,
+            ["ANTHROPIC_AUTH_TOKEN"] = SandboxEnvironment.ApiKey,
             ["ANTHROPIC_DEFAULT_HAIKU_MODEL"] = model,
             ["ANTHROPIC_DEFAULT_SONNET_MODEL"] = model,
             ["ANTHROPIC_DEFAULT_OPUS_MODEL"] = model,
@@ -52,17 +48,7 @@ public sealed class ClaudeCodeLaunch : IWrapperLaunch
             ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = On,
             ["CLAUDE_CONFIG_DIR"] = DockerSandbox.LocateInside(homeFolder),
         };
-        ClaudeCommand.TurnOffExtras(environment, request.Skills);
-        foreach (string name in ClaudeCommand.TemporaryFolderVariables)
-        {
-            environment[name] = DockerSandbox.LocateInside(request.TempFolder);
-        }
-
-        foreach (KeyValuePair<string, string> variable in request.ExtraEnvironment)
-        {
-            environment[variable.Key] = DockerSandbox.LocateInside(variable.Value);
-        }
-
-        return environment;
+        ClaudeCommand.TurnOffExtras(ofClaudeCode, request.Skills);
+        return SandboxEnvironment.Create(request, ofClaudeCode);
     }
 }

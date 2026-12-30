@@ -151,7 +151,6 @@ public sealed class FirstStageTests : IDisposable
     [InlineData("--wrappers claude --models gpt-oss:20b --repeats 3", "take no --repeats")]
     [InlineData("--wrappers claude --models gpt-oss:20b@think", "Thinking is off")]
     [InlineData("--wrappers claude --models gpt-oss:20b --builds local", "Not possible with --builds local")]
-    [InlineData("--wrappers claude,codex --models gpt-oss:20b", "the wrapper codex")]
     public async Task Assert_a_call_the_stage_cannot_make_is_refused(string arguments, string refusal)
     {
         ExitCode exitCode = await CallAsync(arguments.Split(' '));
@@ -172,9 +171,31 @@ public sealed class FirstStageTests : IDisposable
 
         Assert.Equal(Wrapper.ClaudeCode, unrecorded.LocalWrapper);
         Assert.Equal(Wrapper.OpenCode, Setup.Parse("gpt-oss:20b").Resolve(recorded).LocalWrapper);
-        FormatException refused =
-            Assert.Throws<FormatException>(() => CommandLine.Parse(arguments, _repository.Files));
-        Assert.Contains("the wrapper opencode", refused.Message, StringComparison.Ordinal);
+        Setup recordedSetup = Assert.Single(CommandLine.Parse(arguments, _repository.Files).Setups);
+        Assert.Equal(Wrapper.OpenCode, recordedSetup.LocalWrapper);
+    }
+
+    [Fact]
+    public void Assert_a_damaged_winner_file_stops_a_run_that_needs_it_and_names_the_file()
+    {
+        string winnerFile = Path.Combine(ResultsFolder, StageRecords.WinnerFile);
+        TestFile.Write(winnerFile, "not-a-wrapper\n");
+
+        FormatException refused = Assert.Throws<FormatException>(() =>
+            CommandLine.Parse(["gpt-oss:20b", "--results", ResultsFolder], _repository.Files));
+
+        Assert.Contains(winnerFile, refused.Message, StringComparison.Ordinal);
+        Assert.Contains("Delete the file", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_a_damaged_winner_file_does_not_stop_a_claude_setup_that_needs_no_winner()
+    {
+        TestFile.Write(Path.Combine(ResultsFolder, StageRecords.WinnerFile), "not-a-wrapper\n");
+
+        Setup setup = Assert.Single(CommandLine.Parse(["haiku", "--results", ResultsFolder], _repository.Files).Setups);
+
+        Assert.Equal(Wrapper.ClaudeCode, setup.LocalWrapper);
     }
 
     private Task<StageReportResult> RunStageAsync(MockSessions sessions, Wrapper[] wrappers)

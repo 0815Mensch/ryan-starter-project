@@ -1,0 +1,176 @@
+{
+  "messages": [
+    {
+      "id": null,
+      "role": "user",
+      "created": 1798584235,
+      "content": [
+        {
+          "type": "text",
+          "text": "Mend the shelf.\n"
+        }
+      ],
+      "metadata": {
+        "userVisible": true,
+        "agentVisible": true
+      }
+    },
+    {
+      "id": "resp_mock",
+      "role": "assistant",
+      "created": 1798584235,
+      "content": [
+        {
+          "type": "toolRequest",
+          "id": "call_1",
+          "toolCall": {
+            "status": "success",
+            "value": {
+              "name": "write",
+              "arguments": {
+                "path": "shelf.txt",
+                "content": "mended\n"
+              }
+            }
+          },
+          "_meta": {
+            "goose_extension": "developer"
+          }
+        }
+      ],
+      "metadata": {
+        "userVisible": true,
+        "agentVisible": true,
+        "inference": {
+          "provider": "openai",
+          "requestedModel": "gpt-oss:20b"
+        }
+      }
+    },
+    {
+      "id": "msg_b4316386-9071-446a-8ca2-f14056d2730a",
+      "role": "user",
+      "created": 1798584235,
+      "content": [
+        {
+          "type": "toolResponse",
+          "id": "call_1",
+          "toolResult": {
+            "status": "success",
+            "value": {
+              "resultType": "complete",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Created shelf.txt (1 lines)",
+                  "annotations": {
+                    "priority": 0.0
+                  }
+                }
+              ],
+              "isError": false
+            }
+          }
+        }
+      ],
+      "metadata": {
+        "userVisible": true,
+        "agentVisible": true
+      }
+    },
+    {
+      "id": "resp_mock",
+      "role": "assistant",
+      "created": 1798584235,
+      "content": [
+        {
+          "type": "toolRequest",
+          "id": "call_2",
+          "toolCall": {
+            "status": "success",
+            "value": {
+              "name": "shell",
+              "arguments": {
+                "command": "cat shelf.txt"
+              }
+            }
+          },
+          "_meta": {
+            "goose_extension": "developer"
+          }
+        }
+      ],
+      "metadata": {
+        "userVisible": true,
+        "agentVisible": true,
+        "inference": {
+          "provider": "openai",
+          "requestedModel": "gpt-oss:20b"
+        }
+      }
+    },
+    {
+      "id": "msg_e282a582-7937-4889-983f-c0dac2ea260c",
+      "role": "user",
+      "created": 1798584235,
+      "content": [
+        {
+          "type": "toolResponse",
+          "id": "call_2",
+          "toolResult": {
+            "status": "success",
+            "value": {
+              "resultType": "complete",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "mended",
+                  "annotations": {
+                    "priority": 0.0
+                  }
+                }
+              ],
+              "structuredContent": {
+                "stdout": "mended",
+                "stderr": "",
+                "exit_code": 0
+              },
+              "isError": false
+            }
+          }
+        }
+      ],
+      "metadata": {
+        "userVisible": true,
+        "agentVisible": true
+      }
+    },
+    {
+      "id": "resp_mock",
+      "role": "assistant",
+      "created": 1798584235,
+      "content": [
+        {
+          "type": "text",
+          "text": "The shelf is mended."
+        }
+      ],
+      "metadata": {
+        "userVisible": true,
+        "agentVisible": true,
+        "inference": {
+          "provider": "openai",
+          "requestedModel": "gpt-oss:20b"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "total_tokens": 330,
+    "input_tokens": 300,
+    "output_tokens": 30,
+    "cache_read_input_tokens": 0,
+    "cache_write_input_tokens": 0,
+    "status": "completed"
+  }
+}

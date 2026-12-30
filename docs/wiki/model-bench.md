@@ -4,7 +4,7 @@
 
 Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? The benchmark runs a model on invented tickets and grades the result with hidden tests. The [spec](../../specs/model-bench/spec.md) says what it does.
 
-It is being built: [the runner](../../tools/model-bench/README.md) can run a Claude model, or [a model that Ollama serves](../../tools/model-bench/README.md#local-models), on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list (outside bubblewrap), flag paths outside its folder, have a second model review the work with [its own prompt](../../tools/model-bench/review.md) and the first one fix it, give both the project's skills ([how](../../tools/model-bench/README.md#with-skills), with [this brief](../../tools/model-bench/writer-skills.md) for the writer), grade the work in [Docker Sandboxes](../../tools/model-bench/README.md#builds-in-the-sandbox), store the result, grade stored local results again, test a ticket itself, have a judge score the passing changes by [its rubric](../../tools/model-bench/judge.md), [test reviewers on planted defects](../../tools/model-bench/README.md#the-review-test) and have the judge say [which findings name one](../../tools/model-bench/judge-findings.md), report on the stored results, [climb the ticket tiers](../../tools/model-bench/README.md#the-ladder) and [compare the wrappers on local models](../../tools/model-bench/README.md#the-first-stage), of which only Claude Code is built, and [then the two best with skills](../../tools/model-bench/README.md#the-second-stage). Runs of a local model, in Claude Code inside the sandbox, were tried against a mock server and a mock sandbox, not yet against Ollama and `sbx`. The first ticket is below.
+It is being built: [the runner](../../tools/model-bench/README.md) can run a Claude model, or [a model that Ollama serves](../../tools/model-bench/README.md#local-models), on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list (outside bubblewrap), flag paths outside its folder, have a second model review the work with [its own prompt](../../tools/model-bench/review.md) and the first one fix it, give both the project's skills ([how](../../tools/model-bench/README.md#with-skills), with [this brief](../../tools/model-bench/writer-skills.md) for the writer), grade the work in [Docker Sandboxes](../../tools/model-bench/README.md#builds-in-the-sandbox), store the result, grade stored local results again, test a ticket itself, have a judge score the passing changes by [its rubric](../../tools/model-bench/judge.md), [test reviewers on planted defects](../../tools/model-bench/README.md#the-review-test) and have the judge say [which findings name one](../../tools/model-bench/judge-findings.md), report on the stored results, [climb the ticket tiers](../../tools/model-bench/README.md#the-ladder) and [compare the wrappers on local models](../../tools/model-bench/README.md#the-first-stage), and [then the two best with skills](../../tools/model-bench/README.md#the-second-stage). Runs of a local model, in Claude Code inside the sandbox, were tried against a mock server and a mock sandbox, not yet against Ollama and `sbx`. The first ticket is below.
 
 ## Tickets
 
@@ -105,5 +105,30 @@ A new sandbox from the template (`-t <tag> --pull never`), with deny rules for 1
 - The build still asks `api.nuget.org` and goes on when refused. One wrapper asked `models.dev` while printing its version.
 - The new sandbox again had the two files above its shared folder, and a `~/.codex` folder with temporary files, left by the version check in the template.
 - Node 22 prints an "experimental" warning about the proxy when npm, Codex, Pi or Qwen Code start.
+
+### Wrappers
+
+Checked on the same PC on 29 Dec 2026, with the template `modelbench:20261229-171912`. Each wrapper ran one session against the mock server, which asked it to write one file and to run one command.
+
+All six passed. Each made 3 model calls in 1.3 to 4.2 s and ended with exit code 0, did both without a question, loaded no planted file from outside the work folder and sent the mock server no other request.
+
+| Wrapper | Version | API | First request, bytes | Tools offered |
+|---|---|---|---|---|
+| Claude Code | 2.1.358 | `/v1/messages` | 18,916 | not noted |
+| OpenCode | 1.19.6 | `/v1/messages` | 25,035 | `bash`, `edit`, `glob`, `grep`, `read`, `todowrite`, `write` |
+| Codex CLI | 0.180.0 | `/v1/responses` | 24,323 | `exec_command`, `write_stdin`, `message_user`, `view_image`; no tool writes a file, so it writes through the shell |
+| Pi | 1.12.0 | `/v1/messages` | 8,028 | `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls` |
+| Qwen Code | 0.32.0 | `/v1/responses` | 27,392 | `edit`, `glob`, `grep_search`, `read_file`, `run_shell_command`, `tool_call`, `tool_search`, `write_file`, and more that it loads later, such as `cron_create`, `send_message` and `enter_worktree` |
+| Goose | 1.64.0 | `/v1/responses` | 7,513 | `edit`, `load_skill`, `read_image`, `shell`, `tree`, `write` |
+
+The table shows what the check saw, not what a session offers today:
+
+- Qwen Code: the check ran before the wrapper was built. `QwenLaunch` removes more of its tools than the plan named, `cron_create`, `send_message` and `enter_worktree` among them.
+- Codex CLI 0.180.0 also sends a group of `goals` tools, which the row does not name (seen in a run against the mock server on Linux, 29 Dec 2026).
+
+Also seen in the check:
+
+- The sandbox refused some requests to the outside, and no run became slower: OpenCode to `registry.npmjs.org`, Codex CLI to `ab.chatgpt.com` and `github.com`, Goose to `models.dev`.
+- Harmless on standard error: Codex CLI says `could not create PATH aliases: Operation not permitted` and that it has no metadata for the model. Codex CLI, Pi and Qwen Code show Node's `EnvHttpProxyAgent` warning.
 
 [Back to wiki home](../README.md)
