@@ -28,7 +28,7 @@ public sealed class RehearsalCommandTests : IDisposable
         ExitCode exitCode = await CallAsync("--rehearse", "--list");
 
         Assert.Equal(ExitCode.Done, exitCode);
-        Assert.Contains("gpt-oss:20b@nothink on 3-1-tool-condition, 11 setups", Output, StringComparison.Ordinal);
+        Assert.Contains("gpt-oss:20b@nothink on 3-1-tool-condition, 12 setups", Output, StringComparison.Ordinal);
         Assert.Contains("goose, without skills", Output, StringComparison.Ordinal);
         Assert.Empty(_sessions.Requests);
         Assert.False(Directory.Exists(ResultsFolder));
@@ -51,7 +51,7 @@ public sealed class RehearsalCommandTests : IDisposable
     {
         await CallAsync("--rehearse", "--list", "--max-turns", "8", "--ticket", MockRepository.TicketName);
 
-        Assert.Contains($"on {MockRepository.TicketName}, 11 setups", Output, StringComparison.Ordinal);
+        Assert.Contains($"on {MockRepository.TicketName}, 12 setups", Output, StringComparison.Ordinal);
         Assert.Contains("8 turns, 3 minutes. With skills a whole run has 48 turns", Output, StringComparison.Ordinal);
     }
 

@@ -40,6 +40,7 @@ public sealed class RehearsalTests : IDisposable
             "gpt-oss=20b@nothink+skills~pi",
             "gpt-oss=20b@nothink~qwen",
             "gpt-oss=20b@nothink~goose",
+            "gpt-oss=20b@nothink+skills~goose",
         ];
 
         Assert.Equal(expected, Plan.Setups.Select(setup => setup.FolderName));
@@ -104,7 +105,7 @@ public sealed class RehearsalTests : IDisposable
             "failed  opencode, without skills: Stopped, nothing stored: The wrapper did not start.",
             summary,
             StringComparison.Ordinal);
-        Assert.Contains("10 of 11 setups passed.", summary, StringComparison.Ordinal);
+        Assert.Contains("11 of 12 setups passed.", summary, StringComparison.Ordinal);
         Assert.DoesNotContain("The whole build log.", summary, StringComparison.Ordinal);
     }
 
