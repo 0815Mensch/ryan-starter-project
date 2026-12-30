@@ -9,30 +9,18 @@ public abstract record TwoBest
 
     public static readonly IReadOnlySet<Wrapper> WithoutSubagents = new HashSet<Wrapper>();
 
-    public static TwoBest Choose(IReadOnlyList<WrapperRuns> ordered, IReadOnlySet<Wrapper> withoutSubagents) =>
-        Pick(
-            ordered,
-            runs => !withoutSubagents.Contains(runs.Wrapper),
-            "fewer than two wrappers with a passed run are not known to lack subagents.");
-
-    public static TwoBest ChooseIgnoringSubagents(IReadOnlyList<WrapperRuns> ordered) =>
-        Pick(ordered, _ => true, "fewer than two wrappers have a passed run.");
-
-    private static TwoBest Pick(
-        IReadOnlyList<WrapperRuns> ordered,
-        Func<WrapperRuns, bool> eligible,
-        string whyNot)
+    public static TwoBest Choose(IReadOnlyList<WrapperRuns> ordered, IReadOnlySet<Wrapper> withoutSubagents)
     {
         Wrapper[] able =
         [
             .. ordered
-                .Where(runs => runs.Passed > 0 && eligible(runs))
+                .Where(runs => runs.Counted > 0 && !withoutSubagents.Contains(runs.Wrapper))
                 .Select(runs => runs.Wrapper)
                 .Take(PairSize),
         ];
         return able.Length == PairSize
             ? new Pair(First: able[0], Second: able[1])
-            : new NoPair(whyNot);
+            : new NoPair("fewer than two wrappers with a counted run are not known to lack subagents.");
     }
 }
 

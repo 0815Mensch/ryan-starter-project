@@ -106,7 +106,6 @@ public sealed class LocalCommandLineTests : IDisposable
 
         Assert.True(exitCode == ExitCode.Done, _output.ToString());
         Assert.Contains("| claude | gpt-oss:20b@nothink |", _output.ToString(), StringComparison.Ordinal);
-        Assert.Contains("Winner: none, because fewer than two", _output.ToString(), StringComparison.Ordinal);
         string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName);
         Assert.Equal(FirstStage.TicketNames.Count, new ResultStore(results).ReadAll().Count);
         Assert.True(File.Exists(Path.Combine(results, StageReport.FileName)));

@@ -1,3 +1,4 @@
+using System.Globalization;
 using ModelBench.Copies;
 using ModelBench.Judging;
 using ModelBench.Running;
@@ -5,81 +6,39 @@ using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 
 using static ModelBench.Tests.StageReportFixtures;
+
 namespace ModelBench.Tests;
 
-public sealed class StageReportTests : IDisposable
+public sealed class StageReportTests
 {
-    private const string OldWinner = "pi\n";
-
-    private const string OldTwoBest = "pi\ngoose\n";
-
     private static readonly ModelChoice Qwen = ModelChoice.Parse("qwen3:8b");
 
-    private readonly TemporaryFolder _results = TemporaryFolder.Create("test-stage-report");
-
-    public void Dispose() => _results.Dispose();
-
-    [Fact]
-    public void Assert_the_most_passed_runs_win()
+    [Theory]
+    [InlineData("claude=1 opencode=2 codex=3", 100, "codex")]
+    [InlineData("claude=3 opencode=2", 100, "claude")]
+    [InlineData("claude=2 goose=2", 10, "goose")]
+    [InlineData("opencode=2 qwen=2", 200, "qwen")]
+    public void Assert_the_order_takes_counted_runs_then_open_source_then_tokens(
+        string passedRuns,
+        long firstTokens,
+        string first)
     {
-        StageReportResult report = Write(
-            Call(Wrapper.ClaudeCode, Wrapper.OpenCode, Wrapper.Codex),
-            [
-                .. Runs(Wrapper.ClaudeCode, passed: 1),
-                .. Runs(Wrapper.OpenCode, passed: 2),
-                .. Runs(Wrapper.Codex, passed: 3),
-            ]);
+        IReadOnlyList<WrapperRuns> wrappers =
+        [
+            .. passedRuns.Split(' ').Select(text => text.Split('=')).Select((parts, index) =>
+            {
+                Wrapper wrapper = WrapperNames.Parse(parts[0]);
+                int passed = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                long tokens = index == 0 ? firstTokens : UsualTokens;
+                return new WrapperRuns(wrapper, [.. Runs(wrapper, passed, tokens)]);
+            }),
+        ];
 
-        Assert.Equal(new Chosen(Wrapper.Codex), report.Winner);
+        Assert.Equal(WrapperNames.Parse(first), StageReport.Order(wrappers)[0].Wrapper);
     }
 
     [Fact]
-    public void Assert_a_tie_goes_to_an_open_source_wrapper_before_claude_code()
-    {
-        StageReportResult report = Write(
-            Call(Wrapper.ClaudeCode, Wrapper.Goose),
-            [.. Runs(Wrapper.ClaudeCode, passed: 2, tokens: 10), .. Runs(Wrapper.Goose, passed: 2)]);
-
-        Assert.Equal(new Chosen(Wrapper.Goose), report.Winner);
-    }
-
-    [Fact]
-    public void Assert_a_tie_among_open_source_wrappers_goes_to_fewer_tokens()
-    {
-        StageReportResult report = Write(
-            Call(Wrapper.OpenCode, Wrapper.Qwen),
-            [.. Runs(Wrapper.OpenCode, passed: 2), .. Runs(Wrapper.Qwen, passed: 2, tokens: 10)]);
-
-        Assert.Equal(new Chosen(Wrapper.Qwen), report.Winner);
-    }
-
-    [Fact]
-    public void Assert_claude_code_wins_only_with_more_passed_runs_than_every_other()
-    {
-        StageReportResult report = Write(
-            Call(Wrapper.OpenCode, Wrapper.ClaudeCode),
-            [.. Runs(Wrapper.OpenCode, passed: 2), .. Runs(Wrapper.ClaudeCode, passed: 3)]);
-
-        Assert.Equal(new Chosen(Wrapper.ClaudeCode), report.Winner);
-    }
-
-    [Fact]
-    public async Task Assert_no_passed_run_names_no_winner_and_keeps_the_record()
-    {
-        WriteRecords();
-
-        StageReportResult report = await SaveAsync(
-            Call(Wrapper.ClaudeCode, Wrapper.OpenCode),
-            [.. Runs(Wrapper.ClaudeCode, passed: 0), .. Runs(Wrapper.OpenCode, passed: 0)]);
-
-        Assert.IsType<NoWinner>(report.Winner);
-        Assert.IsType<NoPair>(report.Best);
-        Assert.Equal(OldWinner, ReadRecord(StageRecords.WinnerFile));
-        Assert.Contains("Winner: none, because no run passed.", report.Markdown, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Assert_a_missing_or_outdated_result_makes_a_wrapper_incomplete_and_names_no_winner()
+    public void Assert_a_missing_or_outdated_result_makes_a_wrapper_incomplete()
     {
         StageCall call = Call(Wrapper.OpenCode, Wrapper.Codex);
         RunResult[] codex = [.. Runs(Wrapper.Codex, passed: 4)];
@@ -88,22 +47,12 @@ public sealed class StageReportTests : IDisposable
 
         Assert.All([Write(call, allButLast), Write(call, [.. allButLast, outdated])], report =>
         {
-            Assert.IsType<NoWinner>(report.Winner);
             Assert.False(report.HasEveryRun);
             Assert.Contains(
                 "| codex | gpt-oss:20b@nothink | 3 of 4 | 1 |",
                 report.Markdown,
                 StringComparison.Ordinal);
         });
-    }
-
-    [Fact]
-    public void Assert_one_named_wrapper_names_no_winner()
-    {
-        StageReportResult report = Write(Call(Wrapper.OpenCode), [.. Runs(Wrapper.OpenCode, passed: 4)]);
-
-        Assert.IsType<NoWinner>(report.Winner);
-        Assert.True(report.HasEveryRun);
     }
 
     [Fact]
@@ -123,8 +72,37 @@ public sealed class StageReportTests : IDisposable
                 Template with { Ticket = "2-1-opening-hours", Setup = claude[0].Setup },
             ]);
 
-        Assert.Equal(new Chosen(Wrapper.Codex), report.Winner);
         Assert.Contains("| opencode | gpt-oss:20b@nothink | 1 of 4 |", report.Markdown, StringComparison.Ordinal);
+        Assert.Contains("| claude | - | not run |", report.Markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_a_screen_report_names_no_winner_and_no_order()
+    {
+        StageReportResult report = Write(
+            Call(Wrapper.OpenCode, Wrapper.Codex),
+            [.. Runs(Wrapper.OpenCode, passed: 4), .. Runs(Wrapper.Codex, passed: 3)]);
+
+        Assert.DoesNotContain("Winner", report.Markdown, StringComparison.Ordinal);
+        Assert.DoesNotContain("## Order", report.Markdown, StringComparison.Ordinal);
+        Assert.DoesNotContain("Two best", report.Markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_the_second_stage_shows_the_unfollowed_passed_runs_apart_and_the_reviews()
+    {
+        StageCall call = Call(Wrapper.OpenCode) with { Method = ReviewMethod.Handoff };
+        RunResult[] runs = [.. RunsWithSkills(Wrapper.OpenCode, followed: 1, passed: 3)];
+        runs[0] = runs[0] with { ReviewKinds = ["spec", "code"] };
+
+        StageReportResult report = Write(call, runs);
+
+        Assert.Contains("| Reviews | Wrapper versions |", report.Markdown, StringComparison.Ordinal);
+        Assert.Contains(
+            "| opencode | gpt-oss:20b@nothink | 1 of 4 | 2 | 0 | HiddenTestsFailed 1 | 20 | 400 | 28 | 36 "
+                + "| 2, 0, 0, 0 | 1.0 |",
+            report.Markdown,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -169,84 +147,4 @@ public sealed class StageReportTests : IDisposable
             report.Markdown,
             StringComparison.Ordinal);
     }
-
-    [Fact]
-    public async Task Assert_the_first_two_in_the_order_with_a_passed_run_are_recorded_as_the_two_best()
-    {
-        StageReportResult report = await SaveAsync(
-            Call(Wrapper.ClaudeCode, Wrapper.OpenCode, Wrapper.Codex),
-            [
-                .. Runs(Wrapper.ClaudeCode, passed: 4),
-                .. Runs(Wrapper.OpenCode, passed: 0),
-                .. Runs(Wrapper.Codex, passed: 2),
-            ]);
-
-        Assert.Equal(new Pair(Wrapper.ClaudeCode, Wrapper.Codex), report.Best);
-        Assert.Equal("claude\n", ReadRecord(StageRecords.WinnerFile));
-        Assert.Equal("claude\ncodex\n", ReadRecord(StageRecords.TwoBestFile));
-        Assert.Equal(report.Markdown, ReadRecord(StageReport.FileName));
-    }
-
-    [Fact]
-    public void Assert_a_wrapper_without_subagents_is_shown_so_and_the_next_takes_its_place()
-    {
-        StageCall call = Call(Wrapper.OpenCode, Wrapper.Codex, Wrapper.Pi) with
-        {
-            WithoutSubagents = new HashSet<Wrapper> { Wrapper.Codex },
-        };
-
-        StageReportResult report = Write(
-            call,
-            [.. Runs(Wrapper.OpenCode, passed: 4), .. Runs(Wrapper.Codex, passed: 3), .. Runs(Wrapper.Pi, passed: 2)]);
-
-        Assert.Equal(new Pair(Wrapper.OpenCode, Wrapper.Pi), report.Best);
-        Assert.Contains(
-            "2. codex: 3 of 4 passed, 428 input and output tokens, no subagents",
-            report.Markdown,
-            StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Assert_fewer_than_two_such_wrappers_record_no_pair_and_say_why()
-    {
-        WriteRecords();
-
-        StageReportResult report = await SaveAsync(
-            Call(Wrapper.OpenCode, Wrapper.Codex),
-            [.. Runs(Wrapper.OpenCode, passed: 4), .. Runs(Wrapper.Codex, passed: 0)]);
-
-        NoPair none = Assert.IsType<NoPair>(report.Best);
-        Assert.Contains(
-            $"Two best for the second stage: none, because {none.Why}",
-            report.Markdown,
-            StringComparison.Ordinal);
-        Assert.Equal("opencode\n", ReadRecord(StageRecords.WinnerFile));
-        Assert.False(File.Exists(Path.Combine(_results.Path, StageRecords.TwoBestFile)));
-    }
-
-    [Fact]
-    public async Task Assert_no_winner_keeps_the_two_best_record()
-    {
-        WriteRecords();
-
-        await SaveAsync(Call(Wrapper.OpenCode), [.. Runs(Wrapper.OpenCode, passed: 4)]);
-
-        Assert.Equal(OldTwoBest, ReadRecord(StageRecords.TwoBestFile));
-        Assert.Equal(OldWinner, ReadRecord(StageRecords.WinnerFile));
-    }
-
-    private async Task<StageReportResult> SaveAsync(StageCall call, IReadOnlyList<RunResult> results)
-    {
-        StageReportResult report = Write(call, results);
-        await new StageRecords(_results.Path).SaveAsync(report);
-        return report;
-    }
-
-    private void WriteRecords()
-    {
-        TestFile.Write(Path.Combine(_results.Path, StageRecords.WinnerFile), OldWinner);
-        TestFile.Write(Path.Combine(_results.Path, StageRecords.TwoBestFile), OldTwoBest);
-    }
-
-    private string ReadRecord(string file) => File.ReadAllText(Path.Combine(_results.Path, file));
 }

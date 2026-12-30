@@ -1,7 +1,7 @@
-using System.Globalization;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
+using static ModelBench.Judging.RunFigures;
 
 namespace ModelBench.Judging;
 
@@ -11,53 +11,25 @@ public static class StageReport
 
     public const string SkillsFileName = "second-stage.md";
 
-    private const int FewestWrappers = 2;
+    private const string WrapperHeader = "Wrapper";
 
-    private const string WholeTokens = "N0";
+    private static readonly string[] PassedWithoutSkills = ["Passed"];
 
-    private const string NoneNamed = "none";
-
-    private const string NoValue = "-";
-
-    private const string RecordedLabel = "Two best for the second stage";
-
-    private const string IgnoringLabel =
-        "Two best without the subagent condition, for comparison and not recorded";
-
-    private const int WrapperColumn = 0;
-
-    private const int PassedColumn = 2;
-
-    private static readonly string[] Headers =
-    [
-        "Wrapper",
-        "Model",
-        "Passed",
-        "No current result",
-        "Failures",
-        "Turns",
-        "Input tokens",
-        "Output tokens",
-        "Cache read tokens",
-        "Wrapper versions",
-    ];
+    private static readonly string[] PassedWithSkills = ["Passed and followed", "Passed, not followed"];
 
     private static readonly StageWording WithoutSkills = new StageWording(
         Title: "# First stage",
         Setups: "One run of each wrapper and model on each of these tickets, without skills or reviewer",
-        Notes: [],
-        WinnerLabel: "Winner");
+        Notes: []);
 
     private static readonly StageWording WithSkills = new StageWording(
         Title: "# Second stage",
-        Setups: "One run of each of the two best wrappers and each model on each of these tickets, with skills, "
-            + "without reviewer",
+        Setups: "One run of each wrapper and model on each of these tickets, with skills, without reviewer",
         Notes:
         [
             "Reviews are by handoff: no session has subagents, and the requests and tokens of the reviewers' "
                 + "sessions count to the run.",
-        ],
-        WinnerLabel: "Winner with skills");
+        ]);
 
     public static StageReportResult Write(
         IReadOnlyList<RunResult> results,
@@ -65,12 +37,12 @@ public static class StageReport
         IReadOnlyDictionary<StageRun, RunKey> currentKeys)
     {
         StageRow[] rows = ListRows(results.Where(result => IsCurrent(result, currentKeys)), call);
-        IReadOnlyList<WrapperRuns> ordered = Order(call.Wrappers.Select(wrapper =>
-            new WrapperRuns(wrapper, [.. rows.Where(row => row.Wrapper == wrapper).SelectMany(row => row.Runs)])));
-        bool hasEveryRun = Array.TrueForAll(rows, row => row.Runs.Count == FirstStage.TicketNames.Count);
-        Winner winner = ChooseWinner(ordered, hasEveryRun);
+        WrapperRuns[] wrappers =
+        [
+            .. call.Wrappers.Select(wrapper =>
+                new WrapperRuns(wrapper, [.. rows.Where(row => row.Wrapper == wrapper).SelectMany(row => row.Runs)])),
+        ];
         StageWording wording = call.UsesSkills ? WithSkills : WithoutSkills;
-        (TwoBest best, TwoBest ignoringSubagents) = ChooseTwoBest(call, winner, ordered);
         string[] blocks =
         [
             wording.Title,
@@ -78,25 +50,19 @@ public static class StageReport
             WriteTable(rows, call),
             "Turns are requests to the model server, and tokens are counted there, alike for every wrapper.",
             .. wording.Notes,
-            .. SayDifferingVersions(ordered),
-            .. LocalRunNotes.SayDifferingOllamaVersions(ordered),
-            .. SayOrder(ordered, winner, call),
-            Describe(wording, winner),
-            .. SayTwoBest(call, ordered, best, ignoringSubagents),
-            .. LocalRunNotes.ListFirstRequests(ordered),
+            .. SayDifferingVersions(wrappers),
+            .. LocalRunNotes.SayDifferingOllamaVersions(wrappers),
+            .. LocalRunNotes.ListFirstRequests(wrappers),
         ];
         return new StageReportResult(
             string.Join("\n\n", blocks) + "\n",
-            winner,
-            best,
-            ignoringSubagents,
-            hasEveryRun);
+            HasEveryRun: Array.TrueForAll(rows, row => row.Runs.Count == FirstStage.TicketNames.Count));
     }
 
     public static IReadOnlyList<WrapperRuns> Order(IEnumerable<WrapperRuns> wrappers) =>
     [
         .. wrappers
-            .OrderByDescending(runs => runs.Passed)
+            .OrderByDescending(runs => runs.Counted)
             .ThenBy(runs => runs.Wrapper == Wrapper.ClaudeCode)
             .ThenBy(runs => runs.Tokens)
             .ThenBy(runs => runs.Wrapper),
@@ -123,172 +89,74 @@ public static class StageReport
         ];
     }
 
-    private static (TwoBest Best, TwoBest IgnoringSubagents) ChooseTwoBest(
-        StageCall call,
-        Winner winner,
-        IReadOnlyList<WrapperRuns> ordered)
-    {
-        if (call.UsesSkills)
-        {
-            TwoBest onlyFirst = new NoPair("only the first stage chooses them.");
-            return (onlyFirst, onlyFirst);
-        }
-
-        return winner is NoWinner none
-            ? (new NoPair(none.Why), new NoPair(none.Why))
-            : (TwoBest.Choose(ordered, call.WithoutSubagents), TwoBest.ChooseIgnoringSubagents(ordered));
-    }
-
-    private static IEnumerable<string> SayTwoBest(
-        StageCall call,
-        IReadOnlyList<WrapperRuns> ordered,
-        TwoBest best,
-        TwoBest ignoringSubagents)
-    {
-        if (call.UsesSkills)
-        {
-            return [];
-        }
-
-        return
-        [
-            Describe(RecordedLabel, best),
-            .. SaySkipped(ordered, call),
-            Describe(IgnoringLabel, ignoringSubagents),
-        ];
-    }
-
-    private static Winner ChooseWinner(IReadOnlyList<WrapperRuns> ordered, bool hasEveryRun)
-    {
-        string refusal = (ordered.Count < FewestWrappers, hasEveryRun, ordered.Any(runs => runs.Passed > 0)) switch
-        {
-            (true, _, _) => "fewer than two wrappers are named.",
-            (_, false, _) => "a named wrapper lacks a current result for a named model and ticket.",
-            (_, _, false) => "no run passed.",
-            _ => "",
-        };
-        return refusal.Length == 0 ? new Chosen(ordered[0].Wrapper) : new NoWinner(refusal);
-    }
-
     private static string WriteTable(StageRow[] rows, StageCall call)
     {
-        IEnumerable<string[]> notRun = Enum.GetValues<Wrapper>().Except(call.Wrappers).Select(FormatNotRun);
-        string[][] lines =
+        string[] headers = ListHeaders(call);
+        IEnumerable<string[]> notRun =
+            Enum.GetValues<Wrapper>().Except(call.Wrappers).Select(wrapper => FormatNotRun(wrapper, headers));
+        return FormatTable(
         [
-            Headers,
-            [.. Headers.Select(_ => "---")],
-            .. rows.Select(FormatCells),
+            headers,
+            [.. headers.Select(_ => "---")],
+            .. rows.Select(row => FormatCells(row, call)),
             .. notRun,
-        ];
-        return string.Join('\n', lines.Select(cells => $"| {string.Join(" | ", cells)} |"));
+        ]);
     }
 
-    private static string[] FormatNotRun(Wrapper wrapper)
+    private static string[] ListHeaders(StageCall call) =>
+    [
+        WrapperHeader,
+        "Model",
+        .. call.UsesSkills ? PassedWithSkills : PassedWithoutSkills,
+        "No current result",
+        "Failures",
+        "Turns",
+        "Input tokens",
+        "Output tokens",
+        "Cache read tokens",
+        .. call.UsesSkills ? new[] { "Reviews" } : [],
+        "Wrapper versions",
+    ];
+
+    private static string[] FormatNotRun(Wrapper wrapper, string[] headers)
     {
-        string[] cells = [.. Headers.Select(_ => NoValue)];
-        cells[WrapperColumn] = WrapperNames.NameOf(wrapper);
-        cells[PassedColumn] = "not run";
+        string[] cells = [.. headers.Select(_ => NoValue)];
+        cells[Array.IndexOf(headers, WrapperHeader)] = WrapperNames.NameOf(wrapper);
+        cells[Array.FindIndex(headers, header => header.StartsWith("Passed", StringComparison.Ordinal))] = "not run";
         return cells;
     }
 
-    private static string[] FormatCells(StageRow row)
+    private static string[] FormatCells(StageRow row, StageCall call)
     {
-        TokenCount tokens = row.Runs
-            .SelectMany(run => run.Usage)
-            .Aggregate(TokenCount.Zero, (total, usage) => total.Add(usage.Tokens));
+        TokenCount tokens = SumTokens(row.Runs);
         return
         [
             WrapperNames.NameOf(row.Wrapper),
             row.Model.ToString(),
-            $"{Format(row.Runs.Count(run => run.IsPassed))} of {Format(FirstStage.TicketNames.Count)}",
+            .. FormatPassed(row, call),
             Format(FirstStage.TicketNames.Count - row.Runs.Count),
             ListFailures(row.Runs),
-            Format(row.Runs.Sum(run => run.ServerRequests)),
+            CountTurns(row.Runs),
             FormatTokens(tokens.Input),
             FormatTokens(tokens.Output),
             FormatTokens(tokens.CacheRead),
-            Join(ListVersions(row.Runs)),
+            .. call.UsesSkills ? new[] { ListReviews(row.Runs) } : [],
+            ListVersions(row.Runs),
         ];
     }
 
-    private static string ListFailures(IReadOnlyList<RunResult> runs) =>
-        Join(runs
-            .Where(run => run.Reason != FailReason.None)
-            .GroupBy(run => run.Reason)
-            .OrderBy(group => group.Key)
-            .Select(group => $"{group.Key} {Format(group.Count())}"));
-
-    private static string[] ListVersions(IReadOnlyList<RunResult> runs) =>
-    [
-        .. runs
-            .SelectMany(run => run.Versions)
-            .Select(version => version.Version)
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal),
-    ];
-
-    private static IEnumerable<string> SayDifferingVersions(IReadOnlyList<WrapperRuns> wrappers) =>
-        wrappers
-            .OrderBy(runs => runs.Wrapper)
-            .Select(runs => (runs.Wrapper, Versions: ListVersions(runs.Runs)))
-            .Where(used => used.Versions.Length > 1)
-            .Select(used => $"Different versions of {WrapperNames.NameOf(used.Wrapper)} were counted together: "
-                + $"{Join(used.Versions)}.");
-
-    private static IEnumerable<string> SayOrder(IReadOnlyList<WrapperRuns> ordered, Winner winner, StageCall call)
+    private static string[] FormatPassed(StageRow row, StageCall call)
     {
-        if (winner is not Chosen)
-        {
-            return [];
-        }
-
-        IEnumerable<string> lines = ordered.Select((runs, index) =>
-            $"{Format(index + 1)}. {WrapperNames.NameOf(runs.Wrapper)}: {Format(runs.Passed)} of "
-            + $"{Format(runs.Runs.Count)} passed, {FormatTokens(runs.Tokens)} input and output tokens"
-            + (call.WithoutSubagents.Contains(runs.Wrapper) ? ", no subagents" : ""));
-        return ["## Order", string.Join('\n', lines)];
+        int counted = row.Runs.Count(WrapperRuns.Counts);
+        string ofAll = $"{Format(counted)} of {Format(FirstStage.TicketNames.Count)}";
+        return call.UsesSkills
+            ? [ofAll, Format(row.Runs.Count(run => run.IsPassed) - counted)]
+            : [ofAll];
     }
-
-    private static string Describe(StageWording wording, Winner winner) => winner switch
-    {
-        Chosen chosen => $"{wording.WinnerLabel}: {WrapperNames.NameOf(chosen.Value)}",
-        NoWinner none => $"{wording.WinnerLabel}: none, because {none.Why} The stored records stay as they were.",
-        _ => throw new System.Diagnostics.UnreachableException(),
-    };
-
-    private static string Describe(string label, TwoBest best) => best switch
-    {
-        Pair pair => $"{label}: {WrapperNames.NameOf(pair.First)}, {WrapperNames.NameOf(pair.Second)}",
-        NoPair none => $"{label}: none, because {none.Why}",
-        _ => throw new System.Diagnostics.UnreachableException(),
-    };
-
-    private static IEnumerable<string> SaySkipped(IReadOnlyList<WrapperRuns> ordered, StageCall call)
-    {
-        string[] skipped =
-        [
-            .. ordered
-                .Where(runs => runs.Passed > 0 && call.WithoutSubagents.Contains(runs.Wrapper))
-                .Select(runs => WrapperNames.NameOf(runs.Wrapper)),
-        ];
-        return skipped.Length == 0
-            ? []
-            : [$"Known to lack subagents, so not among the two best: {Join(skipped)}."];
-    }
-
-    private static string Join(IEnumerable<string> names)
-    {
-        string joined = string.Join(", ", names);
-        return joined.Length == 0 ? NoneNamed : joined;
-    }
-
-    private static string Format(int number) => number.ToString(CultureInfo.InvariantCulture);
-
-    private static string FormatTokens(long tokens) => tokens.ToString(WholeTokens, CultureInfo.InvariantCulture);
 
     private sealed record StageRow(Wrapper Wrapper, ModelChoice Model, IReadOnlyList<RunResult> Runs);
 
-    private sealed record StageWording(string Title, string Setups, IReadOnlyList<string> Notes, string WinnerLabel);
+    private sealed record StageWording(string Title, string Setups, IReadOnlyList<string> Notes);
 }
 
 public sealed record StageRun(string Setup, string Ticket);
@@ -297,7 +165,13 @@ public sealed record WrapperRuns(Wrapper Wrapper, IReadOnlyList<RunResult> Runs)
 {
     public int Passed => Runs.Count(run => run.IsPassed);
 
-    public long Tokens => Runs.SelectMany(run => run.Usage).Sum(usage => usage.Tokens.Input + usage.Tokens.Output);
+    public int Counted => Runs.Count(Counts);
+
+    public long Tokens =>
+        Runs.Where(Counts).SelectMany(run => run.Usage).Sum(usage => usage.Tokens.Input + usage.Tokens.Output);
+
+    public static bool Counts(RunResult run) =>
+        run.IsPassed && (run.WorkflowFollowed || !Setup.FromFolderName(run.Setup).UsesSkills);
 }
 
 public abstract record Winner
@@ -311,9 +185,4 @@ public sealed record Chosen(Wrapper Value) : Winner;
 
 public sealed record NoWinner(string Why) : Winner;
 
-public sealed record StageReportResult(
-    string Markdown,
-    Winner Winner,
-    TwoBest Best,
-    TwoBest BestIgnoringSubagents,
-    bool HasEveryRun);
+public sealed record StageReportResult(string Markdown, bool HasEveryRun);

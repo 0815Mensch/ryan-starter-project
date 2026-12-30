@@ -56,6 +56,17 @@ internal static class StageReportFixtures
         });
     }
 
+    internal static IEnumerable<RunResult> RunsWithSkills(Wrapper wrapper, int followed, int passed = 4)
+    {
+        StageCall call = Call(wrapper) with { Method = ReviewMethod.Handoff };
+        string setup = call.CreateSetup(Oss, wrapper).FolderName;
+        return Runs(wrapper, passed).Select((run, index) => run with
+        {
+            Setup = setup,
+            WorkflowFollowed = index < followed,
+        });
+    }
+
     internal static StageReportResult Write(StageCall call, IReadOnlyList<RunResult> results)
     {
         Dictionary<StageRun, RunKey> currentKeys = results

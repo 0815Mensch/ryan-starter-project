@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 
@@ -8,47 +7,47 @@ public abstract record StageArguments(IReadOnlyList<string> CommandArguments)
 {
     private const string WrappersOption = "--wrappers";
 
-    private const string SkillsStageFlag = "--wrappers-skills";
+    private const string SkillsOption = "--wrappers-skills";
+
+    private const string FinalsOption = "--finals";
 
     private const string ModelsOption = "--models";
 
-    private static readonly string[] AllowedOptions = [WrappersOption, ModelsOption, .. SharedOptions.All];
+    private static readonly string[] StageOptions = [WrappersOption, SkillsOption, FinalsOption];
 
-    public static StageArguments Read(IReadOnlyList<string> arguments)
-    {
-        if (arguments.Contains(SkillsStageFlag))
-        {
-            return ReadSkillsStage(arguments);
-        }
+    private static readonly string[] AllowedOptions = [.. StageOptions, ModelsOption, .. SharedOptions.All];
 
-        return arguments.Contains(WrappersOption) || arguments.Contains(ModelsOption)
+    public static StageArguments Read(IReadOnlyList<string> arguments) =>
+        arguments.Any(argument => argument == ModelsOption || StageOptions.Contains(argument))
             ? ReadStage(arguments)
             : new NoStage(arguments);
-    }
 
-    public abstract IEnumerable<Setup> ListSetups(StageRecords records);
+    public abstract IEnumerable<Setup> ListSetups();
 
-    private static NamedStage ReadStage(IReadOnlyList<string> arguments)
+    private static StageArguments ReadStage(IReadOnlyList<string> arguments)
     {
         ILookup<string, string> options = ReadOptions(arguments);
-        ModelChoice[] models = ReadModels(options);
-        Wrapper[] wrappers = [.. SplitList(options[WrappersOption]).Select(WrapperNames.Parse).Distinct()];
-        if (wrappers.Length == 0)
+        string[] stages = [.. StageOptions.Where(options.Contains)];
+        if (stages.Length > 1)
         {
-            throw new FormatException($"{ModelsOption} needs {WrappersOption} or {SkillsStageFlag}.");
+            throw new FormatException($"{string.Join(" and ", stages)}: one stage at a time.");
         }
 
-        return new NamedStage(new StageCall(wrappers, models), PassOn(options));
-    }
+        ModelChoice[] models = ReadModels(options);
+        string stage = stages.Length == 1 ? stages[0] : "";
+        Wrapper[] wrappers = [.. SplitList(options[stage]).Select(WrapperNames.Parse).Distinct()];
+        if (wrappers.Length == 0)
+        {
+            throw new FormatException($"{ModelsOption} needs {WrappersOption}, {SkillsOption} or {FinalsOption}.");
+        }
 
-    private static SkillsStage ReadSkillsStage(IReadOnlyList<string> arguments)
-    {
-        ILookup<string, string> options =
-            ReadOptions([.. arguments.Where(argument => argument != SkillsStageFlag)]);
-        return options.Contains(WrappersOption)
-            ? throw new FormatException(
-                $"{SkillsStageFlag} takes no {WrappersOption}: it runs the two recorded wrappers.")
-            : new SkillsStage(ReadModels(options), PassOn(options));
+        StageCall call = new StageCall(wrappers, models);
+        return stage switch
+        {
+            SkillsOption => new SkillsStage(call with { Method = ReviewMethod.Handoff }, PassOn(options)),
+            FinalsOption => new FinalsStage(call, PassOn(options)),
+            _ => new NamedStage(call, PassOn(options)),
+        };
     }
 
     private static ModelChoice[] ReadModels(ILookup<string, string> options)
@@ -62,7 +61,7 @@ public abstract record StageArguments(IReadOnlyList<string> CommandArguments)
     private static string[] PassOn(ILookup<string, string> options) =>
     [
         .. options
-            .Where(option => option.Key is not (WrappersOption or ModelsOption))
+            .Where(option => option.Key != ModelsOption && !StageOptions.Contains(option.Key))
             .SelectMany(option => option.SelectMany(value => new[] { option.Key, value })),
     ];
 
@@ -75,7 +74,7 @@ public abstract record StageArguments(IReadOnlyList<string> CommandArguments)
             if (!AllowedOptions.Contains(name))
             {
                 throw new FormatException(
-                    $"{WrappersOption}, {SkillsStageFlag} and {ModelsOption} take no {name}: a stage fixes its "
+                    $"{string.Join(", ", StageOptions)} and {ModelsOption} take no {name}: a stage fixes its "
                     + "setups, tickets and repeats.");
             }
 
@@ -106,24 +105,26 @@ public abstract record StageArguments(IReadOnlyList<string> CommandArguments)
 
 public sealed record NoStage(IReadOnlyList<string> CommandArguments) : StageArguments(CommandArguments)
 {
-    public override IEnumerable<Setup> ListSetups(StageRecords records) => [];
+    public override IEnumerable<Setup> ListSetups() => [];
 }
 
 public sealed record NamedStage(StageCall Call, IReadOnlyList<string> CommandArguments)
     : StageArguments(CommandArguments)
 {
-    public override IEnumerable<Setup> ListSetups(StageRecords records) => Call.ListSetups();
+    public override IEnumerable<Setup> ListSetups() => Call.ListSetups();
 }
 
-public sealed record SkillsStage(IReadOnlyList<ModelChoice> Models, IReadOnlyList<string> CommandArguments)
+public sealed record SkillsStage(StageCall Call, IReadOnlyList<string> CommandArguments)
     : StageArguments(CommandArguments)
 {
-    public override IEnumerable<Setup> ListSetups(StageRecords records) => records.ReadTwoBest() switch
-    {
-        Pair best => StageCall.WithSkills(best, Models).ListSetups(),
-        NoPair none => throw new FormatException(none.Why),
-        _ => throw new UnreachableException(),
-    };
+    public override IEnumerable<Setup> ListSetups() => Call.ListSetups();
+}
+
+public sealed record FinalsStage(StageCall Call, IReadOnlyList<string> CommandArguments)
+    : StageArguments(CommandArguments)
+{
+    public override IEnumerable<Setup> ListSetups() =>
+        Call.ListSetups().Concat((Call with { Method = ReviewMethod.Handoff }).ListSetups());
 }
 
 public static class SharedOptions
