@@ -11,6 +11,10 @@ public sealed class OllamaServer(HttpClient client)
 
     private const string AnyRun = "a run";
 
+    private readonly object _versionLock = new object();
+
+    private Task<string>? _version;
+
     public static readonly Uri UsualAddress =
         new UriBuilder(Uri.UriSchemeHttp, IPAddress.Loopback.ToString(), UsualPort).Uri;
 
@@ -27,7 +31,19 @@ public sealed class OllamaServer(HttpClient client)
             : throw Refuse(model, "it names no context size for the loaded model");
     }
 
-    public async Task<string> VersionAsync()
+    public Task<string> VersionAsync()
+    {
+        lock (_versionLock)
+        {
+            if (_version is null or { IsFaulted: true })
+            {
+                _version = AskVersionAsync();
+            }
+            return _version;
+        }
+    }
+
+    private async Task<string> AskVersionAsync()
     {
         string answer = await AskAsync(AnyRun, () => client.GetAsync(new Uri("api/version", UriKind.Relative)));
         string version = JsonElement.Parse(answer).ReadText("version");
