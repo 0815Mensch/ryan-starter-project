@@ -53,24 +53,16 @@ public sealed class StartCheck(ISessionRunner sessions) : IStartCheck
         BuildRun run = await options.BuildHost.RunAsync(copy.Root, build);
         if (run is not Ran { Outcome: Finished { ExitCode: 0 } })
         {
-            throw new InvalidOperationException($"{Failure}: a trivial project does not build. {Describe(run)}");
+            throw new InvalidOperationException($"{Failure}: a trivial project does not build. {DescribeBuild(run)}");
         }
     }
 
-    private static string Describe(BuildRun run) => run switch
+    private static string DescribeBuild(BuildRun run) => run switch
     {
         Ran { Outcome: Finished finished } => $"{finished.Output}{finished.Errors}",
         Ran { Outcome: TimedOut } => "It reached the time limit of a build.",
         Lost lost => lost.Why,
         _ => $"{run}",
-    };
-
-    private static string Describe(SessionOutcome outcome) => outcome switch
-    {
-        ModelFailed failed => $"{failed.Reason}",
-        Broken broken => broken.Reason,
-        GuardHole hole => hole.Message,
-        _ => $"{outcome}",
     };
 
     private async Task TrySessionAsync(StartCheckRequest request, SkillSet skills, string address)
@@ -100,7 +92,7 @@ public sealed class StartCheck(ISessionRunner sessions) : IStartCheck
         if (outcome is not Completed)
         {
             throw new InvalidOperationException(
-                $"{Failure}: a trial session did not end as completed. {Describe(outcome)}");
+                $"{Failure}: a trial session did not end as completed. {DescribeSession(outcome)}");
         }
 
         if (GuardLog.ReadCalls(guardLog).All(entry => entry.Call.Id != OneCallMockModel.CallId))
@@ -116,6 +108,13 @@ public sealed class StartCheck(ISessionRunner sessions) : IStartCheck
                 $"{Failure}: its Bash call, `{OneCallMockModel.Command}`, failed. {result?.Text}");
         }
     }
+
+    private static string DescribeSession(SessionOutcome outcome) => outcome switch
+    {
+        ModelFailed failed => $"{failed.Reason}",
+        Broken broken => broken.Reason,
+        _ => $"{outcome}",
+    };
 
     private sealed class TrialSessions(ISessionRunner inner, IReadOnlyDictionary<string, string> variables)
         : ISessionRunner

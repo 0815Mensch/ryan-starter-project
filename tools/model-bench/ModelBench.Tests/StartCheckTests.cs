@@ -11,6 +11,8 @@ public sealed class StartCheckTests : IDisposable
 
     private const string Failure = "The start check";
 
+    private const string LostSandbox = "The sandbox was removed.";
+
     private const int UsualTurns = 200;
 
     private const int TrialTurns = 5;
@@ -34,7 +36,24 @@ public sealed class StartCheckTests : IDisposable
 
         Assert.StartsWith(Failure, stop.Message, StringComparison.Ordinal);
         Assert.Contains(BuildError, stop.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Finished {", stop.Message, StringComparison.Ordinal);
         Assert.Empty(sessions.Requests);
+    }
+
+    [Fact]
+    public async Task Assert_a_build_at_its_time_limit_stops_and_says_so()
+    {
+        string message = await ReadBuildStopAsync(new Ran(new TimedOut(Output: "", Errors: "")));
+
+        Assert.EndsWith("It reached the time limit of a build.", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_lost_build_stops_with_why_it_was_lost()
+    {
+        string message = await ReadBuildStopAsync(new Lost(LostSandbox));
+
+        Assert.EndsWith($"build. {LostSandbox}", message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -124,6 +143,7 @@ public sealed class StartCheckTests : IDisposable
         string message = await ReadStopAsync(new MockTrialSession { IsCallGuarded = false });
 
         Assert.Contains("The guard did not see these calls", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Broken {", message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -132,6 +152,7 @@ public sealed class StartCheckTests : IDisposable
         string message = await ReadStopAsync(new MockTrialSession { End = "max_turns" });
 
         Assert.Contains(nameof(FailReason.TurnCap), message, StringComparison.Ordinal);
+        Assert.DoesNotContain("ModelFailed {", message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -140,6 +161,17 @@ public sealed class StartCheckTests : IDisposable
         string message = await ReadStopAsync(new MockTrialSession { IsCallFailed = true });
 
         Assert.Contains(MockTrialSession.CallResult, message, StringComparison.Ordinal);
+    }
+
+    private async Task<string> ReadBuildStopAsync(BuildRun run)
+    {
+        StartCheck check = new StartCheck(new MockTrialSession().CreateSessions());
+
+        InvalidOperationException stop = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => check.ThrowIfStartFailsAsync(CreateRequest(MockBuildHost.Answering(run))));
+
+        Assert.StartsWith(Failure, stop.Message, StringComparison.Ordinal);
+        return stop.Message;
     }
 
     private async Task<string> ReadStopAsync(MockTrialSession session)

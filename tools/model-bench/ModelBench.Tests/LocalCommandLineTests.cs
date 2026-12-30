@@ -32,6 +32,8 @@ public sealed class LocalCommandLineTests : IDisposable
 
     private readonly StringWriter _output = new StringWriter();
 
+    private readonly MockStartCheck _startCheck = new MockStartCheck();
+
     private readonly MockSbx _sbx;
 
     public LocalCommandLineTests()
@@ -156,6 +158,20 @@ public sealed class LocalCommandLineTests : IDisposable
         Assert.Equal("gpt-oss=20b@nothink", result.Setup);
     }
 
+    [Fact]
+    public async Task Assert_a_rehearsal_makes_no_start_check()
+    {
+        await using MockModelServer server = await MockModelServer.StartAsync();
+        MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+        _repository.AddTicket("3-1-tool-condition");
+
+        await CreateCommandLine(claude, server.Address)
+            .RunAsync(["--rehearse", MockModelServer.Model], _repository.Files.ProjectFolder);
+
+        Assert.NotEqual(0, CountModelRequests(server));
+        Assert.Empty(_startCheck.Requests);
+    }
+
     private string LeaveInRehearsal(Wrapper wrapper)
     {
         ModelChoice model = ModelChoice.Parse(MockModelServer.Model);
@@ -180,7 +196,7 @@ public sealed class LocalCommandLineTests : IDisposable
         {
             ModelServer = modelServer,
             SandboxProgramName = _sbx.ProgramFile,
-            StartCheck = new MockStartCheck(),
+            StartCheck = _startCheck,
         };
     }
 
