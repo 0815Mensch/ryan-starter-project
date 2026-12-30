@@ -205,6 +205,28 @@ public sealed class ReviewLoopTests
     }
 
     [Fact]
+    public async Task Assert_a_stop_after_a_review_keep_keeps_the_earlier_change_diff()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no mkfifo.");
+        string? writerFolder = null;
+        using MockReviewedRun run = new MockReviewedRun
+        {
+            Write = request =>
+            {
+                writerFolder ??= request.Folder;
+                MendFee(request);
+            },
+            Review = _ => MockPipe.AddPipeThatGitRefuses(writerFolder!),
+        };
+        run.AddReview(MockSessions.ReadFixture("not-logged-in.jsonl"));
+
+        Assert.IsType<Stopped>(await run.RunAsync());
+
+        Assert.Contains("+" + MendedLine, run.ReadRunFile("unfinished/change.diff"), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(run.RunFolder, "unfinished", "keep-error.txt")));
+    }
+
+    [Fact]
     public async Task Assert_reviewer_tokens_are_kept_apart_by_role_and_model()
     {
         using MockReviewedRun run = new MockReviewedRun(MockReviewedRun.FindsFault, MockReviewedRun.FindsNothing);

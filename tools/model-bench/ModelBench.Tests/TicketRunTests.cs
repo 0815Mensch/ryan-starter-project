@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Running;
@@ -338,8 +337,7 @@ public sealed class TicketRunTests : IDisposable
 
     private static Finished BreakDiff(SessionRequest request, Finished outcome)
     {
-        using Process mkfifo = Process.Start("mkfifo", Path.Combine(request.Folder, "pipe"));
-        mkfifo.WaitForExit();
+        MockPipe.AddPipeThatGitRefuses(request.Folder);
         return outcome;
     }
 
