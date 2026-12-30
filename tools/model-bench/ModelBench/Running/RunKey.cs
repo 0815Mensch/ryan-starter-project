@@ -164,15 +164,17 @@ public sealed record RuleSource(string Name, string Text)
 
     private bool IsForTheSkills(Setup setup) => setup.Method switch
     {
-        ReviewMethod.Handoff => true,
+        ReviewMethod.Handoff => !IsOfTheSubagents,
         ReviewMethod.Continuous => !IsOfTheHandoff,
-        _ => !(IsOfTheHandoff || IsOfTheSkills),
+        _ => !(IsOfTheHandoff || IsOfTheSkills || IsOfTheSubagents),
     };
 
     private bool IsOfTheHandoff => IsPartOf(".Running.Handoff") || IsPartOf(".Sessions.ReplyLine.");
 
     private bool IsOfTheSkills =>
         IsPartOf(".Wrappers.Skills.") || IsPartOf(".Running.SkillCopy.") || IsPartOf(".Running.WriterBrief.");
+
+    private bool IsOfTheSubagents => IsPartOf(".Wrappers.Subagents.");
 
     private bool IsForTheModels(Setup setup)
     {
@@ -186,6 +188,7 @@ public sealed record RuleSource(string Name, string Text)
 
     private bool IsStartOf(Wrapper wrapper) =>
         IsPartOf($".Sessions.Wrappers.{wrapper}Launch.")
+        || IsPartOf($".Sessions.Wrappers.Skills.{wrapper}SkillsLaunch.")
         || (wrapper == Wrapper.ClaudeCode && IsPartOf(".Sessions.ClaudeCommand."));
 
     private bool IsPartOf(string part) => Name.Contains(part, StringComparison.Ordinal);
