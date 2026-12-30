@@ -84,10 +84,10 @@ accepted: a doc whose first line is a `#!` line of a shell gets its shellcheck o
   class. The sample programs that `test_answer_checks_tell_right_answers_from_wrong_ones` in
   `tools/local-bridge/test_bench.py` compiles are compiled at the same time.
 
-- [ ] 46. Given the ModelBench tests, when they run, then the classes that take longest are first in the order the classes
+- [x] 46. Given the ModelBench tests, when they run, then the classes that take longest are first in the order the classes
   are queued, so that no long class still runs alone at the end while the other processors wait. The other classes keep
   the order xunit passes them in.
-- [ ] 47. Given the CI workflow, then `/tmp` lies in memory during its check, so that the tests do not wait for the disk
+- [x] 47. Given the CI workflow, then `/tmp` lies in memory during its check, so that the tests do not wait for the disk
   when they make copies, repositories and builds. Its job is stopped only after 15 minutes.
 
 ### Only the tests whose files differ
@@ -129,87 +129,3 @@ A session is the coordinating one if its ID is in `MERGE_COORDINATOR_SESSION`.
 - [x] 19. Given the words of a merge only in the session's folder, its transcript path or the description of the command, when a command runs, then it goes through. In doubt it is refused: a path inside the command itself still counts.
 - [x] 20. Given the coordinating session, when it merges, then the guard lets it.
 - [x] 21. Given the guard cannot search the call, when a command runs, then it is refused with a message.
-
-
-## Scope of the change for 46 and 47
-
-In scope: the order of the ModelBench test classes, `/tmp` and the time limit in the CI workflow. Out of scope: which
-tests run, what they check, `.githooks/check` itself, `/tmp` on the user's computer, and the last CI step, which runs the
-bubblewrap tests a second time to show in the log that they ran.
-
-Assumptions: the memory of the CI machine (16 GB) holds what the tests write to `/tmp`; the mount takes at most half
-of it. The list of slow classes is written by hand; when it is out of date, only time is lost.
-
-## Design
-
-Measured on CI in one job per machine, the same commits on 6 machines, each time in another order (Probe run
-52825643984). The check spends about 80 percent of its time in `dotnet test`: the ModelBench tests, while the Starter tests
-and the Python tests beside them end early. It keeps the 4 processors busy for 1,000 to 1,900 processor seconds, so its
-time follows the speed of the machine GitHub happens to give: the unchanged check took 309 s on the fastest and 512 s
-on the slowest.
-
-Two waits can go without dropping a test:
-
-- `ReviewTestTests` takes longest of all classes and started late, so the end of the run used 1 of 4 processors for a
-  minute. An `ITestCollectionOrderer` for the assembly puts the slow classes first. Rejected: running all tests of a
-  class beside each other (`ParallelMode.All`), because the tests that listen on the usual port of the proxy then
-  clash.
-- The tests start tens of thousands of `git` processes that wait for the disk. A `tmpfs` on `/tmp` takes that wait
-  away.
-
-Both together: 346 s on average instead of 403 s. Tried without a clear gain, so left out: `DOTNET_TieredPGO=0`, a shared
-compiler server for the small test projects.
-
-## Slices
-
-1. The order, `/tmp` in memory and the time limit, one pull request - tests: 46 by
-   `Assert_the_slowest_classes_start_before_the_others_which_keep_their_order`, 47 by the log line of
-   `findmnt` in the pull request's own CI run and the `timeout-minutes` line in `ci.yml`.
-
-## Plan
-
-**Goal:** the check waits less on CI and the job is not cut off.
-
-**Architecture:** one xunit orderer in the ModelBench test project; two settings in the CI workflow.
-
-**Tech Stack:** xunit.v3 4.0.4 (`ITestCollectionOrderer`, `TestCollectionOrdererAttribute`), GitHub Actions.
-
-**Global Constraints:** no test and no safeguard dropped; no new package.
-
-**Review Focus:** none beyond the criteria. An outdated list only costs time, and a full `/tmp` fails the check loudly.
-
-### Task 1: Slow classes first, `/tmp` in memory
-
-**Files:**
-- Create: `tools/model-bench/ModelBench.Tests/SlowestClassesFirst.cs`
-- Test: `tools/model-bench/ModelBench.Tests/SlowestClassesFirstTests.cs`
-- Modify: `.github/workflows/ci.yml`, `docs/wiki/testing.md`
-
-**Interfaces:**
-- Produces: `public sealed class SlowestClassesFirst : ITestCollectionOrderer`, set for the assembly with
-  `[assembly: TestCollectionOrderer(typeof(SlowestClassesFirst))]`
-
-- [ ] **Step 1: Write the failing test** `Assert_the_slowest_classes_start_before_the_others_which_keep_their_order`. It
-  takes the running assembly from `TestContext.Current.TestAssembly`, makes the real collections of `WritablePathsTests`,
-  `GraderTests`, `CommandLineTests` and `ReviewTestTests` with `CollectionPerClassTestCollectionFactory`, gets the
-  orderer with `RegisteredEngineConfig.GetAssemblyTestCollectionOrderer` and asserts, for that input order:
-
-```csharp
-Assert.NotNull(orderer);
-Assert.Equal([slowest, slow, quick, alsoQuick], orderer.OrderTestCollections([quick, slow, alsoQuick, slowest]));
-```
-
-- [ ] **Step 2: Run it.** `ModelBench.Tests -class ModelBench.Tests.SlowestClassesFirstTests`. Expected: `Assert.NotNull`
-  fails.
-- [ ] **Step 3: Implement** `SlowestClassesFirst`. The list holds, as `typeof`, the classes that took over 30 s, slowest
-  first: `ReviewTestTests`, `BubblewrapRunTests`, `GraderTests`, `FirstStageTests`, `GraderFailureTests`,
-  `BubblewrapProjectTests`, `SkilledShellRulesTests`, `SelfTestBuildTests`, `GraderRestoreTests`. A stable `OrderBy` on the
-  place in the list; a class that is not listed gets the place after the last. xunit puts the full class name between
-  spaces in the name of a class's collection.
-- [ ] **Step 4: Run it.** Expected: PASS.
-- [ ] **Step 5: Workflow.** `timeout-minutes: 15`. Before the step that installs bubblewrap, a step
-  `sudo mount --types tmpfs --options mode=1777,nosuid,nodev tmpfs /tmp`, then
-  `findmnt --types tmpfs /tmp`, with a comment that says why.
-- [ ] **Step 6: Wiki.** `docs/wiki/testing.md` says where a new slow ModelBench class is listed.
-- [ ] **Step 7: Commit** `SFGR-604: The check in CI is faster and its job may take 15 minutes`, push, open the draft pull
-  request. Expected: its CI run is green; the check step's time is compared with the runs before.
