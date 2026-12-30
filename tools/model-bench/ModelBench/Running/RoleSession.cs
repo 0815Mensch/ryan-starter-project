@@ -9,39 +9,34 @@ public sealed class RoleSession(
     ISessionRunner runner,
     SessionRequest start,
     GuardedPlace place,
-    Limits limits,
+    Budget budget,
     RunRecord record)
 {
     private SessionRequest _next = start with { Prompt = place.Wrapper.PromptNote };
 
-    private int _turnsUsed;
-
-    private TimeSpan _timeUsed;
-
     public async Task<SessionOutcome> AskAsync(string prompt)
     {
-        if (_next.TurnsLeft == 0)
+        CallLimits left = budget.Left;
+        if (left.Turns == 0)
         {
             return new ModelFailed(FailReason.TurnCap);
         }
 
-        if (_next.TimeLeft == TimeSpan.Zero)
+        if (left.Time == TimeSpan.Zero)
         {
             return new ModelFailed(FailReason.TimeCap);
         }
 
         bool isResumed = _next.ResumeId.Length > 0;
         long startedAt = Stopwatch.GetTimestamp();
-        SessionRun run = await runner.RunAsync(_next with { Prompt = _next.Prompt + prompt });
-        _timeUsed += Stopwatch.GetElapsedTime(startedAt);
-        _turnsUsed += run.Turns;
-        CallLimits left = limits.Left(_turnsUsed, _timeUsed);
-        _next = start with
+        SessionRun run = await runner.RunAsync(_next with
         {
-            ResumeId = run.Transcript.SessionId,
+            Prompt = _next.Prompt + prompt,
             TurnsLeft = left.Turns,
             TimeLeft = left.Time,
-        };
+        });
+        budget.Spent.Add(run.Turns, Stopwatch.GetElapsedTime(startedAt));
+        _next = start with { ResumeId = run.Transcript.SessionId };
         record.Add(start.Role, run, FindFlags(run));
         return ReadOutcome(run, isResumed);
     }

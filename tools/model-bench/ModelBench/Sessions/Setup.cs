@@ -64,6 +64,7 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
         new Part(
             UsesSkills && SkillsLaunches.For(LocalWrapper) is NotBuilt,
             $"skills in the wrapper {WrapperNames.NameOf(LocalWrapper)}"),
+        new Part(UsesSkills && Reviewer is WithReviewer, "skills and a separate reviewer"),
         new Part(
             Writer.IsLocal && Reviewer is WithReviewer && LocalWrapper != Wrappers.Wrapper.ClaudeCode,
             "a reviewer for a local writer outside Claude Code, whose session cannot be resumed for a fix"));

@@ -18,7 +18,9 @@ public static partial class WriterBrief
 
     public static string Write(RepositoryFiles files, Ticket ticket, Setup setup) =>
         setup.UsesSkills
-            ? Placeholder().Replace(files.ReadPrompt(FileName), match => Fill(match.Groups["name"].Value, ticket))
+            ? Placeholder().Replace(
+                files.ReadPrompt(FileName),
+                match => Fill(match.Groups["name"].Value, ticket, setup))
             : $"{files.ReadPrompt("writer.md")}\n\n{ticket.Text}";
 
     public static string WriteFix(RepositoryFiles files, Setup setup, string findings)
@@ -29,8 +31,12 @@ public static partial class WriterBrief
 
     private static string ReadReplyLine(RepositoryFiles files) => files.ReadPrompt(FileName).Split('\n')[^1];
 
-    private static string Fill(string name, Ticket ticket) =>
-        name == "KEY" ? ticket.Name : ReadSection(ticket, Sections[name]);
+    private static string Fill(string name, Ticket ticket, Setup setup) => name switch
+    {
+        "KEY" => ticket.Name,
+        "MODEL AND LEVEL" => $"{setup.Writer.Name}, {setup.Writer.Level}",
+        _ => ReadSection(ticket, Sections[name]),
+    };
 
     private static string ReadSection(Ticket ticket, string heading)
     {
@@ -45,6 +51,6 @@ public static partial class WriterBrief
             : throw new InvalidOperationException($"The ticket {ticket.Name} has no text under \"{heading}\".");
     }
 
-    [GeneratedRegex("<(?<name>KEY|STORY|IN SCOPE|OUT OF SCOPE|ACCEPTANCE CRITERIA)>")]
+    [GeneratedRegex("<(?<name>KEY|MODEL AND LEVEL|STORY|IN SCOPE|OUT OF SCOPE|ACCEPTANCE CRITERIA)>")]
     private static partial Regex Placeholder();
 }

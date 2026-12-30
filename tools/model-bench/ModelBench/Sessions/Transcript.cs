@@ -15,7 +15,26 @@ public sealed record Transcript(
 {
     private const string NoModel = "<synthetic>"; // Claude Code names it in messages it wrote itself.
 
-    public int Turns => ResultEvent is JsonElement result ? (int)result.ReadInteger("num_turns") : Messages.Count;
+    private const string SummaryStart = "This session is being continued"; // Claude Code begins a compaction with it.
+
+    private const string ReviewSkill = "review-pass";
+
+    public bool CountsEveryRequest { get; init; }
+
+    public int Compactions { get; private init; }
+
+    public int Requests => Messages.Count + Compactions;
+
+    public int Turns => (CountsEveryRequest, ResultEvent) switch
+    {
+        (true, _) => Requests,
+        (false, JsonElement result) => (int)result.ReadInteger("num_turns"),
+        (false, null) => Messages.Count,
+    };
+
+    public int Reviews => ToolCalls.Count(call =>
+        call.Name == ClaudeCommand.SubagentTool
+        && call.Input.ReadText("prompt").Contains(ReviewSkill, StringComparison.Ordinal));
 
     public static Transcript Read(string output)
     {
@@ -32,8 +51,16 @@ public sealed record Transcript(
             Messages: ReadUsage(messages),
             ResultEvent: SelectType(events, "result").Cast<JsonElement?>().LastOrDefault(),
             RateLimit: SelectType(events, "rate_limit_event").Select(ReadRateLimit).LastOrDefault(),
-            HasUnreadableLines: events.Length < lines.Length);
+            HasUnreadableLines: events.Length < lines.Length)
+        {
+            Compactions = SelectType(events, "user").Count(IsCompaction),
+        };
     }
+
+    private static bool IsCompaction(JsonElement entry) =>
+        entry.Find("isSynthetic").ValueKind == JsonValueKind.True
+        && entry.Find("message").ReadList("content").Any(block =>
+            block.ReadText("text").StartsWith(SummaryStart, StringComparison.Ordinal));
 
     private static IEnumerable<JsonElement> SelectType(JsonElement[] events, string type) =>
         events.Where(entry => entry.ReadText("type") == type);

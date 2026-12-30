@@ -10,15 +10,9 @@ public static class ProcessRunner
 
     private static readonly UTF8Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
-    public static Task<ProcessOutcome> RunAsync(ProcessRequest request) =>
-        RunUntilAsync(request, (process, _) => process.WaitForExitAsync());
+    public static Task<ProcessOutcome> RunAsync(ProcessRequest request) => RunAsync(request, _ => false);
 
-    public static Task<ProcessOutcome> RunToFirstLineAsync(ProcessRequest request) =>
-        RunUntilAsync(request, (process, output) => Task.WhenAny(process.WaitForExitAsync(), output.FirstLine));
-
-    private static async Task<ProcessOutcome> RunUntilAsync(
-        ProcessRequest request,
-        Func<Process, StreamCollector, Task> waitForEnd)
+    public static async Task<ProcessOutcome> RunAsync(ProcessRequest request, Func<string, bool> isLastLine)
     {
         using Process process = new Process { StartInfo = CreateStartInfo(request) };
         using IProgramTree programs = ProgramTree.Create();
@@ -31,20 +25,26 @@ public static class ProcessRunner
             return new NotStarted(exception.Message);
         }
 
-        StreamCollector output = new StreamCollector();
-        StreamCollector errors = new StreamCollector();
+        StreamCollector output = new StreamCollector(isLastLine);
+        StreamCollector errors = new StreamCollector(_ => false);
         Task streams = Task.WhenAll(
             WriteInputAsync(process.StandardInput, request.Input),
             output.CollectAsync(process.StandardOutput),
             errors.CollectAsync(process.StandardError));
-        bool hasEnded = await EndsWithinAsync(waitForEnd(process, output), request.TimeLimit);
+        Task end = Task.WhenAny(process.WaitForExitAsync(), output.LastLine);
+        bool hasEnded = await EndsWithinAsync(end, request.TimeLimit);
         process.Kill(entireProcessTree: true);
         await programs.StopAllAsync();
         await EndsWithinAsync(Task.WhenAll(streams, process.WaitForExitAsync()), TimeForLastOutput);
-        return hasEnded
-            ? new Finished(process.ExitCode, output.Text, errors.Text)
-            : new TimedOut(output.Text, errors.Text);
+        return (hasEnded, output.LastLine.IsCompleted) switch
+        {
+            (false, _) => new TimedOut(output.Text, errors.Text),
+            (true, true) => new CutShort(output.Text, errors.Text),
+            (true, false) => new Finished(process.ExitCode, output.Text, errors.Text),
+        };
     }
+
+    public static Task<ProcessOutcome> RunToFirstLineAsync(ProcessRequest request) => RunAsync(request, _ => true);
 
     private static ProcessStartInfo CreateStartInfo(ProcessRequest request)
     {
@@ -91,18 +91,20 @@ public static class ProcessRunner
         return first == task;
     }
 
-    private sealed class StreamCollector
+    private sealed class StreamCollector(Func<string, bool> isLastLine)
     {
         private const int BufferLength = 4096;
 
-        private readonly TaskCompletionSource _firstLine =
+        private readonly TaskCompletionSource _lastLine =
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         private readonly StringBuilder _text = new StringBuilder();
 
+        private readonly StringBuilder _openLine = new StringBuilder();
+
         private readonly Lock _lock = new Lock();
 
-        public Task FirstLine => _firstLine.Task;
+        public Task LastLine => _lastLine.Task;
 
         public string Text
         {
@@ -133,9 +135,24 @@ public static class ProcessRunner
                 _text.Append(part);
             }
 
-            if (part.Contains('\n'))
+            ReadOnlySpan<char> rest = part;
+            while (rest.IndexOf('\n') is int end and >= 0)
             {
-                _firstLine.TrySetResult();
+                _openLine.Append(rest[..end]);
+                EndLine();
+                rest = rest[(end + 1)..];
+            }
+
+            _openLine.Append(rest);
+        }
+
+        private void EndLine()
+        {
+            bool isLast = isLastLine(_openLine.ToString());
+            _openLine.Clear();
+            if (isLast)
+            {
+                _lastLine.TrySetResult();
             }
         }
     }
@@ -154,5 +171,7 @@ public abstract record ProcessOutcome(string Output, string Errors);
 public sealed record Finished(int ExitCode, string Output, string Errors) : ProcessOutcome(Output, Errors);
 
 public sealed record TimedOut(string Output, string Errors) : ProcessOutcome(Output, Errors);
+
+public sealed record CutShort(string Output, string Errors) : ProcessOutcome(Output, Errors);
 
 public sealed record NotStarted(string Reason) : ProcessOutcome(Output: "", Errors: Reason);

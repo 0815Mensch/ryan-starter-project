@@ -107,6 +107,8 @@ public sealed record LocalRun(
 {
     public override int Turns => Usage.Requests;
 
+    public override int Reviews => Transcript.Read(Process.Output).Reviews;
+
     public override SessionOutcome Outcome => End;
 }
 

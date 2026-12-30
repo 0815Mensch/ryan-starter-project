@@ -84,16 +84,18 @@ public sealed class TicketRun
             return new Ended(Rounds: 0, ReviewVerdict.None, written) { Reply = reply };
         }
 
+        ReviewerChoice reviewer =
+            planned.Setup.UsesSkills ? _options.ReviewerAfterSkills : planned.Setup.Reviewer;
         ReviewInputs inputs = new ReviewInputs(
             planned.Ticket,
-            planned.Setup,
+            planned.Setup with { Reviewer = reviewer },
             writer,
             ReviewLoop.UsualMaxReviews,
             record)
         {
             FirstReply = reply,
         };
-        return planned.Setup.Reviewer is WithReviewer && reply is not Blocked
+        return reviewer is WithReviewer && reply is not Blocked
             ? await _reviewLoop.RunAsync(inputs)
             : Reviewed.None with { Reply = reply };
     }
@@ -164,17 +166,31 @@ public sealed class TicketRun
             Place: _options.BuildHost.Place,
             RegradedFrom: "",
             ServerRequests: record.Totals.ServerRequests,
-            Reply: reviewed.Reply);
+            Reply: reviewed.Reply,
+            Reviews: record.WriterReviews);
 
     private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat, RunKey Key);
 
     private sealed record Work(string Diff, Grade Grade, FailReason Reason);
 }
 
-public sealed record RunOptions(ResultStore Store, Limits Limits, IBuildHost BuildHost);
+public sealed record RunOptions(ResultStore Store, Limits Limits, IBuildHost BuildHost)
+{
+    public ReviewerChoice ReviewerAfterSkills { get; init; } = new NoReviewer();
+}
 
 public sealed record Limits(int Turns, int SessionMinutes, int BuildMinutes)
 {
+    private const int SessionTurnsWithSkills = 6;
+
+    private const int SessionTimesWithSkills = 4;
+
+    public Limits ForSkills() => this with
+    {
+        Turns = SessionTurnsWithSkills * Turns,
+        SessionMinutes = SessionTimesWithSkills * SessionMinutes,
+    };
+
     public CallLimits Left(int turnsUsed, TimeSpan timeUsed) =>
         new CallLimits(
             Turns: Math.Max(0, Turns - turnsUsed),
