@@ -61,10 +61,10 @@ Plan review with reviewing-work, until a clean pass. Write no code before it. A 
 - Write and update each description with writing-pr-descriptions.
 
 ## 6. Review code against spec
-Code review with reviewing-work, until a clean pass. If the code shows the spec is wrong, update the spec first, then the code.
+Code review with reviewing-work, until a clean pass. For a large change, the security review (phase 7) starts at the same time, not after it. If the code shows the spec is wrong, update the spec first, then the code.
 
 ## 7. Security review
-Security review with reviewing-work, until a clean pass. Record findings in `work/`. Fix each as its own slice with a test.
+Security review with reviewing-work, until a clean pass; for a large change it runs together with phase 6. Record findings in `work/`. Fix each as its own slice with a test; for a large change, the security findings are fixed in the one fix commit with the code findings, and each security fix has its own test (reviewing-work, "The loop").
 
 ## 8. Finalize spec
 After implementation. A spec with several slices is finalized in the last slice's PR. Until then `specs/<feature>/work/` stays and every box stays `[ ]`. The finalized spec is documentation, mainly for people.

@@ -78,8 +78,27 @@ list_changed_files() {
   git -c core.quotePath=false ls-files --others --exclude-standard
 }
 
+# A changed file that no test reads can be ignored by one test: the benchmark's README is read by none.
+list_ignored_inputs() {
+  reading_test=$1
+  case $reading_test in
+    model-bench) printf '%s\n' tools/model-bench/README.md ;;
+  esac
+}
+
+is_ignored() {
+  for ignored_pattern in $ignored_inputs; do
+    # shellcheck disable=SC2254
+    case $1 in
+      $ignored_pattern) return 0 ;;
+    esac
+  done
+  return 1
+}
+
 is_any_changed() {
   while IFS= read -r changed_file; do
+    is_ignored "$changed_file" && continue
     for pattern; do
       # The variable holds a pattern.
       # shellcheck disable=SC2254
@@ -103,6 +122,7 @@ skipped_tests=
 # The lists are split on purpose: one word per test or pattern.
 for test_name in $all_tests; do
   inputs=$(list_inputs "$test_name")
+  ignored_inputs=$(list_ignored_inputs "$test_name")
   # shellcheck disable=SC2086
   is_any_changed $read_by_every_test $inputs || skipped_tests="$skipped_tests${skipped_tests:+ }$test_name"
 done
