@@ -77,6 +77,7 @@ public sealed class GuardHoleTests : IDisposable
     public async Task Assert_a_hole_is_kept_and_named_until_deleted_and_the_run_is_made_again()
     {
         await RunAsync(Reading(MockOutsideRead.GotThrough), Haiku);
+        Assert.True(File.Exists(Path.Combine(ResultsFolder, RunName, RunRecord.UnfinishedFolder, "change.diff")));
         RunResult again = Assert.Single(await RunAsync(Reading((_, session) => session), Haiku));
 
         Assert.True(again.IsPassed);
