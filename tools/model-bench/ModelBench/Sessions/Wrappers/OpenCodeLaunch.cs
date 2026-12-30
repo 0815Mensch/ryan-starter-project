@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ModelBench.Local;
 
 namespace ModelBench.Sessions.Wrappers;
 
@@ -11,7 +12,12 @@ public sealed class OpenCodeLaunch : HomeFolderLaunch
 
     private const int MostOutputTokens = 16_384;
 
+    private const int MostServerErrorsInARow = 5;
+
     public override string Program => "opencode";
+
+    public override RequestCap LimitRequests(SessionRequest request) =>
+        new AtMost(request.TurnsLeft) { ErrorsInARow = MostServerErrorsInARow };
 
     protected override WrapperStart Start(SessionRequest request, string homeInside) => new WrapperStart(
         Arguments:

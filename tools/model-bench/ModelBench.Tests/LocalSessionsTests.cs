@@ -130,7 +130,7 @@ public sealed class LocalSessionsTests
     [Fact]
     public async Task Assert_an_error_the_model_caused_fails_the_run_while_the_server_is_up()
     {
-        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter, CreateToolCallError());
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter, MockServerError.RejectedToolCall);
         run.Work = async call =>
         {
             await call.AskModelAsync();
@@ -143,7 +143,7 @@ public sealed class LocalSessionsTests
     [Fact]
     public async Task Assert_a_server_that_stopped_during_the_session_stops_the_runner()
     {
-        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter, CreateToolCallError());
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter, MockServerError.RejectedToolCall);
         run.Work = async call =>
         {
             await call.AskModelAsync();
@@ -336,9 +336,6 @@ public sealed class LocalSessionsTests
             ],
             result.Versions);
     }
-
-    private static ErrorAnswer CreateToolCallError() =>
-        new ErrorAnswer(HttpStatusCode.InternalServerError, "error parsing tool call: raw='{'");
 
     private static string ReadTurns(ProcessRequest command) =>
         command.Arguments.SkipWhile(argument => argument != "--max-turns").ElementAt(1);

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ModelBench.Copies;
+using ModelBench.Local;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 using ModelBench.Tests.Mocks;
@@ -68,6 +69,12 @@ public sealed class OpenCodeLaunchTests : IDisposable
     [InlineData("skill")]
     public void Assert_web_task_and_skill_tools_are_off(string tool) =>
         Assert.False(ReadConfig().GetProperty("tools").GetProperty(tool).GetBoolean());
+
+    [Fact]
+    public void Assert_opencode_gets_a_limit_of_server_errors_in_a_row() =>
+        Assert.Equal(
+            new AtMost(7) { ErrorsInARow = 5 },
+            _launch.LimitRequests(MockWrapperSession.CreateRequest()));
 
     [Fact]
     public void Assert_the_final_text_is_read()

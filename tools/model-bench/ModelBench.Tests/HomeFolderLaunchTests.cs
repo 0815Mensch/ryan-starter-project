@@ -10,7 +10,7 @@ public sealed class HomeFolderLaunchTests : IDisposable
 {
     private readonly TemporaryFolder _home = TemporaryFolder.Create("wrapper-home");
 
-    private readonly OpenCodeLaunch _launch = new OpenCodeLaunch();
+    private readonly PiLaunch _launch = new PiLaunch();
 
     public void Dispose() => _home.Dispose();
 
@@ -40,7 +40,7 @@ public sealed class HomeFolderLaunchTests : IDisposable
     [Fact]
     public void Assert_a_failure_code_is_a_wrapper_error_even_after_an_answer()
     {
-        Finished failed = new Finished(ExitCode: 1, Output: Fixture.Read("opencode.jsonl"), Errors: "Lost.");
+        Finished failed = new Finished(ExitCode: 1, Output: Fixture.Read("pi.jsonl"), Errors: "Lost.");
 
         Broken broken = Assert.IsType<Broken>(_launch.Read(failed).Outcome);
 
