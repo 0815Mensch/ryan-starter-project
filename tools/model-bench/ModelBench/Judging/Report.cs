@@ -49,18 +49,15 @@ public static class Report
         new Column<TokenLine>("Cost in USD", FormatCost),
     ];
 
-    public static string Write(
-        IReadOnlyList<RunResult> results,
-        IReadOnlyDictionary<string, string> currentTicketKeys,
-        IReadOnlyList<RunScore> scores)
+    public static string Write(ReportInputs inputs)
     {
-        ILookup<bool, RunResult> isCurrent = results.ToLookup(run =>
-            currentTicketKeys.TryGetValue(run.Ticket, out string? key) && key == run.Key.Ticket);
+        ILookup<bool, RunResult> isCurrent = inputs.Results.ToLookup(run =>
+            inputs.CurrentTicketKeys.TryGetValue(run.Ticket, out string? key) && key == run.Key.Ticket);
         string[] blocks =
         [
             "# Model benchmark report",
             .. SayLeftOut(isCurrent[false]),
-            .. WriteTables(GroupRows(isCurrent[true], scores.ToDictionary(score => score.Run))),
+            .. WriteTables(GroupRows(isCurrent[true], inputs.Scores.ToDictionary(score => score.Run))),
         ];
         return string.Join("\n\n", blocks) + "\n";
     }
@@ -212,5 +209,21 @@ public static class Report
 
         public string FormatMean(decimal total, string format) =>
             (total / Row.Runs.Count).ToString(format, CultureInfo.InvariantCulture);
+    }
+}
+
+public sealed record ReportInputs(
+    IReadOnlyList<RunResult> Results,
+    IReadOnlyDictionary<string, string> CurrentTicketKeys,
+    IReadOnlyList<RunScore> Scores)
+{
+    public static ReportInputs Read(RepositoryFiles files, string resultsFolder)
+    {
+        IReadOnlyList<RunResult> results = new ResultStore(resultsFolder).ReadAll();
+        HashSet<string> ran = results.Select(result => result.Ticket).ToHashSet(StringComparer.Ordinal);
+        Dictionary<string, string> ticketKeys = Ticket.ReadAll(files.BenchFolder)
+            .Where(ticket => ran.Contains(ticket.Name))
+            .ToDictionary(ticket => ticket.Name, ticket => RunKey.HashTicket(files, ticket), StringComparer.Ordinal);
+        return new ReportInputs(results, ticketKeys, new RunScores(files, resultsFolder).Find(results, ticketKeys));
     }
 }

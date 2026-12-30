@@ -263,5 +263,6 @@ public sealed class ReportTests
 
     private static RoleUsage Use(Role role, string model, TokenCount tokens) => new RoleUsage(role, model, tokens);
 
-    private static string Write(params RunResult[] results) => Report.Write(results, CurrentKeys, scores: []);
+    private static string Write(params RunResult[] results) =>
+        Report.Write(new ReportInputs(results, CurrentKeys, Scores: []));
 }

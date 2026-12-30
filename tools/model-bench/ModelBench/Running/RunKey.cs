@@ -28,6 +28,12 @@ public sealed record RunKey(string Ticket, string Shared)
 
     public static string HashTicket(RepositoryFiles files, Ticket ticket) => Hash(ListTicketContent(files, ticket));
 
+    public static RunKey ForCase(RunKey run, ReviewCase reviewCase)
+    {
+        string[] diffs = [.. reviewCase.Diffs.Select(diff => Convert.ToBase64String(File.ReadAllBytes(diff)))];
+        return run with { Ticket = Hash(new CaseContent(run.Ticket, diffs)) };
+    }
+
     private static string Hash<T>(T content) =>
         Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(content)));
 
@@ -80,6 +86,8 @@ public sealed record RunKey(string Ticket, string Shared)
     }
 
     private sealed record KeyFile(string Path, string Content);
+
+    private sealed record CaseContent(string Ticket, IReadOnlyList<string> Diffs);
 
     private sealed record SandboxContent(SharedContent Shared, SandboxRules Sandbox);
 
