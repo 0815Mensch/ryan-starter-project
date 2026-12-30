@@ -5,6 +5,7 @@ public static class SkillsLaunches
     private static readonly Dictionary<Wrapper, IWrapperLaunch> Launches = new Dictionary<Wrapper, IWrapperLaunch>
     {
         [Wrapper.ClaudeCode] = new ClaudeCodeLaunch(),
+        [Wrapper.OpenCode] = new OpenCodeSkillsLaunch(),
     };
 
     public static SkillsLaunch For(Wrapper wrapper) =>

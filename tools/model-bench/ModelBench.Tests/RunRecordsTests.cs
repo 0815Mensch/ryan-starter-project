@@ -228,7 +228,7 @@ public sealed class RunRecordsTests
         run.Work = async call =>
         {
             open = call.AskModelAsync();
-            await Wait.UntilAsync(() => run.HasAskedTheModel);
+            await Wait.PollAsync(() => run.HasAskedTheModel);
             return MockWrapperCall.EndWith(MockReviewedRun.Finish(
                 MockLocalRun.LocalSession,
                 MockModelServer.Model,
@@ -251,10 +251,10 @@ public sealed class RunRecordsTests
         using CancellationTokenSource leave = CancellationTokenSource.CreateLinkedTokenSource(
             TestContext.Current.CancellationToken);
         Task<HttpResponseMessage> asked = client.PostAsync(ProxyFixture.Messages, content, leave.Token);
-        await Wait.UntilAsync(() => fixture.Server.Requests.Count > 0);
+        await Wait.PollAsync(() => fixture.Server.Requests.Count > 0);
 
         await leave.CancelAsync();
-        await Wait.UntilAsync(() => fixture.Proxy.RequestLines.Count > 0);
+        await Wait.PollAsync(() => fixture.Proxy.RequestLines.Count > 0);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked);
         string[] line = Assert.Single(fixture.Proxy.RequestLines).Split('\t');

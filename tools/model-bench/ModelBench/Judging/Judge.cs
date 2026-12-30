@@ -35,7 +35,7 @@ public sealed class Judge(
         {
             string prompt = call.Group.WritePrompt(rubric: call.Ticket.Basis.Rubric, ticketText: call.Ticket.Text);
             SessionRun run = await sessions.RunAsync(JudgeSession.CreateRequest(prompt, bench, options.SessionLimit));
-            SessionOutcome outcome = SessionOutcome.Of(run);
+            SessionOutcome outcome = run.Outcome;
             if (outcome is not Completed completed)
             {
                 string reason = JudgeSession.Describe(outcome);
@@ -43,7 +43,7 @@ public sealed class Judge(
                 return new JudgeStopped(reason, scored);
             }
 
-            Judgement judgement = new Judgement(ModelId: bench.ModelId, SessionId: run.Transcript.SessionId);
+            Judgement judgement = new Judgement(bench.ModelId, run.Transcript);
             if (call.Group.TryReadAnswer(completed.Text, out IReadOnlyList<GivenPoints> given))
             {
                 scored += await SaveAsync(call.Ticket.Basis, given, judgement);
@@ -123,8 +123,11 @@ public sealed class Judge(
                 ReferenceHash: basis.Reference.Hash,
                 RubricHash: basis.RubricHash,
                 JudgeModel: judgement.ModelId,
-                JudgeSession: judgement.SessionId,
-                Points: points.Points));
+                JudgeSession: judgement.Session.SessionId,
+                Points: points.Points)
+            {
+                LaunchSurface = judgement.Session.LaunchSurface,
+            });
         }
 
         await options.Output.WriteLineAsync($"Scored of {basis.Ticket}: {unscored.Length}");
@@ -134,8 +137,8 @@ public sealed class Judge(
     private sealed record TicketChanges(ScoringBasis Basis, string Text, IReadOnlyList<CodeChange> Changes);
 
     private sealed record JudgeCall(TicketChanges Ticket, ScoringGroup Group);
-
-    private sealed record Judgement(string ModelId, string SessionId);
 }
+
+internal sealed record Judgement(string ModelId, Transcript Session);
 
 public sealed record JudgeOptions(string ResultsFolder, TimeSpan SessionLimit, Random Random, TextWriter Output);

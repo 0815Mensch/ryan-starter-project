@@ -202,6 +202,7 @@ public sealed class ReviewTest
             SessionTimes = record.Totals.Times,
             OllamaVersions = record.Totals.OllamaVersions,
             FirstRequest = record.Totals.FirstRequest,
+            LaunchSurfaces = record.Totals.LaunchSurfaces,
         };
         _store.Save(result);
         return new Kept(result);

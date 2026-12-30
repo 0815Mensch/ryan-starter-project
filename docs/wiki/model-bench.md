@@ -45,6 +45,15 @@ With `--builds bwrap` on Linux, each build, test and shell command of a model ru
 
 Tried in a cloud session on 28 Dec 2026, bubblewrap 0.9.0, .NET SDK 10.0.116: the project's check took 27 s inside, and 11 s with NuGet's audit switched off, which waits for the network.
 
+## Claude Code's launch
+
+[`--check-launch`](../../tools/model-bench/README.md#how-claude-code-starts) prints the hashes of the system text and the tools Claude Code sends first. The benchmark may only compare results of two computers if both hashes are the same on them.
+
+| Where | Date | Claude Code | System text | Tools |
+|---|---|---|---|---|
+| Cloud session, Linux | 30 Dec 2026 | 2.1.358 | `070778182ad41cb60f673a842a4373069a0f9e61176c9d349c68e06611631afb` | `e365bad7dfc74c835ac683e6b83706aa065cd7fba73127e0241c362b63b0571a` |
+| PC, Windows | not run yet | | | |
+
 ## Sandbox check
 
 The builds and tests that grade a run go to Docker Sandboxes (`sbx`), and so do the sessions of local models. This was tried on a Windows 11 PC on 27 Dec 2026, with `sbx` 0.57.0 and the `shell` image `docker.io/sbx/shell@sha256:8c717c549fb6…` (Debian 13). Sharing, the network rules and the offline build all worked.
@@ -130,5 +139,17 @@ Also seen in the check:
 
 - The sandbox refused some requests to the outside, and no run became slower: OpenCode to `registry.npmjs.org`, Codex CLI to `ab.chatgpt.com` and `github.com`, Goose to `models.dev`.
 - Harmless on standard error: Codex CLI says `could not create PATH aliases: Operation not permitted` and that it has no metadata for the model. Codex CLI, Pi and Qwen Code show Node's `EnvHttpProxyAgent` warning.
+
+### Skills in the wrappers
+
+Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session against the mock server, in a clone of this repository, started as a handoff starts it. Not yet repeated in the sandbox.
+
+| Wrapper | Version | `AGENTS.md` in the first request | A skill's text after the skill tool | Tools offered |
+|---|---|---|---|---|
+| OpenCode | 1.19.6 | yes | yes | `bash`, `edit`, `glob`, `grep`, `read`, `skill`, `todowrite`, `write` |
+
+- OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
+- A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
+- The only other host OpenCode asked was `registry.npmjs.org`, as without skills.
 
 [Back to wiki home](../README.md)

@@ -25,10 +25,6 @@ public sealed class LocalRunKeyTests : IDisposable
     public void Assert_a_changed_proxy_rule_gives_a_new_key_for_local_setups_only(string file) =>
         AssertOnlyLocalKeysChange($".Local.{file}");
 
-    [Fact]
-    public void Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only() =>
-        AssertOnlyLocalKeysChange(".Sessions.ClaudeCommand.cs");
-
     [Theory]
     [InlineData("LocalSessions.cs")]
     [InlineData("IWrapperLaunch.cs")]
@@ -40,6 +36,10 @@ public sealed class LocalRunKeyTests : IDisposable
     [InlineData("ModelBench.Sessions.Wrappers.ClaudeCodeLaunch.cs", "gpt-oss:20b~claude", "gpt-oss:20b~codex")]
     [InlineData("ModelBench.Sessions.Wrappers.CodexLaunch.cs", "gpt-oss:20b~codex", "gpt-oss:20b~claude")]
     [InlineData("ModelBench.Sessions.ClaudeCommand.cs", "gpt-oss:20b~claude", "gpt-oss:20b~codex")]
+    [InlineData(
+        "ModelBench.Sessions.Wrappers.Skills.OpenCodeSkillsLaunch.cs",
+        "gpt-oss:20b+skills~opencode",
+        "gpt-oss:20b+skills~claude")]
     public void Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper(string file, string its, string other)
     {
         RuleSource[] before = [new RuleSource(file, "started")];
@@ -64,6 +64,25 @@ public sealed class LocalRunKeyTests : IDisposable
 
         Assert.Equal(RunKey.Of(bare), RunKey.Of(bare with { RuleSources = changed }));
         Assert.NotEqual(RunKey.Of(skilled), RunKey.Of(skilled with { RuleSources = changed }));
+    }
+
+    [Theory]
+    [InlineData("ModelBench.Sessions.Wrappers.Subagents.SubagentSupport.cs")]
+    [InlineData("ModelBench.Sessions.Wrappers.Subagents.ISubagentSettings.cs")]
+    public void Assert_a_subagents_file_changes_only_continuous_keys(string file)
+    {
+        RuleSource source = Assert.Single(RuleSource.ReadEmbedded(), entry => entry.Name == file);
+        RuleSource[] changed = [source with { Text = source.Text + "changed" }];
+        RunInputs continuous = CreateInputs("gpt-oss:20b+skills-continuous") with { RuleSources = [source] };
+        RunInputs[] others =
+        [
+            CreateInputs("gpt-oss:20b") with { RuleSources = [source] },
+            CreateInputs("gpt-oss:20b+skills") with { RuleSources = [source] },
+            CreateInputs("haiku+skills-continuous") with { RuleSources = [source] },
+        ];
+
+        Assert.NotEqual(RunKey.Of(continuous), RunKey.Of(continuous with { RuleSources = changed }));
+        Assert.All(others, other => Assert.Equal(RunKey.Of(other), RunKey.Of(other with { RuleSources = changed })));
     }
 
     [Theory]
