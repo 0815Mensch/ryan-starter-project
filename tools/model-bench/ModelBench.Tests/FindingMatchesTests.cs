@@ -206,6 +206,20 @@ public sealed class FindingMatchesTests : IDisposable
         Assert.Contains("Stopped: Usage limit", _output.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Assert_a_usage_limit_names_the_time_it_resets()
+    {
+        Save(caseName: Planted, findings: Named);
+        MockSessions limited = new MockSessions(_ => MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp));
+        DateTimeOffset reset = DateTimeOffset.FromUnixTimeSeconds(MockSessions.ResetSeconds);
+
+        MatchResult result = await MatchAsync(limited);
+
+        Assert.Equal(
+            $"Usage limit until {reset:u}. Give the same command again then.",
+            Assert.IsType<MatchStopped>(result).Reason);
+    }
+
     private string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
 
     private IReadOnlyList<FindingMatch> Matches => new MatchStore(ResultsFolder).ReadAll();
@@ -226,24 +240,8 @@ public sealed class FindingMatchesTests : IDisposable
             Verdict = findings.Length == 0 ? ReviewVerdict.Clean : ReviewVerdict.NotClean,
         }));
 
-    private ReviewResult Create(string caseName, string findings)
-    {
-        ReviewCase reviewCase = ReviewCases.Of(_ticket).Single(found => found.Name == caseName);
-        RunKey ticketKey = new RunKey(Ticket: RunKey.HashTicket(_repository.Files, _ticket), Shared: "shared");
-        return new ReviewResult(
-            Ticket: _ticket.Name,
-            Case: caseName,
-            Setup: "haiku@low",
-            Repeat: 1,
-            Key: RunKey.ForCase(ticketKey, reviewCase),
-            Verdict: ReviewVerdict.NotClean,
-            Findings: findings,
-            Reason: FailReason.None,
-            Usage: [],
-            ServerRequests: 0,
-            Versions: [],
-            Place: BuildPlace.Sandbox);
-    }
+    private ReviewResult Create(string caseName, string findings) =>
+        MockReviewResults.Create(_repository.Files, _ticket, caseName, findings);
 
     private Task<MatchResult> MatchAsync() => MatchAsync(_sessions);
 
