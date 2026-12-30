@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sandbox;
@@ -8,7 +9,7 @@ namespace ModelBench.Tests;
 
 public sealed class SkilledLocalSessionsTests
 {
-    private const string LocalWriter = "gpt-oss:20b+skills";
+    private const string LocalWriter = "gpt-oss:20b+skills-continuous";
 
     private static readonly ReviewerChoice Haiku = new WithReviewer(ModelChoice.Parse("haiku"));
 
@@ -106,6 +107,47 @@ public sealed class SkilledLocalSessionsTests
         Assert.Equal(SkillSet.Full, Assert.Single(run.Claude.Requests).Skills);
         Assert.DoesNotContain("all is well", Assert.Single(instructions), StringComparison.Ordinal);
         Assert.Equal([false], hooks);
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task Assert_a_local_handoff_runs_in_new_sandboxes_and_a_pipe_in_origin_does_not_hold_it_up()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no pipes in folders.");
+        await using MockLocalRun run = await MockLocalRun.StartAsync("gpt-oss:20b+skills");
+        Queue<string> replies = new Queue<string>(
+            ["REVIEW spec; specs/fee/spec.md; none", MockReviewedRun.FindsNothing, "READY"]);
+        run.Work = async call =>
+        {
+            await MakePipeAsync(Path.Combine(call.Command.Folder, "../origin.git"));
+            return await call.AnswerAsync(replies.Dequeue());
+        };
+
+        RunResult result = await run.RunToResultAsync().WaitAsync(
+            TimeSpan.FromSeconds(60),
+            TestContext.Current.CancellationToken);
+
+        string[] folders = [.. run.Sandbox.Commands.Select(command => command.Folder)];
+        Assert.Equal(3, folders.Length);
+        Assert.Equal(folders[0], folders[2]);
+        Assert.NotEqual(folders[0], folders[1]);
+        Assert.All(
+            run.Sandbox.Commands,
+            command => Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,TodoWrite,Skill", ReadValue(command, "--tools")));
+        Assert.Equal(new Ready(), result.Reply);
+        Assert.Equal(1, result.Reviews);
+    }
+
+    private static async Task MakePipeAsync(string folder)
+    {
+        ProcessOutcome made = await ProcessRunner.RunAsync(new ProcessRequest(
+            FileName: "mkfifo",
+            Arguments: [$"pipe-{Guid.NewGuid():N}"],
+            Environment: new Dictionary<string, string>(),
+            Folder: folder,
+            Input: "",
+            TimeLimit: TimeSpan.FromSeconds(30)));
+        Assert.Equal(0, Assert.IsType<Finished>(made).ExitCode);
     }
 
     private static Task<MockLocalRun> StartWithTwoTurnsAsync(string setup) =>

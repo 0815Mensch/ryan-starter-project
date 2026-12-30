@@ -88,17 +88,16 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
         WrapperResult result,
         ProxyUsage usage)
     {
-        LaunchSurface? surface =
-            request.Wrapper == Wrapper.ClaudeCode ? Transcript.Read(process.Output).LaunchSurface : null;
+        Transcript ofClaudeCode = Transcript.Read(request.Wrapper == Wrapper.ClaudeCode ? process.Output : "");
         Transcript transcript = CreateTranscriptWithoutToolCalls(request.Wrapper, result.SessionId);
         return new LocalRun(
             process,
-            transcript with { LaunchSurface = surface },
+            transcript with { LaunchSurface = ofClaudeCode.LaunchSurface },
             result.Outcome,
             usage,
             request.Model.Name)
         {
-            LaunchDifference = surface?.DescribeDifference(request) ?? "",
+            LaunchDifference = LaunchSurface.DescribeDifference(ofClaudeCode, request),
         };
     }
 

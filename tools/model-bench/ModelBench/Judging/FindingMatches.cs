@@ -76,7 +76,7 @@ public sealed partial class FindingMatches(
     {
         string prompt = WritePrompt(line, findings);
         SessionRun run = await sessions.RunAsync(JudgeSession.CreateRequest(prompt, bench, options.SessionLimit));
-        SessionOutcome outcome = SessionOutcome.Of(run);
+        SessionOutcome outcome = run.Outcome;
         if (outcome is not Completed completed)
         {
             string reason = JudgeSession.Describe(outcome);
@@ -91,17 +91,24 @@ public sealed partial class FindingMatches(
             return new Matched(Findings: 0, UnreadableReviews: 1);
         }
 
+        SaveAnswers(line, findings, answers, new JudgeOfMatch(bench.ModelId, run.Transcript));
+        return new Matched(Findings: findings.Length, UnreadableReviews: 0);
+    }
+
+    private void SaveAnswers(string line, string[] findings, IReadOnlyList<bool> answers, JudgeOfMatch judge)
+    {
         foreach ((string finding, bool isMatch) in findings.Zip(answers))
         {
             _matches.Save(new FindingMatch(
                 Finding: finding,
                 DefectLine: line,
-                JudgeModel: bench.ModelId,
-                JudgeSession: run.Transcript.SessionId,
-                IsMatch: isMatch));
+                JudgeModel: judge.ModelId,
+                JudgeSession: judge.Session.SessionId,
+                IsMatch: isMatch)
+            {
+                LaunchSurface = judge.Session.LaunchSurface,
+            });
         }
-
-        return new Matched(Findings: findings.Length, UnreadableReviews: 0);
     }
 
     private string WritePrompt(string line, string[] findings)
@@ -136,6 +143,8 @@ public sealed partial class FindingMatches(
     private static partial Regex AnswerLine();
 
     private sealed record PlantedReview(string Line, IReadOnlyList<string> Findings);
+
+    private sealed record JudgeOfMatch(string ModelId, Transcript Session);
 }
 
 public abstract record MatchResult(int Findings);
@@ -149,7 +158,10 @@ public sealed record FindingMatch(
     string DefectLine,
     string JudgeModel,
     string JudgeSession,
-    bool IsMatch);
+    bool IsMatch)
+{
+    public LaunchSurface? LaunchSurface { get; init; }
+}
 
 public sealed class MatchStore(string resultsFolder)
 {

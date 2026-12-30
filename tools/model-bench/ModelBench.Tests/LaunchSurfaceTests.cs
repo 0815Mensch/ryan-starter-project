@@ -21,6 +21,7 @@ public sealed class LaunchSurfaceTests
 
     [Theory]
     [InlineData(Role.Writer, SkillSet.None)]
+    [InlineData(Role.Writer, SkillSet.WithoutSubagents)]
     [InlineData(Role.Writer, SkillSet.Full)]
     [InlineData(Role.Reviewer, SkillSet.None)]
     [InlineData(Role.Reviewer, SkillSet.Full)]
@@ -110,6 +111,35 @@ public sealed class LaunchSurfaceTests
             stop => Assert.Contains($"{field} +{Added}.", stop.Reason, StringComparison.Ordinal));
         Assert.False(File.Exists(Path.Combine(claude.RunFolder, ResultFiles.ResultFile)));
         Assert.False(File.Exists(Path.Combine(local.RunFolder, ResultFiles.ResultFile)));
+    }
+
+    [Theory]
+    [InlineData(SkillSet.None, LaunchMode.WithoutSkills)]
+    [InlineData(SkillSet.WithoutSubagents, LaunchMode.Handoff)]
+    [InlineData(SkillSet.Full, LaunchMode.Continuous)]
+    public void Assert_each_kind_of_session_has_its_own_list(SkillSet skills, LaunchMode mode)
+    {
+        SessionRequest request = CreateClaudeRequest() with { Skills = skills };
+
+        LaunchMode[] accepted =
+        [
+            .. Enum.GetValues<LaunchMode>()
+                .Where(listed => LaunchSurface.Expected(listed).DescribeDifference(request).Length == 0),
+        ];
+
+        Assert.Equal([mode], accepted);
+    }
+
+    [Fact]
+    public void Assert_a_finished_session_that_names_no_lists_stops()
+    {
+        const string withoutInit = """
+            {"type":"result","terminal_reason":"completed","is_error":false,"result":"Mended."}
+            """;
+
+        SessionRun run = SessionRun.Read(CreateClaudeRequest(), MockSessions.Finish(withoutInit));
+
+        Assert.Equal("Claude Code did not say which tools it started with.", Assert.IsType<Broken>(run.Outcome).Reason);
     }
 
     [Fact]

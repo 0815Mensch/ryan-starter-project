@@ -96,6 +96,19 @@ public sealed class ClaudeCommandTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_handoff_session_has_no_subagent_tool()
+    {
+        ProcessRequest command = Build(CreateRequest() with { Skills = SkillSet.WithoutSubagents });
+
+        Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,TodoWrite,Skill", ReadOption(command, "--tools"));
+        Assert.Equal("project", ReadOption(command, "--setting-sources"));
+        Assert.DoesNotContain("--disable-slash-commands", command.Arguments);
+        Assert.DoesNotContain("--forward-subagent-text", command.Arguments);
+        Assert.DoesNotContain("CLAUDE_CODE_DISABLE_CLAUDE_MDS", command.Environment.Keys);
+        Assert.DoesNotContain("CLAUDE_CODE_SUBAGENT_MODEL", command.Environment.Keys);
+    }
+
+    [Fact]
     public void Assert_subagents_of_a_claude_writer_run_on_its_model()
     {
         ProcessRequest skilled = Build(CreateRequest() with { Skills = SkillSet.Full });

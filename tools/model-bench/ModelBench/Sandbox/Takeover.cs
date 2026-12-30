@@ -18,11 +18,11 @@ public static class Takeover
         return new TakenOver(copy, hasTouchedRules);
     }
 
+    public static bool IsRuleFile(string file) =>
+        NamesInRoot.Contains(file.Split('/')[0]) || InstructionFiles.Contain(file);
+
     private static IEnumerable<RuleFile> ReadRuleFiles(Workspace workspace) =>
         workspace.ListModelFiles().Where(IsRuleFile).Select(file => ReadRuleFile(workspace.Root, file));
-
-    private static bool IsRuleFile(string file) =>
-        NamesInRoot.Contains(file.Split('/')[0]) || InstructionFiles.Contain(file);
 
     private static RuleFile ReadRuleFile(string root, string file)
     {

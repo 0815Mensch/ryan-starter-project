@@ -8,7 +8,7 @@ namespace ModelBench.Tests;
 
 public sealed class SkilledLimitsTests : IDisposable
 {
-    private const string Skilled = "haiku@low+skills";
+    private const string Skilled = "haiku@low+skills-continuous";
 
     private const int OwnRequests = 3;
 
@@ -90,7 +90,8 @@ public sealed class SkilledLimitsTests : IDisposable
     private Task<SessionRun> RunMockClaudeAsync(SessionRequest request, string[] lines, int pauseSeconds)
     {
         string output = Path.Combine(_work.Path, "output.jsonl");
-        File.WriteAllLines(output, lines);
+        string init = MockLaunch.FormatInit(MockLaunch.Expect(LaunchMode.Continuous));
+        File.WriteAllLines(output, [init, .. lines]);
         Dictionary<string, string> environment =
             MockClaude.Write(_work.Path, $"cat '{output}'; sleep {pauseSeconds}; echo '{Result}'");
         return new ClaudeSessions(environment).RunAsync(request with { Folder = _work.Path });

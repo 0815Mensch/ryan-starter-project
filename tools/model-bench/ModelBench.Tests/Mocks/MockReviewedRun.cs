@@ -25,6 +25,8 @@ internal sealed class MockReviewedRun : IDisposable
 
     private readonly Queue<ProcessOutcome> _reviews;
 
+    private int _writerSessions;
+
     public MockReviewedRun(params string[] reviews)
     {
         _reviews = new Queue<ProcessOutcome>(
@@ -38,10 +40,12 @@ internal sealed class MockReviewedRun : IDisposable
 
     public string FirstReply { get; init; } = "Done.";
 
+    public Queue<string> LaterReplies { get; init; } = [];
+
     public Func<string, ProcessOutcome> Fix { get; init; } =
         model => Finish(session: WriterSession, model: model, reply: "Done.");
 
-    public Action<SessionRequest> Write { get; init; } = _ => { };
+    public Action<SessionRequest> Write { get; set; } = _ => { };
 
     public Action<SessionRequest> Review { get; set; } = _ => { };
 
@@ -122,9 +126,15 @@ internal sealed class MockReviewedRun : IDisposable
         }
 
         Write(request);
-        return request.ResumeId.Length == 0
-            ? FinishFirst(request.ExactModel)
-            : Fix(request.ExactModel);
+        if (request.ResumeId.Length > 0)
+        {
+            return Fix(request.ExactModel);
+        }
+
+        _writerSessions++;
+        return _writerSessions > 1 && LaterReplies.TryDequeue(out string? reply)
+            ? Finish($"{WriterSession}-{_writerSessions}", request.ExactModel, reply)
+            : FinishFirst(request.ExactModel);
     }
 
     private Finished FinishFirst(string model)

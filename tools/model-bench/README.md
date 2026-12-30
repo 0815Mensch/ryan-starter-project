@@ -14,7 +14,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 
 | Part | Meaning | If left out |
 |---|---|---|
-| `<setup>...` | One or more of `writer[@level][/reviewer[@level]][+skills]`, such as `haiku@low/opus@high` or `haiku@low+skills`. A name that is not Claude's is [a local model](#local-models), such as `gpt-oss:20b@think`. `+skills` [adds the project's skills](#with-skills) and is refused with a reviewer | Refused; a missing level means `low`, for a local model `nothink` |
+| `<setup>...` | One or more of `writer[@level][/reviewer[@level]][+skills[-continuous]]`, such as `haiku@low/opus@high` or `haiku@low+skills`. A name that is not Claude's is [a local model](#local-models), such as `gpt-oss:20b@think`. `+skills` [adds the project's skills](#with-skills), with its reviews by handoff; `+skills-continuous` lets one session do all of the work, and is refused with a reviewer | Refused; a missing level means `low`, for a local model `nothink` |
 | `--wrappers <list>`, `--models <list>` | Runs [the first stage](#the-first-stage), with no setup. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken | Runs the setups |
 | `--wrappers-skills`, `--models <list>` | Runs [the second stage](#the-second-stage), with no setup. Takes the same other options as the first stage, and no `--wrappers` | Runs the setups |
 | `--ticket <name>` | A folder of `tools/model-bench/tickets/`; give it once for each ticket. Each setup runs each of them, outside the ladder | The setups climb [the ladder](#the-ladder) |
@@ -31,7 +31,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--check-launch` | [Prints the hashes of what Claude Code sends first](#how-claude-code-starts), to compare computers. Takes no other option and no setup | Runs the setups |
 | `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
 
-A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts and subagent models. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
+A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## The ladder
 
@@ -62,7 +62,7 @@ Else it is `Not ready`, with the first reason found. The output of the two build
 
 This writes the `reference.diff` of a ticket with a model, for all tickets or those `--ticket` names.
 
-Fable at high effort solves the ticket [with skills](#with-skills), its own reviews in subagents included, and never sees the hidden tests or the old reference. After its reply, fresh Fable sessions at high effort review the work, [as for a run](#with-a-reviewer), but with the skills and within the limits of the whole run. The changes under `src/` and `tests/` become the new `reference.diff` only if all of this holds:
+Fable at high effort solves the ticket [with skills](#with-skills) as a continuous worker, its own reviews in subagents included, and never sees the hidden tests or the old reference. After its reply, fresh Fable sessions at high effort review the work, [as for a run](#with-a-reviewer), but with the skills and within the limits of the whole run. The changes under `src/` and `tests/` become the new `reference.diff` only if all of this holds:
 
 1. The solver never replied `BLOCKED`.
 2. The work passes both grades, with no path outside its folder.
@@ -85,17 +85,33 @@ The limits of a session hold for each review, and for the writer and all its fix
 
 ## With skills
 
-With `+skills`, as in `haiku@low+skills`, the model works with this repository's instructions, skills, hooks and subagents, as a session in this project does. Without it, it gets only the prompt and the ticket.
+With `+skills`, as in `haiku@low+skills`, the model works with this repository's instructions, skills and hooks, as a session in this project does. Without it, it gets only the prompt and the ticket.
 
-- [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md`, the skills with their subagents and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
+- [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md`, the skills with their agent files and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
 - The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It follows the full workflow, with spec, plan and every review. Left out is only what cannot exist here: pull request, CI, tracker, merge and answers. The brief also says what to do instead of a command its shell refuses.
-- One session does all of the work and starts its reviews as subagents. No review of the runner follows, and a setup with skills and a separate reviewer is refused.
-- The writer's last line is `READY` or `BLOCKED <what it needs>`. The runner stores it and answers nothing. The work is graded as always.
+- Its reviews are the workflow's own, inside the work. The bench review does not follow.
+- The writer's last line is `READY` or `BLOCKED <what it needs>`, in a handoff also `REVIEW <kind>; <spec path>; <range>`. The runner stores the last one of the run and answers no `BLOCKED`. The work is graded as always.
 - [Its shell may run more](#what-its-shell-may-run).
-- Subagents run on the session's own model, whatever a skill or an agent file names, and under the same guard. Their tokens count to the role that started them.
 - The limits hold for the whole run, all its sessions and subagents together: 6 times `--max-turns` and 4 times `--session-minutes`. Every request to the model counts as a turn. At the first request past the cap the runner stops the session. In [the review test](#the-review-test) this holds for each review with skills.
 
-A local model gets the same: its session in the sandbox has the copy's instructions, skills and subagents, which run on that local model too. There the runner's proxy counts the requests and refuses the first one past the cap.
+The setup says how the reviews are made:
+
+| Setup | Who reviews |
+|---|---|
+| `haiku+skills` | **Handoff.** The writer starts no reviewer: no session has a subagent tool. At a `REVIEW` line its session is over. A fresh session reviews on the same model and level, and then a fresh writer session goes on with the work |
+| `haiku/opus@high+skills` | The same, with the reviewer named. A reviewer with the writer's own model and level is the setup without one |
+| `haiku+skills-continuous` | One session does all of the work and starts its reviews as subagents. They run on its own model, whatever a skill or an agent file names, and under the same guard. Their tokens count to the role that started them. A separate reviewer is refused |
+
+In a handoff ([HandoffLoop](ModelBench/Running/HandoffLoop.cs)):
+
+- The reviewer gets the prompt `reviewing-work` gives a review subagent, built from the kind (`spec`, `plan`, `code`, `security`, `final`, `combined` or `fix`), the path and the range of the line, and nothing else the writer wrote. A `fix` review also gets the findings of the last review. For `code`, `final` and `combined`, and a `fix` after one of them, the runner runs the project's check itself and names the file with its result as the push output.
+- The reviewer works in a duplicate of the writer's copy and `origin`, history included, with the instruction files of the start, and after a local writer also its build rules and `tools/`. The runner copies the plain files of both and runs no git on the writer's history. Git's settings and hooks are not taken over.
+- A Claude reviewer of a local model's work gets that work as one commit instead, for a `fix` review as two: the files as the last review saw them, and the files now. The range in its prompt is the last commit.
+- The next writer session works in the same copy, with the temporary folder kept. It gets the brief, then the whole review. The session before it leaves its notes in `../tmp/next.md`.
+- It goes on until a writer's last line is no `REVIEW` line, or the run reaches a limit, which stores it as failed. A review without any text ends the run, which is graded as it stands. A usage limit in any session repeats the whole run.
+- An unknown kind, a path outside the copy or a space inside a path or range makes the line unreadable, and the run ends there.
+
+A local model gets the same: its session in the sandbox has the copy's instructions and skills, and as a continuous worker subagents, which run on that local model too. There the runner's proxy counts the requests and refuses the first one past the cap.
 
 How a Claude session's requests are counted was tried with Claude Code 2.1.358: with `--forward-subagent-text` its output holds every request of a subagent, also of one started by a subagent. Without it the last request of each is missing. A compaction, of the session or a subagent, is a request too. It has no answer in the output, so the runner counts the summary that follows it.
 
@@ -109,7 +125,7 @@ Any model name that is not one of Claude's is a model that Ollama serves, as wri
 
 Each session of a local model runs in a new sandbox, and so does each fix after a review. The sandbox shares only [the work folder](#the-folder-a-model-works-in) and reaches only the runner's proxy, at port 11500. Inside, nothing is refused: there is no shell list, no guard and no path flag. A Claude model in the same setup still runs on this computer, but the build place must be the sandbox: `--builds local` and `bwrap` are refused.
 
-The runner trusts nothing such a session leaves. It takes only the plain files of the copy, no links or pipes, into a new copy, with every instruction and settings file as in the start, before it makes the diff, asks a reviewer or grades.
+The runner trusts nothing such a session leaves. It takes only the plain files of the copy, no links or pipes, into a new copy, with every instruction and settings file as in the start, before it makes the diff, asks a reviewer or grades. Only a local reviewer in a [handoff](#with-skills) also gets the writer's git history and `origin`, as plain files.
 
 The wrapper is the tool that runs the model. `~<wrapper>` after the setup names it:
 
@@ -170,9 +186,9 @@ A run that stores nothing ends the stage, and the report shows what there is. Th
 
     dotnet run --project tools/model-bench/ModelBench -- --wrappers-skills --models gpt-oss:20b,qwen3:8b
 
-It compares the two wrappers in `two-best.txt` [with skills](#with-skills): each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are only built for `claude` today**, so every call is refused.
+It compares the two wrappers in `two-best.txt` [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are only built for `claude` today**, so every call is refused.
 
-The report is saved as `second-stage.md`. Like the first stage's report, it shows the table, the order and the winner, but names no two best. A subagent's requests and tokens count to its session. Only Claude Code has the repository's agent types: another wrapper gives its own general subagent.
+The report is saved as `second-stage.md`. Like the first stage's report, it shows the table, the order and the winner, but names no two best. No session has subagents: the requests and tokens of the reviewers' sessions count to the run.
 
 With a current result of both wrappers for every named model and ticket, and a passed run, the winner by the order of the first stage goes into `winner-skills.txt`. From then on a setup with `+skills` whose local model names no wrapper uses it. Otherwise the file stays as it was. `winner.txt` and `two-best.txt` are never changed here. A run that stores nothing ends this stage too.
 
@@ -339,7 +355,7 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 
 | File | Holds |
 |---|---|
-| `result.json` | Whether it passed, both grades, reason, flags, the number of reviews and the last verdict, with skills the writer's last `Reply` and the number of its review subagents (`Reviews`), turns, tokens per role and model, the version of Claude Code, and [what a run records](#what-a-run-records) |
+| `result.json` | Whether it passed, both grades, reason, flags, the number of reviews and the last verdict, with skills the writer's last `Reply` and the number of reviews inside the work (`Reviews`), turns, tokens per role and model, the version of Claude Code, and [what a run records](#what-a-run-records) |
 | `change.diff` | What the model changed |
 | `check.log` | What both grades printed, and each weakened rule. Empty if the run was not graded |
 | `transcript-1.jsonl` | The standard output of the writer's session. With a reviewer, `transcript-2.jsonl` is the first review, `transcript-3.jsonl` the first fix, and so on |
@@ -360,7 +376,7 @@ Tokens of a session that was cut off are counted from the messages it sent. They
 
 ### What a run records
 
-A run and a review store the wall time of the whole (`WallTime`) and of each session with its role (`SessionTimes`). For each role in Claude Code they store the [lists its first session started with](#how-claude-code-starts) (`LaunchSurfaces`). For a local model they also store:
+A run and a review store the wall time of the whole (`WallTime`) and of each session with its role (`SessionTimes`). For each role in Claude Code they store the [lists its first session started with](#how-claude-code-starts) (`LaunchSurfaces`), as a score and a judged finding do for their judge (`LaunchSurface`). For a local model they also store:
 
 - `OllamaVersions`: what Ollama gave at `/api/version`.
 - `FirstRequest`: the API, the tool names and `temperature`, `top_p` and `top_k` (empty if not sent) of the first request the proxy passed on.
@@ -411,12 +427,13 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 | Wrapper versions | The versions of Claude Code. Runs of differing versions count together |
 | Ollama versions | For a local model, the versions of Ollama. Runs of differing versions count together |
 | Subagent models | Models used beside the one of the session. A subagent on the session's own model cannot be told apart from it |
-| Review subagents | With skills, how many review subagents the writer started in each run, by ticket and repeat: those whose prompt names `review-pass`. `none` without skills |
+| Review method | With skills `handoff` or `continuous`. `none` without skills |
+| Reviews | With skills, how many reviews each run had, by ticket and repeat: the reviewer sessions of a handoff, or the review subagents a continuous worker started, those whose prompt names `review-pass`. `none` without skills |
 | Score | The mean [score](#score-the-changes) of the row's passing runs that have one, with their number if not all have one. `none` without a score |
 | Reference score | The mean score of the reference for the same runs: compare the two |
 | Judge | The model that gave the scores |
 
-The second table has a line per role and model: the mean tokens of a run of the row, and Claude Code's cost at API prices. The cost is `none` for a local model, and marked `too low` if a run of the row was cut off in that role.
+The second table has a line per role and model: the mean tokens of a run of the row, and Claude Code's cost at API prices. The cost is `none` for a local model, and marked `too low` if a run of the row was cut off in that role. With skills a last line, `whole run`, adds up all roles and models: a review's tokens count to the reviewer in a handoff and to the writer otherwise, so only this line compares the two methods.
 
 With stored reviews the report has three more tables. Their rows stand for one setup, build place and `Key`, so reviews without and with skills, two wrappers and two build places are never added up. A model with reviews of only one of without and with skills is named with the part not run. Reviews of a case that has changed or is gone are left out and named.
 
@@ -440,7 +457,7 @@ The cost measures usage. It does not say how much of your limits a run takes. To
 | `copy/` | A new git repository with one commit: `project/`, the repository's build rules and the ticket's start change. No ticket, hidden test, reference solution or history |
 | `tmp/` | Temporary files of the run |
 | `origin.git/` | Only with skills: the bare repository the copy's `origin` points at. It starts with the same commit |
-| `home/` | Only for a local model: the settings folder of its wrapper, empty at first. A fix resumes the session from it |
+| `home/` | Only for a local model: the settings folder of its wrapper, empty at first. A fix resumes the session from it, and the next writer session of a handoff finds it |
 
 With skills the commit also holds `CLAUDE.md`, `AGENTS.md`, `.claude/` (agents, hooks, `settings.json`, skills), `.githooks/install`, `.githooks/pre-push`, and `wait-job`, `pr-status` and `shared` of `tools/`. The pre-push hook is installed, except where the copy holds what a local model wrote.
 
@@ -457,7 +474,7 @@ Only the variables listed in [PassedVariables.cs](ModelBench/Sessions/PassedVari
 
 ## How Claude Code starts
 
-The first line Claude Code prints names its tools, MCP servers, slash commands, skills, plugins and agents. The runner compares them with fixed lists in [LaunchSurface.cs](ModelBench/Sessions/LaunchSurface.cs), one set for each kind of session: without skills, handoff, continuous, and judging, which has no tools. If a list differs, the run or review stops, names the difference and stores nothing. So a new version of Claude Code, or a new skill in this repository, needs its lists changed there first; a test compares the skills and agents.
+The first line Claude Code prints names its tools, MCP servers, slash commands, skills, plugins and agents. The runner compares them with fixed lists in [LaunchSurface.cs](ModelBench/Sessions/LaunchSurface.cs), one set for each kind of session: without skills, handoff, continuous, and judging, which has no tools. If a list differs or is not named, the run, review or judge call stops, names the difference and stores nothing. So a new version of Claude Code, or a new skill in this repository, needs its lists changed there first; a test compares the skills and agents.
 
 Every session with tools has the todo tool `TodoWrite`. It takes no path, so the guard does not judge it.
 

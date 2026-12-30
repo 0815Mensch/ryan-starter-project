@@ -23,15 +23,17 @@ public sealed class FirstStage(RepeatedRuns runs, TicketRun run, RepositoryFiles
 
 public sealed record StageCall(IReadOnlyList<Wrapper> Wrappers, IReadOnlyList<ModelChoice> Models)
 {
-    public bool UsesSkills { get; init; }
+    public ReviewMethod Method { get; init; } = ReviewMethod.WithoutSkills;
+
+    public bool UsesSkills => Method != ReviewMethod.WithoutSkills;
 
     public IReadOnlySet<Wrapper> WithoutSubagents { get; init; } = TwoBest.WithoutSubagents;
 
     public static StageCall WithSkills(Pair best, IReadOnlyList<ModelChoice> models) =>
-        new StageCall([best.First, best.Second], models) { UsesSkills = true };
+        new StageCall([best.First, best.Second], models) { Method = ReviewMethod.Handoff };
 
     public Setup CreateSetup(ModelChoice model, Wrapper wrapper) =>
-        new Setup(model, new NoReviewer(), UsesSkills) { Wrapper = new Named(wrapper) };
+        new Setup(model, new NoReviewer(), Method) { Wrapper = new Named(wrapper) };
 
     public IEnumerable<Setup> ListSetups() =>
         Models.SelectMany(model => Wrappers.Select(wrapper => CreateSetup(model, wrapper)));

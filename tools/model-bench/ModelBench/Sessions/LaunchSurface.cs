@@ -120,6 +120,14 @@ public sealed record LaunchSurface(
         Plugins: ReadNames(init, "plugins"),
         Agents: ReadNames(init, "agents"));
 
+    public static string DescribeDifference(Transcript transcript, SessionRequest request) =>
+        (transcript.LaunchSurface, transcript.ResultEvent) switch
+        {
+            (LaunchSurface surface, _) => surface.DescribeDifference(request),
+            (null, null) => "",
+            _ => "Claude Code did not say which tools it started with.",
+        };
+
     public string DescribeDifference(SessionRequest request)
     {
         LaunchMode mode = FindMode(request);
@@ -145,8 +153,8 @@ public sealed record LaunchSurface(
     {
         (Role.Judge, _) => LaunchMode.Judging,
         (_, SkillSet.None) => LaunchMode.WithoutSkills,
-        (_, SkillSet.Full) => LaunchMode.Continuous,
-        _ => LaunchMode.Handoff,
+        (_, SkillSet.WithoutSubagents) => LaunchMode.Handoff,
+        _ => LaunchMode.Continuous,
     };
 
     private static string[] ReadNames(JsonElement init, string field) =>

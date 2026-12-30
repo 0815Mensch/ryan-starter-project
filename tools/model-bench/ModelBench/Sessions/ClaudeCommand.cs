@@ -57,7 +57,7 @@ public static class ClaudeCommand
     public static void TurnOffExtras(IDictionary<string, string> environment, SkillSet skills)
     {
         environment[
-            skills == SkillSet.Full ? "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS" : "CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = On;
+            skills == SkillSet.None ? "CLAUDE_CODE_DISABLE_CLAUDE_MDS" : "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS"] = On;
         environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = On;
         environment["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = On;
         environment["CLAUDE_CODE_ENABLE_TODO_TOOLS"] = On;
@@ -103,7 +103,12 @@ public static class ClaudeCommand
 
     private static string ListTools(SessionRequest request)
     {
-        string[] skillTools = HasSkills(request) ? ["Skill", SubagentTool] : [];
+        string[] skillTools = request.Skills switch
+        {
+            SkillSet.Full => ["Skill", SubagentTool],
+            SkillSet.WithoutSubagents => ["Skill"],
+            _ => [],
+        };
         return request.Role == Role.Judge
             ? ""
             : string.Join(',', Enum.GetNames<SessionTool>().Append(TodoTool).Concat(skillTools));
@@ -114,9 +119,10 @@ public static class ClaudeCommand
             ? ""
             : request.TurnsLeft.ToString(CultureInfo.InvariantCulture);
 
-    private static bool HasSkills(SessionRequest request) => request.Skills == SkillSet.Full;
+    private static bool HasSkills(SessionRequest request) => request.Skills != SkillSet.None;
 
-    private static bool CountsSubagents(SessionRequest request) => HasSkills(request) && !request.Model.IsLocal;
+    private static bool CountsSubagents(SessionRequest request) =>
+        request.Skills == SkillSet.Full && !request.Model.IsLocal;
 
     private static string[] ListOption(string name, string value) => value.Length == 0 ? [] : [name, value];
 }
@@ -134,6 +140,7 @@ public enum SessionTool
 public enum SkillSet
 {
     None,
+    WithoutSubagents,
     Full,
 }
 
@@ -173,10 +180,10 @@ public record SessionRun(ProcessOutcome Process, Transcript Transcript)
     public static SessionRun Read(SessionRequest request, ProcessOutcome outcome)
     {
         Transcript transcript =
-            Transcript.Read(outcome.Output) with { CountsEveryRequest = request.Skills == SkillSet.Full };
+            Transcript.Read(outcome.Output) with { CountsEveryRequest = request.Skills != SkillSet.None };
         return new SessionRun(outcome, transcript)
         {
-            LaunchDifference = transcript.LaunchSurface?.DescribeDifference(request) ?? "",
+            LaunchDifference = LaunchSurface.DescribeDifference(transcript, request),
         };
     }
 }
@@ -191,9 +198,9 @@ public sealed class ClaudeSessions(IReadOnlyDictionary<string, string> environme
     public async Task<SessionRun> RunAsync(SessionRequest request)
     {
         ProcessRequest command = ClaudeCommand.Build(request, environment);
-        ProcessOutcome outcome = request.Skills == SkillSet.Full
-            ? await ProcessRunner.RunAsync(command, new RequestCounter(request.TurnsLeft).AddAndCheckCap)
-            : await ProcessRunner.RunAsync(command);
+        ProcessOutcome outcome = request.Skills == SkillSet.None
+            ? await ProcessRunner.RunAsync(command)
+            : await ProcessRunner.RunAsync(command, new RequestCounter(request.TurnsLeft).AddAndCheckCap);
         return SessionRun.Read(request, outcome);
     }
 }

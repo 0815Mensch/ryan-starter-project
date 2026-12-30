@@ -61,9 +61,18 @@ internal static class MockLaunch
     {
         { Role: Role.Judge } => LaunchMode.Judging,
         { Skills: SkillSet.None } => LaunchMode.WithoutSkills,
+        { Skills: SkillSet.WithoutSubagents } => LaunchMode.Handoff,
         _ => LaunchMode.Continuous,
     };
 
-    private static LaunchMode FindMode(ProcessRequest command) =>
-        command.Arguments.Contains("--disable-slash-commands") ? LaunchMode.WithoutSkills : LaunchMode.Continuous;
+    private static LaunchMode FindMode(ProcessRequest command)
+    {
+        string arguments = string.Join(' ', command.Arguments);
+        return (arguments.Contains("Skill", StringComparison.Ordinal), arguments.Contains("Agent")) switch
+        {
+            (false, _) => LaunchMode.WithoutSkills,
+            (true, false) => LaunchMode.Handoff,
+            _ => LaunchMode.Continuous,
+        };
+    }
 }

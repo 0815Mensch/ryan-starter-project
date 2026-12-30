@@ -1,4 +1,5 @@
 using ModelBench.Copies;
+using ModelBench.Running;
 
 namespace ModelBench.Sessions.Wrappers;
 
@@ -8,23 +9,26 @@ public static class SharedCopy
 
     public static async Task RemoveTrapsAsync(string workFolder)
     {
-        string copy = Workspace.LocateCopyFolder(workFolder);
-        ReplaceUnlessFolder(copy);
-        if (!OperatingSystem.IsWindows())
+        string[] origin = [.. new[] { SkillCopy.LocateOrigin(workFolder) }.Where(Path.Exists)];
+        foreach (string folder in origin.Append(Workspace.LocateCopyFolder(workFolder)))
         {
-            await RemovePipesAndDevicesAsync(copy);
+            ReplaceUnlessFolder(folder);
+            if (!OperatingSystem.IsWindows())
+            {
+                await RemovePipesAndDevicesAsync(folder);
+            }
         }
     }
 
-    private static void ReplaceUnlessFolder(string copy)
+    private static void ReplaceUnlessFolder(string path)
     {
-        DirectoryInfo folder = new DirectoryInfo(copy);
+        DirectoryInfo folder = new DirectoryInfo(path);
         if (folder.Exists && !FileSystemEntries.IsLink(folder.Attributes))
         {
             return;
         }
 
-        foreach (FileSystemInfo entry in new DirectoryInfo(Path.Combine(copy, "..")).EnumerateFileSystemInfos(
+        foreach (FileSystemInfo entry in new DirectoryInfo(Path.Combine(path, "..")).EnumerateFileSystemInfos(
             folder.Name))
         {
             entry.Delete();
@@ -33,13 +37,13 @@ public static class SharedCopy
         folder.Create();
     }
 
-    private static async Task RemovePipesAndDevicesAsync(string copy)
+    private static async Task RemovePipesAndDevicesAsync(string path)
     {
         ProcessOutcome removal = await ProcessRunner.RunAsync(new ProcessRequest(
             FileName: "find",
             Arguments:
             [
-                copy,
+                path,
                 "(", "-type", "p", "-o", "-type", "s", "-o", "-type", "b", "-o", "-type", "c", ")",
                 "-delete",
             ],
@@ -50,7 +54,7 @@ public static class SharedCopy
         if (removal is not Finished { ExitCode: 0 })
         {
             throw new InvalidOperationException(
-                $"What the session left in {copy} cannot be searched for pipes: {removal.Errors.Trim()}");
+                $"What the session left in {path} cannot be searched for pipes: {removal.Errors.Trim()}");
         }
     }
 }
