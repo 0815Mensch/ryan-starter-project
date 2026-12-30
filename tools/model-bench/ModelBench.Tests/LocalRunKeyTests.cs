@@ -1,6 +1,9 @@
+using ModelBench.Copies;
 using ModelBench.Local;
 using ModelBench.Running;
 using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
+using ModelBench.Sessions.Wrappers.Skills;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -14,6 +17,8 @@ public sealed class LocalRunKeyTests : IDisposable
         MockWriterPrompt.Write(_repository.Files);
         MockReviewPrompt.Write(_repository.Files);
     }
+
+    public static TheoryData<Wrapper> Wrappers => new TheoryData<Wrapper>(Enum.GetValues<Wrapper>());
 
     public void Dispose() => _repository.Dispose();
 
@@ -68,17 +73,17 @@ public sealed class LocalRunKeyTests : IDisposable
     }
 
     [Theory]
-    [InlineData("gpt-oss:20b+skills~codex")]
-    [InlineData("gpt-oss:20b+skills~pi")]
-    public void Assert_a_changed_home_copy_gives_a_new_key_for_codex_and_pi_with_skills(string its) =>
-        Assert.True(HasNewKeyAfterHomeCopyChange(its));
+    [MemberData(nameof(Wrappers))]
+    public void Assert_a_changed_home_copy_changes_the_key_only_of_a_wrapper_that_copies_skills_home(Wrapper wrapper) =>
+        Assert.Equal(
+            CopiesSkillsHome(wrapper),
+            HasNewKeyAfterHomeCopyChange($"gpt-oss:20b+skills~{WrapperNames.NameOf(wrapper)}"));
 
     [Theory]
-    [InlineData("gpt-oss:20b+skills~opencode")]
-    [InlineData("gpt-oss:20b+skills~claude")]
     [InlineData("haiku/sonnet+skills")]
     [InlineData("gpt-oss:20b~codex")]
     [InlineData("gpt-oss:20b~pi")]
+    [InlineData("gpt-oss:20b~qwen")]
     public void Assert_a_changed_home_copy_keeps_the_key_of_the_other_setups(string other) =>
         Assert.False(HasNewKeyAfterHomeCopyChange(other));
 
@@ -155,6 +160,23 @@ public sealed class LocalRunKeyTests : IDisposable
         Assert.NotEqual(
             await CreateKeyAsync(setup, contextSize: 64_000),
             await CreateKeyAsync(setup, contextSize: 128_000));
+
+    private static bool CopiesSkillsHome(Wrapper wrapper)
+    {
+        using TemporaryFolder copy = TemporaryFolder.Create("key-copy");
+        using TemporaryFolder home = TemporaryFolder.Create("key-home");
+        TestFile.Write(Path.Combine(copy.Path, ".claude/skills/some/SKILL.md"), "Some skill.");
+        SessionRequest request = MockWrapperSession.CreateRequest() with
+        {
+            Folder = copy.Path,
+            Skills = SkillSet.WithoutSubagents,
+            Wrapper = wrapper,
+        };
+
+        Assert.IsType<Built>(SkillsLaunches.For(wrapper)).Launch.Prepare(request, home.Path);
+
+        return Directory.Exists(Path.Combine(home.Path, ".agents", "skills"));
+    }
 
     private bool HasNewKeyAfterHomeCopyChange(string setup)
     {

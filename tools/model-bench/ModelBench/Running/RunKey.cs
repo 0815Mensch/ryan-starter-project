@@ -182,7 +182,7 @@ public sealed record RuleSource(string Name, string Text)
 
     private bool IsForTheHomeSkills(Setup setup) =>
         !IsPartOf(".Wrappers.Skills.HomeSkills.")
-        || (setup.UsesSkills && setup.LocalWrapper is Wrapper.Codex or Wrapper.Pi);
+        || (setup.UsesSkills && setup.LocalWrapper is Wrapper.Codex or Wrapper.Pi or Wrapper.Qwen);
 
     private bool IsOfTheHandoff => IsPartOf(".Running.Handoff") || IsPartOf(".Sessions.ReplyLine.");
 
