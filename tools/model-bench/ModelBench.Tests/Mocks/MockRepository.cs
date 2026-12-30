@@ -1,3 +1,4 @@
+using System.Globalization;
 using ModelBench.Copies;
 
 namespace ModelBench.Tests.Mocks;
@@ -11,6 +12,8 @@ internal sealed class MockRepository : IDisposable
     public const string StartLine = "    public const int Cents = 5;";
 
     public const string ProjectLine = "    public const int Cents = 50;";
+
+    public const string PlantedLine = "The fee is one cent too high.";
 
     public const string HiddenFile = "HiddenFeeTests.cs";
 
@@ -53,6 +56,21 @@ internal sealed class MockRepository : IDisposable
     }
 
     public void AddTicketWithoutReference(string name) => WriteTicket(TicketsFolder + name + "/");
+
+    public Ticket AddPlantedChanges(string name)
+    {
+        foreach (int number in Enumerable.Range(1, 2))
+        {
+            string planted = TicketsFolder + name + "/planted-" + number.ToString(CultureInfo.InvariantCulture);
+            string cents = (50 + number).ToString(CultureInfo.InvariantCulture);
+            WriteRepositoryFile(
+                planted + ".diff",
+                MockDiff.ChangeCents(from: ProjectLine, lineAfter: "}", to: $"    public const int Cents = {cents};"));
+            WriteRepositoryFile(planted + ".md", PlantedLine);
+        }
+
+        return Ticket.ReadAll(Files.BenchFolder).Single(ticket => ticket.Name == name);
+    }
 
     public void Dispose() => _folder.Dispose();
 
