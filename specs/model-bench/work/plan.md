@@ -1359,6 +1359,8 @@ Here `+skills` is a continuous worker; Task 41 adds the handoff and makes it the
 ```csharp
 Assert_the_brief_waives_no_review_and_allows_specs()
 Assert_the_brief_leaves_out_only_what_cannot_exist_here()      // pull request, comments, CI, tracker, answers, merge
+Assert_the_brief_keeps_every_line_of_the_template()
+Assert_a_reviewers_prompt_is_told_there_is_no_pull_request_and_no_ci()
 Assert_the_turn_cap_with_skills_counts_the_subagents_and_is_6_times_the_sessions()
 Assert_the_time_cap_with_skills_is_4_times_the_sessions()
 Assert_no_bench_review_follows_a_writer_with_skills()
@@ -1389,10 +1391,12 @@ Assert_a_handoff_session_has_no_subagent_tool()
 Assert_a_review_line_starts_a_reviewer_and_then_a_fresh_writer_with_the_findings()
 Assert_the_reviewers_prompt_is_built_from_the_three_parts_and_holds_no_other_writer_text()
 Assert_a_fix_review_gets_the_last_findings()
+Assert_a_code_review_gets_the_runners_check_result_as_push_output()
+Assert_the_writers_notes_lie_in_the_temporary_folder_and_the_next_session_finds_them()
 Assert_without_a_separate_reviewer_the_writers_model_and_level_review()
 Assert_a_separate_reviewer_is_the_handoffs_reviewer()
 Assert_the_reviewer_gets_a_duplicate_with_history_and_git_runs_in_no_local_copy()
-Assert_a_claude_reviewer_of_local_work_gets_it_as_one_commit_and_that_range()
+Assert_a_claude_reviewer_of_local_work_gets_it_as_one_commit_and_that_range()   // a fix review: two commits
 Assert_the_caps_hold_over_all_sessions_of_the_run()
 Assert_a_review_without_text_ends_the_run_and_grades_it()
 Assert_a_usage_limit_in_a_later_session_repeats_the_whole_run()
@@ -1431,6 +1435,7 @@ Assert_a_wrapper_without_subagents_runs_the_handoff_only()
 Assert_the_second_stage_needs_no_recorded_two_best()
 Assert_the_winner_with_skills_is_taken_from_the_handoff_runs()
 Assert_the_two_methods_of_a_wrapper_stand_side_by_side()
+Assert_the_first_stages_report_names_the_two_best_with_and_without_subagents()   // if PR 173 has not
 Assert_a_wrapper_lacking_one_of_3_runs_is_incomplete()
 Assert_a_call_again_adds_only_the_missing_runs()
 ```

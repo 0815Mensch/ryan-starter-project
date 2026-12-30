@@ -87,11 +87,11 @@ Assumptions, for the owner to change:
 - Skills are built in all six wrappers, subagents in those that can give them. What each needs is in [work/rules.md](work/rules.md), "With skills in another wrapper"; what is not yet checked there is checked when it is built.
 - Such a wrapper uses its own general subagent; the repository's agent types are not translated, which `reviewing-work` allows.
 - With skills, the turn and time caps hold for a whole run, all its sessions and subagents together, for every model: 6 times the turn cap and 4 times the session time, the same for both review methods.
-- A wrapper with subagents runs both review methods, one without runs the handoff only, and so does a Claude model in Claude Code. A setup with a separate reviewer uses the handoff.
+- A wrapper with subagents runs both review methods, one without runs the handoff only. A Claude model in Claude Code runs both. A setup with a separate reviewer uses the handoff.
 - In a handoff no session has subagents. In a continuous run the review subagents run on the writer's model, for a Claude model too.
 - A handoff review uses the repository's review prompt (`review-pass`), as a review subagent does. The review test keeps the bench review prompt.
-- The winner with skills is taken from the handoff runs, which every wrapper has. A later setup with skills uses the handoff unless it names the other method. The two best are still recorded and shown, and nothing runs only on them.
-- The one-ticket trial runs `3-3-loan-limit` by handoff, with one local model the owner names, once in every wrapper. It passes a wrapper when the writer asked for every review and started none itself.
+- The winner with skills is taken from the handoff runs, which every wrapper has. A later setup with skills uses the handoff unless it names the other method. The two best are still recorded and shown, and nothing runs only on them. The first stage's report also names the first two without the subagent condition, labelled as not recorded.
+- The one-ticket trial runs `3-3-loan-limit` by handoff, with one local model the owner names, once in every wrapper. It passes a wrapper when the writer asked for every review and started none itself. Where a model does not, the override also goes into the `reviewing-work` skill of the copy.
 - The ticket's folder name is its key, `<KEY>`, in the brief's commit line (`3-3-loan-limit: ...`).
 - With skills, the brief's lines that name a coordinating session, a tracker, a merge, a pull request or CI say that none is here. The reviews are the workflow's (criteria 37 and 38).
 
@@ -125,7 +125,7 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 - [ ] 18. Given a session of a local model, then inside its sandbox no command or path is restricted, and the wrapper has no user settings, instruction files of the user, memory, MCP or web.
 - [ ] 19. Given a local model, then of the model server's failures only these stop the runner: it cannot be reached, it stops, or it cannot load the model. An error the model's output causes fails the run. A prompt the server refuses as too long is the context limit, and no wrapper reaches the server in a way that cuts a prompt without saying so.
 - [ ] 20. Given a `--wrappers` call has made its runs, then its report shows per wrapper and model the passed runs, failures per reason, turns and tokens, counted alike for every wrapper.
-- [ ] 21. Given at least two wrappers are named and each has a current result for every named model and ticket, then the report orders them by passed runs; in a tie a free, open-source wrapper (OpenCode, Codex CLI, Pi, Qwen Code, Goose) comes before Claude Code, and among those the one with the fewest tokens comes first. It records the first as winner and the two best (assumption above). Otherwise, or with no passed run, it names none. A later setup without skills, with a local model, that names no wrapper uses the winner.
+- [ ] 21. Given at least two wrappers are named and each has all 3 current results for every named model and ticket, then the report orders them by passed runs; in a tie a free, open-source wrapper (OpenCode, Codex CLI, Pi, Qwen Code, Goose) comes before Claude Code, and among those the one with the fewest tokens comes first. It records the first as winner and the two best (assumption above). Otherwise, or with no passed run, it names none. A later setup without skills, with a local model, that names no wrapper uses the winner.
 
 ### Second stage: the wrappers with skills
 Numbers 31 to 33 follow criterion 30: numbers are never changed.
