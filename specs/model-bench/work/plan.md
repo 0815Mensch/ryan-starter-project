@@ -35,7 +35,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
-| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
+| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 44, 54, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | The review test runs; their tasks (24A, 24B, 50) are done in stage 3 | The review test, without and with skills | The PC for local models |
 | Last | 36, in two parts that may run side by side: C (cloud, all-Claude setups, `--builds bwrap`) and P (PC, setups with a local model) | The full run and Fable's comparison | P: the PC. C: a cloud session |
 
@@ -58,7 +58,8 @@ They move into the spec at finalize where they define behavior.
 - The starter's skill copy change puts the skill originals in `skills/` and committed copies in `.claude/skills` and `.agents/skills`. The with-skills copy takes `.claude` only; the runner builds `.agents/skills` itself where a wrapper needs it (Task 42).
 - The proxy listens on port 11500 of 127.0.0.1; a sandbox reaches it as `host.docker.internal:11500`.
 - Where builds run is `--builds local` or `--builds sandbox` (the default; before Task 3A it stops with "the sandbox is not built yet"). `local` is refused for any setup, review or copy with a local model.
-- No command has a default local model: `--wrappers` and `--wrappers-skills` need `--models`.
+- No command has a default local model: `--wrappers` and `--wrappers-skills` need `--models`. The one exception is the rehearsal (Task 54), whose model gives no result of the benchmark.
+- `--rehearse [<model>]` runs every wrapper setup once, as Task 54 says, so that faults show before a long run (criterion 45).
 - The owner decided (30 Dec 2026): all six wrappers are screened (1 run per screen ticket, without skills and with skills by handoff); the top two, and a close third, go to the finals: 3 runs of both, and 3 as a continuous worker where they have subagents (`--wrappers`, `--wrappers-skills`, `--finals`, Tasks 40 to 44). Comparing wrappers with a separate reviewer stays out.
 - The records are `bench-results/winner.txt` and `bench-results/winner-skills.txt`, both written by the finals; the reports are `first-stage.md`, `second-stage.md` and `finals.md`. Until Task 43 the stages write what Tasks 23A and 39 say, `two-best.txt` included.
 - A wrapper found unable to give subagents (Task 49) is added to `TwoBest.WithoutSubagents`, in code; the finals then run no continuous worker for it.
@@ -518,6 +519,48 @@ Assert_a_flagged_run_is_stored_as_failed()       // Reason OutsidePath, Flags na
 - [ ] **Step 3: Implement.** Keep `FailReason.OutsidePath`: stored results name it.
 - [ ] **Step 4: Run the tests and the check.**
 - [ ] **Step 5: Commit** `SFGR-600: <summary>`.
+
+### Task 7B: An absolute path for `dotnet` passes like a relative one (criterion 12; SFGR-606)
+
+With skills a clone in `../tmp` could be tested only after `cd` into it: `dotnet test --project <its absolute path>` was refused.
+
+**Files:**
+- Modify: `Guard/{DotnetArguments,CommandChain,ShellRules,ShellTokens,WritablePaths}.cs`, `README.md`; tests `ShellRulesTests.cs`, `SkilledShellRulesTests.cs` and `GuardedCopy.cs` (`FillInPaths` puts the real paths in for `<copy>`, `<tmp>` and `<origin>`, for all of these tests)
+- Create: tests `SkilledDotnetPathTests.cs` and `UnquotedStarTests.cs` (`SkilledShellRulesTests.cs` is at the limit of 300 lines)
+
+**Interfaces:**
+- `DotnetArguments.AreAllowed(string[] words, Func<string, bool> isOpenPath) : bool` replaces the parameter `copy`. A path with `..` stays refused before `isOpenPath` is asked. `OptionValue.PathInCopy` becomes `ProjectPath`.
+- `ShellRules` (without skills) passes `path => ShellPath.IsInside(path, scope.Copy)`: nothing changes there. `CommandChain` (with skills) passes `path => WritablePaths.IsAtOrBelowRoot(path, place)`, so a relative and an absolute path get the same answer from every folder.
+- `WritablePaths.IsAtOrBelowRoot(string path, ShellPlace place) : bool`: the path, a relative one from `place.Folder`, with its links followed is at or below the copy or the temporary folder, with theirs followed. It shares its code with `IsAtOrBelowTemporaryFolder`.
+- `ShellTokens.HasUnquotedStar(string command) : bool`: the first unreadable token is a `*`. A `*` after another unreadable character may stand in quotes, so it is not named. For this an unreadable token keeps its character as `Text`.
+- `ShellRules.Judge` adds one sentence to the `Why` of a `Refused` when `HasUnquotedStar`: `An unquoted * is a reason for this refusal. Quote it, such as '*Fee*', or write the names out.`
+
+- [ ] **Step 1: Write the failing tests:**
+
+```csharp
+// SkilledDotnetPathTests
+Assert_a_path_in_an_allowed_folder_passes(string command)
+    // "dotnet test <tmp>/clone", "dotnet test --project <tmp>/clone/tests", "dotnet build --solution=<tmp>/clone/Toolshed.slnx",
+    // "dotnet restore <copy>/src", "cd ../tmp/clone && dotnet test <copy>", "cd .. && dotnet test tmp/clone",
+    // "dotnet run tools/wait-job/WaitJob.cs -- dotnet test --project <tmp>/clone"
+Assert_a_path_outside_the_allowed_folders_is_refused(string command)
+    // "dotnet test /elsewhere", "dotnet test --project <tmp>-other", "dotnet test <origin>", "dotnet test <tmp>/../../elsewhere",
+    // "dotnet test <tmp>/clone/../../copy", "dotnet test ../tmp/clone", "dotnet build -o <tmp>/clone"
+Assert_a_link_does_not_lead_dotnet_out_of_the_allowed_folders(string command)
+    // <tmp>/shortcut leads to a folder outside the work folder: "dotnet test <tmp>/shortcut", "cd ../tmp && dotnet test <tmp>/shortcut",
+    // "cd ../tmp && dotnet test shortcut"
+// ShellRulesTests, Assert_refused_commands: "dotnet test \"<tmp>\"" stays refused without skills
+// UnquotedStarTests
+Assert_the_refusal_names_an_unquoted_star(CopyKind kind, string command)
+    // "dotnet test --filter-method *Fee*" without and with skills, "ls *.md" with skills
+Assert_the_refusal_names_no_star_that_is_no_reason(CopyKind kind, string command)
+    // "curl '*Fee*'", "curl example.com", "dotnet build \"$HOME *\"", without and with skills
+```
+
+- [ ] **Step 2: Run the tests.** Expected: the allowed paths, the two link cases from `../tmp` and the star tests fail.
+- [ ] **Step 3: Implement;** the README's section "What its shell may run" says both.
+- [ ] **Step 4: Run the tests.** Expected: pass. The check runs at the push.
+- [ ] **Step 5: Commit** `SFGR-606: <summary>`.
 
 ### Task 3B: Bubblewrap for runs in the cloud (criterion 36)
 
@@ -1388,6 +1431,56 @@ public void Assert_the_report_shows_the_review_figures_per_model_level_and_wrapp
 - [ ] **Step 8: Implement `FindingMatches`** and the review tables: `Report.Write` takes `record ReportInputs(Results, CurrentTicketKeys, Scores, Reviews, Matches, CurrentCaseKeys)`; reviews are grouped by `Key.Shared` and outdated ones left out, as runs are. A case found once per review, however many findings name it.
 - [ ] **Step 9: Run the tests and the check.** Expected: pass.
 - [ ] **Step 10: Commit** `<KEY> Model benchmark: judge findings and report reviews`.
+
+# Before the full run: the rehearsal
+
+### Task 54: One command rehearses every wrapper setup (criterion 45)
+
+**New (30 Dec 2026).** Faults in a wrapper's setup should show in minutes, before the screen runs, the finals run and Task 36.
+
+**Done when:**
+
+- `modelbench --rehearse [<model>]` runs one run for each wrapper and each skill mode it supports, on one ticket. The model is local, usually `gpt-oss:20b@nothink`; `gpt-oss=20b@nothink`, as results folders write it, is the same.
+- Each setup is printed as passed or with the reason. A failed one does not stop the rest. A summary ends the output, and the exit code is not 0 if any setup failed.
+- Failed: the run was stopped or not stored, it is stored as `WrapperError` or `ModelError`, or it is stored and the model gave no output token (every request failed until a limit). Passed: every other stored run, so a wrong solution and a reached limit pass.
+- Each run starts afresh. Results go to `bench-results/rehearsal`, which the report does not read.
+- A session has 5 turns and 3 minutes (with skills the usual 6 and 4 times that), a build or test run 10 minutes. The benchmark's own limits stay.
+- `--list` prints the setups and runs nothing: no model, no sandbox, no `claude`.
+
+**Files:**
+- Create: `Running/{Rehearsal,RehearsalCall,RehearsalPlan}.cs`, `CommandLine.Rehearsal.cs`, `RehearsalTests.cs`, `RehearsalCommandTests.cs`
+- Modify: `LocalCommandLineTests.cs`, `CommandLine.cs` (`FindRepository` moves to `RepositoryFiles.FindAbove`, `FindTicket` and `FindTickets` to `Ticket`, to stay within 300 lines), `Copies/{RepositoryFiles,Ticket}.cs`, README, `docs/wiki/model-bench.md`
+
+**Interfaces:**
+- Consumes: `TicketRun.RunAsync(Ticket, Setup, int)`, `ResultStore.EmptyRun`, `Setup.RefuseUnbuilt()`, which alone decides what a wrapper supports.
+- Produces: `RehearsalCall.Read(IReadOnlyList<string> arguments) : RehearsalCall(ModelChoice Model, bool IsListOnly, IReadOnlyList<string> Options)`; besides `--list` it takes `--ticket` (once, usually `3-1-tool-condition`), `--max-turns`, `--session-minutes` and `--build-minutes`, and refuses a Claude model, a second model and every other option. `RehearsalPlan(ModelChoice Model, Ticket Ticket, Limits Limits, string ResultsFolder)` with `Setups`; `Rehearsal(RehearsalPlan plan, TextWriter output)` with `ListAsync()` and `RunAsync(Func<Setup, Task<TicketRunOutcome>> runAsync) : Task<bool>`, true when every setup passed. An exception of `runAsync` is that setup's `Stopped`.
+
+- [ ] Write the failing tests; see them fail (no model; `runAsync` is a mock):
+
+```csharp
+Assert_a_rehearsal_has_one_run_for_every_wrapper_and_skill_mode_it_supports()
+    // folder names, m = gpt-oss=20b@nothink, in this order: m, m+skills, m+skills-continuous, m~opencode,
+    // m+skills~opencode, m~codex, m+skills~codex, m~pi, m+skills~pi, m~qwen, m+skills~qwen, m~goose, m+skills~goose
+Assert_a_stored_run_passes_unless_the_wrapper_or_the_model_server_broke(FailReason reason)   // theory, all reasons
+Assert_a_stored_run_in_which_the_model_gave_no_output_fails()
+Assert_a_setup_that_stops_waits_or_throws_does_not_stop_the_rest()                           // 13 calls, false
+Assert_the_summary_names_every_setup_with_its_outcome()                 // "12 of 13 setups passed."
+Assert_the_list_names_the_setups_and_runs_nothing()                     // exit Done, no session, no results folder
+Assert_the_list_shows_the_short_limits_and_the_results_folder()
+Assert_the_model_can_be_written_as_a_results_folder_writes_it()
+Assert_a_call_the_rehearsal_cannot_take_is_refused(string arguments)    // haiku, two models, --results, --builds,
+                                                                        // --repeats, --report, two --ticket
+Assert_a_rehearsal_runs_afresh_with_short_limits_apart_from_the_benchmark()
+    // in LocalCommandLineTests (mock sbx and model server), two calls: claude passes and asks the model both
+    // times, with --max-turns 5; a wrapper the mock lacks fails, exit Stopped; the run is under
+    // bench-results/rehearsal, none under bench-results/runs; a file left in the run folder of a setup that
+    // stores nothing is gone after the second call
+```
+
+- [ ] Implement; run the tests and the check; write the README section and the wiki line; commit `SFGR-595: Model benchmark: rehearsal of the wrapper setups`.
+- [ ] On the PC, before the screen runs, and again before the finals run and Task 36: run it and fix what fails.
+
+A later task that gives a wrapper a skill mode (42, 49) adds its setup to the list the first test expects.
 
 # Last: the full run
 

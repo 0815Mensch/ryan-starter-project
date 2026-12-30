@@ -17,8 +17,8 @@ public static partial class DotnetArguments
             ["--configuration"] = OptionValue.Configuration,
             ["-v"] = OptionValue.Verbosity,
             ["--verbosity"] = OptionValue.Verbosity,
-            ["--project"] = OptionValue.PathInCopy,
-            ["--solution"] = OptionValue.PathInCopy,
+            ["--project"] = OptionValue.ProjectPath,
+            ["--solution"] = OptionValue.ProjectPath,
             ["--filter-class"] = OptionValue.TestFilter,
             ["--filter-method"] = OptionValue.TestFilter,
         };
@@ -32,23 +32,23 @@ public static partial class DotnetArguments
     {
         Configuration,
         Verbosity,
-        PathInCopy,
+        ProjectPath,
         TestFilter,
     }
 
-    public static bool AreAllowed(string[] words, string copy) =>
+    public static bool AreAllowed(string[] words, Func<string, bool> isOpenPath) =>
         words is [string command, .. string[] arguments]
         && Commands.Contains(command)
-        && AreAllowedAfterCommand(arguments, copy);
+        && AreAllowedAfterCommand(arguments, isOpenPath);
 
-    private static bool AreAllowedAfterCommand(string[] arguments, string copy)
+    private static bool AreAllowedAfterCommand(string[] arguments, Func<string, bool> isOpenPath)
     {
         Queue<string> left = new Queue<string>(arguments.SelectMany(SplitValue));
         while (left.TryDequeue(out string? word))
         {
             bool isAllowed = Options.TryGetValue(word, out OptionValue kind)
-                ? left.TryDequeue(out string? value) && IsAllowed(value, kind, copy)
-                : Switches.Contains(word) || IsAllowed(word, OptionValue.PathInCopy, copy);
+                ? left.TryDequeue(out string? value) && IsAllowed(value, kind, isOpenPath)
+                : Switches.Contains(word) || IsAllowed(word, OptionValue.ProjectPath, isOpenPath);
             if (!isAllowed)
             {
                 return false;
@@ -65,15 +65,15 @@ public static partial class DotnetArguments
         return Options.ContainsKey(option) ? [option, match.Groups["value"].Value] : [word];
     }
 
-    private static bool IsAllowed(string value, OptionValue kind, string copy)
+    private static bool IsAllowed(string value, OptionValue kind, Func<string, bool> isOpenPath)
     {
         bool isOptionOrResponseFile = value is "" or ['-' or '@', ..];
         return !isOptionOrResponseFile && kind switch
         {
             OptionValue.Configuration => Configurations.Contains(value),
             OptionValue.Verbosity => Verbosities.Contains(value),
-            OptionValue.PathInCopy => !value.Contains(ParentFolder, StringComparison.Ordinal)
-                && ShellPath.IsInside(value, copy),
+            OptionValue.ProjectPath => !value.Contains(ParentFolder, StringComparison.Ordinal)
+                && isOpenPath(value),
             _ => TestNames().IsMatch(value),
         };
     }
