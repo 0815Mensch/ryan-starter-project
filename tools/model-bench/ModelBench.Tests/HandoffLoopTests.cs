@@ -3,22 +3,13 @@ using ModelBench.Grading;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
+using static ModelBench.Tests.Mocks.MockHandoff;
 
 namespace ModelBench.Tests;
 
 public sealed class HandoffLoopTests
 {
     private const string Handoff = "haiku@low+skills";
-
-    private const string SpecFile = "specs/fee/spec.md";
-
-    private const string AskForSpec = $"REVIEW spec; {SpecFile}; none";
-
-    private const string AskForPlan = $"REVIEW plan; {SpecFile}; specs/fee/work/plan.md";
-
-    private const string AskForCode = $"REVIEW code; {SpecFile}; origin/main..HEAD";
-
-    private const string AskForFix = $"REVIEW fix; {SpecFile}; HEAD~2..HEAD";
 
     private const string NothingMissing = "There is no pull request and no CI here: neither is missing.";
 
@@ -27,7 +18,7 @@ public sealed class HandoffLoopTests
     [Fact]
     public async Task Assert_a_review_line_starts_a_reviewer_and_then_a_fresh_writer_with_the_findings()
     {
-        using MockReviewedRun run = Create(Handoff, [AskForSpec, "READY"], MockReviewedRun.FindsFault);
+        using MockReviewedRun run = CreateHandoff(Handoff, [AskForSpec, "READY"], MockReviewedRun.FindsFault);
 
         RunResult result = await run.RunToResultAsync();
 
@@ -58,7 +49,7 @@ public sealed class HandoffLoopTests
         string parts)
     {
         using MockReviewedRun run =
-            Create(Handoff, [$"All of it is flawless.\n{line}", "READY"], MockReviewedRun.FindsNothing);
+            CreateHandoff(Handoff, [$"All of it is flawless.\n{line}", "READY"], MockReviewedRun.FindsNothing);
 
         await run.RunToResultAsync();
 
@@ -70,7 +61,7 @@ public sealed class HandoffLoopTests
     [Fact]
     public async Task Assert_a_fix_review_gets_the_last_findings()
     {
-        using MockReviewedRun run = Create(
+        using MockReviewedRun run = CreateHandoff(
             Handoff,
             [AskForCode, AskForFix, "READY"],
             MockReviewedRun.FindsFault,
@@ -90,7 +81,7 @@ public sealed class HandoffLoopTests
     [Fact]
     public async Task Assert_a_fix_review_of_a_spec_gets_no_push_output()
     {
-        using MockReviewedRun run = Create(
+        using MockReviewedRun run = CreateHandoff(
             Handoff,
             [AskForSpec, AskForFix, AskForFix, "READY"],
             MockReviewedRun.FindsFault,
@@ -107,7 +98,7 @@ public sealed class HandoffLoopTests
     [Fact]
     public async Task Assert_a_fix_review_before_any_other_says_that_there_are_no_findings()
     {
-        using MockReviewedRun run = Create(Handoff, [AskForFix, "READY"], MockReviewedRun.FindsNothing);
+        using MockReviewedRun run = CreateHandoff(Handoff, [AskForFix, "READY"], MockReviewedRun.FindsNothing);
 
         await run.RunToResultAsync();
 
@@ -144,7 +135,7 @@ public sealed class HandoffLoopTests
     {
         List<string> found = [];
         List<bool> isSeenByReviewer = [];
-        using MockReviewedRun run = Create(Handoff, [AskForSpec, "READY"], MockReviewedRun.FindsNothing);
+        using MockReviewedRun run = CreateHandoff(Handoff, [AskForSpec, "READY"], MockReviewedRun.FindsNothing);
         run.Write = request =>
         {
             string notes = Path.Combine(request.TempFolder, "next.md");
@@ -164,7 +155,7 @@ public sealed class HandoffLoopTests
     public async Task Assert_without_a_separate_reviewer_the_writers_model_and_level_review()
     {
         using MockReviewedRun run =
-            Create("haiku@medium+skills", [AskForSpec, "READY"], MockReviewedRun.FindsNothing);
+            CreateHandoff("haiku@medium+skills", [AskForSpec, "READY"], MockReviewedRun.FindsNothing);
 
         await run.RunToResultAsync();
 
@@ -175,7 +166,7 @@ public sealed class HandoffLoopTests
     public async Task Assert_a_separate_reviewer_is_the_handoffs_reviewer()
     {
         using MockReviewedRun run =
-            Create("haiku@low/sonnet@high+skills", [AskForSpec, "READY"], MockReviewedRun.FindsNothing);
+            CreateHandoff("haiku@low/sonnet@high+skills", [AskForSpec, "READY"], MockReviewedRun.FindsNothing);
 
         await run.RunToResultAsync();
 
@@ -206,7 +197,7 @@ public sealed class HandoffLoopTests
     [Fact]
     public async Task Assert_a_later_session_without_an_answer_before_the_time_is_up_is_a_time_cap()
     {
-        using MockReviewedRun run = Create(Handoff, [AskForSpec]);
+        using MockReviewedRun run = CreateHandoff(Handoff, [AskForSpec]);
         run.AddReview(new TimedOut(Output: "", Errors: ""));
 
         RunResult result = await run.RunToResultAsync();
@@ -220,7 +211,7 @@ public sealed class HandoffLoopTests
     [InlineData("\n")]
     public async Task Assert_a_review_without_text_ends_the_run_and_grades_it(string review)
     {
-        using MockReviewedRun run = Create(Handoff, [AskForSpec], review);
+        using MockReviewedRun run = CreateHandoff(Handoff, [AskForSpec], review);
 
         RunResult result = await run.RunToResultAsync();
 
@@ -237,7 +228,7 @@ public sealed class HandoffLoopTests
     [InlineData("REVIEW everything; please")]
     public async Task Assert_a_later_reply_that_asks_for_no_review_ends_the_run(string reply)
     {
-        using MockReviewedRun run = Create(Handoff, [AskForSpec, reply], MockReviewedRun.FindsNothing);
+        using MockReviewedRun run = CreateHandoff(Handoff, [AskForSpec, reply], MockReviewedRun.FindsNothing);
 
         RunResult result = await run.RunToResultAsync();
 
@@ -249,7 +240,7 @@ public sealed class HandoffLoopTests
     [Fact]
     public async Task Assert_a_usage_limit_in_a_later_session_repeats_the_whole_run()
     {
-        using MockReviewedRun run = Create(Handoff, AskForCodeThenFix, MockReviewedRun.FindsFault);
+        using MockReviewedRun run = CreateHandoff(Handoff, AskForCodeThenFix, MockReviewedRun.FindsFault);
         run.AddReview(MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp));
 
         Assert.IsType<Waiting>(await run.RunAsync());
@@ -262,12 +253,4 @@ public sealed class HandoffLoopTests
         Assert.Equal(run.Sessions.Requests[0].Prompt, repeated.Prompt);
         Assert.NotEqual(run.Sessions.Requests[0].Folder, repeated.Folder);
     }
-
-    private static MockReviewedRun Create(string setup, string[] replies, params string[] reviews) =>
-        new MockReviewedRun(reviews)
-        {
-            Setup = setup,
-            FirstReply = replies[0],
-            LaterReplies = new Queue<string>(replies[1..]),
-        };
 }

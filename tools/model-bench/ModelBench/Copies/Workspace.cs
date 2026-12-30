@@ -96,9 +96,9 @@ public sealed class Workspace
 
     public void ReplaceWorkWith(Workspace other) => ReplaceFilesWith(other, isKept: InstructionFiles.Contain);
 
-    public void ReplaceWorkAndHistoryWith(Workspace other)
+    public void ReplaceFilesAndHistoryWith(Workspace other, Func<string, bool> isKept)
     {
-        ReplaceWorkWith(other);
+        ReplaceFilesWith(other, isKept);
         GitHistory.Replace(Path.Combine(Root, GitFolder), with: Path.Combine(other.Root, GitFolder));
         GitHistory.Replace(OriginFolder, with: other.OriginFolder);
     }

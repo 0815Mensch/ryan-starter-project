@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 
 namespace ModelBench.Running;
@@ -34,7 +35,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
                 return last;
             }
 
-            past = new PastReview(past.FindKind(asked), ReviewPrompts.MakePathsRelative(text).Trim(), work);
+            past = new PastReview(past.FindKindBehindFixes(asked), ReviewPrompts.MakePathsRelative(text).Trim(), work);
             SessionOutcome written = await WriteOnAsync(inputs, asked.Kind, past.Findings);
             last = last with { Reply = ReplyLine.ReadFrom(written, inputs.Setup.Method) };
             if (written is not Completed)
@@ -83,7 +84,9 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         Workspace written = inputs.Writer.Workspace;
         Workspace copy = written.CreateStartIn(folder);
         SkillCopy.PointAtOriginFor(inputs.Setup.ModelOf(Role.Reviewer), copy);
-        copy.ReplaceWorkAndHistoryWith(written);
+        copy.ReplaceFilesAndHistoryWith(
+            written,
+            isKept: inputs.Setup.Writer.IsLocal ? Takeover.IsRuleFile : InstructionFiles.Contain);
         return copy;
     }
 
@@ -105,7 +108,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
 
     private async Task<string> WriteCheckAsync(Ticket ticket, Handover handover, Workspace copy)
     {
-        if (KindsWithoutCheck.Contains(handover.Past.FindKind(handover.Asked)))
+        if (KindsWithoutCheck.Contains(handover.Past.FindKindBehindFixes(handover.Asked)))
         {
             return "";
         }
@@ -129,7 +132,6 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         public static readonly PastReview None =
             new PastReview(ReviewKind.Fix, HandoffPrompts.NoFindingsBefore, Work: null);
 
-        // A fix review belongs to the kind of review whose findings it follows.
-        public ReviewKind FindKind(ReviewAsked asked) => asked.Kind == ReviewKind.Fix ? Kind : asked.Kind;
+        public ReviewKind FindKindBehindFixes(ReviewAsked asked) => asked.Kind == ReviewKind.Fix ? Kind : asked.Kind;
     }
 }

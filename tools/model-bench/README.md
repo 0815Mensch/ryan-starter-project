@@ -104,7 +104,7 @@ The setup says how the reviews are made:
 In a handoff ([HandoffLoop](ModelBench/Running/HandoffLoop.cs)):
 
 - The reviewer gets the prompt `reviewing-work` gives a review subagent, built from the kind (`spec`, `plan`, `code`, `security`, `final`, `combined` or `fix`), the path and the range of the line, and nothing else the writer wrote. A `fix` review also gets the findings of the last review. For `code`, `final` and `combined`, and a `fix` after one of them, the runner runs the project's check itself and names the file with its result as the push output.
-- The reviewer works in a duplicate of the writer's copy and `origin`, history included, with the instruction files of the start. The runner copies the plain files of both and runs no git on the writer's history. Git's settings and hooks are not taken over.
+- The reviewer works in a duplicate of the writer's copy and `origin`, history included, with the instruction files of the start, and after a local writer also its build rules and `tools/`. The runner copies the plain files of both and runs no git on the writer's history. Git's settings and hooks are not taken over.
 - A Claude reviewer of a local model's work gets that work as one commit instead, for a `fix` review as two: the files as the last review saw them, and the files now. The range in its prompt is the last commit.
 - The next writer session works in the same copy, with the temporary folder kept. It gets the brief, then the whole review. The session before it leaves its notes in `../tmp/next.md`.
 - It goes on until a writer's last line is no `REVIEW` line, or the run reaches a limit, which stores it as failed. A review without any text ends the run, which is graded as it stands. A usage limit in any session repeats the whole run.
@@ -124,7 +124,7 @@ Any model name that is not one of Claude's is a model that Ollama serves, as wri
 
 Each session of a local model runs in a new sandbox, and so does each fix after a review. The sandbox shares only [the work folder](#the-folder-a-model-works-in) and reaches only the runner's proxy, at port 11500. Inside, nothing is refused: there is no shell list, no guard and no path flag. A Claude model in the same setup still runs on this computer, but the build place must be the sandbox: `--builds local` and `bwrap` are refused.
 
-The runner trusts nothing such a session leaves. It takes only the plain files of the copy, no links or pipes, into a new copy, with every instruction and settings file as in the start, before it makes the diff, asks a reviewer or grades.
+The runner trusts nothing such a session leaves. It takes only the plain files of the copy, no links or pipes, into a new copy, with every instruction and settings file as in the start, before it makes the diff, asks a reviewer or grades. Only a local reviewer in a [handoff](#with-skills) also gets the writer's git history and `origin`, as plain files.
 
 The wrapper is the tool that runs the model. `~<wrapper>` after the setup names it:
 
@@ -187,7 +187,7 @@ A run that stores nothing ends the stage, and the report shows what there is. Th
 
 It compares the two wrappers in `two-best.txt` [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are only built for `claude` today**, so every call is refused.
 
-The report is saved as `second-stage.md`. Like the first stage's report, it shows the table, the order and the winner, but names no two best. A subagent's requests and tokens count to its session. Only Claude Code has the repository's agent types: another wrapper gives its own general subagent.
+The report is saved as `second-stage.md`. Like the first stage's report, it shows the table, the order and the winner, but names no two best. No session has subagents: the requests and tokens of the reviewers' sessions count to the run.
 
 With a current result of both wrappers for every named model and ticket, and a passed run, the winner by the order of the first stage goes into `winner-skills.txt`. From then on a setup with `+skills` whose local model names no wrapper uses it. Otherwise the file stays as it was. `winner.txt` and `two-best.txt` are never changed here. A run that stores nothing ends this stage too.
 
