@@ -82,11 +82,11 @@ public sealed partial record LaunchText(string System, string Tools)
 
     private const string BlankLine = "\n\n";
 
-    private const string WindowsParagraph =
+    private const string GitBashSyntaxParagraph =
         "This tool runs Git Bash (POSIX sh), not cmd.exe or PowerShell. "
         + "Use Unix shell syntax: `/dev/null` not `NUL`, forward slashes, `$VAR` not `%VAR%` or `$env:VAR`.";
 
-    private const string WindowsParagraphTwo =
+    private const string GitBashPathParagraph =
         "Git Bash converts `/tmp/...` and `/c/...` paths for Windows programs such as python and node "
         + "only in arguments and environment variables, not inside a script, a heredoc or inline code, "
         + "even where `$HOME` or `$(pwd)` put them there. "
@@ -94,7 +94,7 @@ public sealed partial record LaunchText(string System, string Tools)
         + "`/tmp` is usually not `C:/tmp`. "
         + "Do not give `/tmp/...` paths to Read or Write, which look for them on the current drive.";
 
-    private static readonly string[] WindowsBashParagraphs = [WindowsParagraph, WindowsParagraphTwo];
+    private static readonly string[] WindowsBashParagraphs = [GitBashSyntaxParagraph, GitBashPathParagraph];
 
     private static readonly JsonSerializerOptions ToolsOptions = new()
     {
@@ -123,10 +123,13 @@ public sealed partial record LaunchText(string System, string Tools)
 
     private static string ToolsText(JsonElement call)
     {
-        JsonArray tools = JsonNode.Parse(call.Find("tools").GetRawText())!.AsArray();
+        JsonArray tools = JsonNode.Parse(call.Find("tools").GetRawText()) as JsonArray
+            ?? throw new InvalidOperationException("Claude Code's request has no list of tools.");
         foreach (JsonObject bash in tools.OfType<JsonObject>().Where(IsBash))
         {
-            bash["description"] = WithoutWindowsNote(bash["description"]!.GetValue<string>());
+            string description = bash["description"]?.GetValue<string>()
+                ?? throw new InvalidOperationException("Claude Code's Bash tool has no description.");
+            bash["description"] = WithoutWindowsNote(description);
         }
 
         return tools.ToJsonString(ToolsOptions);

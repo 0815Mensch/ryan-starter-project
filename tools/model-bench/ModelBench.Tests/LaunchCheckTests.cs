@@ -12,11 +12,11 @@ public sealed class LaunchCheckTests : IDisposable
 
     private const string BashRest = "- `cd` carries to the next call only in the main session.";
 
-    private const string WindowsParagraph =
+    private const string GitBashSyntaxParagraph =
         "This tool runs Git Bash (POSIX sh), not cmd.exe or PowerShell. "
         + "Use Unix shell syntax: `/dev/null` not `NUL`, forward slashes, `$VAR` not `%VAR%` or `$env:VAR`.";
 
-    private const string WindowsParagraphTwo =
+    private const string GitBashPathParagraph =
         "Git Bash converts `/tmp/...` and `/c/...` paths for Windows programs such as python and node "
         + "only in arguments and environment variables, not inside a script, a heredoc or inline code, "
         + "even where `$HOME` or `$(pwd)` put them there. "
@@ -27,7 +27,7 @@ public sealed class LaunchCheckTests : IDisposable
     private static readonly string LinuxBash = string.Join("\n\n", BashIntro, BashRest);
 
     private static readonly string WindowsBash =
-        string.Join("\n\n", BashIntro, WindowsParagraph, WindowsParagraphTwo, BashRest);
+        string.Join("\n\n", BashIntro, GitBashSyntaxParagraph, GitBashPathParagraph, BashRest);
 
     private readonly MockRepository _repository = MockRepository.Create("\n");
 
@@ -66,29 +66,28 @@ public sealed class LaunchCheckTests : IDisposable
     {
         Machine machine = new Machine(Platform: "linux", Shell: "bash", Date: "2026-12-30");
 
-        string[] usual = (await CheckAsync(machine)).Split('\n');
-        string[] otherText = (await CheckAsync(machine with { Identity = "You are a carpenter." })).Split('\n');
-        string[] otherTool = (await CheckAsync(machine with { Tool = "PowerShell" })).Split('\n');
+        LaunchHashes usual = await CheckHashesAsync(machine);
+        LaunchHashes otherText = await CheckHashesAsync(machine with { Identity = "You are a carpenter." });
+        LaunchHashes otherTool = await CheckHashesAsync(machine with { Tool = "PowerShell" });
 
-        Assert.NotEqual(usual[1], otherText[1]);
-        Assert.Equal(usual[2], otherText[2]);
-        Assert.Equal(usual[1], otherTool[1]);
-        Assert.NotEqual(usual[2], otherTool[2]);
+        Assert.NotEqual(usual.System, otherText.System);
+        Assert.Equal(usual.Tools, otherText.Tools);
+        Assert.Equal(usual.System, otherTool.System);
+        Assert.NotEqual(usual.Tools, otherTool.Tools);
     }
 
     [Fact]
     public async Task Assert_the_windows_bash_note_gives_the_same_hashes_as_linux()
     {
         Machine linux = new Machine(Platform: "linux", Shell: "bash", Date: "2026-12-30");
-        string[] usual = (await CheckAsync(linux)).Split('\n');
+        LaunchHashes usual = await CheckHashesAsync(linux);
         string usualTools = await ReadAsync(LaunchCheck.ToolsFile);
 
         Machine windowsMachine = linux with { Platform = "win32", Shell = "PowerShell", Description = WindowsBash };
-        string[] windows = (await CheckAsync(windowsMachine)).Split('\n');
+        LaunchHashes windows = await CheckHashesAsync(windowsMachine);
         string windowsTools = await ReadAsync(LaunchCheck.ToolsFile);
 
-        Assert.Equal(usual[1], windows[1]);
-        Assert.Equal(usual[2], windows[2]);
+        Assert.Equal(usual, windows);
         Assert.Equal(usualTools, windowsTools);
         Assert.DoesNotContain("Git Bash", windowsTools, StringComparison.Ordinal);
     }
@@ -97,12 +96,12 @@ public sealed class LaunchCheckTests : IDisposable
     public async Task Assert_a_changed_windows_note_gives_another_tools_hash()
     {
         Machine linux = new Machine(Platform: "linux", Shell: "bash", Date: "2026-12-30");
-        string usual = (await CheckAsync(linux)).Split('\n')[2];
+        LaunchHashes usual = await CheckHashesAsync(linux);
 
         string changedBash = WindowsBash.Replace("Git Bash converts", "Git Bash changes", StringComparison.Ordinal);
-        string changed = (await CheckAsync(linux with { Description = changedBash })).Split('\n')[2];
+        LaunchHashes changed = await CheckHashesAsync(linux with { Description = changedBash });
 
-        Assert.NotEqual(usual, changed);
+        Assert.NotEqual(usual.Tools, changed.Tools);
         Assert.Contains("Git Bash changes", await ReadAsync(LaunchCheck.ToolsFile), StringComparison.Ordinal);
     }
 
@@ -114,12 +113,12 @@ public sealed class LaunchCheckTests : IDisposable
             Tool = "PowerShell",
             Description = WindowsBash,
         };
-        string withNote = (await CheckAsync(powerShell)).Split('\n')[2];
+        LaunchHashes withNote = await CheckHashesAsync(powerShell);
         string withNoteTools = await ReadAsync(LaunchCheck.ToolsFile);
-        string withoutNote = (await CheckAsync(powerShell with { Description = LinuxBash })).Split('\n')[2];
+        LaunchHashes withoutNote = await CheckHashesAsync(powerShell with { Description = LinuxBash });
 
-        Assert.NotEqual(withoutNote, withNote);
-        Assert.Contains(WindowsParagraph, withNoteTools, StringComparison.Ordinal);
+        Assert.NotEqual(withoutNote.Tools, withNote.Tools);
+        Assert.Contains(GitBashSyntaxParagraph, withNoteTools, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -146,6 +145,20 @@ public sealed class LaunchCheckTests : IDisposable
         Assert.Equal(ExitCode.Stopped, exitCode);
         Assert.Contains("tools -Bash", output.ToString(), StringComparison.Ordinal);
     }
+
+    private async Task<LaunchHashes> CheckHashesAsync(Machine machine)
+    {
+        string output = await CheckAsync(machine);
+        return new LaunchHashes(
+            System: HashAfter(output, "System text:"),
+            Tools: HashAfter(output, "Tools:"));
+    }
+
+    private static string HashAfter(string output, string label) => output
+        .Split('\n')
+        .First(line => line.StartsWith(label, StringComparison.Ordinal))
+        .Split(':')[1]
+        .Trim();
 
     private async Task<string> CheckAsync(Machine machine)
     {
@@ -210,6 +223,8 @@ public sealed class LaunchCheckTests : IDisposable
          - OS Version: {machine.Platform} 1.0
         Today's date is {machine.Date}.
         """;
+
+    private sealed record LaunchHashes(string System, string Tools);
 
     private sealed record Machine(string Platform, string Shell, string Date)
     {
