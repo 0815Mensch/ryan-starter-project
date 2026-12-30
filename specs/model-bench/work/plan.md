@@ -794,6 +794,8 @@ Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  /
 
 ### Task 10: With skills (criteria 3, 4, 12)
 
+**Needs Tasks 1, 6, 7 and 8:** it modifies their files (`Copies/Workspace.cs`, `Guard/*`, `Sandbox/Takeover.cs`, `Running/ReviewLoop.cs`), and the skills' copy needs `Takeover` and `InstructionFiles` from Task 8.
+
 `--builds bwrap` stays refused with skills (criterion 36): `Assert_skills_stay_refused_with_bubblewrap()` through `CommandLine`.
 
 **Files:**
@@ -972,7 +974,7 @@ Seen on the PC on 2026-12-26, to be confirmed here: a `shell` sandbox reached Ol
   - `Regrade.RunAsync() : Task<int>` (the number graded): for every current result with `BuildPlace.Local`, a fresh start with its stored `change.diff` applied is graded with `SandboxBuildHost` and saved under `bench-results/runs/` with the sandbox key, the first result's session figures and a note naming it; the first stays under `runs-local/`. "Current" means current but for the build place. No session is started.
   - `ResultStore` already keeps the two places apart (Task 3); `Regrade` sets `RegradedFrom` to the first result's folder.
   - `record SandboxSpec(string SharedFolder, SandboxNetwork Network)`; `SandboxNetwork` = `ProxyOnly(int Port)` | `None(int DeniedPort)`.
-  - `ISandbox.RunAsync(SandboxSpec spec, ProcessRequest command) : Task<SandboxRun>` = `Ran(ProcessOutcome Outcome)` | `Lost(string Why)` (cannot be made, a check fails, `sbx` exits 125, or the sandbox is gone afterwards). `DockerSandbox` makes a new sandbox, removes the instruction files (`InstructionFiles.Names`, the list of criterion 25) from every folder above the shared folder (with `sudo` if Task 0a found that needed), checks it, runs, removes it. When nothing listens on the proxy's port, as during most builds, the check opens a listener there for its duration.
+  - `ISandbox.RunAsync(SandboxSpec spec, ProcessRequest command) : Task<SandboxRun>` = `Ran(ProcessOutcome Outcome)` | `Lost(string Why)` (cannot be made, a check fails, `sbx` exits 125, or the sandbox is gone afterwards, unless criterion 9's exception applies: a finished run is `Ran` with a `Warning`). `DockerSandbox` makes a new sandbox, removes the instruction files (`InstructionFiles.Names`, the list of criterion 25) from every folder above the shared folder (with `sudo` if Task 0a found that needed), checks it, runs, removes it. When nothing listens on the proxy's port, as during most builds, the check opens a listener there for its duration.
   - `Template.Read(string manifest) : Template(string Name, string BuildId)`; `BuildId` hashes system image, SDK and packages, not wrapper versions.
   - `Template.CheckTicketAsync(Ticket) : Task<bool>`: the unchanged start restores and builds in a sandbox, once per content of the start (project, lock files, `start.diff`, build rules) and `BuildId`.
 
@@ -1011,7 +1013,7 @@ Assert_a_stored_change_that_does_not_apply_stops_with_the_reason()
 ```
 
 - [ ] **Step 2: Run the tests.** Expected: fail.
-- [ ] **Step 3: Implement** with the commands in "Facts checked", names and paths as Task 0a found them. `Lost` stops the runner; nothing is stored.
+- [ ] **Step 3: Implement** with the commands in "Facts checked", names and paths as Task 0a found them. `Lost` stops the runner; nothing is stored, except criterion 9's exception: a finished run is stored, with its `Warning` in the grade log, when the sandbox cannot be removed or its boot id cannot be read after the command fails twice (each tried once more first). A boot id that changed still loses the run. The check before a review and a local session's run do not record the warning. Tests: `Assert_a_finished_run_is_kept_with_a_warning_when_the_sandbox_cannot_be_removed()`, `Assert_a_changed_boot_id_loses_the_run()`.
 - [ ] **Step 4: Run the tests and the check.**
 - [ ] **Step 5: Commit** `<KEY> Model benchmark: sandbox for builds`.
 - [ ] **Step 6: On the PC** run `template/prepare.cs`, then build and test the starter in a new sandbox without network. Expected: passes. In a cloud session the PR lists this under "Not tested".
@@ -1025,7 +1027,7 @@ Assert_a_stored_change_that_does_not_apply_stops_with_the_reason()
 **Interfaces:**
 - Produces:
   - `OllamaServer(HttpClient)`: `LoadAsync(string model) : Task<LoadedModel(string ExactId, int ContextSize)>`, `ExactId` = `name@digest`. Base address `http://127.0.0.1:11434`.
-  - `ModelProxy.StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) : Task<ModelProxy>` with `Address`, `Usage`, `IAsyncDisposable`; `record RequestCap` = `NoCap` | `AtMost(int Requests)`. A cap is set for every wrapper but Claude Code (OpenCode, Codex and Pi have no turn flag; how Qwen Code and Goose end at theirs is not checked, so they get the runner's cap too): Claude Code keeps `--max-turns`, which leaves subagents out. With skills every wrapper, Claude Code too, gets `AtMost(3 x the turn cap)` (rules, criterion 10; Task 9A).
+  - `ModelProxy.StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) : Task<ModelProxy>` with `Address`, `Usage`, `IAsyncDisposable`; `record RequestCap` = `NoCap` | `AtMost(int Requests)`. A cap is set for every wrapper but Claude Code (OpenCode, Codex and Pi have no turn flag; how Qwen Code and Goose end at theirs is not checked, so they get the runner's cap too): Claude Code keeps `--max-turns`, which leaves subagents out. With skills the cap is not per session: Task 40 gives the whole run `Limits.ForSkills()` (6 times the turns, subagents included, criterion 10), and the proxies of Task 9A take their share of it. This task sets no cap with skills.
   - `SessionTotals` gains `int ServerRequests`.
   - `record ProxyUsage(int Requests, long Input, long Output, long CacheRead, long LargestPromptTokens, ProxyStop Stop, bool HasServerError)`; `enum ProxyStop { None, TurnCap, ContextLimit, Unreachable }`. `RunResult` gains `int ServerRequests` (0 for a Claude setup).
   - `LocalOutcome.Of(SessionOutcome session, ProxyUsage usage, bool isServerUp) : SessionOutcome`; `FailReason` gains `ModelError` and `WrapperError`.
@@ -1091,8 +1093,8 @@ No code and no pull request of its own: what was seen goes into the wiki section
   - `LocalSessions : ISessionRunner`: picks the launch, runs it through `ISandbox` with `ProxyOnly(11500)` and the session's work folder shared, saves the output as the transcript, and takes the outcome from the exit status and `ProxyUsage` with `LocalOutcome`. Turns and tokens come from the proxy, never from wrapper output.
   - `RunResult.Versions` (Task 3) is filled from the template manifest for local roles, and from their own `--version` for Claude roles on the computer.
 - Claude Code inside the sandbox: `-p --output-format stream-json --verbose --permission-mode bypassPermissions --setting-sources "" --strict-mcp-config --max-turns <left>`, without skills `--disable-slash-commands` and `--tools Bash,Read,Edit,Write,Glob,Grep`; environment as in Task 9, `CLAUDE_CONFIG_DIR=<work>/home`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and, without skills, `CLAUDE_CODE_DISABLE_CLAUDE_MDS=1`. No shell list, hook or path flag.
-- With skills, `LocalSessions` takes the launch from `SkillsLaunches.For(Wrapper) : SkillsLaunch` = `Built(IWrapperLaunch)` | `NotBuilt`, in `Sessions/Wrappers/Skills/SkillsLaunches.cs`, and gives the proxy `RequestCap.AtMost(3 x turns)` in every wrapper (rules, criterion 10). The files of `Skills/` are in the key of with-skills runs only, so Task 38 can add to them after the first stage run without making its results outdated. Here only Claude Code is `Built`: Task 10's Claude Code arguments inside the sandbox, without hook, shell list or `--max-turns`. If Task 10 is not merged yet, `+skills` with any local role is refused and this part moves to Task 10's pull request.
-- Refused at start, after `Setup.Resolve`: `+skills` with a local role in a wrapper that is `NotBuilt` (all but Claude Code, until Task 38); a reviewer with a local writer outside Claude Code (no resume until Task 37); `--builds local`.
+- With skills, `LocalSessions` takes the launch from `SkillsLaunches.For(Wrapper) : SkillsLaunch` = `Built(IWrapperLaunch)` | `NotBuilt`, in `Sessions/Wrappers/Skills/SkillsLaunches.cs`, and gives the proxy its share of `Limits.ForSkills()` (criterion 10, Task 40) in every wrapper; the earlier 3 times the turns is replaced. The files of `Skills/` are in the key of with-skills runs only, so Task 38 can add to them after the first stage run without making its results outdated. Here only Claude Code is `Built`: Task 10's Claude Code arguments inside the sandbox, without hook, shell list or `--max-turns`. If Task 10 is not merged yet, `+skills` with any local role is refused and this part moves to Task 10's pull request.
+- Refused at start, after `Setup.Resolve`: `+skills` with a local role in a wrapper that is `NotBuilt` (all but Claude Code, until the wrapper's task of Tasks 41 to 49); a reviewer with a local writer outside Claude Code (no resume until Task 37); `--builds local`.
 
 - [ ] Check criterion 25's list of instruction, settings and ignore files against the pinned Claude Code; if a file it reads is missing, add it to the spec's list, `Takeover` and its test. The README says to repeat this check for a wrapper whose pinned version changes.
 - [ ] **Step 1: Write the failing tests:**
@@ -1110,8 +1112,8 @@ Assert_a_time_limit_ends_the_sandbox_as_time_cap()
 Assert_a_local_writers_work_is_taken_over_before_diff_and_grading()
 Assert_a_local_reviewers_verdict_is_read()
 Assert_a_local_claude_code_writer_resumes_in_a_new_sandbox()
-Assert_skills_with_a_local_role_outside_claude_code_are_refused()      // "x+skills~codex", until Task 38; the message names the reason
-Assert_a_local_session_with_skills_is_capped_at_three_times_the_turns_subagents_included()
+Assert_skills_with_a_local_role_outside_claude_code_are_refused()      // "x+skills~codex", until the wrapper's task of Tasks 41 to 49; the message names the reason
+Assert_a_local_session_with_skills_is_capped_by_the_run_limit_subagents_included()   // replaces the 3 times test; Task 40 sets the number
 Assert_a_skills_file_changes_only_with_skills_keys()
 Assert_a_local_skilled_claude_code_session_gets_project_settings_and_agent_tool()
 Assert_builds_on_the_computer_are_refused_with_a_local_role()          // --builds local
@@ -1710,7 +1712,7 @@ Assert_the_report_shows_passed_but_not_followed_apart()
 - Modify: `Local/{ModelProxy,ProxyTally,ProxyUsage,OllamaServer}.cs`, `Running/{RunResult,TicketRun}.cs`, `Judging/{StageReport,Report}.cs`, README
 
 **Interfaces:**
-- Produces: a wall time on every session total and `RunResult`; `OllamaServer.VersionAsync() : Task<string>` (`/api/version`), stored with the run's versions; `FirstRequest(string Api, IReadOnlyList<string> Tools, Sampling Sampling)` on `RunResult`; `requests.log` beside the transcripts, one line per request (path, prompt tokens, output tokens, milliseconds, status).
+- Produces: a wall time on every session total and `RunResult`; `OllamaServer.VersionAsync() : Task<string>` (`/api/version`), stored with the run's versions; `FirstRequest(string Api, IReadOnlyList<string> Tools, Sampling Sampling)` on `RunResult`; `requests.log` beside the transcripts, one line per request (path, prompt tokens, output tokens, milliseconds, status); at most 10,000 lines per session, then one line with the count of the rest; a path is cut at 200 characters (criterion 42). The reviews of `--review-test` store the same: wall time, Ollama's version, first request and request log.
 
 - [ ] Write the failing tests; see them fail:
 
@@ -1718,6 +1720,9 @@ Assert_the_report_shows_passed_but_not_followed_apart()
 Assert_each_session_and_the_run_store_their_wall_time()
 Assert_a_local_run_stores_ollamas_version_and_differing_ones_are_named()
 Assert_the_proxy_writes_one_line_per_request()
+Assert_the_request_log_stops_at_10000_lines_and_counts_the_rest()
+Assert_a_path_is_cut_at_200_characters()
+Assert_a_review_test_review_stores_wall_time_version_first_request_and_log()
 Assert_a_refused_request_is_logged_too()
 Assert_the_first_requests_api_tools_and_sampling_fields_are_stored()
 Assert_the_stage_report_lists_them_per_wrapper()
