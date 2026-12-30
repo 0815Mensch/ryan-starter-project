@@ -89,6 +89,25 @@ public sealed class TwoBestReportTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_wrapper_known_to_lack_subagents_is_named_even_without_a_winner()
+    {
+        StageCall call = Call(Wrapper.OpenCode, Wrapper.Codex) with
+        {
+            WithoutSubagents = new HashSet<Wrapper> { Wrapper.Codex },
+        };
+
+        StageReportResult report = Write(
+            call,
+            [.. Runs(Wrapper.OpenCode, passed: 4), .. Runs(Wrapper.Codex, passed: 3).SkipLast(1)]);
+
+        Assert.IsType<NoWinner>(report.Winner);
+        Assert.Contains(
+            "Known to lack subagents, so not among the two best: codex.",
+            report.Markdown,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Assert_no_winner_shows_no_pair_without_the_subagent_condition_either()
     {
         StageReportResult report = Write(
