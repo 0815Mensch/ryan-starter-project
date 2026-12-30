@@ -818,12 +818,16 @@ The code is built (29 Dec 2026); the real runs are not. `--reference` is refused
 
 **Fix (30 Dec 2026).** `Reference.SolveAsync` empties the run folder before `RepeatedRuns` looks for a stored result, so every `--reference` pays for a new solving run.
 
-**Files:** Modify `Authoring/Reference.cs`, README ("Write a reference"); test `ReferenceTests.cs`.
+**Files:** Modify `Authoring/Reference.cs`, `Running/{RunKey,RunKeys,TicketRun}.cs`, README ("Write a reference"); tests `ReferenceTests.cs`, `Mocks/MockReference.cs`.
 
-**Interfaces:** Consumes `RepeatedRuns.RunAsync`, which already returns a stored run of an equal key and empties the folder before a new one.
+**Interfaces:**
+- Consumes: `RepeatedRuns.RunAsync`, which already returns a stored run of an equal key and empties the folder before a new one.
+- Produces: `RunKeys.ReviewerAfterSkills` (init, default `NoReviewer`, set by `TicketRun` from `RunOptions`) and `RunInputs.ReviewerAfterSkills` (the same). With a `WithReviewer` there, the key holds that reviewer's model, `review.md` and the review rule sources; with `NoReviewer` it is byte for byte what it was.
 
 - [ ] Write the failing test, `Assert_a_stored_solving_run_is_judged_again_without_a_new_session()`: run `CreateOrDeleteAsync()`, delete the reference file, run it again; the second call is `Accepted`, adds no session request and the file holds the first diff again. Run it: it fails on the number of requests.
-- [ ] Remove the `ResultStore.EmptyRun` call from `SolveAsync`; run the tests; commit `SFGR-599: ...`.
+- [ ] Remove the `ResultStore.EmptyRun` call from `SolveAsync`; run the tests.
+- [ ] Write the failing test, `Assert_a_changed_review_prompt_solves_the_reference_again()`: run `CreateOrDeleteAsync()`, change `review.md`, run it again; the number of session requests doubles. Run it: it fails.
+- [ ] Add `ReviewerAfterSkills` to the key; run the tests; commit `SFGR-599: ...`.
 
 ### Task 22: Ladder (criterion 5)
 
