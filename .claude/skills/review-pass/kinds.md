@@ -4,6 +4,8 @@ The code part is adapted from the code reviewer template in superpowers (MIT Lic
 
 Read by the reviewer of kinds spec, plan, code, security, final, combined and fix, after SKILL.md. Apply only the section for the given kind.
 
+Never wait for CI or count its state as a finding (reviewing-work, "Who waits for CI").
+
 ## Kind: spec
 
 Look for:
@@ -60,7 +62,7 @@ Code:
   "Accessibility", and check each line: if broken, Important
 - these two are the user's standing requirements: they apply where the spec
   says nothing
-- the full check's passing result for this commit is in its Proof of testing comment or the saved push output (writing-code-well, "The full check"): take it, do not run it again. No result found is Important. Run only the tests the diff touches, in the temporary clone. CI is green on this commit, and docs match the code
+- the full check's passing result for this commit is in its Proof of testing comment or the saved push output (writing-code-well, "The full check"): take it, do not run it again. No result found is Important. Run only the tests the diff touches, in the temporary clone. Docs match the code
 - in the temporary clone, break the changed code once on purpose: a test must
   fail. If none does: Important, unless only the user can check that code and
   the PR says so
@@ -84,8 +86,7 @@ The spec is finalized. Trust no box: prove every criterion yourself.
   needed.
 - No criterion is weaker or means something else than before the rewrite:
   compare with the earlier commit.
-- CI is green on the last commit of the PR. If it was skipped, as with
-  `[skip ci]`, say so: the user merges then.
+- If CI was skipped, as with `[skip ci]`, say so: the user merges then.
 
 Before "Findings", add a table with one row per criterion:
 number | proven, not proven or waiting for the user | evidence

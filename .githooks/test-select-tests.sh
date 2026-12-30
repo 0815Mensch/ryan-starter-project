@@ -113,6 +113,26 @@ starter_tool_tests='jira pr-status check-open-prs wait-job tool-folders'
   expect_due_for 'docs/a note.md'
 }
 
+return_to_main_files
+write_file tools/model-bench/README.md
+expect_due 'the README of the model benchmark only'
+return_to_main_files
+write_file tools/model-bench/judge.md
+expect_due 'a file of the model benchmark besides its README' model-bench
+return_to_main_files
+write_file tools/model-bench/template/README.md
+expect_due 'a README in a subfolder of the model benchmark' model-bench
+return_to_main_files
+write_file tools/model-bench/README.md
+write_file tools/model-bench/ModelBench/Program.cs
+expect_due 'the README with another file of the model benchmark' model-bench
+return_to_main_files
+write_file tools/model-bench/README.md
+write_file tools/shared/GitHub.cs
+# Split on purpose: one word per test.
+# shellcheck disable=SC2086
+expect_due 'the README with a shared tool file' model-bench $starter_tool_tests
+
 for file in \
   .githooks/check \
   .githooks/select-tests.sh \
