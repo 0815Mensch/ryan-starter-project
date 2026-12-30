@@ -6,7 +6,7 @@ Which model, effort level and way of working can be trusted with which kind of t
 ## From "accepted" to the first run
 On the day this was accepted no benchmark run was possible: the runner, the invented project and the tickets did not exist, and earlier code is not reused.
 
-What can start right away:
+What could start right away when this was accepted:
 
 | What | Who | Needs |
 |---|---|---|
@@ -30,7 +30,7 @@ Each stage ends with something that runs. A stage's tasks are in the [plan](work
 | Stage | Adds | Then possible | Needs the PC |
 |---|---|---|---|
 | 1 | Project, runner for Claude models without skills, 4 tickets, report | Passes and tokens on 4 tickets (choice A) | No |
-| 2 | Reviewer, with skills, Fable reference, blind scores, ladder, the other 11 tickets | All 15 tickets and every setup, for Claude models (with skills by continuous worker; the handoff comes in stage 3) | No |
+| 2 | Reviewer, with skills, Fable reference, blind scores, ladder, the other 11 tickets | All 15 tickets and every setup, for Claude models (with skills the workflow's reviews are waived there; the continuous worker and the handoff come in stage 3) | No |
 | 3 | Sandbox, local models, six wrappers, a one-ticket trial, then the screen round (first and second stage) and the finals | Local models; all six wrappers screened without and with skills, the best compared with 3 runs, and the two review methods | Yes |
 | 4 | Review test, without and with skills | How well each model reviews | For local models |
 | Last | The full run; Fable writes the comparison, a fresh Fable session reviews it | The answer to the question above | Yes |
@@ -175,7 +175,7 @@ Numbers 39 and 40 follow criterion 38.
 ### Records and the campaign
 - [ ] 42. Given a run, then its sessions and the run store their wall time; a local run also stores Ollama's version, and the proxy writes one line per request: path, prompt tokens, output tokens, milliseconds, status. Reports name differing Ollama versions.
 - [ ] 43. Given a session in Claude Code, then the runner stores the tools, MCP servers, slash commands, skills, plugins and agents of its first transcript line and stops when one differs from the fixed list of its mode (without skills, handoff, continuous, or judging, without tools). Once per machine the yardstick launch runs against the mock server, and the first request's system text and tools are compared between cloud and PC. A change to `ClaudeCommand.cs` or `PassedVariables.cs` outdates the results of Claude setups.
-- [ ] 44. Given the campaign (trial, screen, finals), then it runs from a worktree at a tagged commit, and each report prints the commit and the key hashes of the tickets and the skills.
+- [ ] 44. Given the campaign (trial, screen, finals), then it runs from a worktree at a tagged commit, and each report prints the commit, the key hashes of the tickets and one hash for each different set of the copy's skills.
 
 ### Where builds run
 - [ ] 30. Given `--builds local`, then the builds and tests the runner starts run on the computer, in a throwaway duplicate. It is refused for a setup or review with a local model. Results and reviews are kept in folders of their own for each place (the computer, the sandbox, bubblewrap), which a run elsewhere never empties or overwrites, and results built in different places are never added up. Given `--regrade`, then stored results built on the computer that are still current are graded again in the sandbox from their stored change, without a new session, and stored as sandbox results; reviews are not.

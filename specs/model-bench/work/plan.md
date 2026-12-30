@@ -1623,7 +1623,7 @@ Assert_the_launch_check_replaces_paths_dates_and_platform_lines()
 - Modify: `Running/{RepeatedRuns,FirstStage,SecondStage,Finals,RunKey,RunKeys}.cs`, `Judging/{StageReport,Report}.cs`, README
 
 **Interfaces:**
-- Produces: `StageStops` (3 more tries, 5 minutes apart, then the run is listed as skipped); `CampaignState(string Commit, bool IsChanged, IReadOnlyDictionary<string, string> TicketHashes, string SkillsHash)`, printed by every report.
+- Produces: `StageStops` (3 more tries, 5 minutes apart, then the run is listed as skipped); `CampaignState(string Commit, bool IsChanged, IReadOnlyDictionary<string, string> TicketHashes, IReadOnlyDictionary<string, IReadOnlyList<Wrapper>> SkillsHashes)`, printed by every report: one skills hash for each different set, with the wrappers it covers.
 
 - [ ] Write the failing tests (mock time); see them fail:
 
