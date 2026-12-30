@@ -52,9 +52,9 @@ Tried in a cloud session on 28 Dec 2026, bubblewrap 0.9.0, .NET SDK 10.0.116: th
 | Where | Date | Claude Code | System text | Tools |
 |---|---|---|---|---|
 | Cloud session, Linux | 30 Dec 2026 | 2.1.358 | `0c10a543b010e5d7d61720db7c09b2dc95ec84b005f102cee27371b0708a2083` | `03173e54d7a1d452ac1fe5ad290412802dd715f19c9efd5e248e31d583748e78` |
-| PC, Windows | not run yet | | | |
+| PC, Windows | 30 Dec 2026 | 2.1.356 | `0c10a543b010e5d7d61720db7c09b2dc95ec84b005f102cee27371b0708a2083` | `03173e54d7a1d452ac1fe5ad290412802dd715f19c9efd5e248e31d583748e78` |
 
-Known difference, now removed before hashing: the Windows build adds two paragraphs to the Bash tool's description ("This tool runs Git Bash" and "Git Bash converts"), and the billing line carries the Claude Code version. The check replaces the version and removes the two paragraphs, so Windows and Linux should give the same hashes with the same Claude Code version. Until the PC row is filled in with 2.1.358, this is not confirmed. The hashes of the cloud run before this change were `070778182ad41cb60f673a842a4373069a0f9e61176c9d349c68e06611631afb` and `e365bad7dfc74c835ac683e6b83706aa065cd7fba73127e0241c362b63b0571a`; they are not comparable with the new ones.
+Known difference, now removed before hashing: the Windows build adds two paragraphs to the Bash tool's description ("This tool runs Git Bash" and "Git Bash converts"), and the billing line carries the Claude Code version. The check replaces the version and removes the two paragraphs, so Windows and Linux should give the same hashes with the same Claude Code version. The PC run (Windows, Claude Code 2.1.356, on main after PR 198) and the cloud run (Linux, 2.1.358) give the same two hashes, so both hashes are confirmed equal on the two computers. The hashes of the cloud run before this change were `070778182ad41cb60f673a842a4373069a0f9e61176c9d349c68e06611631afb` and `e365bad7dfc74c835ac683e6b83706aa065cd7fba73127e0241c362b63b0571a`; they are not comparable with the new ones.
 
 ## Sandbox check
 
