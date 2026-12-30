@@ -25,7 +25,7 @@ public sealed class SkilledLocalSessionsTests
 
         ProcessRequest command = Assert.Single(run.Sandbox.Commands);
         Assert.Equal("project", ReadValue(command, "--setting-sources"));
-        Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,Skill,Agent", ReadValue(command, "--tools"));
+        Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,TodoWrite,Skill,Agent", ReadValue(command, "--tools"));
         Assert.DoesNotContain("--disable-slash-commands", command.Arguments);
         Assert.DoesNotContain("--settings", command.Arguments);
         Assert.DoesNotContain("--max-turns", command.Arguments);
@@ -133,7 +133,7 @@ public sealed class SkilledLocalSessionsTests
         Assert.NotEqual(folders[0], folders[1]);
         Assert.All(
             run.Sandbox.Commands,
-            command => Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,Skill", ReadValue(command, "--tools")));
+            command => Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,TodoWrite,Skill", ReadValue(command, "--tools")));
         Assert.Equal(new Ready(), result.Reply);
         Assert.Equal(1, result.Reviews);
     }

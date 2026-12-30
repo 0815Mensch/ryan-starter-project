@@ -41,7 +41,7 @@ public sealed class TicketRunTests : IDisposable
         RunResult result = Assert.IsType<Stored>(await RunAsync(sessions)).Result;
 
         Assert.Contains("+" + MendedLine, ReadRunFile("change.diff"), StringComparison.Ordinal);
-        Assert.Equal(recorded.Output, ReadRunFile("transcript-1.jsonl"));
+        Assert.Equal(NameLists(recorded.Output), ReadRunFile("transcript-1.jsonl"));
         Assert.True(ResultStore.TryRead(RunFolder, out RunResult? stored));
         Assert.Equivalent(result, stored, strict: true);
         Assert.Equal(3, result.Turns);
@@ -138,7 +138,7 @@ public sealed class TicketRunTests : IDisposable
         Assert.Equal(
             ["change.diff", "check.log", "result.json", "stopped.jsonl", "transcript-1.jsonl"],
             ListRunFiles());
-        Assert.Equal(Fixture.Read("session.jsonl"), ReadRunFile("transcript-1.jsonl"));
+        Assert.Equal(NameLists(Fixture.Read("session.jsonl")), ReadRunFile("transcript-1.jsonl"));
 
         await RunAsync(MockFixture("turn-cap.jsonl"));
 
@@ -274,6 +274,9 @@ public sealed class TicketRunTests : IDisposable
         Assert.Contains("`git add` and `git commit` do not work there", closedIn, StringComparison.Ordinal);
         Assert.EndsWith($"\n\n{plain}", closedIn, StringComparison.Ordinal);
     }
+
+    private static string NameLists(string output) =>
+        MockLaunch.NameMissingLists(output, MockLaunch.Expect(LaunchMode.WithoutSkills));
 
     private static MockSessions MockFixture(string name) => new MockSessions(_ => MockSessions.ReadFixture(name));
 

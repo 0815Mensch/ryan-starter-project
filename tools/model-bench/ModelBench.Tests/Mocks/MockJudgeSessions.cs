@@ -25,7 +25,9 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
     public Task<SessionRun> RunAsync(SessionRequest request)
     {
         _requests.Add(request);
-        return Task.FromResult(MockSessions.CreateRun(Answer(request.Prompt)));
+        return Task.FromResult(SessionRun.Read(
+            request,
+            MockLaunch.NameMissingLists(request, Answer(request.Prompt))));
     }
 
     public static IReadOnlyList<JudgedLetter> ReadLetters(string prompt) =>

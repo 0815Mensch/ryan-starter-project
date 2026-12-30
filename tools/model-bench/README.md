@@ -28,9 +28,10 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--judge` | [Scores the current passing changes and their references](#score-the-changes). Then [judges which review findings name the planted defect](#match-the-findings). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference` or `--self-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
 | `--review-test <list>` | Runs [the review test](#the-review-test) with each model of the comma-separated list, such as `haiku,gpt-oss:20b`. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken, and no setup | Runs the setups |
 | `--reference` | [Writes the reference solutions](#write-a-reference) of all or the named tickets. Refused with a setup, `--builds bwrap` or another of these tasks | Runs the setups |
+| `--check-launch` | [Prints the hashes of what Claude Code sends first](#how-claude-code-starts), to compare computers. Takes no other option and no setup | Runs the setups |
 | `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
 
-A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews, for a local continuous worker also how its wrapper gets subagents. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
+A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews, for a local continuous worker also how its wrapper gets subagents. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## The ladder
 
@@ -377,7 +378,7 @@ Tokens of a session that was cut off are counted from the messages it sent. They
 
 ### What a run records
 
-A run and a review store the wall time of the whole (`WallTime`) and of each session with its role (`SessionTimes`). For a local model they also store:
+A run and a review store the wall time of the whole (`WallTime`) and of each session with its role (`SessionTimes`). For each role in Claude Code they store the [lists its first session started with](#how-claude-code-starts) (`LaunchSurfaces`), as a score and a judged finding do for their judge (`LaunchSurface`). For a local model they also store:
 
 - `OllamaVersions`: what Ollama gave at `/api/version`.
 - `FirstRequest`: the API, the tool names and `temperature`, `top_p` and `top_k` (empty if not sent) of the first request the proxy passed on.
@@ -472,6 +473,16 @@ Only the variables listed in [PassedVariables.cs](ModelBench/Sessions/PassedVari
 - A login to Claude Code that depends on another variable, such as `ANTHROPIC_API_KEY`, does not work in the benchmark.
 - A password inside the proxy address (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) is passed on to the model's session.
 - The session has your rights: it can still read logins kept in files, and the environment of your other programs.
+
+## How Claude Code starts
+
+The first line Claude Code prints names its tools, MCP servers, slash commands, skills, plugins and agents. The runner compares them with fixed lists in [LaunchSurface.cs](ModelBench/Sessions/LaunchSurface.cs), one set for each kind of session: without skills, handoff, continuous, and judging, which has no tools. If a list differs or is not named, the run, review or judge call stops, names the difference and stores nothing. So a new version of Claude Code, or a new skill in this repository, needs its lists changed there first; a test compares the skills and agents.
+
+Every session with tools has the todo tool `TodoWrite`. It takes no path, so the guard does not judge it.
+
+    dotnet run --project tools/model-bench/ModelBench -- --check-launch
+
+This starts Claude Code once as a Claude setup without skills does, but with an empty settings folder and against a small server inside the runner, so no model is asked and no login is needed. It prints one hash of the system text and one of the tools in the first request, after replacing paths, dates and the lines about the platform. Call it on each computer: the same hashes mean that Claude Code tells the model the same there. If they differ, compare `launch-system.txt` and `launch-tools.json` in `bench-results/`. Do not commit them. [The results so far](../../docs/wiki/model-bench.md#claude-codes-launch).
 
 ## Its tests
 

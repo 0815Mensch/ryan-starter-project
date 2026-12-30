@@ -179,6 +179,7 @@ public sealed class TicketRun
             SessionTimes = record.Totals.Times,
             OllamaVersions = record.Totals.OllamaVersions,
             FirstRequest = record.Totals.FirstRequest,
+            LaunchSurfaces = record.Totals.LaunchSurfaces,
         };
 
     private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat, RunKey Key);

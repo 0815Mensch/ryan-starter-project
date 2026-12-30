@@ -64,6 +64,8 @@ public sealed record ReviewResult(
     public IReadOnlyList<string> OllamaVersions { get; init; } = [];
 
     public FirstRequest? FirstRequest { get; init; }
+
+    public IReadOnlyList<RoleSurface> LaunchSurfaces { get; init; } = [];
 }
 
 public sealed record ReviewSlot(string Ticket, string Case, string Setup, int Repeat);
