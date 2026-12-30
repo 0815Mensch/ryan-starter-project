@@ -35,6 +35,8 @@ public sealed record RunResult(
 
     public FirstRequest? FirstRequest { get; init; }
 
+    public IReadOnlyList<RoleSurface> LaunchSurfaces { get; init; } = [];
+
     public static FailReason ReasonFor(Grade grade, IReadOnlyList<string> flags) =>
         flags.Count == 0 ? grade.FailReason : FailReason.OutsidePath;
 
@@ -47,4 +49,20 @@ public enum BuildPlace
     Local,
     Sandbox,
     Bubblewrap,
+}
+
+public static class BuildPlaces
+{
+    private static readonly Dictionary<string, BuildPlace> ByName =
+        new Dictionary<string, BuildPlace>(StringComparer.Ordinal)
+        {
+            ["local"] = BuildPlace.Local,
+            ["sandbox"] = BuildPlace.Sandbox,
+            ["bwrap"] = BuildPlace.Bubblewrap,
+        };
+
+    public static BuildPlace Parse(string text) =>
+        ByName.TryGetValue(text, out BuildPlace place)
+            ? place
+            : throw new FormatException($"--builds needs one of: {string.Join(", ", ByName.Keys)}");
 }

@@ -14,6 +14,8 @@ public sealed class SessionTotals
 
     private readonly List<SessionTime> _times = [];
 
+    private readonly Dictionary<Role, LaunchSurface> _surfaces = [];
+
     public int Turns { get; private set; }
 
     public int ServerRequests { get; private set; }
@@ -23,6 +25,9 @@ public sealed class SessionTotals
     public IReadOnlyList<string> OllamaVersions => [.. _ollamaVersions.Order(StringComparer.Ordinal)];
 
     public IReadOnlyList<SessionTime> Times => [.. _times];
+
+    public IReadOnlyList<RoleSurface> LaunchSurfaces =>
+        [.. _surfaces.Select(entry => new RoleSurface(entry.Key, entry.Value))];
 
     public FirstRequest? FirstRequest { get; private set; }
 
@@ -41,6 +46,11 @@ public sealed class SessionTotals
         if (transcript.WrapperVersion.Length > 0)
         {
             _versions.Add(new WrapperVersion(role, transcript.WrapperVersion));
+        }
+
+        if (transcript.LaunchSurface is LaunchSurface surface)
+        {
+            _surfaces.TryAdd(role, surface);
         }
 
         Turns += transcript.Turns;

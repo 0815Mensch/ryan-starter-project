@@ -106,6 +106,34 @@ public sealed class JudgeTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_judge_with_a_differing_list_stops_and_stores_no_score()
+    {
+        _scoring.AddRun(Rough);
+        _scoring.Sessions.Answer = prompt =>
+        {
+            Finished reply = MockJudgeSessions.Reply(_scoring.Sessions.ScoreByMark(prompt));
+            LaunchSurface withTools = MockLaunch.Expect(LaunchMode.WithoutSkills);
+            return reply with { Output = MockLaunch.NameMissingLists(reply.Output, withTools) };
+        };
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        Assert.Contains("tools +Bash", Assert.IsType<JudgeStopped>(result).Reason, StringComparison.Ordinal);
+        Assert.Empty(_scoring.ReadScores());
+    }
+
+    [Fact]
+    public async Task Assert_a_score_keeps_the_lists_of_its_judge()
+    {
+        _scoring.AddRun(Rough);
+
+        await _scoring.JudgeAsync();
+
+        Assert.All(_scoring.ReadScores(), score =>
+            Assert.Equal(MockLaunch.Expect(LaunchMode.Judging).Agents.Count, score.LaunchSurface?.Agents.Count));
+    }
+
+    [Fact]
     public async Task Assert_the_judge_is_fable_at_high_effort()
     {
         _scoring.AddRun(Rough);

@@ -12,8 +12,8 @@ namespace ModelBench.Tests;
 [Collection(UsualProxyPort.Name)]
 public sealed class LocalCommandLineTests : IDisposable
 {
-    private const string MockClaude =
-        """
+    private static readonly string MockClaude =
+        $$"""
         #!/bin/bash
         cat > /dev/null
         exec 3<> /dev/tcp/127.0.0.1/11500
@@ -21,7 +21,7 @@ public sealed class LocalCommandLineTests : IDisposable
         printf 'POST /v1/messages HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n' >&3
         printf 'Content-Length: %s\r\n\r\n%s' "${#body}" "$body" >&3
         cat <&3 > /dev/null
-        echo '{"type":"system","subtype":"init","session_id":"shelf"}'
+        echo '{{MockLaunch.FormatInit(MockLaunch.ExpectInSandbox(LaunchMode.WithoutSkills))}}'
         echo '{"type":"result","terminal_reason":"completed","is_error":false,"result":"Mended."}'
         """;
 

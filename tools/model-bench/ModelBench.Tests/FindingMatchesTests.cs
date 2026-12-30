@@ -24,6 +24,8 @@ public sealed class FindingMatchesTests : IDisposable
 
     private string _answer = "1: yes";
 
+    private LaunchSurface _lists = MockLaunch.Expect(LaunchMode.Judging);
+
     private readonly MockSessions _sessions;
 
     public FindingMatchesTests()
@@ -33,7 +35,10 @@ public sealed class FindingMatchesTests : IDisposable
             path: Path.Combine(_repository.Files.BenchFolder, FindingMatches.PromptFile),
             text: "Say yes or no.");
         _sessions = new MockSessions(_ =>
-            MockReviewedRun.Finish(session: "judge", model: _judgeModel, reply: _answer));
+        {
+            Finished answer = MockReviewedRun.Finish(session: "judge", model: _judgeModel, reply: _answer);
+            return answer with { Output = MockLaunch.NameMissingLists(answer.Output, _lists) };
+        });
     }
 
     public void Dispose()
@@ -60,6 +65,28 @@ public sealed class FindingMatchesTests : IDisposable
         await MatchAsync();
 
         Assert.Equal([1, 2, 3, 4], [first, newFinding, newLine, _sessions.Requests.Count]);
+    }
+
+    [Fact]
+    public async Task Assert_a_judge_with_a_differing_list_stops_and_stores_no_match()
+    {
+        Save(caseName: Planted, findings: Named);
+        _lists = MockLaunch.Expect(LaunchMode.WithoutSkills);
+
+        MatchResult result = await MatchAsync();
+
+        Assert.Contains("tools +Bash", Assert.IsType<MatchStopped>(result).Reason, StringComparison.Ordinal);
+        Assert.Empty(Matches);
+    }
+
+    [Fact]
+    public async Task Assert_a_match_keeps_the_lists_of_its_judge()
+    {
+        Save(caseName: Planted, findings: Named);
+
+        await MatchAsync();
+
+        Assert.Equal(_lists.Agents.Count, Assert.Single(Matches).LaunchSurface?.Agents.Count);
     }
 
     [Fact]

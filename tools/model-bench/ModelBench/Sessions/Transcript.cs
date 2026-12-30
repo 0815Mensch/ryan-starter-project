@@ -21,6 +21,8 @@ public sealed record Transcript(
 
     public bool CountsEveryRequest { get; init; }
 
+    public LaunchSurface? LaunchSurface { get; init; }
+
     public int Compactions { get; private init; }
 
     public int Requests => Messages.Count + Compactions;
@@ -53,6 +55,7 @@ public sealed record Transcript(
             RateLimit: SelectType(events, "rate_limit_event").Select(ReadRateLimit).LastOrDefault(),
             HasUnreadableLines: events.Length < lines.Length)
         {
+            LaunchSurface = init.ValueKind == JsonValueKind.Object ? LaunchSurface.Read(init) : null,
             Compactions = SelectType(events, "user").Count(IsCompaction),
         };
     }
