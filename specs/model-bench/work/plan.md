@@ -1400,11 +1400,11 @@ public void Assert_the_report_shows_the_review_figures_per_model_level_and_wrapp
 ```csharp
 Assert_a_rehearsal_has_one_run_for_every_wrapper_and_skill_mode_it_supports()
     // folder names, m = gpt-oss=20b@nothink, in this order: m, m+skills, m+skills-continuous, m~opencode,
-    // m+skills~opencode, m~codex, m+skills~codex, m~pi, m+skills~pi, m~qwen, m~goose, m+skills~goose
+    // m+skills~opencode, m~codex, m+skills~codex, m~pi, m+skills~pi, m~qwen, m+skills~qwen, m~goose, m+skills~goose
 Assert_a_stored_run_passes_unless_the_wrapper_or_the_model_server_broke(FailReason reason)   // theory, all reasons
 Assert_a_stored_run_in_which_the_model_gave_no_output_fails()
-Assert_a_setup_that_stops_waits_or_throws_does_not_stop_the_rest()                           // 12 calls, false
-Assert_the_summary_names_every_setup_with_its_outcome()                 // "11 of 12 setups passed."
+Assert_a_setup_that_stops_waits_or_throws_does_not_stop_the_rest()                           // 13 calls, false
+Assert_the_summary_names_every_setup_with_its_outcome()                 // "12 of 13 setups passed."
 Assert_the_list_names_the_setups_and_runs_nothing()                     // exit Done, no session, no results folder
 Assert_the_list_shows_the_short_limits_and_the_results_folder()
 Assert_the_model_can_be_written_as_a_results_folder_writes_it()

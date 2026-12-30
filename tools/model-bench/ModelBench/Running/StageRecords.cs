@@ -1,6 +1,7 @@
 using ModelBench.Judging;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
+using ModelBench.Sessions.Wrappers.Skills;
 
 namespace ModelBench.Running;
 
@@ -43,7 +44,10 @@ public sealed class StageRecords(string resultsFolder)
         }
     }
 
-    public Setup[] CompleteSetups(IReadOnlyList<Setup> setups, BuildPlace place)
+    public Setup[] CompleteSetups(
+        IReadOnlyList<Setup> setups,
+        BuildPlace place,
+        SkillsLaunches skillsLaunches)
     {
         Winners recorded = setups.Any(setup => setup.Wrapper is NotNamed && setup.HasLocalRole)
             ? ReadWinners()
@@ -52,7 +56,7 @@ public sealed class StageRecords(string resultsFolder)
         string? refusal = complete
             .SelectMany(setup => new[]
             {
-                setup.RefuseUnbuilt(),
+                setup.RefuseUnbuilt(skillsLaunches),
                 setup.RefuseSecondReviewer(),
                 setup.RefusePlace(place),
             })

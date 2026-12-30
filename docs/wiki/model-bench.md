@@ -152,6 +152,7 @@ Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session 
 | Goose | 1.64.0 | yes | yes | `edit`, `load_skill`, `read_image`, `shell`, `tree`, `write` |
 | Codex CLI | 0.180.0 | yes | yes, read with its shell: it has no skill tool | `exec_command`, `write_stdin`, `message_user`, `view_image`, `goals` |
 | Pi | 1.12.0 | yes | yes, read with `read` (Pi has no skill tool) | `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls` |
+| Qwen Code | 0.32.0 | yes | yes | `edit`, `glob`, `grep_search`, `read_file`, `run_shell_command`, `skill`, `tool_call`, `tool_search`, `write_file` |
 
 - OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
 - A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
@@ -170,5 +171,10 @@ Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session 
 - A call of a `subagent` tool was answered as not found, and no request came from it.
 - A system prompt in the copy's `.pi` and a skill in its `.agents` were not loaded.
 - Pi asked no other host through the proxy settings.
+- For Qwen Code the folder held only the files the with-skills copy takes, not a whole clone, and the session was started by `QwenSkillsLaunch`.
+- Qwen Code does not read `.claude/skills`. It reads `.agents/skills` of its home folder, where the runner copies them. Its bundled skills are turned off by `skills.disabledLevels`: loading one fails.
+- Qwen Code started the server of a `.mcp.json` planted in the copy. With `mcp.excluded` it did not. The copy has no `.mcp.json` unless a session writes it. It does hold the repository's `.claude/settings.json`, and Qwen Code did not run a hook in it.
+- A call of Qwen Code's `agent` tool was refused, directly and through `tool_call`, and no request came from it.
+- Qwen Code asked no other host.
 
 [Back to wiki home](../README.md)
