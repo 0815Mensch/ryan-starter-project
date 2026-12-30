@@ -10,11 +10,12 @@ public static class OutsidePaths
         new Dictionary<string, Func<JsonElement, GivenPath, IEnumerable<GivenPath>>>(StringComparer.Ordinal)
         {
             [nameof(SessionTool.Bash)] = (input, copy) => CommandPaths.ReadPaths(input.ReadText("command"), copy),
-            [nameof(SessionTool.Read)] = ReadFile,
+            [nameof(SessionTool.Read)] = (input, copy) => ReadFile(input, copy with { IsReadOnly = true }),
             [nameof(SessionTool.Edit)] = ReadFile,
             [nameof(SessionTool.Write)] = ReadFile,
-            [nameof(SessionTool.Glob)] = ReadGlob,
-            [nameof(SessionTool.Grep)] = (input, copy) => [copy with { Text = input.ReadText("path") }],
+            [nameof(SessionTool.Glob)] = (input, copy) => ReadGlob(input, copy with { IsReadOnly = true }),
+            [nameof(SessionTool.Grep)] = (input, copy) =>
+                [copy with { Text = input.ReadText("path"), IsReadOnly = true }],
         };
 
     public static IReadOnlyList<string> FindInCalls(IReadOnlyList<ToolCall> calls, PathScope scope) =>
