@@ -67,7 +67,10 @@ public sealed partial record ExpectedArgument
                     "--filter-class", "--filter-method", "--filter-namespace",
                 ],
                 pattern: [],
-                path: ["-o", "--output"])),
+                path: ["-o", "--output"]))
+            {
+                MaxJoinedLetters = 1,
+            },
             ["git"] = new ProgramArguments(Argument.Path, CreateOptions(
                 text: ["-m", "--message", "--grep", "-S", "-G"],
                 pattern: [],
@@ -140,21 +143,15 @@ public sealed partial record ExpectedArgument
     private GivenOption ReadOption(string word)
     {
         Match parts = OptionParts().Match(word);
-        bool hasValue = parts.Groups["value"].Success;
-        if (Program.Options.TryGetValue(parts.Groups["name"].Value, out Argument kind))
-        {
-            return new GivenOption(kind, hasValue, LettersToRemove: 0);
-        }
-
-        return hasValue
-            ? new GivenOption(FindLetter(parts.Groups["letter"]), HasValue: true, LettersToRemove: 0)
-            : ReadJoinedLetters(word);
+        return Program.Options.TryGetValue(parts.Groups["name"].Value, out Argument kind)
+            ? new GivenOption(kind, parts.Groups["value"].Success, LettersToRemove: 0)
+            : ReadFirstLetterWithValue(word);
     }
 
-    // As in `-nf/etc/x`: the first letter that takes a value takes all that follows it.
-    private GivenOption ReadJoinedLetters(string word)
+    private GivenOption ReadFirstLetterWithValue(string word)
     {
         Capture? taker = JoinedLetters().Match(word).Groups["letter"].Captures
+            .Take(Program.MaxJoinedLetters)
             .FirstOrDefault(letter => FindLetter(letter) != Argument.None);
         if (taker is null)
         {
@@ -170,7 +167,7 @@ public sealed partial record ExpectedArgument
     private Argument FindLetter(Capture letter) =>
         Program.Options.GetValueOrDefault($"-{letter.Value}", Argument.None);
 
-    [GeneratedRegex(@"\A(?<name>-\w*(?<letter>\w)|--[\w-]+)((?<value>[=:].*)|\z)",
+    [GeneratedRegex(@"\A(?<name>--?[\w-]+)((?<value>[=:].*)|\z)",
         RegexOptions.ExplicitCapture | RegexOptions.Singleline)]
     private static partial Regex OptionParts();
 
@@ -179,7 +176,10 @@ public sealed partial record ExpectedArgument
 
     private sealed record GivenOption(Argument Kind, bool HasValue, int LettersToRemove);
 
-    private sealed record ProgramArguments(Argument First, IReadOnlyDictionary<string, Argument> Options);
+    private sealed record ProgramArguments(Argument First, IReadOnlyDictionary<string, Argument> Options)
+    {
+        public int MaxJoinedLetters { get; init; } = int.MaxValue;
+    }
 }
 
 public enum Argument

@@ -21,9 +21,7 @@ public sealed class ComparedCopyTests : IDisposable
     {
         MockSkills.Write(_repository.Files);
         _installMark = Path.Combine(_work.Path, "installed");
-        TestFile.Write(
-            Path.Combine(_repository.Files.Root, ".githooks/install"),
-            $"echo installed >> '{_installMark.Replace('\\', '/')}'\n");
+        MockSkills.WriteInstallThatLeaves(_installMark, _repository.Files);
         _written = Workspace.Create(_repository.Files, _repository.ReadTicket(), _work, CopyKind.WithSkills);
     }
 
