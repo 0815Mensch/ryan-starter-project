@@ -63,21 +63,7 @@ internal sealed class MockScoring : IDisposable
     public ReviewResult SavePlantedReview(string findings)
     {
         Ticket ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
-        ReviewCase reviewCase = ReviewCases.Of(ticket).Single(found => found.Name == "planted-1");
-        RunKey ticketKey = new RunKey(Ticket: RunKey.HashTicket(Files, ticket), Shared: "shared");
-        ReviewResult review = new ReviewResult(
-            Ticket: ticket.Name,
-            Case: reviewCase.Name,
-            Setup: "haiku@low",
-            Repeat: 1,
-            Key: RunKey.ForCase(ticketKey, reviewCase),
-            Verdict: ReviewVerdict.NotClean,
-            Findings: findings,
-            Reason: FailReason.None,
-            Usage: [],
-            ServerRequests: 0,
-            Versions: [],
-            Place: BuildPlace.Sandbox);
+        ReviewResult review = MockReviewResults.Create(Files, ticket, caseName: "planted-1", findings: findings);
         new ReviewStore(ResultsFolder).Save(review);
         return review;
     }

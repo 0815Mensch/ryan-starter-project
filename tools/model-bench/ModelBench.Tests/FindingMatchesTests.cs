@@ -240,24 +240,8 @@ public sealed class FindingMatchesTests : IDisposable
             Verdict = findings.Length == 0 ? ReviewVerdict.Clean : ReviewVerdict.NotClean,
         }));
 
-    private ReviewResult Create(string caseName, string findings)
-    {
-        ReviewCase reviewCase = ReviewCases.Of(_ticket).Single(found => found.Name == caseName);
-        RunKey ticketKey = new RunKey(Ticket: RunKey.HashTicket(_repository.Files, _ticket), Shared: "shared");
-        return new ReviewResult(
-            Ticket: _ticket.Name,
-            Case: caseName,
-            Setup: "haiku@low",
-            Repeat: 1,
-            Key: RunKey.ForCase(ticketKey, reviewCase),
-            Verdict: ReviewVerdict.NotClean,
-            Findings: findings,
-            Reason: FailReason.None,
-            Usage: [],
-            ServerRequests: 0,
-            Versions: [],
-            Place: BuildPlace.Sandbox);
-    }
+    private ReviewResult Create(string caseName, string findings) =>
+        MockReviewResults.Create(_repository.Files, _ticket, caseName, findings);
 
     private Task<MatchResult> MatchAsync() => MatchAsync(_sessions);
 

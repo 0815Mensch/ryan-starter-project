@@ -311,12 +311,13 @@ public sealed class JudgeRun(
 {
     public async Task<ExitCode> RunAsync(RunCommand command)
     {
-        ExitCode scored = await new JudgeCommand(files, sessions, resolveModelAsync, output).RunAsync(command);
-        if (scored != ExitCode.Done)
+        JudgeResult scoring = await new JudgeCommand(files, sessions, resolveModelAsync, output).ScoreAsync(command);
+        if (scoring is JudgeStopped)
         {
-            return scored;
+            return ExitCode.Stopped;
         }
 
+        ExitCode scored = JudgeCommand.ExitCodeOf(scoring);
         TimeSpan sessionLimit = TimeSpan.FromMinutes(command.Limits.SessionMinutes);
         JudgeOptions options = new JudgeOptions(command.ResultsFolder, sessionLimit, Random.Shared, output);
         MatchResult matched = await new FindingMatches(files, sessions, resolveModelAsync, options).RunAsync();
