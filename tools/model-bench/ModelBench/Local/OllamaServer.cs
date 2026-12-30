@@ -11,6 +11,10 @@ public sealed class OllamaServer(HttpClient client)
 
     private const string AnyRun = "a run";
 
+    private readonly object _versionLock = new object();
+
+    private Task<string>? _version;
+
     public static readonly Uri UsualAddress =
         new UriBuilder(Uri.UriSchemeHttp, IPAddress.Loopback.ToString(), UsualPort).Uri;
 
@@ -27,7 +31,42 @@ public sealed class OllamaServer(HttpClient client)
             : throw Refuse(model, "it names no context size for the loaded model");
     }
 
+    // Asked once per server. A failed ask is forgotten, so that the next call asks again.
     public async Task<string> VersionAsync()
+    {
+        Task<string> asked = StartVersionAsk();
+        try
+        {
+            return await asked;
+        }
+        catch (Exception)
+        {
+            ForgetVersion(asked);
+            throw;
+        }
+    }
+
+    private Task<string> StartVersionAsk()
+    {
+        lock (_versionLock)
+        {
+            _version ??= AskVersionAsync();
+            return _version;
+        }
+    }
+
+    private void ForgetVersion(Task<string> failed)
+    {
+        lock (_versionLock)
+        {
+            if (ReferenceEquals(_version, failed))
+            {
+                _version = null;
+            }
+        }
+    }
+
+    private async Task<string> AskVersionAsync()
     {
         string answer = await AskAsync(AnyRun, () => client.GetAsync(new Uri("api/version", UriKind.Relative)));
         string version = JsonElement.Parse(answer).ReadText("version");
