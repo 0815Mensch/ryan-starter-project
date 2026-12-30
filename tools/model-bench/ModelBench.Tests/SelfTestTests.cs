@@ -3,6 +3,7 @@ using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
+using Ready = ModelBench.Authoring.Ready;
 
 namespace ModelBench.Tests;
 
