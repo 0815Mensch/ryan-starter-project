@@ -76,24 +76,12 @@ public sealed class QwenSkillsLaunch : IWrapperLaunch
             }
         }
 
-        CopyPlainFiles(source, Path.Combine(homeFolder, ".agents", "skills"));
-    }
-
-    private static void CopyPlainFiles(DirectoryInfo source, string target)
-    {
-        Directory.CreateDirectory(target);
-        foreach (FileSystemInfo entry in source.EnumerateFileSystemInfos()
-            .Where(entry => !FileSystemEntries.IsLink(entry.Attributes)))
+        string target = Path.Combine(homeFolder, ".agents", "skills");
+        foreach (string file in FileSystemEntries.ListPlainFiles(source.FullName))
         {
-            string copied = Path.Combine(target, entry.Name);
-            if (entry is DirectoryInfo folder)
-            {
-                CopyPlainFiles(folder, copied);
-            }
-            else
-            {
-                File.Copy(entry.FullName, copied);
-            }
+            string copied = Path.Combine(target, file);
+            Directory.CreateDirectory(Path.Combine(copied, ".."));
+            File.Copy(Path.Combine(source.FullName, file), copied);
         }
     }
 }
