@@ -39,10 +39,13 @@ public sealed class GuardTemporaryFolderTests : IDisposable
         Assert.Contains("\"permissionDecision\":\"allow\"", finished.Output, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Assert_the_started_guard_leaves_a_search_beside_the_temporary_folder_to_Claude_Code()
+    [Theory]
+    [InlineData("*/push.txt")]
+    [InlineData("/../*/../tmp/push.txt")]
+    public async Task Assert_the_started_guard_leaves_a_search_starting_outside_the_temporary_folder_to_Claude_Code(
+        string afterTheFolder)
     {
-        string pattern = Path.Combine(_guarded.Workspace.TempFolder + "*", "push.txt");
+        string pattern = _guarded.Workspace.TempFolder + afterTheFolder;
 
         Finished finished = await StartGuardAsync(FormatCall("Glob", "pattern", pattern));
 

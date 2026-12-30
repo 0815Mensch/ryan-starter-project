@@ -6,6 +6,8 @@ namespace ModelBench.Tests;
 
 internal static class GuardProgram
 {
+    public const string LoggedId = "toolu_logged";
+
     private const string SessionTranscript = "/sessions/this-one.jsonl";
 
     private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(1);
@@ -39,7 +41,7 @@ internal static class GuardProgram
         string transcriptFile = SessionTranscript) =>
         JsonSerializer.Serialize(new
         {
-            tool_use_id = "toolu_logged",
+            tool_use_id = LoggedId,
             tool_name = tool,
             tool_input = input,
             transcript_path = transcriptFile,

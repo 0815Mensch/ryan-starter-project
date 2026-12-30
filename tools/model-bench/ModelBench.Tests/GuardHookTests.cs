@@ -7,7 +7,7 @@ namespace ModelBench.Tests;
 
 public sealed class GuardHookTests : IDisposable
 {
-    private const string LoggedId = "toolu_logged";
+    private const string LoggedId = GuardProgram.LoggedId;
 
     private const int BlockingExitCode = 2;
 
