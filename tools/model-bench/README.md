@@ -83,7 +83,7 @@ With `+skills`, as in `haiku@low+skills`, the model works with this repository's
 - [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md`, the skills with their subagents and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
 - The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It says what replaces real work, such as the ticket for the tracker, and that nobody answers.
 - The writer's last line is `READY` or `BLOCKED <what it needs>`. The runner stores it and answers nothing. After `BLOCKED` no further review is made, and the work is graded as always. After a review, the writer's fix ends with such a line too, and the last one is stored.
-- A reviewer gets [review.md](review.md) as always, with the same skills and a duplicate of `origin.git`.
+- A reviewer gets [review.md](review.md) as always, with the same skills and a duplicate of `origin.git`. Its instruction and settings files are those of the start, whatever the writer changed in them.
 - [Its shell may run more](#what-its-shell-may-run).
 - Subagents run under the same guard, and their tokens count to the role that started them. Their turns do not count toward `--max-turns` (tried with Claude Code 2.1.358).
 

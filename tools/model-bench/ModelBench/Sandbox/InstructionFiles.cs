@@ -34,4 +34,6 @@ public static class InstructionFiles
             ".fdignore",
         ],
         StringComparer.OrdinalIgnoreCase);
+
+    public static bool Contain(string file) => Array.Exists(file.Split('/'), Names.Contains);
 }
