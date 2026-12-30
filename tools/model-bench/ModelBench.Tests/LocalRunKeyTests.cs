@@ -52,6 +52,21 @@ public sealed class LocalRunKeyTests : IDisposable
     }
 
     [Theory]
+    [InlineData("ModelBench.Sessions.Wrappers.Skills.SkillsLaunches.cs")]
+    [InlineData("ModelBench.Running.SkillCopy.cs")]
+    [InlineData("ModelBench.Running.WriterBrief.cs")]
+    public void Assert_a_skills_file_changes_only_with_skills_keys(string file)
+    {
+        RuleSource source = Assert.Single(RuleSource.ReadEmbedded(), entry => entry.Name == file);
+        RuleSource[] changed = [source with { Text = source.Text + "changed" }];
+        RunInputs bare = CreateInputs("gpt-oss:20b") with { RuleSources = [source] };
+        RunInputs skilled = CreateInputs("gpt-oss:20b+skills") with { RuleSources = [source] };
+
+        Assert.Equal(RunKey.Of(bare), RunKey.Of(bare with { RuleSources = changed }));
+        Assert.NotEqual(RunKey.Of(skilled), RunKey.Of(skilled with { RuleSources = changed }));
+    }
+
+    [Theory]
     [InlineData("gpt-oss:20b")]
     [InlineData("haiku/gpt-oss:20b")]
     [InlineData("gpt-oss:20b/haiku")]

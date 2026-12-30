@@ -14,6 +14,8 @@ public sealed partial record ExpectedArgument
         "-m", "--max-count",
     ];
 
+    private static readonly string[] GitFormatOptions = ["--format", "--pretty"];
+
     private static readonly Dictionary<string, Argument> GrepOptions = CreateOptions(
         text: [.. ContextOptions, "-d", "-D", "--include", "--exclude", "--exclude-dir"],
         pattern: ["-e", "--regexp"],
@@ -43,7 +45,7 @@ public sealed partial record ExpectedArgument
                 ],
                 pattern: ["-e", "--regexp"],
                 path: ["-f", "--file"],
-                noPattern: "--files")),
+                standalone: "--files")),
             ["sed"] = new ProgramArguments(Argument.Pattern, CreateOptions(
                 text: [],
                 pattern: ["-e", "--expression"],
@@ -65,11 +67,15 @@ public sealed partial record ExpectedArgument
                     "--filter-class", "--filter-method", "--filter-namespace",
                 ],
                 pattern: [],
-                path: [])),
+                path: ["-o", "--output"]))
+            {
+                MaxJoinedLetters = 0,
+            },
             ["git"] = new ProgramArguments(Argument.Path, CreateOptions(
-                text: ["-m", "--message", "--format", "--pretty", "--grep", "-S", "-G"],
+                text: ["-m", "--message", "--grep", "-S", "-G"],
                 pattern: [],
-                path: [])),
+                path: [],
+                standalone: GitFormatOptions)),
         };
 
     public static readonly ExpectedArgument FirstOfCommand = new ExpectedArgument();
@@ -88,7 +94,7 @@ public sealed partial record ExpectedArgument
     {
         { RedirectTarget: not Argument.None } => RedirectTarget,
         { OptionValue: not Argument.None } => OptionValue,
-        _ when IsOption(word) => FindOption(word) == Argument.None ? Argument.Path : FindOption(word),
+        _ when IsOption(word) => ReadOption(word) is { Kind: not Argument.None } option ? option.Kind : Argument.Path,
         _ => Positional,
     };
 
@@ -101,49 +107,79 @@ public sealed partial record ExpectedArgument
             OptionValue = Argument.None,
             Positional = Argument.Path,
         },
-        _ when IsOption(word) => AfterOption(FindOption(word), HasValue(word)),
+        _ when IsOption(word) => AfterOption(ReadOption(word)),
         { Positional: Argument.Text } => this,
         { Positional: Argument.Path } when Programs.TryGetValue(word, out ProgramArguments? program) =>
             this with { Program = program, Positional = program.First },
         _ => this with { Positional = Argument.Path },
     };
 
+    public string RemoveJoinedLetters(string word)
+    {
+        bool isValue = RedirectTarget != Argument.None || OptionValue != Argument.None;
+        return isValue || !IsOption(word) ? word : word[ReadOption(word).LettersToRemove..];
+    }
+
     private static Dictionary<string, Argument> CreateOptions(
         string[] text,
         string[] pattern,
         string[] path,
-        params string[] noPattern) =>
+        params string[] standalone) =>
         text.Select(name => KeyValuePair.Create(name, Argument.Text))
             .Concat(pattern.Select(name => KeyValuePair.Create(name, Argument.Pattern)))
             .Concat(path.Select(name => KeyValuePair.Create(name, Argument.Path)))
-            .Concat(noPattern.Select(name => KeyValuePair.Create(name, Argument.NoPattern)))
+            .Concat(standalone.Select(name => KeyValuePair.Create(name, Argument.Standalone)))
             .ToDictionary(StringComparer.Ordinal);
 
     private static bool IsOption(string word) => word.StartsWith('-');
 
-    private static bool HasValue(string word) => OptionParts().Match(word).Groups["value"].Success;
-
-    private ExpectedArgument AfterOption(Argument kind, bool hasValue) => kind switch
+    private ExpectedArgument AfterOption(GivenOption option) => option switch
     {
-        Argument.NoPattern => this with { Positional = Argument.Path },
-        Argument.Pattern or Argument.Path when hasValue => this with { Positional = Argument.Path },
-        _ => this with { OptionValue = hasValue ? Argument.None : kind },
+        { Kind: Argument.Standalone } => this with { Positional = Argument.Path },
+        { Kind: Argument.Pattern or Argument.Path, HasValue: true } => this with { Positional = Argument.Path },
+        _ => this with { OptionValue = option.HasValue ? Argument.None : option.Kind },
     };
 
-    private Argument FindOption(string word)
+    private GivenOption ReadOption(string word)
     {
         Match parts = OptionParts().Match(word);
-        string lastOfJoinedLetters = $"-{parts.Groups["letter"].Value}";
         return Program.Options.TryGetValue(parts.Groups["name"].Value, out Argument kind)
-            ? kind
-            : Program.Options.GetValueOrDefault(lastOfJoinedLetters, Argument.None);
+            ? new GivenOption(kind, parts.Groups["value"].Success, LettersToRemove: 0)
+            : ReadFirstLetterWithValue(word);
     }
 
-    [GeneratedRegex(@"\A(?<name>-\w*(?<letter>\w)|--[\w-]+)((?<value>[=:].*)|\z)",
+    private GivenOption ReadFirstLetterWithValue(string word)
+    {
+        Capture? taker = JoinedLetters().Match(word).Groups["letter"].Captures
+            .Take(Program.MaxJoinedLetters)
+            .FirstOrDefault(letter => FindLetter(letter) != Argument.None);
+        if (taker is null)
+        {
+            return new GivenOption(Argument.None, HasValue: false, LettersToRemove: 0);
+        }
+
+        int end = taker.Index + taker.Length;
+        return end == word.Length
+            ? new GivenOption(FindLetter(taker), HasValue: false, LettersToRemove: 0)
+            : new GivenOption(FindLetter(taker), HasValue: true, LettersToRemove: end);
+    }
+
+    private Argument FindLetter(Capture letter) =>
+        Program.Options.GetValueOrDefault($"-{letter.Value}", Argument.None);
+
+    [GeneratedRegex(@"\A(?<name>--?[\w-]+)((?<value>[=:].*)|\z)",
         RegexOptions.ExplicitCapture | RegexOptions.Singleline)]
     private static partial Regex OptionParts();
 
-    private sealed record ProgramArguments(Argument First, IReadOnlyDictionary<string, Argument> Options);
+    [GeneratedRegex(@"\A-(?<letter>\w)+", RegexOptions.ExplicitCapture)]
+    private static partial Regex JoinedLetters();
+
+    private sealed record GivenOption(Argument Kind, bool HasValue, int LettersToRemove);
+
+    private sealed record ProgramArguments(Argument First, IReadOnlyDictionary<string, Argument> Options)
+    {
+        public int MaxJoinedLetters { get; init; } = int.MaxValue;
+    }
 }
 
 public enum Argument
@@ -152,6 +188,6 @@ public enum Argument
     Path,
     Folder,
     Pattern,
-    NoPattern,
+    Standalone,
     Text,
 }

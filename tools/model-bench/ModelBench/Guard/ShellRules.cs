@@ -1,22 +1,19 @@
 using System.Text.RegularExpressions;
-using ModelBench.Copies;
 using ModelBench.Sessions;
 
 namespace ModelBench.Guard;
 
 public static partial class ShellRules
 {
-    private const string CheckFile = ".githooks/check";
-
-    private static readonly Dictionary<string, string> TrustedGitOnly =
-        new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["GIT_CONFIG_NOSYSTEM"] = "1",
-            ["GIT_NO_REPLACE_OBJECTS"] = "1",
-        };
-
     public static ShellDecision Judge(string command, ShellScope scope) =>
-        scope.Wrapper.IsSandbox ? new Allowed() : JudgeByList(command, scope);
+        Judge(command, scope, currentFolder: scope.Copy);
+
+    public static ShellDecision Judge(string command, ShellScope scope, string currentFolder) => scope switch
+    {
+        { Wrapper.IsSandbox: true } => new Allowed(),
+        { Skills: SkillSet.None, CanBuild: true } => JudgeByList(command, scope),
+        _ => CommandChain.Judge(command, scope, currentFolder),
+    };
 
     private static ShellDecision JudgeByList(string command, ShellScope scope)
     {
@@ -43,7 +40,7 @@ public static partial class ShellRules
         ShellToken[] program = [.. steps.TakeWhile(step => step.Kind != TokenKind.Pipe)];
         string filters = string.Join(' ', steps.Skip(program.Length).Select(DescribeFilterPart));
         bool isOneProgram = Array.TrueForAll(program, step => step.Kind == TokenKind.Word);
-        return isOneProgram && CutsOutputOnly().IsMatch(filters) && scope.CanBuild
+        return isOneProgram && CutsOutputOnly().IsMatch(filters)
             ? JudgeProgram([.. program.Select(step => step.Text)], scope)
             : RefuseUnlisted(scope);
     }
@@ -58,35 +55,20 @@ public static partial class ShellRules
     private static ShellDecision JudgeProgram(string[] words, ShellScope scope) => words switch
     {
         ["dotnet", .. string[] arguments] when DotnetArguments.AreAllowed(arguments, scope.Copy) => new Allowed(),
-        ["sh" or "bash", string script] when ShellPath.AreSame(script, CheckFile, scope.Copy) => JudgeCheck(scope),
+        ["sh" or "bash", string script] when ShellPath.AreSame(script, StartScripts.CheckFile, scope.Copy) =>
+            StartScripts.JudgeCheck(scope, scope.Copy),
         _ => RefuseUnlisted(scope),
     };
 
-    private static ShellDecision JudgeCheck(ShellScope scope)
-    {
-        string script = Path.Combine(scope.Copy, CheckFile);
-        return File.Exists(script) && HashNow(script, scope) == HashAtStart(scope)
-            ? new Allowed()
-            : new Refused($"{CheckFile} was changed, so it may not run. Put its first text back.");
-    }
-
-    private static string HashNow(string script, ShellScope scope) =>
-        Git.Run(scope.Copy, TrustedGitOnly, "hash-object", "--no-filters", "--", script);
-
-    private static string HashAtStart(ShellScope scope) =>
-        Git.Run(scope.Copy, TrustedGitOnly, "rev-parse", "--verify", $"{scope.StartTree}:{CheckFile}");
-
     private static Refused RefuseUnlisted(ShellScope scope) => new Refused(
-        scope.CanBuild
-            ? $"""
-              This shell runs only these commands, one per call:
-              - dotnet build, dotnet test or dotnet restore, with a project of this folder,
-                -c, -v, --no-restore, --no-build, --filter-class or --filter-method
-              - sh {CheckFile}
-              Before it may stand: cd "{scope.Copy}" &&. After it: 2>&1, 2>/dev/null, | head -n 20 or | tail -n 20.
-              Read, search and change files with your file tools.
-              """
-            : "This shell runs no command. Read and search files with your file tools.");
+        $"""
+         This shell runs only these commands, one per call:
+         - dotnet build, dotnet test or dotnet restore, with a project of this folder,
+           -c, -v, --no-restore, --no-build, --filter-class or --filter-method
+         - sh {StartScripts.CheckFile}
+         Before it may stand: cd "{scope.Copy}" &&. After it: 2>&1, 2>/dev/null, | head -n 20 or | tail -n 20.
+         Read, search and change files with your file tools.
+         """);
 
     [GeneratedRegex(@"\A(\| (head|tail)( -n ?\d+| -\d+)?( (?=\|)|\z))*\z", RegexOptions.ExplicitCapture)]
     private static partial Regex CutsOutputOnly();

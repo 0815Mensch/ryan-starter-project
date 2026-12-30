@@ -20,11 +20,6 @@ public static class ClaudeCommand
 
     public static ProcessRequest Build(SessionRequest request, IReadOnlyDictionary<string, string> environment)
     {
-        if (request.Skills != SkillSet.None)
-        {
-            throw new NotSupportedException("A session with skills is not built yet.");
-        }
-
         IReadOnlyDictionary<string, string> isolated = IsolateEnvironment(request, environment);
         return new ProcessRequest(
             FileName: LocateProgram(isolated),
@@ -42,19 +37,20 @@ public static class ClaudeCommand
         "--verbose",
         "--model", request.Model.IsLocal ? request.Model.Name : request.ExactModel,
         .. ListOption("--effort", request.Model.IsThinkingSwitch ? "" : request.Model.Level),
-        "--max-turns", request.TurnsLeft.ToString(CultureInfo.InvariantCulture),
+        .. ListOption("--max-turns", FormatTurns(request)),
         "--permission-mode", permissionMode,
-        "--setting-sources", "",
+        "--setting-sources", HasSkills(request) ? "project" : "",
         "--strict-mcp-config",
-        "--disable-slash-commands",
-        "--tools", ListTools(request.Role),
+        .. HasSkills(request) ? Array.Empty<string>() : ["--disable-slash-commands"],
+        "--tools", ListTools(request),
         .. ListOption("--settings", request.SettingsFile),
         .. ListOption("--resume", request.ResumeId),
     ];
 
-    public static void TurnOffExtras(IDictionary<string, string> environment)
+    public static void TurnOffExtras(IDictionary<string, string> environment, SkillSet skills)
     {
-        environment["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = On;
+        environment[
+            skills == SkillSet.Full ? "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS" : "CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = On;
         environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = On;
         environment["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = On;
     }
@@ -75,7 +71,7 @@ public static class ClaudeCommand
             isolated[name] = request.TempFolder;
         }
 
-        TurnOffExtras(isolated);
+        TurnOffExtras(isolated, request.Skills);
         BuildServers.TurnOff(isolated);
         return isolated;
     }
@@ -90,8 +86,20 @@ public static class ClaudeCommand
         return candidates.FirstOrDefault(File.Exists, ProgramNames[0]);
     }
 
-    private static string ListTools(Role role) =>
-        role == Role.Judge ? "" : string.Join(',', Enum.GetNames<SessionTool>());
+    private static string ListTools(SessionRequest request)
+    {
+        string[] skillTools = HasSkills(request) ? ["Skill", "Agent"] : [];
+        return request.Role == Role.Judge
+            ? ""
+            : string.Join(',', Enum.GetNames<SessionTool>().Concat(skillTools));
+    }
+
+    private static string FormatTurns(SessionRequest request) =>
+        HasSkills(request) && request.Model.IsLocal
+            ? ""
+            : request.TurnsLeft.ToString(CultureInfo.InvariantCulture);
+
+    private static bool HasSkills(SessionRequest request) => request.Skills == SkillSet.Full;
 
     private static string[] ListOption(string name, string value) => value.Length == 0 ? [] : [name, value];
 }

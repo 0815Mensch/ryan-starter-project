@@ -88,6 +88,12 @@ public sealed class WrapperSetupTests
     public void Assert_a_wrapper_that_is_not_built_is_refused(string setup, string missing) =>
         Assert.Contains(missing, Setup.Parse(setup).RefuseUnbuilt(), StringComparison.Ordinal);
 
+    [Theory]
+    [InlineData("gpt-oss:20b+skills~codex")]
+    [InlineData("haiku/gpt-oss:20b+skills~codex")]
+    public void Assert_skills_with_a_local_role_outside_claude_code_are_refused(string setup) =>
+        Assert.Contains("skills in the wrapper codex", Setup.Parse(setup).RefuseUnbuilt(), StringComparison.Ordinal);
+
     [Fact]
     public void Assert_a_reviewer_for_a_local_writer_outside_claude_code_is_refused()
     {

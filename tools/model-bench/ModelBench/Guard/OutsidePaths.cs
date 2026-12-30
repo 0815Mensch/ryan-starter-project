@@ -32,7 +32,7 @@ public static class OutsidePaths
     {
         GivenPath copy = new GivenPath(
             Text: "",
-            Folder: Workspace.LocateCopyFolder(scope.WorkFolder),
+            Folder: scope.CurrentFolder,
             Scope: scope);
         return Readers.TryGetValue(call.Name, out Func<JsonElement, GivenPath, IEnumerable<GivenPath>>? read)
             ? read(call.Input, copy)
@@ -52,4 +52,10 @@ public static class OutsidePaths
     }
 }
 
-public sealed record PathScope(string WorkFolder, string SessionOutputFolder, bool IsShellClosedIn);
+public sealed record PathScope(string WorkFolder, string SessionOutputFolder, bool IsShellClosedIn)
+{
+    public string ShellFolder { get; init; } = "";
+
+    public string CurrentFolder =>
+        ShellFolder.Length > 0 ? ShellFolder : Workspace.LocateCopyFolder(WorkFolder);
+}
