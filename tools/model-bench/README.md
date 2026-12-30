@@ -152,7 +152,7 @@ A run that stores nothing ends the stage, and the report shows what there is. Th
 
 It compares the two wrappers in `two-best.txt` [with skills](#with-skills): each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are only built for `claude` today**, so every call is refused.
 
-The report is saved as `second-stage.md`. It shows the same table, order and winner as the first stage's report, and a subagent's requests and tokens count to its session. Only Claude Code has the repository's agent types: another wrapper gives its own general subagent.
+The report is saved as `second-stage.md`. Like the first stage's report, it shows the table, the order and the winner, but names no two best. A subagent's requests and tokens count to its session. Only Claude Code has the repository's agent types: another wrapper gives its own general subagent.
 
 With a current result of both wrappers for every named model and ticket, and a passed run, the winner by the order of the first stage goes into `winner-skills.txt`. From then on a setup with `+skills` whose local model names no wrapper uses it. Otherwise the file stays as it was. `winner.txt` and `two-best.txt` are never changed here. A run that stores nothing ends this stage too.
 
