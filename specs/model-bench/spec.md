@@ -31,9 +31,9 @@ Each stage ends with something that runs. A stage's tasks are in the [plan](work
 |---|---|---|---|
 | 1 | Project, runner for Claude models without skills, 4 tickets, report | Passes and tokens on 4 tickets (choice A) | No |
 | 2 | Reviewer, with skills, Fable reference, blind scores, ladder, the other 11 tickets | All 15 tickets and every setup, for Claude models | No |
-| 3 | Sandbox, local models, six wrappers, the screen round (first and second stage), finals | Local models; all six wrappers screened without and with skills, the best compared with 3 runs, and the two review methods | Yes |
+| 3 | Sandbox, local models, six wrappers, a one-ticket trial of the handoff, then the screen round (first and second stage) and the finals | Local models; all six wrappers screened without and with skills, the best compared with 3 runs, and the two review methods | Yes |
 | 4 | Review test, without and with skills | How well each model reviews | For local models |
-| Last | A one-ticket trial of the handoff, then the full run; Fable writes the comparison, a fresh Fable session reviews it | The answer to the question above | Yes |
+| Last | The full run; Fable writes the comparison, a fresh Fable session reviews it | The answer to the question above | Yes |
 
 ## Scope
 In:
@@ -84,7 +84,7 @@ Assumptions, for the owner to change:
 - Writing a reference (`--reference`) is not a benchmark run and may happen before everything is merged.
 - A first-run ticket starts with a reference written by its author; `--reference` replaces it in stage 2.
 - A third finalist is close with at most 1 passed run fewer than the second, counted over both screen halves and all named models. There are never more than three finalists, and a wrapper with no passed run is none: with one passer it is the only finalist, with none there are no finals and no new winner.
-- The finalists are ordered by the same tie rules as the winner (criterion 21), with tokens counted over both halves. Subagents are no condition. Beside the finalists the finals report names the first two that have subagents, which nothing runs on.
+- The finalists are ordered by the same tie rules as the winner (criterion 21), with tokens counted over both halves. Subagents are no condition, so if no finalist has them, the two review methods are compared on the Claude setups only. Beside the finalists the finals report names the first two that have subagents, which nothing runs on.
 - Only the finals name winners, one without skills and one with, each among the finalists and from that half's 3 runs. A later setup without skills uses the first, one with skills the second. They may differ.
 - Skills are built in all six wrappers, subagents in those that can give them. What each needs is in [work/rules.md](work/rules.md), "With skills in another wrapper"; what is not yet checked there is checked when it is built.
 - Such a wrapper uses its own general subagent; the repository's agent types are not translated, which `reviewing-work` allows.
@@ -93,7 +93,7 @@ Assumptions, for the owner to change:
 - In a handoff no session has subagents. In a continuous run the review subagents run on the writer's model, for a Claude model too.
 - A handoff review uses the repository's review prompt (`review-pass`), as a review subagent does. The review test keeps the bench review prompt.
 - The winner with skills is taken from the handoff runs, which every wrapper has. A later setup with skills uses the handoff unless it names the other method.
-- The one-ticket trial runs `3-3-loan-limit` by handoff, with one local model the owner names, once in every wrapper. It passes a wrapper when the writer asked for every review and started none itself. Where a model does not, the override also goes into the `reviewing-work` skill of the copy.
+- The one-ticket trial runs before the screen round: `3-3-loan-limit` by handoff, with one local model the owner names, once in every wrapper. It passes a wrapper when the writer asked for every review and started none itself. Where a model does not, the override also goes into the `reviewing-work` skill of the copy.
 - The ticket's folder name is its key, `<KEY>`, in the brief's commit line (`3-3-loan-limit: ...`).
 - With skills, the brief's lines that name a coordinating session, a tracker, a merge, a pull request or CI say that none is here. The reviews are the workflow's (criteria 37 and 38).
 
@@ -138,7 +138,7 @@ Numbers 31 to 33 follow criterion 30: numbers are never changed.
 ### Finals
 Numbers 39 and 40 follow criterion 38.
 - [ ] 39. Given `--finals` with the screened wrappers and local models, then each finalist of criterion 21 runs each model on each of the four first tickets 2 more times without skills and 2 more times by handoff (the screen run is the first of 3) and, where it has subagents, 3 times as a continuous worker. While a screen result is missing or outdated it makes no run. It is refused as criterion 17 refuses, and with fewer than two wrappers.
-- [ ] 40. Given a `--finals` call has made its runs, then its report shows the screen order, the finalists and, per finalist, what criteria 20 and 33 show for its 3 runs, the two review methods side by side. It records two winners apart, by the order of criterion 21: without skills from the finalists' runs without skills, with skills from their handoff runs. A half with a missing result or no passed run names none. A later setup with a local model that names no wrapper uses the winner of its kind.
+- [ ] 40. Given a `--finals` call has made its runs, then its report shows the screen order, the finalists and, per finalist, what criteria 20 and 33 show for its 3 runs, the two review methods side by side. It records two winners apart, by the order of criterion 21: without skills from the finalists' runs without skills, with skills from their handoff runs. A half with a missing result or no passed run names none and leaves an earlier record as it was. A later setup with a local model that names no wrapper uses the winner of its kind, or Claude Code while there is none.
 
 ### Sandbox
 - [ ] 22. Given a session of a local model, or a build or test of a copy that holds code a local model wrote, then it runs in a new sandbox made from a prepared template, which shares only that one folder. Every other build or test the runner starts runs so too, unless `--builds local` (criterion 30) or `--builds bwrap` (criterion 36) is given. Criteria 23, 24 and 26 are about this sandbox; criterion 36 says what holds in bubblewrap instead.
