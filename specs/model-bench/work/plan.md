@@ -1435,7 +1435,7 @@ Assert_a_wrapper_without_subagents_runs_the_handoff_only()
 Assert_the_second_stage_needs_no_recorded_two_best()
 Assert_the_winner_with_skills_is_taken_from_the_handoff_runs()
 Assert_the_two_methods_of_a_wrapper_stand_side_by_side()
-Assert_the_first_stages_report_names_the_two_best_with_and_without_subagents()   // if PR 173 has not
+Assert_the_first_stages_report_names_the_two_best_with_and_without_subagents()   // unless PR 173 already has this test
 Assert_a_wrapper_lacking_one_of_3_runs_is_incomplete()
 Assert_a_call_again_adds_only_the_missing_runs()
 ```
@@ -1448,7 +1448,7 @@ Needs Tasks 41 and 42. Before the second stage run and Task 36.
 
 - [ ] With one local model the owner names, run `3-3-loan-limit` once per wrapper as `<model>+skills~<wrapper>`.
 - [ ] Read each transcript: at every point where a skill asks for a review, the writer ended with a `REVIEW` line and reviewed nothing itself. Note per wrapper the sessions, turns, tokens and time, and whether the caps were enough.
-- [ ] Where a model follows `reviewing-work` over the brief, move the override into the copy's `reviewing-work` skill (the runner writes it into the copy it makes), with a test, and run that wrapper again. No second stage run while a wrapper fails this.
+- [ ] Where a model follows `reviewing-work` over the brief, write the override into the copy's `reviewing-work` skill too (the runner writes it into the copy it makes), with a test, and run that wrapper again. No second stage run while a wrapper fails this.
 
 ## After the last task
 
