@@ -93,7 +93,7 @@ public sealed class RehearsalTests : IDisposable
     public async Task Assert_the_summary_names_every_setup_with_its_outcome()
     {
         await RehearseAsync(setup => setup.FolderName == "gpt-oss=20b@nothink~opencode"
-            ? new Stopped("The wrapper did not start.")
+            ? new Stopped("The wrapper did not start.\nThe whole build log.")
             : StoredAs(FailReason.HiddenTestsFailed));
 
         string summary = _output.ToString().Split("Summary:")[1];
@@ -105,6 +105,7 @@ public sealed class RehearsalTests : IDisposable
             summary,
             StringComparison.Ordinal);
         Assert.Contains("10 of 11 setups passed.", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("The whole build log.", summary, StringComparison.Ordinal);
     }
 
     private static Stored StoredAs(FailReason reason, long outputTokens = 7)

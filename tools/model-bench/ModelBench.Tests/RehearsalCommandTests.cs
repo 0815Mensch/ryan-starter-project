@@ -14,6 +14,8 @@ public sealed class RehearsalCommandTests : IDisposable
 
     private string ResultsFolder => Path.Combine(_repository.Files.Root, "bench-results", "rehearsal");
 
+    private string Output => _output.ToString();
+
     public void Dispose()
     {
         _repository.Dispose();
@@ -38,7 +40,7 @@ public sealed class RehearsalCommandTests : IDisposable
         await CallAsync("--rehearse", "--list");
 
         Assert.Contains(
-            "A session: 5 turns, 3 minutes (with skills 30 turns, 12 minutes). A build: 10 minutes.",
+            "A session: 5 turns, 3 minutes. With skills a whole run has 30 turns, 12 minutes. A build: 10 minutes.",
             Output,
             StringComparison.Ordinal);
         Assert.Contains($"Results: {ResultsFolder}", Output, StringComparison.Ordinal);
@@ -50,7 +52,7 @@ public sealed class RehearsalCommandTests : IDisposable
         await CallAsync("--rehearse", "--list", "--max-turns", "8", "--ticket", MockRepository.TicketName);
 
         Assert.Contains($"on {MockRepository.TicketName}, 11 setups", Output, StringComparison.Ordinal);
-        Assert.Contains("8 turns, 3 minutes (with skills 48 turns", Output, StringComparison.Ordinal);
+        Assert.Contains("8 turns, 3 minutes. With skills a whole run has 48 turns", Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -79,8 +81,6 @@ public sealed class RehearsalCommandTests : IDisposable
         Assert.Equal(ExitCode.WrongCall, exitCode);
         Assert.Contains(refusal, Output, StringComparison.Ordinal);
     }
-
-    private string Output => _output.ToString();
 
     private Task<ExitCode> CallAsync(params string[] arguments) =>
         new CommandLine(_sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), _output)

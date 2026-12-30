@@ -30,43 +30,38 @@ public sealed record RehearsalCall(ModelChoice Model, bool IsListOnly, IReadOnly
         Queue<string> left = new Queue<string>(arguments);
         while (left.TryDequeue(out string? argument))
         {
-            if (argument == ListFlag)
+            switch (argument)
             {
-                isListOnly = true;
-            }
-            else if (argument.StartsWith("--", StringComparison.Ordinal))
-            {
-                options.AddRange(ReadOption(argument, left));
-            }
-            else
-            {
-                models.Add(argument);
+                case ListFlag:
+                    isListOnly = true;
+                    break;
+                case Option:
+                    break;
+                case string option when option.StartsWith("--", StringComparison.Ordinal):
+                    options.AddRange(ReadOption(option, left));
+                    break;
+                default:
+                    models.Add(argument);
+                    break;
             }
         }
 
         return new RehearsalCall(ReadModel(models), isListOnly, CheckTickets(options));
     }
 
-    private static string[] ReadOption(string name, Queue<string> left)
-    {
-        if (name == Option)
-        {
-            return [];
-        }
-
-        return PassedOn.Contains(name)
+    private static string[] ReadOption(string name, Queue<string> left) =>
+        PassedOn.Contains(name)
             ? [name, ReviewCall.ReadValue(name, left)]
             : throw new FormatException($"{Option} takes no {name}: it fixes its setups and where results go.");
-    }
 
     private static ModelChoice ReadModel(List<string> models)
     {
-        if (models.Count > 1)
+        string text = models switch
         {
-            throw new FormatException($"{Option} takes one model.");
-        }
-
-        string text = models.Count == 0 ? DefaultModel : models[0];
+            [] => DefaultModel,
+            [string only] => only,
+            _ => throw new FormatException($"{Option} takes one model."),
+        };
         ModelChoice model = ModelChoice.Parse(text.Replace('=', ':'));
         return model.IsLocal
             ? model

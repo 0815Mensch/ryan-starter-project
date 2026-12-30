@@ -47,16 +47,15 @@ public sealed class Rehearsal(RehearsalPlan plan, TextWriter output)
         }
         catch (Exception exception)
         {
-            // Whatever one setup throws, the others still have to be rehearsed.
             outcome = new Stopped(exception.Message);
         }
 
         return outcome is Stored stored
-            ? Judge(setup, stored.Result)
+            ? CheckStoredRun(setup, stored.Result)
             : new FailedSetup(setup, $": {outcome.Summary}");
     }
 
-    private static SetupCheck Judge(Setup setup, RunResult result)
+    private static SetupCheck CheckStoredRun(Setup setup, RunResult result)
     {
         bool hasNoOutput = result.Usage.Sum(usage => usage.Tokens.Output) == 0;
         return result.Reason switch
@@ -73,6 +72,8 @@ public sealed class Rehearsal(RehearsalPlan plan, TextWriter output)
     private static string NameOf(Setup setup) =>
         $"{WrapperNames.NameOf(setup.LocalWrapper)}, {MethodNames[setup.Method]}";
 
+    private static string FirstLineOf(string text) => text.ReplaceLineEndings("\n").Split('\n')[0];
+
     private async Task DescribeAsync()
     {
         Limits limits = plan.Limits;
@@ -81,8 +82,9 @@ public sealed class Rehearsal(RehearsalPlan plan, TextWriter output)
             $"Rehearsal: {plan.Model} on {plan.Ticket.Name}, {plan.Setups.Count} setups.");
         await output.WriteLineAsync(string.Create(
             CultureInfo.InvariantCulture,
-            $"A session: {limits.Turns} turns, {limits.SessionMinutes} minutes (with skills {withSkills.Turns} "
-            + $"turns, {withSkills.SessionMinutes} minutes). A build: {limits.BuildMinutes} minutes."));
+            $"A session: {limits.Turns} turns, {limits.SessionMinutes} minutes. With skills a whole run has "
+            + $"{withSkills.Turns} turns, {withSkills.SessionMinutes} minutes. "
+            + $"A build: {limits.BuildMinutes} minutes."));
         await output.WriteLineAsync($"Results: {plan.ResultsFolder}");
     }
 
@@ -93,7 +95,7 @@ public sealed class Rehearsal(RehearsalPlan plan, TextWriter output)
         {
             string line = check is PassedSetup
                 ? $"  passed  {NameOf(check.Setup)}"
-                : $"  failed  {NameOf(check.Setup)}{check.Note}";
+                : $"  failed  {NameOf(check.Setup)}{FirstLineOf(check.Note)}";
             await output.WriteLineAsync(line);
         }
 
