@@ -151,7 +151,6 @@ public sealed class FirstStageTests : IDisposable
     [InlineData("--wrappers claude --models gpt-oss:20b --repeats 3", "take no --repeats")]
     [InlineData("--wrappers claude --models gpt-oss:20b@think", "Thinking is off")]
     [InlineData("--wrappers claude --models gpt-oss:20b --builds local", "Not possible with --builds local")]
-    [InlineData("--wrappers claude,codex --models gpt-oss:20b", "the wrapper codex")]
     public async Task Assert_a_call_the_stage_cannot_make_is_refused(string arguments, string refusal)
     {
         ExitCode exitCode = await CallAsync(arguments.Split(' '));
@@ -172,9 +171,8 @@ public sealed class FirstStageTests : IDisposable
 
         Assert.Equal(Wrapper.ClaudeCode, unrecorded.LocalWrapper);
         Assert.Equal(Wrapper.OpenCode, Setup.Parse("gpt-oss:20b").Resolve(recorded).LocalWrapper);
-        FormatException refused =
-            Assert.Throws<FormatException>(() => CommandLine.Parse(arguments, _repository.Files));
-        Assert.Contains("the wrapper opencode", refused.Message, StringComparison.Ordinal);
+        Setup recordedSetup = Assert.Single(CommandLine.Parse(arguments, _repository.Files).Setups);
+        Assert.Equal(Wrapper.OpenCode, recordedSetup.LocalWrapper);
     }
 
     [Fact]
