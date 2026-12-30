@@ -232,7 +232,7 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 
 The exit code is 0 when every run has a stored result, 1 after a stop or a halted ladder and 2 for a wrong call.
 
-After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing. Builds start no shared build server.
+After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing. Builds start no shared build server, except those in [the sandbox](#builds-in-the-sandbox): there the projects of one build share a compiler, which is gone with the sandbox.
 
 A few programs are not found. On Linux: one whose parent has ended and whose environment is empty, overwritten or unreadable, one that keeps replacing itself, or one that belongs to another user. On Windows: one started in the first instant of a run, or through a Windows service.
 
@@ -315,6 +315,7 @@ Set it up once:
 - Prepare the template again when the SDK or a package changes: a sandbox has no network to fetch one from. One with another image, SDK or packages outdates the sandbox results.
 - Before the first session of a ticket, the runner builds the unchanged start in the sandbox. If that fails, it stops and stores nothing; in a stage it goes on as in [How a run ends](#how-a-run-ends).
 - A sandbox shares one folder with your computer: the copy, or the work folder for a session. The runner removes the instruction files that the folders above it hold, such as the `AGENTS.md` that `sbx` writes there, and checks the network rules before it runs the command.
+- The hidden tests and the check of a run go at the same time, each in a sandbox of its own, so two sandboxes run at once. The build limit counts for each. In the other build places they go at the same time too.
 
 ## Grade local results again
 
