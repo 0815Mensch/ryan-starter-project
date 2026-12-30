@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using ModelBench.Copies;
 using ModelBench.Local;
 using ModelBench.Running;
 using ModelBench.Sandbox;
@@ -21,7 +22,8 @@ internal sealed class MockLocalRun : IAsyncDisposable
     private MockLocalRun(MockModelServer server)
     {
         _server = server;
-        Sandbox = new MockSandbox(async command => await Work(new MockWrapperCall(command, FindLastProxyPort())));
+        Sandbox = new MockSandbox(async command =>
+            MockLaunch.NameMissingLists(command, await Work(new MockWrapperCall(command, FindLastProxyPort()))));
         Claude = new MockSessions(request =>
         {
             OnClaude(request);
@@ -76,6 +78,31 @@ internal sealed class MockLocalRun : IAsyncDisposable
             model => LoadModelAsync(server, model),
             CreateOptions());
         return await run.RunAsync(_repository.ReadTicket(), ModelBench.Sessions.Setup.Parse(Setup), repeat: 1);
+    }
+
+    public async Task<SessionRun> RunSessionAsync(Wrapper wrapper)
+    {
+        using HttpClient client = new HttpClient { BaseAddress = _server.Address };
+        using TemporaryFolder folder = TemporaryFolder.Create("test-session");
+        SessionRequest request = new SessionRequest(
+            Folder: folder.Path,
+            TempFolder: folder.Path,
+            Model: ModelChoice.Parse(Setup),
+            ExactModel: MockModelServer.Model,
+            Role: Role.Writer,
+            Prompt: "Mend the shelf",
+            ResumeId: "",
+            TurnsLeft: Limits.Turns,
+            TimeLeft: TimeSpan.FromMinutes(Limits.SessionMinutes),
+            ExtraEnvironment: new Dictionary<string, string>(),
+            SettingsFile: "",
+            Skills: SkillSet.None)
+        {
+            ContextSize = MockModelServer.ContextSize,
+            WorkFolder = folder.Path,
+            Wrapper = wrapper,
+        };
+        return await CreateSessions(new OllamaServer(client)).RunAsync(request);
     }
 
     public async Task<ReviewTestResult> RunReviewTestAsync()

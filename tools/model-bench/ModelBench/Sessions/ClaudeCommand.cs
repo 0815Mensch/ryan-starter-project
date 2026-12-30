@@ -12,7 +12,11 @@ public static class ClaudeCommand
 
     public const string SubagentTool = "Agent";
 
+    public const string TodoTool = "TodoWrite";
+
     private const string On = "1";
+
+    private const string Off = "0";
 
     private static readonly string[] ProgramNames =
         OperatingSystem.IsWindows() ? ["claude.exe", "claude.cmd"] : ["claude"];
@@ -56,6 +60,8 @@ public static class ClaudeCommand
             skills == SkillSet.None ? "CLAUDE_CODE_DISABLE_CLAUDE_MDS" : "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS"] = On;
         environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = On;
         environment["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = On;
+        environment["CLAUDE_CODE_ENABLE_TODO_TOOLS"] = On;
+        environment["CLAUDE_CODE_ENABLE_TASKS"] = Off;
     }
 
     private static Dictionary<string, string> IsolateEnvironment(
@@ -105,7 +111,7 @@ public static class ClaudeCommand
         };
         return request.Role == Role.Judge
             ? ""
-            : string.Join(',', Enum.GetNames<SessionTool>().Concat(skillTools));
+            : string.Join(',', Enum.GetNames<SessionTool>().Append(TodoTool).Concat(skillTools));
     }
 
     private static string FormatTurns(SessionRequest request) =>
@@ -163,14 +169,23 @@ public record SessionRun(ProcessOutcome Process, Transcript Transcript)
 {
     public virtual int Turns => Transcript.Turns;
 
-    public virtual int Reviews => Transcript.Reviews;
+    public virtual IReadOnlyList<string> ReviewKinds => Transcript.ReviewKinds;
 
-    public virtual SessionOutcome Outcome => SessionOutcome.Of(this);
+    public string LaunchDifference { get; init; } = "";
 
-    public static SessionRun Read(SessionRequest request, ProcessOutcome outcome) =>
-        new SessionRun(
-            outcome,
-            Transcript.Read(outcome.Output) with { CountsEveryRequest = request.Skills != SkillSet.None });
+    public SessionOutcome Outcome => LaunchDifference.Length > 0 ? new Broken(LaunchDifference) : OwnOutcome;
+
+    protected virtual SessionOutcome OwnOutcome => SessionOutcome.Of(this);
+
+    public static SessionRun Read(SessionRequest request, ProcessOutcome outcome)
+    {
+        Transcript transcript =
+            Transcript.Read(outcome.Output) with { CountsEveryRequest = request.Skills != SkillSet.None };
+        return new SessionRun(outcome, transcript)
+        {
+            LaunchDifference = LaunchSurface.DescribeDifference(transcript, request),
+        };
+    }
 }
 
 public interface ISessionRunner

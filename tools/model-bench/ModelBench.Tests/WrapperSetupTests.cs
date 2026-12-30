@@ -90,10 +90,10 @@ public sealed class WrapperSetupTests
         Assert.Equal("", Setup.Parse(setup).RefuseUnbuilt());
 
     [Theory]
-    [InlineData("gpt-oss:20b+skills~codex")]
-    [InlineData("haiku/gpt-oss:20b+skills~codex")]
+    [InlineData("gpt-oss:20b+skills~pi")]
+    [InlineData("haiku/gpt-oss:20b+skills~pi")]
     public void Assert_skills_with_a_local_role_outside_claude_code_are_refused(string setup) =>
-        Assert.Contains("skills in the wrapper codex", Setup.Parse(setup).RefuseUnbuilt(), StringComparison.Ordinal);
+        Assert.Contains("skills in the wrapper pi", Setup.Parse(setup).RefuseUnbuilt(), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("opencode")]

@@ -76,7 +76,7 @@ public sealed partial class FindingMatches(
     {
         string prompt = WritePrompt(line, findings);
         SessionRun run = await sessions.RunAsync(JudgeSession.CreateRequest(prompt, bench, options.SessionLimit));
-        SessionOutcome outcome = SessionOutcome.Of(run);
+        SessionOutcome outcome = run.Outcome;
         if (outcome is not Completed completed)
         {
             string reason = JudgeSession.Describe(outcome);
@@ -91,17 +91,24 @@ public sealed partial class FindingMatches(
             return new Matched(Findings: 0, UnreadableReviews: 1);
         }
 
+        SaveAnswers(line, findings, answers, new Judgement(bench.ModelId, run.Transcript));
+        return new Matched(Findings: findings.Length, UnreadableReviews: 0);
+    }
+
+    private void SaveAnswers(string line, string[] findings, IReadOnlyList<bool> answers, Judgement judgement)
+    {
         foreach ((string finding, bool isMatch) in findings.Zip(answers))
         {
             _matches.Save(new FindingMatch(
                 Finding: finding,
                 DefectLine: line,
-                JudgeModel: bench.ModelId,
-                JudgeSession: run.Transcript.SessionId,
-                IsMatch: isMatch));
+                JudgeModel: judgement.ModelId,
+                JudgeSession: judgement.Session.SessionId,
+                IsMatch: isMatch)
+            {
+                LaunchSurface = judgement.Session.LaunchSurface,
+            });
         }
-
-        return new Matched(Findings: findings.Length, UnreadableReviews: 0);
     }
 
     private string WritePrompt(string line, string[] findings)
@@ -149,7 +156,10 @@ public sealed record FindingMatch(
     string DefectLine,
     string JudgeModel,
     string JudgeSession,
-    bool IsMatch);
+    bool IsMatch)
+{
+    public LaunchSurface? LaunchSurface { get; init; }
+}
 
 public sealed class MatchStore(string resultsFolder)
 {

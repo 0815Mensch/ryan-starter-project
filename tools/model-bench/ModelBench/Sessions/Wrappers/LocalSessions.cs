@@ -21,7 +21,13 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
         await using ModelProxy proxy = await ModelProxy.StartAsync(settings, services.ProxyPort);
         LocalRun run = await RunBehindAsync(proxy, request, launch, command);
         await proxy.StopAtOnceAsync();
-        return run with { Seen = new ProxyRecord(proxy.FirstRequest, proxy.RequestLines, ollamaVersion) };
+        return run with
+        {
+            Seen = new ProxyRecord(proxy.FirstRequest, proxy.RequestLines, ollamaVersion),
+            StartedReviews = request.Wrapper == Wrapper.ClaudeCode
+                ? Transcript.Read(run.Process.Output).ReviewKinds
+                : proxy.ReviewKinds,
+        };
     }
 
     private async Task<LocalRun> RunBehindAsync(
@@ -86,13 +92,20 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
         SessionRequest request,
         ProcessOutcome process,
         WrapperResult result,
-        ProxyUsage usage) =>
-        new LocalRun(
+        ProxyUsage usage)
+    {
+        Transcript ofClaudeCode = Transcript.Read(request.Wrapper == Wrapper.ClaudeCode ? process.Output : "");
+        Transcript transcript = CreateTranscriptWithoutToolCalls(request.Wrapper, result.SessionId);
+        return new LocalRun(
             process,
-            CreateTranscriptWithoutToolCalls(request.Wrapper, result.SessionId),
+            transcript with { LaunchSurface = ofClaudeCode.LaunchSurface },
             result.Outcome,
             usage,
-            request.Model.Name);
+            request.Model.Name)
+        {
+            LaunchDifference = LaunchSurface.DescribeDifference(ofClaudeCode, request),
+        };
+    }
 
     private Transcript CreateTranscriptWithoutToolCalls(Wrapper wrapper, string sessionId) =>
         Transcript.Read("") with
@@ -121,9 +134,11 @@ public sealed record LocalRun(
 
     public override int Turns => Usage.Requests;
 
-    public override int Reviews => Transcript.Read(Process.Output).Reviews;
+    public IReadOnlyList<string> StartedReviews { get; init; } = [];
 
-    public override SessionOutcome Outcome => End;
+    public override IReadOnlyList<string> ReviewKinds => StartedReviews;
+
+    protected override SessionOutcome OwnOutcome => End;
 }
 
 public sealed class SessionsByModel(ISessionRunner claude, ISessionRunner local) : ISessionRunner

@@ -11,5 +11,5 @@ public static class ReviewCounts
             .Where(run => Setup.FromFolderName(run.Setup).UsesSkills)
             .OrderBy(run => run.Ticket, StringComparer.Ordinal)
             .ThenBy(run => run.Repeat)
-            .Select(run => run.Reviews.ToString(CultureInfo.InvariantCulture));
+            .Select(run => run.ReviewKinds.Count.ToString(CultureInfo.InvariantCulture));
 }

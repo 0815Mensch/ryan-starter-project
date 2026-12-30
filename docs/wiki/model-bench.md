@@ -45,6 +45,15 @@ With `--builds bwrap` on Linux, each build, test and shell command of a model ru
 
 Tried in a cloud session on 28 Dec 2026, bubblewrap 0.9.0, .NET SDK 10.0.116: the project's check took 27 s inside, and 11 s with NuGet's audit switched off, which waits for the network.
 
+## Claude Code's launch
+
+[`--check-launch`](../../tools/model-bench/README.md#how-claude-code-starts) prints the hashes of the system text and the tools Claude Code sends first. The benchmark may only compare results of two computers if both hashes are the same on them.
+
+| Where | Date | Claude Code | System text | Tools |
+|---|---|---|---|---|
+| Cloud session, Linux | 30 Dec 2026 | 2.1.358 | `070778182ad41cb60f673a842a4373069a0f9e61176c9d349c68e06611631afb` | `e365bad7dfc74c835ac683e6b83706aa065cd7fba73127e0241c362b63b0571a` |
+| PC, Windows | not run yet | | | |
+
 ## Sandbox check
 
 The builds and tests that grade a run go to Docker Sandboxes (`sbx`), and so do the sessions of local models. This was tried on a Windows 11 PC on 27 Dec 2026, with `sbx` 0.57.0 and the `shell` image `docker.io/sbx/shell@sha256:8c717c549fb6…` (Debian 13). Sharing, the network rules and the offline build all worked.
@@ -139,15 +148,21 @@ Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session 
 |---|---|---|---|---|
 | OpenCode | 1.19.6 | yes | yes | `bash`, `edit`, `glob`, `grep`, `read`, `skill`, `todowrite`, `write` |
 | Goose | 1.64.0 | yes | yes | `edit`, `load_skill`, `read_image`, `shell`, `tree`, `write` |
+| Codex CLI | 0.180.0 | yes | yes, read with its shell: it has no skill tool | `exec_command`, `write_stdin`, `message_user`, `view_image`, `goals` |
 
 - OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
 - A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
 - The only other host OpenCode asked was `registry.npmjs.org`, as without skills.
-- OpenCode was checked in a clone of this repository, Goose in a new repository with the files a copy with skills gets.
+- OpenCode and Codex CLI were checked in a clone of this repository, Goose in a new repository with the files a copy with skills gets.
 - Goose brings two skills of its own, `web-search` and `goose-doc-guide`, with and without skills. They are in the list the model sees, and no setting to turn them off was found. They are text only: the sandbox reaches no web.
 - A call of `delegate`, Goose's tool for subagents, was answered as a tool that is not available, and no request came from it.
 - The only other host Goose asked was `models.dev`, as without skills.
 - Goose also reads skills from the copy's `.agents/skills` and `.goose/skills`, and hooks of plugins in `.agents/plugins`. The runner restores all of these after a session.
 - Goose also looks for `.config/goose/settings.json` and `settings.local.json` in the copy, which the runner does not restore (`.config` is not in the list of criterion 25). Hooks and MCP servers written into these files did not start.
+- Codex CLI reads skills from `.agents/skills` of its home, so the runner copies the copy's `.claude/skills` there. Its own skills stay off.
+- Codex CLI lists each skill by name and path only, without its description, also with a context of 200,000 tokens. The skill list in `AGENTS.md` says when each one applies.
+- `--ignore-rules` does not drop `AGENTS.md`.
+- With `--no-subagents`, a call of `spawn_agent`, which starts subagents, was answered as unsupported, and no request came from it.
+- The other hosts Codex CLI asked were `github.com`, `api.github.com`, `chatgpt.com` and `ab.chatgpt.com`, the same as without skills.
 
 [Back to wiki home](../README.md)

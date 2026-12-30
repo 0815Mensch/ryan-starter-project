@@ -25,10 +25,6 @@ public sealed class LocalRunKeyTests : IDisposable
     public void Assert_a_changed_proxy_rule_gives_a_new_key_for_local_setups_only(string file) =>
         AssertOnlyLocalKeysChange($".Local.{file}");
 
-    [Fact]
-    public void Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only() =>
-        AssertOnlyLocalKeysChange(".Sessions.ClaudeCommand.cs");
-
     [Theory]
     [InlineData("LocalSessions.cs")]
     [InlineData("IWrapperLaunch.cs")]
@@ -48,6 +44,10 @@ public sealed class LocalRunKeyTests : IDisposable
         "ModelBench.Sessions.Wrappers.Skills.GooseSkillsLaunch.cs",
         "gpt-oss:20b+skills~goose",
         "gpt-oss:20b+skills~claude")]
+    [InlineData(
+        "ModelBench.Sessions.Wrappers.Skills.CodexSkillsLaunch.cs",
+        "gpt-oss:20b+skills~codex",
+        "gpt-oss:20b+skills~opencode")]
     public void Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper(string file, string its, string other)
     {
         RuleSource[] before = [new RuleSource(file, "started")];

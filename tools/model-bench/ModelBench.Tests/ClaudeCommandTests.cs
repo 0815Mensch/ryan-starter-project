@@ -46,7 +46,7 @@ public sealed class ClaudeCommandTests : IDisposable
     {
         ProcessRequest command = Build(CreateRequest() with { Role = role });
 
-        Assert.Equal("Bash,Read,Edit,Write,Glob,Grep", ReadOption(command, "--tools"));
+        Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,TodoWrite", ReadOption(command, "--tools"));
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class ClaudeCommandTests : IDisposable
     {
         ProcessRequest command = Build(CreateRequest() with { Skills = SkillSet.Full });
 
-        Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,Skill,Agent", ReadOption(command, "--tools"));
+        Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,TodoWrite,Skill,Agent", ReadOption(command, "--tools"));
         Assert.Equal("project", ReadOption(command, "--setting-sources"));
         Assert.Contains("--strict-mcp-config", command.Arguments);
         Assert.DoesNotContain("--disable-slash-commands", command.Arguments);
@@ -100,7 +100,7 @@ public sealed class ClaudeCommandTests : IDisposable
     {
         ProcessRequest command = Build(CreateRequest() with { Skills = SkillSet.WithoutSubagents });
 
-        Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,Skill", ReadOption(command, "--tools"));
+        Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,TodoWrite,Skill", ReadOption(command, "--tools"));
         Assert.Equal("project", ReadOption(command, "--setting-sources"));
         Assert.DoesNotContain("--disable-slash-commands", command.Arguments);
         Assert.DoesNotContain("--forward-subagent-text", command.Arguments);
