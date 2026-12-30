@@ -84,6 +84,12 @@ accepted: a doc whose first line is a `#!` line of a shell gets its shellcheck o
   class. The sample programs that `test_answer_checks_tell_right_answers_from_wrong_ones` in
   `tools/local-bridge/test_bench.py` compiles are compiled at the same time.
 
+- [x] 46. Given the ModelBench tests, when they run, then the classes that take longest are first in the order the classes
+  are queued, so that no long class still runs alone at the end while the other processors wait. The other classes keep
+  the order xunit passes them in.
+- [x] 47. Given the CI workflow, then `/tmp` lies in memory during its check, so that the tests do not wait for the disk
+  when they make copies, repositories and builds. Its job is stopped only after 15 minutes.
+
 ### Only the tests whose files differ
 
 The tests of a tool or hook are: the four tests of the hooks, the check and this selection, the Python tests of
