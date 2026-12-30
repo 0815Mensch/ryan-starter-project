@@ -39,7 +39,8 @@ public static partial class CommandPaths
 
             string word = string.Concat(part.Groups["part"].Captures);
             Argument kind = expected.ClassifyWord(word);
-            GivenPath path = copy with { Text = OptionNameOrMsBuildSwitch().Replace(word, ""), Folder = folder };
+            string value = OptionNameOrMsBuildSwitch().Replace(expected.RemoveJoinedLetters(word), "");
+            GivenPath path = copy with { Text = value, Folder = folder };
             if (kind is Argument.Path or Argument.Folder && !LineBreak().IsMatch(word))
             {
                 yield return path;

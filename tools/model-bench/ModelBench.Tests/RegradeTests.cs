@@ -89,6 +89,23 @@ public sealed class RegradeTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_regrade_with_skills_installs_no_hook()
+    {
+        string installMark = Path.Combine(_folder.Path, "installed");
+        MockSkills.Write(_repository.Files);
+        MockSkills.WriteInstallThatLeaves(installMark, _repository.Files);
+        MockSkills.WriteStory(_repository.ReadTicket());
+        await RunAsync("session.jsonl", MockBuildHost.Passing, MendFee, Setup.Parse("haiku@low+skills"));
+        Assert.True(File.Exists(installMark));
+        File.Delete(installMark);
+
+        int graded = await RegradeAsync(PassingSandbox());
+
+        Assert.Equal(1, graded);
+        Assert.False(File.Exists(installMark));
+    }
+
+    [Fact]
     public async Task Assert_regrade_keeps_the_reason_of_a_run_that_reached_a_limit()
     {
         await StoreLocalResultAsync("turn-cap.jsonl");
@@ -235,7 +252,10 @@ public sealed class RegradeTests : IDisposable
     private Task<RunResult> StoreLocalResultAsync(string fixture) =>
         RunAsync(fixture, MockBuildHost.Passing, MendFee);
 
-    private async Task<RunResult> RunAsync(string fixture, MockBuildHost host, Action<string> work)
+    private Task<RunResult> RunAsync(string fixture, MockBuildHost host, Action<string> work) =>
+        RunAsync(fixture, host, work, Haiku);
+
+    private async Task<RunResult> RunAsync(string fixture, MockBuildHost host, Action<string> work, Setup setup)
     {
         MockSessions sessions = new MockSessions(request =>
         {
@@ -247,7 +267,7 @@ public sealed class RegradeTests : IDisposable
             sessions,
             MockSessions.LoadModelAsync,
             new RunOptions(_store, UsualLimits, host));
-        return Assert.IsType<Stored>(await run.RunAsync(_repository.ReadTicket(), Haiku, repeat: 1)).Result;
+        return Assert.IsType<Stored>(await run.RunAsync(_repository.ReadTicket(), setup, repeat: 1)).Result;
     }
 
     private static void MendFee(string copy)
