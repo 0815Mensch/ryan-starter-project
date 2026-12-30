@@ -59,7 +59,7 @@ They move into the spec at finalize where they define behavior.
 - The proxy listens on port 11500 of 127.0.0.1; a sandbox reaches it as `host.docker.internal:11500`.
 - Where builds run is `--builds local` or `--builds sandbox` (the default; before Task 3A it stops with "the sandbox is not built yet"). `local` is refused for any setup, review or copy with a local model.
 - No command has a default local model: `--wrappers` and `--wrappers-skills` need `--models`. The one exception is the rehearsal (Task 54), whose model gives no result of the benchmark.
-- `--rehearse [<model>]` runs every wrapper setup once, as Task 54 says, so that faults show before a long run. At finalize it becomes a criterion of the spec with Task 54's tests.
+- `--rehearse [<model>]` runs every wrapper setup once, as Task 54 says, so that faults show before a long run (criterion 45).
 - The owner decided (30 Dec 2026): all six wrappers are screened (1 run per screen ticket, without skills and with skills by handoff); the top two, and a close third, go to the finals: 3 runs of both, and 3 as a continuous worker where they have subagents (`--wrappers`, `--wrappers-skills`, `--finals`, Tasks 40 to 44). Comparing wrappers with a separate reviewer stays out.
 - The records are `bench-results/winner.txt` and `bench-results/winner-skills.txt`, both written by the finals; the reports are `first-stage.md`, `second-stage.md` and `finals.md`. Until Task 43 the stages write what Tasks 23A and 39 say, `two-best.txt` included.
 - A wrapper found unable to give subagents (Task 49) is added to `TwoBest.WithoutSubagents`, in code; the finals then run no continuous worker for it.
@@ -1358,7 +1358,7 @@ public void Assert_the_report_shows_the_review_figures_per_model_level_and_wrapp
 
 # Before the full run: the rehearsal
 
-### Task 54: One command rehearses every wrapper setup
+### Task 54: One command rehearses every wrapper setup (criterion 45)
 
 **New (30 Dec 2026).** Faults in a wrapper's setup should show in minutes, before the screen runs, the finals run and Task 36.
 
