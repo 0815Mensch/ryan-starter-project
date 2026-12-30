@@ -35,7 +35,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17 | All 15 tickets `Ready` with a Fable reference | The same |
-| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 44, the screen runs, 49, the finals run, 37 | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
+| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 52, 44, the screen runs, 49, the finals run, 37; 51 at any time before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | 24A, 24B, 50 | The review test, without and with skills | The PC for local models |
 | Last | 36 | The full run and Fable's comparison | The PC |
 
@@ -59,7 +59,7 @@ They move into the spec at finalize where they define behavior.
 - The proxy listens on port 11500 of 127.0.0.1; a sandbox reaches it as `host.docker.internal:11500`.
 - Where builds run is `--builds local` or `--builds sandbox` (the default; before Task 3A it stops with "the sandbox is not built yet"). `local` is refused for any setup, review or copy with a local model.
 - No command has a default local model: `--wrappers` and `--wrappers-skills` need `--models`.
-- The owner decided (30 Dec 2026): all six wrappers are screened (1 run per first-stage ticket, without skills and with skills by handoff); the top two, and a close third, go to the finals: 3 runs of both, and 3 as a continuous worker where they have subagents (`--wrappers`, `--wrappers-skills`, `--finals`, Tasks 40 to 44). Comparing wrappers with a separate reviewer stays out.
+- The owner decided (30 Dec 2026): all six wrappers are screened (1 run per screen ticket, without skills and with skills by handoff); the top two, and a close third, go to the finals: 3 runs of both, and 3 as a continuous worker where they have subagents (`--wrappers`, `--wrappers-skills`, `--finals`, Tasks 40 to 44). Comparing wrappers with a separate reviewer stays out.
 - The records are `bench-results/winner.txt` and `bench-results/winner-skills.txt`, both written by the finals; the reports are `first-stage.md`, `second-stage.md` and `finals.md`. Until Task 43 the stages write what Tasks 23A and 39 say, `two-best.txt` included.
 - A wrapper found unable to give subagents (Task 49) is added to `TwoBest.WithoutSubagents`, in code; the finals then run no continuous worker for it.
 - The owner's decisions from the design review (30 Dec 2026) are in the spec, "Decided by the owner"; the tasks they add or change are listed before Task 40.
@@ -1375,14 +1375,17 @@ A design review of the same day added and changed tasks:
 | 48 | New | A stage command goes past a stop; reports print the commit (criteria 9, 44) |
 | 49 | New | Subagents in the finalists' wrappers, after the screen (criteria 32, 38) |
 | 50 | New | The review test with skills uses the chain's reviewer prompt (criterion 34) |
+| 51 | New | Claude sessions with skills run in bubblewrap (criterion 36) |
+| 52 | New | The screen and finals take tickets of tiers 2 to 4 |
 | 0b | Changed | Compaction probe for every wrapper (criterion 19) |
 | 24B | Changed | Its review prompt with skills is replaced by Task 50 |
 | 36 | Changed | Runs from a tagged commit |
 | 42 | Changed | Skills only; subagents moved to Task 49 |
 | 43 | Changed | Counted runs, tokens, skipped halves, "as good", waits for Task 49 |
 | 44 | Changed | Both halves and both models, the flag, minutes and PC hours |
+| 24B | Changed | Its reviews with skills run in bubblewrap too (Task 51) |
 
-Tasks 40 to 44 build the owner's decisions of 30 Dec 2026 (spec, "Decided by the owner"; rules.md, criteria 31 to 40). They start after the pull requests of Tasks 23A and 39 are merged, and are done before Task 36. A task number above 39 does not come after Task 36. Tasks 45 to 50 are the design review's (criteria 41 to 44); 49 runs between the screen and the finals.
+Tasks 40 to 44 build the owner's decisions of 30 Dec 2026 (spec, "Decided by the owner"; rules.md, criteria 31 to 40). They start after the pull requests of Tasks 23A and 39 are merged, and are done before Task 36. A task number above 39 does not come after Task 36. Tasks 45 to 50 are the design review's (criteria 41 to 44); 49 runs between the screen and the finals. Tasks 51 and 52 are the owner's two later decisions of the same day.
 
 ### Task 40: With skills, the full workflow (criteria 10, 13, 15, 35)
 
@@ -1517,7 +1520,7 @@ Assert_a_call_again_adds_only_the_missing_runs()
 
 **Changed by the design review:** both halves, both models, the flag of criterion 41, one more try and then on, minutes per run and PC hours.
 
-Needs Tasks 41, 42, 43 and 45 to 48. From a worktree at a tagged commit (criterion 44). Before the screen runs and Task 36.
+Needs Tasks 41, 42, 43, 45 to 48 and 52. From a worktree at a tagged commit (criterion 44). Before the screen runs and Task 36.
 
 - [ ] With each of the two local models the owner names, run `3-3-loan-limit` once per wrapper without skills (`<model>~<wrapper>`) and once by handoff (`<model>+skills~<wrapper>`): 24 runs.
 - [ ] Read each transcript and the flag of each handoff run. Note per run the sessions, turns, tokens and minutes, and whether the caps were enough.
@@ -1530,7 +1533,7 @@ Needs Tasks 41, 42, 43 and 45 to 48. From a worktree at a tagged commit (criteri
 | Finals, two finalists | 32 | 80 | `(32 m0 + 80 m1) / 60` | after the trial |
 | Finals, three finalists | 48 | 120 | `(48 m0 + 120 m1) / 60` | after the trial |
 
-The screen does not make the trial's 24 runs again while they are current. The continuous worker was not tried, so its minutes are taken as the handoff's.
+The hours are a rough guess: the trial times `3-3-loan-limit` only, and of the other screen tickets `4-1-reservation-queue` is likely to take longer, `3-1-tool-condition` less. After the screen, redo them from its minutes. The screen does not make the trial's 24 runs again while they are current. The continuous worker was not tried, so its minutes are taken as the handoff's.
 
 ### Task 45: Workflow followed (criterion 41)
 
@@ -1669,6 +1672,53 @@ Assert_a_review_without_skills_still_gets_the_bench_prompt()
 ```
 
 - [ ] Implement, drop the test of Task 24B that expects the same prompt, run the tests and the check; commit `<KEY> Model benchmark: chain review prompt`.
+
+### Task 51: Bubblewrap for Claude sessions with skills (criteria 12, 36)
+
+**New, the owner's decision of 30 Dec 2026.** Needs Tasks 3B, 10 and 40. The screen and finals do not need it; it changes no file a local run's key takes, or is merged before the campaign's tag.
+
+**Files:**
+- Modify: `Bubblewrap/{BubblewrapCommand,BubblewrapCheck}.cs`, `Bubblewrap/find-openings.sh`, `Guard/ShellRules.cs`, `Sessions/Setup.cs`, `CommandLine.cs`, `Running/ReviewTest.cs`, `BubblewrapShellTests.cs`, `BubblewrapCheckTests.cs`, `SkilledSetupTests.cs`, README
+
+**Interfaces:**
+- Consumes: the work folder of a setup with skills (copy, `origin`, temporary folder).
+- Produces: a session with skills is no longer refused with `--builds bwrap`. Inside, the copy, `origin` and the temporary folder can be written; `.claude`, `.githooks`, the root's `tools/`, and `config` and `hooks` of both repositories cannot.
+
+- [ ] First settle what else git or Claude Code outside would run from a writable `.git` or `origin` (for one: `.git/info/attributes`, `commondir`, a `config.worktree`, a replaced `.git` folder), and whether the runner may run git in such a copy at all; criterion 25's way of taking plain files is the fallback. Write it down here. If a way out stays open, stop and report.
+- [ ] Write the failing tests; see them fail:
+
+```csharp
+Assert_a_session_with_skills_is_allowed_with_bwrap()
+Assert_any_shell_command_runs_and_none_flags_the_run()
+Assert_commit_clone_fetch_and_push_work_inside()
+Assert_protected_paths_cannot_be_written_inside(string path)     // theory
+Assert_nothing_written_inside_runs_outside()                     // hooks, git settings, attributes
+Assert_the_check_before_a_session_covers_the_skills_folders()
+Assert_a_review_test_with_bwrap_makes_all_72_reviews()
+```
+
+- [ ] Implement; run the tests and the check on Linux; commit `<KEY> Model benchmark: bubblewrap with skills`.
+
+### Task 52: The screen tickets (criteria 20, 27, 31, 39)
+
+**New, the owner's decision of 30 Dec 2026.** Needs Task 23A and the merged pull requests of Tasks 39 and 24A, 24B. Before the trial and the screen runs.
+
+**Files:**
+- Modify: `Running/{FirstStage,StageRuns}.cs`, `Judging/StageReport.cs`, `Authoring/SelfTest.cs`, `FirstStageTests.cs`, `StageReportTests.cs`, `SelfTestTests.cs`, README
+
+**Interfaces:**
+- Produces: `ScreenTickets.Names` = `2-1-opening-hours`, `3-1-tool-condition`, `3-3-loan-limit`, `4-1-reservation-queue`, in place of `FirstStage.TicketNames` for the stages and finals; `ReviewTickets.Names` = `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool`, `3-3-loan-limit` for the review cases and their self-test.
+
+- [ ] Write the failing tests; see them fail:
+
+```csharp
+Assert_the_stages_and_finals_run_the_screen_tickets()
+Assert_the_stage_report_names_the_screen_tickets()
+Assert_review_cases_are_needed_for_the_review_tickets_only()
+```
+
+- [ ] Implement; run the tests and the check; commit `<KEY> Model benchmark: screen tickets`.
+- [ ] Before the first `--judge`: give the four screen tickets a Fable reference (`--reference`), read each `reference.diff` and run `--self-test`.
 
 ## After the last task
 
