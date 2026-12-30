@@ -21,22 +21,20 @@ Never work around a refusal.
 
 - A PR is stacked on another one only if it cannot build or make sense on main alone. Otherwise it goes straight onto main. Check this again whenever the stack changes, and move a PR that no longer needs the stack onto main.
 - PRs are squash-merged, by the user unless "Merging" says otherwise. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
-- While CI is skipped (`[skip ci]`), before a PR is reported ready or listed for the user: merge current main into it locally and run the repo's check. After any merge in that repo, repeat it for every open ready PR. GitHub's "mergeable" only means no text conflict. Run `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)`, which merges main into each open ready PR and checks it, and prints per PR its number, head commit, check result and whether its review and proof comments name that commit, with the last lines of each failure. `-- <numbers>` (after the options) checks only those; a number that is no open ready PR, or an argument that is no number, exits with 1. `--update` also merges main, placed before the numbers, and pushes each passing one, so its review and proof comments then name the old head.
+- Only while CI is skipped (`[skip ci]`): before a PR is reported ready or listed for the user, and again after any merge in that repo, merge current main into it locally and run the repo's check. With CI on, neither merge main nor ask a session to only because it moved on (writing-code-well, "The full check"). GitHub's "mergeable" only means no text conflict. Run `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)`, which merges main into each open ready PR and checks it, and prints per PR its number, head commit, check result and whether its review and proof comments name that commit, with the last lines of each failure. `-- <numbers>` (after the options) checks only those; a number that is no open ready PR, or an argument that is no number, exits with 1. `--update` also merges main, placed before the numbers, and pushes each passing one, so its review and proof comments then name the old head.
 - Delete branches that are not needed anymore; GitHub can do it on merge.
-- A session's name starts with its PR number, as soon as it has one.
 - The coordinating session archives a session as soon as it is idle: its last turn ended with READY ("Messages and reports"). A session whose last turn ended with BLOCKED is not idle: it waits for an answer. DECIDED is idle once the coordinating session has recorded the decision. It does not wait for the PR to merge and does not ask first. An archived session gets no more work: later comments go to a fresh session ("Comments on open pull requests").
 - Once all of a ticket's PRs are merged, move it to Second Human Test and assign the second tester (handling-tickets).
 
 ### Dispatching
 
 - Work goes to sessions and subagents (small edits: see "Who does it"), at most 5 at a time, each with a model and effort ("Model and effort"). The coordinating session runs on the cheapest model that coordinates well.
-- Work that ends in a PR goes to a session, which owns it including its review until its READY line, not to the coordinating session or its own subagents. Comments after that go to a small fresh session ("Comments on open pull requests").
+- Work that ends in a PR goes to a session, which owns it including its review until its READY line, not to the coordinating session or its own subagents.
 - Work that does not depend on other work runs in parallel.
 
 ### Messages and reports
 
-- A session sends no messages to the coordinating session: no `send_message`, no progress, no subagent reports, no acknowledgements. Its last turn ends with one line, as the Prompt section below says.
-- The Proof of testing and the review table stay as reviewing-work requires.
+- A session sends the coordinating session no messages (AGENTS.md, "Dispatched sessions"): its last turn ends with one line, as "Prompt" below says.
 - The coordinating session answers only when an answer is needed, and collects follow-ups into one message.
 - The coordinating session checks on its sessions, not on their transcripts. How: `list_sessions` with `children` true, paged with `after_id` until `has_more` is false (it lists only sessions this session created). How a session's last turn ended: `list_events` with `kinds` `["result"]` and `limit` 100, which holds its line. `status_bucket` from `get_session` says working, blocked, review_ready, completed or failed. How often: before each dispatch, at the daily check, and, while any session runs, a `send_later` check about every 5 minutes while the user is working with the session and every 30 minutes otherwise, overnight too, so that an idle session is archived soon after it ends. A session whose `status_bucket` is `blocked` or `failed` gets an answer or a fresh session at once, and so does a session that is not running and whose last result holds no line.
 
@@ -56,7 +54,7 @@ Read [daily-check.md](daily-check.md) once a day, for the comments on open pull 
 Cost is calls times context.
 
 - Read a session's state and context size with `get_session`; use `list_events` only when `get_session` does not give what is needed.
-- Load a skill from one repository only: that repository's copy, not every copy of it.
+- Load a skill from one repository only, not every copy of it.
 - One session per story; the next story gets a fresh one.
 - A session's context is compacted automatically when it fills: no session hands over to a fresh one.
 - Never load whole session lists or transcripts when one field is needed.
@@ -121,7 +119,7 @@ Goal: <one sentence> (<story key>)
 Read: <paths and sections; the spec, if there is one>; `.claude/skills/writing-code-well/SKILL.md` ("The full check") and `.claude/skills/reviewing-work/SKILL.md`
 Edit only: <paths>
 Done when: <yes/no criteria, written out in full>
-Check: the full check passes at its push, as writing-code-well's "The full check" says (subagent: at the push by the session that started it; do not run it)
+Check: the full check passes at its push, as writing-code-well's "The full check" says; never run it or a whole test project by hand, only the test classes you touch (subagent: the session that started it pushes)
 Commit: "<KEY>: <summary>"
 Reviews: <model, effort>, for every review (reviewing-work)
 PR: push it and open it yourself; subscribe to it (`subscribe_pr_activity`); assign it, and request the reviewer `<reviewer>` (the login the coordinating session names, or none) as reviewing-work says
@@ -136,7 +134,7 @@ For a change of only text, `Done when` holds the exact new text and its place, s
 
 For a slice worker, name its task under `Read` (writing-plans, "After the plan").
 
-The session gets model, effort, repo and branch through `create_session`. It pushes and opens its PR itself, and schedules no `send_later` check: comments that come after its READY are read at the daily check ("Comments on open pull requests").
+The session gets model, effort, repo and branch through `create_session`. It schedules no `send_later` check: later comments are read at the daily check.
 
 A subagent: drop `PR`, `Before READY` and the last line. Its `Leave to master` adds the push, which the session that started it makes (writing-code-well, "The full check"); it replies with branch, commit, files and open issues.
 

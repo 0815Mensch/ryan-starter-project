@@ -23,7 +23,7 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 - All code is C# and .NET, throwaway scripts too, except Python in tools/local-bridge; git hooks, setup scripts and CI scripts may be shell.
 - A design that is on main is approved: never leave it marked draft or not approved.
 - Push only through the pre-push hook, which runs the full check with `origin/main` merged in ("The full check" below). `./install.sh` installs it; run it if `$(git rev-parse --git-path hooks)/pre-push` is missing. Never `--no-verify`: fix what it refuses.
-- A pull request that adds a document (`.md`, also under `specs/`), docs-only ones too, links it in `docs/README.md` or `docs/wiki/`. Its check is the full check, as "The full check" says.
+- A pull request that adds a document (`.md`, also under `specs/`), docs-only ones too, links it in `docs/README.md` or `docs/wiki/`.
 - Wait for a long job with `dotnet run tools/wait-job/WaitJob.cs -- <program> [arguments]`, started in the background, and read its short result when it ends. For a `--timeout` above 25 minutes give the background command a longer limit than that, at most 120 minutes.
 - Fail loudly at the edge with a clear message. Never swallow an exception.
 - In hot paths: no needless allocation, file access or waiting.
@@ -33,14 +33,15 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 
 The full check is `sh .githooks/check`, run once per commit by the pre-push hook. This section is its only rule; other skills point here.
 
-- Do not run it by hand before a push. Push with the output saved to a file, ending with the exit status, the commit and the `origin/main` SHA: `{ git push -u origin <branch>; echo "exit $? $(git rev-parse <branch>) main $(git rev-parse origin/main)"; } > <file> 2>&1`. Read only the failing lines if it fails.
+- Never run it, or a whole test project, by hand before a push, review fixes included: the push runs both. Until then run only the test classes the change touches: `dotnet test --project <test project> --filter-class '*<Class>'`.
+- Push with the output saved to a file, ending with the exit status, the commit and the `origin/main` SHA: `{ git push -u origin <branch>; echo "exit $? $(git rev-parse <branch>) main $(git rev-parse origin/main)"; } > <file> 2>&1`. Read only the failing lines if it fails.
 - The Proof of testing quotes that push: row `sh .githooks/check` (pre-push, `origin/main` merged in, its SHA from `git rev-parse origin/main` after the push), result `passed, push exit 0`, saved output in its logs (reviewing-work, comment-layouts).
 - The check skips the tests of a tool or hook when no file they read differs from `origin/main`, and names them (`Skipped, same as origin/main: ...`). That run is the passing result: do not run it again with everything. `CHECK_ALL_TESTS=yes sh .githooks/check` runs every test, for when someone asks for that; CI does it every time and weekly.
 - Only where the hook did not run it (no pre-push hook, or it skipped the commit for lack of `global.json`): run it once yourself, with `tools/wait-job` where the repo has it, else with its output in a file. Quote that result.
 - A push that says `already passed the check` or `running only the docs tests` ran nothing new: do not run the check again. Both lines are the passing result: quote them in the Proof of testing, with the run that passed where its output is at hand. The docs-tests line names `sh .githooks/check-docs.sh`; all other files passed the whole check before. A run by hand counts for a later push only with `origin/main` merged in, everything committed and no untracked file; ignored files do not matter.
 - `origin/main` moving on is no reason to merge it; the hook merges it in. Merge only on a conflict, when the change needs something new from it, after a lower stacked PR is merged (spec-driven-development, "Implement slices"), or while CI is skipped (`[skip ci]`) and main has moved, before READY: then merge it in locally and run the check.
-- Push before a code, final or combined review, and before a `fix` pass after one: the review finds the result in the saved push output or the Proof of testing for that commit. None found is an Important finding, not a reason to run the check.
-- A commit with a passing result is not run again for the same commit and `origin/main`, not by a reviewer, not by the master. A changed commit gets its own push. The exception above (CI skipped, main moved) is merged and checked again before READY.
+- For a code, final or combined review, and a `fix` pass after one, start the push in the background and the reviewer at the same time, and change nothing until both end. The reviewer reads the result last, in the saved push output or the Proof of testing for that commit. None found is an Important finding, not a reason to run the check.
+- A commit with a passing result is not run again for the same commit and `origin/main`, not by a reviewer, not by the master. A changed commit gets its own push.
 
 ## Accessibility
 
@@ -82,7 +83,7 @@ A layer is due when the change touches what it covers. What a machine can check 
 
 Do all of this yourself and fix what you find:
 
-- [ ] The full check passes for the commit under review, as "The full check" says.
+- [ ] The tests the change touches pass and all is committed; its push starts with the review ("The full check").
 - [ ] Every criterion proven once, by you, with the command or test that proves it, except those only the user can check: list them as waiting for the user.
 - [ ] Whole diff read line by line as if someone else wrote it.
 - [ ] Every line serves a criterion or a failure case from step 4. Delete the rest.

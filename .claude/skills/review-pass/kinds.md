@@ -60,7 +60,7 @@ Code:
   "Accessibility", and check each line: if broken, Important
 - these two are the user's standing requirements: they apply where the spec
   says nothing
-- the full check's passing result for this commit is in its Proof of testing comment or the saved push output (writing-code-well, "The full check"): take it, do not run it again. No result found is Important. Run only the tests the diff touches, in the temporary clone. CI is green on this commit, and docs match the code
+- the full check's passing result for this commit is in its Proof of testing comment or the saved push output (writing-code-well, "The full check"): read it last, and do not run it again. No `exit` line in the output file yet: wait for it (`until grep -q '^exit ' <file>; do sleep 5; done`, at most 10 minutes). No result found is Important, a failed push Critical. Run only the tests the diff touches, in the temporary clone. CI is green on this commit, and docs match the code
 - in the temporary clone, break the changed code once on purpose: a test must
   fail. If none does: Important, unless only the user can check that code and
   the PR says so
