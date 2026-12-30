@@ -35,8 +35,8 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17 | All 15 tickets `Ready` with a Fable reference | The same |
-| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 52, 44, the screen runs, 49, the finals run, 37; 51 at any time before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
-| 4 | 24A, 24B, 50 | The review test, without and with skills | The PC for local models |
+| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 52, 44, the screen runs, 49, the finals run, 37; 51 at any time before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
+| 4 | 50 (24A and 24B are done in stage 3) | The review test, without and with skills | The PC for local models |
 | Last | 36 | The full run and Fable's comparison | The PC |
 
 Stage 3 hardly waits for stage 2: Task 0a needs nothing, Task 3A needs stage 1 and what Task 0a noted, Tasks 9 and 9A need Task 8 as well (a reviewer's own thinking switch; `Takeover` and `InstructionFiles`), and the skills part of 9A and Tasks 39 to 43 need Task 10. Nothing of stage 1 or 2 waits for the second stage. Tasks 40 and 41 change what Task 10 built.
@@ -1675,20 +1675,22 @@ Assert_a_review_without_skills_still_gets_the_bench_prompt()
 
 ### Task 51: Bubblewrap for Claude sessions with skills (criteria 12, 36)
 
-**New, the owner's decision of 30 Dec 2026.** Needs Tasks 3B, 10 and 40. The screen and finals do not need it; it changes no file a local run's key takes, or is merged before the campaign's tag.
+**New, the owner's decision of 30 Dec 2026.** Needs Tasks 3B, 10, 24B, 40 and 50. The screen and finals do not need it; it changes no file a local run's key takes, or is merged before the campaign's tag.
 
 **Files:**
-- Modify: `Bubblewrap/{BubblewrapCommand,BubblewrapCheck}.cs`, `Bubblewrap/find-openings.sh`, `Guard/ShellRules.cs`, `Sessions/Setup.cs`, `CommandLine.cs`, `Running/ReviewTest.cs`, `BubblewrapShellTests.cs`, `BubblewrapCheckTests.cs`, `SkilledSetupTests.cs`, README
+- Modify: `Bubblewrap/{BubblewrapCommand,BubblewrapCheck}.cs`, `Bubblewrap/find-openings.sh`, `Guard/{ShellRules,ShellWrapper}.cs`, `Sessions/{Setup,ClaudeCommand}.cs`, `CommandLine.cs`, `Running/ReviewTest.cs`, `BubblewrapShellTests.cs`, `BubblewrapCheckTests.cs`, `SetupTests.cs`, `SkilledSetupTests.cs`, `ReferenceTests.cs`, README
 
 **Interfaces:**
 - Consumes: the work folder of a setup with skills (copy, `origin`, temporary folder).
-- Produces: a session with skills is no longer refused with `--builds bwrap`. Inside, the copy, `origin` and the temporary folder can be written; `.claude`, `.githooks`, the root's `tools/`, and `config` and `hooks` of both repositories cannot.
+- Produces: a session with skills is no longer refused with `--builds bwrap`. Inside, the copy, `origin` and the temporary folder can be written; `.claude`, `.githooks`, the root's `tools/`, and `config` and `hooks` of both repositories cannot. `TMPDIR` names the temporary folder, and the prompt's note says what is kept and that commits work. `--reference`, whose session has skills, is no longer refused with `--builds bwrap` either.
 
 - [ ] First settle what else git or Claude Code outside would run from a writable `.git` or `origin` (for one: `.git/info/attributes`, `commondir`, a `config.worktree`, a replaced `.git` folder), and whether the runner may run git in such a copy at all; criterion 25's way of taking plain files is the fallback. Write it down here. If a way out stays open, stop and report.
 - [ ] Write the failing tests; see them fail:
 
 ```csharp
-Assert_a_session_with_skills_is_allowed_with_bwrap()
+Assert_a_session_with_skills_is_allowed_with_bwrap()        // replaces the two tests that expect a refusal
+Assert_a_reference_is_allowed_with_bwrap()                 // replaces the test that expects a refusal
+Assert_the_note_and_tmpdir_with_skills_name_the_kept_temporary_folder()
 Assert_any_shell_command_runs_and_none_flags_the_run()
 Assert_commit_clone_fetch_and_push_work_inside()
 Assert_protected_paths_cannot_be_written_inside(string path)     // theory
@@ -1701,7 +1703,7 @@ Assert_a_review_test_with_bwrap_makes_all_72_reviews()
 
 ### Task 52: The screen tickets (criteria 20, 27, 31, 39)
 
-**New, the owner's decision of 30 Dec 2026.** Needs Task 23A and the merged pull requests of Tasks 39 and 24A, 24B. Before the trial and the screen runs.
+**New, the owner's decision of 30 Dec 2026.** Needs Tasks 23A and 43 and the merged pull requests of Tasks 39, 24A and 24B. Before the trial and the screen runs.
 
 **Files:**
 - Modify: `Running/{FirstStage,StageRuns}.cs`, `Judging/StageReport.cs`, `Authoring/SelfTest.cs`, `FirstStageTests.cs`, `StageReportTests.cs`, `SelfTestTests.cs`, README
