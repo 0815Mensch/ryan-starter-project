@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 using ModelBench.Copies;
+using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
@@ -84,6 +85,48 @@ public sealed class LocalCommandLineTests : IDisposable
         Assert.Equal(ExitCode.Stopped, exitCode);
         Assert.Contains("model 'unknown:7b' not found", _output.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain(_sbx.Calls, call => call.StartsWith("create", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Assert_the_first_stage_runs_from_the_command_line()
+    {
+        await using MockModelServer server = await MockModelServer.StartAsync();
+        MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+        foreach (string ticket in FirstStage.TicketNames)
+        {
+            _repository.AddTicket(ticket);
+        }
+
+        ExitCode exitCode = await CreateCommandLine(claude, server.Address).RunAsync(
+            ["--wrappers", "claude", "--models", MockModelServer.Model],
+            _repository.Files.ProjectFolder);
+
+        Assert.True(exitCode == ExitCode.Done, _output.ToString());
+        Assert.Contains("| claude | gpt-oss:20b@nothink |", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Winner: none, because fewer than two", _output.ToString(), StringComparison.Ordinal);
+        string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName);
+        Assert.Equal(FirstStage.TicketNames.Count, new ResultStore(results).ReadAll().Count);
+        Assert.True(File.Exists(Path.Combine(results, StageReport.FileName)));
+    }
+
+    [Fact]
+    public async Task Assert_a_first_stage_that_lacks_a_run_exits_as_stopped()
+    {
+        await using MockModelServer server = await MockModelServer.StartAsync();
+        MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+        File.Delete(Path.Combine(_programs.Path, "claude"));
+        WriteProgram("claude", "#!/bin/sh\nexit 1\n");
+        foreach (string ticket in FirstStage.TicketNames)
+        {
+            _repository.AddTicket(ticket);
+        }
+
+        ExitCode exitCode = await CreateCommandLine(claude, server.Address).RunAsync(
+            ["--wrappers", "claude", "--models", MockModelServer.Model],
+            _repository.Files.ProjectFolder);
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.Contains("# First stage", _output.ToString(), StringComparison.Ordinal);
     }
 
     private CommandLine CreateCommandLine(MockSessions claude, Uri modelServer)
