@@ -12,15 +12,15 @@ public sealed class ModelProxyErrorLimitTests
 
     private const string StreamedCall = """{"model":"m","stream":true,"messages":[]}""";
 
-    private static readonly ErrorAnswer ServerError =
-        new ErrorAnswer(HttpStatusCode.InternalServerError, "error parsing tool call: raw='{'");
-
     [Theory]
     [InlineData(2)]
     [InlineData(20)]
     public async Task Assert_the_request_after_too_many_errors_in_a_row_is_refused(int turns)
     {
-        await using ProxyFixture fixture = await StartAsync(turns, ServerError, ServerError);
+        await using ProxyFixture fixture = await StartAsync(
+            turns,
+            MockServerError.RejectedToolCall,
+            MockServerError.RejectedToolCall);
 
         int[] statuses = [await AskAsync(fixture), await AskAsync(fixture), await AskAsync(fixture)];
 
@@ -33,7 +33,10 @@ public sealed class ModelProxyErrorLimitTests
     [Fact]
     public async Task Assert_an_answer_that_is_cut_off_counts_as_one_error()
     {
-        await using ProxyFixture fixture = await StartAsync(turns: 20, new CutOffAnswer(), ServerError);
+        await using ProxyFixture fixture = await StartAsync(
+            turns: 20,
+            new CutOffAnswer(),
+            MockServerError.RejectedToolCall);
         await Assert.ThrowsAsync<HttpRequestException>(
             () => fixture.PostAsync(ProxyFixture.Messages, StreamedCall));
 
@@ -47,9 +50,9 @@ public sealed class ModelProxyErrorLimitTests
     {
         await using ProxyFixture fixture = await StartAsync(
             turns: 20,
-            ServerError,
+            MockServerError.RejectedToolCall,
             new TextAnswer("Done"),
-            ServerError,
+            MockServerError.RejectedToolCall,
             new TextAnswer("Done"));
 
         int[] statuses =
@@ -66,7 +69,11 @@ public sealed class ModelProxyErrorLimitTests
     [Fact]
     public async Task Assert_an_answer_left_unfinished_does_not_change_the_count_of_errors()
     {
-        await using ProxyFixture fixture = await StartAsync(turns: 20, ServerError, new SilentAnswer(), ServerError);
+        await using ProxyFixture fixture = await StartAsync(
+            turns: 20,
+            MockServerError.RejectedToolCall,
+            new SilentAnswer(),
+            MockServerError.RejectedToolCall);
 
         int before = await AskAsync(fixture);
         await fixture.LeaveAfterStartAsync(ProxyFixture.Messages, StreamedCall);

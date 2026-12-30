@@ -10,13 +10,13 @@ public sealed class OpenCodeServerErrorTests
 {
     private const string OpenCodeWriter = $"{MockModelServer.Model}~opencode";
 
-    private static readonly ErrorAnswer ServerError =
-        new ErrorAnswer(HttpStatusCode.InternalServerError, "error parsing tool call: raw='{'");
-
     [Fact]
     public async Task Assert_a_server_error_that_keeps_coming_ends_the_run_as_a_model_error()
     {
-        MockAnswer[] onlyErrors = [.. Enumerable.Repeat(ServerError, MockReviewedRun.UsualLimits.Turns)];
+        MockAnswer[] onlyErrors =
+        [
+            .. Enumerable.Repeat(MockServerError.RejectedToolCall, MockReviewedRun.UsualLimits.Turns),
+        ];
         await using MockLocalRun run = await MockLocalRun.StartAsync(OpenCodeWriter, onlyErrors);
         run.Work = AskAgainAfterServerErrorsAsync;
 
@@ -29,7 +29,7 @@ public sealed class OpenCodeServerErrorTests
     [Fact]
     public async Task Assert_a_run_goes_on_after_one_server_error()
     {
-        await using MockLocalRun run = await MockLocalRun.StartAsync(OpenCodeWriter, ServerError);
+        await using MockLocalRun run = await MockLocalRun.StartAsync(OpenCodeWriter, MockServerError.RejectedToolCall);
         run.Work = AskAgainAfterServerErrorsAsync;
 
         RunResult result = await run.RunToResultAsync();
