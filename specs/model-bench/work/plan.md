@@ -1099,7 +1099,7 @@ Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 - OpenCode tries again after an error of the server until the time is up (seen for 90 s against the mock server), so such a run is stored with the time cap or the turn cap, not `ModelError`.
 - Qwen Code offers more tools than the plan's `--exclude-tools` named: the schedule, worktree, memory, resource and other-session tools are excluded too.
 - Goose's program is `goose-binary-linux-x64`, as the template names it.
-- Criterion 25: `.fdignore` is added to `Takeover`'s list and its test, since Pi's file search (`fd`) reads it. The list in `rules.md` does not name it yet.
+- Criterion 25: `.fdignore` is added to `Takeover`'s list and its test, since Pi's file search (`fd`) reads it, and to the list in `rules.md`.
 - Pi's `find` and `grep` need `fd` and `rg`, which it does not download when offline. Whether the template holds them was not checked.
 - The mock server's Responses stream now sends the text of an answer as a delta and numbers its events: without the first Qwen Code asked again and again, without the second Goose failed.
 
