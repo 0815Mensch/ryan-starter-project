@@ -28,7 +28,7 @@ public sealed class ClaudeCodeLaunchTests
                 "--setting-sources", "",
                 "--strict-mcp-config",
                 "--disable-slash-commands",
-                "--tools", "Bash,Read,Edit,Write,Glob,Grep",
+                "--tools", "Bash,Read,Edit,Write,Glob,Grep,TodoWrite",
             ],
             command.Arguments);
         Assert.Equal(HomeFolder, command.Environment["CLAUDE_CONFIG_DIR"]);

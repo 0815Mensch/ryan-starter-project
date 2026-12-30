@@ -53,6 +53,6 @@ internal sealed class MockSessions(Func<SessionRequest, ProcessOutcome> work) : 
     {
         _requests.Add(request);
         LogRecordedCalls(request);
-        return Task.FromResult(SessionRun.Read(request, work(request)));
+        return Task.FromResult(SessionRun.Read(request, MockLaunch.NameMissingLists(request, work(request))));
     }
 }
