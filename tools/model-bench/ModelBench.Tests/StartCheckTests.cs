@@ -163,23 +163,18 @@ public sealed class StartCheckTests : IDisposable
         Assert.Contains(MockTrialSession.CallResult, message, StringComparison.Ordinal);
     }
 
-    private async Task<string> ReadBuildStopAsync(BuildRun run)
-    {
-        StartCheck check = new StartCheck(new MockTrialSession().CreateSessions());
+    private Task<string> ReadBuildStopAsync(BuildRun run) =>
+        ReadStopAsync(new MockTrialSession(), CreateRequest(MockBuildHost.Answering(run)));
 
-        InvalidOperationException stop = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => check.ThrowIfStartFailsAsync(CreateRequest(MockBuildHost.Answering(run))));
+    private Task<string> ReadStopAsync(MockTrialSession session) =>
+        ReadStopAsync(session, CreateRequest(MockBuildHost.Passing, SkillSet.None));
 
-        Assert.StartsWith(Failure, stop.Message, StringComparison.Ordinal);
-        return stop.Message;
-    }
-
-    private async Task<string> ReadStopAsync(MockTrialSession session)
+    private static async Task<string> ReadStopAsync(MockTrialSession session, StartCheckRequest request)
     {
         StartCheck check = new StartCheck(session.CreateSessions());
 
         InvalidOperationException stop = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => check.ThrowIfStartFailsAsync(CreateRequest(MockBuildHost.Passing, SkillSet.None)));
+            () => check.ThrowIfStartFailsAsync(request));
 
         Assert.StartsWith(Failure, stop.Message, StringComparison.Ordinal);
         return stop.Message;
