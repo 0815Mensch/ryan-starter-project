@@ -204,9 +204,11 @@ With a current result of both wrappers for every named model and ticket, and a p
 
     dotnet run --project tools/model-bench/ModelBench -- --review-test haiku,sonnet
 
-Each model of the list reviews each [review case](#test-the-tickets) of every ticket that has them, 3 times without skills and 3 times with them: 72 reviews with four such tickets. A review is one session of [a reviewer](#with-a-reviewer): a fresh session that gets review.md, the ticket, the measured result of the check and the change, in a folder of its own. It sees neither the hidden tests nor what was planted. Nobody fixes anything, and no writer is asked. A Claude model may build and test.
+Each model of the list reviews each [review case](#test-the-tickets) of every ticket that has them, 3 times without skills and 3 times with them: 72 reviews with four such tickets. A review is a fresh session in a folder of its own. It sees neither the hidden tests nor what was planted. Nobody fixes anything, and no writer is asked. A Claude model may build and test.
 
-- With skills the folder is a [with-skills copy](#with-skills) with its own `origin`, and the session has the instructions, skills and subagents of the project. The case's change is one commit on `main`, which `origin` has too. `origin` gets it by a fetch, not a push, so no hook runs and nothing is built. Without skills the change is not committed.
+- Without skills the session is that of [a reviewer](#with-a-reviewer): it gets review.md, the ticket, the measured result of the check and the change, which is not committed.
+- With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the ticket, `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
+- With skills the folder is a [with-skills copy](#with-skills) with its own `origin`, and the session has the instructions, skills and subagents of the project. One commit on `main` adds the spec file, the next is the case's change, and `origin` has both. It gets them by a fetch, not a push, so no hook runs and nothing is built.
 - A local model reviews without skills in the wrapper that `winner.txt` names, with them in that of `winner-skills.txt`, and in Claude Code while there is none.
 - A review that reaches a limit or ends with an unreadable reply is stored as it is: it finds nothing and is not repeated.
 - At a usage limit the runner waits and repeats the review. A failed login, a lost sandbox and the other ends that [store nothing](#how-a-run-ends) stop the call.

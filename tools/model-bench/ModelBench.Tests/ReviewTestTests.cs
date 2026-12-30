@@ -8,7 +8,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class ReviewTestTests : IDisposable
+public sealed partial class ReviewTestTests : IDisposable
 {
     private const string Haiku = "haiku";
 
@@ -106,36 +106,6 @@ public sealed class ReviewTestTests : IDisposable
     [Fact]
     public Task Assert_a_local_model_reviews_with_skills_in_the_winner_with_skills_else_claude_code() =>
         AssertTheWinnersWrapperAsync(StageRecords.SkillsWinnerFile, SkillSet.Full);
-
-    [Fact]
-    public async Task Assert_a_review_with_skills_gets_the_with_skills_copy_its_origin_and_the_same_review_prompt()
-    {
-        List<bool> hasSkillCopy = [];
-        MockSessions sessions = Watching(request => hasSkillCopy.Add(
-            File.Exists(Path.Combine(request.Folder, "CLAUDE.md"))
-            && Directory.Exists(SkillCopy.LocateOrigin(request.WorkFolder))));
-
-        await RunAsync(sessions, Haiku);
-
-        Assert.Equal(sessions.Requests.Select(call => call.Skills == SkillSet.Full), hasSkillCopy);
-        Assert.Equal(PromptsOf(sessions, SkillSet.None), PromptsOf(sessions, SkillSet.Full));
-        Assert.StartsWith(MockReviewPrompt.Text, sessions.Requests[0].Prompt, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Assert_a_review_with_skills_finds_the_change_as_one_commit_on_main_and_in_origin()
-    {
-        List<Found> found = [];
-        MockSessions sessions = Watching(request => found.Add(Found.In(request)));
-
-        await RunAsync(sessions, Haiku);
-
-        Found[] without = [.. found.Take(ReviewsOfASetup)];
-        Found[] with = [.. found.Skip(ReviewsOfASetup)];
-        Assert.All(without, copy => Assert.Equal((1, true), (copy.OnMain, copy.HasUncommittedChange)));
-        Assert.All(with, copy => Assert.Equal((2, false), (copy.OnMain, copy.HasUncommittedChange)));
-        Assert.All(with, copy => Assert.Equal(2, copy.InOrigin));
-    }
 
     [Fact]
     public async Task Assert_committing_a_case_pushes_nothing_and_starts_no_build()
@@ -358,22 +328,4 @@ public sealed class ReviewTestTests : IDisposable
                 _time,
                 _output))
             .RunAsync([.. reviewers.Select(ModelChoice.Parse)]);
-
-    private sealed record Found(int OnMain, int InOrigin, bool HasUncommittedChange)
-    {
-        public static Found In(SessionRequest request)
-        {
-            string origin = Directory.Exists(SkillCopy.LocateOrigin(request.WorkFolder)) ? "origin/main" : "main";
-            return new Found(
-                OnMain: Count(request, "main"),
-                InOrigin: Count(request, origin),
-                HasUncommittedChange: Run(request, "status", "--porcelain").Length > 0);
-        }
-
-        private static int Count(SessionRequest request, string branch) =>
-            Run(request, "log", "--format=%s", branch).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
-
-        private static string Run(SessionRequest request, params string[] arguments) =>
-            Git.Run(request.Folder, request.ExtraEnvironment, arguments);
-    }
 }
