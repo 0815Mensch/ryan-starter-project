@@ -165,6 +165,8 @@ public sealed class FinalsTests : IDisposable
         FinalsDone done = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
 
         Assert.Contains("## Runs that stored nothing", done.Markdown, StringComparison.Ordinal);
+        Assert.Contains(", repeat 2: ", done.Markdown, StringComparison.Ordinal);
+        Assert.Contains(", repeat 3: ", done.Markdown, StringComparison.Ordinal);
     }
 
     [Fact]
