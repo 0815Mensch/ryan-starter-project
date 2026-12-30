@@ -224,7 +224,12 @@ public sealed class ClaudeCommandTests : IDisposable
     public async Task Assert_the_prompt_goes_in_as_utf8_input()
     {
         string received = Path.Combine(_programs.Path, "prompt");
-        Dictionary<string, string> environment = WriteMockClaude($"cat > '{received}'; cat '{RecordedSession}'");
+        string session = Path.Combine(_programs.Path, "session.jsonl");
+        string recorded = await File.ReadAllTextAsync(RecordedSession, TestContext.Current.CancellationToken);
+        TestFile.Write(
+            session,
+            MockLaunch.NameMissingLists(recorded, MockLaunch.Expect(LaunchMode.WithoutSkills)));
+        Dictionary<string, string> environment = WriteMockClaude($"cat > '{received}'; cat '{session}'");
 
         SessionRun run = await new ClaudeSessions(environment).RunAsync(CreateRequest());
 

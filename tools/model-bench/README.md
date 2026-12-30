@@ -483,7 +483,7 @@ Only the variables listed in [PassedVariables.cs](ModelBench/Sessions/PassedVari
 
 ## How Claude Code starts
 
-The first line Claude Code prints names its tools, MCP servers, slash commands, skills, plugins and agents. The runner compares them with fixed lists in [LaunchSurface.cs](ModelBench/Sessions/LaunchSurface.cs), one set for each kind of session: without skills, handoff, continuous, and judging, which has no tools. If a list differs or is not named, the run, review or judge call stops, names the difference and stores nothing. So a new version of Claude Code, or a new skill in this repository, needs its lists changed there first; a test compares the skills and agents.
+Claude Code's start message names its tools, MCP servers, slash commands, skills, plugins and agents. The runner compares them with fixed lists in [LaunchSurface.cs](ModelBench/Sessions/LaunchSurface.cs), one set for each kind of session: without skills, handoff, continuous, and judging, which has no tools. If a list differs or is not named, the session is stopped as soon as that message arrives, and the run, review or judge call names the difference and stores nothing. So a new version of Claude Code, or a new skill in this repository, needs its lists changed there first; a test compares the skills and agents.
 
 Every session with tools has the todo tool `TodoWrite`. It takes no path, so the guard does not judge it.
 
