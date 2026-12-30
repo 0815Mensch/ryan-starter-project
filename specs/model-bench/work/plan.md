@@ -35,8 +35,8 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17 | All 15 tickets `Ready` with a Fable reference | The same |
-| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 43, 44, the screen runs, the finals run, 37 | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
-| 4 | 24A, 24B | The review test, without and with skills | The PC for local models |
+| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 44, the screen runs, 49, the finals run, 37 | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
+| 4 | 24A, 24B, 50 | The review test, without and with skills | The PC for local models |
 | Last | 36 | The full run and Fable's comparison | The PC |
 
 Stage 3 hardly waits for stage 2: Task 0a needs nothing, Task 3A needs stage 1 and what Task 0a noted, Tasks 9 and 9A need Task 8 as well (a reviewer's own thinking switch; `Takeover` and `InstructionFiles`), and the skills part of 9A and Tasks 39 to 43 need Task 10. Nothing of stage 1 or 2 waits for the second stage. Tasks 40 and 41 change what Task 10 built.
@@ -61,7 +61,8 @@ They move into the spec at finalize where they define behavior.
 - No command has a default local model: `--wrappers` and `--wrappers-skills` need `--models`.
 - The owner decided (30 Dec 2026): all six wrappers are screened (1 run per first-stage ticket, without skills and with skills by handoff); the top two, and a close third, go to the finals: 3 runs of both, and 3 as a continuous worker where they have subagents (`--wrappers`, `--wrappers-skills`, `--finals`, Tasks 40 to 44). Comparing wrappers with a separate reviewer stays out.
 - The records are `bench-results/winner.txt` and `bench-results/winner-skills.txt`, both written by the finals; the reports are `first-stage.md`, `second-stage.md` and `finals.md`. Until Task 43 the stages write what Tasks 23A and 39 say, `two-best.txt` included.
-- A wrapper found unable to give subagents (Task 42) is added to `TwoBest.WithoutSubagents`, in code; the finals then run no continuous worker for it.
+- A wrapper found unable to give subagents (Task 49) is added to `TwoBest.WithoutSubagents`, in code; the finals then run no continuous worker for it.
+- The owner's decisions from the design review (30 Dec 2026) are in the spec, "Decided by the owner"; the tasks they add or change are listed before Task 40.
 - The first run (Task 23R) is `haiku@low` and `sonnet@low`; the owner may name others.
 
 ## Review Focus
@@ -98,6 +99,8 @@ The runner is used on Windows; CI and cloud sessions are Linux. Each PR lists it
 - A call that Claude Code finds invalid, such as an Edit whose text is not in the file, gets a result that starts with `<tool_use_error>` and never reaches the hook.
 - Long tool output is saved under `~/.claude/projects/<folder>/<session id>/tool-results/`.
 - **Not checked:** the effect of `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and `CLAUDE_CODE_MAX_CONTEXT_TOKENS`, hooks and usage of subagents, everything about Ollama (each has a probe step). The error shape of a used-up limit is unknown until one is seen; of a full context until Task 3 or 9 provokes one.
+
+- Todo tools (Claude Code's documentation, "Track todos", read 30 Dec 2026; nothing run): from 2.1.268 on, `TodoWrite` and the four task tools are there by default only on some Claude models (Opus 4.7, Sonnet 4.6, Haiku 4.5 and earlier), not on newer ones or unknown model IDs. Naming one in `--tools` or `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` opts in; `CLAUDE_CODE_ENABLE_TASKS=0` gives `TodoWrite` instead of the four.
 
 **Sandbox and wrappers, read from their docs and packages (2026-12-25; nothing run in a sandbox):**
 
@@ -995,6 +998,7 @@ No code and no pull request of its own: what was seen goes into the wiki section
 
 - [ ] Start each wrapper once in a sandbox against the mock server of Task 9 (`mock-server/MockServer.cs --port 11500 --script <file>`), with the arguments of Tasks 9A to 9F; note what each needs to start offline and whether it loads anything of its own from outside the work folder.
 - [ ] In each, let the mock server ask for one file to be written and one command to be run: both must happen without a question, and the answer with their results must reach the server. For Qwen Code and Goose also note the requests it makes beside these and, for Goose, that a refused models.dev does not slow or stop it.
+- [ ] **Added by the design review (criterion 19):** probe compaction in each, told a context of 64,000: the script's first answer asks for a tool call with `inputTokens` 60000. The next request must ask for a summary or hold a shorter conversation; note which. A wrapper that does neither fails. Where the rest of this task is already done, only this step is run.
 - [ ] A wrapper that fails is left out, noted, and shown as not run; its task among 9B to 9F is dropped.
 
 ### Task 9A: Local sessions in the sandbox, with Claude Code (criteria 10, 18, 19, 22, 25, 32)
@@ -1149,13 +1153,13 @@ Assert_a_second_call_starts_no_session_and_writes_the_two_best_anew()
 
 - [ ] See them fail, implement, verify; commit `<KEY> Model benchmark: first stage`.
 
-### The first stage run (after Tasks 43 and 44; no pull request)
+### The first stage run (after Task 44; no pull request)
 
-On the PC: set `OLLAMA_CONTEXT_LENGTH=64000` or more on the server and check `ollama ps` shows the size; then `-- --wrappers claude,opencode,codex,pi,qwen,goose --models <two local models the owner names, one stronger and one weaker>`. Read `first-stage.md` and a transcript per wrapper. This uses no Claude account limits. A ticket is run once; a call made again adds only the missing runs.
+On the PC, from the campaign's worktree at its tag (criterion 44; `git worktree add <folder> <tag>`): set `OLLAMA_CONTEXT_LENGTH=64000` or more on the server and check `ollama ps` shows the size; then `-- --wrappers claude,opencode,codex,pi,qwen,goose --models <two local models the owner names, one stronger and one weaker>`. Read `first-stage.md` and a transcript per wrapper. This uses no Claude account limits. A ticket is run once; a call made again adds only the missing runs.
 
 ### Task 38: Skills and subagents in one of the two best (criteria 10, 18, 32)
 
-Replaced by Task 42 (30 Dec 2026), which reads this task for what stays. Not done on its own.
+Replaced by Tasks 42 and 49 (30 Dec 2026), which read this task for what stays. Not done on its own.
 
 Once for each wrapper in `two-best.txt` other than Claude Code, one pull request each, side by side; Claude Code has it from Task 9A. Needs Task 10 and the first stage run. If the check below fails, the pull request instead adds the wrapper to `TwoBest.WithoutSubagents` with a test and one line in the wiki; `--wrappers` is called again, and the task is done for the wrapper that takes its place.
 
@@ -1198,13 +1202,13 @@ Assert_subagent_requests_and_tokens_count_to_their_session()
 
 - [ ] See them fail, implement, verify; commit `<KEY> Model benchmark: second stage`.
 
-### The second stage run (after Tasks 43 and 44; no pull request)
+### The second stage run (after Task 44; no pull request)
 
-On the PC, with the server as for the first stage run: `-- --wrappers-skills claude,opencode,codex,pi,qwen,goose --models <the same models>`. Read `second-stage.md` and a transcript per wrapper: skills were loaded, and the writer asked for its reviews and started none. This uses no Claude account limits.
+On the PC, from the same worktree, with the server as for the first stage run: `-- --wrappers-skills claude,opencode,codex,pi,qwen,goose --models <the same models>`. Read `second-stage.md` and a transcript per wrapper: skills were loaded, and the writer asked for its reviews and started none. This uses no Claude account limits.
 
-### The finals run (after both stage runs; no pull request)
+### The finals run (after both stage runs and Task 49; no pull request)
 
-On the PC, with the same server: `-- --finals claude,opencode,codex,pi,qwen,goose --models <the same models>`. Read `finals.md` and a transcript per finalist and method: in a handoff the writer asked for its reviews and started none; as a continuous worker it started review subagents. This uses no Claude account limits.
+On the PC, with the same server: `-- --finals claude,opencode,codex,pi,qwen,goose --models <the same models>`. The first call, from the screen's tag, names the finalists and makes no run while Task 49 is due for one. After Task 49 the worktree moves to a second tag, and the call is made again. After `-- --judge` it is made once more, for the blind score per method. Read `finals.md` and a transcript per finalist and method: in a handoff the writer asked for its reviews and started none; as a continuous worker it started review subagents. This uses no Claude account limits.
 
 ### Task 37: Resume for the winners (criterion 7)
 
@@ -1263,6 +1267,8 @@ public void Assert_a_ticket_with_planted_changes_has_a_clean_and_two_planted_cas
 - [ ] **Step 7: Commit** `<KEY> Model benchmark: review cases`.
 
 ### Task 24B: Review test run, judging and report (criteria 28, 29, 34)
+
+**Changed by the design review:** what this task says of the prompt of a review with skills (the bench prompt, "the same review prompt") is changed by Task 50.
 
 With `--builds bwrap` (criterion 36) a call that names a local model is refused. Otherwise it makes the 36 reviews without skills, whose prompts start with the wrapper's `PromptNote` as in Task 8, stored under `reviews-bwrap/`, says that those with skills are not run there, and the report shows them as not run: `Assert_a_local_reviewer_is_refused_with_bubblewrap()`, `Assert_reviews_in_bubblewrap_are_kept_apart()`, `Assert_only_reviews_without_skills_run_in_bubblewrap()`.
 
@@ -1352,13 +1358,31 @@ public void Assert_the_report_shows_the_review_figures_per_model_level_and_wrapp
 - [ ] Try the points of the Windows table that no earlier run covered (Ctrl+C mid run, the outside-path flag).
 - [ ] Note the 5-hour and weekly use (`/usage`), with nothing else using the account.
 - [ ] The owner names the setups. Each climbs the ladder from tier 1, lowest level first; a setup is run with skills, and with a reviewer, as the owner picks from the results so far and from the review test (`-- --review-test <models>`).
-- [ ] Tasks 40 to 44 are done first. A setup with skills uses the handoff unless it names `+skills-continuous`; a Claude model with skills is run once with each.
+- [ ] **Added by the design review:** run from a worktree at a tagged commit (criterion 44).
+- [ ] Tasks 40 to 50 are done first. A setup with skills uses the handoff unless it names `+skills-continuous`; a Claude model with skills is run once with each.
 - [ ] `-- --judge`, `-- --report`. Note the use again and add one line to the README with what the run used of the limits; commit `<KEY> Model benchmark: full run`. No result files are committed.
 - [ ] The comparison of the results: Fable writes it from the reports, and a fresh Fable session reviews it.
 
 # Added 30 Dec 2026: the full workflow and every wrapper with skills
 
-Tasks 40 to 44 build the owner's decisions of 30 Dec 2026 (spec, "Decided by the owner"; rules.md, criteria 31 to 40). They start after the pull requests of Tasks 23A and 39 are merged, and are done before Task 36. A task number above 39 does not come after Task 36.
+A design review of the same day added and changed tasks:
+
+| Task | | What |
+|---|---|---|
+| 45 | New | "Workflow followed" per run (criterion 41) |
+| 46 | New | Wall time, Ollama version, request log, first request (criteria 20, 42) |
+| 47 | New | Claude Code's todo tool, launch lists, launch check, keys (criteria 4, 43) |
+| 48 | New | A stage command goes past a stop; reports print the commit (criteria 9, 44) |
+| 49 | New | Subagents in the finalists' wrappers, after the screen (criteria 32, 38) |
+| 50 | New | The review test with skills uses the chain's reviewer prompt (criterion 34) |
+| 0b | Changed | Compaction probe for every wrapper (criterion 19) |
+| 24B | Changed | Its review prompt with skills is replaced by Task 50 |
+| 36 | Changed | Runs from a tagged commit |
+| 42 | Changed | Skills only; subagents moved to Task 49 |
+| 43 | Changed | Counted runs, tokens, skipped halves, "as good", waits for Task 49 |
+| 44 | Changed | Both halves and both models, the flag, minutes and PC hours |
+
+Tasks 40 to 44 build the owner's decisions of 30 Dec 2026 (spec, "Decided by the owner"; rules.md, criteria 31 to 40). They start after the pull requests of Tasks 23A and 39 are merged, and are done before Task 36. A task number above 39 does not come after Task 36. Tasks 45 to 50 are the design review's (criteria 41 to 44); 49 runs between the screen and the finals.
 
 ### Task 40: With skills, the full workflow (criteria 10, 13, 15, 35)
 
@@ -1428,17 +1452,36 @@ Assert_the_report_shows_reviews_and_total_tokens_per_method()
 - [ ] Probe with `haiku` on `3-3-loan-limit`: the writer ends with a `REVIEW` line and starts no reviewer. Note in the pull request what it did.
 - [ ] Commit `<KEY> Model benchmark: reviews by handoff`.
 
-### Task 42: Skills and subagents in the five other wrappers (criteria 18, 32)
+### Task 42: Skills in the five other wrappers (criteria 18, 32)
 
-Once for each of OpenCode, Codex CLI, Pi, Qwen Code and Goose, one pull request each, side by side. Needs Task 41. This is Task 38 without the two best: its files, interfaces, checks and tests hold, with these changes.
+**Changed by the design review:** skills and instructions only; subagents are Task 49.
 
-- A launch takes the method: in a handoff the subagent tool is off, as a continuous worker it is on. Test: `Assert_<name>_in_a_handoff_has_skills_and_no_subagent_tool()`.
-- Skills and instructions are built and checked first. A failed subagent check still leaves the handoff: `SkillsLaunches` records the wrapper as `HandoffOnly` and `TwoBest.WithoutSubagents` gets it, with a test and a line in the wiki. No `--wrappers` call is needed for it.
-- Count the review subagents at the proxy: a conversation whose first message names `review-pass`.
+Once for each of OpenCode, Codex CLI, Pi, Qwen Code and Goose, one pull request each, side by side. Needs Task 41. This is Task 38 without the two best and without subagents: what its files, interfaces, checks and tests say of instructions and skills holds.
+
+- Every skills launch keeps the subagent tool off. Test: `Assert_<name>_in_a_handoff_has_skills_and_no_subagent_tool()`.
+- The first of the five also builds where Task 49 plugs in: `SubagentSupport.For(Wrapper)` = `Built(ISubagentSettings)` | `NotBuilt`, in `Sessions/Wrappers/Subagents/`, which a skills launch asks in a continuous run. All five are `NotBuilt`, and a continuous worker is refused for them. The key of a continuous run alone takes the files of `Subagents/`. Tests: `Assert_a_continuous_worker_is_refused_while_subagents_are_not_built()`, `Assert_a_subagents_file_changes_only_continuous_keys()`.
 
 Commit `<KEY> Model benchmark: skills in <wrapper>`.
 
 ### Task 43: The screen round with all six wrappers, and the finals (criteria 17, 20, 21, 31, 33, 39, 40)
+
+**Changed by the design review:** beside what follows, and in place of it where they differ:
+
+- Needs Task 45 too. The order, the finalists and the winner with skills count passed runs that followed the workflow; tokens break ties over the counted runs only; the second stage's and the finals' reports show passed but not followed in a column of its own.
+- The finals skip a model and half in which no finalist passed a screen run, and the report says so.
+- `FinalsResult` gains `FinalsAwaitSubagents(IReadOnlyList<Wrapper>)`: a finalist other than Claude Code has neither subagents built (`SubagentSupport`, Task 42) nor the record that it is without. No run is made.
+- The finals report shows the mean blind score per method and says, per model class and context size, whether handoff was as good (criterion 40).
+- More failing tests:
+
+```csharp
+Assert_a_passed_run_that_did_not_follow_counts_in_no_ranking_with_skills()
+Assert_tokens_of_runs_that_did_not_count_break_no_tie()
+Assert_a_model_and_half_without_a_passed_screen_run_is_skipped_and_named()
+Assert_the_finals_name_the_finalists_and_wait_while_subagents_are_due()
+Assert_as_good_needs_at_most_2_of_24_and_half_a_point(int passedApart, decimal scoreApart)   // theory, at and over the limits
+Assert_each_model_and_context_size_gets_its_own_conclusion()
+Assert_an_unscored_passed_run_gives_no_conclusion()
+```
 
 **Files:** Create `Running/{Finals,Finalists}.cs`; test `FinalsTests.cs`; modify `Running/{SecondStage,StageRecords,StageArguments}.cs`, `StageCommand.cs`, `Judging/StageReport.cs`, `CommandLine.cs`, README, the wiki page; test `FirstStageTests.cs`, `SecondStageTests.cs`, `StageReportTests.cs`. Needs Tasks 23A, 39 and 42.
 
@@ -1470,13 +1513,161 @@ Assert_a_call_again_adds_only_the_missing_runs()
 
 - [ ] Implement; run the tests and the check; commit `<KEY> Model benchmark: screen the wrappers, then the finals`.
 
-### Task 44: One-ticket trial of the handoff (on the PC; a pull request only for what it changes)
+### Task 44: One-ticket trial (on the PC; a pull request only for what it changes)
 
-Needs Tasks 41 and 42. Before the screen runs and Task 36.
+**Changed by the design review:** both halves, both models, the flag of criterion 41, one more try and then on, minutes per run and PC hours.
 
-- [ ] With one local model the owner names, run `3-3-loan-limit` once per wrapper as `<model>+skills~<wrapper>`.
-- [ ] Read each transcript: at every point where a skill asks for a review, the writer ended with a `REVIEW` line and reviewed nothing itself. Note per wrapper the sessions, turns, tokens and time, and whether the caps were enough.
-- [ ] Where a model follows `reviewing-work` over the brief, write the override into the copy's `reviewing-work` skill too (the runner writes it into the copy it makes), with a test, and run that wrapper again. No screen run while a wrapper fails this.
+Needs Tasks 41, 42, 43 and 45 to 48. From a worktree at a tagged commit (criterion 44). Before the screen runs and Task 36.
+
+- [ ] With each of the two local models the owner names, run `3-3-loan-limit` once per wrapper without skills (`<model>~<wrapper>`) and once by handoff (`<model>+skills~<wrapper>`): 24 runs.
+- [ ] Read each transcript and the flag of each handoff run. Note per run the sessions, turns, tokens and minutes, and whether the caps were enough.
+- [ ] Where a model follows `reviewing-work` over the brief, write the override into the copy's `reviewing-work` skill too (the runner writes it into the copy it makes), with a test, and try that wrapper once more. Then it goes on to the screen whatever the try shows: a run that does not follow counts as not followed. A change to the runner gets a new tag before the screen.
+- [ ] Before the screen, write the expected PC hours into this table, from the trial's mean minutes per run without skills (`m0`) and with skills (`m1`), and tell the owner:
+
+| Part | Runs without skills | Runs with skills | Hours | Expected |
+|---|---|---|---|---|
+| Screen | 48 | 48 | `(48 m0 + 48 m1) / 60` | after the trial |
+| Finals, two finalists | 32 | 80 | `(32 m0 + 80 m1) / 60` | after the trial |
+| Finals, three finalists | 48 | 120 | `(48 m0 + 120 m1) / 60` | after the trial |
+
+The screen does not make the trial's 24 runs again while they are current. The continuous worker was not tried, so its minutes are taken as the handoff's.
+
+### Task 45: Workflow followed (criterion 41)
+
+**New by the design review.** Needs Tasks 40 and 41.
+
+**Files:**
+- Create: `Judging/WorkflowFollowed.cs`; test `WorkflowFollowedTests.cs`
+- Modify: `Running/{RunResult,TicketRun,HandoffLoop}.cs`, `Local/ProxyTally.cs`, `Judging/Report.cs`, `ReportTests.cs`, README
+
+**Interfaces:**
+- Consumes: `RunResult` with its reply, the run's change, `HandoffLoop`'s `ReviewAsked`.
+- Produces: `RunResult.ReviewKinds : IReadOnlyList<string>`, in place of the number `Reviews` (which is its length): in a handoff the kinds of the `REVIEW` lines that got a reviewer; in a continuous run the `Kind:` of each review subagent's prompt, from the Agent calls of Claude Code, and from the conversations at the proxy whose first message names `review-pass` for another wrapper. `RunResult.WorkflowFollowed : bool`.
+
+- [ ] Get the owner's decision on the open point of criterion 41: which kinds a small change needs.
+- [ ] Write the failing tests; see them fail:
+
+```csharp
+Assert_a_ready_run_with_a_spec_and_every_required_review_followed()
+Assert_a_blocked_or_unreadable_reply_is_not_followed()
+Assert_a_change_without_a_spec_file_is_not_followed()
+Assert_a_missing_required_review_is_not_followed(string kind)     // theory
+Assert_combined_counts_as_the_code_review()
+Assert_a_review_line_without_a_reviewer_does_not_count()
+Assert_the_kinds_of_review_subagents_are_read_for_claude_and_at_the_proxy()
+Assert_the_flag_changes_no_grade_and_no_ladder_step()
+Assert_the_report_shows_passed_but_not_followed_apart()
+```
+
+- [ ] Implement; run the tests and the check; commit `<KEY> Model benchmark: workflow followed`.
+
+### Task 46: What a run records (criteria 20, 42)
+
+**New by the design review.** Needs Tasks 9 and 23A.
+
+**Files:**
+- Create: `Local/{RequestLog,FirstRequest}.cs`; test `RunRecordsTests.cs`
+- Modify: `Local/{ModelProxy,ProxyTally,ProxyUsage,OllamaServer}.cs`, `Running/{RunResult,TicketRun}.cs`, `Judging/{StageReport,Report}.cs`, README
+
+**Interfaces:**
+- Produces: a wall time on every session total and `RunResult`; `OllamaServer.VersionAsync() : Task<string>` (`/api/version`), stored with the run's versions; `FirstRequest(string Api, IReadOnlyList<string> Tools, Sampling Sampling)` on `RunResult`; `requests.log` beside the transcripts, one line per request (path, prompt tokens, output tokens, milliseconds, status).
+
+- [ ] Write the failing tests; see them fail:
+
+```csharp
+Assert_each_session_and_the_run_store_their_wall_time()
+Assert_a_local_run_stores_ollamas_version_and_differing_ones_are_named()
+Assert_the_proxy_writes_one_line_per_request()
+Assert_a_refused_request_is_logged_too()
+Assert_the_first_requests_api_tools_and_sampling_fields_are_stored()
+Assert_the_stage_report_lists_them_per_wrapper()
+Assert_the_proxy_changes_no_sampling_field()
+```
+
+- [ ] Implement; run the tests and the check; commit `<KEY> Model benchmark: run records`.
+
+### Task 47: Claude Code's launch in the benchmark (criteria 4, 43)
+
+**New by the design review.** Needs Tasks 9A and 40.
+
+**Files:**
+- Create: `Sessions/LaunchSurface.cs`; test `LaunchSurfaceTests.cs`
+- Modify: `Sessions/{ClaudeCommand,Transcript}.cs`, `Sessions/Wrappers/ClaudeCodeLaunch.cs`, `Guard/GuardHook.cs`, `Running/{RunKey,RunResult}.cs`, `ModelBench.csproj`, `CommandLine.cs` (`--check-launch`), README, the wiki page
+
+**Interfaces:**
+- Produces: `LaunchSurface(Tools, McpServers, SlashCommands, Skills, Plugins, Agents)`, read from the init line, stored with the run and compared with `LaunchSurface.Expected(mode)`; `--check-launch` prints the hashes of the first request's normalised system text and tools.
+
+- [ ] Probe with the pinned version, for `haiku` and for a local model name against the mock server: with the arguments and variables of criterion 4 the init line lists `TodoWrite`. If it does not, stop and report.
+- [ ] Write the failing tests; see them fail:
+
+```csharp
+Assert_every_claude_code_session_gets_the_todo_tool()
+Assert_a_todo_call_is_neither_refused_nor_flagged()
+Assert_a_differing_list_stops_and_stores_nothing(string field)      // theory over the six
+Assert_the_lists_are_stored_with_the_run()
+Assert_the_expected_skills_are_those_of_the_repository()
+Assert_a_changed_launch_file_gives_a_new_key_for_claude_setups()
+Assert_the_launch_check_replaces_paths_dates_and_platform_lines()
+```
+
+- [ ] Implement; run the tests and the check; commit `<KEY> Model benchmark: Claude Code's launch`.
+- [ ] Run `--check-launch` in a cloud session and on the PC against the mock server, compare the hashes, and note the result in the wiki. A difference goes to the owner before the trial.
+
+### Task 48: Campaign: past a stop, and the commit in every report (criteria 9, 44)
+
+**New by the design review.** Needs Task 43.
+
+**Files:**
+- Create: `Running/{StageStops,CampaignState}.cs`; test `CampaignTests.cs`
+- Modify: `Running/{RepeatedRuns,FirstStage,SecondStage,Finals,RunKey,RunKeys}.cs`, `Judging/{StageReport,Report}.cs`, README
+
+**Interfaces:**
+- Produces: `StageStops` (3 more tries, 5 minutes apart, then the run is listed as skipped); `CampaignState(string Commit, bool IsChanged, IReadOnlyDictionary<string, string> TicketHashes, string SkillsHash)`, printed by every report.
+
+- [ ] Write the failing tests (mock time); see them fail:
+
+```csharp
+Assert_a_stopped_stage_run_is_tried_3_more_times_5_minutes_apart()
+Assert_a_run_still_stopped_is_skipped_and_the_call_goes_on()
+Assert_skipped_runs_are_listed_and_the_call_exits_with_1()
+Assert_a_usage_limit_counts_as_no_try()
+Assert_a_ladder_call_still_stops_at_once()
+Assert_every_report_prints_the_commit_and_the_ticket_and_skills_hashes()
+Assert_a_changed_worktree_is_noted()
+```
+
+- [ ] Implement; run the tests and the check; commit `<KEY> Model benchmark: campaign`.
+
+### Task 49: Subagents in the finalists' wrappers (criteria 32, 38)
+
+**New by the design review.** Once for each finalist other than Claude Code, one pull request each, side by side; with no such finalist, drop it. Needs both screen runs and a `--finals` call that named the finalists. No file that a screen run's key takes is changed.
+
+**Files:** Create `Sessions/Wrappers/Subagents/<Name>Subagents.cs`; test `<Name>SubagentsTests.cs`; modify `Sessions/Wrappers/Subagents/SubagentSupport.cs`, README, the wiki page.
+
+**Interfaces:** Consumes `ISubagentSettings` (Task 42). For Pi it loads the package's subagent extension and writes one general agent definition, as Task 38 says.
+
+- [ ] Check against `MockModelServer`, as Task 38's "Check first" says for the subagent: it starts with none of the session's conversation, every request goes to the mock server, no other host is asked, and the row's "Not checked" points in rules.md hold.
+- [ ] Where it holds, write `Assert_<name>_as_a_continuous_worker_has_its_subagent_tool()` and `Assert_<name>_is_no_longer_refused_as_a_continuous_worker()`; see them fail; implement. Where it does not, add the wrapper to `TwoBest.WithoutSubagents` instead, with a test and a line in the wiki.
+- [ ] Run the tests and the check; commit `<KEY> Model benchmark: subagents in <wrapper>`.
+
+### Task 50: The review test with skills uses the chain's reviewer prompt (criterion 34)
+
+**New by the design review.** Needs Tasks 24B and 41. It changes no file that a ticket run's key takes; if it must, it is merged before the screen's tag.
+
+**Files:** Modify `Running/ReviewTest.cs`, `ReviewTestTests.cs`, README.
+
+**Interfaces:** Consumes the reviewer prompt that `HandoffLoop` builds (Task 41) and `ReviewFindings.Read`.
+
+- [ ] Write the failing tests; see them fail:
+
+```csharp
+Assert_a_review_with_skills_gets_the_chains_reviewer_prompt()     // kind combined, spec, range, push output
+Assert_the_ticket_is_committed_as_the_spec_before_the_cases_commit()
+Assert_findings_and_verdict_in_the_form_of_review_pass_are_read()
+Assert_a_review_without_skills_still_gets_the_bench_prompt()
+```
+
+- [ ] Implement, drop the test of Task 24B that expects the same prompt, run the tests and the check; commit `<KEY> Model benchmark: chain review prompt`.
 
 ## After the last task
 
