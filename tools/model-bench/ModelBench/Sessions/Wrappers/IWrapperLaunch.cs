@@ -17,12 +17,15 @@ public sealed record WrapperResult(SessionOutcome Outcome, string SessionId);
 
 public static class WrapperLaunches
 {
-    private static readonly Dictionary<Wrapper, IWrapperLaunch> Built = new Dictionary<Wrapper, IWrapperLaunch>
+    private static readonly Dictionary<Wrapper, IWrapperLaunch> Launches = new Dictionary<Wrapper, IWrapperLaunch>
     {
         [Wrapper.ClaudeCode] = new ClaudeCodeLaunch(),
+        [Wrapper.OpenCode] = new OpenCodeLaunch(),
+        [Wrapper.Codex] = new CodexLaunch(),
+        [Wrapper.Pi] = new PiLaunch(),
+        [Wrapper.Qwen] = new QwenLaunch(),
+        [Wrapper.Goose] = new GooseLaunch(),
     };
 
-    public static bool IsBuilt(Wrapper wrapper) => Built.ContainsKey(wrapper);
-
-    public static IWrapperLaunch Find(Wrapper wrapper) => Built[wrapper];
+    public static IWrapperLaunch Find(Wrapper wrapper) => Launches[wrapper];
 }

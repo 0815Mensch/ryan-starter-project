@@ -79,14 +79,13 @@ public sealed class WrapperSetupTests
     [InlineData("gpt-oss:20b")]
     [InlineData("gpt-oss:20b/opus@high")]
     [InlineData("haiku/gpt-oss:20b~claude")]
-    public void Assert_a_local_role_runs_in_claude_code(string setup) =>
+    [InlineData("gpt-oss:20b~opencode")]
+    [InlineData("gpt-oss:20b~codex")]
+    [InlineData("haiku/gpt-oss:20b~pi")]
+    [InlineData("gpt-oss:20b~qwen")]
+    [InlineData("gpt-oss:20b~goose")]
+    public void Assert_a_local_role_runs_in_every_wrapper(string setup) =>
         Assert.Equal("", Setup.Parse(setup).RefuseUnbuilt());
-
-    [Theory]
-    [InlineData("gpt-oss:20b~codex", "the wrapper codex")]
-    [InlineData("haiku/gpt-oss:20b~pi", "the wrapper pi")]
-    public void Assert_a_wrapper_that_is_not_built_is_refused(string setup, string missing) =>
-        Assert.Contains(missing, Setup.Parse(setup).RefuseUnbuilt(), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("gpt-oss:20b+skills~codex")]

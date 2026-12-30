@@ -1,4 +1,3 @@
-using ModelBench.Copies;
 using ModelBench.Local;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
@@ -8,22 +7,14 @@ namespace ModelBench.Tests;
 
 public sealed class ClaudeCodeLaunchTests
 {
-    private const string WorkFolder = "/work";
-
-    private const string CopyFolder = WorkFolder + "/copy";
-
-    private const string HomeFolder = WorkFolder + "/home";
-
-    private const string TempFolder = WorkFolder + "/tmp";
-
-    private const string GitSettings = WorkFolder + "/git-settings";
+    private const string HomeFolder = "/work/home";
 
     private readonly ClaudeCodeLaunch _launch = new ClaudeCodeLaunch();
 
     [Fact]
     public void Assert_claude_code_in_the_sandbox_gets_these_arguments_and_its_own_config_folder()
     {
-        ProcessRequest command = Prepare(CreateRequest());
+        ProcessRequest command = Prepare(MockWrapperSession.CreateRequest());
 
         Assert.Equal("claude", command.FileName);
         Assert.Equal(
@@ -44,14 +35,14 @@ public sealed class ClaudeCodeLaunchTests
         Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_CLAUDE_MDS"]);
         Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]);
         Assert.Equal("Mend the shelf", command.Input);
-        Assert.Equal(CopyFolder, command.Folder);
+        Assert.Equal(MockWrapperSession.CopyFolder, command.Folder);
         Assert.Equal(TimeSpan.FromMinutes(3), command.TimeLimit);
     }
 
     [Fact]
     public void Assert_claude_code_is_told_the_proxy_and_the_context_size()
     {
-        ProcessRequest command = Prepare(CreateRequest());
+        ProcessRequest command = Prepare(MockWrapperSession.CreateRequest());
 
         Assert.Equal("64000", command.Environment["CLAUDE_CODE_MAX_CONTEXT_TOKENS"]);
         Assert.Equal("http://host.docker.internal:11500", command.Environment["ANTHROPIC_BASE_URL"]);
@@ -65,32 +56,35 @@ public sealed class ClaudeCodeLaunchTests
     [InlineData("ANTHROPIC_DEFAULT_HAIKU_MODEL")]
     [InlineData("CLAUDE_CODE_SUBAGENT_MODEL")]
     public void Assert_subagents_of_a_local_setup_use_the_local_model(string variable) =>
-        Assert.Equal(MockModelServer.Model, Prepare(CreateRequest()).Environment[variable]);
+        Assert.Equal(MockModelServer.Model, Prepare(MockWrapperSession.CreateRequest()).Environment[variable]);
 
     [Theory]
     [InlineData("nothink")]
     [InlineData("think")]
     public void Assert_a_thinking_switch_is_not_passed_as_an_effort(string level) =>
-        Assert.DoesNotContain("--effort", Prepare(CreateRequest(level)).Arguments);
+        Assert.DoesNotContain("--effort", Prepare(MockWrapperSession.CreateRequest(level)).Arguments);
 
     [Fact]
     public void Assert_an_effort_level_of_a_local_model_is_passed() =>
-        Assert.Contains("--effort high", JoinArguments(CreateRequest("high")), StringComparison.Ordinal);
+        Assert.Contains(
+            "--effort high",
+            JoinArguments(MockWrapperSession.CreateRequest("high")),
+            StringComparison.Ordinal);
 
     [Fact]
     public void Assert_a_resumed_session_names_its_id() =>
         Assert.EndsWith(
             "--resume earlier",
-            JoinArguments(CreateRequest() with { ResumeId = "earlier" }),
+            JoinArguments(MockWrapperSession.CreateRequest() with { ResumeId = "earlier" }),
             StringComparison.Ordinal);
 
     [Fact]
     public void Assert_only_variables_of_the_runner_reach_the_sandbox()
     {
-        ProcessRequest command = Prepare(CreateRequest());
+        ProcessRequest command = Prepare(MockWrapperSession.CreateRequest());
 
-        Assert.Equal(GitSettings, command.Environment["GIT_CONFIG_GLOBAL"]);
-        Assert.Equal(TempFolder, command.Environment["TMPDIR"]);
+        Assert.Equal(MockWrapperSession.GitSettings, command.Environment["GIT_CONFIG_GLOBAL"]);
+        Assert.Equal(MockWrapperSession.TempFolder, command.Environment["TMPDIR"]);
         Assert.DoesNotContain("PATH", command.Environment.Keys);
         Assert.DoesNotContain("HOME", command.Environment.Keys);
     }
@@ -99,7 +93,7 @@ public sealed class ClaudeCodeLaunchTests
     public void Assert_paths_of_windows_are_given_as_they_are_inside()
     {
         const string settings = @"C:\Users\oak\work\git-settings";
-        SessionRequest request = CreateRequest() with
+        SessionRequest request = MockWrapperSession.CreateRequest() with
         {
             TempFolder = @"C:\Users\oak\work\tmp",
             ExtraEnvironment = new Dictionary<string, string> { ["GIT_CONFIG_GLOBAL"] = settings },
@@ -114,7 +108,7 @@ public sealed class ClaudeCodeLaunchTests
 
     [Fact]
     public void Assert_a_session_without_skills_keeps_its_own_turn_cap() =>
-        Assert.IsType<NoCap>(_launch.LimitRequests(CreateRequest()));
+        Assert.IsType<NoCap>(_launch.LimitRequests(MockWrapperSession.CreateRequest()));
 
     [Fact]
     public void Assert_the_reply_and_the_session_id_are_read()
@@ -137,21 +131,4 @@ public sealed class ClaudeCodeLaunchTests
     private ProcessRequest Prepare(SessionRequest request) => _launch.Prepare(request, HomeFolder);
 
     private string JoinArguments(SessionRequest request) => string.Join(' ', Prepare(request).Arguments);
-
-    private static SessionRequest CreateRequest(string level = "nothink") => new SessionRequest(
-        Folder: CopyFolder,
-        TempFolder: TempFolder,
-        Model: new ModelChoice(MockModelServer.Model, level),
-        ExactModel: $"{MockModelServer.Model}@{MockModelServer.Digest}",
-        Role: Role.Writer,
-        Prompt: "Mend the shelf",
-        ResumeId: "",
-        TurnsLeft: 7,
-        TimeLeft: TimeSpan.FromMinutes(3),
-        ExtraEnvironment: new Dictionary<string, string> { ["GIT_CONFIG_GLOBAL"] = GitSettings },
-        SettingsFile: "settings-of-the-guard.json",
-        Skills: SkillSet.None)
-    {
-        ContextSize = MockModelServer.ContextSize,
-    };
 }
