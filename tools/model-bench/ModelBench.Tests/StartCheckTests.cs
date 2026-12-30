@@ -1,3 +1,4 @@
+using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Running;
 using ModelBench.Sessions;
@@ -38,6 +39,30 @@ public sealed class StartCheckTests : IDisposable
         Assert.Contains(BuildError, stop.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Finished {", stop.Message, StringComparison.Ordinal);
         Assert.Empty(sessions.Requests);
+    }
+
+    [Fact]
+    public async Task Assert_build_rules_above_the_trial_build_stop_before_it()
+    {
+        using TemporaryFolder parent = TemporaryFolder.Create("test-rules-above");
+        string rules = Path.Combine(parent.Path, "Directory.Build.targets");
+        TestFile.Write(rules, "<Project />");
+        List<ProcessRequest> builds = [];
+        MockBuildHost host = new MockBuildHost(command =>
+        {
+            builds.Add(command);
+            return MockBuildHost.Passing.RunAsync(command.Folder, command);
+        });
+        StartCheck check = new StartCheck(new MockTrialSession().CreateSessions())
+        {
+            CopiesFolder = Path.Combine(parent.Path, "copies"),
+        };
+
+        InvalidOperationException stop = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => check.ThrowIfStartFailsAsync(CreateRequest(host)));
+
+        Assert.Contains(rules, stop.Message, StringComparison.Ordinal);
+        Assert.Empty(builds);
     }
 
     [Fact]
