@@ -17,6 +17,7 @@ public sealed partial class ReviewTestTests : IDisposable
     private const string Planted = "planted-1";
     private const int ReviewsOfASetup = 9;
     private const int ReviewsOfAModel = 2 * ReviewsOfASetup;
+    private const int SetsOfCheckedFiles = 2 * 3; // Each of the 3 cases, without and with skills.
 
     private static readonly Limits Limits = new Limits(Turns: 20, SessionMinutes: 5, BuildMinutes: 1);
 
@@ -124,7 +125,7 @@ public sealed partial class ReviewTestTests : IDisposable
         await RunAsync(Reviewing(MockReviewedRun.FindsNothing), host, Haiku);
 
         Assert.False(File.Exists(marker));
-        Assert.Equal(ReviewsOfAModel, builds);
+        Assert.Equal(SetsOfCheckedFiles, builds);
     }
 
     [Fact]
