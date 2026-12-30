@@ -157,8 +157,7 @@ Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session 
 - Goose brings two skills of its own, `web-search` and `goose-doc-guide`, with and without skills. They are in the list the model sees, and no setting to turn them off was found. They are text only: the sandbox reaches no web.
 - A call of `delegate`, Goose's tool for subagents, was answered as a tool that is not available, and no request came from it.
 - The only other host Goose asked was `models.dev`, as without skills.
-- Goose also reads skills from the copy's `.agents/skills` and `.goose/skills`, and hooks of plugins in `.agents/plugins`. The runner restores all of these after a session.
-- Goose also looks for `.config/goose/settings.json` and `settings.local.json` in the copy, which the runner does not restore (`.config` is not in the list of criterion 25). Hooks and MCP servers written into these files did not start.
+- Goose also reads skills from the copy's `.agents/skills` and `.goose/skills`, and hooks of plugins in `.agents/plugins`. It looks for `.config/goose/settings.json` and `settings.local.json` in the copy too; hooks and MCP servers written into these did not start. The runner restores all of these after a session.
 - Codex CLI reads skills from `.agents/skills` of its home, so the runner copies the copy's `.claude/skills` there. Its own skills stay off.
 - Codex CLI lists each skill by name and path only, without its description, also with a context of 200,000 tokens. The skill list in `AGENTS.md` says when each one applies.
 - `--ignore-rules` does not drop `AGENTS.md`.

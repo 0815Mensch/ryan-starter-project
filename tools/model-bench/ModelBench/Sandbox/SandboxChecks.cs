@@ -29,7 +29,14 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
         shift
 
         find_instructions() {
-          find "${1%/}/" -mindepth 1 -maxdepth 1 -iname "$2" -print0
+          if [[ $2 != */* ]]; then
+            find "${1%/}/" -mindepth 1 -maxdepth 1 -iname "$2" -print0
+            return
+          fi
+          local parent
+          while IFS= read -r -d '' parent; do
+            find_instructions "$parent" "${2#*/}"
+          done < <(find_instructions "$1" "${2%%/*}")
         }
 
         read_status() {
