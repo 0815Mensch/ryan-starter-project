@@ -14,17 +14,6 @@ public sealed record RunKey(string Ticket, string Shared)
 {
     private static readonly string[] TicketInputs = ["ticket.md", "start.diff", "hidden"];
 
-    private static readonly string[] SkillInputs =
-    [
-        "CLAUDE.md",
-        "AGENTS.md",
-        ".claude",
-        ".githooks",
-        "tools/wait-job",
-        "tools/pr-status",
-        "tools/shared",
-    ];
-
     public static RunKey Of(RunInputs inputs)
     {
         SharedContent shared = ListSharedContent(inputs);
@@ -58,9 +47,10 @@ public sealed record RunKey(string Ticket, string Shared)
     private static SharedContent ListSharedContent(RunInputs inputs)
     {
         bool hasReviewer = inputs.Setup.Reviewer is WithReviewer;
-        string[] prompts = hasReviewer ? ["writer.md", "review.md"] : ["writer.md"];
         bool usesSkills = inputs.Setup.UsesSkills;
-        IEnumerable<string> skillInputs = usesSkills ? SkillInputs : [];
+        string writerPrompt = usesSkills ? WriterBrief.FileName : "writer.md";
+        string[] prompts = hasReviewer ? [writerPrompt, "review.md"] : [writerPrompt];
+        IEnumerable<string> skillInputs = usesSkills ? SkillCopy.Paths : [];
         IEnumerable<string> rootInputs =
             inputs.Files.BuildRules.Select(rule => Path.GetFileName(rule)).Concat(skillInputs);
         return new SharedContent(
@@ -136,7 +126,10 @@ public sealed record SubagentIds(string Opus, string Sonnet, string Haiku)
 public sealed record RuleSource(string Name, string Text)
 {
     public bool CountsFor(RunInputs inputs) =>
-        IsForThePlace(inputs.Place) && IsForTheReviewer(inputs.Setup) && IsForTheModels(inputs.Setup);
+        IsForThePlace(inputs.Place)
+        && IsForTheReviewer(inputs.Setup)
+        && IsForTheModels(inputs.Setup)
+        && IsForTheSkills(inputs.Setup);
 
     public static IReadOnlyList<RuleSource> ReadEmbedded()
     {
@@ -148,6 +141,10 @@ public sealed record RuleSource(string Name, string Text)
     private bool IsForThePlace(BuildPlace place) => place == BuildPlace.Bubblewrap || !IsPartOf(".Bubblewrap.");
 
     private bool IsForTheReviewer(Setup setup) => setup.Reviewer is WithReviewer || !IsPartOf(".Running.Review");
+
+    private bool IsForTheSkills(Setup setup) =>
+        setup.UsesSkills
+        || !(IsPartOf(".Wrappers.Skills.") || IsPartOf(".Running.SkillCopy.") || IsPartOf(".Running.WriterBrief."));
 
     private bool IsForTheModels(Setup setup)
     {

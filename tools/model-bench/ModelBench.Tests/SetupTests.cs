@@ -86,11 +86,12 @@ public sealed class SetupTests
 
     [Theory]
     [InlineData("haiku+skills")]
+    [InlineData("haiku/opus+skills")]
     [InlineData("gpt-oss:20b+skills")]
-    [InlineData("gpt-oss:20b+skills~codex")]
     [InlineData("haiku/gpt-oss:20b+skills")]
-    public void Assert_skills_are_refused_until_built(string setup) =>
-        Assert.Contains("skills", Setup.Parse(setup).RefuseUnbuilt(), StringComparison.Ordinal);
+    [InlineData("gpt-oss:20b/haiku+skills~claude")]
+    public void Assert_skills_run_with_every_model_in_claude_code(string setup) =>
+        Assert.Empty(Setup.Parse(setup).RefuseUnbuilt());
 
     [Theory]
     [InlineData("haiku+skills", "skills")]
@@ -121,6 +122,8 @@ public sealed class SetupTests
     [Theory]
     [InlineData("haiku@low")]
     [InlineData("haiku@low/opus@high")]
-    public void Assert_a_claude_writer_can_run_with_and_without_a_reviewer(string setup) =>
+    [InlineData("haiku@low+skills")]
+    [InlineData("haiku@low/opus@high+skills")]
+    public void Assert_a_claude_writer_can_run_with_and_without_a_reviewer_and_skills(string setup) =>
         Assert.Equal("", Setup.Parse(setup).RefuseUnbuilt());
 }

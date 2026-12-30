@@ -1,3 +1,4 @@
+using ModelBench.Running;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -58,6 +59,19 @@ public sealed class JudgeReportTests : IDisposable
 
         Assert.Equal(["3.00 (3 of 4 scored)"], ReportColumns.Read(report, "Score"));
         Assert.Equal([NewerModel], ReportColumns.Read(report, "Judge"));
+    }
+
+    [Fact]
+    public async Task Assert_a_damaged_winner_file_does_not_stop_the_judge_or_the_report()
+    {
+        _scoring.AddRun(MockScoring.CreateDiffWorth(2, "rough"));
+        TestFile.Write(Path.Combine(_scoring.ResultsFolder, StageRecords.WinnerFile), "not-a-wrapper\n");
+
+        ExitCode judged = await _scoring.RunCommandAsync("--judge");
+        string report = await ReadReportAsync();
+
+        Assert.Equal(ExitCode.Done, judged);
+        Assert.Equal(["2.00"], ReportColumns.Read(report, "Score"));
     }
 
     private async Task<string> ReadReportAsync()

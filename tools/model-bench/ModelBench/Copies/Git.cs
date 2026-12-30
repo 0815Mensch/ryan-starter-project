@@ -6,6 +6,8 @@ namespace ModelBench.Copies;
 
 public static class Git
 {
+    public const string FixedDate = "2026-01-01T00:00:00+00:00";
+
     private const string VariablePrefix = "GIT_";
 
     private const string SwitchedOn = "1";
@@ -55,6 +57,13 @@ public static class Git
             ["GIT_ATTR_NOSYSTEM"] = SwitchedOn,
         };
     }
+
+    public static IReadOnlyDictionary<string, string> WithFixedDate(IReadOnlyDictionary<string, string> environment) =>
+        new Dictionary<string, string>(environment, StringComparer.Ordinal)
+        {
+            ["GIT_AUTHOR_DATE"] = FixedDate,
+            ["GIT_COMMITTER_DATE"] = FixedDate,
+        };
 
     public static IReadOnlyList<string> ListSettingsFiles(string workFolder) =>
         [Path.Combine(workFolder, EmptyFileName), Path.Combine(workFolder, SettingsFileName)];
@@ -112,6 +121,8 @@ public static class Git
             $"attributesFile = {quoted}",
             "[init]",
             "defaultBranch = main",
+            "[safe]",
+            "bareRepository = explicit",
         ];
         return string.Join('\n', lines) + "\n";
     }

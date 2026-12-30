@@ -81,8 +81,18 @@ public sealed class ClaudeCommandTests : IDisposable
         Assert.Contains("--disable-slash-commands", Build(CreateRequest()).Arguments);
 
     [Fact]
-    public void Assert_a_session_with_skills_is_refused_until_built() =>
-        Assert.Throws<NotSupportedException>(() => Build(CreateRequest() with { Skills = SkillSet.Full }));
+    public void Assert_a_skilled_session_loads_the_skills_and_subagents_and_no_plugin()
+    {
+        ProcessRequest command = Build(CreateRequest() with { Skills = SkillSet.Full });
+
+        Assert.Equal("Bash,Read,Edit,Write,Glob,Grep,Skill,Agent", ReadOption(command, "--tools"));
+        Assert.Equal("project", ReadOption(command, "--setting-sources"));
+        Assert.Contains("--strict-mcp-config", command.Arguments);
+        Assert.DoesNotContain("--disable-slash-commands", command.Arguments);
+        Assert.DoesNotContain("CLAUDE_CODE_DISABLE_CLAUDE_MDS", command.Environment.Keys);
+        Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_BUNDLED_SKILLS"]);
+        Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]);
+    }
 
     [Fact]
     public void Assert_the_session_runs_the_exact_model_within_its_limits()
@@ -229,8 +239,7 @@ public sealed class ClaudeCommandTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock is a shell script.");
         string program = Path.Combine(_programs.Path, "claude");
-        File.WriteAllText(program, $"#!/bin/sh\n{script}\n");
-        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        TestFile.WriteProgram(program, $"#!/bin/sh\n{script}\n");
         string path = Environment.GetEnvironmentVariable("PATH") ?? "";
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {

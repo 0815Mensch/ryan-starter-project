@@ -17,6 +17,11 @@ public static class StageReport
 
     private const string NoValue = "-";
 
+    private const string RecordedLabel = "Two best for the second stage";
+
+    private const string IgnoringLabel =
+        "Two best without the subagent condition, for comparison and not recorded";
+
     private const int WrapperColumn = 0;
 
     private const int PassedColumn = 2;
@@ -45,9 +50,9 @@ public static class StageReport
             new WrapperRuns(wrapper, [.. rows.Where(row => row.Wrapper == wrapper).SelectMany(row => row.Runs)])));
         bool hasEveryRun = Array.TrueForAll(rows, row => row.Runs.Count == FirstStage.TicketNames.Count);
         Winner winner = ChooseWinner(ordered, hasEveryRun);
-        TwoBest best = winner is NoWinner none
-            ? new NoPair(none.Why)
-            : TwoBest.Choose(ordered, call.WithoutSubagents);
+        (TwoBest best, TwoBest ignoringSubagents) = winner is NoWinner none
+            ? (new NoPair(none.Why), new NoPair(none.Why))
+            : (TwoBest.Choose(ordered, call.WithoutSubagents), TwoBest.ChooseIgnoringSubagents(ordered));
         string[] blocks =
         [
             "# First stage",
@@ -57,9 +62,17 @@ public static class StageReport
             "Turns are requests to the model server, and tokens are counted there, alike for every wrapper.",
             .. SayDifferingVersions(ordered),
             .. SayOrder(ordered, winner, call),
-            Describe(winner) + "\n" + Describe(best),
+            Describe(winner),
+            Describe(RecordedLabel, best),
+            .. SaySkipped(ordered, call),
+            Describe(IgnoringLabel, ignoringSubagents),
         ];
-        return new StageReportResult(string.Join("\n\n", blocks) + "\n", winner, best, hasEveryRun);
+        return new StageReportResult(
+            string.Join("\n\n", blocks) + "\n",
+            winner,
+            best,
+            ignoringSubagents,
+            hasEveryRun);
     }
 
     public static IReadOnlyList<WrapperRuns> Order(IEnumerable<WrapperRuns> wrappers) =>
@@ -190,13 +203,25 @@ public static class StageReport
         _ => throw new System.Diagnostics.UnreachableException(),
     };
 
-    private static string Describe(TwoBest best) => best switch
+    private static string Describe(string label, TwoBest best) => best switch
     {
-        Pair pair =>
-            $"Two best for the second stage: {WrapperNames.NameOf(pair.First)}, {WrapperNames.NameOf(pair.Second)}",
-        NoPair none => $"Two best for the second stage: none, because {none.Why}",
+        Pair pair => $"{label}: {WrapperNames.NameOf(pair.First)}, {WrapperNames.NameOf(pair.Second)}",
+        NoPair none => $"{label}: none, because {none.Why}",
         _ => throw new System.Diagnostics.UnreachableException(),
     };
+
+    private static IEnumerable<string> SaySkipped(IReadOnlyList<WrapperRuns> ordered, StageCall call)
+    {
+        string[] skipped =
+        [
+            .. ordered
+                .Where(runs => runs.Passed > 0 && call.WithoutSubagents.Contains(runs.Wrapper))
+                .Select(runs => WrapperNames.NameOf(runs.Wrapper)),
+        ];
+        return skipped.Length == 0
+            ? []
+            : [$"Known to lack subagents, so not among the two best: {Join(skipped)}."];
+    }
 
     private static string Join(IEnumerable<string> names)
     {
@@ -231,4 +256,9 @@ public sealed record Chosen(Wrapper Value) : Winner;
 
 public sealed record NoWinner(string Why) : Winner;
 
-public sealed record StageReportResult(string Markdown, Winner Winner, TwoBest Best, bool HasEveryRun);
+public sealed record StageReportResult(
+    string Markdown,
+    Winner Winner,
+    TwoBest Best,
+    TwoBest BestIgnoringSubagents,
+    bool HasEveryRun);

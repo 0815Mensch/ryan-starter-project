@@ -85,7 +85,7 @@ public sealed class ModelProxyUsageTests
 
         Assert.Equal((int)HttpStatusCode.OK, second.Status);
         Assert.Equal(ProxyStop.None, fixture.Proxy.Usage.Stop);
-        Assert.Equal(new AtMost(60), RequestCap.ForClaudeCode(SkillSet.Full, turns: 20));
+        Assert.Equal(new AtMost(60), RequestCap.ForClaudeCode(SkillSet.Full, turns: 60));
     }
 
     [Theory]

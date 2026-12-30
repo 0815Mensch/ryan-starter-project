@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions.Wrappers;
+using ModelBench.Sessions.Wrappers.Skills;
 
 namespace ModelBench.Sessions;
 
@@ -56,10 +57,14 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
     public ModelChoice ModelOf(Role role) =>
         (role, Reviewer) is (Role.Reviewer, WithReviewer reviewer) ? reviewer.Model : Writer;
 
+    public CopyKind NeededCopy => UsesSkills ? CopyKind.WithSkills : CopyKind.WithoutSkills;
+
     public string RefuseUnbuilt() => Refuse(
         "Not built yet",
-        new Part(UsesSkills, "skills"),
         new Part(!WrapperLaunches.IsBuilt(LocalWrapper), $"the wrapper {WrapperNames.NameOf(LocalWrapper)}"),
+        new Part(
+            UsesSkills && SkillsLaunches.For(LocalWrapper) is NotBuilt,
+            $"skills in the wrapper {WrapperNames.NameOf(LocalWrapper)}"),
         new Part(
             Writer.IsLocal && Reviewer is WithReviewer && LocalWrapper != Wrappers.Wrapper.ClaudeCode,
             "a reviewer for a local writer outside Claude Code, whose session cannot be resumed for a fix"));

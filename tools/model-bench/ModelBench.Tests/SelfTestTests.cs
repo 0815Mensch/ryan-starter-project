@@ -25,7 +25,7 @@ public sealed class SelfTestTests : IDisposable
 
         SelfTestResult result = await RunAsync(builds);
 
-        Assert.Equal(new Ready(FailedBy.Assertion), result);
+        Assert.Equal(new ModelBench.Authoring.Ready(FailedBy.Assertion), result);
         Assert.Empty(builds.HiddenOnReference);
     }
 
@@ -47,7 +47,7 @@ public sealed class SelfTestTests : IDisposable
             HiddenOnStart = MockTicketBuilds.CreateFailedBuild(errorCode),
         };
 
-        Assert.Equal(new Ready(FailedBy.MissingMember), await RunAsync(builds));
+        Assert.Equal(new ModelBench.Authoring.Ready(FailedBy.MissingMember), await RunAsync(builds));
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class SelfTestTests : IDisposable
 
         SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
 
-        Assert.Equal(new Ready(FailedBy.Assertion), result);
+        Assert.Equal(new ModelBench.Authoring.Ready(FailedBy.Assertion), result);
     }
 
     [Theory]

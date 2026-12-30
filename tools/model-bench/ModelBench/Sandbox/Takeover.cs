@@ -12,7 +12,7 @@ public static class Takeover
 
     public static TakenOver Create(Workspace written, TemporaryFolder fresh)
     {
-        Workspace copy = written.CreateStartIn(fresh);
+        Workspace copy = written.CreateStartToCompareIn(fresh);
         bool hasTouchedRules = !ReadRuleFiles(copy).SequenceEqual(ReadRuleFiles(written));
         copy.ReplaceFilesWith(written, isKept: IsRuleFile);
         return new TakenOver(copy, hasTouchedRules);
@@ -21,11 +21,8 @@ public static class Takeover
     private static IEnumerable<RuleFile> ReadRuleFiles(Workspace workspace) =>
         workspace.ListModelFiles().Where(IsRuleFile).Select(file => ReadRuleFile(workspace.Root, file));
 
-    private static bool IsRuleFile(string file)
-    {
-        string[] names = file.Split('/');
-        return NamesInRoot.Contains(names[0]) || Array.Exists(names, InstructionFiles.Names.Contains);
-    }
+    private static bool IsRuleFile(string file) =>
+        NamesInRoot.Contains(file.Split('/')[0]) || InstructionFiles.Contain(file);
 
     private static RuleFile ReadRuleFile(string root, string file)
     {

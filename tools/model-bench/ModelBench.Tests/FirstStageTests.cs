@@ -177,6 +177,29 @@ public sealed class FirstStageTests : IDisposable
         Assert.Contains("the wrapper opencode", refused.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Assert_a_damaged_winner_file_stops_a_run_that_needs_it_and_names_the_file()
+    {
+        string winnerFile = Path.Combine(ResultsFolder, StageRecords.WinnerFile);
+        TestFile.Write(winnerFile, "not-a-wrapper\n");
+
+        FormatException refused = Assert.Throws<FormatException>(() =>
+            CommandLine.Parse(["gpt-oss:20b", "--results", ResultsFolder], _repository.Files));
+
+        Assert.Contains(winnerFile, refused.Message, StringComparison.Ordinal);
+        Assert.Contains("Delete the file", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_a_damaged_winner_file_does_not_stop_a_claude_setup_that_needs_no_winner()
+    {
+        TestFile.Write(Path.Combine(ResultsFolder, StageRecords.WinnerFile), "not-a-wrapper\n");
+
+        Setup setup = Assert.Single(CommandLine.Parse(["haiku", "--results", ResultsFolder], _repository.Files).Setups);
+
+        Assert.Equal(Wrapper.ClaudeCode, setup.LocalWrapper);
+    }
+
     private Task<StageReportResult> RunStageAsync(MockSessions sessions, Wrapper[] wrappers)
     {
         RunOptions options = new RunOptions(

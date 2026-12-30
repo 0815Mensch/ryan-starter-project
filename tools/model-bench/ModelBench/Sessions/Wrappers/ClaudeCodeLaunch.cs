@@ -52,7 +52,7 @@ public sealed class ClaudeCodeLaunch : IWrapperLaunch
             ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = On,
             ["CLAUDE_CONFIG_DIR"] = DockerSandbox.LocateInside(homeFolder),
         };
-        ClaudeCommand.TurnOffExtras(environment);
+        ClaudeCommand.TurnOffExtras(environment, request.Skills);
         foreach (string name in ClaudeCommand.TemporaryFolderVariables)
         {
             environment[name] = DockerSandbox.LocateInside(request.TempFolder);

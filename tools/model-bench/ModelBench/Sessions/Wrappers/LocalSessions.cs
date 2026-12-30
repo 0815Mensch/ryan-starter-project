@@ -1,5 +1,6 @@
 using ModelBench.Local;
 using ModelBench.Sandbox;
+using ModelBench.Sessions.Wrappers.Skills;
 
 namespace ModelBench.Sessions.Wrappers;
 
@@ -7,7 +8,7 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
 {
     public async Task<SessionRun> RunAsync(SessionRequest request)
     {
-        IWrapperLaunch launch = WrapperLaunches.Find(request.Wrapper);
+        IWrapperLaunch launch = FindLaunch(request);
         string homeFolder = Path.Combine(request.WorkFolder, "home");
         Directory.CreateDirectory(homeFolder);
         ProcessRequest command = launch.Prepare(request, homeFolder);
@@ -31,6 +32,14 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
             _ => throw new InvalidOperationException($"Unknown end of a sandbox: {run}"),
         };
     }
+
+    private static IWrapperLaunch FindLaunch(SessionRequest request) =>
+        (request.Skills, SkillsLaunches.For(request.Wrapper)) switch
+        {
+            (SkillSet.None, _) => WrapperLaunches.Find(request.Wrapper),
+            (_, Built built) => built.Launch,
+            _ => throw new NotSupportedException($"{request.Wrapper} cannot run with skills yet."),
+        };
 
     private async Task<LocalRun> ReadRunAsync(
         SessionRequest request,
