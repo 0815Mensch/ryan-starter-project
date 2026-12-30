@@ -114,12 +114,26 @@ internal sealed class MockSbx : IDisposable
         """
         #!/bin/bash
         address=${*: -1}
+        longest_wait_seconds=10
+        wait_for_the_others() {
+          local requests
+          requests=$(cat "$MOCK_FOLDER/requests-together")
+          echo "$address" >> "$MOCK_FOLDER/requests"
+          while [ "$(wc -l < "$MOCK_FOLDER/requests")" -lt "$requests" ]; do
+            [ "$SECONDS" -lt "$longest_wait_seconds" ] || return 1
+            sleep 0.05
+          done
+        }
         ask_computer() {
           exec 3<> "/dev/tcp/127.0.0.1/$1" || return
           printf 'GET /health HTTP/1.1\r\nHost: localhost\r\n\r\n' >&3
           read -r _ status _ <&3
           printf '%s' "$status"
         }
+        if ! wait_for_the_others; then
+          printf alone
+          exit
+        fi
         case $address in
           http://host.docker.internal:*)
             port=${address#http://host.docker.internal:}
@@ -163,6 +177,7 @@ internal sealed class MockSbx : IDisposable
         Write("calls", "");
         Write("refusals", "");
         Write("open-address", "");
+        AnswerOnlyTogether(requests: 1);
         Write("daemon", "Status: running");
         Write("system-id", "first");
     }
@@ -208,6 +223,8 @@ internal sealed class MockSbx : IDisposable
     public void FailRemovals(int times) => Write("failing-removals", $"{times}");
 
     public void OpenAddress(string address) => Write("open-address", address);
+
+    public void AnswerOnlyTogether(int requests) => Write("requests-together", $"{requests}");
 
     public void StopDaemon() => Write("daemon", "Status: stopped.");
 

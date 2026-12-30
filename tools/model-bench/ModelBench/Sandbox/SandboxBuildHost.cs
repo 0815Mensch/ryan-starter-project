@@ -32,10 +32,12 @@ public sealed class SandboxBuildHost(RepositoryFiles files, ISandbox sandbox, Te
 
     public async Task<BuildRun> RunAsync(string folder, ProcessRequest command)
     {
+        Dictionary<string, string> environment = ReplacePathsThatAreNotInside(command.Environment);
+        BuildServers.ShareCompiler(environment);
         ProcessRequest inside = command with
         {
             Folder = folder,
-            Environment = ReplacePathsThatAreNotInside(command.Environment),
+            Environment = environment,
         };
         SandboxRun run = await sandbox.RunAsync(
             new SandboxSpec(folder, new None(SandboxNetwork.ModelProxyPort)),

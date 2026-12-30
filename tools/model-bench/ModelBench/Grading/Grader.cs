@@ -28,8 +28,11 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
     {
         Submission work = ReadSubmission(ticket, model);
         SourceFile[] hiddenFiles = [.. ListFilesForHiddenTests(ticket, work)];
-        BuildResult hidden = await BuildAsync(hiddenFiles, HiddenTests, buildLimit);
-        BuildResult check = await RunCheckAsync(work, buildLimit);
+        Task<BuildResult> hiddenBuild = BuildAsync(hiddenFiles, HiddenTests, buildLimit);
+        Task<BuildResult> checkBuild = RunCheckAsync(work, buildLimit);
+        await Task.WhenAll(hiddenBuild, checkBuild);
+        BuildResult hidden = await hiddenBuild;
+        BuildResult check = await checkBuild;
         return new Grade(
             HasPassedHidden: hidden.HasPassed,
             HasPassedCheck: check.HasPassed,

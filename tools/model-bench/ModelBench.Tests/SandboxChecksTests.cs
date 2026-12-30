@@ -118,6 +118,26 @@ public sealed class SandboxChecksTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_the_web_requests_run_at_the_same_time()
+    {
+        _sbx.AnswerOnlyTogether(requests: 4);
+
+        Assert.Empty(await CheckBuildAsync());
+    }
+
+    [Fact]
+    public async Task Assert_every_opening_is_named()
+    {
+        _sbx.OpenAddress("http://example.com");
+        _sbx.IgnoreDenyRules();
+
+        string openings = await CheckBuildAsync();
+
+        Assert.Contains("a web request to http://example.com got the status '200'", openings);
+        Assert.Contains($"port {_sbx.Port} of the computer gave the status '200'", openings);
+    }
+
+    [Fact]
     public async Task Assert_a_visible_file_outside_loses_the_sandbox()
     {
         _sbx.ShareToo(FolderAbove);
