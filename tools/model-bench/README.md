@@ -258,7 +258,7 @@ A hook (the guard) sees each tool call before it runs. It refuses all shell comm
 
 A Claude session that works on what a local model wrote only reads: `git` `status`, `diff`, `log` and `show` and the reading commands above, in the copy. Its file tools write only in `../tmp`.
 
-After a command, `2>&1`, output to `/dev/null` and pipes to `head` or `tail` with a number are allowed. Commands in the background are off. A refusal tells the model what is on the list, and names an unquoted `*` where that is a reason. If the guard fails, the call is refused.
+After a command, `2>&1`, output to `/dev/null` and pipes to `head` or `tail` with a number are allowed. Commands in the background are off. A refusal tells the model what is on the list, and names an unquoted `*` when it is the first thing it cannot read. If the guard fails, the call is refused.
 
 The settings of the hook and its log lie in `modelbench/guard-…` of the temporary folder, not in the work folder, and are removed after the run.
 
