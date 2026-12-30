@@ -1345,7 +1345,7 @@ Tasks 40 to 44 build the owner's decisions of 30 Dec 2026 (spec, "Decided by the
 Here `+skills` is a continuous worker; Task 41 adds the handoff and makes it the default.
 
 **Files:**
-- Modify: `tools/model-bench/writer-skills.md`, `Running/{WriterBrief,TicketRun,RunResult,RoleSessions,RunKeys}.cs`, `Sessions/ClaudeCommand.cs`, `Guard/CommandChain.cs`, `Authoring/Reference.cs`, `Judging/Report.cs`, README
+- Modify: `tools/model-bench/writer-skills.md`, `Running/{WriterBrief,TicketRun,RunResult,RoleSessions,RunKeys}.cs`, `Local/RequestCap.cs` (3 times the turns there now, for local models only), `Sessions/ClaudeCommand.cs`, `Guard/CommandChain.cs`, `Authoring/Reference.cs`, `Judging/Report.cs`, README
 - Test: `SkilledBriefTests.cs`, `SkilledShellRulesTests.cs`, `SkilledLimitsTests.cs`, `ReportTests.cs`
 
 **Interfaces:**
