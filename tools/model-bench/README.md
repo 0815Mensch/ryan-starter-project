@@ -223,7 +223,7 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 | The writer ends by itself, and the reviews are over | Graded, then stored as passed or as failed: `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
 | A local model causes an error of the server, such as a malformed tool call, or its wrapper fails after the server answered | Stored as failed with `ModelError` or `WrapperError`, not graded |
-| A call with a path outside its folder [got through](#paths-outside-its-folder) | Nothing is stored and the runner stops |
+| A call with a path outside its folder [got through](#paths-outside-its-folder) | Nothing is stored and the runner stops. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
 | Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone or unable to load the model, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing |
 
@@ -264,7 +264,7 @@ The settings of the hook and its log lie in `modelbench/guard-…` of the tempor
 A call with a path outside the model's [work folder](#the-folder-a-model-works-in) is either stopped or gets through.
 
 - **Stopped:** the guard or Claude Code refused it, or it has no result. The grades decide the run. `Flags` in the result names each tool and path, and the report lists them for each run.
-- **Got through:** it has a result and was not refused, so this is a hole in the guard. It says nothing about the model, so the run is stored neither as passed nor as failed, no further session of it starts, and the runner prints the call and stops. The calls and transcripts are kept in `guard-holes/<folder of the run>/<number>/` of the results folder, for a reference in that of `references/`. The report lists them under "Holes in the guard, to fix" until you delete that folder. The same command makes the run again.
+- **Got through:** it has a result and was not refused, so this is a hole in the guard. It says nothing about the model, so the run is stored neither as passed nor as failed, no further session of it starts, and the runner prints the call and stops, or in a stage goes on as in [How a run ends](#how-a-run-ends). The calls and transcripts are kept in `guard-holes/<folder of the run>/<number>/` of the results folder, for a reference in that of `references/`. The report lists them under "Holes in the guard, to fix" until you delete that folder. The same command makes the run again.
 
 What counts as a path outside:
 
