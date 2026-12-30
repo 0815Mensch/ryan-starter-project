@@ -345,7 +345,7 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 - Setups with skills or a local model are refused. [The review test](#the-review-test) refuses a local model and leaves out the reviews with skills.
 - The model's shell may run any command. [The guard](#what-its-shell-may-run) checks neither what it says nor its paths, but hands it back to Claude Code so that it runs inside. The log and the transcript keep the command the model gave.
 - Each command starts in the copy, and what it leaves elsewhere, in `/tmp` too, is gone when it ends. The prompt begins with a note that says so.
-- `Read`, `Edit`, `Write`, `Glob` and `Grep` run outside, so [their paths](#paths-outside-its-folder) are checked as always. A `Read` of a file in `/tmp` is refused, and the run fails with `OutsidePath`.
+- `Read`, `Edit`, `Write`, `Glob` and `Grep` run outside, so [their paths](#paths-outside-its-folder) are checked as always. A `Read` of a file in `/tmp` is refused: the grades still decide the run, and the report names the call.
 - The copy's `.git` cannot be written, so `git add`, `commit`, `stash` and `restore` fail.
 - Programs that the system links through `/etc/alternatives`, on Debian and Ubuntu `awk` and `which` for two, run inside if they lie in `/usr`.
 

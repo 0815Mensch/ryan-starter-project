@@ -214,7 +214,7 @@ public sealed class ReviewTest
     private async Task<ReviewStep> KeepHoleAsync(string folder, RunRecord record, GuardHole hole)
     {
         await new HoleStore(_bench.ResultsFolder).SaveAsync(folder, record, hole.Calls);
-        return new Halted($"Nothing stored, a hole in the guard let through: {string.Join(", ", hole.Calls)}");
+        return new Halted(hole.Message);
     }
 
     private static async Task<ReviewStep> KeepTranscriptAsync(string folder, RunRecord record, ReviewStep step)

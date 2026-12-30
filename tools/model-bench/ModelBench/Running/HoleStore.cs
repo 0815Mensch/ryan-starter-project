@@ -10,7 +10,7 @@ public sealed class HoleStore(string resultsFolder)
 
     public async Task SaveAsync(string runFolder, RunRecord record, IReadOnlyList<string> calls)
     {
-        string run = Path.GetRelativePath(resultsFolder, runFolder).Replace('\\', '/');
+        string run = new ResultStore(resultsFolder).NameRun(runFolder);
         string folder = CreateNextFolder(Path.Combine(resultsFolder, FolderName, run));
         await record.SaveTranscriptsAsync(folder);
         JsonFile.Write(Path.Combine(folder, HoleFile), new RunCalls(run, calls));

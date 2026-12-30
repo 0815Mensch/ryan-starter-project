@@ -157,7 +157,7 @@ public sealed class TicketRun
     private async Task<ThrownOut> KeepHoleAsync(string runFolder, RunRecord record, GuardHole hole)
     {
         await _options.Store.Holes.SaveAsync(runFolder, record, hole.Calls);
-        return new ThrownOut(hole.Calls);
+        return new ThrownOut(hole);
     }
 
     private static RunResult RecordWorkflow(RunResult result, Setup setup, RunRecord record, Work work)
@@ -242,5 +242,4 @@ public sealed record Waiting(DateTimeOffset ResetsAt)
 
 public sealed record Stopped(string Reason) : TicketRunOutcome($"Stopped, nothing stored: {Reason}");
 
-public sealed record ThrownOut(IReadOnlyList<string> Calls) : TicketRunOutcome(
-    $"Nothing stored, a hole in the guard let through: {string.Join(", ", Calls)}");
+public sealed record ThrownOut(GuardHole Hole) : TicketRunOutcome(Hole.Message);
