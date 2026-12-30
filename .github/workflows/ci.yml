@@ -27,7 +27,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # In memory, the many small copies, repositories and builds of the tests do not wait for the disk.
       - run: |
           sudo mount --types tmpfs --options mode=1777,nosuid,nodev tmpfs /tmp
           findmnt --types tmpfs /tmp
