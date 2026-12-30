@@ -31,10 +31,7 @@ public sealed partial class FindingMatches(
         int unreadable = 0;
         foreach (PlantedReview review in reviews)
         {
-            string[] open =
-        [
-            .. review.Findings.Where(finding => !IsJudged(finding: finding, line: review.Line, model: bench.ModelId)),
-        ];
+            string[] open = OpenFindings(review, bench);
             MatchResult step = open.Length == 0
                 ? new Matched(Findings: 0, UnreadableReviews: 0)
                 : await MatchAsync(review.Line, open, bench);
@@ -50,6 +47,11 @@ public sealed partial class FindingMatches(
         await options.Output.WriteLineAsync($"Findings judged: {matched.ToString(CultureInfo.InvariantCulture)}");
         return new Matched(Findings: matched, UnreadableReviews: unreadable);
     }
+
+    private string[] OpenFindings(PlantedReview review, JudgeBench bench) =>
+        [
+            .. review.Findings.Where(finding => !IsJudged(finding: finding, line: review.Line, model: bench.ModelId)),
+        ];
 
     private PlantedReview[] ReadPlantedReviews()
     {
@@ -310,6 +312,11 @@ public sealed class JudgeRun(
     public async Task<ExitCode> RunAsync(RunCommand command)
     {
         ExitCode scored = await new JudgeCommand(files, sessions, resolveModelAsync, output).RunAsync(command);
+        if (scored != ExitCode.Done)
+        {
+            return scored;
+        }
+
         TimeSpan sessionLimit = TimeSpan.FromMinutes(command.Limits.SessionMinutes);
         JudgeOptions options = new JudgeOptions(command.ResultsFolder, sessionLimit, Random.Shared, output);
         MatchResult matched = await new FindingMatches(files, sessions, resolveModelAsync, options).RunAsync();

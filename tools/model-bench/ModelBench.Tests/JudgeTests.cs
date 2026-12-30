@@ -207,6 +207,21 @@ public sealed class JudgeTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_usage_limit_in_scoring_stops_the_matching_of_findings_too()
+    {
+        _scoring.AddRun(Rough);
+        _scoring.SavePlantedReview(findings: "- Important: src/Toolshed/Fee.cs:3: the fee is a cent high");
+        _scoring.WriteBenchFile(FindingMatches.PromptFile, "Say yes or no.");
+        _scoring.Sessions.Answer = _ => MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp);
+
+        ExitCode ended = await _scoring.RunCommandAsync("--judge");
+
+        Assert.Equal(ExitCode.Stopped, ended);
+        Assert.Single(_scoring.Sessions.Requests);
+        Assert.Empty(new MatchStore(_scoring.ResultsFolder).ReadAll());
+    }
+
+    [Fact]
     public async Task Assert_a_stopped_judge_session_keeps_what_is_scored_and_stops()
     {
         foreach (int number in Enumerable.Range(1, 4))

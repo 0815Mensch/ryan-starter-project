@@ -206,6 +206,20 @@ public sealed class FindingMatchesTests : IDisposable
         Assert.Contains("Stopped: Usage limit", _output.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Assert_a_usage_limit_names_the_time_it_resets()
+    {
+        Save(caseName: Planted, findings: Named);
+        MockSessions limited = new MockSessions(_ => MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp));
+        DateTimeOffset reset = DateTimeOffset.FromUnixTimeSeconds(MockSessions.ResetSeconds);
+
+        MatchResult result = await MatchAsync(limited);
+
+        Assert.Equal(
+            $"Usage limit until {reset:u}. Give the same command again then.",
+            Assert.IsType<MatchStopped>(result).Reason);
+    }
+
     private string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
 
     private IReadOnlyList<FindingMatch> Matches => new MatchStore(ResultsFolder).ReadAll();
