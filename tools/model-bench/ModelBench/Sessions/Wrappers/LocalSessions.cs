@@ -20,6 +20,7 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
         string ollamaVersion = await services.Server.VersionAsync();
         await using ModelProxy proxy = await ModelProxy.StartAsync(settings, services.ProxyPort);
         LocalRun run = await RunBehindAsync(proxy, request, launch, command);
+        await proxy.StopAtOnceAsync();
         return run with { Seen = new ProxyRecord(proxy.FirstRequest, proxy.RequestLines, ollamaVersion) };
     }
 

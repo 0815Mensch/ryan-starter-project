@@ -64,6 +64,8 @@ public sealed class ModelProxy : IAsyncDisposable
         return proxy;
     }
 
+    public Task StopAtOnceAsync() => _application.StopAsync(new CancellationToken(canceled: true));
+
     public async ValueTask DisposeAsync()
     {
         await _application.DisposeAsync();

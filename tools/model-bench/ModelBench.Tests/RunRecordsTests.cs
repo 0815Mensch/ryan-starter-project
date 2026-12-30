@@ -1,10 +1,13 @@
 using System.Globalization;
+using System.Net;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModelBench.Copies;
 using ModelBench.Judging;
 using ModelBench.Local;
 using ModelBench.Running;
+using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 using ModelBench.Tests.Mocks;
 
@@ -23,6 +26,13 @@ public sealed class RunRecordsTests
         {"model":"m","max_tokens":100,"messages":[{"role":"user","content":"Mend"}],
          "temperature":0.2,"top_p":0.9,"top_k":40,
          "tools":[{"name":"Read","input_schema":{}},{"name":"Edit","input_schema":{}}]}
+        """;
+
+    private const string NamespacedCall =
+        """
+        {"model":"m","input":"Mend","tools":[
+         {"type":"namespace","name":"shelf","tools":[{"type":"function","name":"mend","parameters":{}}]},
+         {"type":"tool_search"}]}
         """;
 
     private static readonly TimeSpan SessionPause = TimeSpan.FromMilliseconds(50);
@@ -101,6 +111,23 @@ public sealed class RunRecordsTests
     }
 
     [Fact]
+    public async Task Assert_a_stopped_run_keeps_its_request_log()
+    {
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
+        run.Work = async call =>
+        {
+            await run.StopServerAsync();
+            return await call.AnswerAsync("Done.");
+        };
+
+        TicketRunOutcome outcome = await run.RunAsync();
+
+        Assert.IsNotType<Stored>(outcome);
+        string[] line = Assert.Single(ReadLog(run));
+        Assert.Equal(["-", "-", "502"], [line[1], line[2], line[4]]);
+    }
+
+    [Fact]
     public async Task Assert_the_first_requests_api_tools_and_sampling_fields_are_stored()
     {
         await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
@@ -165,6 +192,112 @@ public sealed class RunRecordsTests
         Assert.Equal("0.2", passed.GetProperty("temperature").GetRawText());
         Assert.Equal("0.9", passed.GetProperty("top_p").GetRawText());
         Assert.Equal("40", passed.GetProperty("top_k").GetRawText());
+    }
+
+    [Fact]
+    public async Task Assert_a_local_review_stores_what_a_run_records()
+    {
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
+        run.Work = call => call.AnswerAsync(MockReviewedRun.FindsNothing);
+
+        ReviewTestResult result = await run.RunReviewTestAsync();
+
+        IReadOnlyList<ReviewResult> reviews = Assert.IsType<ReviewTestResult.Done>(result).Results;
+        Assert.All(reviews, review =>
+        {
+            SessionTime session = Assert.Single(review.SessionTimes);
+            Assert.Equal(Role.Reviewer, session.Role);
+            Assert.True(session.Wall > TimeSpan.Zero);
+            Assert.True(review.WallTime >= session.Wall);
+            Assert.Equal([MockModelServer.Version], review.OllamaVersions);
+            Assert.Equal(nameof(ModelApi.Messages), review.FirstRequest?.Api);
+        });
+        string[] logs = Directory.GetFiles(run.ResultsFolder, RequestsFile, SearchOption.AllDirectories);
+        Assert.Equal(reviews.Count, logs.Length);
+        Assert.All(logs, log => Assert.Single(File.ReadAllLines(log)));
+        Assert.All(
+            ReportColumns.Read(await run.WriteReportAsync(), "Ollama versions"),
+            cell => Assert.Equal(MockModelServer.Version, cell));
+    }
+
+    [Fact]
+    public async Task Assert_a_request_still_open_when_the_session_ends_is_logged()
+    {
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter, new NoAnswer());
+        Task<HttpStatusCode>? open = null;
+        run.Work = async call =>
+        {
+            open = call.AskModelAsync();
+            await WaitUntilAsync(() => run.HasAskedTheModel);
+            return MockWrapperCall.EndWith(MockReviewedRun.Finish(
+                MockLocalRun.LocalSession,
+                MockModelServer.Model,
+                "Done."));
+        };
+
+        await run.RunToResultAsync();
+
+        string[] line = Assert.Single(ReadLog(run));
+        Assert.Equal(["-", "-", "499"], [line[1], line[2], line[4]]);
+        await Assert.ThrowsAsync<HttpRequestException>(() => open ?? Task.CompletedTask);
+    }
+
+    [Fact]
+    public async Task Assert_a_request_left_before_any_answer_is_logged_as_left()
+    {
+        await using ProxyFixture fixture = await ProxyFixture.StartAsync(new NoAnswer());
+        using HttpClient client = new HttpClient { BaseAddress = fixture.Proxy.Address };
+        using StringContent content = new StringContent(ProxyFixture.MessagesCall, Encoding.UTF8, "application/json");
+        using CancellationTokenSource leave = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        Task<HttpResponseMessage> asked = client.PostAsync(ProxyFixture.Messages, content, leave.Token);
+        await WaitUntilAsync(() => fixture.Server.Requests.Count > 0);
+
+        await leave.CancelAsync();
+        await WaitUntilAsync(() => fixture.Proxy.RequestLines.Count > 0);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked);
+        string[] line = Assert.Single(fixture.Proxy.RequestLines).Split('\t');
+        Assert.Equal(["-", "-", "499"], [line[1], line[2], line[4]]);
+    }
+
+    [Fact]
+    public async Task Assert_the_request_log_stays_small_however_much_a_session_asks()
+    {
+        await using ProxyFixture fixture = await ProxyFixture.StartAsync();
+        using HttpClient client = new HttpClient { BaseAddress = fixture.Proxy.Address };
+        string longPath = ProxyFixture.Messages + new string('a', ProxyRecord.MaxPathLength);
+
+        foreach (int number in Enumerable.Range(0, ProxyRecord.MaxRequestLines + 2))
+        {
+            using HttpResponseMessage answer = await client.GetAsync(longPath, TestContext.Current.CancellationToken);
+        }
+
+        IReadOnlyList<string> lines = fixture.Proxy.RequestLines;
+        Assert.Equal(ProxyRecord.MaxRequestLines + 1, lines.Count);
+        Assert.Equal(longPath[..ProxyRecord.MaxPathLength], lines[0].Split('\t')[0]);
+        Assert.Equal("2 more requests not logged", lines[^1]);
+    }
+
+    [Fact]
+    public async Task Assert_tools_of_a_namespace_and_tools_without_a_name_are_listed()
+    {
+        await using ProxyFixture fixture = await ProxyFixture.StartAsync();
+
+        await fixture.PostAsync(ProxyFixture.Responses, NamespacedCall);
+
+        Assert.Equal(["shelf.mend", "tool_search"], fixture.Proxy.FirstRequest?.Tools);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> isThere)
+    {
+        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        while (!isThere())
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(10), limit.Token);
+        }
     }
 
     private static ReportInputs ReportOf(IReadOnlyList<RunResult> runs) => new ReportInputs(

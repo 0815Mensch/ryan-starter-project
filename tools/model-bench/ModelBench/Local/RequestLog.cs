@@ -14,6 +14,8 @@ internal sealed class RequestLog
 
     private FirstRequest? _first;
 
+    private long _unlogged;
+
     public FirstRequest? First
     {
         get
@@ -31,7 +33,7 @@ internal sealed class RequestLog
         {
             lock (_lock)
             {
-                return [.. _lines];
+                return _unlogged == 0 ? [.. _lines] : [.. _lines, $"{Format(_unlogged)} more requests not logged"];
             }
         }
     }
@@ -52,7 +54,7 @@ internal sealed class RequestLog
             && !context.Response.HasStarted;
         string[] fields =
         [
-            context.Request.Path.ToUriComponent(),
+            CutToLength(context.Request.Path.ToUriComponent()),
             answer is null ? NoTokens : Format(answer.PromptTokens),
             answer is null ? NoTokens : Format(answer.Output),
             Format((long)elapsed.TotalMilliseconds),
@@ -60,11 +62,26 @@ internal sealed class RequestLog
         ];
         lock (_lock)
         {
-            _lines.Add(string.Join('\t', fields));
+            if (_lines.Count < ProxyRecord.MaxRequestLines)
+            {
+                _lines.Add(string.Join('\t', fields));
+            }
+            else
+            {
+                _unlogged++;
+            }
         }
     }
+
+    private static string CutToLength(string path) =>
+        path[..Math.Min(path.Length, ProxyRecord.MaxPathLength)];
 
     private static string Format(long number) => number.ToString(CultureInfo.InvariantCulture);
 }
 
-public sealed record ProxyRecord(FirstRequest? First, IReadOnlyList<string> RequestLines, string OllamaVersion);
+public sealed record ProxyRecord(FirstRequest? First, IReadOnlyList<string> RequestLines, string OllamaVersion)
+{
+    public const int MaxRequestLines = 10_000;
+
+    public const int MaxPathLength = 200;
+}

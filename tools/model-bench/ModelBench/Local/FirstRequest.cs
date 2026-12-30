@@ -33,5 +33,4 @@ public sealed record FirstRequest(string Api, IReadOnlyList<string> Tools, Sampl
         call.ContainsKey(field) ? call[field]?.ToJsonString() ?? "null" : "";
 }
 
-// The JSON text of each value, empty where the request does not send the field.
 public sealed record Sampling(string Temperature, string TopP, string TopK);
