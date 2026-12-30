@@ -140,4 +140,16 @@ Also seen in the check:
 - The sandbox refused some requests to the outside, and no run became slower: OpenCode to `registry.npmjs.org`, Codex CLI to `ab.chatgpt.com` and `github.com`, Goose to `models.dev`.
 - Harmless on standard error: Codex CLI says `could not create PATH aliases: Operation not permitted` and that it has no metadata for the model. Codex CLI, Pi and Qwen Code show Node's `EnvHttpProxyAgent` warning.
 
+### Skills in the wrappers
+
+Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session against the mock server, in a clone of this repository, started as a handoff starts it. Not yet repeated in the sandbox.
+
+| Wrapper | Version | `AGENTS.md` in the first request | A skill's text after the skill tool | Tools offered |
+|---|---|---|---|---|
+| OpenCode | 1.19.6 | yes | yes | `bash`, `edit`, `glob`, `grep`, `read`, `skill`, `todowrite`, `write` |
+
+- OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
+- A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
+- The only other host OpenCode asked was `registry.npmjs.org`, as without skills.
+
 [Back to wiki home](../README.md)

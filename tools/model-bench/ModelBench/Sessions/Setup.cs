@@ -3,6 +3,7 @@ using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions.Wrappers;
 using ModelBench.Sessions.Wrappers.Skills;
+using ModelBench.Sessions.Wrappers.Subagents;
 
 namespace ModelBench.Sessions;
 
@@ -76,8 +77,12 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
     public string RefuseUnbuilt() => Refuse(
         "Not built yet",
         new Part(
-            UsesSkills && SkillsLaunches.For(LocalWrapper) is NotBuilt,
+            UsesSkills && SkillsLaunches.For(LocalWrapper) is Wrappers.Skills.NotBuilt,
             $"skills in the wrapper {WrapperNames.NameOf(LocalWrapper)}"),
+        new Part(
+            Method == ReviewMethod.Continuous
+                && SubagentSupport.For(LocalWrapper) is Wrappers.Subagents.NotBuilt,
+            $"a continuous worker in the wrapper {WrapperNames.NameOf(LocalWrapper)}"),
         new Part(
             !UsesSkills && Writer.IsLocal && Reviewer is WithReviewer && LocalWrapper != Wrappers.Wrapper.ClaudeCode,
             "a reviewer for a local writer outside Claude Code, whose session cannot be resumed for a fix"));

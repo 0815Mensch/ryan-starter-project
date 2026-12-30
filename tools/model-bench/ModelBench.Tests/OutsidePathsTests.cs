@@ -262,8 +262,9 @@ public sealed class OutsidePathsTests : IDisposable
     {
         PathScope scope = _scope with { WorkFolder = Path.Combine(_workFolder.Path, name) };
         string copy = Path.Combine(scope.WorkFolder, "copy");
-        ToolCall quoted = CreateCommand($"cat \"{copy}/README.md\"");
-        ToolCall escaped = CreateCommand($"cat {copy.Replace(" ", "\\ ", StringComparison.Ordinal)}/README.md");
+        ToolCall quoted = GivenCommand.CreateCall($"cat \"{copy}/README.md\"");
+        ToolCall escaped = GivenCommand.CreateCall(
+            $"cat {copy.Replace(" ", "\\ ", StringComparison.Ordinal)}/README.md");
 
         Assert.Empty(OutsidePaths.FindInCalls([quoted, escaped], scope));
     }
@@ -322,13 +323,10 @@ public sealed class OutsidePathsTests : IDisposable
     private static ToolCall CreateFileCall(string path) =>
         CreateCall("Read", JsonSerializer.Serialize(new { file_path = path }));
 
-    private static ToolCall CreateCommand(string command) =>
-        CreateCall("Bash", JsonSerializer.Serialize(new { command }));
-
     private IReadOnlyList<string> FindFile(string path) => OutsidePaths.FindInCalls([CreateFileCall(path)], _scope);
 
     private IReadOnlyList<string> FindInCommand(string command) =>
-        OutsidePaths.FindInCalls([CreateCommand(Fill(command))], _scope);
+        GivenCommand.FindOutsidePaths(Fill(command), _scope);
 
     private IReadOnlyList<string> Find(string tool, string input) =>
         OutsidePaths.FindInCalls([CreateCall(tool, Fill(input))], _scope);

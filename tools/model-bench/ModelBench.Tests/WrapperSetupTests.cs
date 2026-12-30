@@ -95,6 +95,24 @@ public sealed class WrapperSetupTests
     public void Assert_skills_with_a_local_role_outside_claude_code_are_refused(string setup) =>
         Assert.Contains("skills in the wrapper codex", Setup.Parse(setup).RefuseUnbuilt(), StringComparison.Ordinal);
 
+    [Theory]
+    [InlineData("opencode")]
+    [InlineData("codex")]
+    [InlineData("pi")]
+    [InlineData("qwen")]
+    [InlineData("goose")]
+    public void Assert_a_continuous_worker_is_refused_while_subagents_are_not_built(string wrapper) =>
+        Assert.Contains(
+            $"a continuous worker in the wrapper {wrapper}",
+            Setup.Parse($"gpt-oss:20b+skills-continuous~{wrapper}").RefuseUnbuilt(),
+            StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("gpt-oss:20b+skills-continuous~claude")]
+    [InlineData("haiku+skills-continuous")]
+    public void Assert_a_continuous_worker_in_claude_code_is_not_refused(string setup) =>
+        Assert.Equal("", Setup.Parse(setup).RefuseUnbuilt());
+
     [Fact]
     public void Assert_a_reviewer_for_a_local_writer_outside_claude_code_is_refused()
     {

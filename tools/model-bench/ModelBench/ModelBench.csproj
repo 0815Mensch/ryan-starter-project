@@ -22,6 +22,7 @@
     <EmbeddedResource Include="Sessions/ClaudeCommand.cs;Sessions/PassedVariables.cs" />
     <EmbeddedResource Include="Sessions/Wrappers/*.cs" />
     <EmbeddedResource Include="Sessions/Wrappers/Skills/*.cs;Running/SkillCopy.cs;Running/WriterBrief.cs" />
+    <EmbeddedResource Include="Sessions/Wrappers/Subagents/*.cs" />
     <EmbeddedResource Include="Running/Handoff*.cs;Sessions/ReplyLine.cs" />
   </ItemGroup>
 
