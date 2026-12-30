@@ -17,7 +17,10 @@ public sealed class ClaudeCodeLaunch : IWrapperLaunch
             Environment: CreateEnvironment(request, homeFolder),
             Folder: request.Folder,
             Input: request.Prompt,
-            TimeLimit: request.TimeLeft);
+            TimeLimit: request.TimeLeft)
+        {
+            IsLastLine = new LaunchWatch(request).AddAndCheckDifference,
+        };
 
     public RequestCap LimitRequests(SessionRequest request) =>
         RequestCap.ForClaudeCode(request.Skills, request.TurnsLeft);

@@ -168,7 +168,7 @@ public sealed partial class ReportTests
     }
 
     [Fact]
-    public void Assert_passes_flags_and_check_failures_are_counted()
+    public void Assert_passes_refused_calls_and_check_failures_are_counted()
     {
         RunResult redCheck = Fail(FailReason.HiddenTestsFailed) with { Flags = ["Read outside the copy"] };
 
@@ -176,28 +176,8 @@ public sealed partial class ReportTests
 
         Assert.Equal(["1 of 3"], ReportColumns.Read(report, "Passed"));
         Assert.Equal(["3"], ReportColumns.Read(report, "Runs made"));
-        Assert.Equal(["1"], ReportColumns.Read(report, "Flagged"));
+        Assert.Equal(["1"], ReportColumns.Read(report, "Runs with refused calls"));
         Assert.Equal(["1"], ReportColumns.Read(report, "Check failures"));
-    }
-
-    [Fact]
-    public void Assert_flagged_runs_that_passed_both_grades_are_counted_apart()
-    {
-        RunResult flagged = Passed with
-        {
-            IsPassed = false,
-            Reason = FailReason.OutsidePath,
-            Flags = ["Read outside the copy"],
-        };
-
-        string report = Write(
-            Passed,
-            flagged,
-            flagged with { HasPassedHidden = false },
-            flagged with { HasPassedCheck = false });
-
-        Assert.Equal(["3"], ReportColumns.Read(report, "Flagged"));
-        Assert.Equal(["1"], ReportColumns.Read(report, "Flagged, both grades passed"));
     }
 
     [Fact]

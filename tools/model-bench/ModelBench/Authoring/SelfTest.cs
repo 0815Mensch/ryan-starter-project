@@ -141,10 +141,7 @@ public sealed partial class SelfTest(
         Workspace copy = Workspace.Create(files, ticket, folder);
         try
         {
-            foreach (string diff in reviewCase.Diffs)
-            {
-                copy.Apply(diff);
-            }
+            reviewCase.ApplyTo(copy);
         }
         catch (InvalidOperationException exception)
         {

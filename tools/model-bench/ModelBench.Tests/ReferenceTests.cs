@@ -32,6 +32,59 @@ public sealed class ReferenceTests
     }
 
     [Fact]
+    public async Task Assert_a_stored_solving_run_is_judged_again_without_a_new_session()
+    {
+        using MockReference reference = new MockReference();
+        Accepted first = Assert.IsType<Accepted>(await reference.CreateOrDeleteAsync());
+        int sessions = reference.Sessions.Requests.Count;
+        File.Delete(reference.ReferenceFile);
+
+        Assert.IsType<Accepted>(await reference.CreateOrDeleteAsync());
+
+        Assert.Equal(sessions, reference.Sessions.Requests.Count);
+        Assert.Equal(first.Diff, reference.ReadReference());
+    }
+
+    [Theory]
+    [InlineData("BLOCKED a decision", MockReviewedRun.FindsNothing, "BLOCKED a decision")]
+    [InlineData("Done.", MockReviewedRun.FindsFault, "review 4")]
+    public async Task Assert_a_stored_rejection_stays_without_a_new_session(string reply, string review, string why)
+    {
+        using MockReference reference = new MockReference { Reply = reply, Review = review };
+        await reference.AssertRejectedAsync(why);
+        int sessions = reference.Sessions.Requests.Count;
+
+        await reference.AssertRejectedAsync(why);
+
+        Assert.Equal(sessions, reference.Sessions.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Assert_a_stored_failed_result_stays_without_a_new_session()
+    {
+        using MockReference reference = new MockReference { Host = MockReference.Failing("dotnet") };
+        await reference.AssertRejectedAsync(nameof(FailReason.HiddenTestsFailed));
+        int sessions = reference.Sessions.Requests.Count;
+
+        await reference.AssertRejectedAsync(nameof(FailReason.HiddenTestsFailed));
+
+        Assert.Equal(sessions, reference.Sessions.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Assert_a_changed_review_prompt_solves_the_reference_again()
+    {
+        using MockReference reference = new MockReference();
+        await reference.CreateOrDeleteAsync();
+        int sessions = reference.Sessions.Requests.Count;
+        reference.ChangeReviewPrompt();
+
+        await reference.CreateOrDeleteAsync();
+
+        Assert.Equal(2 * sessions, reference.Sessions.Requests.Count);
+    }
+
+    [Fact]
     public async Task Assert_only_src_and_tests_are_stored()
     {
         using MockReference reference = new MockReference { ExtraFile = "notes/plan.md" };

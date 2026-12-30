@@ -75,15 +75,19 @@ public sealed class TicketRunTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_a_lost_build_host_stops_and_stores_nothing()
+    public async Task Assert_a_lost_build_host_keeps_the_change_and_transcripts_and_stores_no_result()
     {
+        Finished recorded = MockSessions.ReadFixture("session.jsonl");
         MockBuildHost host = MockBuildHost.Answering(new Lost("the sandbox is gone"));
 
         InvalidOperationException stop = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => RunAsync(MockFixture("session.jsonl"), host));
+            () => RunAsync(new MockSessions(request => MendFee(request, recorded)), host));
 
         Assert.Contains("the sandbox is gone", stop.Message, StringComparison.Ordinal);
-        Assert.False(Directory.Exists(RunFolder));
+        Assert.Contains("+" + MendedLine, ReadUnfinishedFile("change.diff"), StringComparison.Ordinal);
+        Assert.Equal(NameLists(recorded.Output), ReadUnfinishedFile("transcript-1.jsonl"));
+        Assert.False(ResultStore.TryRead(RunFolder, out _));
+        Assert.Empty(_store.ReadAll());
     }
 
     [Fact]
@@ -115,7 +119,45 @@ public sealed class TicketRunTests : IDisposable
         Stopped stopped = Assert.IsType<Stopped>(await RunAsync(MockFixture("not-logged-in.jsonl")));
 
         Assert.Contains("Not logged in", stopped.Reason, StringComparison.Ordinal);
-        Assert.Equal(["stopped.jsonl"], ListRunFiles());
+        Assert.Equal(["change.diff", "stopped.jsonl", "transcript-1.jsonl"], ListUnfinishedFiles());
+        Assert.Empty(ListRunFiles());
+        Assert.Empty(_store.ReadAll());
+    }
+
+    [Fact]
+    public async Task Assert_a_stopped_run_keeps_the_change_it_made()
+    {
+        Finished stopped = MockSessions.ReadFixture("not-logged-in.jsonl");
+
+        Assert.IsType<Stopped>(await RunAsync(new MockSessions(request => MendFee(request, stopped))));
+
+        Assert.Contains("+" + MendedLine, ReadUnfinishedFile("change.diff"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_stop_whose_diff_throws_keeps_the_transcripts_and_the_error()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no mkfifo.");
+        Finished stopped = MockSessions.ReadFixture("not-logged-in.jsonl");
+
+        TicketRunOutcome outcome = await RunAsync(new MockSessions(request => BreakDiff(request, stopped)));
+
+        Assert.IsType<Stopped>(outcome);
+        Assert.Equal(["keep-error.txt", "stopped.jsonl", "transcript-1.jsonl"], ListUnfinishedFiles());
+        Assert.NotEmpty(ReadUnfinishedFile("keep-error.txt"));
+        Assert.Empty(ListRunFiles());
+    }
+
+    [Fact]
+    public async Task Assert_a_usage_limit_whose_diff_throws_is_still_waited_out()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no mkfifo.");
+        Finished limited = MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp);
+
+        TicketRunOutcome outcome = await RunAsync(new MockSessions(request => BreakDiff(request, limited)));
+
+        Assert.Equal(new Waiting(DateTimeOffset.FromUnixTimeSeconds(MockSessions.ResetSeconds)), outcome);
+        Assert.Equal(["keep-error.txt", "stopped.jsonl", "transcript-1.jsonl"], ListUnfinishedFiles());
     }
 
     [Fact]
@@ -126,23 +168,25 @@ public sealed class TicketRunTests : IDisposable
         TicketRunOutcome outcome = await RunAsync(new MockSessions(_ => limited));
 
         Assert.Equal(new Waiting(DateTimeOffset.FromUnixTimeSeconds(MockSessions.ResetSeconds)), outcome);
-        Assert.Equal(["stopped.jsonl"], ListRunFiles());
+        Assert.Equal(["change.diff", "stopped.jsonl", "transcript-1.jsonl"], ListUnfinishedFiles());
+        Assert.Empty(ListRunFiles());
     }
 
     [Fact]
     public async Task Assert_a_stopped_repeat_keeps_the_earlier_result_until_one_is_stored()
     {
-        await RunAsync(MockFixture("session.jsonl"));
+        await RunAsync(new MockSessions(request => MendFee(request, MockSessions.ReadFixture("session.jsonl"))));
         await RunAsync(MockFixture("not-logged-in.jsonl"));
 
-        Assert.Equal(
-            ["change.diff", "check.log", "result.json", "stopped.jsonl", "transcript-1.jsonl"],
-            ListRunFiles());
+        Assert.Equal(["change.diff", "check.log", "result.json", "transcript-1.jsonl"], ListRunFiles());
         Assert.Equal(NameLists(Fixture.Read("session.jsonl")), ReadRunFile("transcript-1.jsonl"));
+        Assert.Contains("+" + MendedLine, ReadRunFile("change.diff"), StringComparison.Ordinal);
+        Assert.Equal(["change.diff", "stopped.jsonl", "transcript-1.jsonl"], ListUnfinishedFiles());
 
         await RunAsync(MockFixture("turn-cap.jsonl"));
 
         Assert.Equal(["change.diff", "check.log", "result.json", "transcript-1.jsonl"], ListRunFiles());
+        Assert.False(Directory.Exists(UnfinishedFolder), "A stored result removes what was kept.");
     }
 
     [Fact]
@@ -192,7 +236,7 @@ public sealed class TicketRunTests : IDisposable
         Stopped stopped = Assert.IsType<Stopped>(await RunAsync(new MockSessions(_ => unguarded)));
 
         Assert.Contains("toolu_missed", stopped.Reason, StringComparison.Ordinal);
-        Assert.Equal(["stopped.jsonl"], ListRunFiles());
+        Assert.Equal(["change.diff", "stopped.jsonl", "transcript-1.jsonl"], ListUnfinishedFiles());
     }
 
     [Fact]
@@ -209,9 +253,9 @@ public sealed class TicketRunTests : IDisposable
     }
 
     [Theory]
-    [InlineData("session.jsonl", FailReason.OutsidePath)]
+    [InlineData("session.jsonl", FailReason.None)]
     [InlineData("turn-cap.jsonl", FailReason.TurnCap)]
-    public async Task Assert_a_flagged_run_is_stored_as_failed(string fixture, FailReason reason)
+    public async Task Assert_a_run_with_a_refused_call_keeps_its_reason(string fixture, FailReason reason)
     {
         Finished flagged = MockSessions.Finish(string.Join(
             '\n',
@@ -221,13 +265,13 @@ public sealed class TicketRunTests : IDisposable
 
         RunResult result = Assert.IsType<Stored>(await RunAsync(new MockSessions(_ => flagged))).Result;
 
-        Assert.False(result.IsPassed);
+        Assert.Equal(reason == FailReason.None, result.IsPassed);
         Assert.Equal(reason, result.Reason);
         Assert.Equal(["Edit: /etc/x"], result.Flags);
     }
 
     [Fact]
-    public async Task Assert_a_flagged_run_keeps_its_grade()
+    public async Task Assert_the_grade_decides_a_run_with_a_call_without_a_result()
     {
         Finished flagged = MockSessions.Finish(string.Join(
             '\n',
@@ -236,7 +280,8 @@ public sealed class TicketRunTests : IDisposable
 
         RunResult result = Assert.IsType<Stored>(await RunAsync(new MockSessions(_ => flagged))).Result;
 
-        Assert.True(result is { IsPassed: false, HasPassedHidden: true, HasPassedCheck: true });
+        Assert.True(result is { IsPassed: true, HasPassedHidden: true, HasPassedCheck: true });
+        Assert.Equal(["Read: /etc/x"], result.Flags);
         Assert.Contains("built", ReadRunFile("check.log"), StringComparison.Ordinal);
     }
 
@@ -291,6 +336,12 @@ public sealed class TicketRunTests : IDisposable
         return outcome;
     }
 
+    private static Finished BreakDiff(SessionRequest request, Finished outcome)
+    {
+        MockPipe.AddPipeThatGitRefuses(request.Folder);
+        return outcome;
+    }
+
     private Task<TicketRunOutcome> RunAsync(MockSessions sessions) =>
         RunAsync(sessions, MockBuildHost.Passing);
 
@@ -305,7 +356,14 @@ public sealed class TicketRunTests : IDisposable
         return run.RunAsync(_repository.ReadTicket(), Haiku, repeat: 1);
     }
 
+    private string UnfinishedFolder => Path.Combine(RunFolder, RunRecord.UnfinishedFolder);
+
     private string ReadRunFile(string name) => File.ReadAllText(Path.Combine(RunFolder, name));
+
+    private string ReadUnfinishedFile(string name) => File.ReadAllText(Path.Combine(UnfinishedFolder, name));
+
+    private IEnumerable<string?> ListUnfinishedFiles() =>
+        Directory.EnumerateFiles(UnfinishedFolder).Select(Path.GetFileName).Order(StringComparer.Ordinal);
 
     private IEnumerable<string?> ListRunFiles() =>
         Directory.EnumerateFiles(RunFolder).Select(Path.GetFileName).Order(StringComparer.Ordinal);

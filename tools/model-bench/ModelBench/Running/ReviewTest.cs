@@ -21,6 +21,8 @@ public sealed class ReviewTest
 
     private readonly ReviewLoop _loop;
 
+    private readonly ChainReview _chain;
+
     private readonly RunKeys _keys;
 
     public ReviewTest(ReviewBench bench)
@@ -30,6 +32,7 @@ public sealed class ReviewTest
         _reviewer = new ReviewerSessions(bench.Sessions);
         RoleSessions sessions = new RoleSessions(_reviewer, bench.LoadModelAsync, bench.Options);
         _loop = new ReviewLoop(bench.Files, sessions, bench.Options);
+        _chain = new ChainReview(bench.Files, sessions, bench.Options);
         _keys = new RunKeys(bench.Files, bench.LoadModelAsync, bench.Options.Limits);
     }
 
@@ -85,7 +88,11 @@ public sealed class ReviewTest
             planned.Setup,
             Place,
             SandboxRules.Of(_bench.Options.BuildHost));
-        RunKey key = RunKey.ForCase(setupKey, planned.Case);
+        RunKey caseKey = RunKey.ForCase(setupKey, planned.Case);
+
+        RunKey key = planned.Setup.UsesSkills
+            ? RunKey.ForPrompt(caseKey, ChainReview.WritePrompt(ticketName: "<KEY>"))
+            : caseKey;
         string folder = _store.Folder(planned.Slot, Place);
         if (ReviewStore.TryRead(folder, out ReviewResult? finished) && finished.Key == key)
         {
@@ -110,14 +117,9 @@ public sealed class ReviewTest
         string folder = _store.Folder(planned.Slot, Place);
         ResultStore.EmptyRun(folder);
         using RunRecord record = new RunRecord(folder);
-        Workspace copy = CreateCopy(planned, record.CreateFolder("run"));
-        ReviewInputs inputs = new ReviewInputs(
-            planned.Ticket,
-            planned.Setup,
-            HoldCopy(copy, record),
-            MaxReviews: 1,
-            record);
-        ReviewOutcome outcome = await _loop.RunAsync(inputs);
+        ReviewOutcome outcome = planned.Setup.UsesSkills
+            ? await _chain.RunAsync(planned.Ticket, planned.Case, planned.Setup, record)
+            : await ReviewByBenchPromptAsync(planned, record);
         return outcome switch
         {
             Reviewed reviewed =>
@@ -126,40 +128,32 @@ public sealed class ReviewTest
                 await StoreAsync(planned, key, record, new Answer(ReviewVerdict.None, Text: "", failed.Reason)),
             Ended { Why: UsageLimited limited } =>
                 await KeepTranscriptAsync(folder, record, new Limited(limited.ResetsAt)),
+            Ended { Why: GuardHole hole } =>
+                await KeepHoleAsync(folder, record, hole),
             Ended { Why: Broken broken } =>
                 await KeepTranscriptAsync(folder, record, new Halted(broken.Reason)),
             _ => throw new UnreachableException(),
         };
     }
 
+    private async Task<ReviewOutcome> ReviewByBenchPromptAsync(PlannedReview planned, RunRecord record)
+    {
+        Workspace copy = CreateCopy(planned, record.CreateFolder("run"));
+        ReviewInputs inputs = new ReviewInputs(
+            planned.Ticket,
+            planned.Setup,
+            HoldCopy(copy, record),
+            MaxReviews: 1,
+            record);
+        return await _loop.RunAsync(inputs);
+    }
+
     private Workspace CreateCopy(PlannedReview planned, TemporaryFolder folder)
     {
         Workspace copy = Workspace.Create(_bench.Files, planned.Ticket, folder, planned.Setup.NeededCopy);
-        foreach (string diff in planned.Case.Diffs)
-        {
-            copy.Apply(diff);
-        }
-
-        if (copy.HasSkills)
-        {
-            CommitCase(copy);
-        }
+        planned.Case.ApplyTo(copy);
 
         return copy;
-    }
-
-    private static void CommitCase(Workspace copy)
-    {
-        SkillCopy.Commit(copy, message: "The change to review");
-        Git.Run(
-            copy.WorkFolder,
-            copy.GitEnvironment,
-            $"--git-dir={copy.OriginFolder}",
-            "fetch",
-            "--quiet",
-            copy.Root,
-            "+refs/heads/*:refs/heads/*");
-        Git.Run(copy.Root, copy.GitEnvironment, "fetch", "--quiet", "origin");
     }
 
     private RoleSession HoldCopy(Workspace copy, RunRecord record) => new RoleSession(
@@ -203,9 +197,16 @@ public sealed class ReviewTest
             OllamaVersions = record.Totals.OllamaVersions,
             FirstRequest = record.Totals.FirstRequest,
             LaunchSurfaces = record.Totals.LaunchSurfaces,
+            Flags = record.Flags,
         };
         _store.Save(result);
         return new Kept(result);
+    }
+
+    private async Task<ReviewStep> KeepHoleAsync(string folder, RunRecord record, GuardHole hole)
+    {
+        await new HoleStore(_bench.ResultsFolder).SaveAsync(folder, record, hole.Calls);
+        return new Halted(hole.Message);
     }
 
     private static async Task<ReviewStep> KeepTranscriptAsync(string folder, RunRecord record, ReviewStep step)
@@ -242,11 +243,6 @@ public sealed class ReviewTest
 
         public async Task<SessionRun> RunAsync(SessionRequest request)
         {
-            if (request.Skills != SkillSet.None)
-            {
-                Git.Run(request.Folder, request.ExtraEnvironment, "reset", "--quiet", "origin/main");
-            }
-
             SessionRun run = await runner.RunAsync(request);
             Reply = run.Outcome is Completed completed ? completed.Text : "";
             return run;

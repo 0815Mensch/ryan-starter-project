@@ -4,7 +4,7 @@
 
 Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? The benchmark runs a model on invented tickets and grades the result with hidden tests. The [spec](../../specs/model-bench/spec.md) says what it does.
 
-It is being built: [the runner](../../tools/model-bench/README.md) can run a Claude model, or [a model that Ollama serves](../../tools/model-bench/README.md#local-models), on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list (outside bubblewrap), flag paths outside its folder, have a second model review the work with [its own prompt](../../tools/model-bench/review.md) and the first one fix it, or give the first one the project's skills and its full workflow, with reviews by handoff to fresh sessions or by subagents ([how](../../tools/model-bench/README.md#with-skills), with [this brief](../../tools/model-bench/writer-skills.md)), grade the work in [Docker Sandboxes](../../tools/model-bench/README.md#builds-in-the-sandbox), store the result, grade stored local results again, test a ticket itself, have a judge score the passing changes by [its rubric](../../tools/model-bench/judge.md), [test reviewers on planted defects](../../tools/model-bench/README.md#the-review-test) and have the judge say [which findings name one](../../tools/model-bench/judge-findings.md), report on the stored results, [climb the ticket tiers](../../tools/model-bench/README.md#the-ladder) and [compare the wrappers on local models](../../tools/model-bench/README.md#the-first-stage), and [then the two best with skills](../../tools/model-bench/README.md#the-second-stage), which is refused until skills are built for both. Runs of a local model, in Claude Code inside the sandbox, were tried against a mock server and a mock sandbox, not yet against Ollama and `sbx`. The first ticket is below.
+It is being built: [the runner](../../tools/model-bench/README.md) can run a Claude model, or [a model that Ollama serves](../../tools/model-bench/README.md#local-models), on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list (outside bubblewrap), name the refused calls to paths outside its folder and throw out a run in which one got through, have a second model review the work with [its own prompt](../../tools/model-bench/review.md) and the first one fix it, or give the first one the project's skills and its full workflow, with reviews by handoff to fresh sessions or by subagents ([how](../../tools/model-bench/README.md#with-skills), with [this brief](../../tools/model-bench/writer-skills.md)), grade the work in [Docker Sandboxes](../../tools/model-bench/README.md#builds-in-the-sandbox), store the result, grade stored local results again, test a ticket itself, have a judge score the passing changes by [its rubric](../../tools/model-bench/judge.md), [test reviewers on planted defects](../../tools/model-bench/README.md#the-review-test) and have the judge say [which findings name one](../../tools/model-bench/judge-findings.md), report on the stored results, [climb the ticket tiers](../../tools/model-bench/README.md#the-ladder) and [compare the wrappers on local models](../../tools/model-bench/README.md#the-first-stage), and [then the two best with skills](../../tools/model-bench/README.md#the-second-stage), which is refused until skills are built for both. Runs of a local model, in Claude Code inside the sandbox, were tried against a mock server and a mock sandbox, not yet against Ollama and `sbx`. The first ticket is below.
 
 ## Tickets
 
@@ -51,10 +51,12 @@ Tried in a cloud session on 28 Dec 2026, bubblewrap 0.9.0, .NET SDK 10.0.116: th
 
 | Where | Date | Claude Code | System text | Tools |
 |---|---|---|---|---|
-| Cloud session, Linux | 30 Dec 2026 | 2.1.358 | `0c10a543b010e5d7d61720db7c09b2dc95ec84b005f102cee27371b0708a2083` | `03173e54d7a1d452ac1fe5ad290412802dd715f19c9efd5e248e31d583748e78` |
-| PC, Windows | not run yet | | | |
+| Cloud session, Linux | 30 Dec 2026 | 2.1.358 | `c5728e8a90caa613997d0ea652a79531b0b0700f17ac7a54c13d5d876ef053b0` | `03173e54d7a1d452ac1fe5ad290412802dd715f19c9efd5e248e31d583748e78` |
+| PC, Windows | not run since SFGR-587 | | | |
 
-Known difference, now removed before hashing: the Windows build adds two paragraphs to the Bash tool's description ("This tool runs Git Bash" and "Git Bash converts"), and the billing line carries the Claude Code version. The check replaces the version and removes the two paragraphs, so Windows and Linux should give the same hashes with the same Claude Code version. Until the PC row is filled in with 2.1.358, this is not confirmed. The hashes of the cloud run before this change were `070778182ad41cb60f673a842a4373069a0f9e61176c9d349c68e06611631afb` and `e365bad7dfc74c835ac683e6b83706aa065cd7fba73127e0241c362b63b0571a`; they are not comparable with the new ones.
+Known difference, now removed before hashing: the Windows build adds two paragraphs to the Bash tool's description ("This tool runs Git Bash" and "Git Bash converts"), and the billing line carries the Claude Code version. The check replaces the version and removes the two paragraphs, so Windows and Linux should give the same hashes with the same Claude Code version. Before SFGR-587, the PC run (Windows, Claude Code 2.1.356, on main after PR 198) and the cloud run (Linux, 2.1.358) gave the same two hashes; for the new system text this is not confirmed yet. The hashes of the cloud run before the check removed those paragraphs and the version were `070778182ad41cb60f673a842a4373069a0f9e61176c9d349c68e06611631afb` and `e365bad7dfc74c835ac683e6b83706aa065cd7fba73127e0241c362b63b0571a`; they are not comparable with the new ones.
+
+The sessions run without feature flags since SFGR-587 ([how Claude Code starts](../../tools/model-bench/README.md#how-claude-code-starts)). This adds two paragraphs to the system text, on pasted text and on private information; the tools are the same. The system text hash before was `0c10a543b010e5d7d61720db7c09b2dc95ec84b005f102cee27371b0708a2083`, so a computer that ran the check before has to run it again.
 
 ## Sandbox check
 
@@ -144,17 +146,24 @@ Also seen in the check:
 
 ### Skills in the wrappers
 
-Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session against the mock server, in a clone of this repository, started as a handoff starts it. Not yet repeated in the sandbox.
+Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session per wrapper against the mock server, started as a handoff starts it. Not yet repeated in the sandbox.
 
 | Wrapper | Version | `AGENTS.md` in the first request | A skill's text after the skill tool | Tools offered |
 |---|---|---|---|---|
 | OpenCode | 1.19.6 | yes | yes | `bash`, `edit`, `glob`, `grep`, `read`, `skill`, `todowrite`, `write` |
+| Goose | 1.64.0 | yes | yes | `edit`, `load_skill`, `read_image`, `shell`, `tree`, `write` |
 | Codex CLI | 0.180.0 | yes | yes, read with its shell: it has no skill tool | `exec_command`, `write_stdin`, `message_user`, `view_image`, `goals` |
 | Pi | 1.12.0 | yes | yes, read with `read` (Pi has no skill tool) | `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls` |
+| Qwen Code | 0.32.0 | yes | yes | `edit`, `glob`, `grep_search`, `read_file`, `run_shell_command`, `skill`, `tool_call`, `tool_search`, `write_file` |
 
 - OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
 - A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
 - The only other host OpenCode asked was `registry.npmjs.org`, as without skills.
+- OpenCode and Codex CLI were checked in a clone of this repository, Goose in a new repository with the files a copy with skills gets.
+- Goose brings two skills of its own, `web-search` and `goose-doc-guide`, with and without skills. They are in the list the model sees, and no setting to turn them off was found. They are text only: the sandbox reaches no web.
+- A call of `delegate`, Goose's tool for subagents, was answered as a tool that is not available, and no request came from it.
+- The only other host Goose asked was `models.dev`, as without skills.
+- Goose also reads skills from the copy's `.agents/skills` and `.goose/skills`, and hooks of plugins in `.agents/plugins`. It looks for `.config/goose/settings.json` and `settings.local.json` in the copy too; hooks and MCP servers written into these did not start. The runner restores all of these after a session.
 - Codex CLI reads skills from `.agents/skills` of its home, so the runner copies the copy's `.claude/skills` there. Its own skills stay off.
 - Codex CLI lists each skill by name and path only, without its description, also with a context of 200,000 tokens. The skill list in `AGENTS.md` says when each one applies.
 - `--ignore-rules` does not drop `AGENTS.md`.
@@ -164,5 +173,10 @@ Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session 
 - A call of a `subagent` tool was answered as not found, and no request came from it.
 - A system prompt in the copy's `.pi` and a skill in its `.agents` were not loaded.
 - Pi asked no other host through the proxy settings.
+- For Qwen Code the folder held only the files the with-skills copy takes, not a whole clone, and the session was started by `QwenSkillsLaunch`.
+- Qwen Code does not read `.claude/skills`. It reads `.agents/skills` of its home folder, where the runner copies them. Its bundled skills are turned off by `skills.disabledLevels`: loading one fails.
+- Qwen Code started the server of a `.mcp.json` planted in the copy. With `mcp.excluded` it did not. The copy has no `.mcp.json` unless a session writes it. It does hold the repository's `.claude/settings.json`, and Qwen Code did not run a hook in it.
+- A call of Qwen Code's `agent` tool was refused, directly and through `tool_call`, and no request came from it.
+- Qwen Code asked no other host.
 
 [Back to wiki home](../README.md)

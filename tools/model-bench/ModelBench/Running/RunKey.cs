@@ -35,6 +35,9 @@ public sealed record RunKey(string Ticket, string Shared)
         return run with { Ticket = Hash(new CaseContent(run.Ticket, diffs)) };
     }
 
+    public static RunKey ForPrompt(RunKey run, string prompt) =>
+        run with { Shared = Hash(new PromptContent(run.Shared, prompt)) };
+
     private static string Hash<T>(T content) =>
         Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(content)));
 
@@ -53,7 +56,7 @@ public sealed record RunKey(string Ticket, string Shared)
 
     private static SharedContent ListSharedContent(RunInputs inputs)
     {
-        bool hasReviewer = inputs.Setup.Reviewer is WithReviewer;
+        bool hasReviewer = inputs.IsReviewed;
         bool usesSkills = inputs.Setup.UsesSkills;
         string writerPrompt = usesSkills ? WriterBrief.FileName : "writer.md";
         string[] prompts = hasReviewer ? [writerPrompt, "review.md"] : [writerPrompt];
@@ -93,6 +96,8 @@ public sealed record RunKey(string Ticket, string Shared)
 
     private sealed record CaseContent(string Ticket, IReadOnlyList<string> Diffs);
 
+    private sealed record PromptContent(string Shared, string Prompt);
+
     private sealed record SandboxContent(SharedContent Shared, SandboxRules Sandbox);
 
     private sealed record SharedContent(
@@ -124,6 +129,10 @@ public sealed record RunInputs(
     public const int ModelsOwnContext = 0;
 
     public SandboxRules Sandbox { get; init; } = SandboxRules.NotUsed;
+
+    public ReviewerChoice ReviewerAfterSkills { get; init; } = new NoReviewer();
+
+    public bool IsReviewed => Setup.Reviewer is WithReviewer || ReviewerAfterSkills is WithReviewer;
 }
 
 public sealed record SandboxRules(string TemplateBuildId, string NetworkRules)
@@ -144,7 +153,7 @@ public sealed record RuleSource(string Name, string Text)
 {
     public bool CountsFor(RunInputs inputs) =>
         IsForThePlace(inputs.Place)
-        && IsForTheReviewer(inputs.Setup)
+        && IsForTheReviewer(inputs)
         && IsForTheModels(inputs.Setup)
         && IsForTheSkills(inputs.Setup);
 
@@ -157,9 +166,9 @@ public sealed record RuleSource(string Name, string Text)
 
     private bool IsForThePlace(BuildPlace place) => place == BuildPlace.Bubblewrap || !IsPartOf(".Bubblewrap.");
 
-    private bool IsForTheReviewer(Setup setup) =>
-        setup.Reviewer is WithReviewer
-        || setup.Method == ReviewMethod.Handoff
+    private bool IsForTheReviewer(RunInputs inputs) =>
+        inputs.IsReviewed
+        || inputs.Setup.Method == ReviewMethod.Handoff
         || !IsPartOf(".Running.Review");
 
     private bool IsForTheSkills(Setup setup) =>

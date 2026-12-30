@@ -10,9 +10,7 @@ public static class ProcessRunner
 
     private static readonly UTF8Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
-    public static Task<ProcessOutcome> RunAsync(ProcessRequest request) => RunAsync(request, _ => false);
-
-    public static async Task<ProcessOutcome> RunAsync(ProcessRequest request, Func<string, bool> isLastLine)
+    public static async Task<ProcessOutcome> RunAsync(ProcessRequest request)
     {
         using Process process = new Process { StartInfo = CreateStartInfo(request) };
         using IProgramTree programs = ProgramTree.Create();
@@ -25,7 +23,7 @@ public static class ProcessRunner
             return new NotStarted(exception.Message);
         }
 
-        StreamCollector output = new StreamCollector(isLastLine);
+        StreamCollector output = new StreamCollector(request.IsLastLine);
         StreamCollector errors = new StreamCollector(_ => false);
         Task streams = Task.WhenAll(
             WriteInputAsync(process.StandardInput, request.Input),
@@ -44,7 +42,8 @@ public static class ProcessRunner
         };
     }
 
-    public static Task<ProcessOutcome> RunToFirstLineAsync(ProcessRequest request) => RunAsync(request, _ => true);
+    public static Task<ProcessOutcome> RunToFirstLineAsync(ProcessRequest request) =>
+        RunAsync(request with { IsLastLine = static _ => true });
 
     private static ProcessStartInfo CreateStartInfo(ProcessRequest request)
     {
@@ -164,7 +163,10 @@ public sealed record ProcessRequest(
     IReadOnlyDictionary<string, string> Environment,
     string Folder,
     string Input,
-    TimeSpan TimeLimit);
+    TimeSpan TimeLimit)
+{
+    public Func<string, bool> IsLastLine { get; init; } = static _ => false;
+}
 
 public abstract record ProcessOutcome(string Output, string Errors);
 

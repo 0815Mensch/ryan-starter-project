@@ -1,6 +1,7 @@
 using ModelBench.Authoring;
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
@@ -43,6 +44,8 @@ internal sealed class MockReference : IDisposable
 
     private int _usedUp;
 
+    public Func<SessionRequest, Finished, Finished> Alter { get; set; } = (_, session) => session;
+
     public IReadOnlyList<string> SeenFiles => _seenFiles;
 
     public string Log => _log.ToString().Replace('\\', '/');
@@ -57,6 +60,9 @@ internal sealed class MockReference : IDisposable
             Build(hasPassed: command.FileName != "sh" || File.Exists(Path.Combine(command.Folder, file))));
 
     public string ReadReference() => File.ReadAllText(ReferenceFile);
+
+    public void ChangeReviewPrompt() =>
+        File.AppendAllText(Path.Combine(_repository.Files.BenchFolder, "review.md"), "changed\n");
 
     public Task<ReferenceResult> CreateOrDeleteAsync() =>
         CreateCommand().CreateOrDeleteAsync(_repository.ReadTicket());
@@ -84,8 +90,11 @@ internal sealed class MockReference : IDisposable
         Task.FromResult<BuildRun>(
             new Ran(new Finished(ExitCode: hasPassed ? 0 : 1, Output: "built", Errors: "")));
 
-    private string ResultsFolder =>
-        Path.Combine(_repository.Files.Root, ResultStore.FolderName, Reference.StoreFolder);
+    public string ResultsFolder => Path.Combine(BenchResults, Reference.StoreFolder);
+
+    public string WriteReport() => Report.Write(ReportInputs.Read(_repository.Files, BenchResults));
+
+    private string BenchResults => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
 
     private Reference CreateCommand()
     {
@@ -116,10 +125,12 @@ internal sealed class MockReference : IDisposable
             Write(request.Folder);
         }
 
-        return MockReviewedRun.Finish(
-            session: request.Role == Role.Writer ? MockReviewedRun.WriterSession : "review",
-            model: request.ExactModel,
-            reply: request.Role == Role.Writer ? ReplyOfWriter(request) : Review);
+        return Alter(
+            request,
+            MockReviewedRun.Finish(
+                session: request.Role == Role.Writer ? MockReviewedRun.WriterSession : "review",
+                model: request.ExactModel,
+                reply: request.Role == Role.Writer ? ReplyOfWriter(request) : Review));
     }
 
     private string ReplyOfWriter(SessionRequest request) => request.ResumeId.Length > 0 ? FixReply : Reply;
