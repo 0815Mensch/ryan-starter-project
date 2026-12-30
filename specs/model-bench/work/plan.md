@@ -1947,11 +1947,6 @@ Expected: PASS
 
 Message: `SFGR-605: The copy's AGENTS.md drops the master session's start lines`
 
-## After the last task
-
-Finalize the spec (`spec-driven-development` phase 8): the assumptions above become criteria with tests, `specs/model-bench/work/` is deleted, then security and final review.
-
-
 ### Task 56: Start check (criterion 47)
 
 **New, from a gap review of 30 Dec 2026 (SFGR-602):** build, guard and session-end faults showed only after the first session.
