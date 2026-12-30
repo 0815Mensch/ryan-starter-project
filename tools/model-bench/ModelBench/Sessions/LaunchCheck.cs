@@ -1,7 +1,9 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -76,19 +78,66 @@ public sealed partial record LaunchText(string System, string Tools)
 {
     private const string SystemName = "system";
 
+    private const string BashName = "Bash";
+
+    private const string BlankLine = "\n\n";
+
+    private const string WindowsParagraph =
+        "This tool runs Git Bash (POSIX sh), not cmd.exe or PowerShell. "
+        + "Use Unix shell syntax: `/dev/null` not `NUL`, forward slashes, `$VAR` not `%VAR%` or `$env:VAR`.";
+
+    private const string WindowsParagraphTwo =
+        "Git Bash converts `/tmp/...` and `/c/...` paths for Windows programs such as python and node "
+        + "only in arguments and environment variables, not inside a script, a heredoc or inline code, "
+        + "even where `$HOME` or `$(pwd)` put them there. "
+        + "Inside code, use a relative path or a drive path such as `C:/...`, or pass the path as an argument. "
+        + "`/tmp` is usually not `C:/tmp`. "
+        + "Do not give `/tmp/...` paths to Read or Write, which look for them on the current drive.";
+
+    private static readonly string[] WindowsBashParagraphs = [WindowsParagraph, WindowsParagraphTwo];
+
+    private static readonly JsonSerializerOptions ToolsOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        WriteIndented = true,
+    };
+
     public static LaunchText Read(string request, string folder)
     {
         JsonElement call = JsonElement.Parse(request);
+        return new LaunchText(
+            System: Normalize(BillingVersion().Replace(SystemText(call), "${name}<version>;"), folder),
+            Tools: Normalize(ToolsText(call), folder));
+    }
+
+    private static string SystemText(JsonElement call)
+    {
         IEnumerable<JsonElement> systemMessages =
             call.ReadList("messages").Where(message => message.ReadText("role") == SystemName);
         IEnumerable<string> blocks = call
             .ReadList(SystemName)
             .Concat(systemMessages.SelectMany(message => message.ReadList("content")))
             .Select(block => block.ReadText("text"));
-        return new LaunchText(
-            System: Normalize(string.Join("\n\n", blocks), folder),
-            Tools: Normalize(call.Find("tools").GetRawText(), folder));
+        return string.Join(BlankLine, blocks);
     }
+
+    private static string ToolsText(JsonElement call)
+    {
+        JsonArray tools = JsonNode.Parse(call.Find("tools").GetRawText())!.AsArray();
+        foreach (JsonObject bash in tools.OfType<JsonObject>().Where(IsBash))
+        {
+            bash["description"] = WithoutWindowsNote(bash["description"]!.GetValue<string>());
+        }
+
+        return tools.ToJsonString(ToolsOptions);
+    }
+
+    private static bool IsBash(JsonObject tool) => tool["name"]?.GetValue<string>() == BashName;
+
+    private static string WithoutWindowsNote(string description) =>
+        WindowsBashParagraphs.Aggregate(
+            description,
+            (text, paragraph) => text.Replace(paragraph + BlankLine, "", StringComparison.Ordinal));
 
     private static string Normalize(string text, string folder)
     {
@@ -97,6 +146,9 @@ public sealed partial record LaunchText(string System, string Tools)
             .Replace(folder + Path.DirectorySeparatorChar, "<folder>/", StringComparison.Ordinal);
         return PlatformLine().Replace(Date().Replace(withoutPaths, "<date>"), "${name}<platform>");
     }
+
+    [GeneratedRegex(@"^(?<name>x-anthropic-billing-header: cc_version=)[^;\n]*;", RegexOptions.Multiline)]
+    private static partial Regex BillingVersion();
 
     [GeneratedRegex(@"\b\d{4}-\d{2}-\d{2}\b", RegexOptions.CultureInvariant)]
     private static partial Regex Date();
