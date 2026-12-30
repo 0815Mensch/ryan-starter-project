@@ -188,6 +188,7 @@ public sealed record RuleSource(string Name, string Text)
 
     private bool IsStartOf(Wrapper wrapper) =>
         IsPartOf($".Sessions.Wrappers.{wrapper}Launch.")
+        || IsPartOf($".Sessions.Wrappers.Skills.{wrapper}SkillsLaunch.")
         || (wrapper == Wrapper.ClaudeCode && IsPartOf(".Sessions.ClaudeCommand."));
 
     private bool IsPartOf(string part) => Name.Contains(part, StringComparison.Ordinal);

@@ -40,6 +40,10 @@ public sealed class LocalRunKeyTests : IDisposable
     [InlineData("ModelBench.Sessions.Wrappers.ClaudeCodeLaunch.cs", "gpt-oss:20b~claude", "gpt-oss:20b~codex")]
     [InlineData("ModelBench.Sessions.Wrappers.CodexLaunch.cs", "gpt-oss:20b~codex", "gpt-oss:20b~claude")]
     [InlineData("ModelBench.Sessions.ClaudeCommand.cs", "gpt-oss:20b~claude", "gpt-oss:20b~codex")]
+    [InlineData(
+        "ModelBench.Sessions.Wrappers.Skills.OpenCodeSkillsLaunch.cs",
+        "gpt-oss:20b+skills~opencode",
+        "gpt-oss:20b+skills~claude")]
     public void Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper(string file, string its, string other)
     {
         RuleSource[] before = [new RuleSource(file, "started")];
