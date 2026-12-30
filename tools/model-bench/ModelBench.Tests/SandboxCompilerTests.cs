@@ -41,20 +41,17 @@ public sealed class SandboxCompilerTests(GraderFixture repository) : IClassFixtu
 
     private static async Task<SandboxRun> BuildOnThisComputerAsync(ProcessRequest command)
     {
-        Dictionary<string, string> environment =
-            new Dictionary<string, string>(PassedVariables.Select(UserEnvironment.Read()));
-        foreach (KeyValuePair<string, string> variable in command.Environment)
-        {
-            environment[variable.Key] = variable.Value;
-        }
-
-        environment["SharedCompilationId"] = Guid.NewGuid().ToString("N");
-        return new Sandbox.Ran(await ProcessRunner.RunAsync(command with
+        LocalBuildHost computer = new LocalBuildHost(UserEnvironment.Read());
+        BuildRun run = await computer.RunAsync(command.Folder, command with
         {
             FileName = "bash",
             Arguments = ["-c", BuildUntilTheOutputIsFree, "bash", command.FileName, .. command.Arguments],
-            Environment = environment,
-        }));
+            Environment = new Dictionary<string, string>(command.Environment)
+            {
+                ["SharedCompilationId"] = Guid.NewGuid().ToString("N"),
+            },
+        });
+        return new Sandbox.Ran(Assert.IsType<Grading.Ran>(run).Outcome);
     }
 
     private ProcessRequest CreateBuild(string copy)
