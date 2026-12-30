@@ -73,11 +73,11 @@ public sealed class Regrade(
         }
 
         using TemporaryFolder workFolder = TemporaryFolder.Create("regrade");
-        Workspace workspace = Workspace.Create(
+        Workspace workspace = Workspace.CreateToCompare(
             files,
             ticket,
             workFolder,
-            Setup.FromFolderName(first.Setup).NeededCopy);
+            comparedWith: Setup.FromFolderName(first.Setup).NeededCopy);
         Apply(change, workspace);
         await options.BuildHost.PrepareRunAsync(ticket, workspace, workspace.GitEnvironment);
         TimeSpan buildLimit = TimeSpan.FromMinutes(options.Limits.BuildMinutes);

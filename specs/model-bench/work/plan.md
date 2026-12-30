@@ -744,7 +744,7 @@ Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  /
 - Session with skills: `--setting-sources project`, `--tools` plus `Skill,Agent`, no `--disable-slash-commands`, `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS` not set.
 - `ReplyLine.Read(string finalText) : Reply` = `Ready` | `Blocked(string What)` | `Unreadable`, from the last line of the final text (criterion 35). `RunResult` stores it as `Reply`, null without skills; the last writer reply of a run is the one stored, so a fix round overwrites the first.
 
-Not copied: `skills/` and `.agents/skills` (the skill copy change's originals and second copy), `install.sh`, `tools/check-open-prs` (the coordinating session's), `tools/local-bridge` (needs MCP) and `tools/skill-copy`; the copy's check script is `project/.githooks/check` and calls none of them. `tools/pr-status` and `tools/shared` are copied, so that the skills' files are complete (`tools/pr-status` compiles `tools/shared`), but it calls GitHub with the user's login: the shell list refuses it, directly and through `wait-job`, so a session skips it. Before Step 2, search the skills for scripts they run; one not listed here is added to the copy or named above.
+Not copied: `skills/` and `.agents/skills` (the skill copy change's originals and second copy), `install.sh`, `tools/check-open-prs` (the coordinating session's), `tools/local-bridge` (needs MCP), `tools/jira` (calls Jira with the user's login) and `tools/skill-copy`; the copy's check script is `project/.githooks/check` and calls none of them. `tools/pr-status` and `tools/shared` are copied, so that the skills' files are complete (`tools/pr-status` compiles `tools/shared`), but it calls GitHub with the user's login: the shell list refuses it, directly and through `wait-job`, so a session skips it. Before Step 2, search the skills for scripts they run; one not listed here is added to the copy or named above.
 
 `writer-skills.md` is the brief of criterion 35: the Prompt template of `coordinating-subagents`, each line filled from the ticket as rules.md says. Its first paragraph names what replaces real work (the ticket is the tracker entry and the spec, the skills' reviews are waived, `origin` is all there is of GitHub, nobody answers, temporary clones in the temporary folder, finished work left in the copy), and its last line asks for `READY` or `BLOCKED`. Its `Reviews` line is `none`, and the reviews its skills ask for are waived, as rules.md says: the reviews are the setup's reviewer, after the reply.
 
@@ -756,7 +756,7 @@ Local models come later (Task 9A): until then a setup with a local role is refus
 ```csharp
 Assert_a_skilled_copy_has_claude_md_agents_md_skills_hooks_tools_and_origin()   // origin has the same one commit
 Assert_no_remote_points_outside_the_work_folder()
-Assert_a_push_in_a_copy_with_local_work_builds_nothing()   // no hook in the copy or the reviewer's duplicate; a marker the check would write is absent
+Assert_a_push_in_a_copy_with_local_work_builds_nothing()   // no hook in the reviewer's duplicate; a marker the check would write is absent
 Assert_local_work_can_only_be_read(string command)          // theory, refused: git clone, init, push, commit, config, -c, diff --output,
     // cp, mv, rm, mkdir, sh .githooks/install, sh .githooks/pre-push, git -C <temp> status, cd <temp> && git status; allowed: git status | diff | log | show, ls, cat, grep
 Assert_file_tools_write_only_in_the_temporary_folder_with_local_work()
@@ -765,7 +765,11 @@ Assert_nothing_is_written_under_git_claude_githooks_or_tools()     // Write, Edi
 Assert_a_push_with_a_changed_check_script_is_refused()
 Assert_origin_and_copy_are_on_main()
 Assert_a_reviewer_gets_a_duplicate_of_origin_and_points_at_it()
-Assert_takeover_makes_a_new_origin()
+Assert_a_reviewer_of_a_taken_over_copy_gets_a_new_origin()
+Assert_a_reviewer_does_not_get_the_writers_instruction_files()
+Assert_a_taken_over_copy_has_the_skills_but_no_origin_and_no_hook()
+Assert_a_copy_made_to_compare_has_the_skills_but_no_origin_and_no_hook()   // what grading compares with, a regraded change
+Assert_grading_installs_no_hook()
 Assert_a_skilled_session_commits_despite_a_hostile_git_config()
 Assert_a_skilled_session_loads_the_skills_and_subagents_and_no_plugin()
 Assert_a_skilled_copy_has_no_skills_or_agents_skills_folder()
