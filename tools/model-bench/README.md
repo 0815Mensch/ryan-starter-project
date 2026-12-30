@@ -383,6 +383,12 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 - Make all runs and the report in one container. The results lie on its disk and are gone with it.
 - The runner does not watch how much of the 5-hour limit is used. Between calls, read the last `rate_limit_event` line of the newest transcript: it names the limit, its status and when it resets.
 
+## The full run in two parts
+
+- Part C runs the setups whose models are all Claude, in a cloud session with `--builds bwrap`. Part P runs the setups with a local model, as writer or reviewer, on the PC (the sandbox, as usual).
+- Both parts run from the same tagged commit, with the same Claude Code version and launch hash ([criterion 43](../../specs/model-bench/work/rules.md)). Each part judges and reports in its own session or computer; a cloud batch is graded in the session that ran it.
+- The runner has no step that joins the two results folders, so the rows stay apart by build place (`runs-bwrap`, `runs`) and key. Each part's `report.md` text is handed to the comparison as text, not as files.
+
 ## What is stored
 
 In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bwrap/` instead of `runs/` for builds on this computer or in bubblewrap:
