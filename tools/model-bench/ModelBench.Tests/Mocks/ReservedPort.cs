@@ -17,7 +17,6 @@ internal sealed class ReservedPort : IDisposable
 
     public static ReservedPort Reserve()
     {
-        // Never listens: Linux then still lets a test listen on the port.
         Socket socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         socket.Bind(new IPEndPoint(IPAddress.Loopback, port: 0));
         return socket.LocalEndPoint is IPEndPoint found
