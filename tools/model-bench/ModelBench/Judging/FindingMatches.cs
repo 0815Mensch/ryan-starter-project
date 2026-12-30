@@ -91,22 +91,22 @@ public sealed partial class FindingMatches(
             return new Matched(Findings: 0, UnreadableReviews: 1);
         }
 
-        SaveAnswers(line, findings, answers, new JudgeOfMatch(bench.ModelId, run.Transcript));
+        SaveAnswers(line, findings, answers, new Judgement(bench.ModelId, run.Transcript));
         return new Matched(Findings: findings.Length, UnreadableReviews: 0);
     }
 
-    private void SaveAnswers(string line, string[] findings, IReadOnlyList<bool> answers, JudgeOfMatch judge)
+    private void SaveAnswers(string line, string[] findings, IReadOnlyList<bool> answers, Judgement judgement)
     {
         foreach ((string finding, bool isMatch) in findings.Zip(answers))
         {
             _matches.Save(new FindingMatch(
                 Finding: finding,
                 DefectLine: line,
-                JudgeModel: judge.ModelId,
-                JudgeSession: judge.Session.SessionId,
+                JudgeModel: judgement.ModelId,
+                JudgeSession: judgement.Session.SessionId,
                 IsMatch: isMatch)
             {
-                LaunchSurface = judge.Session.LaunchSurface,
+                LaunchSurface = judgement.Session.LaunchSurface,
             });
         }
     }
@@ -143,8 +143,6 @@ public sealed partial class FindingMatches(
     private static partial Regex AnswerLine();
 
     private sealed record PlantedReview(string Line, IReadOnlyList<string> Findings);
-
-    private sealed record JudgeOfMatch(string ModelId, Transcript Session);
 }
 
 public abstract record MatchResult(int Findings);

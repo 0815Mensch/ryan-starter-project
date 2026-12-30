@@ -137,8 +137,8 @@ public sealed class Judge(
     private sealed record TicketChanges(ScoringBasis Basis, string Text, IReadOnlyList<CodeChange> Changes);
 
     private sealed record JudgeCall(TicketChanges Ticket, ScoringGroup Group);
-
-    private sealed record Judgement(string ModelId, Transcript Session);
 }
+
+internal sealed record Judgement(string ModelId, Transcript Session);
 
 public sealed record JudgeOptions(string ResultsFolder, TimeSpan SessionLimit, Random Random, TextWriter Output);

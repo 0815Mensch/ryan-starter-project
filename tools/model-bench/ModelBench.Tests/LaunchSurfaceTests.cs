@@ -15,6 +15,11 @@ public sealed class LaunchSurfaceTests
 
     private const string LocalWriter = "gpt-oss:20b";
 
+    private const string NoLists = "Claude Code did not say which tools it started with.";
+
+    private const string WithoutInit =
+        """{"type":"result","terminal_reason":"completed","is_error":false,"result":"Mended."}""";
+
     private const string EnabledTodo = "CLAUDE_CODE_ENABLE_TODO_TOOLS";
 
     private const string FourTaskTools = "CLAUDE_CODE_ENABLE_TASKS";
@@ -133,13 +138,25 @@ public sealed class LaunchSurfaceTests
     [Fact]
     public void Assert_a_finished_session_that_names_no_lists_stops()
     {
-        const string withoutInit = """
-            {"type":"result","terminal_reason":"completed","is_error":false,"result":"Mended."}
-            """;
+        SessionRun run = SessionRun.Read(CreateClaudeRequest(), MockSessions.Finish(WithoutInit));
 
-        SessionRun run = SessionRun.Read(CreateClaudeRequest(), MockSessions.Finish(withoutInit));
+        Assert.Equal(NoLists, Assert.IsType<Broken>(run.Outcome).Reason);
+    }
 
-        Assert.Equal("Claude Code did not say which tools it started with.", Assert.IsType<Broken>(run.Outcome).Reason);
+    [Fact]
+    public async Task Assert_a_finished_local_session_that_names_no_lists_stops_and_stores_nothing()
+    {
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
+        run.Work = async call =>
+        {
+            await call.AskModelAsync();
+            return MockWrapperCall.EndWith(MockSessions.Finish(WithoutInit));
+        };
+
+        Stopped stopped = Assert.IsType<Stopped>(await run.RunAsync());
+
+        Assert.Equal(NoLists, stopped.Reason);
+        Assert.False(File.Exists(Path.Combine(run.RunFolder, ResultFiles.ResultFile)));
     }
 
     [Fact]
