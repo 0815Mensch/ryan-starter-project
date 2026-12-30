@@ -36,6 +36,7 @@ public sealed class CommandLine(
     private static readonly string Usage =
         $"""
         modelbench <setup>... [--ticket <name>]... [options]
+        modelbench --wrappers <list> --models <list> [options]
         modelbench --report [--results <folder>]
         modelbench {JudgeFlag} [options]
         modelbench {SelfTestFlag} [--ticket <name>]... [options]
@@ -43,6 +44,7 @@ public sealed class CommandLine(
         modelbench {RegradeFlag} [options]
           <setup>                writer[@level][/reviewer[@level]][+skills][~wrapper], such as haiku@low,
                                  haiku@low/opus@high+skills or gpt-oss:20b
+          --wrappers, --models   the first stage: each wrapper runs each local model once on each of its tickets
           {SelfTestFlag}            test the tickets themselves, all or those named
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
@@ -73,31 +75,34 @@ public sealed class CommandLine(
         {
             ["--ticket"] = (command, value) => command with { TicketNames = [.. command.TicketNames, value] },
             ["--repeats"] = (command, value) => command with { Repeats = ParseNumber(value) },
-            ["--max-turns"] = (command, value) =>
+            [SharedOptions.MaxTurns] = (command, value) =>
                 command with { Limits = command.Limits with { Turns = ParseNumber(value) } },
-            ["--session-minutes"] = (command, value) =>
+            [SharedOptions.SessionMinutes] = (command, value) =>
                 command with { Limits = command.Limits with { SessionMinutes = ParseNumber(value) } },
-            ["--build-minutes"] = (command, value) =>
+            [SharedOptions.BuildMinutes] = (command, value) =>
                 command with { Limits = command.Limits with { BuildMinutes = ParseNumber(value) } },
-            ["--builds"] = (command, value) => command with { Builds = ParsePlace(value) },
-            ["--results"] = (command, value) => command with { ResultsFolder = ParseResultsFolder(value) },
+            [SharedOptions.Builds] = (command, value) => command with { Builds = ParsePlace(value) },
+            [SharedOptions.Results] = (command, value) => command with { ResultsFolder = ParseResultsFolder(value) },
         };
 
     public Uri ModelServer { get; init; } = OllamaServer.UsualAddress;
 
     public string SandboxProgramName { get; init; } = SandboxProgram.UsualName;
 
-    public static RunCommand Parse(IReadOnlyList<string> arguments, RepositoryFiles files)
+    public static RunCommand Parse(IReadOnlyList<string> arguments, RepositoryFiles files) =>
+        Parse(new NoStage(arguments), files);
+
+    private static RunCommand Parse(StageArguments arguments, RepositoryFiles files)
     {
         RunCommand command = new RunCommand(
-            Setups: [],
+            Setups: arguments.Setups,
             TicketNames: [],
             Repeats: UsualRepeats,
             Limits: UsualLimits,
             Builds: BuildPlace.Sandbox,
             ResultsFolder: Path.Combine(files.Root, ResultStore.FolderName),
             Task: BenchTask.Runs);
-        Queue<string> left = new Queue<string>(arguments);
+        Queue<string> left = new Queue<string>(arguments.CommandArguments);
         while (left.TryDequeue(out string? argument))
         {
             command = argument switch
@@ -108,12 +113,12 @@ public sealed class CommandLine(
                 JudgeFlag => WithTask(command, BenchTask.Judge),
                 ReferenceFlag => WithTask(command, BenchTask.Reference),
                 _ when argument.StartsWith("--", StringComparison.Ordinal) => SetOption(command, argument, left),
-                _ => command with { Setups = [.. command.Setups.Append(ParseSetup(argument)).Distinct()] },
+                _ => command with { Setups = [.. command.Setups, Setup.Parse(argument)] },
             };
         }
 
-        ThrowIfPlaceIsRefused(command);
-        return CheckSetups(command);
+        Setup[] setups = new StageRecords(command.ResultsFolder).CompleteSetups(command.Setups, command.Builds);
+        return CheckSetups(command with { Setups = setups });
     }
 
     public async Task<ExitCode> RunAsync(IReadOnlyList<string> arguments, string currentFolder)
@@ -121,7 +126,8 @@ public sealed class CommandLine(
         try
         {
             RepositoryFiles files = FindRepository(currentFolder);
-            RunCommand command = Parse(arguments, files);
+            StageArguments stage = StageArguments.Read(arguments);
+            RunCommand command = Parse(stage, files);
             return command.Task switch
             {
                 BenchTask.Report => await ReportAsync(command.ResultsFolder, files),
@@ -130,7 +136,7 @@ public sealed class CommandLine(
                 BenchTask.Reference => await CreateReferencesAsync(command, files),
                 BenchTask.Judge =>
                     await new JudgeCommand(files, sessions, resolveModelAsync, output).RunAsync(command),
-                _ => await RunSetupsAsync(command, files),
+                _ => await RunSetupsAsync(command, files, stage),
             };
         }
         catch (FormatException exception)
@@ -187,24 +193,6 @@ public sealed class CommandLine(
             _ => "",
         };
         return refusal.Length == 0 ? command : throw new FormatException(refusal);
-    }
-
-    private static Setup ParseSetup(string text)
-    {
-        Setup setup = Setup.Parse(text).Resolve(Winners.NoneRecorded);
-        string refusal = setup.RefuseUnbuilt();
-        return refusal.Length == 0 ? setup : throw new FormatException(refusal);
-    }
-
-    private static void ThrowIfPlaceIsRefused(RunCommand command)
-    {
-        string? refusal = command.Setups
-            .Select(setup => setup.RefusePlace(command.Builds))
-            .FirstOrDefault(refusal => refusal.Length > 0);
-        if (refusal is not null)
-        {
-            throw new FormatException(refusal);
-        }
     }
 
     private static int ParseNumber(string text) =>
@@ -318,7 +306,7 @@ public sealed class CommandLine(
             command.Limits,
             CreateBuildHost(command, files));
 
-    private async Task<ExitCode> RunSetupsAsync(RunCommand command, RepositoryFiles files)
+    private async Task<ExitCode> RunSetupsAsync(RunCommand command, RepositoryFiles files, StageArguments stage)
     {
         Ticket[] named = FindTickets(command.TicketNames, files);
         RunOptions options = CreateOptions(command, files);
@@ -328,7 +316,16 @@ public sealed class CommandLine(
             : sessions;
         TicketRun run =
             new TicketRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
-        SetupRuns runs = new SetupRuns(new RepeatedRuns(run, options, TimeProvider.System, output), output);
+        RepeatedRuns repeated = new RepeatedRuns(run, options, TimeProvider.System, output);
+        if (stage is NamedStage first)
+        {
+            FirstStage firstStage = new FirstStage(repeated, run, files, command.ResultsFolder);
+            StageReportResult report = await firstStage.RunAsync(first.Call.Wrappers, first.Call.Models);
+            await output.WriteAsync(report.Markdown);
+            return report.HasEveryRun ? ExitCode.Done : ExitCode.Stopped;
+        }
+
+        SetupRuns runs = new SetupRuns(repeated, output);
         bool isDone = named.Length > 0
             ? await runs.RunNamedAsync(command.Setups, named, command.Repeats)
             : await runs.ClimbAsync(command.Setups, Ticket.ReadAll(files.BenchFolder));

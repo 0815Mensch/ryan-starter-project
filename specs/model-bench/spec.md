@@ -82,7 +82,7 @@ Assumptions, for the owner to change:
 - Skills need a `.git` and an `origin` that can be written, which bubblewrap closes, so a setup with skills is refused there until that is designed.
 - Writing a reference (`--reference`) is not a benchmark run and may happen before everything is merged.
 - A first-run ticket starts with a reference written by its author; `--reference` replaces it in stage 2.
-- The two best are the first two in the first stage's order (criterion 21) that have a passed run and can give subagents. One that cannot is shown as such, and the next takes its place.
+- The two best are the first two in the first stage's order (criterion 21) that have a passed run and can give subagents. One that cannot is shown as such, and the next takes its place. Beside them the report also shows the two best without that condition, labelled as not recorded.
 - Each stage has its own winner: a later setup without skills uses the first stage's, one with skills the second stage's. They may differ.
 - Skills are built in all six wrappers, subagents in those that can give them. What each needs is in [work/rules.md](work/rules.md), "With skills in another wrapper"; what is not yet checked there is checked when it is built.
 - Such a wrapper uses its own general subagent; the repository's agent types are not translated, which `reviewing-work` allows.
