@@ -59,6 +59,21 @@ public sealed class HandoffCopyTests
         Assert.Equal(start, received);
     }
 
+    [Fact]
+    public async Task Assert_a_claude_writers_build_rules_reach_its_reviewer()
+    {
+        const string rule = "Directory.Build.props";
+        string received = "";
+        using MockReviewedRun run =
+            CreateHandoff("haiku@low+skills", [AskForCode, "READY"], MockReviewedRun.FindsNothing);
+        run.Write = WriteOnce(request => File.WriteAllText(Path.Combine(request.Folder, rule), "changed"));
+        run.Review = request => received = File.ReadAllText(Path.Combine(request.Folder, rule));
+
+        await run.RunToResultAsync();
+
+        Assert.Equal("changed", received);
+    }
+
     [Theory]
     [InlineData("hooks/post-checkout")]
     [InlineData("commondir")]
