@@ -21,7 +21,11 @@ internal sealed class MockLocalRun : IAsyncDisposable
     {
         _server = server;
         Sandbox = new MockSandbox(async command => await Work(new MockWrapperCall(command, ProxyPort)));
-        Claude = new MockSessions(_ => MockSessions.Finish(ClaudeOutput));
+        Claude = new MockSessions(request =>
+        {
+            OnClaude(request);
+            return MockSessions.Finish(ClaudeOutput);
+        });
     }
 
     public required string Setup { get; init; }
@@ -29,6 +33,8 @@ internal sealed class MockLocalRun : IAsyncDisposable
     public Func<MockWrapperCall, Task<SandboxRun>> Work { get; set; } = call => call.AnswerAsync("Done.");
 
     public string ClaudeOutput { get; set; } = MockReviewedRun.FinishReview("claude-session", "Done.").Output;
+
+    public Action<SessionRequest> OnClaude { get; set; } = _ => { };
 
     public Limits Limits { get; init; } = MockReviewedRun.UsualLimits;
 
@@ -49,10 +55,15 @@ internal sealed class MockLocalRun : IAsyncDisposable
     public static async Task<MockLocalRun> StartAsync(string setup, params MockAnswer[] answers) =>
         new MockLocalRun(await MockModelServer.StartAsync(answers)) { Setup = setup };
 
+    public static async Task<MockLocalRun> StartAsync(string setup, Limits limits) =>
+        new MockLocalRun(await MockModelServer.StartAsync()) { Setup = setup, Limits = limits };
+
     public async Task<TicketRunOutcome> RunAsync()
     {
         MockWriterPrompt.Write(_repository.Files);
         MockReviewPrompt.Write(_repository.Files);
+        MockSkills.Write(_repository.Files);
+        MockSkills.WriteStory(_repository.ReadTicket());
         using HttpClient client = new HttpClient { BaseAddress = _server.Address };
         OllamaServer server = new OllamaServer(client);
         LocalSessions local = new LocalSessions(new LocalServices(

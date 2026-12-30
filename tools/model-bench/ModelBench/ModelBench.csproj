@@ -21,6 +21,7 @@
     <EmbeddedResource Include="Local/*.cs" />
     <EmbeddedResource Include="Sessions/ClaudeCommand.cs" />
     <EmbeddedResource Include="Sessions/Wrappers/*.cs" />
+    <EmbeddedResource Include="Sessions/Wrappers/Skills/*.cs;Running/SkillCopy.cs;Running/WriterBrief.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -14,17 +14,25 @@ internal sealed class GuardedCopy : IDisposable
     private readonly TemporaryFolder _workFolder = TemporaryFolder.Create("test-guarded");
 
     public GuardedCopy()
+        : this(CopyKind.WithoutSkills)
     {
+    }
+
+    public GuardedCopy(CopyKind kind)
+    {
+        MockSkills.Write(_repository.Files);
         TestFile.Write(Path.Combine(_repository.Files.ProjectFolder, CheckFile), "dotnet test\n");
-        Workspace workspace = Workspace.Create(_repository.Files, _repository.ReadTicket(), _workFolder);
+        Workspace = Workspace.Create(_repository.Files, _repository.ReadTicket(), _workFolder, kind);
         Scope = new ShellScope(
-            Copy: workspace.Root,
-            WorkFolder: workspace.WorkFolder,
-            Skills: SkillSet.None,
-            StartTree: workspace.StartTree,
-            CanBuild: true,
+            Copy: Workspace.Root,
+            WorkFolder: Workspace.WorkFolder,
+            Skills: Workspace.HasSkills ? SkillSet.Full : SkillSet.None,
+            StartTree: Workspace.StartTree,
+            CanBuild: kind != CopyKind.WithSkillsToRead,
             Wrapper: ShellWrapper.None);
     }
+
+    public Workspace Workspace { get; }
 
     public ShellScope Scope { get; }
 

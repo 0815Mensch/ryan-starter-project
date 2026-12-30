@@ -18,23 +18,32 @@ public sealed class RoleSessions(
         ShellScope scope = new ShellScope(
             Copy: workspace.Root,
             WorkFolder: workspace.WorkFolder,
-            Skills: SkillSet.None,
+            Skills: FindSkills(workspace),
             StartTree: workspace.StartTree,
             CanBuild: start.CanBuild,
             Wrapper: wrapper);
         GuardFiles guard = GuardHook.WriteSettings(record.CreateFolder("guard").Path, scope);
         LoadedModel model = await loadModelAsync(start.Model);
+        if (start.Model.IsLocal && workspace.HasSkills)
+        {
+            SkillCopy.PointAtOriginInSandbox(workspace);
+        }
+
+        Limits limits = options.Limits with
+        {
+            Turns = RequestCap.CountTurns(start.Model, FindSkills(workspace), options.Limits.Turns),
+        };
         return new RoleSession(
             runner,
-            CreateRequest(start, model, guard),
+            CreateRequest(start, model, guard, limits),
             new GuardedPlace(workspace, guard, wrapper),
-            options.Limits,
+            limits,
             record);
     }
 
-    private SessionRequest CreateRequest(RoleStart start, LoadedModel model, GuardFiles guard)
+    private static SessionRequest CreateRequest(RoleStart start, LoadedModel model, GuardFiles guard, Limits limits)
     {
-        CallLimits whole = options.Limits.Left(turnsUsed: 0, timeUsed: TimeSpan.Zero);
+        CallLimits whole = limits.Left(turnsUsed: 0, timeUsed: TimeSpan.Zero);
         return new SessionRequest(
             Folder: start.Workspace.Root,
             TempFolder: start.Workspace.TempFolder,
@@ -47,13 +56,16 @@ public sealed class RoleSessions(
             TimeLeft: whole.Time,
             ExtraEnvironment: start.Workspace.GitEnvironment,
             SettingsFile: guard.SettingsFile,
-            Skills: SkillSet.None)
+            Skills: FindSkills(start.Workspace))
         {
             ContextSize = model.ContextSize,
             WorkFolder = start.Workspace.WorkFolder,
             Wrapper = start.Setup.LocalWrapper,
         };
     }
+
+    private static SkillSet FindSkills(Workspace workspace) =>
+        workspace.HasSkills ? SkillSet.Full : SkillSet.None;
 }
 
 public sealed record RoleStart(Ticket Ticket, Role Role, Setup Setup, Workspace Workspace, bool CanBuild)
