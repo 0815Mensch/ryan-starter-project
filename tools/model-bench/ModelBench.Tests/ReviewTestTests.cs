@@ -36,10 +36,6 @@ public sealed class ReviewTestTests : IDisposable
         MockSkills.Write(_repository.Files);
     }
 
-    private string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
-
-    private ReviewStore Store => new ReviewStore(ResultsFolder);
-
     public void Dispose()
     {
         _repository.Dispose();
@@ -63,8 +59,11 @@ public sealed class ReviewTestTests : IDisposable
     [Fact]
     public async Task Assert_reviews_of_the_two_build_places_lie_in_two_folders()
     {
-        await RunAsync(Reviewing(MockReviewedRun.FindsNothing), Haiku);
+        string[] call = ["--review-test", Haiku, "--builds", "local"];
+        ExitCode exit = await Command(Reviewing(MockReviewedRun.FindsNothing)).RunAsync(call, _repository.Files.Root);
         await RunAsync(Reviewing(MockReviewedRun.FindsNothing), MockBuildHost.PassingAs(BuildPlace.Sandbox), Haiku);
+
+        Assert.Equal(ExitCode.Done, exit);
 
         Assert.True(File.Exists(Locate("reviews-local", "haiku@low+skills", "result.json")));
         Assert.True(File.Exists(Locate("reviews", "haiku@low+skills", "result.json")));
@@ -269,9 +268,8 @@ public sealed class ReviewTestTests : IDisposable
     public async Task Assert_only_reviews_without_skills_run_in_bubblewrap()
     {
         MockSessions sessions = Reviewing(MockReviewedRun.FindsNothing);
-        MockBuildHost host = Bubblewrap();
 
-        await RunAsync(sessions, host, Haiku);
+        await RunAsync(sessions, Bubblewrap(), Haiku);
 
         Assert.Equal(ReviewsOfASetup, sessions.Requests.Count);
         Assert.All(sessions.Requests, call => Assert.Equal(SkillSet.None, call.Skills));
@@ -285,6 +283,13 @@ public sealed class ReviewTestTests : IDisposable
 
     [Fact]
     public Task Assert_builds_on_the_computer_are_refused_with_a_local_reviewer() => AssertRefusedAsync("local");
+
+    private string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
+
+    private ReviewStore Store => new ReviewStore(ResultsFolder);
+
+    private CommandLine Command(ISessionRunner sessions) =>
+        new CommandLine(sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), _output);
 
     private static Finished Reply(string review) =>
         MockReviewedRun.Finish(session: "review", model: MockSessions.ExactModel, reply: review);
@@ -305,8 +310,7 @@ public sealed class ReviewTestTests : IDisposable
 
     private static MockSessions Failing(ProcessOutcome outcome) => new MockSessions(_ => outcome);
 
-    private static string ReasonOf(ReviewTestResult result) =>
-        Assert.IsType<ReviewTestResult.Stopped>(result).Reason;
+    private static string ReasonOf(ReviewTestResult result) => Assert.IsType<ReviewTestResult.Stopped>(result).Reason;
 
     private static IEnumerable<string> PromptsOf(MockSessions sessions, SkillSet skills) =>
         sessions.Requests.Where(call => call.Skills == skills).Select(call => call.Prompt);
@@ -330,14 +334,8 @@ public sealed class ReviewTestTests : IDisposable
     private async Task AssertRefusedAsync(string builds)
     {
         MockSessions sessions = Reviewing(MockReviewedRun.FindsNothing);
-        CommandLine command = new CommandLine(
-            sessions,
-            MockSessions.ResolveModelAsync,
-            new Dictionary<string, string>(StringComparer.Ordinal),
-            _output);
-
         string[] call = ["--review-test", $"{Haiku},{LocalModel}", "--builds", builds];
-        ExitCode exit = await command.RunAsync(call, _repository.Files.Root);
+        ExitCode exit = await Command(sessions).RunAsync(call, _repository.Files.Root);
 
         Assert.Equal(ExitCode.WrongCall, exit);
         Assert.Contains($"Not possible with --builds {builds}", _output.ToString(), StringComparison.Ordinal);
@@ -350,13 +348,16 @@ public sealed class ReviewTestTests : IDisposable
     private Task<ReviewTestResult> RunAsync(ISessionRunner sessions, params string[] reviewers) =>
         RunAsync(sessions, MockBuildHost.Passing, reviewers);
 
-    private Task<ReviewTestResult> RunAsync(ISessionRunner sessions, IBuildHost host, params string[] reviewers)
-    {
-        RunOptions options = new RunOptions(new ResultStore(ResultsFolder), Limits, host);
-        ReviewTest test = new ReviewTest(new ReviewBench(
-            _repository.Files, sessions, MockSessions.LoadModelAsync, options, ResultsFolder, _time, _output));
-        return test.RunAsync([.. reviewers.Select(ModelChoice.Parse)]);
-    }
+    private Task<ReviewTestResult> RunAsync(ISessionRunner sessions, IBuildHost host, params string[] reviewers) =>
+        new ReviewTest(new ReviewBench(
+                _repository.Files,
+                sessions,
+                MockSessions.LoadModelAsync,
+                new RunOptions(new ResultStore(ResultsFolder), Limits, host),
+                ResultsFolder,
+                _time,
+                _output))
+            .RunAsync([.. reviewers.Select(ModelChoice.Parse)]);
 
     private sealed record Found(int OnMain, int InOrigin, bool HasUncommittedChange)
     {

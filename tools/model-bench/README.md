@@ -399,6 +399,7 @@ With stored reviews the report has three more tables. Their rows stand for one s
 | Unmatched | Critical and Important findings that name no planted defect, those on the clean case too |
 | Wrongly not clean | Reviews of the clean case that end with `Verdict: Not clean`, of those reviews: 12 for a whole part |
 | Failed, Failures | Reviews that reached a limit, failed or have an unreadable reply, and their number per reason |
+| Wrapper versions | As for the runs |
 | Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet: they count neither as found nor as unmatched |
 
 The third table has the mean tokens of a review by role and model, as the second table of the runs does.

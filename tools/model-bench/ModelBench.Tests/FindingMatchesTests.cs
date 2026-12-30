@@ -34,10 +34,6 @@ public sealed class FindingMatchesTests : IDisposable
             MockReviewedRun.Finish(session: "judge", model: _judgeModel, reply: _answer));
     }
 
-    private string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
-
-    private IReadOnlyList<FindingMatch> Matches => new MatchStore(ResultsFolder).ReadAll();
-
     public void Dispose()
     {
         _repository.Dispose();
@@ -101,9 +97,51 @@ public sealed class FindingMatchesTests : IDisposable
 
         Assert.Equal(1, Assert.IsType<Matched>(result).UnreadableReviews);
         Assert.Empty(Matches);
-        _answer = "1: yes\n2: no";
+        _answer = "2: no\n1: yes";
         await MatchAsync();
-        Assert.Equal([true, false], Matches.OrderByDescending(match => match.IsMatch).Select(match => match.IsMatch));
+        Assert.True(Matches.Single(match => match.Finding.Contains("Fee.cs:3:", StringComparison.Ordinal)).IsMatch);
+        Assert.False(Matches.Single(match => match.Finding.Contains("Fee.cs:9:", StringComparison.Ordinal)).IsMatch);
+    }
+
+    [Fact]
+    public async Task Assert_an_unreadable_review_finds_nothing_and_is_not_judged()
+    {
+        ReviewResult review = Save(Create(Planted, Named) with { Verdict = ReviewVerdict.Unreadable });
+
+        await MatchAsync();
+
+        Assert.Empty(_sessions.Requests);
+        JudgedReview judged = JudgedReview.Of(review, new Planted.Defect(MockRepository.PlantedLine), Matches);
+        Assert.Empty(judged.Answers);
+    }
+
+    [Fact]
+    public void Assert_the_review_tables_name_differing_wrapper_versions()
+    {
+        Save(Create(Planted, Named) with { Versions = [new WrapperVersion(Role.Reviewer, "2.1.1")] });
+        Save(Create("clean", findings: "") with { Versions = [new WrapperVersion(Role.Reviewer, "2.1.0")] });
+
+        string report = Report.Write(ReportInputs.Read(_repository.Files, ResultsFolder));
+
+        Assert.Equal(["reviewer 2.1.0, reviewer 2.1.1"], ReportColumns.Read(report, "Wrapper versions"));
+    }
+
+    [Theory]
+    [InlineData("1: yes", ExitCode.Done, 1)]
+    [InlineData("Yes, it does.", ExitCode.Stopped, 0)]
+    public async Task Assert_the_judge_call_also_matches_the_findings(string answer, ExitCode exit, int stored)
+    {
+        Save(Planted, Named);
+        _answer = answer;
+        CommandLine command = new CommandLine(
+            _sessions,
+            _ => Task.FromResult(_judgeModel),
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            _output);
+
+        ExitCode ended = await command.RunAsync(["--judge"], _repository.Files.Root);
+
+        Assert.Equal((exit, stored), (ended, Matches.Count));
     }
 
     [Fact]
@@ -160,6 +198,10 @@ public sealed class FindingMatchesTests : IDisposable
         Assert.Empty(Matches);
         Assert.Contains("Stopped: Usage limit", _output.ToString(), StringComparison.Ordinal);
     }
+
+    private string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
+
+    private IReadOnlyList<FindingMatch> Matches => new MatchStore(ResultsFolder).ReadAll();
 
     private ReviewResult Save(string caseName, string findings) => Save(Create(caseName, findings));
 

@@ -27,7 +27,11 @@ public sealed class ReviewStore(string resultsFolder)
 
     public void Save(ReviewResult result)
     {
-        ReviewSlot slot = new ReviewSlot(result.Ticket, result.Case, result.Setup, result.Repeat);
+        ReviewSlot slot = new ReviewSlot(
+            Ticket: result.Ticket,
+            Case: result.Case,
+            Setup: result.Setup,
+            Repeat: result.Repeat);
         JsonFile.Write(Path.Combine(Folder(slot, result.Place), ResultFile), result);
     }
 
@@ -83,7 +87,7 @@ public sealed record CurrentCases(IReadOnlyList<CurrentCase> Cases)
 
     public bool TryFind(ReviewResult review, [NotNullWhen(true)] out CurrentCase? current)
     {
-        CaseName name = new CaseName(review.Ticket, review.Case);
+        CaseName name = new CaseName(Ticket: review.Ticket, Case: review.Case);
         current = Cases.FirstOrDefault(found => found.Name == name && found.Key == review.Key.Ticket);
         return current is not null;
     }
@@ -92,7 +96,7 @@ public sealed record CurrentCases(IReadOnlyList<CurrentCase> Cases)
     {
         RunKey key = new RunKey(Ticket: RunKey.HashTicket(files, ticket), Shared: "");
         return ReviewCases.Of(ticket).Select(reviewCase => new CurrentCase(
-            new CaseName(ticket.Name, reviewCase.Name),
+            new CaseName(Ticket: ticket.Name, Case: reviewCase.Name),
             RunKey.ForCase(key, reviewCase).Ticket,
             reviewCase.Defect));
     }

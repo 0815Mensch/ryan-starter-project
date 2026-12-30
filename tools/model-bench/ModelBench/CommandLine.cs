@@ -49,8 +49,7 @@ public sealed class CommandLine(
           --wrappers, --models   the first stage: each wrapper runs each local model once on each of its tickets
           --wrappers-skills      the second stage: the two best wrappers of the first run the models with skills
           {SelfTestFlag}            test the tickets themselves, all or those named
-          {ReviewCall.Option} <list>   the review test: each model, such as haiku,gpt-oss:20b, reviews every
-                                 planted case
+          {ReviewCall.Option} <list>   the review test: each model, such as haiku,gpt-oss:20b, reviews every case
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
                                  without a session
@@ -107,10 +106,14 @@ public sealed class CommandLine(
 
     private static RunCommand ParseArguments(IReadOnlyList<string> arguments, RepositoryFiles files)
     {
-        string results = Path.Combine(files.Root, ResultStore.FolderName);
         RunCommand command = new RunCommand(
-            Setups: [], TicketNames: [], Repeats: UsualRepeats, Limits: UsualLimits,
-            Builds: BuildPlace.Sandbox, ResultsFolder: results, Task: BenchTask.Runs);
+            Setups: [],
+            TicketNames: [],
+            Repeats: UsualRepeats,
+            Limits: UsualLimits,
+            Builds: BuildPlace.Sandbox,
+            ResultsFolder: Path.Combine(files.Root, ResultStore.FolderName),
+            Task: BenchTask.Runs);
         Queue<string> left = new Queue<string>(arguments);
         while (left.TryDequeue(out string? argument))
         {
@@ -163,17 +166,10 @@ public sealed class CommandLine(
         }
     }
 
-    private static RunCommand SetOption(RunCommand command, string name, Queue<string> left)
-    {
-        if (!Options.TryGetValue(name, out Func<RunCommand, string, RunCommand>? set))
-        {
-            throw new FormatException($"Unknown option: {name}");
-        }
-
-        return left.TryDequeue(out string? value)
-            ? set(command, value)
-            : throw new FormatException($"{name} needs a value.");
-    }
+    private static RunCommand SetOption(RunCommand command, string name, Queue<string> left) =>
+        Options.TryGetValue(name, out Func<RunCommand, string, RunCommand>? set)
+            ? set(command, ReviewCall.ReadValue(name, left))
+            : throw new FormatException($"Unknown option: {name}");
 
     private static RunCommand WithTask(RunCommand command, BenchTask task) =>
         command.Task is BenchTask.Runs || command.Task == task
@@ -331,10 +327,14 @@ public sealed class CommandLine(
         RunCommand command = ParseArguments(call.Options, files);
         call.ThrowIfNotPossibleIn(command.Builds);
         using LocalModels models = new LocalModels(ModelServer);
-        ISessionRunner runner = CreateRunner(call.Reviewers.Any(model => model.IsLocal), models, files);
         ReviewBench bench = new ReviewBench(
-            files, runner, model => models.LoadAsync(model, resolveModelAsync), CreateOptions(command, files),
-            command.ResultsFolder, TimeProvider.System, output);
+            Files: files,
+            Sessions: CreateRunner(call.Reviewers.Any(model => model.IsLocal), models, files),
+            LoadModelAsync: model => models.LoadAsync(model, resolveModelAsync),
+            Options: CreateOptions(command, files),
+            ResultsFolder: command.ResultsFolder,
+            Time: TimeProvider.System,
+            Output: output);
         ReviewTestResult result = await new ReviewTest(bench).RunAsync(call.Reviewers);
         return result is ReviewTestResult.Done ? ExitCode.Done : ExitCode.Stopped;
     }

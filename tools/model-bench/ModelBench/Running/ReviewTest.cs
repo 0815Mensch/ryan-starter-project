@@ -33,8 +33,6 @@ public sealed class ReviewTest
         _keys = new RunKeys(bench.Files, bench.LoadModelAsync, bench.Options.Limits);
     }
 
-    private BuildPlace Place => _bench.Options.BuildHost.Place;
-
     public async Task<ReviewTestResult> RunAsync(IReadOnlyList<ModelChoice> reviewers)
     {
         if (Place == BuildPlace.Bubblewrap)
@@ -56,6 +54,8 @@ public sealed class ReviewTest
 
         return new ReviewTestResult.Done(results);
     }
+
+    private BuildPlace Place => _bench.Options.BuildHost.Place;
 
     private IEnumerable<PlannedReview> Plan(IReadOnlyList<ModelChoice> reviewers)
     {
@@ -148,22 +148,27 @@ public sealed class ReviewTest
         return copy;
     }
 
-    // The origin fetches the commit: a push would run the hook, and the hook builds.
     private static void CommitCase(Workspace copy)
     {
         Git.Run(copy.Root, copy.GitEnvironment, "add", "--all");
         Git.Run(
             copy.Root,
             Git.WithFixedDate(copy.GitEnvironment),
-            "commit", "--quiet", "--message", "The change to review");
+            "commit",
+            "--quiet",
+            "--message",
+            "The change to review");
         Git.Run(
             copy.WorkFolder,
             copy.GitEnvironment,
-            $"--git-dir={copy.OriginFolder}", "fetch", "--quiet", copy.Root, "+refs/heads/*:refs/heads/*");
+            $"--git-dir={copy.OriginFolder}",
+            "fetch",
+            "--quiet",
+            copy.Root,
+            "+refs/heads/*:refs/heads/*");
         Git.Run(copy.Root, copy.GitEnvironment, "fetch", "--quiet", "origin");
     }
 
-    // The loop asks a writer only for a fix. It takes a Claude writer's copy as it stands, a local one's it remakes.
     private RoleSession HoldCopy(Workspace copy, RunRecord record) => new RoleSession(
         _reviewer,
         new SessionRequest(
@@ -213,7 +218,11 @@ public sealed class ReviewTest
     {
         public string Name => (Setup with { Reviewer = new NoReviewer() }).FolderName;
 
-        public ReviewSlot Slot => new ReviewSlot(Ticket.Name, Case.Name, Name, Repeat);
+        public ReviewSlot Slot => new ReviewSlot(
+            Ticket: Ticket.Name,
+            Case: Case.Name,
+            Setup: Name,
+            Repeat: Repeat);
     }
 
     private sealed record Answer(ReviewVerdict Verdict, string Text, FailReason Reason);
@@ -233,7 +242,6 @@ public sealed class ReviewTest
 
         public async Task<SessionRun> RunAsync(SessionRequest request)
         {
-            // The loop's copy of the case still has `main` at the start, and the case's commit only in `origin`.
             if (request.Skills != SkillSet.None)
             {
                 Git.Run(request.Folder, request.ExtraEnvironment, "reset", "--quiet", "origin/main");
@@ -279,9 +287,7 @@ public sealed record ReviewCall(IReadOnlyList<ModelChoice> Reviewers, IReadOnlyL
                     $"{Option} takes no {name}: it reviews every case of every ticket with each model named.");
             }
 
-            string value = left.TryDequeue(out string? next)
-                ? next
-                : throw new FormatException($"{name} needs a value.");
+            string value = ReadValue(name, left);
             if (name == Option)
             {
                 reviewers.AddRange(value.Split(',').Select(ModelChoice.Parse));
@@ -294,6 +300,9 @@ public sealed record ReviewCall(IReadOnlyList<ModelChoice> Reviewers, IReadOnlyL
 
         return new ReviewCall([.. reviewers.Distinct()], options);
     }
+
+    public static string ReadValue(string name, Queue<string> left) =>
+        left.TryDequeue(out string? value) ? value : throw new FormatException($"{name} needs a value.");
 
     public void ThrowIfNotPossibleIn(BuildPlace place)
     {

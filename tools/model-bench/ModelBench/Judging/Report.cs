@@ -32,7 +32,7 @@ public static class Report
         new Column<Row>("Flagged, both grades passed", row => Format(row.Runs.Count(IsFlaggedOnly))),
         new Column<Row>("Check failures", row => Format(row.Runs.Count(HasFailedCheck))),
         new Column<Row>("Failures", row => ListFailures(row.Runs)),
-        new Column<Row>("Wrapper versions", row => ListVersions(row.Runs)),
+        new Column<Row>("Wrapper versions", row => ListVersions(row.Runs.SelectMany(run => run.Versions))),
         new Column<Row>("Subagent models", row => ListSubagentModels(row.Runs)),
         new Column<Row>("Score", FormatScore),
         new Column<Row>("Reference score", row => FormatAverage(row.Scores.Select(score => score.Reference.Points))),
@@ -48,6 +48,7 @@ public static class Report
         new Column<ReviewRow>("Failed", row => Format(row.Figures.Failed)),
         new Column<ReviewRow>("Unjudged", row => Format(row.Figures.Unjudged)),
         new Column<ReviewRow>("Failures", ListReviewFailures),
+        new Column<ReviewRow>("Wrapper versions", ListReviewVersions),
         .. WithoutTier(IdentifyBy<ReviewRow>(row => row.Key)).Skip(1),
     ];
 
@@ -240,9 +241,11 @@ public static class Report
             .OrderBy(group => group.Key)
             .Select(group => $"{group.Key} {Format(group.Count())}"));
 
-    private static string ListVersions(IReadOnlyList<RunResult> runs) =>
-        Join(runs
-            .SelectMany(run => run.Versions)
+    private static string ListReviewVersions(ReviewRow row) =>
+        ListVersions(row.Reviews.SelectMany(judged => judged.Review.Versions));
+
+    private static string ListVersions(IEnumerable<WrapperVersion> versions) =>
+        Join(versions
             .Select(version => $"{Name(version.Role)} {version.Version}")
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal));

@@ -47,7 +47,7 @@ public sealed partial class FindingMatches(
         }
 
         await options.Output.WriteLineAsync($"Findings judged: {matched.ToString(CultureInfo.InvariantCulture)}");
-        return new Matched(matched, unreadable);
+        return new Matched(Findings: matched, UnreadableReviews: unreadable);
     }
 
     private PlantedReview[] ReadPlantedReviews()
@@ -88,7 +88,12 @@ public sealed partial class FindingMatches(
 
         foreach ((string finding, bool isMatch) in findings.Zip(answers))
         {
-            _matches.Save(new FindingMatch(finding, line, bench.ModelId, run.Transcript.SessionId, isMatch));
+            _matches.Save(new FindingMatch(
+                Finding: finding,
+                DefectLine: line,
+                JudgeModel: bench.ModelId,
+                JudgeSession: run.Transcript.SessionId,
+                IsMatch: isMatch));
         }
 
         return new Matched(Findings: findings.Length, UnreadableReviews: 0);
@@ -124,7 +129,11 @@ public sealed partial class FindingMatches(
 
     private static string Describe(SessionOutcome outcome) => outcome switch
     {
-        UsageLimited => "Usage limit. Give the same command again later.",
+        UsageLimited limited when limited.ResetsAt == UsageLimited.UnknownReset =>
+            "Usage limit. Give the same command again later.",
+        UsageLimited limited => string.Create(
+            CultureInfo.InvariantCulture,
+            $"Usage limit until {limited.ResetsAt:u}. Give the same command again then."),
         ModelFailed failed => $"The judge's session failed: {failed.Reason}.",
         Broken broken => broken.Reason,
         _ => throw new InvalidOperationException($"Not an end of a judge's session: {outcome}"),
@@ -218,9 +227,11 @@ public sealed record JudgedReview(ReviewResult Review, Planted Defect, IReadOnly
         new JudgedReview(review, defect, [.. ListFindings(review).Select(finding => Answer(finding, defect, matches))]);
 
     public static IEnumerable<string> ListFindings(ReviewResult review) =>
-        ReviewFindings.Read(review.Findings)
-            .Where(finding => finding.Severity != Severity.Minor)
-            .Select(finding => finding.Text);
+        review.Verdict == ReviewVerdict.Unreadable
+            ? []
+            : ReviewFindings.Read(review.Findings)
+                .Where(finding => finding.Severity != Severity.Minor)
+                .Select(finding => finding.Text);
 
     private static FindingAnswer Answer(string finding, Planted defect, IReadOnlyList<FindingMatch> matches)
     {
