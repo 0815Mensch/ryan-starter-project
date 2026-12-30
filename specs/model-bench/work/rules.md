@@ -141,7 +141,7 @@ This repeats until the writer's reply is no `REVIEW` or a cap of criterion 10 is
 
 - the writer's last reply is `READY`;
 - the run's change adds or changes a `.md` file under `specs/`;
-- it had the reviews of its size. A small change, under 200 changed lines (added and removed lines of the run's change, files under `tests/` and `.md` files not counted), needs a review of kind `spec` and one of kind `combined`. A larger change needs `spec`, `plan`, `code` or `combined`, and `final`; a small change that had these counts too. In a handoff a kind counts when a `REVIEW` line asked for it and a reviewer session ran; in a continuous run when a review subagent with that kind in its prompt was started.
+- it had the reviews of its size. A small change, under 200 changed lines (added and removed lines of the run's change, not counting files under `tests/` and `.md` files), needs a review of kind `spec` and one of kind `combined`. A larger change needs `spec`, `plan`, `code` or `combined`, and `final`; a small change that had these counts too. In a handoff a kind counts when a `REVIEW` line asked for it and a reviewer session ran; in a continuous run when a review subagent with that kind in its prompt was started.
 
 It changes no grade: passed stays criterion 6, and the ladder counts passed. A ranking with skills (criteria 21 and 40) counts only runs that passed and followed; every report with skills shows passed but not followed in a column of its own. The one-ticket trial judges its handoff runs by this flag.
 
