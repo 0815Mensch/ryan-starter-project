@@ -74,16 +74,6 @@ public sealed class LocalRunKeyTests : IDisposable
     public void Assert_a_changed_home_copy_keeps_the_key_of_the_other_setups(string other) =>
         Assert.False(HasNewKeyAfterHomeCopyChange(other));
 
-    private bool HasNewKeyAfterHomeCopyChange(string setup)
-    {
-        RuleSource source = Assert.Single(
-            RuleSource.ReadEmbedded(),
-            entry => entry.Name == "ModelBench.Sessions.Wrappers.Skills.HomeSkills.cs");
-        RuleSource changed = source with { Text = source.Text + "changed" };
-        RunInputs inputs = CreateInputs(setup) with { RuleSources = [source] };
-        return RunKey.Of(inputs) != RunKey.Of(inputs with { RuleSources = [changed] });
-    }
-
     [Theory]
     [InlineData("ModelBench.Sessions.Wrappers.Skills.SkillsLaunches.cs")]
     [InlineData("ModelBench.Running.SkillCopy.cs")]
@@ -157,6 +147,16 @@ public sealed class LocalRunKeyTests : IDisposable
         Assert.NotEqual(
             await CreateKeyAsync(setup, contextSize: 64_000),
             await CreateKeyAsync(setup, contextSize: 128_000));
+
+    private bool HasNewKeyAfterHomeCopyChange(string setup)
+    {
+        RuleSource source = Assert.Single(
+            RuleSource.ReadEmbedded(),
+            entry => entry.Name == "ModelBench.Sessions.Wrappers.Skills.HomeSkills.cs");
+        RuleSource changed = source with { Text = source.Text + "changed" };
+        RunInputs inputs = CreateInputs(setup) with { RuleSources = [source] };
+        return RunKey.Of(inputs) != RunKey.Of(inputs with { RuleSources = [changed] });
+    }
 
     private Task<RunKey> CreateKeyAsync(string setup, int contextSize)
     {
