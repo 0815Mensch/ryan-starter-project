@@ -1352,7 +1352,7 @@ Here `+skills` is a continuous worker; Task 41 adds the handoff and makes it the
 - Consumes: `WriterBrief.Write`, `Limits`, `ReplyLine`, `ReviewLoop` (now only without skills).
 - Produces: `Limits.ForSkills()` (6 times the turns, 4 times the session minutes, for the whole run); `RunResult.Reviews : int`, the review subagents of the run (Agent calls whose prompt names `review-pass`); `writer-skills.md` as rules.md criterion 35 says.
 
-- [ ] Probe with `haiku` in a throwaway work folder: the stream holds every model request of a subagent, so the runner can count it; `CLAUDE_CODE_SUBAGENT_MODEL` wins over a model that a call names. If a request cannot be counted, stop and report.
+- [ ] Probe with `haiku` in a throwaway work folder: the stream holds every model request of a subagent, so the runner can count it; with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` beside it, `CLAUDE_CODE_SUBAGENT_MODEL` wins over the model a call or an agent file names (without it they win: Claude Code's subagent documentation, read 30 Dec 2026). If a request cannot be counted, or the model cannot be forced, stop and report.
 - [ ] Run each command the with-skills workflow asks for through the shell list (the lines of `reviewing-work`, `writing-code-well` and `spec-driven-development`). Allow what only reads, as `sha256sum` after `git diff |`; name in the brief what stays refused and what to do instead.
 - [ ] Write the failing tests; see them fail:
 
