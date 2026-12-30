@@ -182,7 +182,9 @@ public sealed class ReviewLoopTests
 
         Assert.IsType<Waiting>(await run.RunAsync());
 
-        Assert.Equal(limited.Output, run.ReadRunFile("stopped.jsonl"));
+        Assert.Equal(
+            MockLaunch.NameMissingLists(limited.Output, MockLaunch.Expect(LaunchMode.WithoutSkills)),
+            run.ReadRunFile("stopped.jsonl"));
         Assert.False(ResultStore.TryRead(run.RunFolder, out _));
     }
 

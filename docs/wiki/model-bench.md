@@ -45,6 +45,15 @@ With `--builds bwrap` on Linux, each build, test and shell command of a model ru
 
 Tried in a cloud session on 28 Dec 2026, bubblewrap 0.9.0, .NET SDK 10.0.116: the project's check took 27 s inside, and 11 s with NuGet's audit switched off, which waits for the network.
 
+## Claude Code's launch
+
+[`--check-launch`](../../tools/model-bench/README.md#how-claude-code-starts) prints the hashes of the system text and the tools Claude Code sends first. The benchmark may only compare results of two computers if both hashes are the same on them.
+
+| Where | Date | Claude Code | System text | Tools |
+|---|---|---|---|---|
+| Cloud session, Linux | 30 Dec 2026 | 2.1.358 | `070778182ad41cb60f673a842a4373069a0f9e61176c9d349c68e06611631afb` | `e365bad7dfc74c835ac683e6b83706aa065cd7fba73127e0241c362b63b0571a` |
+| PC, Windows | not run yet | | | |
+
 ## Sandbox check
 
 The builds and tests that grade a run go to Docker Sandboxes (`sbx`), and so do the sessions of local models. This was tried on a Windows 11 PC on 27 Dec 2026, with `sbx` 0.57.0 and the `shell` image `docker.io/sbx/shell@sha256:8c717c549fb6…` (Debian 13). Sharing, the network rules and the offline build all worked.

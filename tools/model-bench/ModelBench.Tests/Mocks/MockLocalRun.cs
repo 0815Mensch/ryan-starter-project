@@ -21,7 +21,8 @@ internal sealed class MockLocalRun : IAsyncDisposable
     private MockLocalRun(MockModelServer server)
     {
         _server = server;
-        Sandbox = new MockSandbox(async command => await Work(new MockWrapperCall(command, FindLastProxyPort())));
+        Sandbox = new MockSandbox(async command =>
+            MockLaunch.NameMissingLists(command, await Work(new MockWrapperCall(command, FindLastProxyPort()))));
         Claude = new MockSessions(request =>
         {
             OnClaude(request);

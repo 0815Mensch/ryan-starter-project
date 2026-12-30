@@ -34,6 +34,8 @@ internal sealed class MockReviewedRun : IDisposable
 
     public MockSessions Sessions { get; }
 
+    public LaunchSurface? FirstLists { get; init; }
+
     public string FirstReply { get; init; } = "Done.";
 
     public Func<string, ProcessOutcome> Fix { get; init; } =
@@ -130,7 +132,10 @@ internal sealed class MockReviewedRun : IDisposable
         Finished finished = Finish(session: WriterSession, model: model, reply: FirstReply);
         IEnumerable<string> calls =
             SubagentPrompts.Select(prompt => JsonSerializer.Serialize(CreateSubagentCall(prompt)));
-        return finished with { Output = string.Join('\n', calls.Append(finished.Output)) };
+        string session = FirstLists is LaunchSurface lists
+            ? MockLaunch.NameMissingLists(finished.Output, lists)
+            : finished.Output;
+        return finished with { Output = string.Join('\n', calls.Append(session)) };
     }
 
     private static object CreateAnswer(string model, string id) =>

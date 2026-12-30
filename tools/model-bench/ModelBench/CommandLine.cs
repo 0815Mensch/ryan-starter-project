@@ -44,6 +44,7 @@ public sealed class CommandLine(
         modelbench {SelfTestFlag} [--ticket <name>]... [options]
         modelbench {ReferenceFlag} [--ticket <name>]... [options]
         modelbench {RegradeFlag} [options]
+        modelbench {LaunchCheck.Option}
           <setup>                writer[@level][/reviewer[@level]][+skills][~wrapper], such as haiku@low,
                                  haiku@low+skills or gpt-oss:20b
           --wrappers, --models   the first stage: each wrapper runs each local model once on each of its tickets
@@ -53,6 +54,7 @@ public sealed class CommandLine(
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
                                  without a session
+          {LaunchCheck.Option}         print the hashes of what Claude Code sends first, to compare computers
           --ticket <name>        a folder of tools/model-bench/tickets, once for each ticket; without it
                                  the setups climb the ticket tiers
           --repeats <n>          runs of each setup on a named ticket, usually {UsualRepeats}
@@ -66,14 +68,6 @@ public sealed class CommandLine(
           --report               tables of the stored results, also saved there as {Report.FileName}
         """;
 
-    private static readonly Dictionary<string, BuildPlace> Places =
-        new Dictionary<string, BuildPlace>(StringComparer.Ordinal)
-        {
-            ["local"] = BuildPlace.Local,
-            ["sandbox"] = BuildPlace.Sandbox,
-            ["bwrap"] = BuildPlace.Bubblewrap,
-        };
-
     private static readonly Dictionary<string, Func<RunCommand, string, RunCommand>> Options =
         new Dictionary<string, Func<RunCommand, string, RunCommand>>(StringComparer.Ordinal)
         {
@@ -85,7 +79,7 @@ public sealed class CommandLine(
                 command with { Limits = command.Limits with { SessionMinutes = ParseNumber(value) } },
             [SharedOptions.BuildMinutes] = (command, value) =>
                 command with { Limits = command.Limits with { BuildMinutes = ParseNumber(value) } },
-            [SharedOptions.Builds] = (command, value) => command with { Builds = ParsePlace(value) },
+            [SharedOptions.Builds] = (command, value) => command with { Builds = BuildPlaces.Parse(value) },
             [SharedOptions.Results] = (command, value) => command with { ResultsFolder = ParseResultsFolder(value) },
         };
 
@@ -142,17 +136,9 @@ public sealed class CommandLine(
                 return await RunReviewTestAsync(ReviewCall.Read(arguments), files);
             }
 
-            StageArguments stage = StageArguments.Read(arguments);
-            RunCommand command = Parse(stage, files);
-            return command.Task switch
-            {
-                BenchTask.Report => await ReportAsync(command.ResultsFolder, files),
-                BenchTask.SelfTest => await RunSelfTestsAsync(command, files),
-                BenchTask.Regrade => await RegradeAsync(command, files),
-                BenchTask.Reference => await CreateReferencesAsync(command, files),
-                BenchTask.Judge => await new JudgeRun(files, sessions, resolveModelAsync, output).RunAsync(command),
-                _ => await RunSetupsAsync(command, files, stage),
-            };
+            return arguments is [LaunchCheck.Option]
+                ? await CheckLaunchAsync(files)
+                : await RunTaskAsync(StageArguments.Read(arguments), files);
         }
         catch (FormatException exception)
         {
@@ -164,6 +150,26 @@ public sealed class CommandLine(
             await output.WriteLineAsync($"Stopped: {exception.Message}");
             return ExitCode.Stopped;
         }
+    }
+
+    private async Task<ExitCode> RunTaskAsync(StageArguments stage, RepositoryFiles files)
+    {
+        RunCommand command = Parse(stage, files);
+        return command.Task switch
+        {
+            BenchTask.Report => await ReportAsync(command.ResultsFolder, files),
+            BenchTask.SelfTest => await RunSelfTestsAsync(command, files),
+            BenchTask.Regrade => await RegradeAsync(command, files),
+            BenchTask.Reference => await CreateReferencesAsync(command, files),
+            BenchTask.Judge => await new JudgeRun(files, sessions, resolveModelAsync, output).RunAsync(command),
+            _ => await RunSetupsAsync(command, files, stage),
+        };
+    }
+
+    private async Task<ExitCode> CheckLaunchAsync(RepositoryFiles files)
+    {
+        await new LaunchCheck(sessions, output).RunAsync(Path.Combine(files.Root, ResultStore.FolderName));
+        return ExitCode.Done;
     }
 
     private static RunCommand SetOption(RunCommand command, string name, Queue<string> left) =>
@@ -206,11 +212,6 @@ public sealed class CommandLine(
         int.TryParse(text, CultureInfo.InvariantCulture, out int number) && number is > 0 and <= LargestNumber
             ? number
             : throw new FormatException($"Not a whole number from 1 to {LargestNumber}: {text}");
-
-    private static BuildPlace ParsePlace(string text) =>
-        Places.TryGetValue(text, out BuildPlace place)
-            ? place
-            : throw new FormatException($"--builds needs one of: {string.Join(", ", Places.Keys)}");
 
     private static string ParseResultsFolder(string text)
     {
@@ -271,10 +272,10 @@ public sealed class CommandLine(
 
     private async Task<ExitCode> RunSelfTestsAsync(RunCommand command, RepositoryFiles files)
     {
-        IReadOnlyList<Ticket> tickets = SelectTickets(command, files);
         TimeSpan buildLimit = TimeSpan.FromMinutes(command.Limits.BuildMinutes);
         SelfTest selfTest = new SelfTest(files, CreateBuildHost(command, files), buildLimit, output);
-        return await selfTest.AreReadyAsync(tickets) ? ExitCode.Done : ExitCode.Stopped;
+        bool areReady = await selfTest.AreReadyAsync(SelectTickets(command, files));
+        return areReady ? ExitCode.Done : ExitCode.Stopped;
     }
 
     private async Task<ExitCode> CreateReferencesAsync(RunCommand command, RepositoryFiles files)
@@ -290,8 +291,7 @@ public sealed class CommandLine(
     private async Task<ExitCode> RegradeAsync(RunCommand command, RepositoryFiles files)
     {
         Regrade regrade = new Regrade(files, resolveModelAsync, CreateOptions(command, files), output);
-        int graded = await regrade.RunAsync();
-        await output.WriteLineAsync($"Results graded again: {graded}");
+        await output.WriteLineAsync($"Results graded again: {await regrade.RunAsync()}");
         return ExitCode.Done;
     }
 
@@ -335,7 +335,7 @@ public sealed class CommandLine(
             ResultsFolder: command.ResultsFolder,
             Time: TimeProvider.System,
             Output: output);
-        ReviewTest test = new ReviewTest(bench);
-        return await test.RunAsync(call.Reviewers) is ReviewTestResult.Done ? ExitCode.Done : ExitCode.Stopped;
+        ReviewTestResult result = await new ReviewTest(bench).RunAsync(call.Reviewers);
+        return result is ReviewTestResult.Done ? ExitCode.Done : ExitCode.Stopped;
     }
 }

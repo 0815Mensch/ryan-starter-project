@@ -156,10 +156,23 @@ public sealed record RuleSource(string Name, string Text)
 
     private bool IsForTheModels(Setup setup)
     {
+        if (IsPartOf(".Sessions.PassedVariables."))
+        {
+            return HasClaudeRole(setup);
+        }
+
+        if (IsPartOf(".Sessions.ClaudeCommand.") && HasClaudeRole(setup))
+        {
+            return true;
+        }
+
         bool isOfLocalRoles =
             IsPartOf(".Local.") || IsPartOf(".Sessions.Wrappers.") || IsStartOf(Wrapper.ClaudeCode);
         return !isOfLocalRoles || (setup.HasLocalRole && !IsStartOfAnother(setup.LocalWrapper));
     }
+
+    private static bool HasClaudeRole(Setup setup) =>
+        !setup.Writer.IsLocal || setup.Reviewer is WithReviewer { IsLocal: false };
 
     private bool IsStartOfAnother(Wrapper used) =>
         Array.Exists(Enum.GetValues<Wrapper>(), wrapper => wrapper != used && IsStartOf(wrapper));
