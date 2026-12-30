@@ -20,6 +20,17 @@ public sealed record Ticket(string Name, int Tier, string Folder)
         return [.. folders.Order(StringComparer.Ordinal).Select(ReadFolder)];
     }
 
+    public static Ticket[] Find(IReadOnlyList<string> names, string benchFolder)
+    {
+        IReadOnlyList<Ticket> tickets = ReadAll(benchFolder);
+        return
+        [
+            .. names.Select(name => tickets.FirstOrDefault(ticket => ticket.Name == name)
+                ?? throw new FormatException(
+                    $"--ticket needs one of: {string.Join(", ", tickets.Select(ticket => ticket.Name))}")),
+        ];
+    }
+
     private static Ticket ReadFolder(string folder)
     {
         string name = Path.GetFileName(folder);

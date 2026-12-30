@@ -13,7 +13,7 @@ using ModelBench.Sessions.Wrappers;
 
 namespace ModelBench;
 
-public sealed class CommandLine(
+public sealed partial class CommandLine(
     ISessionRunner sessions,
     Func<ModelChoice, Task<string>> resolveModelAsync,
     IReadOnlyDictionary<string, string> environment,
@@ -45,6 +45,7 @@ public sealed class CommandLine(
         modelbench {ReferenceFlag} [--ticket <name>]... [options]
         modelbench {RegradeFlag} [options]
         modelbench {LaunchCheck.Option}
+        modelbench {RehearsalCall.Option} [<model>] [--list] [options]
           <setup>                writer[@level][/reviewer[@level]][+skills[-continuous]][~wrapper], such as
                                  haiku@low, haiku@low/opus@high+skills or gpt-oss:20b
           --wrappers, --models   the first stage: each wrapper runs each local model once on each of its tickets
@@ -54,6 +55,8 @@ public sealed class CommandLine(
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
                                  without a session
+          {RehearsalCall.Option} [<model>]   one short run of each wrapper and skill mode, to find faults early;
+                                 --list only names them. Usually gpt-oss:20b on {RehearsalCall.DefaultTicket}
           {LaunchCheck.Option}         print the hashes of what Claude Code sends first, to compare computers
           --ticket <name>        a folder of tools/model-bench/tickets, once for each ticket; without it
                                  the setups climb the ticket tiers
@@ -98,13 +101,19 @@ public sealed class CommandLine(
         return CheckSetups(command with { Setups = setups });
     }
 
-    private static RunCommand ParseArguments(IReadOnlyList<string> arguments, RepositoryFiles files)
+    private static RunCommand ParseArguments(IReadOnlyList<string> arguments, RepositoryFiles files) =>
+        ParseArguments(arguments, files, UsualLimits);
+
+    private static RunCommand ParseArguments(
+        IReadOnlyList<string> arguments,
+        RepositoryFiles files,
+        Limits startLimits)
     {
         RunCommand command = new RunCommand(
             Setups: [],
             TicketNames: [],
             Repeats: UsualRepeats,
-            Limits: UsualLimits,
+            Limits: startLimits,
             Builds: BuildPlace.Sandbox,
             ResultsFolder: Path.Combine(files.Root, ResultStore.FolderName),
             Task: BenchTask.Runs);
@@ -130,7 +139,12 @@ public sealed class CommandLine(
     {
         try
         {
-            RepositoryFiles files = FindRepository(currentFolder);
+            RepositoryFiles files = RepositoryFiles.FindAbove(currentFolder);
+            if (arguments.Contains(RehearsalCall.Option))
+            {
+                return await RehearseAsync(RehearsalCall.Read(arguments), files);
+            }
+
             if (arguments.Contains(ReviewCall.Option))
             {
                 return await RunReviewTestAsync(ReviewCall.Read(arguments), files);
@@ -221,33 +235,10 @@ public sealed class CommandLine(
             : throw new FormatException($"The results folder must be named {ResultStore.FolderName}: {text}");
     }
 
-    private static RepositoryFiles FindRepository(string currentFolder)
-    {
-        for (DirectoryInfo? folder = new DirectoryInfo(currentFolder); folder is not null; folder = folder.Parent)
-        {
-            RepositoryFiles files = new RepositoryFiles(folder.FullName);
-            if (Directory.Exists(files.BenchFolder))
-            {
-                return files;
-            }
-        }
-
-        throw new InvalidOperationException("Start the benchmark inside its repository.");
-    }
-
-    private static Ticket FindTicket(string name, RepositoryFiles files)
-    {
-        IReadOnlyList<Ticket> tickets = Ticket.ReadAll(files.BenchFolder);
-        return tickets.FirstOrDefault(ticket => ticket.Name == name)
-            ?? throw new FormatException(
-                $"--ticket needs one of: {string.Join(", ", tickets.Select(ticket => ticket.Name))}");
-    }
-
-    private static Ticket[] FindTickets(IReadOnlyList<string> names, RepositoryFiles files) =>
-        [.. names.Select(name => FindTicket(name, files))];
-
     private static IReadOnlyList<Ticket> SelectTickets(RunCommand command, RepositoryFiles files) =>
-        command.TicketNames.Count == 0 ? Ticket.ReadAll(files.BenchFolder) : FindTickets(command.TicketNames, files);
+        command.TicketNames.Count == 0
+            ? Ticket.ReadAll(files.BenchFolder)
+            : Ticket.Find(command.TicketNames, files.BenchFolder);
 
     private IBuildHost CreateBuildHost(RunCommand command, RepositoryFiles files) => command.Builds switch
     {
@@ -300,7 +291,7 @@ public sealed class CommandLine(
 
     private async Task<ExitCode> RunSetupsAsync(RunCommand command, RepositoryFiles files, StageArguments stage)
     {
-        Ticket[] named = FindTickets(command.TicketNames, files);
+        Ticket[] named = Ticket.Find(command.TicketNames, files.BenchFolder);
         RunOptions options = CreateOptions(command, files);
         using LocalModels models = new LocalModels(ModelServer);
         ISessionRunner runner = CreateRunner(command.Setups.Any(setup => setup.HasLocalRole), models, files);

@@ -129,6 +129,33 @@ public sealed class LocalCommandLineTests : IDisposable
         Assert.Contains("# First stage", _output.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Assert_a_rehearsal_runs_afresh_with_short_limits_apart_from_the_benchmark()
+    {
+        await using MockModelServer server = await MockModelServer.StartAsync();
+        MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+        _repository.AddTicket("3-1-tool-condition");
+        CommandLine command = CreateCommandLine(claude, server.Address);
+        string[] arguments = ["--rehearse", MockModelServer.Model];
+        await command.RunAsync(arguments, _repository.Files.ProjectFolder);
+        int askedByTheFirst = CountModelRequests(server);
+
+        ExitCode exitCode = await command.RunAsync(arguments, _repository.Files.ProjectFolder);
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.Contains("passed  claude, without skills", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("failed  opencode, without skills", _output.ToString(), StringComparison.Ordinal);
+        Assert.Equal(2 * askedByTheFirst, CountModelRequests(server));
+        Assert.Contains(_sbx.Calls, call => call.Contains("--max-turns 5", StringComparison.Ordinal));
+        string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName);
+        Assert.Empty(new ResultStore(results).ReadAll());
+        RunResult result = Assert.Single(new ResultStore(Path.Combine(results, "rehearsal")).ReadAll());
+        Assert.Equal("gpt-oss=20b@nothink", result.Setup);
+    }
+
+    private static int CountModelRequests(MockModelServer server) =>
+        server.Requests.Count(request => request.Path == ProxyFixture.Messages);
+
     private CommandLine CreateCommandLine(MockSessions claude, Uri modelServer)
     {
         Dictionary<string, string> environment = UserEnvironment.Read();
