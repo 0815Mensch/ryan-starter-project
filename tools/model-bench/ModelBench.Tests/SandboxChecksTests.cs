@@ -131,13 +131,15 @@ public sealed class SandboxChecksTests : IDisposable
     }
 
     [Theory]
-    [InlineData("", "is not a folder of the sandbox itself")]
-    [InlineData(".claude", ".claude is left")]
+    [InlineData("", ".claude/settings.json", "is not a folder of the sandbox itself")]
+    [InlineData(".claude", ".claude/settings.json", ".claude is left")]
+    [InlineData(".config", ".config/goose/settings.json", ".config/goose is left")]
     public async Task Assert_a_mounted_folder_above_keeps_its_files_and_loses_the_sandbox(
         string mounted,
+        string file,
         string opening)
     {
-        string settings = _sbx.LocateInside(Path.Combine(_folder.Path, ".claude", "settings.json"));
+        string settings = _sbx.LocateInside(Path.Combine(_folder.Path, file));
         TestFile.Write(settings, "{}");
         _sbx.MountFromTheComputer(Path.Combine(_folder.Path, mounted));
 

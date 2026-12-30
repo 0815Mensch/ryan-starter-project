@@ -36,6 +36,11 @@ public static class InstructionFiles
         ],
         StringComparer.OrdinalIgnoreCase);
 
-    public static bool Contain(string file) =>
-        Names.Any(name => $"/{file}/".Contains($"/{name}/", StringComparison.OrdinalIgnoreCase));
+    private static readonly string[] NamesInPath = [.. Names.Select(name => $"/{name}/")];
+
+    public static bool Contain(string file)
+    {
+        string path = $"/{file}/";
+        return Array.Exists(NamesInPath, name => path.Contains(name, StringComparison.OrdinalIgnoreCase));
+    }
 }

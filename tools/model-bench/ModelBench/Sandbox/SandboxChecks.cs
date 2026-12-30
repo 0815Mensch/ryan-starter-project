@@ -48,6 +48,7 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
             "$1"/*) return ;;
           esac
           command -v mountpoint > /dev/null || return
+          [ "$(stat -L -c %d "$(dirname "$1")")" = "$(stat -L -c %d "$root")" ] || return
           mountpoint -q "$1" || rm -rf --one-file-system -- "$1"
         }
 
