@@ -57,7 +57,7 @@ public sealed class CodexSkillsLaunchTests : IDisposable
     }
 
     [Fact]
-    public void Assert_instruction_files_and_skills_are_on_and_web_and_extras_off()
+    public void Assert_instruction_files_are_on_and_bundled_skills_and_mcp_off()
     {
         Prepare(SkillSet.WithoutSubagents);
 
@@ -117,6 +117,7 @@ public sealed class CodexSkillsLaunchTests : IDisposable
         string outside = Path.Combine(_folder.Path, "outside");
         Write(Path.Combine(outside, "config.toml"), "mine");
         Write(Path.Combine(Home, "memories.sqlite"), "earlier");
+        File.SetAttributes(Path.Combine(Home, "memories.sqlite"), FileAttributes.ReadOnly);
         LinkOrSkip.CreateFileLink(Path.Combine(Home, "config.toml"), Path.Combine(outside, "config.toml"));
         LinkOrSkip.CreateFolderLink(Path.Combine(Home, ".agents"), outside);
 
