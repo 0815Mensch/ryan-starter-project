@@ -13,5 +13,6 @@ internal static class MockCommandLine
         {
             SkillsLaunches = skillsLaunches,
             StartCheck = new MockStartCheck(),
+            Time = new MockTime(DateTimeOffset.UnixEpoch),
         };
 }

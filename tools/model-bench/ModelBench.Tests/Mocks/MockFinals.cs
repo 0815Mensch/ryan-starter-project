@@ -1,3 +1,4 @@
+using ModelBench.Copies;
 using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sessions;
@@ -28,6 +29,8 @@ internal sealed class MockFinals : IDisposable
     public int Sessions => _sessions.Requests.Count;
 
     public string Output => _output.ToString();
+
+    public RepositoryFiles Files => _repository.Files;
 
     private string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
 
@@ -86,6 +89,11 @@ internal sealed class MockFinals : IDisposable
 
     public void BreakSessions() => _areBroken = true;
 
+    public string CommitAll() => _repository.CommitAll();
+
+    public Task<ExitCode> RunReportAsync() =>
+        MockCommandLine.Create(_sessions, _output).RunAsync(["--report"], _repository.Files.Root);
+
     public IReadOnlyList<RunResult> ReadRuns() => Store.ReadAll();
 
     public int[] ListRepeats(Wrapper wrapper, ReviewMethod method, string ticket) =>
@@ -135,7 +143,7 @@ internal sealed class MockFinals : IDisposable
             MockReviewedRun.UsualLimits,
             MockBuildHost.PassingAs(BuildPlace.Sandbox));
         TicketRun run = new TicketRun(_repository.Files, _sessions, MockSessions.LoadModelAsync, options);
-        return (run, new RepeatedRuns(run, options, TimeProvider.System, _output));
+        return (run, new RepeatedRuns(run, options, new MockTime(DateTimeOffset.UnixEpoch), _output));
     }
 }
 

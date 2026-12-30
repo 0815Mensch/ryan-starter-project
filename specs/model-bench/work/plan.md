@@ -1770,7 +1770,7 @@ Assert_the_launch_check_replaces_paths_dates_and_platform_lines()
 **Interfaces:**
 - Produces: `StageStops` (3 more tries, 5 minutes apart, then the run is listed as skipped); `CampaignState(string Commit, bool IsChanged, IReadOnlyDictionary<string, string> TicketHashes, IReadOnlyDictionary<string, IReadOnlyList<Wrapper>> SkillsHashes)`, printed by every report: one skills hash for each different set, with the wrappers it covers.
 
-- [ ] Write the failing tests (mock time); see them fail:
+- [x] Write the failing tests (mock time); see them fail:
 
 ```csharp
 Assert_a_stopped_stage_run_is_tried_3_more_times_5_minutes_apart()
@@ -1782,7 +1782,7 @@ Assert_every_report_prints_the_commit_and_the_ticket_and_skills_hashes()
 Assert_a_changed_worktree_is_noted()
 ```
 
-- [ ] Implement; run the tests and the check; commit `<KEY> Model benchmark: campaign`.
+- [x] Implement; run the tests and the check; commit `<KEY> Model benchmark: campaign`.
 
 ### Task 49: Subagents in the finalists' wrappers (criteria 32, 38)
 

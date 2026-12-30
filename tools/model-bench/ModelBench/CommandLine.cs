@@ -80,6 +80,8 @@ public sealed partial class CommandLine(
 
     public IStartCheck StartCheck { get; init; } = new StartCheck(sessions);
 
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
     public static RunCommand Parse(IReadOnlyList<string> arguments, RepositoryFiles files) =>
         Parse(arguments, files, SkillsLaunches.Usual);
 
@@ -240,7 +242,9 @@ public sealed partial class CommandLine(
 
     private async Task<ExitCode> ReportAsync(string resultsFolder, RepositoryFiles files)
     {
-        string report = Report.Write(ReportInputs.Read(files, resultsFolder));
+        ReportInputs inputs = ReportInputs.Read(files, resultsFolder);
+        CampaignState campaign = CampaignState.Read(files, inputs.CurrentTicketKeys);
+        string report = Report.Write(inputs) + campaign.Describe();
         Directory.CreateDirectory(resultsFolder);
         await File.WriteAllTextAsync(Path.Combine(resultsFolder, Report.FileName), report);
         await output.WriteAsync(report);
@@ -284,7 +288,7 @@ public sealed partial class CommandLine(
         await ThrowIfStartFailsAsync(command, files, options, StartCheckRequest.ListTrialSkills(command.Setups));
         ISessionRunner runner = CreateRunner(command.Setups.Any(setup => setup.HasLocalRole), models, files);
         TicketRun run = new TicketRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
-        RepeatedRuns repeated = new RepeatedRuns(run, options, TimeProvider.System, output);
+        RepeatedRuns repeated = new RepeatedRuns(run, options, Time, output);
         if (stage is not NoStage)
         {
             return await new StageCommand(repeated, run, files, command.ResultsFolder, output).RunAsync(stage);

@@ -30,6 +30,9 @@ public sealed record RunKey(string Ticket, string Shared)
 
     public static string HashTicket(RepositoryFiles files, Ticket ticket) => Hash(ListTicketContent(files, ticket));
 
+    public static string HashSkills(RepositoryFiles files) =>
+        Hash(SkillCopy.Paths.SelectMany(path => ReadRootFiles(files.Root, path)).ToList());
+
     public static RunKey ForCase(RunKey run, ReviewCase reviewCase)
     {
         string[] diffs = [.. reviewCase.Diffs.Select(diff => Convert.ToBase64String(File.ReadAllBytes(diff)))];

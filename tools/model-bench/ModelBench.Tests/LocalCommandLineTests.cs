@@ -196,6 +196,7 @@ public sealed class LocalCommandLineTests : IDisposable
             ModelServer = modelServer,
             SandboxProgramName = _sbx.ProgramFile,
             StartCheck = _startCheck,
+            Time = new MockTime(DateTimeOffset.UnixEpoch),
         };
     }
 

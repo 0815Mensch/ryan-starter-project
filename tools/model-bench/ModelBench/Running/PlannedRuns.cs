@@ -6,7 +6,7 @@ namespace ModelBench.Running;
 
 public sealed class PlannedRuns(RepeatedRuns runs, TicketRun run, RepositoryFiles files)
 {
-    private const int StoresNothingInARowToStop = 3;
+    private const int HolesInARowToStop = 3;
 
     public Ticket[] FindStageTickets()
     {
@@ -36,21 +36,22 @@ public sealed class PlannedRuns(RepeatedRuns runs, TicketRun run, RepositoryFile
     public async Task<string> RunAndDescribeStoredNothingAsync(IReadOnlyList<ScheduledRun> planned)
     {
         List<string> failed = [];
-        int storedNothingInARow = 0;
+        int holesInARow = 0;
         for (int index = 0; index < planned.Count; index++)
         {
             ScheduledRun next = planned[index];
-            TicketRunOutcome outcome = await runs.RunOnceAsync(next.Ticket, next.Setup, next.Repeat);
+            TicketRunOutcome outcome = await runs.RunPastStopsAsync(next.Ticket, next.Setup, next.Repeat);
             if (outcome is Stored)
             {
-                storedNothingInARow = 0;
+                holesInARow = 0;
                 continue;
             }
 
             string reason = outcome.Summary.ReplaceLineEndings(" ");
             failed.Add($"- {next.Setup.FolderName} on {next.Ticket.Name}: {reason}");
-            storedNothingInARow++;
-            if (storedNothingInARow == StoresNothingInARowToStop)
+            // A stopped run is only skipped. Holes in the guard are not tried again, and in a row they end the call.
+            holesInARow += outcome is ThrownOut ? 1 : 0;
+            if (holesInARow == HolesInARowToStop)
             {
                 return DescribeEnd(failed, notAttempted: planned.Count - index - 1);
             }

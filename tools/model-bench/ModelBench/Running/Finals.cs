@@ -104,10 +104,11 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
             return new FinalsAwaitSubagents(standing.Finalists) { Due = due };
         }
 
+        CampaignState campaign = CampaignState.Read(files, CampaignState.HashTickets(files, tickets));
         ScheduledRun[] planned = [.. ListPlanned(standing, tickets)];
         Dictionary<StageRun, RunKey> keys = await _plannedRuns.CreateKeysAsync(planned);
         string end = await _plannedRuns.RunAndDescribeStoredNothingAsync(planned);
-        return await ReportAsync(await CompleteAsync(standing, tickets, keys), end);
+        return await ReportAsync(await CompleteAsync(standing, campaign, keys), campaign.Describe() + end);
     }
 
     private static bool IsDue(FinalsStanding standing, Wrapper wrapper) =>
@@ -125,12 +126,10 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
 
     private async Task<FinalsStanding> CompleteAsync(
         FinalsStanding standing,
-        Ticket[] tickets,
+        CampaignState campaign,
         Dictionary<StageRun, RunKey> keys)
     {
         RunResult[] current = ReadCurrent(keys);
-        Dictionary<string, string> ticketKeys =
-            tickets.ToDictionary(ticket => ticket.Name, ticket => RunKey.HashTicket(files, ticket));
         Dictionary<ModelChoice, int> contextSizes = [];
         foreach (ModelChoice model in standing.Models)
         {
@@ -140,7 +139,7 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
         return standing with
         {
             Runs = current,
-            Scores = new RunScores(files, resultsFolder).Find(current, ticketKeys),
+            Scores = new RunScores(files, resultsFolder).Find(current, campaign.TicketHashes),
             ContextSizes = contextSizes,
         };
     }
@@ -153,10 +152,10 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
             && key == result.Key),
     ];
 
-    private async Task<FinalsDone> ReportAsync(FinalsStanding standing, string end)
+    private async Task<FinalsDone> ReportAsync(FinalsStanding standing, string appendix)
     {
         FinalsReportResult report = FinalsReport.Write(standing);
-        string markdown = report.Markdown + end;
+        string markdown = report.Markdown + appendix;
         StageRecords records = new StageRecords(resultsFolder);
         await records.SaveReportAsync(FinalsReport.FileName, markdown);
         if (report.WithoutSkills is Chosen withoutSkills)

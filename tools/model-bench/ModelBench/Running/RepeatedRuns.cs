@@ -22,7 +22,10 @@ public sealed class RepeatedRuns(TicketRun run, RunOptions options, TimeProvider
         return results;
     }
 
-    public async Task<TicketRunOutcome> RunOnceAsync(Ticket ticket, Setup setup, int repeat)
+    public Task<TicketRunOutcome> RunPastStopsAsync(Ticket ticket, Setup setup, int repeat) =>
+        new StageStops(time, output).RetryAsync(() => RunOnceAsync(ticket, setup, repeat));
+
+    private async Task<TicketRunOutcome> RunOnceAsync(Ticket ticket, Setup setup, int repeat)
     {
         try
         {

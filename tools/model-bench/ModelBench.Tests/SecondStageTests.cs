@@ -196,7 +196,7 @@ public sealed class SecondStageTests : IDisposable
             MockReviewedRun.UsualLimits,
             MockBuildHost.PassingAs(BuildPlace.Sandbox));
         TicketRun run = new TicketRun(_repository.Files, _sessions, MockSessions.LoadModelAsync, options);
-        RepeatedRuns repeated = new RepeatedRuns(run, options, TimeProvider.System, _output);
+        RepeatedRuns repeated = new RepeatedRuns(run, options, new MockTime(DateTimeOffset.UnixEpoch), _output);
         return new SecondStage(repeated, run, _repository.Files, ResultsFolder).RunAsync(Wrappers, Models);
     }
 
