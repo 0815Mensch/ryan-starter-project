@@ -66,6 +66,26 @@ public sealed class SessionTotalsTests
     }
 
     [Fact]
+    public void Assert_several_local_sessions_keep_the_first_sessions_request()
+    {
+        FirstRequest first = new FirstRequest(
+            nameof(ModelApi.Messages),
+            ["shelf.mend"],
+            new Sampling("0.7", "0.9", "40"));
+        FirstRequest second = new FirstRequest(
+            nameof(ModelApi.Responses),
+            ["tool_search"],
+            new Sampling("0.2", "", ""));
+        FirstRequest third = new FirstRequest(nameof(ModelApi.Messages), [], new Sampling("1", "", ""));
+
+        AddSeenRequest(first);
+        AddSeenRequest(second);
+        AddSeenRequest(third);
+
+        Assert.Equal(first, _totals.FirstRequest);
+    }
+
+    [Fact]
     public void Assert_a_cut_off_call_counts_the_messages_it_sent()
     {
         _totals.Add(Role.Writer, CreateCall(FirstSession, runningTotal: 4));
@@ -175,4 +195,7 @@ public sealed class SessionTotalsTests
             IsCostComplete: true);
 
     private TokenCount ReadOnlyTokens() => Assert.Single(_totals.Usage).Tokens;
+
+    private void AddSeenRequest(FirstRequest request) =>
+        _totals.AddSeenByProxy(new ProxyRecord(request, [], "0.9.0"));
 }
