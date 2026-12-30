@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using ModelBench.Copies;
 using ModelBench.Sessions;
@@ -7,6 +8,12 @@ namespace ModelBench.Running;
 
 public sealed class RunRecord(string runFolder) : IDisposable
 {
+    private const string RequestsFile = "requests.log";
+
+    private readonly long _startedAt = Stopwatch.GetTimestamp();
+
+    private readonly List<string> _requests = [];
+
     private readonly List<TemporaryFolder> _folders = [];
 
     private readonly List<string> _transcripts = [];
@@ -14,6 +21,8 @@ public sealed class RunRecord(string runFolder) : IDisposable
     private readonly List<string> _flags = [];
 
     public SessionTotals Totals { get; } = new SessionTotals();
+
+    public TimeSpan Elapsed => Stopwatch.GetElapsedTime(_startedAt);
 
     public IReadOnlyList<string> Flags => [.. _flags.Distinct(StringComparer.Ordinal)];
 
@@ -25,12 +34,15 @@ public sealed class RunRecord(string runFolder) : IDisposable
         return folder;
     }
 
-    public void Add(Role role, SessionRun run, IReadOnlyList<string> flags)
+    public void Add(Role role, SessionRun run, IReadOnlyList<string> flags, TimeSpan wall)
     {
         Totals.Add(role, run.Transcript);
+        Totals.AddTime(new SessionTime(role, wall));
         if (run is LocalRun local)
         {
             Totals.AddServerUsage(role, local.Model, local.Usage);
+            Totals.AddSeenByProxy(local.Seen);
+            _requests.AddRange(local.Seen.RequestLines);
         }
 
         _transcripts.Add(run.Process.Output);
@@ -44,9 +56,23 @@ public sealed class RunRecord(string runFolder) : IDisposable
             string number = (index + 1).ToString(CultureInfo.InvariantCulture);
             await File.WriteAllTextAsync(Path.Combine(folder, $"transcript-{number}.jsonl"), transcript);
         }
+
+        await SaveRequestsAsync(folder);
     }
 
-    public Task SaveLastTranscriptAsync(string file) => File.WriteAllTextAsync(file, _transcripts[^1]);
+    public async Task SaveLastTranscriptAsync(string file)
+    {
+        await File.WriteAllTextAsync(file, _transcripts[^1]);
+        await SaveRequestsAsync(Path.GetDirectoryName(file) ?? "");
+    }
+
+    private async Task SaveRequestsAsync(string folder)
+    {
+        if (_requests.Count > 0)
+        {
+            await File.WriteAllLinesAsync(Path.Combine(folder, RequestsFile), _requests);
+        }
+    }
 
     public void Dispose()
     {

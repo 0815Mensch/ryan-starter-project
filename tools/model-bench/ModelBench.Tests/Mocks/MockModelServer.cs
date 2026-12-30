@@ -17,6 +17,8 @@ public sealed class MockModelServer : IAsyncDisposable
 
     public const int ContextSize = 64_000;
 
+    public const string Version = "0.12.3";
+
     public const string LastText = "The shelf is mended.";
 
     private readonly ConcurrentQueue<MockAnswer> _answers;
@@ -67,6 +69,7 @@ public sealed class MockModelServer : IAsyncDisposable
         {
             "/api/generate" => LoadAsync(context, request),
             "/api/ps" => ListRunningAsync(context),
+            "/api/version" => context.Response.WriteAsJsonAsync(new { version = Version }),
             "/v1/messages" => MockMessagesApi.AnswerAsync(context, request, TakeAnswer()),
             "/v1/responses" => MockResponsesApi.AnswerAsync(context, request, TakeAnswer()),
             _ => RefuseAsync(context, HttpStatusCode.NotFound, "page not found"),

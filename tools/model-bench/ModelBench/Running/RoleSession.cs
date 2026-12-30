@@ -33,7 +33,8 @@ public sealed class RoleSession(
         bool isResumed = _next.ResumeId.Length > 0;
         long startedAt = Stopwatch.GetTimestamp();
         SessionRun run = await runner.RunAsync(_next with { Prompt = _next.Prompt + prompt });
-        _timeUsed += Stopwatch.GetElapsedTime(startedAt);
+        TimeSpan wall = Stopwatch.GetElapsedTime(startedAt);
+        _timeUsed += wall;
         _turnsUsed += run.Turns;
         CallLimits left = limits.Left(_turnsUsed, _timeUsed);
         _next = start with
@@ -42,7 +43,7 @@ public sealed class RoleSession(
             TurnsLeft = left.Turns,
             TimeLeft = left.Time,
         };
-        record.Add(start.Role, run, FindFlags(run));
+        record.Add(start.Role, run, FindFlags(run), wall);
         return ReadOutcome(run, isResumed);
     }
 

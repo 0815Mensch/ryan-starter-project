@@ -17,7 +17,18 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
             request.Model,
             request.ContextSize,
             launch.LimitRequests(request));
+        string ollamaVersion = await services.Server.VersionAsync();
         await using ModelProxy proxy = await ModelProxy.StartAsync(settings, services.ProxyPort);
+        LocalRun run = await RunBehindAsync(proxy, request, launch, command);
+        return run with { Seen = new ProxyRecord(proxy.FirstRequest, proxy.RequestLines, ollamaVersion) };
+    }
+
+    private async Task<LocalRun> RunBehindAsync(
+        ModelProxy proxy,
+        SessionRequest request,
+        IWrapperLaunch launch,
+        ProcessRequest command)
+    {
         SandboxRun run = await services.Sandbox.RunAsync(
             new SandboxSpec(request.WorkFolder, new ProxyOnly(proxy.Address.Port)),
             command);
@@ -105,6 +116,8 @@ public sealed record LocalRun(
     string Model)
     : SessionRun(Process, Transcript)
 {
+    public ProxyRecord Seen { get; init; } = new ProxyRecord(First: null, RequestLines: [], OllamaVersion: "");
+
     public override int Turns => Usage.Requests;
 
     public override SessionOutcome Outcome => End;

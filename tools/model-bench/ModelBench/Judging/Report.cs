@@ -33,6 +33,7 @@ public static class Report
         new Column<Row>("Check failures", row => Format(row.Runs.Count(HasFailedCheck))),
         new Column<Row>("Failures", row => ListFailures(row.Runs)),
         new Column<Row>("Wrapper versions", row => ListVersions(row.Runs.SelectMany(run => run.Versions))),
+        new Column<Row>("Ollama versions", row => ListDistinct(row.Runs.SelectMany(run => run.OllamaVersions))),
         new Column<Row>("Subagent models", row => ListSubagentModels(row.Runs)),
         new Column<Row>("Score", FormatScore),
         new Column<Row>("Reference score", row => FormatAverage(row.Scores.Select(score => score.Reference.Points))),
@@ -48,9 +49,8 @@ public static class Report
         new Column<ReviewRow>("Failed", row => Format(row.Figures.Failed)),
         new Column<ReviewRow>("Unjudged", row => Format(row.Figures.Unjudged)),
         new Column<ReviewRow>("Failures", ListReviewFailures),
-        new Column<ReviewRow>(
-            "Wrapper versions",
-            row => ListVersions(row.Reviews.SelectMany(judged => judged.Review.Versions))),
+        new("Wrapper versions", row => ListVersions(row.Reviews.SelectMany(judged => judged.Review.Versions))),
+        new("Ollama versions", row => ListDistinct(row.Reviews.SelectMany(judged => judged.Review.OllamaVersions))),
         .. WithoutTier(IdentifyBy<ReviewRow>(row => row.Key)).Skip(1),
     ];
 
@@ -245,10 +245,10 @@ public static class Report
             .Select(group => $"{group.Key} {Format(group.Count())}"));
 
     private static string ListVersions(IEnumerable<WrapperVersion> versions) =>
-        Join(versions
-            .Select(version => $"{Name(version.Role)} {version.Version}")
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal));
+        ListDistinct(versions.Select(version => $"{Name(version.Role)} {version.Version}"));
+
+    private static string ListDistinct(IEnumerable<string> names) =>
+        Join(names.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
 
     private static string ListSubagentModels(IReadOnlyList<RunResult> runs) =>
         Join(runs.SelectMany(FindSubagentModels).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));

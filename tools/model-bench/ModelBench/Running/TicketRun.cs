@@ -164,7 +164,13 @@ public sealed class TicketRun
             Place: _options.BuildHost.Place,
             RegradedFrom: "",
             ServerRequests: record.Totals.ServerRequests,
-            Reply: reviewed.Reply);
+            Reply: reviewed.Reply)
+        {
+            WallTime = record.Elapsed,
+            SessionTimes = record.Totals.Times,
+            OllamaVersions = record.Totals.OllamaVersions,
+            FirstRequest = record.Totals.FirstRequest,
+        };
 
     private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat, RunKey Key);
 

@@ -203,7 +203,13 @@ public sealed class ReviewTest
             Usage: record.Totals.Usage,
             ServerRequests: record.Totals.ServerRequests,
             Versions: record.Totals.Versions,
-            Place: Place);
+            Place: Place)
+        {
+            WallTime = record.Elapsed,
+            SessionTimes = record.Totals.Times,
+            OllamaVersions = record.Totals.OllamaVersions,
+            FirstRequest = record.Totals.FirstRequest,
+        };
         _store.Save(result);
         return new Kept(result);
     }
