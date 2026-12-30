@@ -163,7 +163,7 @@ public record SessionRun(ProcessOutcome Process, Transcript Transcript)
 {
     public virtual int Turns => Transcript.Turns;
 
-    public virtual int Reviews => Transcript.Reviews;
+    public virtual IReadOnlyList<string> ReviewKinds => Transcript.ReviewKinds;
 
     public virtual SessionOutcome Outcome => SessionOutcome.Of(this);
 

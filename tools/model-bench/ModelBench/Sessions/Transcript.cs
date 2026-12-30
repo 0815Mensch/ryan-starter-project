@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace ModelBench.Sessions;
 
@@ -17,8 +18,6 @@ public sealed record Transcript(
 
     private const string SummaryStart = "This session is being continued"; // Claude Code begins a compaction with it.
 
-    private const string ReviewSkill = "review-pass";
-
     public bool CountsEveryRequest { get; init; }
 
     public int Compactions { get; private init; }
@@ -32,9 +31,14 @@ public sealed record Transcript(
         (false, null) => Messages.Count,
     };
 
-    public int Reviews => ToolCalls.Count(call =>
-        call.Name == ClaudeCommand.SubagentTool
-        && call.Input.ReadText("prompt").Contains(ReviewSkill, StringComparison.Ordinal));
+    public IReadOnlyList<string> ReviewKinds =>
+    [
+        .. ToolCalls
+            .Where(call => call.Name == ClaudeCommand.SubagentTool)
+            .Select(call => call.Input.ReadText("prompt"))
+            .Where(ReviewPrompt.IsReview)
+            .Select(ReviewPrompt.ReadKind),
+    ];
 
     public static Transcript Read(string output)
     {
@@ -98,6 +102,18 @@ public sealed record Transcript(
     }
 
     private static JsonElement? ReadRateLimit(JsonElement entry) => entry.Find("rate_limit_info");
+}
+
+internal static partial class ReviewPrompt
+{
+    private const string ReviewSkill = "review-pass";
+
+    public static bool IsReview(string prompt) => prompt.Contains(ReviewSkill, StringComparison.Ordinal);
+
+    public static string ReadKind(string prompt) => KindField().Match(prompt).Groups["kind"].Value;
+
+    [GeneratedRegex(@"\bKind:[\s*_`]*(?<kind>[A-Za-z]+)")]
+    private static partial Regex KindField();
 }
 
 public sealed record ToolCall(string Id, string Name, JsonElement Input);

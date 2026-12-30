@@ -57,6 +57,8 @@ internal sealed class MockReviewedRun : IDisposable
 
     public IReadOnlyList<string> SubagentPrompts { get; init; } = [];
 
+    public int FirstReplyTurns { get; init; } = TurnsOfACall;
+
     public IEnumerable<SessionRequest> WriterCalls => Sessions.Requests.Where(call => call.Role == Role.Writer);
 
     public IEnumerable<SessionRequest> ReviewerCalls => Sessions.Requests.Where(call => call.Role == Role.Reviewer);
@@ -96,19 +98,19 @@ internal sealed class MockReviewedRun : IDisposable
     public static Finished FinishReview(string session, string review) =>
         Finish(session: session, model: CreateModelId("sonnet"), reply: review);
 
-    public static Finished Finish(string session, string model, string reply)
+    public static Finished Finish(string session, string model, string reply, int turns = TurnsOfACall)
     {
         object[] events =
         [
             new { type = "system", subtype = "init", session_id = session, model },
-            .. Enumerable.Range(1, TurnsOfACall).Select(number => CreateAnswer(model, $"answer-{number}")),
+            .. Enumerable.Range(1, turns).Select(number => CreateAnswer(model, $"answer-{number}")),
             new
             {
                 type = "result",
                 terminal_reason = "completed",
                 is_error = false,
                 result = reply,
-                num_turns = TurnsOfACall,
+                num_turns = turns,
                 modelUsage = new Dictionary<string, object> { [model] = new { outputTokens = TokensOfACall } },
             },
         ];
@@ -137,7 +139,7 @@ internal sealed class MockReviewedRun : IDisposable
 
     private Finished FinishFirst(string model)
     {
-        Finished finished = Finish(session: WriterSession, model: model, reply: FirstReply);
+        Finished finished = Finish(session: WriterSession, model: model, reply: FirstReply, turns: FirstReplyTurns);
         IEnumerable<string> calls =
             SubagentPrompts.Select(prompt => JsonSerializer.Serialize(CreateSubagentCall(prompt)));
         return finished with { Output = string.Join('\n', calls.Append(finished.Output)) };

@@ -92,6 +92,8 @@ With `+skills`, as in `haiku@low+skills`, the model works with this repository's
 - The writer's last line is `READY` or `BLOCKED <what it needs>`, in a handoff also `REVIEW <kind>; <spec path>; <range>`. The runner stores the last one of the run and answers no `BLOCKED`. The work is graded as always.
 - [Its shell may run more](#what-its-shell-may-run).
 - The limits hold for the whole run, all its sessions and subagents together: 6 times `--max-turns` and 4 times `--session-minutes`. Every request to the model counts as a turn. At the first request past the cap the runner stops the session. In [the review test](#the-review-test) this holds for each review with skills.
+- The runner stores the reviews of the run (`ReviewKinds`). In a handoff these are the kinds of the `REVIEW` lines that got a reviewer. In a continuous run it is the `Kind:` of each review subagent's prompt, one that names `review-pass`: from the `Agent` calls of Claude Code, and for another wrapper from the first messages of the conversations at the proxy. There the same prompt counts once, and a text without a `Kind:` is no review's.
+- It also stores whether the run followed the workflow (`WorkflowFollowed`): its last reply is `READY`, its change holds a `spec.md` under `specs/`, outside a `work` folder, and it had the reviews of its size. A change of under 200 changed lines, not counting tests and `.md` files, needs `spec` and `combined`. A larger one needs `spec`, `plan`, `code` or `combined`, and `final`; a smaller change that had these counts too. The flag changes no grade and no ladder step.
 
 The setup says how the reviews are made:
 
@@ -354,7 +356,7 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 
 | File | Holds |
 |---|---|
-| `result.json` | Whether it passed, both grades, reason, flags, the number of reviews and the last verdict, with skills the writer's last `Reply` and the number of reviews inside the work (`Reviews`), turns, tokens per role and model, the version of Claude Code, and [what a run records](#what-a-run-records) |
+| `result.json` | Whether it passed, both grades, reason, flags, the number of reviews and the last verdict, with skills the writer's last `Reply`, the reviews inside the work (`ReviewKinds`) and whether it [followed the workflow](#with-skills) (`WorkflowFollowed`), turns, tokens per role and model, the version of Claude Code, and [what a run records](#what-a-run-records) |
 | `change.diff` | What the model changed |
 | `check.log` | What both grades printed, and each weakened rule. Empty if the run was not graded |
 | `transcript-1.jsonl` | The standard output of the writer's session. With a reviewer, `transcript-2.jsonl` is the first review, `transcript-3.jsonl` the first fix, and so on |
@@ -417,6 +419,7 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 | Column | Meaning |
 |---|---|
 | Passed | Passed runs of the runs made. A whole tier is 9: 3 tickets, 3 times each |
+| Passed, not followed | With skills, the passed runs that did not [follow the workflow](#with-skills). `none` without skills |
 | Runs made | Stored runs |
 | Regraded | `yes` if a run of the row was [graded again](#grade-local-results-again) |
 | Flagged | Runs with a flag |
@@ -427,7 +430,7 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 | Ollama versions | For a local model, the versions of Ollama. Runs of differing versions count together |
 | Subagent models | Models used beside the one of the session. A subagent on the session's own model cannot be told apart from it |
 | Review method | With skills `handoff` or `continuous`. `none` without skills |
-| Reviews | With skills, how many reviews each run had, by ticket and repeat: the reviewer sessions of a handoff, or the review subagents a continuous worker started, those whose prompt names `review-pass`. `none` without skills |
+| Reviews | With skills, how many reviews each run had, by ticket and repeat: the number of its `ReviewKinds`. `none` without skills |
 | Score | The mean [score](#score-the-changes) of the row's passing runs that have one, with their number if not all have one. `none` without a score |
 | Reference score | The mean score of the reference for the same runs: compare the two |
 | Judge | The model that gave the scores |

@@ -18,7 +18,7 @@ public static partial class WorkflowFollowed
 
     private static bool HasReviews(IReadOnlyList<string> kinds, bool isLarger)
     {
-        bool Has(ReviewKind kind) => kinds.Contains(ReplyLine.NameOf(kind), StringComparer.Ordinal);
+        bool Has(ReviewKind kind) => kinds.Contains(ReplyLine.NameOf(kind), StringComparer.OrdinalIgnoreCase);
         bool hasLargerSet = Has(ReviewKind.Plan)
             && (Has(ReviewKind.Code) || Has(ReviewKind.Combined))
             && Has(ReviewKind.Final);

@@ -23,7 +23,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         while (last.Reply is ReviewAsked asked)
         {
             Workspace work = inputs.Writer.HandOver().Copy;
-            SessionOutcome review = await ReviewAsync(inputs, new Handover(asked, work, past));
+            SessionOutcome review = await AskReviewerAsync(inputs, new Handover(asked, work, past));
             if (review is not Completed { Text: string text })
             {
                 return new Ended(last.Rounds, last.Verdict, review) { Reply = last.Reply };
@@ -54,6 +54,19 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
             inputs.Record);
         string brief = WriterBrief.Write(files, inputs.Ticket, inputs.Setup);
         return await writer.AskAsync(HandoffPrompts.WriteNext(brief, kind, findings));
+    }
+
+    // A run whose turns or time are used up gets no reviewer for its last REVIEW line.
+    private async Task<SessionOutcome> AskReviewerAsync(ReviewInputs inputs, Handover handover)
+    {
+        int reviewersBefore = inputs.Record.ReviewerSessions;
+        SessionOutcome review = await ReviewAsync(inputs, handover);
+        if (inputs.Record.ReviewerSessions > reviewersBefore)
+        {
+            inputs.Record.AddAskedReview(ReplyLine.NameOf(handover.Asked.Kind));
+        }
+
+        return review;
     }
 
     private async Task<SessionOutcome> ReviewAsync(ReviewInputs inputs, Handover handover)

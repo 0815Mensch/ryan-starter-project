@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Judging;
 using ModelBench.Local;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
@@ -136,7 +137,7 @@ public sealed class TicketRun
         await record.SaveTranscriptsAsync(folder);
         await File.WriteAllTextAsync(Path.Combine(folder, ResultStore.ChangeFile), work.Diff);
         await File.WriteAllTextAsync(Path.Combine(folder, ResultStore.CheckLogFile), work.Grade.Log);
-        RunResult result = CreateResult(planned, record, reviewed, work);
+        RunResult result = RecordWorkflow(CreateResult(planned, record, reviewed, work), planned.Setup, record, work);
         _options.Store.Save(result);
         return new Stored(result);
     }
@@ -149,6 +150,18 @@ public sealed class TicketRun
         Directory.CreateDirectory(runFolder);
         await record.SaveLastTranscriptAsync(Path.Combine(runFolder, "stopped.jsonl"));
         return outcome;
+    }
+
+    private static RunResult RecordWorkflow(RunResult result, Setup setup, RunRecord record, Work work)
+    {
+        IReadOnlyList<string> reviews = setup.Method == ReviewMethod.Handoff
+            ? record.AskedReviews
+            : record.WriterReviews;
+        return result with
+        {
+            ReviewKinds = reviews,
+            WorkflowFollowed = WorkflowFollowed.Of(result.Reply, work.Diff, reviews),
+        };
     }
 
     private RunResult CreateResult(PlannedRun planned, RunRecord record, ReviewOutcome reviewed, Work work) =>
@@ -172,8 +185,7 @@ public sealed class TicketRun
             Place: _options.BuildHost.Place,
             RegradedFrom: "",
             ServerRequests: record.Totals.ServerRequests,
-            Reply: reviewed.Reply,
-            Reviews: planned.Setup.Method == ReviewMethod.Handoff ? record.ReviewerSessions : record.WriterReviews)
+            Reply: reviewed.Reply)
         {
             WallTime = record.Elapsed,
             SessionTimes = record.Totals.Times,
