@@ -15,7 +15,7 @@ public static partial class ShellTokens
                 |"(?<part>(?:[^"$`\\!\r\n]|\\(?![\\"$`!\r\n]))*)"
                 |'(?<part>[^'\r\n]*)'
             )+))
-            |(?<unreadable>.)
+            |(?<unreadable>(?<part>.))
         )
         """;
 
@@ -25,6 +25,9 @@ public static partial class ShellTokens
 
     public static IReadOnlyList<ShellToken> Split(string command) =>
         [.. TokenRegex().Matches(command.Trim()).Select(ReadToken)];
+
+    public static bool HasUnquotedStar(string command) =>
+        Split(command).FirstOrDefault(token => token.Kind == TokenKind.Unreadable) is { Text: "*" };
 
     private static ShellToken ReadToken(Match match)
     {

@@ -61,7 +61,9 @@ public static class CommandChain
         _ when !place.Scope.CanBuild => RefuseUnlisted(place.Scope),
         ["dotnet", "run", string script, "--", .. string[] job]
             when ShellPath.AreSame(script, StartScripts.WaitJobFile, place.Folder) => JudgeWaitJob(job, place),
-        ["dotnet", .. string[] arguments] when DotnetArguments.AreAllowed(arguments, place.Folder) => new Allowed(),
+        ["dotnet", .. string[] arguments]
+            when DotnetArguments.AreAllowed(arguments, path => WritablePaths.IsAtOrBelowRoot(path, place)) =>
+            new Allowed(),
         ["sh" or "bash", string script] when ShellPath.AreSame(script, StartScripts.CheckFile, place.Folder) =>
             StartScripts.JudgeCheck(place.Scope, place.Folder),
         [string program, .. string[] arguments] when FileCommands.AreAllowed(program, arguments, place) =>

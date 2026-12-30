@@ -38,6 +38,11 @@ internal sealed class GuardedCopy : IDisposable
 
     public string CheckScript => Path.Combine(Scope.Copy, CheckFile);
 
+    public string FillInPaths(string command) => command
+        .Replace("<copy>", Scope.Copy, StringComparison.Ordinal)
+        .Replace("<tmp>", Workspace.TempFolder, StringComparison.Ordinal)
+        .Replace("<origin>", Workspace.OriginFolder, StringComparison.Ordinal);
+
     public void Dispose()
     {
         _repository.Dispose();
