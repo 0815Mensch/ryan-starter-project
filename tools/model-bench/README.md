@@ -27,6 +27,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
 | `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge`, `--reference` or `--self-test` | Runs the setups |
 | `--judge` | [Scores the current passing changes and their references](#score-the-changes). Then [judges which review findings name the planted defect](#match-the-findings). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference` or `--self-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
+| `--rehearse [<model>]` | Runs [the rehearsal](#the-rehearsal): one short run of each wrapper setup. Of the other options only `--list`, `--ticket`, `--max-turns`, `--session-minutes` and `--build-minutes` are taken, and no setup | Runs the setups |
 | `--review-test <list>` | Runs [the review test](#the-review-test) with each model of the comma-separated list, such as `haiku,gpt-oss:20b`. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken, and no setup | Runs the setups |
 | `--reference` | [Writes the reference solutions](#write-a-reference) of all or the named tickets. Refused with a setup, `--builds bwrap` or another of these tasks | Runs the setups |
 | `--check-launch` | [Prints the hashes of what Claude Code sends first](#how-claude-code-starts), to compare computers. Takes no other option and no setup | Runs the setups |
@@ -181,6 +182,18 @@ To try a session without Ollama, a mock server answers as Ollama does, from a sc
     dotnet run tools/model-bench/mock-server/MockServer.cs -- --port 11434 --script script.json
 
 The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `{"tool": {"name": "Read", "input": {...}}}` or `{"error": {"status": 500, "message": "..."}}`, and may name the `inputTokens` it reports. After the list it keeps answering with one fixed text. Its code is that of the tests, in [Mocks](ModelBench.Tests/Mocks): after a change there, the tests name the new `MocksHash` line for [MockServer.cs](mock-server/MockServer.cs), which makes `dotnet run` build it again.
+
+## The rehearsal
+
+Before a long run on the PC, one short run of each wrapper setup shows what is broken. From the repository root:
+
+    dotnet run --project tools/model-bench/ModelBench -- --rehearse
+
+It runs each wrapper without skills and in each skill mode built for it, one after the other, once on `3-1-tool-condition` with `gpt-oss:20b@nothink`. Name another local model after `--rehearse`; `gpt-oss=20b@nothink`, as results folders write it, is accepted too. `--list` only names the setups and starts no model, sandbox or `claude`. A run needs what every run of a local model needs: [the template](#builds-in-the-sandbox) prepared and Ollama running with the model pulled. The setups with skills also need a logged-in `claude`, which is asked for the names of the Claude models.
+
+A setup passes if its run was stored, the model gave output, and neither the wrapper (`WrapperError`) nor the model server (`ModelError`) broke. Whether the model solved the ticket does not matter, and neither does a reached limit. A setup that fails does not stop the others. The summary at the end names each one, and the exit code is 1 if any failed.
+
+A session has 5 turns and 3 minutes; with skills a whole run, all its sessions together, has 30 turns and 12 minutes. A build or test run has 10 minutes. `--max-turns`, `--session-minutes`, `--build-minutes` and `--ticket` change these for one call. The benchmark's own limits stay. Every call runs everything afresh and keeps its results in `bench-results/rehearsal/`, which the report and the stages do not read. A stored run of a failed setup has its transcripts and `requests.log` there. A stopped run keeps its files under `unfinished/` in its run folder there: the transcripts, `stopped.jsonl` (the last one) and `change.diff`.
 
 ## The first stage
 
