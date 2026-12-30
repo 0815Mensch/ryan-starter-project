@@ -65,9 +65,9 @@ public sealed class ReviewTestTests : IDisposable
 
         Assert.Equal(ExitCode.Done, exit);
 
-        Assert.True(File.Exists(Locate("reviews-local", "haiku@low+skills", "result.json")));
-        Assert.True(File.Exists(Locate("reviews", "haiku@low+skills", "result.json")));
-        Assert.True(File.Exists(Locate("reviews", "haiku@low", "transcript-1.jsonl")));
+        Assert.True(File.Exists(Locate(place: "reviews-local", setup: "haiku@low+skills", file: "result.json")));
+        Assert.True(File.Exists(Locate(place: "reviews", setup: "haiku@low+skills", file: "result.json")));
+        Assert.True(File.Exists(Locate(place: "reviews", setup: "haiku@low", file: "transcript-1.jsonl")));
         Assert.Equal(2 * ReviewsOfAModel, Store.ReadAll().Count);
     }
 
@@ -143,7 +143,7 @@ public sealed class ReviewTestTests : IDisposable
         using TemporaryFolder folder = TemporaryFolder.Create("test-push");
         string marker = Path.Combine(folder.Path, "pushed").Replace('\\', '/');
         string hook = Path.Combine(_repository.Files.Root, ".githooks/pre-push");
-        TestFile.Write(hook, $"#!/bin/sh\necho 'pre-push: refused, $*' >&2\necho ran > '{marker}'\n");
+        TestFile.Write(path: hook, text: $"#!/bin/sh\necho 'pre-push: refused, $*' >&2\necho ran > '{marker}'\n");
         int builds = 0;
         MockBuildHost host = new MockBuildHost(command =>
         {
@@ -226,15 +226,15 @@ public sealed class ReviewTestTests : IDisposable
     {
         await RunAsync(Reviewing(MockReviewedRun.FindsNothing), Haiku);
         MockSessions newLine = Reviewing(MockReviewedRun.FindsNothing);
-        TestFile.Write(Path.Combine(_ticket.Folder, Planted + ".md"), "Another line.");
+        TestFile.Write(path: Path.Combine(_ticket.Folder, Planted + ".md"), text: "Another line.");
         await RunAsync(newLine, Haiku);
         MockSessions newCase = Reviewing(MockReviewedRun.FindsNothing);
         string diff = Path.Combine(_ticket.Folder, Planted + ".diff");
         string changes = await File.ReadAllTextAsync(diff, TestContext.Current.CancellationToken);
-        TestFile.Write(diff, changes.Replace("= 51;", "= 53;", StringComparison.Ordinal));
+        TestFile.Write(path: diff, text: changes.Replace("= 51;", "= 53;", StringComparison.Ordinal));
         await RunAsync(newCase, Haiku);
         MockSessions newPrompt = Reviewing(MockReviewedRun.FindsNothing);
-        TestFile.Write(Path.Combine(_repository.Files.BenchFolder, "review.md"), "Review it again.");
+        TestFile.Write(path: Path.Combine(_repository.Files.BenchFolder, "review.md"), text: "Review it again.");
 
         await RunAsync(newPrompt, Haiku);
 
@@ -246,8 +246,8 @@ public sealed class ReviewTestTests : IDisposable
     [Fact]
     public async Task Assert_an_unfinished_review_folder_is_emptied_first()
     {
-        string stray = Locate("reviews-local", "haiku@low", "stray.txt");
-        TestFile.Write(stray, "left over");
+        string stray = Locate(place: "reviews-local", setup: "haiku@low", file: "stray.txt");
+        TestFile.Write(path: stray, text: "left over");
 
         await RunAsync(Reviewing(MockReviewedRun.FindsNothing), Haiku);
 
@@ -259,7 +259,7 @@ public sealed class ReviewTestTests : IDisposable
     {
         await RunAsync(Reviewing(MockReviewedRun.FindsNothing), Bubblewrap(), Haiku);
 
-        Assert.True(File.Exists(Locate("reviews-bwrap", "haiku@low", "result.json")));
+        Assert.True(File.Exists(Locate(place: "reviews-bwrap", setup: "haiku@low", file: "result.json")));
         Assert.False(Directory.Exists(Path.Combine(ResultsFolder, "reviews")));
         Assert.All(Store.ReadAll(), stored => Assert.Equal(BuildPlace.Bubblewrap, stored.Place));
     }
@@ -319,7 +319,7 @@ public sealed class ReviewTestTests : IDisposable
     {
         MockSessions unrecorded = Reviewing(MockReviewedRun.FindsNothing);
         await RunAsync(unrecorded, LocalModel);
-        TestFile.Write(Path.Combine(ResultsFolder, winnerFile), WrapperNames.NameOf(Wrapper.Pi) + "\n");
+        TestFile.Write(path: Path.Combine(ResultsFolder, winnerFile), text: WrapperNames.NameOf(Wrapper.Pi) + "\n");
         MockSessions recorded = Reviewing(MockReviewedRun.FindsNothing);
 
         await RunAsync(recorded, LocalModel);

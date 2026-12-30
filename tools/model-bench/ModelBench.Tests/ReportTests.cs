@@ -67,7 +67,9 @@ public sealed class ReportTests
     private static readonly FindingMatch Match = new FindingMatch(
         Finding: "Fee.cs:3: the fee is a cent high",
         DefectLine: MockRepository.PlantedLine,
-        JudgeModel: "claude-fable-5-2", JudgeSession: "judge", IsMatch: true);
+        JudgeModel: "claude-fable-5-2",
+        JudgeSession: "judge",
+        IsMatch: true);
 
     private static readonly CurrentCases Cases = new CurrentCases(
     [
@@ -95,8 +97,8 @@ public sealed class ReportTests
     {
         string report = WriteReviews(Review with { Findings = "- Critical: Fee.cs:9: something else" });
 
-        Assert.Equal(["1"], ReportColumns.Read(report, "Unjudged"));
-        Assert.Equal(["0"], ReportColumns.Read(report, "Unmatched"));
+        Assert.Equal(["1"], ReportColumns.Read(report: report, header: "Unjudged"));
+        Assert.Equal(["0"], ReportColumns.Read(report: report, header: "Unmatched"));
         Assert.Contains("0/1 (1 unjudged)", report, StringComparison.Ordinal);
     }
 
@@ -108,9 +110,9 @@ public sealed class ReportTests
 
         string report = WriteReviews(first, second);
 
-        Assert.Equal(["reviewer"], ReportColumns.Read(report, "Role"));
-        Assert.Equal(["200"], ReportColumns.Read(report, "Input"));
-        Assert.Equal(["0.0300"], ReportColumns.Read(report, "Cost in USD"));
+        Assert.Equal(["reviewer"], ReportColumns.Read(report: report, header: "Role"));
+        Assert.Equal(["200"], ReportColumns.Read(report: report, header: "Input"));
+        Assert.Equal(["0.0300"], ReportColumns.Read(report: report, header: "Cost in USD"));
     }
 
     [Fact]
@@ -120,7 +122,9 @@ public sealed class ReportTests
 
         string report = WriteReviews(local, local with { Setup = "gpt-oss=20b@nothink~pi" });
 
-        Assert.Equal(["gpt-oss=20b@nothink", "gpt-oss=20b@nothink~pi"], ReportColumns.Read(report, "Setup"));
+        Assert.Equal(
+            ["gpt-oss=20b@nothink", "gpt-oss=20b@nothink~pi"],
+            ReportColumns.Read(report: report, header: "Setup"));
     }
 
     [Fact]
@@ -139,7 +143,7 @@ public sealed class ReportTests
 
         string report = WriteReviews(Review, outdated);
 
-        Assert.Equal(["1/1"], ReportColumns.Read(report, "Found"));
+        Assert.Equal(["1/1"], ReportColumns.Read(report: report, header: "Found"));
         Assert.Contains($"changed or is gone: {FeeTicket} planted-1 (reviews: 1)", report, StringComparison.Ordinal);
     }
 
@@ -150,8 +154,8 @@ public sealed class ReportTests
 
         string report = WriteReviews(Review, other);
 
-        Assert.Equal(["shared-a", "shared-b"], ReportColumns.Read(report, "Key"));
-        Assert.Equal(["1/1", "1/1"], ReportColumns.Read(report, "Found"));
+        Assert.Equal(["shared-a", "shared-b"], ReportColumns.Read(report: report, header: "Key"));
+        Assert.Equal(["1/1", "1/1"], ReportColumns.Read(report: report, header: "Found"));
     }
 
     [Fact]
@@ -159,8 +163,8 @@ public sealed class ReportTests
     {
         string report = WriteReviews(Review, Review with { Place = BuildPlace.Sandbox });
 
-        Assert.Equal(["local", "sandbox"], ReportColumns.Read(report, "Built"));
-        Assert.Equal(["1/1", "1/1"], ReportColumns.Read(report, "Found"));
+        Assert.Equal(["local", "sandbox"], ReportColumns.Read(report: report, header: "Built"));
+        Assert.Equal(["1/1", "1/1"], ReportColumns.Read(report: report, header: "Found"));
     }
 
     [Fact]
@@ -348,11 +352,7 @@ public sealed class ReportTests
     [Fact]
     public void Assert_a_bare_and_a_skilled_run_of_a_ticket_both_count()
     {
-        RunResult skilled = Passed with
-        {
-            Setup = "haiku@low+skills",
-            Key = Passed.Key with { Shared = "shared-s" },
-        };
+        RunResult skilled = Passed with { Setup = "haiku@low+skills", Key = Passed.Key with { Shared = "shared-s" } };
 
         string report = Write(Passed, skilled);
 
@@ -366,7 +366,7 @@ public sealed class ReportTests
     private static RoleUsage Use(Role role, string model, TokenCount tokens) => new RoleUsage(role, model, tokens);
 
     private static CurrentCase Current(string name, Planted defect) =>
-        new CurrentCase(new CaseName(FeeTicket, name), Key: name, defect);
+        new CurrentCase(new CaseName(Ticket: FeeTicket, Case: name), Key: name, defect);
 
     private static string Write(params RunResult[] results) =>
         Report.Write(new ReportInputs(results, CurrentKeys, Scores: [], Reviews: [], Matches: [], Cases));

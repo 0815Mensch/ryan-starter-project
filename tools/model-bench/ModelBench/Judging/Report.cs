@@ -48,7 +48,9 @@ public static class Report
         new Column<ReviewRow>("Failed", row => Format(row.Figures.Failed)),
         new Column<ReviewRow>("Unjudged", row => Format(row.Figures.Unjudged)),
         new Column<ReviewRow>("Failures", ListReviewFailures),
-        new Column<ReviewRow>("Wrapper versions", ListReviewVersions),
+        new Column<ReviewRow>(
+            "Wrapper versions",
+            row => ListVersions(row.Reviews.SelectMany(judged => judged.Review.Versions))),
         .. WithoutTier(IdentifyBy<ReviewRow>(row => row.Key)).Skip(1),
     ];
 
@@ -153,17 +155,18 @@ public static class Report
     private static IEnumerable<ReviewRow> GroupReviews(IEnumerable<JudgedReview> reviews) =>
         reviews
             .GroupBy(judged => new RowKey(
-                Tier: 0, judged.Review.Setup, judged.Review.Place, judged.Review.Key.Shared))
+                Tier: 0,
+                judged.Review.Setup,
+                judged.Review.Place,
+                judged.Review.Key.Shared))
             .Select(group => new ReviewRow(group.Key, [.. group]))
             .OrderBy(row => row.Key.Setup, StringComparer.Ordinal)
             .ThenBy(row => row.Key.Place)
             .ThenBy(row => row.Key.Shared, StringComparer.Ordinal);
 
-    private static string FormatCaseFound(ReviewRow row)
-    {
-        ReviewFigures figures = row.Figures;
-        return figures.Unjudged == 0 ? figures.Found : $"{figures.Found} ({Format(figures.Unjudged)} unjudged)";
-    }
+    private static string FormatCaseFound(ReviewRow row) => row.Figures.Unjudged == 0
+        ? row.Figures.Found
+        : $"{row.Figures.Found} ({Format(row.Figures.Unjudged)} unjudged)";
 
     private static string ListReviewFailures(ReviewRow row) =>
         Join(row.Figures.FailureNames
@@ -241,9 +244,6 @@ public static class Report
             .OrderBy(group => group.Key)
             .Select(group => $"{group.Key} {Format(group.Count())}"));
 
-    private static string ListReviewVersions(ReviewRow row) =>
-        ListVersions(row.Reviews.SelectMany(judged => judged.Review.Versions));
-
     private static string ListVersions(IEnumerable<WrapperVersion> versions) =>
         Join(versions
             .Select(version => $"{Name(version.Role)} {version.Version}")
@@ -310,10 +310,14 @@ public static class Report
     private sealed record CaseRow(string Case, ReviewRow Row);
 
     private sealed record TokenLine(
-        RowKey Key, IReadOnlyList<RoleUsage> Usages, int Count, Role Role, string Model, TokenCount Total)
+        RowKey Key,
+        IReadOnlyList<RoleUsage> Usages,
+        int Count,
+        Role Role,
+        string Model,
+        TokenCount Total)
     {
-        public bool HoldsCutOffRun =>
-            Usages.Any(usage => usage.Role == Role && !usage.Tokens.IsCostComplete);
+        public bool HoldsCutOffRun => Usages.Any(usage => usage.Role == Role && !usage.Tokens.IsCostComplete);
 
         public string FormatMean(long total) => FormatMean(total, WholeTokens);
 

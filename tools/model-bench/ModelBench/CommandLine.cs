@@ -168,8 +168,7 @@ public sealed class CommandLine(
 
     private static RunCommand SetOption(RunCommand command, string name, Queue<string> left) =>
         Options.TryGetValue(name, out Func<RunCommand, string, RunCommand>? set)
-            ? set(command, ReviewCall.ReadValue(name, left))
-            : throw new FormatException($"Unknown option: {name}");
+            ? set(command, ReviewCall.ReadValue(name, left)) : throw new FormatException($"Unknown option: {name}");
 
     private static RunCommand WithTask(RunCommand command, BenchTask task) =>
         command.Task is BenchTask.Runs || command.Task == task
@@ -319,8 +318,9 @@ public sealed class CommandLine(
         return isDone ? ExitCode.Done : ExitCode.Stopped;
     }
 
-    private ISessionRunner CreateRunner(bool hasLocalModel, LocalModels models, RepositoryFiles files) =>
-        hasLocalModel ? new SessionsByModel(sessions, models.CreateSessions(files, CreateSandboxProgram())) : sessions;
+    private ISessionRunner CreateRunner(bool hasLocalModel, LocalModels models, RepositoryFiles files) => hasLocalModel
+        ? new SessionsByModel(claude: sessions, local: models.CreateSessions(files, CreateSandboxProgram()))
+        : sessions;
 
     private async Task<ExitCode> RunReviewTestAsync(ReviewCall call, RepositoryFiles files)
     {
@@ -335,7 +335,7 @@ public sealed class CommandLine(
             ResultsFolder: command.ResultsFolder,
             Time: TimeProvider.System,
             Output: output);
-        ReviewTestResult result = await new ReviewTest(bench).RunAsync(call.Reviewers);
-        return result is ReviewTestResult.Done ? ExitCode.Done : ExitCode.Stopped;
+        ReviewTest test = new ReviewTest(bench);
+        return await test.RunAsync(call.Reviewers) is ReviewTestResult.Done ? ExitCode.Done : ExitCode.Stopped;
     }
 }

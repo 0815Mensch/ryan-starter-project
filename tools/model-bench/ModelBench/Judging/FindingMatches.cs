@@ -33,7 +33,10 @@ public sealed partial class FindingMatches(
         int unreadable = 0;
         foreach (PlantedReview review in reviews)
         {
-            string[] open = [.. review.Findings.Where(finding => !IsJudged(finding, review.Line, bench.ModelId))];
+            string[] open =
+        [
+            .. review.Findings.Where(finding => !IsJudged(finding: finding, line: review.Line, model: bench.ModelId)),
+        ];
             MatchResult step = open.Length == 0
                 ? new Matched(Findings: 0, UnreadableReviews: 0)
                 : await MatchAsync(review.Line, open, bench);
@@ -67,7 +70,7 @@ public sealed partial class FindingMatches(
     }
 
     private bool IsJudged(string finding, string line, string model) =>
-        _matches.TryFind(finding, line, out FindingMatch? match) && match.JudgeModel == model;
+        _matches.TryFind(finding: finding, line: line, match: out FindingMatch? match) && match.JudgeModel == model;
 
     private async Task<MatchResult> MatchAsync(string line, string[] findings, Bench bench)
     {
@@ -179,9 +182,10 @@ public sealed class MatchStore(string resultsFolder)
     private readonly string _folder = Path.Combine(resultsFolder, ScoreStore.FolderName, "findings");
 
     public bool TryFind(string finding, string line, [NotNullWhen(true)] out FindingMatch? match) =>
-        JsonFile.TryRead(Locate(finding, line), out match);
+        JsonFile.TryRead(Locate(finding: finding, line: line), out match);
 
-    public void Save(FindingMatch match) => JsonFile.Write(Locate(match.Finding, match.DefectLine), match);
+    public void Save(FindingMatch match) =>
+        JsonFile.Write(Locate(finding: match.Finding, line: match.DefectLine), match);
 
     public IReadOnlyList<FindingMatch> ReadAll()
     {
@@ -297,7 +301,7 @@ public sealed record ReviewFigures(IReadOnlyList<JudgedReview> Reviews)
         get
         {
             JudgedReview[] planted = [.. Reviews.Where(review => review.IsPlanted)];
-            return Share(planted.Count(review => review.HasFound), planted.Length);
+            return Share(number: planted.Count(review => review.HasFound), of: planted.Length);
         }
     }
 
@@ -306,7 +310,7 @@ public sealed record ReviewFigures(IReadOnlyList<JudgedReview> Reviews)
         get
         {
             JudgedReview[] clean = [.. Reviews.Where(review => !review.IsPlanted)];
-            return Share(clean.Count(review => review.IsWronglyNotClean), clean.Length);
+            return Share(number: clean.Count(review => review.IsWronglyNotClean), of: clean.Length);
         }
     }
 

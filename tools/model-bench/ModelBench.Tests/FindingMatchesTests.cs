@@ -29,7 +29,9 @@ public sealed class FindingMatchesTests : IDisposable
     public FindingMatchesTests()
     {
         _ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
-        TestFile.Write(Path.Combine(_repository.Files.BenchFolder, FindingMatches.PromptFile), "Say yes or no.");
+        TestFile.Write(
+            path: Path.Combine(_repository.Files.BenchFolder, FindingMatches.PromptFile),
+            text: "Say yes or no.");
         _sessions = new MockSessions(_ =>
             MockReviewedRun.Finish(session: "judge", model: _judgeModel, reply: _answer));
     }
@@ -43,14 +45,14 @@ public sealed class FindingMatchesTests : IDisposable
     [Fact]
     public async Task Assert_a_finding_is_matched_once_until_finding_line_or_judge_model_changes()
     {
-        Save(Planted, Named);
+        Save(caseName: Planted, findings: Named);
         await MatchAsync();
         await MatchAsync();
         int first = _sessions.Requests.Count;
-        Save(Planted, Other);
+        Save(caseName: Planted, findings: Other);
         await MatchAsync();
         int newFinding = _sessions.Requests.Count;
-        TestFile.Write(Path.Combine(_ticket.Folder, Planted + ".md"), "Another line.");
+        TestFile.Write(path: Path.Combine(_ticket.Folder, Planted + ".md"), text: "Another line.");
         await MatchAsync();
         int newLine = _sessions.Requests.Count;
         _judgeModel = "claude-fable-6";
@@ -63,7 +65,7 @@ public sealed class FindingMatchesTests : IDisposable
     [Fact]
     public async Task Assert_findings_on_a_clean_case_are_unmatched_without_a_judge_call()
     {
-        ReviewResult review = Save("clean", Named);
+        ReviewResult review = Save(caseName: "clean", findings: Named);
 
         await MatchAsync();
 
@@ -76,10 +78,10 @@ public sealed class FindingMatchesTests : IDisposable
     public async Task Assert_minor_findings_are_not_judged()
     {
         const string minor = "- Minor: src/Toolshed/Fee.cs:1: a short name";
-        Save(Planted, minor);
+        Save(caseName: Planted, findings: minor);
         await MatchAsync();
         Assert.Empty(_sessions.Requests);
-        Save(Planted, minor + "\n" + Named);
+        Save(caseName: Planted, findings: minor + "\n" + Named);
 
         await MatchAsync();
 
@@ -91,7 +93,7 @@ public sealed class FindingMatchesTests : IDisposable
     [Fact]
     public async Task Assert_an_answer_with_a_missing_number_stores_nothing_for_the_review()
     {
-        Save(Planted, Named + "\n" + Other);
+        Save(caseName: Planted, findings: Named + "\n" + Other);
 
         MatchResult result = await MatchAsync();
 
@@ -106,7 +108,9 @@ public sealed class FindingMatchesTests : IDisposable
     [Fact]
     public async Task Assert_an_unreadable_review_finds_nothing_and_is_not_judged()
     {
-        ReviewResult review = Save(Create(Planted, Named) with { Verdict = ReviewVerdict.Unreadable });
+        ReviewResult unreadable =
+            Create(caseName: Planted, findings: Named) with { Verdict = ReviewVerdict.Unreadable };
+        ReviewResult review = Save(unreadable);
 
         await MatchAsync();
 
@@ -118,12 +122,15 @@ public sealed class FindingMatchesTests : IDisposable
     [Fact]
     public void Assert_the_review_tables_name_differing_wrapper_versions()
     {
-        Save(Create(Planted, Named) with { Versions = [new WrapperVersion(Role.Reviewer, "2.1.1")] });
-        Save(Create("clean", findings: "") with { Versions = [new WrapperVersion(Role.Reviewer, "2.1.0")] });
+        ReviewResult newer = Create(caseName: Planted, findings: Named);
+        Save(newer with { Versions = [new WrapperVersion(Role.Reviewer, "2.1.1")] });
+        Save(Create(caseName: "clean", findings: "") with { Versions = [new WrapperVersion(Role.Reviewer, "2.1.0")] });
 
         string report = Report.Write(ReportInputs.Read(_repository.Files, ResultsFolder));
 
-        Assert.Equal(["reviewer 2.1.0, reviewer 2.1.1"], ReportColumns.Read(report, "Wrapper versions"));
+        Assert.Equal(
+            ["reviewer 2.1.0, reviewer 2.1.1"],
+            ReportColumns.Read(report: report, header: "Wrapper versions"));
     }
 
     [Theory]
@@ -131,7 +138,7 @@ public sealed class FindingMatchesTests : IDisposable
     [InlineData("Yes, it does.", ExitCode.Stopped, 0)]
     public async Task Assert_the_judge_call_also_matches_the_findings(string answer, ExitCode exit, int stored)
     {
-        Save(Planted, Named);
+        Save(caseName: Planted, findings: Named);
         _answer = answer;
         CommandLine command = new CommandLine(
             _sessions,
@@ -147,7 +154,7 @@ public sealed class FindingMatchesTests : IDisposable
     [Fact]
     public async Task Assert_findings_are_matched_by_fable_at_high_effort()
     {
-        Save(Planted, Named);
+        Save(caseName: Planted, findings: Named);
 
         await MatchAsync();
 
@@ -166,12 +173,12 @@ public sealed class FindingMatchesTests : IDisposable
         const string skilled = "haiku@low+skills";
         ReviewResult[] saved =
         [
-            .. SaveThrice(Planted, Named, "haiku@low"),
-            .. SaveThrice("planted-2", findings: "", "haiku@low"),
-            .. SaveThrice("clean", findings: "", "haiku@low"),
-            .. SaveThrice(Planted, Named, skilled),
-            .. SaveThrice("planted-2", findings: "", skilled),
-            .. SaveThrice("clean", findings: "", skilled),
+            .. SaveThrice(caseName: Planted, findings: Named, setup: "haiku@low"),
+            .. SaveThrice(caseName: "planted-2", findings: "", setup: "haiku@low"),
+            .. SaveThrice(caseName: "clean", findings: "", setup: "haiku@low"),
+            .. SaveThrice(caseName: Planted, findings: Named, setup: skilled),
+            .. SaveThrice(caseName: "planted-2", findings: "", setup: skilled),
+            .. SaveThrice(caseName: "clean", findings: "", setup: skilled),
         ];
         Save(saved[2] with { Findings = "", Verdict = ReviewVerdict.None, Reason = FailReason.TurnCap });
         Save(saved[6] with { Findings = Other, Verdict = ReviewVerdict.NotClean });
@@ -189,7 +196,7 @@ public sealed class FindingMatchesTests : IDisposable
     [Fact]
     public async Task Assert_a_usage_limit_stops_the_matching_and_stores_nothing()
     {
-        Save(Planted, Named);
+        Save(caseName: Planted, findings: Named);
         MockSessions limited = new MockSessions(_ => MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp));
 
         MatchResult result = await MatchAsync(limited);
@@ -203,7 +210,7 @@ public sealed class FindingMatchesTests : IDisposable
 
     private IReadOnlyList<FindingMatch> Matches => new MatchStore(ResultsFolder).ReadAll();
 
-    private ReviewResult Save(string caseName, string findings) => Save(Create(caseName, findings));
+    private ReviewResult Save(string caseName, string findings) => Save(Create(caseName: caseName, findings: findings));
 
     private ReviewResult Save(ReviewResult review)
     {
@@ -212,7 +219,7 @@ public sealed class FindingMatchesTests : IDisposable
     }
 
     private IEnumerable<ReviewResult> SaveThrice(string caseName, string findings, string setup) =>
-        Enumerable.Range(1, 3).Select(repeat => Save(Create(caseName, findings) with
+        Enumerable.Range(1, 3).Select(repeat => Save(Create(caseName: caseName, findings: findings) with
         {
             Repeat = repeat,
             Setup = setup,
