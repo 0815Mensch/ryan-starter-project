@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using ModelBench.Authoring;
 using ModelBench.Bubblewrap;
 using ModelBench.Copies;
@@ -10,6 +9,7 @@ using ModelBench.Running;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
+using ModelBench.Sessions.Wrappers.Skills;
 
 namespace ModelBench;
 
@@ -19,8 +19,6 @@ public sealed class CommandLine(
     IReadOnlyDictionary<string, string> environment,
     TextWriter output)
 {
-    private const int LargestNumber = 10_000;
-
     private const int UsualRepeats = 3;
 
     private const string SelfTestFlag = "--self-test";
@@ -68,33 +66,32 @@ public sealed class CommandLine(
           --report               tables of the stored results, also saved there as {Report.FileName}
         """;
 
-    private static readonly Dictionary<string, Func<RunCommand, string, RunCommand>> Options =
-        new Dictionary<string, Func<RunCommand, string, RunCommand>>(StringComparer.Ordinal)
-        {
-            ["--ticket"] = (command, value) => command with { TicketNames = [.. command.TicketNames, value] },
-            ["--repeats"] = (command, value) => command with { Repeats = ParseNumber(value) },
-            [SharedOptions.MaxTurns] = (command, value) =>
-                command with { Limits = command.Limits with { Turns = ParseNumber(value) } },
-            [SharedOptions.SessionMinutes] = (command, value) =>
-                command with { Limits = command.Limits with { SessionMinutes = ParseNumber(value) } },
-            [SharedOptions.BuildMinutes] = (command, value) =>
-                command with { Limits = command.Limits with { BuildMinutes = ParseNumber(value) } },
-            [SharedOptions.Builds] = (command, value) => command with { Builds = BuildPlaces.Parse(value) },
-            [SharedOptions.Results] = (command, value) => command with { ResultsFolder = ParseResultsFolder(value) },
-        };
-
     public Uri ModelServer { get; init; } = OllamaServer.UsualAddress;
 
     public string SandboxProgramName { get; init; } = SandboxProgram.UsualName;
 
-    public static RunCommand Parse(IReadOnlyList<string> arguments, RepositoryFiles files) =>
-        Parse(new NoStage(arguments), files);
+    public SkillsLaunches SkillsLaunches { get; init; } = SkillsLaunches.Usual;
 
-    private static RunCommand Parse(StageArguments arguments, RepositoryFiles files)
+    public static RunCommand Parse(IReadOnlyList<string> arguments, RepositoryFiles files) =>
+        Parse(arguments, files, SkillsLaunches.Usual);
+
+    public static RunCommand Parse(
+        IReadOnlyList<string> arguments,
+        RepositoryFiles files,
+        SkillsLaunches skillsLaunches) =>
+        Parse(new NoStage(arguments), files, skillsLaunches);
+
+    private static RunCommand Parse(
+        StageArguments arguments,
+        RepositoryFiles files,
+        SkillsLaunches skillsLaunches)
     {
         RunCommand command = ParseArguments(arguments.CommandArguments, files);
         StageRecords records = new StageRecords(command.ResultsFolder);
-        Setup[] setups = records.CompleteSetups([.. arguments.ListSetups(records), .. command.Setups], command.Builds);
+        Setup[] setups = records.CompleteSetups(
+            [.. arguments.ListSetups(records), .. command.Setups],
+            command.Builds,
+            skillsLaunches);
         return CheckSetups(command with { Setups = setups });
     }
 
@@ -118,7 +115,8 @@ public sealed class CommandLine(
                 RegradeFlag => WithTask(command, BenchTask.Regrade),
                 JudgeFlag => WithTask(command, BenchTask.Judge),
                 ReferenceFlag => WithTask(command, BenchTask.Reference),
-                _ when argument.StartsWith("--", StringComparison.Ordinal) => SetOption(command, argument, left),
+                _ when argument.StartsWith("--", StringComparison.Ordinal) =>
+                    ValueOptions.Apply(command, argument, left),
                 _ => command with { Setups = [.. command.Setups, Setup.Parse(argument)] },
             };
         }
@@ -154,7 +152,7 @@ public sealed class CommandLine(
 
     private async Task<ExitCode> RunTaskAsync(StageArguments stage, RepositoryFiles files)
     {
-        RunCommand command = Parse(stage, files);
+        RunCommand command = Parse(stage, files, SkillsLaunches);
         return command.Task switch
         {
             BenchTask.Report => await ReportAsync(command.ResultsFolder, files),
@@ -171,10 +169,6 @@ public sealed class CommandLine(
         await new LaunchCheck(sessions, output).RunAsync(Path.Combine(files.Root, ResultStore.FolderName));
         return ExitCode.Done;
     }
-
-    private static RunCommand SetOption(RunCommand command, string name, Queue<string> left) =>
-        Options.TryGetValue(name, out Func<RunCommand, string, RunCommand>? set)
-            ? set(command, ReviewCall.ReadValue(name, left)) : throw new FormatException($"Unknown option: {name}");
 
     private static RunCommand WithTask(RunCommand command, BenchTask task) =>
         command.Task is BenchTask.Runs || command.Task == task
@@ -206,19 +200,6 @@ public sealed class CommandLine(
             _ => "",
         };
         return refusal.Length == 0 ? command : throw new FormatException(refusal);
-    }
-
-    private static int ParseNumber(string text) =>
-        int.TryParse(text, CultureInfo.InvariantCulture, out int number) && number is > 0 and <= LargestNumber
-            ? number
-            : throw new FormatException($"Not a whole number from 1 to {LargestNumber}: {text}");
-
-    private static string ParseResultsFolder(string text)
-    {
-        string folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(text));
-        return Path.GetFileName(folder) == ResultStore.FolderName
-            ? folder
-            : throw new FormatException($"The results folder must be named {ResultStore.FolderName}: {text}");
     }
 
     private static RepositoryFiles FindRepository(string currentFolder)

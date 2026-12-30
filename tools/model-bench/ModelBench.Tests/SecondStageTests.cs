@@ -4,6 +4,7 @@ using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
+using ModelBench.Sessions.Wrappers.Skills;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -132,7 +133,8 @@ public sealed class SecondStageTests : IDisposable
     {
         WriteRecord(StageRecords.TwoBestFile, "claude\nqwen\n");
 
-        ExitCode exitCode = await CallAsync("--wrappers-skills", "--models", "gpt-oss:20b");
+        ExitCode exitCode =
+            await CallAsync(MockSkillsLaunches.WithoutQwen, "--wrappers-skills", "--models", "gpt-oss:20b");
 
         Assert.Equal(ExitCode.WrongCall, exitCode);
         Assert.Contains("skills in the wrapper qwen", _output.ToString(), StringComparison.Ordinal);
@@ -235,8 +237,8 @@ public sealed class SecondStageTests : IDisposable
 
         Assert.Equal(Wrapper.ClaudeCode, unrecorded.LocalWrapper);
         Assert.Equal(Wrapper.Qwen, Setup.Parse(LocalSetup).Resolve(recorded).LocalWrapper);
-        FormatException refused =
-            Assert.Throws<FormatException>(() => CommandLine.Parse(arguments, _repository.Files));
+        FormatException refused = Assert.Throws<FormatException>(
+            () => CommandLine.Parse(arguments, _repository.Files, MockSkillsLaunches.WithoutQwen));
         Assert.Contains("skills in the wrapper qwen", refused.Message, StringComparison.Ordinal);
     }
 
@@ -332,9 +334,11 @@ public sealed class SecondStageTests : IDisposable
         return new SecondStage(repeated, run, _repository.Files, ResultsFolder).RunAsync(Models);
     }
 
-    private Task<ExitCode> CallAsync(params string[] arguments) =>
+    private Task<ExitCode> CallAsync(params string[] arguments) => CallAsync(SkillsLaunches.Usual, arguments);
+
+    private Task<ExitCode> CallAsync(SkillsLaunches skillsLaunches, params string[] arguments) =>
         new CommandLine(_sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), _output)
-            .RunAsync(arguments, _repository.Files.ProjectFolder);
+        { SkillsLaunches = skillsLaunches }.RunAsync(arguments, _repository.Files.ProjectFolder);
 
     private async Task AssertRefusedWithoutTwoBestAsync()
     {
