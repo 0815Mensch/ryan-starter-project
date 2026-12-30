@@ -96,7 +96,7 @@ Fold setup, configuration and documentation steps into the task whose deliverabl
 
 ## What a Step Contains
 
-Each step is one action with a checkable result, as in the task above.
+Each step is one action with a checkable result.
 A step is done when the implementer can write exactly one reasonable thing
 from it. That is the whole requirement: unambiguous, not complete. Each kind
 of step carries what makes it unambiguous and nothing more:

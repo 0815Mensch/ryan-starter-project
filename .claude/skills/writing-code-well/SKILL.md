@@ -23,7 +23,7 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 - All code is C# and .NET, throwaway scripts too, except Python in tools/local-bridge; git hooks, setup scripts and CI scripts may be shell.
 - A design that is on main is approved: never leave it marked draft or not approved.
 - Push only through the pre-push hook, which runs the full check with `origin/main` merged in ("The full check" below). `./install.sh` installs it; run it if `$(git rev-parse --git-path hooks)/pre-push` is missing. Never `--no-verify`: fix what it refuses.
-- A pull request that adds a document (`.md`, also under `specs/`), docs-only ones too, links it in `docs/README.md` or `docs/wiki/`.
+- A pull request that adds a document (`.md`, also under `specs/`) links it in `docs/README.md` or `docs/wiki/`.
 - Wait for a long job with `dotnet run tools/wait-job/WaitJob.cs -- <program> [arguments]`, started in the background, and read its short result when it ends. For a `--timeout` above 25 minutes give the background command a longer limit than that, at most 120 minutes.
 - Fail loudly at the edge with a clear message. Never swallow an exception.
 - In hot paths: no needless allocation, file access or waiting.
@@ -41,7 +41,7 @@ The full check is `sh .githooks/check`, run once per commit by the pre-push hook
 - A push that says `already passed the check` or `running only the docs tests` ran nothing new: do not run the check again. Both lines are the passing result: quote them in the Proof of testing, with the run that passed where its output is at hand. The docs-tests line names `sh .githooks/check-docs.sh`; all other files passed the whole check before. A run by hand counts for a later push only with `origin/main` merged in, everything committed and no untracked file; ignored files do not matter.
 - `origin/main` moving on is no reason to merge it; the hook merges it in. Merge only on a conflict, when the change needs something new from it, after a lower stacked PR is merged (spec-driven-development, "Implement slices"), or while CI is skipped (`[skip ci]`) and main has moved, before READY: then merge it in locally and run the check.
 - For a code, final or combined review, and a `fix` pass after one, start the push in the background and the reviewer at the same time, and change nothing until both end. The reviewer reads the result last, in the saved push output or the Proof of testing for that commit. None found is an Important finding, not a reason to run the check.
-- A commit with a passing result is not run again for the same commit and `origin/main`, not by a reviewer, not by the master. A changed commit gets its own push.
+- A passing result is not run again for the same commit and `origin/main`, not by a reviewer, not by the master. A changed commit gets its own push.
 
 ## Accessibility
 
