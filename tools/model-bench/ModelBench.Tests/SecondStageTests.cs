@@ -130,12 +130,12 @@ public sealed class SecondStageTests : IDisposable
     [Fact]
     public async Task Assert_it_is_refused_while_skills_are_not_built_for_one_of_the_two()
     {
-        WriteRecord(StageRecords.TwoBestFile, "claude\ncodex\n");
+        WriteRecord(StageRecords.TwoBestFile, "claude\ngoose\n");
 
         ExitCode exitCode = await CallAsync("--wrappers-skills", "--models", "gpt-oss:20b");
 
         Assert.Equal(ExitCode.WrongCall, exitCode);
-        Assert.Contains("skills in the wrapper codex", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("skills in the wrapper goose", _output.ToString(), StringComparison.Ordinal);
         Assert.Empty(_sessions.Requests);
     }
 
@@ -229,15 +229,15 @@ public sealed class SecondStageTests : IDisposable
     {
         string[] arguments = [LocalSetup, "--results", ResultsFolder];
         Setup unrecorded = Assert.Single(CommandLine.Parse(arguments, _repository.Files).Setups);
-        WriteRecord(StageRecords.SkillsWinnerFile, "codex\n");
+        WriteRecord(StageRecords.SkillsWinnerFile, "goose\n");
 
         Winners recorded = new StageRecords(ResultsFolder).ReadWinners();
 
         Assert.Equal(Wrapper.ClaudeCode, unrecorded.LocalWrapper);
-        Assert.Equal(Wrapper.Codex, Setup.Parse(LocalSetup).Resolve(recorded).LocalWrapper);
+        Assert.Equal(Wrapper.Goose, Setup.Parse(LocalSetup).Resolve(recorded).LocalWrapper);
         FormatException refused =
             Assert.Throws<FormatException>(() => CommandLine.Parse(arguments, _repository.Files));
-        Assert.Contains("skills in the wrapper codex", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("skills in the wrapper goose", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]

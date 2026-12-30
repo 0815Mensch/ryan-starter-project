@@ -138,9 +138,15 @@ Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session 
 | Wrapper | Version | `AGENTS.md` in the first request | A skill's text after the skill tool | Tools offered |
 |---|---|---|---|---|
 | OpenCode | 1.19.6 | yes | yes | `bash`, `edit`, `glob`, `grep`, `read`, `skill`, `todowrite`, `write` |
+| Codex CLI | 0.180.0 | yes | yes, read with its shell: it has no skill tool | `exec_command`, `write_stdin`, `message_user`, `view_image`, `goals` |
 
 - OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
 - A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
 - The only other host OpenCode asked was `registry.npmjs.org`, as without skills.
+- Codex CLI reads skills from `.agents/skills` of its home, so the runner copies the copy's `.claude/skills` there. Its own skills stay off.
+- Codex CLI lists each skill by name and path only, without its description, also with a context of 200,000 tokens. The skill list in `AGENTS.md` says when each one applies.
+- `--ignore-rules` does not drop `AGENTS.md`.
+- With `--no-subagents`, a call of `spawn_agent`, which starts subagents, was answered as unsupported, and no request came from it.
+- The other hosts Codex CLI asked were `github.com`, `api.github.com`, `chatgpt.com` and `ab.chatgpt.com`, the same as without skills.
 
 [Back to wiki home](../README.md)
