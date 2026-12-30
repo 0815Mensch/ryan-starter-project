@@ -32,6 +32,33 @@ public sealed class ReferenceTests
     }
 
     [Fact]
+    public async Task Assert_a_stored_solving_run_is_judged_again_without_a_new_session()
+    {
+        using MockReference reference = new MockReference();
+        Accepted first = Assert.IsType<Accepted>(await reference.CreateOrDeleteAsync());
+        int sessions = reference.Sessions.Requests.Count;
+        File.Delete(reference.ReferenceFile);
+
+        Assert.IsType<Accepted>(await reference.CreateOrDeleteAsync());
+
+        Assert.Equal(sessions, reference.Sessions.Requests.Count);
+        Assert.Equal(first.Diff, reference.ReadReference());
+    }
+
+    [Fact]
+    public async Task Assert_a_changed_review_prompt_solves_the_reference_again()
+    {
+        using MockReference reference = new MockReference();
+        await reference.CreateOrDeleteAsync();
+        int sessions = reference.Sessions.Requests.Count;
+        reference.ChangeReviewPrompt();
+
+        await reference.CreateOrDeleteAsync();
+
+        Assert.Equal(2 * sessions, reference.Sessions.Requests.Count);
+    }
+
+    [Fact]
     public async Task Assert_only_src_and_tests_are_stored()
     {
         using MockReference reference = new MockReference { ExtraFile = "notes/plan.md" };

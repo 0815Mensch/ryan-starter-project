@@ -818,7 +818,7 @@ The code is built (29 Dec 2026); the real runs are not. `--reference` is refused
 
 **Fix (30 Dec 2026).** `Reference.SolveAsync` empties the run folder before `RepeatedRuns` looks for a stored result, so every `--reference` pays for a new solving run.
 
-**Files:** Modify `Authoring/Reference.cs`, `Running/{RunKey,RunKeys,TicketRun}.cs`, README ("Write a reference"); tests `ReferenceTests.cs`, `Mocks/MockReference.cs`.
+**Files:** Modify `Authoring/Reference.cs`, `Running/{RunKey,RunKeys,TicketRun}.cs`, README ("Write a reference"); tests `ReferenceTests.cs`, `ReferenceKeyTests.cs` (new), `Mocks/MockReference.cs`.
 
 **Interfaces:**
 - Consumes: `RepeatedRuns.RunAsync`, which already returns a stored run of an equal key and empties the folder before a new one.
@@ -827,7 +827,7 @@ The code is built (29 Dec 2026); the real runs are not. `--reference` is refused
 - [ ] Write the failing test, `Assert_a_stored_solving_run_is_judged_again_without_a_new_session()`: run `CreateOrDeleteAsync()`, delete the reference file, run it again; the second call is `Accepted`, adds no session request and the file holds the first diff again. Run it: it fails on the number of requests.
 - [ ] Remove the `ResultStore.EmptyRun` call from `SolveAsync`; run the tests.
 - [ ] Write the failing test, `Assert_a_changed_review_prompt_solves_the_reference_again()`: run `CreateOrDeleteAsync()`, change `review.md`, run it again; the number of session requests doubles. Run it: it fails.
-- [ ] Write the failing test with `RunKey.Of` in `RunKeyTests.cs`, `Assert_a_changed_review_loop_changes_the_key_of_a_run_reviewed_after_its_skills()`: with `ReviewerAfterSkills` a `WithReviewer`, a changed `.Running.ReviewLoop.` rule source gives another key; with `NoReviewer` it gives the same key.
+- [ ] Write the failing test with `RunKey.Of` in `ReferenceKeyTests.cs`, `Assert_a_changed_review_loop_changes_the_key_of_a_run_reviewed_after_its_skills()`: with `ReviewerAfterSkills` a `WithReviewer`, a changed `.Running.ReviewLoop.` rule source gives another key; with `NoReviewer` it gives the same key.
 - [ ] Add `ReviewerAfterSkills` to the key; run the tests; commit `SFGR-599: ...`.
 
 ### Task 22: Ladder (criterion 5)
