@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
 using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Sandbox;
@@ -141,6 +139,8 @@ internal sealed class MockSbx : IDisposable
 
     private readonly TemporaryFolder _folder = TemporaryFolder.Create("mock-sbx");
 
+    private readonly ReservedPort _port = ReservedPort.Reserve();
+
     [UnsupportedOSPlatform("windows")]
     public MockSbx()
     {
@@ -159,7 +159,7 @@ internal sealed class MockSbx : IDisposable
         Write("system-id", "first");
     }
 
-    public int Port { get; } = FindFreePort();
+    public int Port => _port.Number;
 
     public IReadOnlyList<string> Calls => File.ReadAllLines(Locate("calls"));
 
@@ -210,17 +210,10 @@ internal sealed class MockSbx : IDisposable
     [UnsupportedOSPlatform("windows")]
     public void KeepRemovedFiles() => TestFile.WriteProgram(Locate("tools/rm"), "#!/bin/sh\n");
 
-    public void Dispose() => _folder.Dispose();
-
-    public static int FindFreePort()
+    public void Dispose()
     {
-        // Never listens: a program that another test is starting would keep a listener's port taken for a moment.
-        using Socket socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-        IPEndPoint anyPort = new IPEndPoint(IPAddress.Loopback, port: 0);
-        socket.Bind(anyPort);
-        return socket.LocalEndPoint is IPEndPoint found
-            ? found.Port
-            : throw new InvalidOperationException("The socket has no port.");
+        _port.Dispose();
+        _folder.Dispose();
     }
 
     private static string FormatRules(string type, string resources) =>
