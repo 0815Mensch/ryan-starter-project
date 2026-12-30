@@ -60,6 +60,18 @@ public sealed class ReferenceTests
     }
 
     [Fact]
+    public async Task Assert_a_stored_failed_result_stays_without_a_new_session()
+    {
+        using MockReference reference = new MockReference { Host = MockReference.Failing("dotnet") };
+        await reference.AssertRejectedAsync(nameof(FailReason.HiddenTestsFailed));
+        int sessions = reference.Sessions.Requests.Count;
+
+        await reference.AssertRejectedAsync(nameof(FailReason.HiddenTestsFailed));
+
+        Assert.Equal(sessions, reference.Sessions.Requests.Count);
+    }
+
+    [Fact]
     public async Task Assert_a_changed_review_prompt_solves_the_reference_again()
     {
         using MockReference reference = new MockReference();
