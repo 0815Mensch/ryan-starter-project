@@ -3,7 +3,6 @@ using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
-using Ready = ModelBench.Authoring.Ready;
 
 namespace ModelBench.Tests;
 
@@ -26,7 +25,7 @@ public sealed class SelfTestTests : IDisposable
 
         SelfTestResult result = await RunAsync(builds);
 
-        Assert.Equal(new Ready(FailedBy.Assertion), result);
+        Assert.Equal(new ModelBench.Authoring.Ready(FailedBy.Assertion), result);
         Assert.Empty(builds.HiddenOnReference);
     }
 
@@ -48,7 +47,7 @@ public sealed class SelfTestTests : IDisposable
             HiddenOnStart = MockTicketBuilds.CreateFailedBuild(errorCode),
         };
 
-        Assert.Equal(new Ready(FailedBy.MissingMember), await RunAsync(builds));
+        Assert.Equal(new ModelBench.Authoring.Ready(FailedBy.MissingMember), await RunAsync(builds));
     }
 
     [Fact]
@@ -154,7 +153,7 @@ public sealed class SelfTestTests : IDisposable
 
         SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
 
-        Assert.Equal(new Ready(FailedBy.Assertion), result);
+        Assert.Equal(new ModelBench.Authoring.Ready(FailedBy.Assertion), result);
     }
 
     [Theory]

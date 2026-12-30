@@ -701,7 +701,7 @@ With `--builds bwrap` (criterion 36) the reviewer's session has a `PrepareRunAsy
   - `enum ReviewVerdict { None, Clean, NotClean, Unreadable }`; `ReviewVerdicts.Read(string text) : ReviewVerdict` (last line `Verdict: Clean` or `Verdict: Not clean`).
   - `enum Severity { Critical, Important, Minor }`; `ReviewFindings.Read(string text) : IReadOnlyList<Finding(Severity Severity, string Text)>`: every line that starts, after spaces, `-`, `*` or bold marks, with a severity word in any case; other lines are not findings.
   - `ReviewLoop.RunAsync(ReviewInputs inputs) : Task<ReviewOutcome>` = `Reviewed(int Rounds, ReviewVerdict Verdict, string Findings)` or `Ended(SessionOutcome Why)`; `ReviewInputs(Ticket, Setup, Workspace, int MaxReviews, SessionTotals Totals, string TranscriptFolder)`: the loop adds every session to `Totals` (tokens and versions, from Task 9 on also the server requests) and saves its transcript in the folder. A run uses `MaxReviews: 4` (3 fixes), as `--reference` does.
-- `Takeover.Create(Workspace written, TemporaryFolder fresh) : TakenOver(Workspace Copy, bool HasTouchedRules)` (criterion 25; compares the files named here before restoring them, and `TicketRun` adds that to the grade's `HasTouchedRules`): a new repository from the start, then only the plain files of the written copy (no links, no `.git`), with every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, `CONTEXT.md`, `QWEN.local.md`, `.env`, `.claude`, `.mcp.json`, `.githooks`, `QWEN.md`, `.goosehints`, `.agents`, `.codex`, `.pi`, `.opencode`, `opencode.json`, `opencode.jsonc`, `.qwen`, `.goose`, `.qwenignore`, `.agentignore`, `.aiignore`, `.gooseignore`, `.ignore`, `.rgignore` (any depth, any letter case) and the build rules and the root's `tools/` folder exactly as in the start. Task 10 adds a new `origin` made from it. The runner runs no git in the written folder. After a local session the diff, the reviewer's duplicate and grading start here, and a Claude session is `CanBuild: false`.
+- `Takeover.Create(Workspace written, TemporaryFolder fresh) : TakenOver(Workspace Copy, bool HasTouchedRules)` (criterion 25; compares the files named here before restoring them, and `TicketRun` adds that to the grade's `HasTouchedRules`): a new repository from the start, then only the plain files of the written copy (no links, no `.git`), with every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, `CONTEXT.md`, `REVIEW.md`, `QWEN.local.md`, `.env`, `.claude`, `.mcp.json`, `.githooks`, `QWEN.md`, `.goosehints`, `.agents`, `.codex`, `.pi`, `.opencode`, `opencode.json`, `opencode.jsonc`, `.qwen`, `.goose`, `.qwenignore`, `.agentignore`, `.aiignore`, `.gooseignore`, `.ignore`, `.rgignore`, `.fdignore` (any depth, any letter case) and the build rules and the root's `tools/` folder exactly as in the start. Task 10 adds a new `origin` made from it. The runner runs no git in the written folder. After a local session the diff, the reviewer's duplicate and grading start here, and a Claude session is `CanBuild: false`.
 - `review.md`: the "code" kind of `review-pass` with the ticket as the spec; severities Critical, Important, Minor; no clone, no edits, no CI; no skill file named; it states the rules it needs itself: comments; names (a test double is a "mock", no other word); test values have a name, never a bare row of `true` and `false`; a constructor does no side work; a parameter keeps its value; no tuple crosses a method's border; one state is one enum; size limits; never remove a safety guard or write outside this folder; asks for one line per finding, `- <Severity>: <file>:<line>: <what is wrong>`, or `- none`; ends with the verdict line.
 
 - [ ] **Step 1: Write the failing tests:**
@@ -744,7 +744,7 @@ Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  /
 - Session with skills: `--setting-sources project`, `--tools` plus `Skill,Agent`, no `--disable-slash-commands`, `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS` not set.
 - `ReplyLine.Read(string finalText) : Reply` = `Ready` | `Blocked(string What)` | `Unreadable`, from the last line of the final text (criterion 35). `RunResult` stores it as `Reply`, null without skills; the last writer reply of a run is the one stored, so a fix round overwrites the first.
 
-Not copied: `skills/` and `.agents/skills` (the skill copy change's originals and second copy), `install.sh`, `tools/check-open-prs` (the coordinating session's), `tools/local-bridge` (needs MCP) and `tools/skill-copy`; the copy's check script is `project/.githooks/check` and calls none of them. `tools/pr-status` and `tools/shared` are copied, so that the skills' files are complete (`tools/pr-status` compiles `tools/shared`), but it calls GitHub with the user's login: the shell list refuses it, directly and through `wait-job`, so a session skips it. Before Step 2, search the skills for scripts they run; one not listed here is added to the copy or named above.
+Not copied: `skills/` and `.agents/skills` (the skill copy change's originals and second copy), `install.sh`, `tools/check-open-prs` (the coordinating session's), `tools/local-bridge` (needs MCP), `tools/jira` (calls Jira with the user's login) and `tools/skill-copy`; the copy's check script is `project/.githooks/check` and calls none of them. `tools/pr-status` and `tools/shared` are copied, so that the skills' files are complete (`tools/pr-status` compiles `tools/shared`), but it calls GitHub with the user's login: the shell list refuses it, directly and through `wait-job`, so a session skips it. Before Step 2, search the skills for scripts they run; one not listed here is added to the copy or named above.
 
 `writer-skills.md` is the brief of criterion 35: the Prompt template of `coordinating-subagents`, each line filled from the ticket as rules.md says. Its first paragraph names what replaces real work (the ticket is the tracker entry and the spec, the skills' reviews are waived, `origin` is all there is of GitHub, nobody answers, temporary clones in the temporary folder, finished work left in the copy), and its last line asks for `READY` or `BLOCKED`. Its `Reviews` line is `none`, and the reviews its skills ask for are waived, as rules.md says: the reviews are the setup's reviewer, after the reply.
 
@@ -756,7 +756,7 @@ Local models come later (Task 9A): until then a setup with a local role is refus
 ```csharp
 Assert_a_skilled_copy_has_claude_md_agents_md_skills_hooks_tools_and_origin()   // origin has the same one commit
 Assert_no_remote_points_outside_the_work_folder()
-Assert_a_push_in_a_copy_with_local_work_builds_nothing()   // no hook in the copy or the reviewer's duplicate; a marker the check would write is absent
+Assert_a_push_in_a_copy_with_local_work_builds_nothing()   // no hook in the reviewer's duplicate; a marker the check would write is absent
 Assert_local_work_can_only_be_read(string command)          // theory, refused: git clone, init, push, commit, config, -c, diff --output,
     // cp, mv, rm, mkdir, sh .githooks/install, sh .githooks/pre-push, git -C <temp> status, cd <temp> && git status; allowed: git status | diff | log | show, ls, cat, grep
 Assert_file_tools_write_only_in_the_temporary_folder_with_local_work()
@@ -765,7 +765,12 @@ Assert_nothing_is_written_under_git_claude_githooks_or_tools()     // Write, Edi
 Assert_a_push_with_a_changed_check_script_is_refused()
 Assert_origin_and_copy_are_on_main()
 Assert_a_reviewer_gets_a_duplicate_of_origin_and_points_at_it()
-Assert_takeover_makes_a_new_origin()
+Assert_a_reviewer_of_a_taken_over_copy_gets_a_new_origin()
+Assert_a_reviewer_does_not_get_the_writers_instruction_files()
+Assert_a_taken_over_copy_has_the_skills_but_no_origin_and_no_hook()
+Assert_a_copy_made_to_compare_has_the_skills_but_no_origin_and_no_hook()   // what grading compares with
+Assert_grading_installs_no_hook()
+Assert_regrade_with_skills_installs_no_hook()
 Assert_a_skilled_session_commits_despite_a_hostile_git_config()
 Assert_a_skilled_session_loads_the_skills_and_subagents_and_no_plugin()
 Assert_a_skilled_copy_has_no_skills_or_agents_skills_folder()
@@ -1091,6 +1096,18 @@ Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 - [ ] Write `Assert_goose_gets_these_arguments_and_an_empty_home()`, `Assert_the_environment_names_the_proxy_the_responses_path_and_the_context_size()`, `Assert_the_final_text_is_read()` (fixture `goose.json`), `Assert_output_without_an_answer_is_a_wrapper_error()`; see them fail.
 - [ ] Implement; verify against `MockModelServer` that it calls no other model path than `/v1/responses`; run the tests and the check; commit `<KEY> Model benchmark: Goose`.
 
+**As built (Tasks 9B to 9F):**
+
+- The launches are registered in `Sessions/Wrappers/IWrapperLaunch.cs`; `LocalSessions.cs` did not change. `Setup.RefuseUnbuilt` no longer refuses a wrapper, since all six are built.
+- The five share `HomeFolderLaunch.cs` (home folder, environment, the proxy's turn cap, how a session is judged) and `SandboxEnvironment.cs`, which Claude Code's launch uses too. A session is completed when the program ends with exit code 0, its output shows that it came to its end and names no error. The final text may be empty.
+- OpenCode does not start without `limit.output` beside the context size: its config asks for 16384.
+- OpenCode tries again after an error of the server until the time is up (seen for 90 s against the mock server), so such a run is stored with the time cap or the turn cap, not `ModelError`.
+- Qwen Code offers more tools than the plan's `--exclude-tools` named: the schedule, worktree, memory, resource and other-session tools are excluded too.
+- Goose's program is `goose-binary-linux-x64`, as the template names it.
+- Criterion 25: `.fdignore` is added to `Takeover`'s list and its test, since Pi's file search (`fd`) reads it, and to the list in `rules.md`.
+- Pi's `find` and `grep` need `fd` and `rg`, which it does not download when offline. Whether the template holds them was not checked.
+- The mock server's Responses stream now sends the text of an answer as a delta and numbers its events: without the first Qwen Code asked again and again, without the second Goose failed.
+
 ### Task 23A: First stage, its report, the winner and the two best (criteria 17, 20, 21)
 
 **Files:** Create `Running/FirstStage.cs`, `Running/TwoBest.cs`, `Judging/StageReport.cs`; tests `FirstStageTests.cs`, `StageReportTests.cs`; modify `CommandLine.cs` (`--wrappers <list of claude, opencode, codex, pi, qwen, goose> --models <list>`; without `--models` it stops and says that no local model is picked by default), `Running/TicketRun.cs` (resolve a setup without a wrapper), README, the wiki page.
@@ -1191,6 +1208,7 @@ Once for each wrapper other than Claude Code that `winner.txt` or `winner-skills
 
 - [ ] Write `Assert_a_fix_resumes_the_writers_session()`, `Assert_a_review_is_a_new_session()`, `Assert_the_turn_and_time_left_apply_to_the_resumed_call()`; see them fail.
 - [ ] Probe the resume against `MockModelServer` (the second request holds the first answer), implement, verify; commit `<KEY> Model benchmark: resume for the winner`.
+- [ ] Write no settings file through a link the earlier session left in the home, as the file or as a folder above it (`HomeFolderLaunch.Prepare` in `HomeFolderLaunch.cs` follows links today).
 - [ ] Note in the README that changing a launch file makes that wrapper's stage results outdated: a stage report is read before this task, not written again after it.
 
 # Stage 4: the review test

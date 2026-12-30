@@ -89,7 +89,7 @@ With `+skills`, as in `haiku@low+skills`, the model works with this repository's
 - [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md`, the skills with their subagents and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
 - The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It says what replaces real work, such as the ticket for the tracker, and that nobody answers.
 - The writer's last line is `READY` or `BLOCKED <what it needs>`. The runner stores it and answers nothing. After `BLOCKED` no further review is made, and the work is graded as always. After a review, the writer's fix ends with such a line too, and the last one is stored.
-- A reviewer gets [review.md](review.md) as always, with the same skills and a duplicate of `origin.git`.
+- A reviewer gets [review.md](review.md) as always, with the same skills and a duplicate of `origin.git`. Its instruction and settings files are those of the start, whatever the writer changed in them.
 - [Its shell may run more](#what-its-shell-may-run).
 - Subagents run under the same guard, and their tokens count to the role that started them. Their turns do not count toward `--max-turns` (tried with Claude Code 2.1.358).
 
@@ -109,10 +109,16 @@ The runner trusts nothing such a session leaves. It takes only the plain files o
 
 The wrapper is the tool that runs the model. `~<wrapper>` after the setup names it:
 
-| Wrapper | State |
+| Wrapper | Tool |
 |---|---|
 | `claude` | Claude Code, used if none is named and no winner is recorded: of [the first stage](#the-first-stage) for a setup without `+skills`, of [the second stage](#the-second-stage) for one with it |
-| `opencode`, `codex`, `pi`, `qwen`, `goose` | Refused until built. A reviewer for a local writer in one of these is refused too, since its session cannot be resumed for a fix |
+| `opencode` | OpenCode |
+| `codex` | Codex CLI |
+| `pi` | Pi |
+| `qwen` | Qwen Code |
+| `goose` | Goose |
+
+A reviewer for a local writer outside Claude Code is refused, since its session cannot be resumed for a fix.
 
 Another wrapper is another setup, with a result folder of its own. The version of each wrapper is the one [the template](#builds-in-the-sandbox) holds. When it changes, look in the new version for files it reads as instructions, settings or ignore rules, and add those missing to [InstructionFiles](ModelBench/Sandbox/InstructionFiles.cs) and to criterion 25 of the spec.
 
@@ -122,13 +128,19 @@ These parts do the work:
 |---|---|
 | [LocalSessions](ModelBench/Sessions/Wrappers/LocalSessions.cs) | Runs a session in the sandbox, with the proxy open for as long as it takes |
 | [ClaudeCodeLaunch](ModelBench/Sessions/Wrappers/ClaudeCodeLaunch.cs) | How Claude Code is started inside: where the proxy is, the model for its subagents, the context size, an empty settings folder |
+| [HomeFolderLaunch](ModelBench/Sessions/Wrappers/HomeFolderLaunch.cs) | What the other wrappers share: an empty home folder with their settings, and how their session is judged |
+| [OpenCodeLaunch](ModelBench/Sessions/Wrappers/OpenCodeLaunch.cs) | How OpenCode is started inside: the Messages API, the context size, web, task and skill tools off. It asks again after every error of the server, so after 5 in a row the proxy refuses the next request: OpenCode then ends, and the run is stored as an error of the model |
+| [CodexLaunch](ModelBench/Sessions/Wrappers/CodexLaunch.cs) | How Codex CLI is started inside: the Responses API, the context size, no bundled skills, no subagents, no web search |
+| [PiLaunch](ModelBench/Sessions/Wrappers/PiLaunch.cs) | How Pi is started inside: the Messages API, the context size, its file and shell tools only, no extensions, skills or context files |
+| [QwenLaunch](ModelBench/Sessions/Wrappers/QwenLaunch.cs) | How Qwen Code is started inside: the Responses API, the context size, no memory, no tools for subagents, the web, skills, schedules, worktrees or other sessions |
+| [GooseLaunch](ModelBench/Sessions/Wrappers/GooseLaunch.cs) | How Goose is started inside: the Responses API, the context size, only its developer tools. Two skills that come with Goose stay in its instructions |
 | [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID and context size from Ollama at `127.0.0.1:11434` |
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, and counts requests and tokens. It serves the Messages and Responses APIs, not the chat API |
 | [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run |
 
 Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. As a second barrier, turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs. The proxy also refuses a request with an `Origin` header, which only a web page sends.
 
-Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Without skills Claude Code keeps the turn cap itself; with skills the proxy does. A prompt and an answer that together reach the context size count as the context limit.
+Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Without skills Claude Code keeps the turn cap itself; with skills, and for every other wrapper, the proxy does. A prompt and an answer that together reach the context size count as the context limit.
 
 ### The mock server
 
@@ -142,11 +154,11 @@ The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `
 
     dotnet run --project tools/model-bench/ModelBench -- --wrappers claude --models gpt-oss:20b,qwen3:8b
 
-It compares the wrappers on local models: each named wrapper runs each named model once on each of the tickets `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`, without skills or reviewer and with thinking off. Commas separate the names of a list. A Claude model is refused, and no model is picked by default. **Only `claude` is built today**, so no winner can be named yet: that takes two wrappers.
+It compares the wrappers on local models: each named wrapper runs each named model once on each of the tickets `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`, without skills or reviewer and with thinking off. Commas separate the names of a list. A Claude model is refused, and no model is picked by default.
 
 It then shows a report and saves it as `first-stage.md` in the results folder. Per wrapper and model it gives the passed runs, those without a current result, the failures per reason, the turns (requests to the model server) and the tokens.
 
-A winner takes at least two named wrappers, a current result of each for every named model and ticket, and a passed run. The most passed runs win. In a tie Claude Code loses, as the others are free and open source, and among those the fewest input and output tokens win. The winner goes into `winner.txt`, and from then on a local model that names no wrapper uses it. The first two in that order that have a passed run and are not known to lack subagents go into `two-best.txt`, for the second stage. If there is a winner but no two such wrappers, `two-best.txt` is removed. Without a winner both files stay as they were.
+A winner takes at least two named wrappers, a current result of each for every named model and ticket, and a passed run. The most passed runs win. In a tie Claude Code loses, as the others are free and open source, and among those the fewest input and output tokens win. The winner goes into `winner.txt`, and from then on a local model that names no wrapper uses it. The first two in that order that have a passed run and are not known to lack subagents go into `two-best.txt`, for the second stage. If there is a winner but no two such wrappers, `two-best.txt` is removed. Without a winner both files stay as they were. The report also shows, beside the two best, the first two in that order with a passed run whatever their subagents, labelled as not recorded: they are for comparison only.
 
 A run that stores nothing ends the stage, and the report shows what there is. The exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again.
 

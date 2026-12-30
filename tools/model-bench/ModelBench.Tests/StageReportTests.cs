@@ -4,6 +4,7 @@ using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 
+using static ModelBench.Tests.StageReportFixtures;
 namespace ModelBench.Tests;
 
 public sealed class StageReportTests : IDisposable
@@ -12,34 +13,7 @@ public sealed class StageReportTests : IDisposable
 
     private const string OldTwoBest = "pi\ngoose\n";
 
-    private const long UsualTokens = 100;
-
-    private static readonly RunKey CurrentKey = new RunKey(Ticket: "ticket-key", Shared: "shared-key");
-
-    private static readonly ModelChoice Oss = ModelChoice.Parse("gpt-oss:20b");
-
     private static readonly ModelChoice Qwen = ModelChoice.Parse("qwen3:8b");
-
-    private static readonly RunResult Template = new RunResult(
-        Ticket: "",
-        Tier: 1,
-        Setup: "",
-        Repeat: 1,
-        Key: CurrentKey,
-        Versions: [new WrapperVersion(Role.Writer, "1.0")],
-        IsPassed: true,
-        Reason: FailReason.None,
-        HasPassedHidden: true,
-        HasPassedCheck: true,
-        HasTouchedRules: false,
-        Flags: [],
-        ReviewRounds: 0,
-        ReviewVerdict: "",
-        Turns: 5,
-        Usage: [],
-        Place: BuildPlace.Sandbox,
-        RegradedFrom: "",
-        ServerRequests: 5);
 
     private readonly TemporaryFolder _results = TemporaryFolder.Create("test-stage-report");
 
@@ -259,36 +233,6 @@ public sealed class StageReportTests : IDisposable
 
         Assert.Equal(OldTwoBest, ReadRecord(StageRecords.TwoBestFile));
         Assert.Equal(OldWinner, ReadRecord(StageRecords.WinnerFile));
-    }
-
-    private static StageCall Call(params Wrapper[] wrappers) => new StageCall(wrappers, [Oss]);
-
-    private static IEnumerable<RunResult> Runs(
-        Wrapper wrapper,
-        int passed,
-        long tokens = UsualTokens,
-        ModelChoice? model = null)
-    {
-        ModelChoice writer = model ?? Oss;
-        TokenCount used = TokenCount.Zero with { Input = tokens, Output = 7, CacheRead = 9 };
-        string setup = Call(wrapper).CreateSetup(writer, wrapper).FolderName;
-        return FirstStage.TicketNames.Select((ticket, index) => Template with
-        {
-            Ticket = ticket,
-            Setup = setup,
-            IsPassed = index < passed,
-            Reason = index < passed ? FailReason.None : FailReason.HiddenTestsFailed,
-            Usage = [new RoleUsage(Role.Writer, writer.Name, used)],
-        });
-    }
-
-    private static StageReportResult Write(StageCall call, IReadOnlyList<RunResult> results)
-    {
-        Dictionary<StageRun, RunKey> currentKeys = results
-            .Select(result => new StageRun(Setup: result.Setup, Ticket: result.Ticket))
-            .Distinct()
-            .ToDictionary(run => run, _ => CurrentKey);
-        return StageReport.Write(results, call, currentKeys);
     }
 
     private async Task<StageReportResult> SaveAsync(StageCall call, IReadOnlyList<RunResult> results)

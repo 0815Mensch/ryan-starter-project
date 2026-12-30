@@ -19,8 +19,8 @@ public sealed record Transcript(
 
     public static Transcript Read(string output)
     {
-        string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        JsonElement[] events = [.. lines.Select(ReadEvent).OfType<JsonElement>()];
+        string[] lines = JsonReading.SplitLines(output);
+        JsonElement[] events = [.. JsonReading.ReadObjects(output)];
         JsonElement[] messages = [.. SelectMessages(events, "assistant")];
         JsonElement init = SelectType(events, "system").FirstOrDefault(entry => entry.ReadText("subtype") == "init");
         return new Transcript(
@@ -33,19 +33,6 @@ public sealed record Transcript(
             ResultEvent: SelectType(events, "result").Cast<JsonElement?>().LastOrDefault(),
             RateLimit: SelectType(events, "rate_limit_event").Select(ReadRateLimit).LastOrDefault(),
             HasUnreadableLines: events.Length < lines.Length);
-    }
-
-    private static JsonElement? ReadEvent(string line)
-    {
-        try
-        {
-            JsonElement entry = JsonElement.Parse(line);
-            return entry.ValueKind == JsonValueKind.Object ? entry : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 
     private static IEnumerable<JsonElement> SelectType(JsonElement[] events, string type) =>
@@ -94,6 +81,24 @@ public sealed record MessageUsage(string Id, string Model, TokenCount Tokens);
 
 internal static class JsonReading
 {
+    public static string[] SplitLines(string output) =>
+        output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    public static IEnumerable<JsonElement> ReadObjects(string output) =>
+        SplitLines(output).Select(ReadObject).OfType<JsonElement>();
+
+    public static JsonElement ReadValue(string text)
+    {
+        try
+        {
+            return JsonElement.Parse(text);
+        }
+        catch (JsonException)
+        {
+            return default;
+        }
+    }
+
     public static JsonElement Find(this JsonElement element, string name) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out JsonElement value)
             ? value
@@ -121,5 +126,11 @@ internal static class JsonReading
     {
         JsonElement value = element.Find(name);
         return value.ValueKind == JsonValueKind.Array ? value.EnumerateArray() : [];
+    }
+
+    private static JsonElement? ReadObject(string line)
+    {
+        JsonElement entry = ReadValue(line);
+        return entry.ValueKind == JsonValueKind.Object ? entry : null;
     }
 }

@@ -34,6 +34,11 @@ internal static class MockSkills
         WriteBrief(files);
     }
 
+    public static void WriteInstallThatLeaves(string mark, RepositoryFiles files) =>
+        TestFile.Write(
+            Path.Combine(files.Root, ".githooks/install"),
+            $"echo installed >> '{mark.Replace('\\', '/')}'\n");
+
     public static void WriteBrief(RepositoryFiles files) =>
         TestFile.Write(Path.Combine(files.BenchFolder, WriterBrief.FileName), Real.ReadPrompt(WriterBrief.FileName));
 

@@ -1,5 +1,6 @@
 using System.IO.Enumeration;
 using ModelBench.Running;
+using ModelBench.Sandbox;
 
 namespace ModelBench.Copies;
 
@@ -21,26 +22,6 @@ public sealed class Workspace
         AttributesToSkip = FileAttributes.None,
         MatchCasing = MatchCasing.CaseSensitive,
     };
-
-    private static readonly string[] RulesTakenFromParentFolders =
-    [
-        GitFolder,
-        ".globalconfig",
-        "Directory.Build.rsp",
-        "Directory.Build.props",
-        "Directory.Build.targets",
-        "Directory.Solution.props",
-        "Directory.Solution.targets",
-        "Directory.Packages.props",
-        ".editorconfig",
-        "global.json",
-        "nuget.config",
-        "NuGet.config",
-        "NuGet.Config",
-    ];
-
-    private static readonly string[] InstructionsTakenFromParentFolders =
-        ["CLAUDE.md", Path.Combine(".claude", "CLAUDE.md"), Path.Combine(".claude", "rules")];
 
     private readonly StartContent _start;
 
@@ -79,20 +60,31 @@ public sealed class Workspace
         CopyKind kind = CopyKind.WithoutSkills) =>
         Create(new StartContent(files, ticket, kind), workFolder);
 
+    public static Workspace CreateToCompare(
+        RepositoryFiles files,
+        Ticket ticket,
+        TemporaryFolder workFolder,
+        CopyKind comparedWith)
+    {
+        CopyKind kind = comparedWith == CopyKind.WithoutSkills
+            ? CopyKind.WithoutSkills
+            : CopyKind.WithSkillsToCompare;
+        return Create(new StartContent(files, ticket, kind), workFolder);
+    }
+
     public static string LocateCopyFolder(string workFolder) => Path.Combine(workFolder, "copy");
 
     public static string LocateTempFolder(string workFolder) => Path.Combine(workFolder, "tmp");
 
-    public Workspace CreateStartIn(TemporaryFolder workFolder) => Create(_start, workFolder);
-
-    public Workspace CreateStartToReadIn(TemporaryFolder workFolder) =>
-        Create(HasSkills ? _start with { Kind = CopyKind.WithSkillsToRead } : _start, workFolder);
+    public Workspace CreateStartToCompareIn(TemporaryFolder workFolder) =>
+        CreateToCompare(_start.Files, _start.Ticket, workFolder, comparedWith: Kind);
 
     public Workspace Duplicate(TemporaryFolder workFolder)
     {
-        Workspace duplicate = CreateStartIn(workFolder);
-        duplicate.ReplaceFilesWith(this, isKept: _ => false);
-        if (HasSkills)
+        CopyKind kind = Kind == CopyKind.WithSkillsToCompare ? CopyKind.WithSkillsToRead : Kind;
+        Workspace duplicate = Create(_start with { Kind = kind }, workFolder);
+        duplicate.ReplaceFilesWith(this, isKept: InstructionFiles.Contain);
+        if (HasOrigin)
         {
             SkillCopy.FetchOrigin(from: this, to: duplicate);
         }
@@ -143,9 +135,11 @@ public sealed class Workspace
         return Git.Run(Root, environment, "diff", "--cached", "--text", "--no-ext-diff", "--no-textconv", StartTree);
     }
 
+    private bool HasOrigin => Kind is CopyKind.WithSkills or CopyKind.WithSkillsToRead;
+
     private static Workspace Create(StartContent start, TemporaryFolder workFolder)
     {
-        ThrowIfOtherRulesApply(workFolder.Path, start.Kind);
+        ParentFolderRules.ThrowIfAnyApply(workFolder.Path, start.Kind);
         IReadOnlyDictionary<string, string> bench = Git.CreateBenchEnvironment(workFolder);
         Git.ThrowIfTooOld(Git.Run(workFolder.Path, bench, "--version"));
         string startTree = CommitStart(start, workFolder, bench);
@@ -155,7 +149,7 @@ public sealed class Workspace
             startTree: startTree,
             gitEnvironment: bench);
         Directory.CreateDirectory(workspace.TempFolder);
-        if (workspace.HasSkills)
+        if (workspace.HasOrigin)
         {
             SkillCopy.CreateOrigin(workspace);
         }
@@ -202,20 +196,6 @@ public sealed class Workspace
         Git.Run(root, environment, "add", "--all");
         Git.Run(root, Git.WithFixedDate(environment), "commit", "--quiet", "--message", "Start of the ticket");
         return Git.Run(root, environment, "rev-parse", "HEAD^{tree}").Trim();
-    }
-
-    private static void ThrowIfOtherRulesApply(string workFolder, CopyKind kind)
-    {
-        string[] names = kind == CopyKind.WithoutSkills
-            ? RulesTakenFromParentFolders
-            : [.. RulesTakenFromParentFolders, .. InstructionsTakenFromParentFolders];
-        string? found = FileSystemEntries.ListWithParents(new DirectoryInfo(workFolder))
-            .SelectMany(folder => names.Select(name => Path.Combine(folder.FullName, name)))
-            .FirstOrDefault(Path.Exists);
-        if (found is not null)
-        {
-            throw new InvalidOperationException($"No copy below a repository, build rules or instructions: {found}");
-        }
     }
 
     private static void CopyStartFiles(StartContent start, string root)
@@ -353,4 +333,5 @@ public enum CopyKind
     WithoutSkills,
     WithSkills,
     WithSkillsToRead,
+    WithSkillsToCompare,
 }
