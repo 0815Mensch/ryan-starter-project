@@ -162,12 +162,19 @@ public sealed record RuleSource(string Name, string Text)
         || setup.Method == ReviewMethod.Handoff
         || !IsPartOf(".Running.Review");
 
-    private bool IsForTheSkills(Setup setup) => setup.Method switch
-    {
-        ReviewMethod.Handoff => !IsOfTheSubagents,
-        ReviewMethod.Continuous => !IsOfTheHandoff,
-        _ => !(IsOfTheHandoff || IsOfTheSkills || IsOfTheSubagents),
-    };
+    private bool IsForTheSkills(Setup setup) =>
+        IsForTheHomeSkills(setup)
+        && (setup.Method switch
+        {
+            ReviewMethod.Handoff => !IsOfTheSubagents,
+            ReviewMethod.Continuous => !IsOfTheHandoff,
+            _ => !(IsOfTheHandoff || IsOfTheSkills || IsOfTheSubagents),
+        });
+
+    // Only Codex CLI and Pi copy the skills into their home with this helper, so only they count it.
+    private bool IsForTheHomeSkills(Setup setup) =>
+        !IsPartOf(".Wrappers.Skills.HomeSkills.")
+        || (setup.UsesSkills && setup.LocalWrapper is Wrapper.Codex or Wrapper.Pi);
 
     private bool IsOfTheHandoff => IsPartOf(".Running.Handoff") || IsPartOf(".Sessions.ReplyLine.");
 

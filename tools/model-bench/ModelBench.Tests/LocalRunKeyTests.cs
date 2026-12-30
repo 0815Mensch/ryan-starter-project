@@ -60,6 +60,35 @@ public sealed class LocalRunKeyTests : IDisposable
     }
 
     [Theory]
+    [InlineData("gpt-oss:20b+skills~codex")]
+    [InlineData("gpt-oss:20b+skills~pi")]
+    public void Assert_a_changed_home_copy_gives_a_new_key_for_codex_and_pi_with_skills(string its)
+    {
+        const string file = "ModelBench.Sessions.Wrappers.Skills.HomeSkills.cs";
+        RunInputs inputs = CreateInputs(its) with { RuleSources = [new RuleSource(file, "started")] };
+
+        Assert.NotEqual(
+            RunKey.Of(inputs),
+            RunKey.Of(inputs with { RuleSources = [new RuleSource(file, "changed")] }));
+    }
+
+    [Theory]
+    [InlineData("gpt-oss:20b+skills~opencode")]
+    [InlineData("gpt-oss:20b+skills~claude")]
+    [InlineData("haiku/sonnet+skills")]
+    [InlineData("gpt-oss:20b~codex")]
+    [InlineData("gpt-oss:20b~pi")]
+    public void Assert_a_changed_home_copy_keeps_the_key_of_the_other_setups(string other)
+    {
+        const string file = "ModelBench.Sessions.Wrappers.Skills.HomeSkills.cs";
+        RunInputs inputs = CreateInputs(other) with { RuleSources = [new RuleSource(file, "started")] };
+
+        Assert.Equal(
+            RunKey.Of(inputs),
+            RunKey.Of(inputs with { RuleSources = [new RuleSource(file, "changed")] }));
+    }
+
+    [Theory]
     [InlineData("ModelBench.Sessions.Wrappers.Skills.SkillsLaunches.cs")]
     [InlineData("ModelBench.Running.SkillCopy.cs")]
     [InlineData("ModelBench.Running.WriterBrief.cs")]
