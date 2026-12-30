@@ -71,6 +71,8 @@ Fable at high effort solves the ticket [with skills](#with-skills) as a continuo
 
 Else the old `reference.diff` is deleted, the runner says that a person has to look, and the exit code is 1. A usage limit is waited out, [as for a run](#how-a-run-ends), and the ticket is solved again. A stop leaves the old one. After a `BLOCKED` reply there is no further review. Transcripts and the whole change are kept under `bench-results/references/`, apart from the runs. `--builds bwrap` is refused. Test the new reference with [the self-test](#test-the-tickets) and read it.
 
+The solving run is kept with its reviews. While nothing it depends on has changed, [as for a run](#how-a-run-ends) and with `review.md` and the review rules, the next call starts no solving or review session: it reads the stored reply, result and review verdict again and grades the stored change alone again. So a rejection from those three stays: for a new solution, delete the run's folder under `bench-results/references/`.
+
 ## With a reviewer
 
 With a setup such as `haiku@low/opus@high`, the work is reviewed before it is graded:
@@ -153,17 +155,19 @@ These parts do the work:
 | [HomeFolderLaunch](ModelBench/Sessions/Wrappers/HomeFolderLaunch.cs) | What the other wrappers share: an empty home folder with their settings, and how their session is judged |
 | [OpenCodeLaunch](ModelBench/Sessions/Wrappers/OpenCodeLaunch.cs) | How OpenCode is started inside: the Messages API, the context size, web, task and skill tools off. It asks again after every error of the server, so after 5 in a row the proxy refuses the next request: OpenCode then ends, and the run is stored as an error of the model |
 | [OpenCodeSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/OpenCodeSkillsLaunch.cs) | The same with skills: the copy's `AGENTS.md` and `.claude/skills` are read and the skill tool is on, without the skill that comes with OpenCode. Web and task tools stay off |
+| [GooseSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/GooseSkillsLaunch.cs) | Goose with skills: started as without them, since it reads the copy's `AGENTS.md` and `.claude/skills` by itself and has no subagent tool |
 | [SubagentSupport](ModelBench/Sessions/Wrappers/Subagents/SubagentSupport.cs) | Which wrappers can run a continuous worker, and how each gets its subagents |
 | [CodexLaunch](ModelBench/Sessions/Wrappers/CodexLaunch.cs) | How Codex CLI is started inside: the Responses API, the context size, no bundled skills, no subagents, no web search |
 | [CodexSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/CodexSkillsLaunch.cs) | The same with skills: the copy's `AGENTS.md` is read, and its `.claude/skills` are copied into an emptied home, where Codex CLI finds them |
 | [PiLaunch](ModelBench/Sessions/Wrappers/PiLaunch.cs) | How Pi is started inside: the Messages API, the context size, its file and shell tools only, no extensions, skills or context files |
 | [PiSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/PiSkillsLaunch.cs) | The same with skills: each session starts with a fresh home that holds the copy's `.claude/skills`, and the copy's `AGENTS.md` is read. Project files of Pi's own in the copy are not read, and there is no subagent tool |
-| [HomeSkills](ModelBench/Sessions/Wrappers/Skills/HomeSkills.cs) | Copies the copy's `.claude/skills` into a session's home, without following links, for Codex CLI and Pi |
+| [HomeSkills](ModelBench/Sessions/Wrappers/Skills/HomeSkills.cs) | Copies the copy's `.claude/skills` into a session's home, without following links, for Codex CLI, Pi and Qwen Code |
 | [QwenLaunch](ModelBench/Sessions/Wrappers/QwenLaunch.cs) | How Qwen Code is started inside: the Responses API, the context size, no memory, no tools for subagents, the web, skills, schedules, worktrees or other sessions |
+| [QwenSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/QwenSkillsLaunch.cs) | The same with skills: the copy's `AGENTS.md` is read, its `.claude/skills` are copied to `.agents/skills` in the home folder, which is emptied first, and the skill tool is on, without the skills that come with Qwen Code. MCP servers are off, also one the copy names. Web and subagent tools stay off |
 | [GooseLaunch](ModelBench/Sessions/Wrappers/GooseLaunch.cs) | How Goose is started inside: the Responses API, the context size, only its developer tools. Two skills that come with Goose stay in its instructions |
 | [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID, its context size and Ollama's version from Ollama at `127.0.0.1:11434` |
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, counts requests and tokens, and notes a line per request. It serves the Messages and Responses APIs, not the chat API |
-| [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run |
+| [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing |
 
 Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. It changes none of the sampling fields `temperature`, `top_p` and `top_k`. As a second barrier, turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs. The proxy also refuses a request with an `Origin` header, which only a web page sends.
 
@@ -187,17 +191,17 @@ It then shows a report and saves it as `first-stage.md` in the results folder. P
 
 A winner takes at least two named wrappers, a current result of each for every named model and ticket, and a passed run. The most passed runs win. In a tie Claude Code loses, as the others are free and open source, and among those the fewest input and output tokens win. The winner goes into `winner.txt`, and from then on a local model that names no wrapper uses it. The first two in that order that have a passed run and are not known to lack subagents go into `two-best.txt`, for the second stage. If there is a winner but no two such wrappers, `two-best.txt` is removed. Without a winner both files stay as they were. The report also shows, beside the two best, the first two in that order with a passed run whatever their subagents, labelled as not recorded: they are for comparison only.
 
-A run that stores nothing ends the stage, and the report shows what there is. The exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again.
+A run that stores nothing does not end the stage: the next run goes on. Three runs in a row that store nothing end it, and the report shows what there is, with those runs and their reasons at the end. The exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again.
 
 ## The second stage
 
     dotnet run --project tools/model-bench/ModelBench -- --wrappers-skills --models gpt-oss:20b,qwen3:8b
 
-It compares the two wrappers in `two-best.txt` [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are only built for `claude`, `opencode`, `codex` and `pi` today**, so a call with any other recorded wrapper is refused.
+It compares the two wrappers in `two-best.txt` [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are built for every wrapper today:** `claude`, `opencode`, `goose`, `codex`, `pi` and `qwen`.
 
 The report is saved as `second-stage.md`. Like the first stage's report, it shows the table, the order and the winner, but names no two best. No session has subagents: the requests and tokens of the reviewers' sessions count to the run.
 
-With a current result of both wrappers for every named model and ticket, and a passed run, the winner by the order of the first stage goes into `winner-skills.txt`. From then on a setup with `+skills` whose local model names no wrapper uses it. Otherwise the file stays as it was. `winner.txt` and `two-best.txt` are never changed here. A run that stores nothing ends this stage too.
+With a current result of both wrappers for every named model and ticket, and a passed run, the winner by the order of the first stage goes into `winner-skills.txt`. From then on a setup with `+skills` whose local model names no wrapper uses it. Otherwise the file stays as it was. `winner.txt` and `two-best.txt` are never changed here. A run that stores nothing does not end this stage either: three in a row do, as in the first stage.
 
 ## The review test
 
@@ -221,11 +225,11 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
 | A local model causes an error of the server, such as a malformed tool call, or its wrapper fails after the server answered | Stored as failed with `ModelError` or `WrapperError`, not graded |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
-| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone or unable to load the model, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason |
+| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone or unable to load the model, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing |
 
 The exit code is 0 when every run has a stored result, 1 after a stop or a halted ladder and 2 for a wrong call.
 
-After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. Builds start no shared build server.
+After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing. Builds start no shared build server.
 
 A few programs are not found. On Linux: one whose parent has ended and whose environment is empty, overwritten or unreadable, one that keeps replacing itself, or one that belongs to another user. On Windows: one started in the first instant of a run, or through a Windows service.
 
@@ -293,7 +297,7 @@ Set it up once:
         sbx policy init deny-all
         sbx policy allow network localhost:11500
 
-   The preset is global: it holds for every sandbox on your computer, not only the benchmark's. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`.
+   The preset is global: it holds for every sandbox on your computer, not only the benchmark's. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing.
 4. Prepare the template from the repository root. It takes the files of the last commit, and some minutes:
 
         dotnet run tools/model-bench/template/prepare.cs -- <image@sha256:...> <SHA-512 of the .NET SDK>
@@ -301,7 +305,7 @@ Set it up once:
    The image is `docker.io/sbx/shell` with a digest from [its tags](https://hub.docker.com/r/sbx/shell/tags). The SHA-512 is the one of the SDK that `global.json` names, for Linux x64, binaries, shown on the [.NET download page](https://dotnet.microsoft.com/download/dotnet). The script writes `bench-results/template.json` of the repository. The runner reads it there, also with `--results`.
 
 - Prepare the template again when the SDK or a package changes: a sandbox has no network to fetch one from. One with another image, SDK or packages outdates the sandbox results.
-- Before the first session of a ticket, the runner builds the unchanged start in the sandbox. If that fails, it stops and stores nothing.
+- Before the first session of a ticket, the runner builds the unchanged start in the sandbox. If that fails, it stops and stores nothing; in a stage it goes on as in [How a run ends](#how-a-run-ends).
 - A sandbox shares one folder with your computer: the copy, or the work folder for a session. The runner removes the instruction files that the folders above it hold, such as the `AGENTS.md` that `sbx` writes there, and checks the network rules before it runs the command.
 
 ## Grade local results again
@@ -332,7 +336,7 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 | Is not there | The repository, your home, the results, the rest of `/etc`, other programs, any network, your variables, the keys in the kernel's keyring |
 | Rights | An ordinary user without any capability, who cannot make a sandbox of its own. All it started ends with the command |
 
-- Before a session and before each build, the runner looks from inside whether this holds. Before the first session of a ticket it also builds the unchanged start. If one fails, it stops with the reason and stores nothing.
+- Before a session and before each build, the runner looks from inside whether this holds. Before the first session of a ticket it also builds the unchanged start. If one fails, it stops with the reason and stores nothing; in a stage it goes on as in [How a run ends](#how-a-run-ends).
 - The temporary folder (`TMPDIR`) must not lie inside your home, the repository or the results.
 - The kernel refuses the calls for its keyring, for `io_uring` and for sockets other than Unix, IP and netlink ones, since no sandbox folder or network setting closes them. The runner knows the numbers of these calls for x64 and Arm64, and stops on another processor.
 - `dotnet` and `git` must be in `/usr/bin`. A .NET SDK elsewhere is not found.
@@ -354,7 +358,7 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 
 - Start a long call in the background, with the limit of 2 hours that background commands have there.
 - Give `--builds bwrap` or `--builds local`: a cloud session has no `sbx`.
-- An error of the API stops the call. At a usage limit it [waits for the reset](#how-a-run-ends), which may take longer than the 2 hours. After either, give the same command again: it skips the runs that are stored.
+- An error of the API stops the call, or in a stage it goes on as in [How a run ends](#how-a-run-ends). At a usage limit it [waits for the reset](#how-a-run-ends), which may take longer than the 2 hours. After either, give the same command again: it skips the runs that are stored.
 - Make all runs and the report in one container. The results lie on its disk and are gone with it.
 - The runner does not watch how much of the 5-hour limit is used. Between calls, read the last `rate_limit_event` line of the newest transcript: it names the limit, its status and when it resets.
 
@@ -368,8 +372,8 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 | `change.diff` | What the model changed |
 | `check.log` | What both grades printed, and each weakened rule. Empty if the run was not graded |
 | `transcript-1.jsonl` | The standard output of the writer's session. With a reviewer, `transcript-2.jsonl` is the first review, `transcript-3.jsonl` the first fix, and so on |
-| `stopped.jsonl` | The same of the session that ended a run without a result. The next attempt removes it |
 | `requests.log` | Only for a local model: [a line per request](#what-a-run-records) |
+| `unfinished/` | What a run without a result keeps: `change.diff` as it stood before each grade or when the session ended, the transcripts and `requests.log`, `stopped.jsonl` (the last transcript) when a session ended broken or at a usage limit, and `keep-error.txt` if the change could not be read. A run without a result is not counted. A stored result removes the folder, and so does the next attempt of the same run |
 
 `scores/<ticket>/<hash of the change>.json` holds a [score](#score-the-changes), and `scores/findings/<hash>.json` [whether a finding names a planted defect](#match-the-findings).
 

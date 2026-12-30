@@ -79,27 +79,118 @@ public sealed class FirstStageTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_a_run_that_stores_nothing_ends_the_stage()
+    public async Task Assert_three_runs_in_a_row_that_store_nothing_end_the_stage()
     {
         MockSessions broken = new MockSessions(_ => MockSessions.Finish(""));
 
         StageReportResult report = await RunStageAsync(broken, Wrappers);
 
-        Assert.Single(broken.Requests);
+        Assert.Equal(3, broken.Requests.Count);
         Assert.False(report.HasEveryRun);
         Assert.IsType<NoWinner>(report.Winner);
+    }
+
+    [Fact]
+    public async Task Assert_a_run_that_stores_nothing_does_not_end_the_stage()
+    {
+        int calls = 0;
+        MockSessions sessions = new MockSessions(_ =>
+            calls++ == 0 ? MockSessions.Finish("") : MockSessions.ReadFixture("session.jsonl"));
+
+        StageReportResult report = await RunStageAsync(sessions, Wrappers);
+
+        Assert.Equal(StageSetups.Length * FirstStage.TicketNames.Count, sessions.Requests.Count);
+        Assert.Equal(
+            StageSetups.Length * FirstStage.TicketNames.Count - 1,
+            new ResultStore(ResultsFolder).ReadAll().Count);
+        Assert.False(report.HasEveryRun);
+        Assert.Contains(
+            "gpt-oss=20b@nothink on 1-1-due-day-fee: Stopped, nothing stored:",
+            report.Markdown,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_stored_run_starts_the_count_again()
+    {
+        int calls = 0;
+        MockSessions sessions = new MockSessions(_ =>
+            calls++ % 3 == 2 ? MockSessions.ReadFixture("session.jsonl") : MockSessions.Finish(""));
+
+        StageReportResult report = await RunStageAsync(sessions, Wrappers);
+
+        Assert.Equal(StageSetups.Length * FirstStage.TicketNames.Count, sessions.Requests.Count);
+        Assert.Equal(5, new ResultStore(ResultsFolder).ReadAll().Count);
+        Assert.False(report.HasEveryRun);
+    }
+
+    [Fact]
+    public async Task Assert_a_reused_run_starts_the_count_again()
+    {
+        await RunStageAsync(_sessions, Wrappers);
+        DeleteStoredRuns(0, 1, 3, 4);
+        MockSessions broken = new MockSessions(_ => MockSessions.Finish(""));
+
+        StageReportResult report = await RunStageAsync(broken, Wrappers);
+
+        Assert.Equal(4, broken.Requests.Count);
+        Assert.Contains(
+            "gpt-oss=20b@nothink on 3-3-loan-limit: Stopped, nothing stored:",
+            report.Markdown,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_an_invalid_operation_that_a_run_throws_stores_nothing_and_the_stage_goes_on() =>
+        await AssertThrowingRunGoesOnAsync(message => new InvalidOperationException(message));
+
+    [Fact]
+    public async Task Assert_an_io_error_that_a_run_throws_stores_nothing_and_the_stage_goes_on() =>
+        await AssertThrowingRunGoesOnAsync(message => new IOException(message));
+
+    [Fact]
+    public async Task Assert_three_failures_at_the_end_leave_no_run_unattempted()
+    {
+        await RunStageAsync(_sessions, Wrappers);
+        DeleteStoredRuns(13, 14, 15);
+        MockSessions broken = new MockSessions(_ => MockSessions.Finish(""));
+
+        StageReportResult report = await RunStageAsync(broken, Wrappers);
+
+        Assert.Equal(3, broken.Requests.Count);
+        Assert.DoesNotContain("Runs not attempted", report.Markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_the_runs_that_store_nothing_are_listed_at_the_end()
+    {
+        MockSessions broken = new MockSessions(_ => MockSessions.Finish(""));
+
+        StageReportResult report = await RunStageAsync(broken, Wrappers);
+
+        Assert.Contains("## Runs that stored nothing", report.Markdown, StringComparison.Ordinal);
+        Assert.Contains(
+            "- gpt-oss=20b@nothink on 1-1-due-day-fee: Stopped, nothing stored:",
+            report.Markdown,
+            StringComparison.Ordinal);
+        Assert.Contains("Runs not attempted: 13.", report.Markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_cancelled_run_ends_the_stage_at_once()
+    {
+        MockSessions cancelled = new MockSessions(_ => throw new OperationCanceledException());
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => RunStageAsync(cancelled, Wrappers));
+
+        Assert.Single(cancelled.Requests);
     }
 
     [Fact]
     public async Task Assert_a_stopped_stage_still_reports_the_stored_runs_it_did_not_reach()
     {
         await RunStageAsync(_sessions, Wrappers);
-        string first = new ResultStore(ResultsFolder).RunFolder(
-            FirstStage.TicketNames[0],
-            Setup.Parse("gpt-oss:20b@nothink~claude").Resolve(Winners.NoneRecorded),
-            repeat: 1,
-            BuildPlace.Sandbox);
-        Directory.Delete(first, recursive: true);
+        DeleteStoredRuns(0);
         MockSessions broken = new MockSessions(_ => MockSessions.Finish(""));
 
         StageReportResult report = await RunStageAsync(broken, Wrappers);
@@ -207,6 +298,49 @@ public sealed class FirstStageTests : IDisposable
         TicketRun run = new TicketRun(_repository.Files, sessions, MockSessions.LoadModelAsync, options);
         RepeatedRuns repeated = new RepeatedRuns(run, options, TimeProvider.System, _output);
         return new FirstStage(repeated, run, _repository.Files, ResultsFolder).RunAsync(wrappers, Models);
+    }
+
+    private string RunFolderOfPlanned(int planned)
+    {
+        Setup setup = new StageCall(Wrappers, Models).ListSetups().ElementAt(planned / FirstStage.TicketNames.Count);
+        return new ResultStore(ResultsFolder).RunFolder(
+            FirstStage.TicketNames[planned % FirstStage.TicketNames.Count],
+            setup,
+            repeat: 1,
+            BuildPlace.Sandbox);
+    }
+
+    private void DeleteStoredRuns(params int[] planned)
+    {
+        foreach (int run in planned)
+        {
+            Directory.Delete(RunFolderOfPlanned(run), recursive: true);
+        }
+    }
+
+    private async Task AssertThrowingRunGoesOnAsync(Func<string, Exception> thrown)
+    {
+        const string message = "broken\nagain";
+        int calls = 0;
+        MockSessions sessions = new MockSessions(_ =>
+        {
+            if (calls++ == 0)
+            {
+                throw thrown(message);
+            }
+            return MockSessions.ReadFixture("session.jsonl");
+        });
+
+        StageReportResult report = await RunStageAsync(sessions, Wrappers);
+
+        Assert.Equal(StageSetups.Length * FirstStage.TicketNames.Count, sessions.Requests.Count);
+        Assert.Equal(
+            StageSetups.Length * FirstStage.TicketNames.Count - 1,
+            new ResultStore(ResultsFolder).ReadAll().Count);
+        Assert.Contains(
+            "gpt-oss=20b@nothink on 1-1-due-day-fee: Stopped, nothing stored: broken again",
+            report.Markdown,
+            StringComparison.Ordinal);
     }
 
     private Task<ExitCode> CallAsync(params string[] arguments) =>

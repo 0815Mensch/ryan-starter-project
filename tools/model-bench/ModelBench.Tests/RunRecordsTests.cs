@@ -123,7 +123,7 @@ public sealed class RunRecordsTests
         TicketRunOutcome outcome = await run.RunAsync();
 
         Assert.IsNotType<Stored>(outcome);
-        string[] line = Assert.Single(ReadLog(run));
+        string[] line = Assert.Single(ReadLog(run, $"{RunRecord.UnfinishedFolder}/{RequestsFile}"));
         Assert.Equal(["-", "-", "502"], [line[1], line[2], line[4]]);
     }
 
@@ -297,9 +297,9 @@ public sealed class RunRecordsTests
         Matches: [],
         new CurrentCases([]));
 
-    private static string[][] ReadLog(MockLocalRun run) =>
+    private static string[][] ReadLog(MockLocalRun run, string name = RequestsFile) =>
     [
-        .. run.ReadRunFile(RequestsFile)
+        .. run.ReadRunFile(name)
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.TrimEnd('\r').Split('\t')),
     ];

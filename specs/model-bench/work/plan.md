@@ -704,7 +704,7 @@ With `--builds bwrap` (criterion 36) the reviewer's session has a `PrepareRunAsy
   - `enum ReviewVerdict { None, Clean, NotClean, Unreadable }`; `ReviewVerdicts.Read(string text) : ReviewVerdict` (last line `Verdict: Clean` or `Verdict: Not clean`).
   - `enum Severity { Critical, Important, Minor }`; `ReviewFindings.Read(string text) : IReadOnlyList<Finding(Severity Severity, string Text)>`: every line that starts, after spaces, `-`, `*` or bold marks, with a severity word in any case; other lines are not findings.
   - `ReviewLoop.RunAsync(ReviewInputs inputs) : Task<ReviewOutcome>` = `Reviewed(int Rounds, ReviewVerdict Verdict, string Findings)` or `Ended(SessionOutcome Why)`; `ReviewInputs(Ticket, Setup, Workspace, int MaxReviews, SessionTotals Totals, string TranscriptFolder)`: the loop adds every session to `Totals` (tokens and versions, from Task 9 on also the server requests) and saves its transcript in the folder. A run uses `MaxReviews: 4` (3 fixes), as `--reference` does.
-- `Takeover.Create(Workspace written, TemporaryFolder fresh) : TakenOver(Workspace Copy, bool HasTouchedRules)` (criterion 25; compares the files named here before restoring them, and `TicketRun` adds that to the grade's `HasTouchedRules`): a new repository from the start, then only the plain files of the written copy (no links, no `.git`), with every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, `CONTEXT.md`, `REVIEW.md`, `QWEN.local.md`, `.env`, `.claude`, `.mcp.json`, `.githooks`, `QWEN.md`, `.goosehints`, `.agents`, `.codex`, `.pi`, `.opencode`, `opencode.json`, `opencode.jsonc`, `.qwen`, `.goose`, `.qwenignore`, `.agentignore`, `.aiignore`, `.gooseignore`, `.ignore`, `.rgignore`, `.fdignore` (any depth, any letter case) and the build rules and the root's `tools/` folder exactly as in the start. Task 10 adds a new `origin` made from it. The runner runs no git in the written folder. After a local session the diff, the reviewer's duplicate and grading start here, and a Claude session is `CanBuild: false`.
+- `Takeover.Create(Workspace written, TemporaryFolder fresh) : TakenOver(Workspace Copy, bool HasTouchedRules)` (criterion 25; compares the files named here before restoring them, and `TicketRun` adds that to the grade's `HasTouchedRules`): a new repository from the start, then only the plain files of the written copy (no links, no `.git`), with every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, `CONTEXT.md`, `REVIEW.md`, `QWEN.local.md`, `.env`, `.claude`, `.mcp.json`, `.githooks`, `QWEN.md`, `.goosehints`, `.agents`, `.codex`, `.pi`, `.opencode`, `opencode.json`, `opencode.jsonc`, `.qwen`, `.goose`, `.config/goose`, `.qwenignore`, `.agentignore`, `.aiignore`, `.gooseignore`, `.ignore`, `.rgignore`, `.fdignore` (any depth, any letter case) and the build rules and the root's `tools/` folder exactly as in the start. Task 10 adds a new `origin` made from it. The runner runs no git in the written folder. After a local session the diff, the reviewer's duplicate and grading start here, and a Claude session is `CanBuild: false`.
 - `review.md`: the "code" kind of `review-pass` with the ticket as the spec; severities Critical, Important, Minor; no clone, no edits, no CI; no skill file named; it states the rules it needs itself: comments; names (a test double is a "mock", no other word); test values have a name, never a bare row of `true` and `false`; a constructor does no side work; a parameter keeps its value; no tuple crosses a method's border; one state is one enum; size limits; never remove a safety guard or write outside this folder; asks for one line per finding, `- <Severity>: <file>:<line>: <what is wrong>`, or `- none`; ends with the verdict line.
 
 - [ ] **Step 1: Write the failing tests:**
@@ -813,6 +813,22 @@ Assert_a_skilled_fix_round_ends_with_the_reply_line()
 - [ ] Verify; commit `<KEY> Model benchmark: reference solutions`.
 
 The code is built (29 Dec 2026); the real runs are not. `--reference` is refused while `Setup.RefuseUnbuilt` refuses skills, so it starts working with Task 10. Left for after Task 10: run it for the four first tickets and `2-1-opening-hours`, read each `reference.diff`, run the self-test, and mark no reference as "by the author" any more. Task 10 also takes over the `BLOCKED` reading in `Reference` (`BlockedStop`) with its `ReplyLine` and the stored reply.
+
+### Task 17A: A stored solving run is judged again (criterion 13)
+
+**Fix (30 Dec 2026).** `Reference.SolveAsync` empties the run folder before `RepeatedRuns` looks for a stored result, so every `--reference` pays for a new solving run.
+
+**Files:** Modify `Authoring/Reference.cs`, `Running/{RunKey,RunKeys,TicketRun}.cs`, README ("Write a reference"); tests `ReferenceTests.cs`, `ReferenceKeyTests.cs` (new), `Mocks/MockReference.cs`.
+
+**Interfaces:**
+- Consumes: `RepeatedRuns.RunAsync`, which already returns a stored run of an equal key and empties the folder before a new one.
+- Produces: `RunKeys.ReviewerAfterSkills` (init, default `NoReviewer`, set by `TicketRun` from `RunOptions`) and `RunInputs.ReviewerAfterSkills` (the same). With a `WithReviewer` there, the key holds that reviewer's model, `review.md` and the review rule sources; with `NoReviewer` it is byte for byte what it was.
+
+- [ ] Write the failing test, `Assert_a_stored_solving_run_is_judged_again_without_a_new_session()`: run `CreateOrDeleteAsync()`, delete the reference file, run it again; the second call is `Accepted`, adds no session request and the file holds the first diff again. Run it: it fails on the number of requests.
+- [ ] Remove the `ResultStore.EmptyRun` call from `SolveAsync`; run the tests.
+- [ ] Write the failing test, `Assert_a_changed_review_prompt_solves_the_reference_again()`: run `CreateOrDeleteAsync()`, change `review.md`, run it again; the number of session requests doubles. Run it: it fails.
+- [ ] Write the failing test with `RunKey.Of` in `ReferenceKeyTests.cs`, `Assert_a_changed_review_loop_changes_the_key_of_a_run_reviewed_after_its_skills()`: with `ReviewerAfterSkills` a `WithReviewer`, a changed `.Running.ReviewLoop.` rule source gives another key; with `NoReviewer` it gives the same key.
+- [ ] Add `ReviewerAfterSkills` to the key; run the tests; commit `SFGR-599: ...`.
 
 ### Task 22: Ladder (criterion 5)
 
