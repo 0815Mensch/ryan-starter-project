@@ -10,7 +10,7 @@ internal sealed class MockStartCheck : IStartCheck
 
     public string Failure { get; init; } = "";
 
-    public Task CheckAsync(StartCheckRequest request)
+    public Task ThrowIfStartFailsAsync(StartCheckRequest request)
     {
         _requests.Add(request);
         return Failure.Length == 0

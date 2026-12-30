@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Http;
 
 namespace ModelBench.Running;
 
-// One answer of a mock model in the shape of the Messages API, whole or as a stream.
 internal sealed record MockReply(JsonObject Block, JsonObject StartBlock, JsonObject Delta, string StopReason)
 {
     private const string TextType = "text";

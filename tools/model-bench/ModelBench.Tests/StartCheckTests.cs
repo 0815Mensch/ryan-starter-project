@@ -30,7 +30,7 @@ public sealed class StartCheckTests : IDisposable
         MockBuildHost host = MockBuildHost.Answering(new Ran(new Finished(ExitCode: 1, BuildError, Errors: "")));
 
         InvalidOperationException stop = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new StartCheck(sessions).CheckAsync(CreateRequest(host, SkillSet.None)));
+            () => new StartCheck(sessions).ThrowIfStartFailsAsync(CreateRequest(host, SkillSet.None)));
 
         Assert.StartsWith(Failure, stop.Message, StringComparison.Ordinal);
         Assert.Contains(BuildError, stop.Message, StringComparison.Ordinal);
@@ -48,7 +48,7 @@ public sealed class StartCheckTests : IDisposable
         });
         MockSessions sessions = new MockTrialSession().CreateSessions();
 
-        await new StartCheck(sessions).CheckAsync(CreateRequest(host));
+        await new StartCheck(sessions).ThrowIfStartFailsAsync(CreateRequest(host));
 
         Assert.Equal(["build"], Assert.Single(builds).Arguments);
         Assert.Empty(sessions.Requests);
@@ -59,7 +59,7 @@ public sealed class StartCheckTests : IDisposable
     {
         MockSessions sessions = new MockTrialSession().CreateSessions();
 
-        await new StartCheck(sessions).CheckAsync(
+        await new StartCheck(sessions).ThrowIfStartFailsAsync(
             CreateRequest(MockBuildHost.Passing, SkillSet.None, SkillSet.WithoutSubagents));
 
         Assert.Equal(
@@ -68,11 +68,28 @@ public sealed class StartCheckTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_only_a_mode_with_skills_gets_a_copy_with_them()
+    {
+        MockTrialSession session = new MockTrialSession();
+
+        await new StartCheck(session.CreateSessions()).ThrowIfStartFailsAsync(
+            CreateRequest(MockBuildHost.Passing, SkillSet.None, SkillSet.WithoutSubagents, SkillSet.Full));
+
+        Assert.Equal([false, true, true], session.CopiesWithSkills);
+    }
+
+    [Fact]
+    public void Assert_a_review_test_in_bubblewrap_is_tried_without_skills_only() =>
+        Assert.Equal(
+            [SkillSet.None],
+            StartCheckRequest.ListTrialSkills([ModelChoice.Parse("haiku")], BuildPlace.Bubblewrap));
+
+    [Fact]
     public async Task Assert_the_trial_session_is_haiku_at_low_with_5_turns_and_5_minutes()
     {
         MockSessions sessions = new MockTrialSession().CreateSessions();
 
-        await new StartCheck(sessions).CheckAsync(CreateRequest(MockBuildHost.Passing, SkillSet.None));
+        await new StartCheck(sessions).ThrowIfStartFailsAsync(CreateRequest(MockBuildHost.Passing, SkillSet.None));
 
         SessionRequest request = Assert.Single(sessions.Requests);
         Assert.Equal(new ModelChoice(Name: "haiku", Level: "low"), request.Model);
@@ -85,7 +102,7 @@ public sealed class StartCheckTests : IDisposable
     {
         MockSessions sessions = new MockTrialSession().CreateSessions();
 
-        await new StartCheck(sessions).CheckAsync(CreateRequest(MockBuildHost.Passing, SkillSet.None));
+        await new StartCheck(sessions).ThrowIfStartFailsAsync(CreateRequest(MockBuildHost.Passing, SkillSet.None));
 
         IReadOnlyDictionary<string, string> variables = Assert.Single(sessions.Requests).ExtraEnvironment;
         Assert.StartsWith("http://127.0.0.1:", variables["ANTHROPIC_BASE_URL"], StringComparison.Ordinal);
@@ -130,7 +147,7 @@ public sealed class StartCheckTests : IDisposable
         StartCheck check = new StartCheck(session.CreateSessions());
 
         InvalidOperationException stop = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => check.CheckAsync(CreateRequest(MockBuildHost.Passing, SkillSet.None)));
+            () => check.ThrowIfStartFailsAsync(CreateRequest(MockBuildHost.Passing, SkillSet.None)));
 
         Assert.StartsWith(Failure, stop.Message, StringComparison.Ordinal);
         return stop.Message;

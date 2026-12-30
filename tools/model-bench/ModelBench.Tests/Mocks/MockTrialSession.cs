@@ -18,10 +18,13 @@ internal sealed record MockTrialSession
 
     public string End { get; init; } = "completed";
 
+    public List<bool> CopiesWithSkills { get; } = [];
+
     public MockSessions CreateSessions() => new MockSessions(Work);
 
     private Finished Work(SessionRequest request)
     {
+        CopiesWithSkills.Add(Directory.Exists(Path.Combine(request.Folder, ".claude", "agents")));
         JsonObject input = new JsonObject { ["command"] = OneCallMockModel.Command };
         if (IsCallMade && IsCallGuarded)
         {

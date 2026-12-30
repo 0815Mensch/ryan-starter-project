@@ -6,8 +6,6 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Running;
 
-// Before the first session of a call, finds what would else show only after it: a place that cannot
-// build, a guard that does not see a command and a session that does not end as it should.
 public sealed class StartCheck(ISessionRunner sessions) : IStartCheck
 {
     private const string Failure = "The start check";
@@ -32,7 +30,7 @@ public sealed class StartCheck(ISessionRunner sessions) : IStartCheck
         new SourceFile("Trivial.cs", "public static class Trivial { }"u8.ToArray()),
     ];
 
-    public async Task CheckAsync(StartCheckRequest request)
+    public async Task ThrowIfStartFailsAsync(StartCheckRequest request)
     {
         await BuildTrivialProjectAsync(request.Options);
         await using OneCallMockModel mockModel = await OneCallMockModel.StartAsync();
@@ -55,30 +53,24 @@ public sealed class StartCheck(ISessionRunner sessions) : IStartCheck
         BuildRun run = await options.BuildHost.RunAsync(copy.Root, build);
         if (run is not Ran { Outcome: Finished { ExitCode: 0 } })
         {
-            throw new InvalidOperationException($"{Failure}: a trivial project does not build. {run}");
+            throw new InvalidOperationException($"{Failure}: a trivial project does not build. {Describe(run)}");
         }
     }
 
-    private static void ThrowIfFailed(SessionOutcome outcome, TrialSessions trial, string guardLog)
+    private static string Describe(BuildRun run) => run switch
     {
-        if (outcome is not Completed)
-        {
-            throw new InvalidOperationException($"{Failure}: a trial session did not end as completed. {outcome}");
-        }
+        Ran { Outcome: Finished finished } => $"{finished.Output}{finished.Errors}",
+        Ran { Outcome: TimedOut } => "It reached the time limit of a build.",
+        Lost lost => lost.Why,
+        _ => $"{run}",
+    };
 
-        if (GuardLog.ReadCalls(guardLog).All(entry => entry.Call.Id != OneCallMockModel.CallId))
-        {
-            throw new InvalidOperationException(
-                $"{Failure}: the guard log does not hold its Bash call, `{OneCallMockModel.Command}`.");
-        }
-
-        ToolResult? result = trial.Results.FirstOrDefault(entry => entry.CallId == OneCallMockModel.CallId);
-        if (result is not { IsError: false })
-        {
-            throw new InvalidOperationException(
-                $"{Failure}: its Bash call, `{OneCallMockModel.Command}`, failed. {result?.Text}");
-        }
-    }
+    private static string Describe(SessionOutcome outcome) => outcome switch
+    {
+        ModelFailed failed => $"{failed.Reason}",
+        Broken broken => broken.Reason,
+        _ => $"{outcome}",
+    };
 
     private async Task TrySessionAsync(StartCheckRequest request, SkillSet skills, string address)
     {
@@ -100,6 +92,28 @@ public sealed class StartCheck(ISessionRunner sessions) : IStartCheck
         SessionOutcome outcome = await session.AskAsync($"Run {OneCallMockModel.Command}, then answer: ok");
 
         ThrowIfFailed(outcome, trial, session.GuardLogFile);
+    }
+
+    private static void ThrowIfFailed(SessionOutcome outcome, TrialSessions trial, string guardLog)
+    {
+        if (outcome is not Completed)
+        {
+            throw new InvalidOperationException(
+                $"{Failure}: a trial session did not end as completed. {Describe(outcome)}");
+        }
+
+        if (GuardLog.ReadCalls(guardLog).All(entry => entry.Call.Id != OneCallMockModel.CallId))
+        {
+            throw new InvalidOperationException(
+                $"{Failure}: the guard log does not hold its Bash call, `{OneCallMockModel.Command}`.");
+        }
+
+        ToolResult? result = trial.Results.FirstOrDefault(entry => entry.CallId == OneCallMockModel.CallId);
+        if (result is not { IsError: false })
+        {
+            throw new InvalidOperationException(
+                $"{Failure}: its Bash call, `{OneCallMockModel.Command}`, failed. {result?.Text}");
+        }
     }
 
     private sealed class TrialSessions(ISessionRunner inner, IReadOnlyDictionary<string, string> variables)
@@ -126,10 +140,9 @@ public sealed class StartCheck(ISessionRunner sessions) : IStartCheck
 
 public interface IStartCheck
 {
-    Task CheckAsync(StartCheckRequest request);
+    Task ThrowIfStartFailsAsync(StartCheckRequest request);
 }
 
-// TrialSkills: one trial session for each entry, the launch mode of a session with these skills.
 public sealed record StartCheckRequest(
     RepositoryFiles Files,
     Ticket Ticket,

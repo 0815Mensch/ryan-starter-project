@@ -1,4 +1,3 @@
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -6,7 +5,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using ModelBench.Copies;
 
@@ -168,9 +166,7 @@ internal sealed class LaunchListener : IAsyncDisposable
 
     public static async Task<LaunchListener> StartAsync()
     {
-        WebApplicationBuilder builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
-        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port: 0));
-        WebApplication application = builder.Build();
+        WebApplication application = LoopbackApplication.Create();
         LaunchListener listener = new LaunchListener(application);
         application.Run(listener.KeepFirstAndRefuseAsync);
         await application.StartAsync();

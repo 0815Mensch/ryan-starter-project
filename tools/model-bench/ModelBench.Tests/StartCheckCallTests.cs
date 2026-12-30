@@ -49,7 +49,7 @@ public sealed class StartCheckCallTests : IDisposable
     [Fact]
     public async Task Assert_the_start_check_gets_the_modes_of_the_Claude_setups()
     {
-        StartCheckRequest request = await ReadRequestAsync(
+        StartCheckRequest request = await ReadRequestOfStoppedCallAsync(
             "haiku", "haiku+skills", "gpt-oss:20b");
 
         Assert.Equal([SkillSet.None, SkillSet.WithoutSubagents], request.TrialSkills);
@@ -58,7 +58,7 @@ public sealed class StartCheckCallTests : IDisposable
     [Fact]
     public async Task Assert_local_setups_get_no_trial_session()
     {
-        StartCheckRequest request = await ReadRequestAsync("gpt-oss:20b");
+        StartCheckRequest request = await ReadRequestOfStoppedCallAsync("gpt-oss:20b");
 
         Assert.Empty(request.TrialSkills);
     }
@@ -66,7 +66,7 @@ public sealed class StartCheckCallTests : IDisposable
     [Fact]
     public async Task Assert_a_Claude_reviewer_of_a_local_writer_gets_a_trial_session()
     {
-        StartCheckRequest request = await ReadRequestAsync("gpt-oss:20b/haiku");
+        StartCheckRequest request = await ReadRequestOfStoppedCallAsync("gpt-oss:20b/haiku");
 
         Assert.Equal([SkillSet.None], request.TrialSkills);
     }
@@ -74,7 +74,7 @@ public sealed class StartCheckCallTests : IDisposable
     [Fact]
     public async Task Assert_the_start_check_of_a_review_test_gets_both_modes()
     {
-        StartCheckRequest request = await ReadRequestAsync("--review-test", "haiku", "--builds", "local");
+        StartCheckRequest request = await ReadRequestOfStoppedCallAsync("--review-test", "haiku", "--builds", "local");
 
         Assert.Equal([SkillSet.None, SkillSet.Full], request.TrialSkills);
     }
@@ -82,7 +82,7 @@ public sealed class StartCheckCallTests : IDisposable
     [Fact]
     public async Task Assert_the_start_check_of_a_local_review_test_gets_no_trial_session()
     {
-        StartCheckRequest request = await ReadRequestAsync("--review-test", "gpt-oss:20b");
+        StartCheckRequest request = await ReadRequestOfStoppedCallAsync("--review-test", "gpt-oss:20b");
 
         Assert.Empty(request.TrialSkills);
     }
@@ -90,7 +90,7 @@ public sealed class StartCheckCallTests : IDisposable
     [Fact]
     public async Task Assert_the_start_check_of_reference_is_continuous()
     {
-        StartCheckRequest request = await ReadRequestAsync("--reference", "--builds", "local");
+        StartCheckRequest request = await ReadRequestOfStoppedCallAsync("--reference", "--builds", "local");
 
         Assert.Equal([SkillSet.Full], request.TrialSkills);
     }
@@ -100,8 +100,8 @@ public sealed class StartCheckCallTests : IDisposable
     {
         _repository.AddTicket(SecondTicket);
 
-        StartCheckRequest first = await ReadRequestAsync("haiku", "--builds", "local");
-        StartCheckRequest named = await ReadRequestAsync(
+        StartCheckRequest first = await ReadRequestOfStoppedCallAsync("haiku", "--builds", "local");
+        StartCheckRequest named = await ReadRequestOfStoppedCallAsync(
             "haiku", "--builds", "local", "--ticket", MockRepository.TicketName);
 
         Assert.Equal(SecondTicket, first.Ticket.Name);
@@ -137,8 +137,7 @@ public sealed class StartCheckCallTests : IDisposable
         Assert.Empty(check.Requests);
     }
 
-    // The check fails, so that the call ends before it loads a model or starts a session.
-    private async Task<StartCheckRequest> ReadRequestAsync(params string[] arguments)
+    private async Task<StartCheckRequest> ReadRequestOfStoppedCallAsync(params string[] arguments)
     {
         MockStartCheck check = new MockStartCheck { Failure = Failure };
         await CallAsync(check, arguments);

@@ -1,13 +1,10 @@
-using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using ModelBench.Sessions;
 
 namespace ModelBench.Running;
 
-// The model of the start check: it asks for one shell command and then ends its turn.
 public sealed class OneCallMockModel : IAsyncDisposable
 {
     public const string CallId = "toolu_start_check";
@@ -24,9 +21,7 @@ public sealed class OneCallMockModel : IAsyncDisposable
 
     public static async Task<OneCallMockModel> StartAsync()
     {
-        WebApplicationBuilder builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
-        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port: 0));
-        WebApplication application = builder.Build();
+        WebApplication application = LoopbackApplication.Create();
         application.Run(AnswerAsync);
         await application.StartAsync();
         return new OneCallMockModel(application);

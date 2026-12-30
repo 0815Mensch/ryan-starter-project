@@ -267,7 +267,7 @@ public sealed class CommandLine(
         RunOptions runOptions = CreateOptions(command, files) with { Store = store };
         SolverSessions solvers = new SolverSessions(sessions, resolveModelAsync, TimeProvider.System);
         Reference reference = new Reference(files, solvers, runOptions, output);
-        await CheckStartAsync(command, files, runOptions, [Reference.SolvingSetup.WriterSkills]);
+        await ThrowIfStartFailsAsync(command, files, runOptions, [Reference.SolvingSetup.WriterSkills]);
         bool isDone = await reference.CreateOrDeleteAllAsync(SelectTickets(command, files));
         return isDone ? ExitCode.Done : ExitCode.Stopped;
     }
@@ -287,7 +287,7 @@ public sealed class CommandLine(
         Ticket[] named = FindTickets(command.TicketNames, files);
         RunOptions options = CreateOptions(command, files);
         using LocalModels models = new LocalModels(ModelServer);
-        await CheckStartAsync(command, files, options, StartCheckRequest.ListTrialSkills(command.Setups));
+        await ThrowIfStartFailsAsync(command, files, options, StartCheckRequest.ListTrialSkills(command.Setups));
         ISessionRunner runner = CreateRunner(command.Setups.Any(setup => setup.HasLocalRole), models, files);
         TicketRun run = new TicketRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
         RepeatedRuns repeated = new RepeatedRuns(run, options, TimeProvider.System, output);
@@ -303,12 +303,12 @@ public sealed class CommandLine(
         return isDone ? ExitCode.Done : ExitCode.Stopped;
     }
 
-    private Task CheckStartAsync(
+    private Task ThrowIfStartFailsAsync(
         RunCommand command,
         RepositoryFiles files,
         RunOptions options,
         IEnumerable<SkillSet> trialSkills) =>
-        StartCheck.CheckAsync(new StartCheckRequest(
+        StartCheck.ThrowIfStartFailsAsync(new StartCheckRequest(
             files,
             SelectTickets(command, files)[0],
             options,
@@ -324,7 +324,7 @@ public sealed class CommandLine(
         call.ThrowIfNotPossibleIn(command.Builds);
         RunOptions options = CreateOptions(command, files);
         IEnumerable<SkillSet> trialSkills = StartCheckRequest.ListTrialSkills(call.Reviewers, command.Builds);
-        await CheckStartAsync(command, files, options, trialSkills);
+        await ThrowIfStartFailsAsync(command, files, options, trialSkills);
         using LocalModels models = new LocalModels(ModelServer);
         ReviewBench bench = new ReviewBench(
             Files: files,

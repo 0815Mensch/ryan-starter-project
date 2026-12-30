@@ -1776,7 +1776,7 @@ Assert_other_use_of_the_dotnet_folders_in_a_command_is_found()           // rm, 
 **New, from a gap review of 30 Dec 2026 (SFGR-602):** build, guard and session-end faults showed only after the first session.
 
 **Files** (under `tools/model-bench/`):
-- Create: `ModelBench/Running/StartCheck.cs`, `ModelBench/Running/OneCallMockModel.cs`, `ModelBench/Running/MockReply.cs`, `ModelBench.Tests/StartCheckTests.cs`, `ModelBench.Tests/StartCheckCallTests.cs`, `ModelBench.Tests/Mocks/MockTrialSession.cs`, `ModelBench.Tests/Mocks/MockCommandLine.cs`, `ModelBench.Tests/OneCallMockModelTests.cs`, `ModelBench.Tests/Mocks/MockStartCheck.cs`
+- Create: `ModelBench/Running/StartCheck.cs`, `ModelBench/Running/OneCallMockModel.cs`, `ModelBench/Running/MockReply.cs`, `ModelBench/Sessions/LoopbackApplication.cs`, `ModelBench.Tests/StartCheckTests.cs`, `ModelBench.Tests/StartCheckCallTests.cs`, `ModelBench.Tests/Mocks/MockTrialSession.cs`, `ModelBench.Tests/Mocks/MockCommandLine.cs`, `ModelBench.Tests/OneCallMockModelTests.cs`, `ModelBench.Tests/Mocks/MockStartCheck.cs`
 - Create also: `ModelBench/Sessions/MockModelVariables.cs`
 - Modify: `ModelBench/CommandLine.cs`, `ModelBench/Running/RoleSession.cs`, `ModelBench/Running/ReviewTest.cs`, `ModelBench/Sessions/LaunchCheck.cs`, `ModelBench/Sessions/Setup.cs`, `ModelBench/Running/RunKey.cs`, `README.md`, the tests that construct a `CommandLine` that starts sessions
 
@@ -1785,7 +1785,7 @@ No file of this task is in `Grading/`, `Guard/`, `Sessions/ClaudeCommand.cs` or 
 **Interfaces:**
 - Consumes: `IBuildHost.RunAsync`, `GradingCopy.Create(IEnumerable<SourceFile>)`, `RoleSessions.OpenAsync(RoleStart.OfWriter(...), RunRecord)`, `GuardLog.ReadCalls`, `ISessionRunner`.
 - Produces:
-  - `interface IStartCheck { Task CheckAsync(StartCheckRequest request); }`
+  - `interface IStartCheck { Task ThrowIfStartFailsAsync(StartCheckRequest request); }`
   - `record StartCheckRequest(RepositoryFiles Files, Ticket Ticket, RunOptions Options, IReadOnlyList<SkillSet> TrialSkills)`, one session for each entry, none: the build only. The `SkillSet` is the launch mode of criterion 43. `CommandLine` takes them from `Setup.WriterSkills` of the setups with a Claude role (`Setup.HasClaudeRole`, which `RunKey` uses too), for `--reference` from `Reference.SolvingSetup.WriterSkills`, and for `--review-test` with a Claude reviewer from `ReviewTest.ListSkillSets(place)`: `None` and, outside bubblewrap, `Full`. `CommandLine` picks `Ticket`: the call's first named ticket, else the first ticket
   - `sealed class StartCheck(ISessionRunner sessions) : IStartCheck`: its trial sessions use the model `haiku` at `low` and `request.Options` with `Limits.Turns` 5 and `Limits.SessionMinutes` 5 (not the call's usual 200 and 60). A failure is an `InvalidOperationException` whose message begins `The start check`.
   - `MockModelVariables.For(string address, string homeFolder)`: `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN=none`, `CLAUDE_CONFIG_DIR`, `NO_PROXY` and `no_proxy=127.0.0.1`, used by `LaunchCheck` and `StartCheck`.
@@ -1811,6 +1811,8 @@ Assert_each_mode_of_the_call_gets_its_own_session()              // None, Withou
 Assert_a_call_the_guard_did_not_see_stops()
 Assert_a_session_without_the_call_in_the_guard_log_stops()
 Assert_a_session_that_does_not_end_as_completed_stops()
+Assert_only_a_mode_with_skills_gets_a_copy_with_them()
+Assert_a_review_test_in_bubblewrap_is_tried_without_skills_only()
 Assert_a_Bash_call_that_failed_stops()                           // the message holds the result's text
 Assert_the_trial_session_is_haiku_at_low_with_5_turns_and_5_minutes() // without skills: 5 and 5
 Assert_the_trial_session_reaches_the_mock_model_without_a_proxy()     // NO_PROXY and no_proxy
