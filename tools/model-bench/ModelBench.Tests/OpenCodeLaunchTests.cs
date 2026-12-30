@@ -56,6 +56,7 @@ public sealed class OpenCodeLaunchTests : IDisposable
             provider.GetProperty("options").GetProperty("baseURL").ToString());
         JsonElement limit = provider.GetProperty("models").GetProperty(MockModelServer.Model).GetProperty("limit");
         Assert.Equal(MockModelServer.ContextSize, limit.GetProperty("context").GetInt32());
+        Assert.Equal(16_384, limit.GetProperty("output").GetInt32());
         Assert.Equal($"bench/{MockModelServer.Model}", config.GetProperty("small_model").ToString());
         Assert.False(config.GetProperty("autoupdate").GetBoolean());
     }
@@ -91,6 +92,26 @@ public sealed class OpenCodeLaunchTests : IDisposable
     [Fact]
     public void Assert_output_without_an_ended_step_is_a_wrapper_error() =>
         Assert.IsType<Broken>(_launch.Read(MockWrapperSession.End("")).Outcome);
+
+    [Fact]
+    public void Assert_a_run_cut_off_before_its_last_step_ends_is_a_wrapper_error()
+    {
+        string output = string.Join(
+            '\n',
+            Fixture.Read("opencode.jsonl").Split('\n').Where(line => !line.Contains("\"step_finish\"")));
+
+        Assert.IsType<Broken>(_launch.Read(MockWrapperSession.End(output)).Outcome);
+    }
+
+    [Fact]
+    public void Assert_a_last_step_that_ends_for_tool_calls_is_a_wrapper_error()
+    {
+        string output = string.Join(
+            '\n',
+            Fixture.Read("opencode.jsonl").Split('\n').Where(line => !line.Contains("\"reason\":\"stop\"")));
+
+        Assert.IsType<Broken>(_launch.Read(MockWrapperSession.End(output)).Outcome);
+    }
 
     private ProcessRequest Prepare() => _launch.Prepare(MockWrapperSession.CreateRequest(), _home.Path);
 

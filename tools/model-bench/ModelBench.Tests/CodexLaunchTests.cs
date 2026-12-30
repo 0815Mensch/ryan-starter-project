@@ -90,6 +90,16 @@ public sealed class CodexLaunchTests : IDisposable
     public void Assert_output_without_a_completed_turn_is_a_wrapper_error() =>
         Assert.IsType<Broken>(_launch.Read(MockWrapperSession.End("")).Outcome);
 
+    [Fact]
+    public void Assert_a_turn_cut_off_before_its_end_is_a_wrapper_error()
+    {
+        string output = string.Join(
+            '\n',
+            Fixture.Read("codex.jsonl").Split('\n').Where(line => !line.Contains("\"turn.completed\"")));
+
+        Assert.IsType<Broken>(_launch.Read(MockWrapperSession.End(output)).Outcome);
+    }
+
     private ProcessRequest Prepare() => _launch.Prepare(MockWrapperSession.CreateRequest(), _home.Path);
 
     private string[] ReadConfig()

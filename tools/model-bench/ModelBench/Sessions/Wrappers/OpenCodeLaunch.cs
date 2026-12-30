@@ -9,7 +9,7 @@ public sealed class OpenCodeLaunch : HomeFolderLaunch
 
     private const string ConfigFile = "opencode.json";
 
-    // OpenCode wants a limit of the answer beside the context size. Pi and Qwen Code ask for this much.
+    // OpenCode wants a limit of the answer beside the context size.
     private const int MostOutputTokens = 16_384;
 
     public override string Program => "opencode";
@@ -38,7 +38,8 @@ public sealed class OpenCodeLaunch : HomeFolderLaunch
     {
         JsonElement[] events = [.. JsonReading.ReadObjects(output)];
         JsonElement last = events.LastOrDefault();
-        bool hasEndedAStep = Array.Exists(events, entry => entry.ReadText("type") == "step_finish");
+        JsonElement lastStep = events.LastOrDefault(entry => entry.ReadText("type") == "step_finish");
+        bool hasEndedAStep = lastStep.Find("part").ReadText("reason") == "stop";
         JsonElement text = events.LastOrDefault(entry => entry.ReadText("type") == "text");
         JsonElement error = events.LastOrDefault(entry => entry.ReadText("type") == "error").Find("error");
         return new WrapperReply(
