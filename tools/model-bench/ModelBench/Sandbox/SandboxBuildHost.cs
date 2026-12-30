@@ -42,7 +42,7 @@ public sealed class SandboxBuildHost(RepositoryFiles files, ISandbox sandbox, Te
             inside);
         return run switch
         {
-            Ran ran => new Grading.Ran(ran.Outcome),
+            Ran ran => new Grading.Ran(ran.Outcome, ran.Warning),
             Lost lost => new Grading.Lost(lost.Why),
             _ => throw new InvalidOperationException($"Unknown end of a sandbox: {run}"),
         };

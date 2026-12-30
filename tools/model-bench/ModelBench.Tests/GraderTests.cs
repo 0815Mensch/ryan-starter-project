@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
 using static ModelBench.Tests.GraderFixture;
 
@@ -66,5 +67,31 @@ public sealed class GraderTests(GraderFixture repository) : IClassFixture<Grader
         GraderFixture.Write(model, MockProject.VisibleTestFile, changedTest);
 
         AssertPassed(await repository.GradeAsync(model, MockBuildHost.BuildingHiddenTests));
+    }
+
+    [Fact]
+    public async Task Assert_a_warning_of_a_run_that_ran_is_in_the_grade_log_and_the_grade_passes()
+    {
+        Workspace model = repository.CreateMendedCopy(_work);
+        MockBuildHost host = MockBuildHost.Answering(
+            new Ran(new Finished(ExitCode: 0, Output: "built", Errors: ""), Warning: "The sandbox was not removed"));
+
+        Grade grade = await repository.GradeAsync(model, host);
+
+        AssertPassed(grade);
+        Assert.Contains("== Warning: The sandbox was not removed\n", grade.Log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_warning_of_a_run_that_ran_stays_out_of_the_check_before_a_review()
+    {
+        Workspace model = repository.CreateMendedCopy(_work);
+        MockBuildHost host = MockBuildHost.Answering(
+            new Ran(new Finished(ExitCode: 0, Output: "built", Errors: ""), Warning: "The sandbox was not removed"));
+
+        CheckGrade check = await repository.CheckAsync(model, host);
+
+        Assert.True(check.HasPassed);
+        Assert.DoesNotContain("The sandbox was not removed", check.Log, StringComparison.Ordinal);
     }
 }

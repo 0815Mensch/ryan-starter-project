@@ -62,6 +62,80 @@ public sealed class DockerSandboxTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_removal_that_fails_once_is_tried_again()
+    {
+        _sbx.FailRemovals(1);
+
+        Ran run = Assert.IsType<Ran>(await RunScriptAsync("true", Generous));
+
+        Assert.Equal(string.Empty, run.Warning);
+        Assert.Equal(2, ListCalls("rm ").Count());
+    }
+
+    [Fact]
+    public async Task Assert_a_removal_that_still_fails_after_a_run_is_a_warning_and_the_run_is_kept()
+    {
+        _sbx.FailRemovals(2);
+
+        Ran run = Assert.IsType<Ran>(await RunScriptAsync("echo ran", Generous));
+
+        Assert.Equal(new Finished(ExitCode: 0, Output: "ran\n", Errors: ""), run.Outcome);
+        Assert.Contains(
+            $"The sandbox {Assert.Single(ListNames())} could not be removed",
+            run.Warning,
+            StringComparison.Ordinal);
+        Assert.Equal(2, ListCalls("rm ").Count());
+    }
+
+    [Fact]
+    public async Task Assert_a_sandbox_that_was_never_made_stays_lost_when_its_removal_fails()
+    {
+        _sbx.Refuse("create shell", exitCode: 1);
+        _sbx.FailRemovals(2);
+
+        Assert.Contains("could not be made", await LoseAsync("true"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_boot_id_read_that_fails_once_is_tried_again()
+    {
+        Ran run = Assert.IsType<Ran>(
+            await RunScriptAsync($"echo 1 > '{_sbx.FailingBootReadsFile}'; exit 7", Generous));
+
+        Assert.Equal(new Finished(ExitCode: 7, Output: "", Errors: ""), run.Outcome);
+        Assert.Equal(string.Empty, run.Warning);
+        Assert.Equal(3, _sbx.Calls.Count(call => call.EndsWith("boot_id", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Assert_a_boot_id_read_that_fails_twice_is_a_warning_and_the_run_is_kept()
+    {
+        Ran run = Assert.IsType<Ran>(
+            await RunScriptAsync($"echo 2 > '{_sbx.FailingBootReadsFile}'; exit 7", Generous));
+
+        Assert.Equal(new Finished(ExitCode: 7, Output: "", Errors: ""), run.Outcome);
+        Assert.Contains("did not say whether it started again", run.Warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_boot_id_that_changed_after_a_failed_read_is_lost() =>
+        Assert.Contains(
+            "lost during sh",
+            await LoseAsync($"echo 1 > '{_sbx.FailingBootReadsFile}'; echo second > '{_sbx.SystemIdFile}'"),
+            StringComparison.Ordinal);
+
+    [Fact]
+    public async Task Assert_an_empty_boot_id_and_a_failed_removal_are_both_warnings()
+    {
+        _sbx.FailRemovals(2);
+
+        Ran run = Assert.IsType<Ran>(await RunScriptAsync($": > '{_sbx.SystemIdFile}'", Generous));
+
+        Assert.Contains("did not say whether it started again", run.Warning, StringComparison.Ordinal);
+        Assert.Contains("could not be removed", run.Warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_a_sandbox_is_removed_after_a_time_limit()
     {
         SandboxRun run = await RunScriptAsync("sleep 60", TimeSpan.FromSeconds(1));
@@ -133,9 +207,11 @@ public sealed class DockerSandboxTests : IDisposable
     {
         SandboxProgram impatient = _sbx.CreateProgram(answerLimit: TimeSpan.FromSeconds(3));
 
-        SandboxRun run = await RunScriptAsync(impatient, $"touch '{_sbx.BusyFile}'; exit 7", Generous);
+        Ran run = Assert.IsType<Ran>(
+            await RunScriptAsync(impatient, $"touch '{_sbx.BusyFile}'; exit 7", Generous));
 
-        Assert.Equal(new Ran(new Finished(ExitCode: 7, Output: "", Errors: "")), run);
+        Assert.Equal(new Finished(ExitCode: 7, Output: "", Errors: ""), run.Outcome);
+        Assert.Contains("did not say whether it started again", run.Warning, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -143,7 +219,6 @@ public sealed class DockerSandboxTests : IDisposable
     [InlineData("policy ls", "cannot be read")]
     [InlineData("bash -s", "did not finish")]
     [InlineData("boot_id", "does not say when it started")]
-    [InlineData("rm modelbench-", "could not be removed")]
     public async Task Assert_a_refused_step_loses_the_sandbox_and_names_the_step(string call, string reason)
     {
         _sbx.Refuse(call, exitCode: 1);

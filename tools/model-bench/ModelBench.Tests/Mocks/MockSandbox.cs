@@ -42,6 +42,12 @@ internal sealed class MockSbx : IDisposable
         export MOCK_FOLDER=$folder
         inside=$folder/inside
         printf '%s\n' "${*//$'\n'/ }" >> "$folder/calls"
+        fails_left() {
+          local left=0
+          [ ! -s "$1" ] || left=$(cat "$1")
+          [ "$left" -gt 0 ] || return 1
+          echo $((left - 1)) > "$1"
+        }
         while IFS='|' read -r code pattern; do
           if [[ "$*" == *"$pattern"* ]]; then
             echo "refused: $pattern" >&2
@@ -76,6 +82,7 @@ internal sealed class MockSbx : IDisposable
           case "$*" in
             "cat /proc/sys/kernel/random/boot_id")
               [ ! -e "$folder/busy" ] || sleep 60
+              if fails_left "$folder/failing-boot-reads"; then exit 1; fi
               cat "$folder/system-id"
               ;;
             "bash -s "*) run_check "${@:3}" ;;
@@ -99,6 +106,7 @@ internal sealed class MockSbx : IDisposable
           create) create "${@:2}" ;;
           exec) run_inside "${@:2}" ;;
           policy) [ "$2" != ls ] || cat "$folder/$5.json" ;;
+          rm) if fails_left "$folder/failing-removals"; then exit 1; fi ;;
         esac
         """;
 
@@ -171,6 +179,8 @@ internal sealed class MockSbx : IDisposable
 
     public string SystemIdFile => Locate("system-id");
 
+    public string FailingBootReadsFile => Locate("failing-boot-reads");
+
     public string ProgramFile => Locate("bin/sbx");
 
     public SandboxProgram CreateProgram() => CreateProgram(answerLimit: TimeSpan.FromMinutes(1));
@@ -194,6 +204,8 @@ internal sealed class MockSbx : IDisposable
     public void WriteRules(string json) => Write("network.json", json);
 
     public void Refuse(string call, int exitCode) => File.AppendAllText(Locate("refusals"), $"{exitCode}|{call}\n");
+
+    public void FailRemovals(int times) => Write("failing-removals", $"{times}");
 
     public void OpenAddress(string address) => Write("open-address", address);
 
