@@ -108,11 +108,8 @@ public sealed class PiSkillsLaunchTests : IDisposable
         WriteIn(_outside, "secret/SKILL.md", "Not for the sandbox.");
         WriteIn(_outside, "SKILL.md", "Not for the sandbox.");
         string link = Path.Combine(_copy.Path, linked);
-        if (Directory.Exists(link))
-        {
-            Directory.Delete(link, recursive: true);
-        }
-
+        Directory.CreateDirectory(link);
+        Directory.Delete(link, recursive: true);
         LinkOrSkip.CreateFolderLink(link: link, target: _outside.Path);
 
         Prepare(SkillSet.WithoutSubagents);

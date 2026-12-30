@@ -7,7 +7,6 @@ namespace ModelBench.Sessions.Wrappers.Skills;
 // PiLaunch stays as it is: a change there outdates the stored results without skills.
 public sealed class PiSkillsLaunch : IWrapperLaunch
 {
-    // The copy can hold project files that an earlier session of the same writer wrote.
     private const string NoProjectFiles = "--no-approve";
 
     private static readonly string[] SwitchesLeftOut = ["--no-context-files", "--no-skills"];
@@ -18,7 +17,6 @@ public sealed class PiSkillsLaunch : IWrapperLaunch
 
     public ProcessRequest Prepare(SessionRequest request, string homeFolder)
     {
-        // A later session of a handoff finds the home as the sandbox of the one before left it, links included.
         TemporaryFolder.Empty(homeFolder);
         CopySkills(copy: request.Folder, homeFolder);
         ProcessRequest command = _withoutSkills.Prepare(request, homeFolder);
@@ -37,28 +35,23 @@ public sealed class PiSkillsLaunch : IWrapperLaunch
 
     public WrapperResult Read(ProcessOutcome process) => _withoutSkills.Read(process);
 
-    // The copy is as a sandbox left it: a followed link would hand files of the computer to the next one.
     private static void CopySkills(string copy, string homeFolder)
     {
         DirectoryInfo settings = new DirectoryInfo(Path.Combine(copy, ".claude"));
         DirectoryInfo skills = new DirectoryInfo(Path.Combine(settings.FullName, "skills"));
         if (IsPlainFolder(settings) && IsPlainFolder(skills))
         {
-            CopyPlainFiles(skills, new DirectoryInfo(Path.Combine(homeFolder, ".agents", "skills")));
+            CopyPlainFiles(skills, Path.Combine(homeFolder, ".agents", "skills"));
         }
     }
 
-    private static void CopyPlainFiles(DirectoryInfo source, DirectoryInfo target)
+    private static void CopyPlainFiles(DirectoryInfo source, string target)
     {
-        target.Create();
-        foreach (FileInfo file in source.EnumerateFiles().Where(file => !FileSystemEntries.IsLink(file.Attributes)))
+        foreach (FileInfo file in source.EnumerateFiles("*", FileSystemEntries.EveryPlainFile))
         {
-            file.CopyTo(Path.Combine(target.FullName, file.Name));
-        }
-
-        foreach (DirectoryInfo folder in source.EnumerateDirectories().Where(IsPlainFolder))
-        {
-            CopyPlainFiles(folder, new DirectoryInfo(Path.Combine(target.FullName, folder.Name)));
+            string copy = Path.Combine(target, Path.GetRelativePath(source.FullName, file.FullName));
+            Directory.CreateDirectory(Path.Combine(copy, ".."));
+            file.CopyTo(copy);
         }
     }
 

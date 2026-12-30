@@ -7,13 +7,6 @@ internal static class GitHistory
         ["config", "config.worktree", "hooks", "commondir", "worktrees"],
         StringComparer.OrdinalIgnoreCase);
 
-    private static readonly EnumerationOptions EveryPlainFile = new EnumerationOptions
-    {
-        AttributesToSkip = FileAttributes.ReparsePoint,
-        IgnoreInaccessible = false,
-        RecurseSubdirectories = true,
-    };
-
     public static void Replace(string repository, string with)
     {
         DirectoryInfo source = new DirectoryInfo(with);
@@ -40,7 +33,7 @@ internal static class GitHistory
     private static string[] ListFiles(string repository) =>
     [
         .. Directory
-            .EnumerateFiles(repository, "*", EveryPlainFile)
+            .EnumerateFiles(repository, "*", FileSystemEntries.EveryPlainFile)
             .Select(file => Path.GetRelativePath(repository, file))
             .Where(file => !NeverCopied.Contains(file.Split(Path.DirectorySeparatorChar)[0])),
     ];
