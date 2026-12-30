@@ -21,7 +21,7 @@ Never work around a refusal.
 
 - A PR is stacked on another one only if it cannot build or make sense on main alone. Otherwise it goes straight onto main. Check this again whenever the stack changes, and move a PR that no longer needs the stack onto main.
 - PRs are squash-merged, by the user unless "Merging" says otherwise. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
-- Only while CI is skipped (`[skip ci]`): before a PR is reported ready or listed for the user, and again after any merge in that repo, merge current main into it locally and run the repo's check. With CI on, neither merge main nor ask a session to only because it moved on (writing-code-well, "The full check"). GitHub's "mergeable" only means no text conflict. Run `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)`, which merges main into each open ready PR and checks it, and prints per PR its number, head commit, check result and whether its review and proof comments name that commit, with the last lines of each failure. `-- <numbers>` (after the options) checks only those; a number that is no open ready PR, or an argument that is no number, exits with 1. `--update` also merges main, placed before the numbers, and pushes each passing one, so its review and proof comments then name the old head.
+- Only while CI is skipped (`[skip ci]`): before a PR is reported ready or listed for the user, and again after any merge in that repo, merge current main into it locally and run the repo's check. GitHub's "mergeable" only means no text conflict. Run `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)`, which merges main into each open ready PR and checks it, and prints per PR its number, head commit, check result and whether its review and proof comments name that commit, with the last lines of each failure. `-- <numbers>` (after the options) checks only those; a number that is no open ready PR, or an argument that is no number, exits with 1. `--update` also merges main, placed before the numbers, and pushes each passing one, so its review and proof comments then name the old head.
 - Delete branches that are not needed anymore; GitHub can do it on merge.
 - The coordinating session archives a session as soon as it is idle: its last turn ended with READY ("Messages and reports"). A session whose last turn ended with BLOCKED is not idle: it waits for an answer. DECIDED is idle once the coordinating session has recorded the decision. It does not wait for the PR to merge and does not ask first. An archived session gets no more work: later comments go to a fresh session ("Comments on open pull requests").
 - Once all of a ticket's PRs are merged, move it to Second Human Test and assign the second tester (handling-tickets).
@@ -148,7 +148,7 @@ A subagent's work:
 
 1. Compare `git status --short` and `git diff --stat` with `Edit only`; revert anything outside it.
 2. Push its branch (the session that started it does this); the push is its full check (writing-code-well, "The full check"). Output to a file, read only the failing lines; do not take the worker's result.
-3. One fresh reviewer (reviewing-work) gets `Done when`, the git range and the push output file.
+3. At the same time, one fresh reviewer (reviewing-work) gets `Done when`, the git range and the push output file.
 4. Comment commit and result on the story. Statuses: see handling-tickets.
 
 ## To the user

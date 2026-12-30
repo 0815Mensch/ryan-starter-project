@@ -88,7 +88,7 @@ In this order:
 Rules behind it:
 
 - **proven**: all of it was run. **partly**: everything that can run here passed, and only the named steps that cannot run here are left. **not proven**: anything that can run here failed or was not run.
-- Run here: scripts, the program itself, edge cases, each with its literal result. The push row covers the build and all tests: no second run for a row of their own. CI alone is not enough. For a docs change the push row is the whole proof.
+- Run here: scripts, the program itself, edge cases, each with its literal result. The push row covers the build and the tests: no second run for a row of their own. CI alone is not enough. For a docs change the push row is the whole proof.
 
 Filled example:
 
