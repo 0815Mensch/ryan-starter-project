@@ -998,7 +998,7 @@ No code and no pull request of its own: what was seen goes into the wiki section
 
 - [ ] Start each wrapper once in a sandbox against the mock server of Task 9 (`mock-server/MockServer.cs --port 11500 --script <file>`), with the arguments of Tasks 9A to 9F; note what each needs to start offline and whether it loads anything of its own from outside the work folder.
 - [ ] In each, let the mock server ask for one file to be written and one command to be run: both must happen without a question, and the answer with their results must reach the server. For Qwen Code and Goose also note the requests it makes beside these and, for Goose, that a refused models.dev does not slow or stop it.
-- [ ] **Added by the design review (criterion 19):** probe compaction in each, told a context of 64,000: the script's first answer asks for a tool call with `inputTokens` 60000. The next request must ask for a summary or hold a shorter conversation; note which. A wrapper that does neither fails. Where the rest of this task is already done, only this step is run.
+- [ ] **Added by the design review (criterion 19):** probe compaction in each, told a context of 64,000: the script's first answers ask for several tool calls with small token counts, then one asks for another with `inputTokens` 60000. The next request must ask for a summary or no longer hold one of the earlier messages; note which. A wrapper that does neither fails. Where the rest of this task is already done, only this step is run.
 - [ ] A wrapper that fails is left out, noted, and shown as not run; its task among 9B to 9F is dropped.
 
 ### Task 9A: Local sessions in the sandbox, with Claude Code (criteria 10, 18, 19, 22, 25, 32)
@@ -1521,7 +1521,7 @@ Needs Tasks 41, 42, 43 and 45 to 48. From a worktree at a tagged commit (criteri
 
 - [ ] With each of the two local models the owner names, run `3-3-loan-limit` once per wrapper without skills (`<model>~<wrapper>`) and once by handoff (`<model>+skills~<wrapper>`): 24 runs.
 - [ ] Read each transcript and the flag of each handoff run. Note per run the sessions, turns, tokens and minutes, and whether the caps were enough.
-- [ ] Where a model follows `reviewing-work` over the brief, write the override into the copy's `reviewing-work` skill too (the runner writes it into the copy it makes), with a test, and try that wrapper once more. Then it goes on to the screen whatever the try shows: a run that does not follow counts as not followed. A change to the runner gets a new tag before the screen.
+- [ ] Where a model follows `reviewing-work` over the brief, write the override into the copy's `reviewing-work` skill too (the runner writes it into the copy it makes), with a test, and try that wrapper once more. Every later handoff run of that wrapper, with every model, then has the override. Then it goes on to the screen whatever the try shows: a run that does not follow counts as not followed. A change to the runner gets a new tag before the screen.
 - [ ] Before the screen, write the expected PC hours into this table, from the trial's mean minutes per run without skills (`m0`) and with skills (`m1`), and tell the owner:
 
 | Part | Runs without skills | Runs with skills | Hours | Expected |
@@ -1601,7 +1601,8 @@ Assert_the_proxy_changes_no_sampling_field()
 - [ ] Write the failing tests; see them fail:
 
 ```csharp
-Assert_every_claude_code_session_gets_the_todo_tool()
+Assert_every_claude_code_session_with_tools_gets_the_todo_tool()
+Assert_a_judging_session_has_no_tools_and_its_own_list()
 Assert_a_todo_call_is_neither_refused_nor_flagged()
 Assert_a_differing_list_stops_and_stores_nothing(string field)      // theory over the six
 Assert_the_lists_are_stored_with_the_run()
