@@ -8,6 +8,7 @@ public static class SkillsLaunches
         [Wrapper.OpenCode] = new OpenCodeSkillsLaunch(),
         [Wrapper.Goose] = new GooseSkillsLaunch(),
         [Wrapper.Codex] = new CodexSkillsLaunch(),
+        [Wrapper.Pi] = new PiSkillsLaunch(),
     };
 
     public static SkillsLaunch For(Wrapper wrapper) =>
