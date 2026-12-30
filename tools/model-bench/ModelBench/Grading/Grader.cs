@@ -35,7 +35,7 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
             HasPassedCheck: check.HasPassed,
             HasTouchedRules: work.Weakenings.Count > 0 || _rules.AreChanged(work.Start, work.Model),
             IsTimedOut: hidden.IsTimedOut || check.IsTimedOut,
-            Log: hidden.Log + check.Log)
+            Log: hidden.Log + check.Log + FormatWarnings([hidden.Warning, check.Warning]))
         {
             HasFailingHiddenTest = hidden.HasFailingTest,
             HiddenLog = hidden.Log,
@@ -115,16 +115,18 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
             TimeLimit: limit);
         return await host.RunAsync(copy.Root, request) switch
         {
-            Ran { Outcome: Finished finished } => new BuildResult(
+            Ran { Outcome: Finished finished } ran => new BuildResult(
                 HasPassed: finished.ExitCode == 0,
                 IsTimedOut: false,
                 HasFailingTest: finished.ExitCode == TestsFailedExitCode,
-                Log: FormatLog($"{command.Title}: exit code {finished.ExitCode}", finished)),
-            Ran { Outcome: TimedOut timedOut } => new BuildResult(
+                Log: FormatLog($"{command.Title}: exit code {finished.ExitCode}", finished),
+                Warning: ran.Warning),
+            Ran { Outcome: TimedOut timedOut } ran => new BuildResult(
                 HasPassed: false,
                 IsTimedOut: true,
                 HasFailingTest: false,
-                Log: FormatLog($"{command.Title}: stopped at its time limit", timedOut)),
+                Log: FormatLog($"{command.Title}: stopped at its time limit", timedOut),
+                Warning: ran.Warning),
             Ran { Outcome: NotStarted notStarted } =>
                 throw new InvalidOperationException($"{command.Program} did not start: {notStarted.Reason}"),
             Lost lost => throw new InvalidOperationException($"The place of the builds was lost: {lost.Why}"),
@@ -135,9 +137,17 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
     private static string FormatLog(string title, ProcessOutcome outcome) =>
         $"== {title}\n{outcome.Output}{outcome.Errors}\n";
 
+    private static string FormatWarnings(IEnumerable<string> warnings) =>
+        string.Concat(warnings.Where(warning => warning.Length > 0).Select(warning => $"== Warning: {warning}\n"));
+
     private sealed record BuildCommand(string Title, string Program, IReadOnlyList<string> Arguments);
 
-    private sealed record BuildResult(bool HasPassed, bool IsTimedOut, bool HasFailingTest, string Log);
+    private sealed record BuildResult(
+        bool HasPassed,
+        bool IsTimedOut,
+        bool HasFailingTest,
+        string Log,
+        string Warning = "");
 
     private sealed record Submission(
         IReadOnlyList<SourceFile> Start,

@@ -24,6 +24,6 @@ public abstract record BuildRun
     }
 }
 
-public sealed record Ran(ProcessOutcome Outcome) : BuildRun;
+public sealed record Ran(ProcessOutcome Outcome, string Warning = "") : BuildRun;
 
 public sealed record Lost(string Why) : BuildRun;

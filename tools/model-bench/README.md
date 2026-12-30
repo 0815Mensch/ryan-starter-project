@@ -294,7 +294,7 @@ Both grades always run, each in a new folder that is thrown away. Only the exit 
 
 ## Builds in the sandbox
 
-With `--builds sandbox`, the usual place, each build and test that grades a run, and the check before a review, runs in a new [Docker Sandbox](https://docs.docker.com/sandboxes/get-started/) (`sbx`), made from a template that holds the .NET SDK and the packages. The session of a Claude model and what it builds itself run on your computer, that of [a local model](#local-models) in a sandbox of its own.
+With `--builds sandbox`, the usual place, each build and test that grades a run, and the check before a review, runs in a new [Docker Sandbox](https://docs.docker.com/sandboxes/get-started/) (`sbx`), made from a template that holds the .NET SDK and the packages. The session of a Claude model and what it builds itself run on your computer, that of [a local model](#local-models) in a sandbox of its own. If `sbx rm` fails after a run that ran, it is tried once more; if it still fails, the run is kept and the grade log of its build says so in a `== Warning:` line (the check before a review and a local session's run do not record it). The same goes for a boot-id read after the command that fails twice. A changed boot id still loses the run.
 
 Set it up once:
 
