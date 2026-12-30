@@ -38,7 +38,7 @@ public sealed class ReviewTest
 
     public async Task<ReviewTestResult> RunAsync(IReadOnlyList<ModelChoice> reviewers)
     {
-        if (Place == BuildPlace.Bubblewrap)
+        if (!HasReviewsWithSkills(Place))
         {
             await _bench.Output.WriteLineAsync("Reviews with skills are not run with --builds bwrap.");
         }
@@ -73,10 +73,15 @@ public sealed class ReviewTest
             select new PlannedReview(ticket, reviewCase, setup.Resolve(winners), repeat);
     }
 
+    internal static SkillSet[] ListSkillSets(BuildPlace place) =>
+        HasReviewsWithSkills(place) ? [SkillSet.None, SkillSet.Full] : [SkillSet.None];
+
+    private static bool HasReviewsWithSkills(BuildPlace place) => place != BuildPlace.Bubblewrap;
+
     private Setup[] ListSetups(ModelChoice model)
     {
         Setup without = new Setup(model, new WithReviewer(model), ReviewMethod.WithoutSkills);
-        return Place == BuildPlace.Bubblewrap ? [without] : [without, without with { Method = ReviewMethod.Handoff }];
+        return HasReviewsWithSkills(Place) ? [without, without with { Method = ReviewMethod.Handoff }] : [without];
     }
 
     private async Task<ReviewStep> FinishAsync(PlannedReview planned)

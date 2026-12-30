@@ -1,4 +1,3 @@
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -6,7 +5,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using ModelBench.Copies;
 
@@ -46,7 +44,6 @@ public sealed class LaunchCheck(ISessionRunner sessions, TextWriter output)
 
     private static SessionRequest CreateRequest(string folder, string address)
     {
-        const string loopback = "127.0.0.1";
         string copy = Directory.CreateDirectory(Path.Combine(folder, "copy")).FullName;
         return new SessionRequest(
             Folder: copy,
@@ -58,14 +55,7 @@ public sealed class LaunchCheck(ISessionRunner sessions, TextWriter output)
             ResumeId: "",
             TurnsLeft: 1,
             TimeLeft: SessionLimit,
-            ExtraEnvironment: new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["ANTHROPIC_BASE_URL"] = address,
-                ["ANTHROPIC_AUTH_TOKEN"] = "none",
-                ["CLAUDE_CONFIG_DIR"] = Path.Combine(folder, "home"),
-                ["NO_PROXY"] = loopback,
-                ["no_proxy"] = loopback,
-            },
+            ExtraEnvironment: MockModelVariables.For(address, Path.Combine(folder, "home")),
             SettingsFile: "",
             Skills: SkillSet.None);
     }
@@ -176,9 +166,7 @@ internal sealed class LaunchListener : IAsyncDisposable
 
     public static async Task<LaunchListener> StartAsync()
     {
-        WebApplicationBuilder builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
-        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port: 0));
-        WebApplication application = builder.Build();
+        WebApplication application = LoopbackApplication.Create();
         LaunchListener listener = new LaunchListener(application);
         application.Run(listener.KeepFirstAndRefuseAsync);
         await application.StartAsync();
