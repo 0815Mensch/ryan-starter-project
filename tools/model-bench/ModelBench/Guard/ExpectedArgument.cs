@@ -10,6 +10,8 @@ public sealed partial record ExpectedArgument
 
     private const string FoundFiles = "{}";
 
+    private const string LineBreak = "\n";
+
     private static readonly Dictionary<string, Argument> NoOptions = [];
 
     private static readonly string[] ContextOptions =
@@ -133,8 +135,11 @@ public sealed partial record ExpectedArgument
         _ => Positional,
     };
 
-    public ExpectedArgument AdvancePastWord(string word) =>
-        Advance(word) with { IsAfterFoundFiles = word == FoundFiles };
+    public ExpectedArgument AdvancePastWord(string word)
+    {
+        bool isArgument = RedirectTarget == Argument.None && word != LineBreak;
+        return Advance(word) with { IsAfterFoundFiles = isArgument ? word == FoundFiles : IsAfterFoundFiles };
+    }
 
     public string FindFileTakenForPattern(string word) =>
         IsOption(word) && ReadOption(word).Kind is Argument.Pattern or Argument.Path ? AssumedPattern : "";

@@ -62,6 +62,8 @@ public sealed class GrepPathsTests : IDisposable
     [InlineData(@"find . -exec grep -q root {} \; -exec cat /etc/x \;")]
     [InlineData(@"find . -name a -exec grep root + -regex /etc/x \;")]
     [InlineData(@"find . -exec grep root + echo /etc/x \;")]
+    [InlineData(@"find . -exec echo {} 2>/dev/null + -exec cat /etc/x \;")]
+    [InlineData("find . -exec echo {} \\\n + -exec cat /etc/x \\;")]
     public void Assert_an_outside_file_is_found_however_grep_is_given_its_options(string command) =>
         Assert.Equal(["Bash: /etc/x"], FindInCommand(command));
 
@@ -78,6 +80,8 @@ public sealed class GrepPathsTests : IDisposable
     [InlineData("find . -exec grep -- /class/ {} +")]
     [InlineData("find . -exec grep -l foo {} + -exec grep -n '/class/' {} +")]
     [InlineData(@"find . -exec echo a + b /class/ \;")]
+    [InlineData(@"find . -exec grep -l foo {} 2>/dev/null + -exec grep -n '/class/' {} \;")]
+    [InlineData("find . -exec grep -l foo {} \\\n + -exec grep -n '/class/' {} \\;")]
     [InlineData(@"find . -exec grep -q '// Arrange' {} \; -exec cat {} \;")]
     [InlineData(@"find . -exec grep -q foo {} \; -exec grep -n '/class/' {} \;")]
     [InlineData(@"find . -exec grep -q foo {} \; -exec sed -n '/class/p' {} \;")]
