@@ -72,8 +72,8 @@ public sealed class ReviewTest
 
     private Setup[] ListSetups(ModelChoice model)
     {
-        Setup without = new Setup(model, new WithReviewer(model), UsesSkills: false);
-        return Place == BuildPlace.Bubblewrap ? [without] : [without, without with { UsesSkills = true }];
+        Setup without = new Setup(model, new WithReviewer(model), ReviewMethod.WithoutSkills);
+        return Place == BuildPlace.Bubblewrap ? [without] : [without, without with { Method = ReviewMethod.Handoff }];
     }
 
     private async Task<ReviewStep> FinishAsync(PlannedReview planned)
@@ -150,14 +150,7 @@ public sealed class ReviewTest
 
     private static void CommitCase(Workspace copy)
     {
-        Git.Run(copy.Root, copy.GitEnvironment, "add", "--all");
-        Git.Run(
-            copy.Root,
-            Git.WithFixedDate(copy.GitEnvironment),
-            "commit",
-            "--quiet",
-            "--message",
-            "The change to review");
+        SkillCopy.Commit(copy, message: "The change to review");
         Git.Run(
             copy.WorkFolder,
             copy.GitEnvironment,
@@ -313,7 +306,7 @@ public sealed record ReviewCall(IReadOnlyList<ModelChoice> Reviewers, IReadOnlyL
     public void ThrowIfNotPossibleIn(BuildPlace place)
     {
         string? refusal = Reviewers
-            .Select(model => new Setup(model, new WithReviewer(model), UsesSkills: false).RefusePlace(place))
+            .Select(model => new Setup(model, new WithReviewer(model), ReviewMethod.WithoutSkills).RefusePlace(place))
             .FirstOrDefault(refusal => refusal.Length > 0);
         if (refusal is not null)
         {

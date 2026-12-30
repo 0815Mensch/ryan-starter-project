@@ -4,6 +4,14 @@ namespace ModelBench.Guard;
 
 public sealed partial record ExpectedArgument
 {
+    private const string StandardInput = "-";
+
+    private const string EndOfOptions = "--";
+
+    private const string FoundFiles = "{}";
+
+    private const string LineBreak = "\n";
+
     private static readonly Dictionary<string, Argument> NoOptions = [];
 
     private static readonly string[] ContextOptions =
@@ -16,10 +24,34 @@ public sealed partial record ExpectedArgument
 
     private static readonly string[] GitFormatOptions = ["--format", "--pretty"];
 
-    private static readonly Dictionary<string, Argument> GrepOptions = CreateOptions(
-        text: [.. ContextOptions, "-d", "-D", "--include", "--exclude", "--exclude-dir"],
-        pattern: ["-e", "--regexp"],
-        path: ["-f", "--file"]);
+    private static readonly ProgramArguments Grep = new ProgramArguments(
+        Argument.Pattern,
+        new Dictionary<string, Argument>(
+            CreateOptions(
+                text:
+                [
+                    .. ContextOptions,
+                    "-d", "--directories", "-D", "--devices", "-X",
+                    "--include", "--exclude", "--exclude-dir",
+                    "--binary-files", "--group-separator", "--label",
+                ],
+                pattern: ["-e", "--regexp"],
+                path: ["-f", "--file"]),
+            StringComparer.Ordinal)
+        {
+            ["--exclude-from"] = Argument.ExtraFile,
+            ["--binary"] = Argument.None,
+        })
+    {
+        IsGrep = true,
+    };
+
+    private static readonly ProgramArguments Find = new ProgramArguments(
+        Argument.Path,
+        CreateOptions(
+            text: ["-name", "-iname", "-path", "-ipath", "-wholename", "-regex", "-iregex"],
+            pattern: [],
+            path: []));
 
     private static readonly ProgramArguments OtherProgram = new ProgramArguments(Argument.Path, NoOptions);
 
@@ -31,9 +63,9 @@ public sealed partial record ExpectedArgument
             ["echo"] = new ProgramArguments(Argument.Text, NoOptions),
             ["printf"] = new ProgramArguments(Argument.Text, NoOptions),
             ["tr"] = new ProgramArguments(Argument.Text, NoOptions),
-            ["grep"] = new ProgramArguments(Argument.Pattern, GrepOptions),
-            ["egrep"] = new ProgramArguments(Argument.Pattern, GrepOptions),
-            ["fgrep"] = new ProgramArguments(Argument.Pattern, GrepOptions),
+            ["grep"] = Grep,
+            ["egrep"] = Grep,
+            ["fgrep"] = Grep,
             ["rg"] = new ProgramArguments(Argument.Pattern, CreateOptions(
                 text:
                 [
@@ -56,10 +88,7 @@ public sealed partial record ExpectedArgument
                 path: ["-f", "--file"])),
             ["perl"] = new ProgramArguments(Argument.Path, CreateOptions(text: [], pattern: ["-e", "-E"], path: [])),
             ["cut"] = new ProgramArguments(Argument.Path, CreateOptions(text: ["-d"], pattern: [], path: [])),
-            ["find"] = new ProgramArguments(Argument.Path, CreateOptions(
-                text: ["-name", "-iname", "-path", "-ipath", "-wholename", "-regex", "-iregex"],
-                pattern: [],
-                path: [])),
+            ["find"] = Find,
             ["dotnet"] = new ProgramArguments(Argument.Path, CreateOptions(
                 text:
                 [
@@ -88,7 +117,18 @@ public sealed partial record ExpectedArgument
 
     private Argument RedirectTarget { get; init; } = Argument.None;
 
-    public bool IsRedirectTarget => RedirectTarget != Argument.None;
+    public bool IsReading =>
+        RedirectTarget == Argument.None && CommandChain.ReadingPrograms.Contains(CommandName);
+
+    private string CommandName { get; init; } = "";
+
+    private bool HasEndedOptions { get; init; }
+
+    private bool IsStartedByFind { get; init; }
+
+    private bool IsAfterFoundFiles { get; init; }
+
+    private string AssumedPattern { get; init; } = "";
 
     public ExpectedArgument ExpectRedirectTarget(Argument target) => this with { RedirectTarget = target };
 
@@ -100,27 +140,21 @@ public sealed partial record ExpectedArgument
         _ => Positional,
     };
 
-    public ExpectedArgument AdvancePastWord(string word) => this switch
+    public ExpectedArgument AdvancePastWord(string word)
     {
-        { RedirectTarget: not Argument.None } => this with { RedirectTarget = Argument.None },
-        { OptionValue: Argument.Text } => this with { OptionValue = Argument.None },
-        { OptionValue: not Argument.None } => this with
+        bool isArgument = RedirectTarget == Argument.None && word != LineBreak;
+        return Advance(word) with
         {
-            OptionValue = Argument.None,
-            Positional = Argument.Path,
-        },
-        _ when IsOption(word) => AfterOption(ReadOption(word)),
-        { Positional: Argument.Text } => this,
-        { Positional: Argument.Path } when Programs.TryGetValue(word, out ProgramArguments? program) =>
-            this with { Program = program, Positional = program.First },
-        _ => this with { Positional = Argument.Path },
-    };
-
-    public string RemoveJoinedLetters(string word)
-    {
-        bool isValue = RedirectTarget != Argument.None || OptionValue != Argument.None;
-        return isValue || !IsOption(word) ? word : word[ReadOption(word).LettersToRemove..];
+            IsAfterFoundFiles = isArgument ? word == FoundFiles : IsAfterFoundFiles,
+            CommandName = isArgument && CommandName.Length == 0 ? word : CommandName,
+        };
     }
+
+    public string FindFileTakenForPattern(string word) =>
+        IsOption(word) && ReadOption(word).Kind is Argument.Pattern or Argument.Path ? AssumedPattern : "";
+
+    public string RemoveJoinedLetters(string word) =>
+        IsOption(word) ? word[ReadOption(word).LettersToRemove..] : word;
 
     private static Dictionary<string, Argument> CreateOptions(
         string[] text,
@@ -133,7 +167,42 @@ public sealed partial record ExpectedArgument
             .Concat(standalone.Select(name => KeyValuePair.Create(name, Argument.Standalone)))
             .ToDictionary(StringComparer.Ordinal);
 
-    private static bool IsOption(string word) => word.StartsWith('-');
+    private ExpectedArgument Advance(string word) => this switch
+    {
+        { RedirectTarget: not Argument.None } => this with { RedirectTarget = Argument.None },
+        { OptionValue: Argument.Text or Argument.ExtraFile } => this with { OptionValue = Argument.None },
+        { OptionValue: not Argument.None } => this with
+        {
+            OptionValue = Argument.None,
+            Positional = Argument.Path,
+        },
+        { IsStartedByFind: true } when word == ";" || (IsAfterFoundFiles && word == "+") => StartProgram(Find),
+        { Program.IsGrep: true, HasEndedOptions: false } when word == EndOfOptions =>
+            this with { HasEndedOptions = true },
+        _ when IsOption(word) => AfterOption(ReadOption(word)),
+        _ => AdvancePastPositional(word),
+    };
+
+    private ExpectedArgument AdvancePastPositional(string word) => this switch
+    {
+        { Positional: Argument.Text } => this,
+        { Program.IsGrep: true, Positional: Argument.Pattern } =>
+            this with { Positional = Argument.Path, AssumedPattern = word },
+        { Program.IsGrep: false, Positional: Argument.Path }
+            when Programs.TryGetValue(word, out ProgramArguments? program) =>
+            StartProgram(program) with { IsStartedByFind = IsStartedByFind || Program == Find },
+        _ => this with { Positional = Argument.Path },
+    };
+
+    private static ExpectedArgument StartProgram(ProgramArguments program) =>
+        FirstOfCommand with { Program = program, Positional = program.First };
+
+    private bool IsOption(string word)
+    {
+        bool isValue = RedirectTarget != Argument.None || OptionValue != Argument.None;
+        bool isPositionalOfGrep = Program.IsGrep && (HasEndedOptions || word is StandardInput or EndOfOptions);
+        return word.StartsWith('-') && !isValue && !isPositionalOfGrep;
+    }
 
     private ExpectedArgument AfterOption(GivenOption option) => option switch
     {
@@ -145,7 +214,7 @@ public sealed partial record ExpectedArgument
     private GivenOption ReadOption(string word)
     {
         Match parts = OptionParts().Match(word);
-        return Program.Options.TryGetValue(parts.Groups["name"].Value, out Argument kind)
+        return Program.Options.TryGetValue(Program.CompleteName(parts.Groups["name"].Value), out Argument kind)
             ? new GivenOption(kind, parts.Groups["value"].Success, LettersToRemove: 0)
             : ReadFirstLetterWithValue(word);
     }
@@ -181,6 +250,17 @@ public sealed partial record ExpectedArgument
     private sealed record ProgramArguments(Argument First, IReadOnlyDictionary<string, Argument> Options)
     {
         public int MaxJoinedLetters { get; init; } = int.MaxValue;
+
+        public bool IsGrep { get; init; }
+
+        public string CompleteName(string name)
+        {
+            bool isAbbreviated =
+                IsGrep && name.StartsWith("--", StringComparison.Ordinal) && !Options.ContainsKey(name);
+            return isAbbreviated
+                ? Options.Keys.FirstOrDefault(option => option.StartsWith(name, StringComparison.Ordinal), name)
+                : name;
+        }
     }
 }
 
@@ -192,4 +272,5 @@ public enum Argument
     Pattern,
     Standalone,
     Text,
+    ExtraFile,
 }

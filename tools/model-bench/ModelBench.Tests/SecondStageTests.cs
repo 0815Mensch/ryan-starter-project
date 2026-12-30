@@ -78,7 +78,7 @@ public sealed class SecondStageTests : IDisposable
         Assert.Equal(expected.Length, _sessions.Requests.Count);
         Assert.True(report.HasEveryRun);
         Assert.StartsWith("# Second stage\n", report.Markdown, StringComparison.Ordinal);
-        Assert.Contains("Only Claude Code has the repository's agent types", report.Markdown, StringComparison.Ordinal);
+        Assert.Contains("Reviews are by handoff", report.Markdown, StringComparison.Ordinal);
         Assert.Contains("Winner with skills: ", report.Markdown, StringComparison.Ordinal);
         Assert.DoesNotContain("Two best", report.Markdown, StringComparison.Ordinal);
         Assert.Equal(report.Markdown, ReadRecord(StageReport.SkillsFileName));
@@ -96,7 +96,7 @@ public sealed class SecondStageTests : IDisposable
         {
             Assert.Equal(Role.Writer, request.Role);
             Assert.Equal(ModelChoice.ThinkingOff, request.Model.Level);
-            Assert.Equal(SkillSet.Full, request.Skills);
+            Assert.Equal(SkillSet.WithoutSubagents, request.Skills);
         });
     }
 
@@ -130,12 +130,12 @@ public sealed class SecondStageTests : IDisposable
     [Fact]
     public async Task Assert_it_is_refused_while_skills_are_not_built_for_one_of_the_two()
     {
-        WriteRecord(StageRecords.TwoBestFile, TwoBestRecord);
+        WriteRecord(StageRecords.TwoBestFile, "claude\ncodex\n");
 
         ExitCode exitCode = await CallAsync("--wrappers-skills", "--models", "gpt-oss:20b");
 
         Assert.Equal(ExitCode.WrongCall, exitCode);
-        Assert.Contains("skills in the wrapper opencode", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("skills in the wrapper codex", _output.ToString(), StringComparison.Ordinal);
         Assert.Empty(_sessions.Requests);
     }
 
@@ -229,15 +229,15 @@ public sealed class SecondStageTests : IDisposable
     {
         string[] arguments = [LocalSetup, "--results", ResultsFolder];
         Setup unrecorded = Assert.Single(CommandLine.Parse(arguments, _repository.Files).Setups);
-        WriteRecord(StageRecords.SkillsWinnerFile, "opencode\n");
+        WriteRecord(StageRecords.SkillsWinnerFile, "codex\n");
 
         Winners recorded = new StageRecords(ResultsFolder).ReadWinners();
 
         Assert.Equal(Wrapper.ClaudeCode, unrecorded.LocalWrapper);
-        Assert.Equal(Wrapper.OpenCode, Setup.Parse(LocalSetup).Resolve(recorded).LocalWrapper);
+        Assert.Equal(Wrapper.Codex, Setup.Parse(LocalSetup).Resolve(recorded).LocalWrapper);
         FormatException refused =
             Assert.Throws<FormatException>(() => CommandLine.Parse(arguments, _repository.Files));
-        Assert.Contains("skills in the wrapper opencode", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("skills in the wrapper codex", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]

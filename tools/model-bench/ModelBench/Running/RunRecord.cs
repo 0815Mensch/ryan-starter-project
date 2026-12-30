@@ -28,6 +28,8 @@ public sealed class RunRecord(string runFolder) : IDisposable
 
     public int WriterReviews { get; private set; }
 
+    public int ReviewerSessions { get; private set; }
+
     public IReadOnlyList<string> Flags => [.. _flags.Distinct(StringComparer.Ordinal)];
 
     public TemporaryFolder CreateFolder(string label)
@@ -50,6 +52,7 @@ public sealed class RunRecord(string runFolder) : IDisposable
         }
 
         WriterReviews += role == Role.Writer ? run.Reviews : 0;
+        ReviewerSessions += role == Role.Reviewer ? 1 : 0;
         _transcripts.Add(run.Process.Output);
         _flags.AddRange(flags);
     }

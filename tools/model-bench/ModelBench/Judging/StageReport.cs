@@ -54,8 +54,8 @@ public static class StageReport
             + "without reviewer",
         Notes:
         [
-            "A subagent's requests and tokens count to its session. Only Claude Code has the repository's agent "
-                + "types: another wrapper gives its own general subagent.",
+            "Reviews are by handoff: no session has subagents, and the requests and tokens of the reviewers' "
+                + "sessions count to the run.",
         ],
         WinnerLabel: "Winner with skills");
 

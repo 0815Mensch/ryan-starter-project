@@ -20,6 +20,8 @@ public sealed class TicketRun
 
     private readonly ReviewLoop _reviewLoop;
 
+    private readonly HandoffLoop _handoffLoop;
+
     private readonly RunKeys _keys;
 
     public TicketRun(
@@ -42,6 +44,7 @@ public sealed class TicketRun
         _grader = new Grader(files, options.BuildHost);
         _sessions = new RoleSessions(sessions, loadModelAsync, options);
         _reviewLoop = new ReviewLoop(files, _sessions, options);
+        _handoffLoop = new HandoffLoop(files, _sessions, options);
         _keys = new RunKeys(files, loadModelAsync, options.Limits);
     }
 
@@ -54,9 +57,8 @@ public sealed class TicketRun
         string runFolder = _options.Store.RunFolder(ticket.Name, setup, repeat, _options.BuildHost.Place);
         using RunRecord record = new RunRecord(runFolder);
         Workspace workspace = Workspace.Create(_files, ticket, record.CreateFolder("run"), setup.NeededCopy);
-        RoleSession writer = await _sessions.OpenAsync(
-            new RoleStart(ticket, Role.Writer, setup, workspace, CanBuild: true),
-            record);
+        SkillCopy.PointAtOriginFor(setup.Writer, workspace);
+        RoleSession writer = await _sessions.OpenAsync(RoleStart.OfWriter(ticket, setup, workspace), record);
         SessionOutcome written = await writer.AskAsync(WriterBrief.Write(_files, ticket, setup));
         ReviewOutcome reviewed = await ReviewAsync(planned, writer, written, record);
         return reviewed switch
@@ -78,14 +80,15 @@ public sealed class TicketRun
         SessionOutcome written,
         RunRecord record)
     {
-        Reply? reply = planned.Setup.UsesSkills ? ReplyLine.ReadFrom(written) : null;
+        Reply? reply = planned.Setup.UsesSkills ? ReplyLine.ReadFrom(written, planned.Setup.Method) : null;
         if (written is not Completed)
         {
             return new Ended(Rounds: 0, ReviewVerdict.None, written) { Reply = reply };
         }
 
-        ReviewerChoice reviewer =
-            planned.Setup.UsesSkills ? _options.ReviewerAfterSkills : planned.Setup.Reviewer;
+        ReviewerChoice reviewer = planned.Setup.Method == ReviewMethod.Continuous
+            ? _options.ReviewerAfterSkills
+            : planned.Setup.Reviewer;
         ReviewInputs inputs = new ReviewInputs(
             planned.Ticket,
             planned.Setup with { Reviewer = reviewer },
@@ -95,9 +98,12 @@ public sealed class TicketRun
         {
             FirstReply = reply,
         };
-        return reviewer is WithReviewer && reply is not Blocked
-            ? await _reviewLoop.RunAsync(inputs)
-            : Reviewed.None with { Reply = reply };
+        return (planned.Setup.Method, reviewer) switch
+        {
+            (ReviewMethod.Handoff, _) => await _handoffLoop.RunAsync(inputs),
+            (_, WithReviewer) when reply is not Blocked => await _reviewLoop.RunAsync(inputs),
+            _ => Reviewed.None with { Reply = reply },
+        };
     }
 
     private async Task<Work> GradeAsync(Ticket ticket, RoleSession writer, RunRecord record)
@@ -167,7 +173,7 @@ public sealed class TicketRun
             RegradedFrom: "",
             ServerRequests: record.Totals.ServerRequests,
             Reply: reviewed.Reply,
-            Reviews: record.WriterReviews)
+            Reviews: planned.Setup.Method == ReviewMethod.Handoff ? record.ReviewerSessions : record.WriterReviews)
         {
             WallTime = record.Elapsed,
             SessionTimes = record.Totals.Times,

@@ -4,7 +4,7 @@
 
 Which model, effort level and way of working can be trusted with which kind of ticket, and what does it cost in tokens? The benchmark runs a model on invented tickets and grades the result with hidden tests. The [spec](../../specs/model-bench/spec.md) says what it does.
 
-It is being built: [the runner](../../tools/model-bench/README.md) can run a Claude model, or [a model that Ollama serves](../../tools/model-bench/README.md#local-models), on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list (outside bubblewrap), flag paths outside its folder, have a second model review the work with [its own prompt](../../tools/model-bench/review.md) and the first one fix it, or give the first one the project's skills and its full workflow, with reviews by subagents ([how](../../tools/model-bench/README.md#with-skills), with [this brief](../../tools/model-bench/writer-skills.md)), grade the work in [Docker Sandboxes](../../tools/model-bench/README.md#builds-in-the-sandbox), store the result, grade stored local results again, test a ticket itself, have a judge score the passing changes by [its rubric](../../tools/model-bench/judge.md), [test reviewers on planted defects](../../tools/model-bench/README.md#the-review-test) and have the judge say [which findings name one](../../tools/model-bench/judge-findings.md), report on the stored results, [climb the ticket tiers](../../tools/model-bench/README.md#the-ladder) and [compare the wrappers on local models](../../tools/model-bench/README.md#the-first-stage), and [then the two best with skills](../../tools/model-bench/README.md#the-second-stage), which is refused until skills are built for both. Runs of a local model, in Claude Code inside the sandbox, were tried against a mock server and a mock sandbox, not yet against Ollama and `sbx`. The first ticket is below.
+It is being built: [the runner](../../tools/model-bench/README.md) can run a Claude model, or [a model that Ollama serves](../../tools/model-bench/README.md#local-models), on a ticket with [this prompt](../../tools/model-bench/writer.md), refuse shell commands that are not on its list (outside bubblewrap), flag paths outside its folder, have a second model review the work with [its own prompt](../../tools/model-bench/review.md) and the first one fix it, or give the first one the project's skills and its full workflow, with reviews by handoff to fresh sessions or by subagents ([how](../../tools/model-bench/README.md#with-skills), with [this brief](../../tools/model-bench/writer-skills.md)), grade the work in [Docker Sandboxes](../../tools/model-bench/README.md#builds-in-the-sandbox), store the result, grade stored local results again, test a ticket itself, have a judge score the passing changes by [its rubric](../../tools/model-bench/judge.md), [test reviewers on planted defects](../../tools/model-bench/README.md#the-review-test) and have the judge say [which findings name one](../../tools/model-bench/judge-findings.md), report on the stored results, [climb the ticket tiers](../../tools/model-bench/README.md#the-ladder) and [compare the wrappers on local models](../../tools/model-bench/README.md#the-first-stage), and [then the two best with skills](../../tools/model-bench/README.md#the-second-stage), which is refused until skills are built for both. Runs of a local model, in Claude Code inside the sandbox, were tried against a mock server and a mock sandbox, not yet against Ollama and `sbx`. The first ticket is below.
 
 ## Tickets
 
@@ -130,5 +130,17 @@ Also seen in the check:
 
 - The sandbox refused some requests to the outside, and no run became slower: OpenCode to `registry.npmjs.org`, Codex CLI to `ab.chatgpt.com` and `github.com`, Goose to `models.dev`.
 - Harmless on standard error: Codex CLI says `could not create PATH aliases: Operation not permitted` and that it has no metadata for the model. Codex CLI, Pi and Qwen Code show Node's `EnvHttpProxyAgent` warning.
+
+### Skills in the wrappers
+
+Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session against the mock server, in a clone of this repository, started as a handoff starts it. Not yet repeated in the sandbox.
+
+| Wrapper | Version | `AGENTS.md` in the first request | A skill's text after the skill tool | Tools offered |
+|---|---|---|---|---|
+| OpenCode | 1.19.6 | yes | yes | `bash`, `edit`, `glob`, `grep`, `read`, `skill`, `todowrite`, `write` |
+
+- OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
+- A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
+- The only other host OpenCode asked was `registry.npmjs.org`, as without skills.
 
 [Back to wiki home](../README.md)

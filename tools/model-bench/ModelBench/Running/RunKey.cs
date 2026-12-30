@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Sandbox;
@@ -71,7 +72,10 @@ public sealed record RunKey(string Ticket, string Shared)
             [
                 .. rootInputs.SelectMany(path => ReadFiles(inputs.Files.Root, path)),
                 .. prompts.SelectMany(path => ReadFiles(inputs.Files.BenchFolder, path)),
-            ]);
+            ])
+        {
+            Method = inputs.Setup.Method,
+        };
     }
 
     private static IEnumerable<KeyFile> ReadFiles(string root, string path)
@@ -99,7 +103,12 @@ public sealed record RunKey(string Ticket, string Shared)
         BuildPlace Place,
         int ContextTokens,
         IReadOnlyList<RuleSource> RuleSources,
-        IReadOnlyList<KeyFile> Files);
+        IReadOnlyList<KeyFile> Files)
+    {
+        // Left out without skills, so the keys of those results stay as they were stored.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public ReviewMethod Method { get; init; }
+    }
 }
 
 public sealed record RunInputs(
@@ -148,11 +157,24 @@ public sealed record RuleSource(string Name, string Text)
 
     private bool IsForThePlace(BuildPlace place) => place == BuildPlace.Bubblewrap || !IsPartOf(".Bubblewrap.");
 
-    private bool IsForTheReviewer(Setup setup) => setup.Reviewer is WithReviewer || !IsPartOf(".Running.Review");
+    private bool IsForTheReviewer(Setup setup) =>
+        setup.Reviewer is WithReviewer
+        || setup.Method == ReviewMethod.Handoff
+        || !IsPartOf(".Running.Review");
 
-    private bool IsForTheSkills(Setup setup) =>
-        setup.UsesSkills
-        || !(IsPartOf(".Wrappers.Skills.") || IsPartOf(".Running.SkillCopy.") || IsPartOf(".Running.WriterBrief."));
+    private bool IsForTheSkills(Setup setup) => setup.Method switch
+    {
+        ReviewMethod.Handoff => !IsOfTheSubagents,
+        ReviewMethod.Continuous => !IsOfTheHandoff,
+        _ => !(IsOfTheHandoff || IsOfTheSkills || IsOfTheSubagents),
+    };
+
+    private bool IsOfTheHandoff => IsPartOf(".Running.Handoff") || IsPartOf(".Sessions.ReplyLine.");
+
+    private bool IsOfTheSkills =>
+        IsPartOf(".Wrappers.Skills.") || IsPartOf(".Running.SkillCopy.") || IsPartOf(".Running.WriterBrief.");
+
+    private bool IsOfTheSubagents => IsPartOf(".Wrappers.Subagents.");
 
     private bool IsForTheModels(Setup setup)
     {
@@ -166,6 +188,7 @@ public sealed record RuleSource(string Name, string Text)
 
     private bool IsStartOf(Wrapper wrapper) =>
         IsPartOf($".Sessions.Wrappers.{wrapper}Launch.")
+        || IsPartOf($".Sessions.Wrappers.Skills.{wrapper}SkillsLaunch.")
         || (wrapper == Wrapper.ClaudeCode && IsPartOf(".Sessions.ClaudeCommand."));
 
     private bool IsPartOf(string part) => Name.Contains(part, StringComparison.Ordinal);

@@ -3,21 +3,31 @@ using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions.Wrappers;
 using ModelBench.Sessions.Wrappers.Skills;
+using ModelBench.Sessions.Wrappers.Subagents;
 
 namespace ModelBench.Sessions;
 
-public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, bool UsesSkills)
+public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, ReviewMethod Method)
 {
-    private const string Form = "writer[@level][/reviewer[@level]][+skills][~wrapper]";
+    private const string Form = "writer[@level][/reviewer[@level]][+skills[-continuous]][~wrapper]";
+
+    private static readonly Dictionary<ReviewMethod, string> MethodParts = new Dictionary<ReviewMethod, string>
+    {
+        [ReviewMethod.WithoutSkills] = "",
+        [ReviewMethod.Handoff] = "+skills",
+        [ReviewMethod.Continuous] = "+skills-continuous",
+    };
 
     public WrapperChoice Wrapper { get; init; } = new NotNamed();
 
     public Wrapper LocalWrapper => Wrapper is Named named ? named.Value : Winners.NoneRecorded.WithoutSkills;
 
+    public bool UsesSkills => Method != ReviewMethod.WithoutSkills;
+
     public bool HasLocalRole => Writer.IsLocal || Reviewer.IsLocal;
 
     public string FolderName =>
-        $"{Writer}{Reviewer.FolderPart}{(UsesSkills ? "+skills" : "")}{WrapperPart}".Replace(':', '=');
+        $"{Writer}{Reviewer.FolderPart}{MethodParts[Method]}{WrapperPart}".Replace(':', '=');
 
     public static Setup FromFolderName(string folderName) =>
         Parse(folderName.Replace(',', '/').Replace('=', ':')).Resolve(Winners.NoneRecorded);
@@ -30,12 +40,10 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
             throw new FormatException($"Not a setup: \"{text}\". It is written {Form}.");
         }
 
-        Group reviewer = match.Groups["reviewer"];
         Group wrapper = match.Groups["wrapper"];
-        Setup setup = new Setup(
-            ModelChoice.Parse(match.Groups["writer"].Value),
-            reviewer.Success ? new WithReviewer(ModelChoice.Parse(reviewer.Value)) : new NoReviewer(),
-            UsesSkills: match.Groups["skills"].Success)
+        ModelChoice writer = ModelChoice.Parse(match.Groups["writer"].Value);
+        ReviewMethod method = MethodParts.Single(part => part.Value == match.Groups["method"].Value).Key;
+        Setup setup = new Setup(writer, ReadReviewer(match.Groups["reviewer"], writer, method), method)
         {
             Wrapper = wrapper.Success ? new Named(WrapperNames.Parse(wrapper.Value)) : new NotNamed(),
         };
@@ -57,17 +65,31 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
     public ModelChoice ModelOf(Role role) =>
         (role, Reviewer) is (Role.Reviewer, WithReviewer reviewer) ? reviewer.Model : Writer;
 
+    public SkillSet WriterSkills => Method switch
+    {
+        ReviewMethod.Handoff => SkillSet.WithoutSubagents,
+        ReviewMethod.Continuous => SkillSet.Full,
+        _ => SkillSet.None,
+    };
+
     public CopyKind NeededCopy => UsesSkills ? CopyKind.WithSkills : CopyKind.WithoutSkills;
 
     public string RefuseUnbuilt() => Refuse(
         "Not built yet",
         new Part(
-            UsesSkills && SkillsLaunches.For(LocalWrapper) is NotBuilt,
+            UsesSkills && SkillsLaunches.For(LocalWrapper) is Wrappers.Skills.NotBuilt,
             $"skills in the wrapper {WrapperNames.NameOf(LocalWrapper)}"),
-        new Part(UsesSkills && Reviewer is WithReviewer, "skills and a separate reviewer"),
         new Part(
-            Writer.IsLocal && Reviewer is WithReviewer && LocalWrapper != Wrappers.Wrapper.ClaudeCode,
+            Method == ReviewMethod.Continuous
+                && SubagentSupport.For(LocalWrapper) is Wrappers.Subagents.NotBuilt,
+            $"a continuous worker in the wrapper {WrapperNames.NameOf(LocalWrapper)}"),
+        new Part(
+            !UsesSkills && Writer.IsLocal && Reviewer is WithReviewer && LocalWrapper != Wrappers.Wrapper.ClaudeCode,
             "a reviewer for a local writer outside Claude Code, whose session cannot be resumed for a fix"));
+
+    public string RefuseSecondReviewer() => Refuse(
+        "Not possible with a continuous worker, which starts its own reviewers",
+        new Part(Method == ReviewMethod.Continuous && Reviewer is WithReviewer, "a separate reviewer"));
 
     public string RefusePlace(BuildPlace place)
     {
@@ -84,6 +106,18 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
     private string WrapperPart =>
         LocalWrapper == Wrappers.Wrapper.ClaudeCode ? "" : $"~{WrapperNames.NameOf(LocalWrapper)}";
 
+    private static ReviewerChoice ReadReviewer(Group named, ModelChoice writer, ReviewMethod method)
+    {
+        if (!named.Success)
+        {
+            return new NoReviewer();
+        }
+
+        ModelChoice reviewer = ModelChoice.Parse(named.Value);
+        bool isWhoReviewsAnyway = method != ReviewMethod.WithoutSkills && reviewer == writer;
+        return isWhoReviewsAnyway ? new NoReviewer() : new WithReviewer(reviewer);
+    }
+
     private static string Refuse(string reason, params Part[] parts)
     {
         string[] used = [.. parts.Where(part => part.IsUsed).Select(part => part.Name)];
@@ -91,11 +125,18 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
     }
 
     [GeneratedRegex(
-        @"\A(?<writer>[^/+~]+)(/(?<reviewer>[^/+~]+))?(?<skills>\+skills)?(~(?<wrapper>[^~]+))?\z",
+        @"\A(?<writer>[^/+~]+)(/(?<reviewer>[^/+~]+))?(?<method>\+skills(-continuous)?)?(~(?<wrapper>[^~]+))?\z",
         RegexOptions.ExplicitCapture)]
     private static partial Regex SetupPattern();
 
     private sealed record Part(bool IsUsed, string Name);
+}
+
+public enum ReviewMethod
+{
+    WithoutSkills,
+    Handoff,
+    Continuous,
 }
 
 public abstract record ReviewerChoice(string FolderPart, bool IsLocal);

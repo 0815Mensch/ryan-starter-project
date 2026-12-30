@@ -78,7 +78,15 @@ public sealed class SetupTests
     [Fact]
     public void Assert_every_setup_has_its_own_folder_name()
     {
-        string[] setups = ["opus@low", "opus@high", "opus@low/opus@low", "opus@low/opus@high", "opus@low+skills"];
+        string[] setups =
+        [
+            "opus@low",
+            "opus@high",
+            "opus@low/opus@low",
+            "opus@low/opus@high",
+            "opus@low+skills",
+            "opus@low+skills-continuous",
+        ];
 
         Assert.Equal(setups.Length, setups.Select(text => Setup.Parse(text).FolderName).Distinct().Count());
         Assert.Equal(Setup.Parse("opus").FolderName, Setup.Parse("opus@low").FolderName);
@@ -92,14 +100,37 @@ public sealed class SetupTests
         Assert.Empty(Setup.Parse(setup).RefuseUnbuilt());
 
     [Theory]
+    [InlineData("haiku/opus+skills-continuous")]
+    [InlineData("haiku/gpt-oss:20b+skills-continuous")]
+    [InlineData("gpt-oss:20b/haiku+skills-continuous~claude")]
+    public void Assert_a_continuous_worker_with_a_separate_reviewer_is_refused(string setup) =>
+        Assert.Contains(
+            "a setup with a separate reviewer",
+            Setup.Parse(setup).RefuseSecondReviewer(),
+            StringComparison.Ordinal);
+
+    [Theory]
     [InlineData("haiku/opus+skills")]
     [InlineData("haiku/gpt-oss:20b+skills")]
     [InlineData("gpt-oss:20b/haiku+skills~claude")]
-    public void Assert_a_separate_reviewer_with_skills_is_refused(string setup) =>
-        Assert.Contains(
-            "Not built yet: a setup with skills and a separate reviewer",
-            Setup.Parse(setup).RefuseUnbuilt(),
-            StringComparison.Ordinal);
+    public void Assert_a_handoff_takes_a_separate_reviewer(string setup) =>
+        Assert.Equal("", Setup.Parse(setup).RefuseUnbuilt() + Setup.Parse(setup).RefuseSecondReviewer());
+
+    [Fact]
+    public void Assert_skills_mean_handoff_unless_continuous_is_named()
+    {
+        Assert.Equal(ReviewMethod.Handoff, Setup.Parse("haiku+skills").Method);
+        Assert.Equal(ReviewMethod.Continuous, Setup.Parse("haiku+skills-continuous").Method);
+        Assert.Equal(ReviewMethod.WithoutSkills, Setup.Parse("haiku").Method);
+    }
+
+    [Fact]
+    public void Assert_a_handoff_that_names_its_writer_as_reviewer_is_the_one_without()
+    {
+        Assert.Equal(Setup.Parse("haiku+skills"), Setup.Parse("haiku@low/haiku+skills"));
+        Assert.NotEqual(Setup.Parse("haiku+skills"), Setup.Parse("haiku@low/haiku@high+skills"));
+        Assert.NotEqual(Setup.Parse("haiku"), Setup.Parse("haiku/haiku"));
+    }
 
     [Theory]
     [InlineData("haiku+skills", "skills")]
@@ -131,6 +162,7 @@ public sealed class SetupTests
     [InlineData("haiku@low")]
     [InlineData("haiku@low/opus@high")]
     [InlineData("haiku@low+skills")]
+    [InlineData("haiku@low+skills-continuous")]
     public void Assert_a_claude_writer_can_run_alone_with_a_reviewer_or_with_skills(string setup) =>
         Assert.Equal("", Setup.Parse(setup).RefuseUnbuilt());
 }

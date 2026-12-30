@@ -32,7 +32,8 @@ public static class Report
         new Column<Row>("Wrapper versions", row => ListVersions(row.Runs.SelectMany(run => run.Versions))),
         new Column<Row>("Ollama versions", row => ListDistinct(row.Runs.SelectMany(run => run.OllamaVersions))),
         new Column<Row>("Subagent models", row => ListSubagentModels(row.Runs)),
-        new Column<Row>("Review subagents", row => Join(ReviewCounts.ListPerRun(row.Runs))),
+        new Column<Row>("Review method", row => NameMethod(Setup.FromFolderName(row.Key.Setup))),
+        new Column<Row>("Reviews", row => Join(ReviewCounts.ListPerRun(row.Runs))),
         new Column<Row>("Score", FormatScore),
         new Column<Row>("Reference score", row => FormatAverage(row.Scores.Select(score => score.Reference.Points))),
         new Column<Row>("Judge", row => Join(row.Scores.Select(score => score.Change.JudgeModel).Distinct())),
@@ -72,7 +73,7 @@ public static class Report
 
     private static Column<TokenLine<TKey>>[] ModelTokenColumns<TKey>() =>
     [
-        new Column<TokenLine<TKey>>("Role", line => Name(line.Role)),
+        new Column<TokenLine<TKey>>("Role", line => line.Role),
         new Column<TokenLine<TKey>>("Model", line => line.Model),
         new Column<TokenLine<TKey>>("Input", line => line.FormatMean(line.Total.Input)),
         new Column<TokenLine<TKey>>("Output", line => line.FormatMean(line.Total.Output)),
@@ -192,24 +193,20 @@ public static class Report
     private static RunScore[] PickScores(IEnumerable<RunResult> runs, Dictionary<RunResult, RunScore> scores) =>
         [.. runs.Where(scores.ContainsKey).Select(run => scores[run])];
 
-    private static IEnumerable<TokenLine<RowKey>> SumTokens(Row row) =>
-        SumTokens(row.Key, [.. row.Runs.SelectMany(run => run.Usage)], row.Runs.Count);
+    private static IEnumerable<TokenLine<RowKey>> SumTokens(Row row)
+    {
+        RoleUsage[] usages = [.. row.Runs.SelectMany(run => run.Usage)];
+        IEnumerable<TokenLine<RowKey>> roles = TokenLines.SumPerRole(row.Key, usages, row.Runs.Count);
+        return Setup.FromFolderName(row.Key.Setup).UsesSkills
+            ? roles.Append(TokenLines.SumWholeRuns(row.Key, usages, row.Runs.Count))
+            : roles;
+    }
 
     private static IEnumerable<TokenLine<ReviewKey>> SumTokens(ReviewRow row) =>
-        SumTokens(row.Key, [.. row.Reviews.SelectMany(review => review.Review.Usage)], row.Reviews.Count);
-
-    private static IEnumerable<TokenLine<TKey>> SumTokens<TKey>(TKey key, IReadOnlyList<RoleUsage> usages, int count) =>
-        usages
-            .GroupBy(usage => (usage.Role, usage.Model))
-            .OrderBy(group => group.Key.Role)
-            .ThenBy(group => group.Key.Model, StringComparer.Ordinal)
-            .Select(group => new TokenLine<TKey>(
-                key,
-                usages,
-                count,
-                group.Key.Role,
-                group.Key.Model,
-                group.Aggregate(TokenCount.Zero, (total, usage) => total.Add(usage.Tokens))));
+        TokenLines.SumPerRole(
+            row.Key,
+            [.. row.Reviews.SelectMany(review => review.Review.Usage)],
+            row.Reviews.Count);
 
     private static Column<T>[] IdentifyBy<T>(Func<T, RowKey> key) =>
     [
@@ -269,14 +266,16 @@ public static class Report
             .Select(usage => usage.Model);
     }
 
+    private static string NameMethod(Setup setup) => setup.UsesSkills ? Name(setup.Method) : NoneNamed;
+
     private static string FormatCost<TKey>(TokenLine<TKey> line)
     {
         string mean = line.FormatMean(line.Total.CostUsd, Dollars);
-        return (ModelChoice.IsLocalName(line.Model), line.HoldsCutOffRun) switch
+        return (line.HasCost, line.HoldsCutOffRun) switch
         {
-            (true, _) => NoneNamed,
-            (false, true) => $"{mean} (too low)",
-            (false, false) => mean,
+            (false, _) => NoneNamed,
+            (true, true) => $"{mean} (too low)",
+            (true, false) => mean,
         };
     }
 

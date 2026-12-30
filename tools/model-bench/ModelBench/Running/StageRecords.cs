@@ -50,7 +50,12 @@ public sealed class StageRecords(string resultsFolder)
             : Winners.NoneRecorded;
         Setup[] complete = [.. setups.Select(setup => setup.Resolve(recorded)).Distinct()];
         string? refusal = complete
-            .SelectMany(setup => new[] { setup.RefuseUnbuilt(), setup.RefusePlace(place) })
+            .SelectMany(setup => new[]
+            {
+                setup.RefuseUnbuilt(),
+                setup.RefuseSecondReviewer(),
+                setup.RefusePlace(place),
+            })
             .FirstOrDefault(refusal => refusal.Length > 0);
         return refusal is null ? complete : throw new FormatException(refusal);
     }
