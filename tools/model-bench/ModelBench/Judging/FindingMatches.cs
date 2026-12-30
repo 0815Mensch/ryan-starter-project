@@ -15,8 +15,6 @@ public sealed partial class FindingMatches(
 {
     public const string PromptFile = "judge-findings.md";
 
-    private static readonly ModelChoice Model = new ModelChoice(Name: "fable", Level: "high");
-
     private readonly MatchStore _matches = new MatchStore(options.ResultsFolder);
 
     public async Task<MatchResult> RunAsync()
@@ -28,7 +26,7 @@ public sealed partial class FindingMatches(
         }
 
         using TemporaryFolder folder = TemporaryFolder.Create("judge");
-        Bench bench = new Bench(ModelId: await resolveModelAsync(Model), Folder: folder.Path);
+        JudgeBench bench = await JudgeSession.CreateBenchAsync(resolveModelAsync, folder.Path);
         int matched = 0;
         int unreadable = 0;
         foreach (PlantedReview review in reviews)
@@ -72,14 +70,16 @@ public sealed partial class FindingMatches(
     private bool IsJudged(string finding, string line, string model) =>
         _matches.TryFind(finding: finding, line: line, match: out FindingMatch? match) && match.JudgeModel == model;
 
-    private async Task<MatchResult> MatchAsync(string line, string[] findings, Bench bench)
+    private async Task<MatchResult> MatchAsync(string line, string[] findings, JudgeBench bench)
     {
-        SessionRun run = await sessions.RunAsync(CreateRequest(WritePrompt(line, findings), bench));
+        string prompt = WritePrompt(line, findings);
+        SessionRun run = await sessions.RunAsync(JudgeSession.CreateRequest(prompt, bench, options.SessionLimit));
         SessionOutcome outcome = SessionOutcome.Of(run);
         if (outcome is not Completed completed)
         {
-            await options.Output.WriteLineAsync($"Stopped: {Describe(outcome)}");
-            return new MatchStopped(Describe(outcome), Findings: 0);
+            string reason = JudgeSession.Describe(outcome);
+            await options.Output.WriteLineAsync($"Stopped: {reason}");
+            return new MatchStopped(reason, Findings: 0);
         }
 
         if (!TryReadAnswer(completed.Text, findings.Length, out IReadOnlyList<bool> answers))
@@ -130,38 +130,10 @@ public sealed partial class FindingMatches(
         return lines.Length == count && answers.Count == count;
     }
 
-    private static string Describe(SessionOutcome outcome) => outcome switch
-    {
-        UsageLimited limited when limited.ResetsAt == UsageLimited.UnknownReset =>
-            "Usage limit. Give the same command again later.",
-        UsageLimited limited => string.Create(
-            CultureInfo.InvariantCulture,
-            $"Usage limit until {limited.ResetsAt:u}. Give the same command again then."),
-        ModelFailed failed => $"The judge's session failed: {failed.Reason}.",
-        Broken broken => broken.Reason,
-        _ => throw new InvalidOperationException($"Not an end of a judge's session: {outcome}"),
-    };
-
-    private SessionRequest CreateRequest(string prompt, Bench bench) => new SessionRequest(
-        Folder: bench.Folder,
-        TempFolder: bench.Folder,
-        Model: Model,
-        ExactModel: bench.ModelId,
-        Role: Role.Judge,
-        Prompt: prompt,
-        ResumeId: "",
-        TurnsLeft: 1,
-        TimeLeft: options.SessionLimit,
-        ExtraEnvironment: new Dictionary<string, string>(StringComparer.Ordinal),
-        SettingsFile: "",
-        Skills: SkillSet.None);
-
     [GeneratedRegex("^(?<number>[0-9]+): (?<answer>yes|no)[ \t]*$", RegexOptions.Multiline)]
     private static partial Regex AnswerLine();
 
     private sealed record PlantedReview(string Line, IReadOnlyList<string> Findings);
-
-    private sealed record Bench(string ModelId, string Folder);
 }
 
 public abstract record MatchResult(int Findings);

@@ -1,4 +1,3 @@
-using System.Globalization;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
@@ -11,8 +10,6 @@ public sealed class Judge(
     Func<ModelChoice, Task<string>> resolveModelAsync,
     JudgeOptions options)
 {
-    private static readonly ModelChoice Model = new ModelChoice(Name: "fable", Level: "high");
-
     private readonly ResultStore _results = new ResultStore(options.ResultsFolder);
 
     private readonly ScoreStore _scores = new ScoreStore(options.ResultsFolder);
@@ -26,22 +23,24 @@ public sealed class Judge(
         }
 
         using TemporaryFolder folder = TemporaryFolder.Create("judge");
-        Bench bench = new Bench(ModelId: await resolveModelAsync(Model), Folder: folder.Path);
+        JudgeBench bench = await JudgeSession.CreateBenchAsync(resolveModelAsync, folder.Path);
         return await ScoreAsync(tickets.SelectMany(ticket => PlanCalls(ticket, bench)), bench);
     }
 
-    private async Task<JudgeResult> ScoreAsync(IEnumerable<JudgeCall> calls, Bench bench)
+    private async Task<JudgeResult> ScoreAsync(IEnumerable<JudgeCall> calls, JudgeBench bench)
     {
         int scored = 0;
         int unreadable = 0;
         foreach (JudgeCall call in calls)
         {
-            SessionRun run = await sessions.RunAsync(CreateRequest(call, bench));
+            string prompt = call.Group.WritePrompt(rubric: call.Ticket.Basis.Rubric, ticketText: call.Ticket.Text);
+            SessionRun run = await sessions.RunAsync(JudgeSession.CreateRequest(prompt, bench, options.SessionLimit));
             SessionOutcome outcome = SessionOutcome.Of(run);
             if (outcome is not Completed completed)
             {
-                await options.Output.WriteLineAsync($"Stopped: {Describe(outcome)}");
-                return new JudgeStopped(Describe(outcome), scored);
+                string reason = JudgeSession.Describe(outcome);
+                await options.Output.WriteLineAsync($"Stopped: {reason}");
+                return new JudgeStopped(reason, scored);
             }
 
             Judgement judgement = new Judgement(ModelId: bench.ModelId, SessionId: run.Transcript.SessionId);
@@ -58,32 +57,6 @@ public sealed class Judge(
 
         return new Judged(Scored: scored, UnreadableGroups: unreadable);
     }
-
-    private static string Describe(SessionOutcome outcome) => outcome switch
-    {
-        UsageLimited limited when limited.ResetsAt == UsageLimited.UnknownReset =>
-            "Usage limit. Give the same command again later.",
-        UsageLimited limited => string.Create(
-            CultureInfo.InvariantCulture,
-            $"Usage limit until {limited.ResetsAt:u}. Give the same command again then."),
-        ModelFailed failed => $"The judge's session failed: {failed.Reason}.",
-        Broken broken => broken.Reason,
-        _ => throw new InvalidOperationException($"Not an end of a judge's session: {outcome}"),
-    };
-
-    private SessionRequest CreateRequest(JudgeCall call, Bench bench) => new SessionRequest(
-        Folder: bench.Folder,
-        TempFolder: bench.Folder,
-        Model: Model,
-        ExactModel: bench.ModelId,
-        Role: Role.Judge,
-        Prompt: call.Group.WritePrompt(rubric: call.Ticket.Basis.Rubric, ticketText: call.Ticket.Text),
-        ResumeId: "",
-        TurnsLeft: 1,
-        TimeLeft: options.SessionLimit,
-        ExtraEnvironment: new Dictionary<string, string>(StringComparer.Ordinal),
-        SettingsFile: "",
-        Skills: SkillSet.None);
 
     private async Task<TicketChanges[]> ReadTicketsAsync()
     {
@@ -117,7 +90,7 @@ public sealed class Judge(
         return [.. tickets];
     }
 
-    private IEnumerable<JudgeCall> PlanCalls(TicketChanges ticket, Bench bench)
+    private IEnumerable<JudgeCall> PlanCalls(TicketChanges ticket, JudgeBench bench)
     {
         CodeChange reference = ticket.Basis.Reference;
         CodeChange[] unscored =
@@ -161,8 +134,6 @@ public sealed class Judge(
     private sealed record TicketChanges(ScoringBasis Basis, string Text, IReadOnlyList<CodeChange> Changes);
 
     private sealed record JudgeCall(TicketChanges Ticket, ScoringGroup Group);
-
-    private sealed record Bench(string ModelId, string Folder);
 
     private sealed record Judgement(string ModelId, string SessionId);
 }
