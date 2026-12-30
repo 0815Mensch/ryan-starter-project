@@ -1,0 +1,131 @@
+using ModelBench.Judging;
+using ModelBench.Running;
+using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
+using static ModelBench.Tests.StageReportFixtures;
+
+namespace ModelBench.Tests;
+
+public sealed class FinalsReportTests
+{
+    private const int FullScore = 5;
+
+    private static readonly ModelChoice Qwen = ModelChoice.Parse("qwen3:8b");
+
+    [Fact]
+    public void Assert_the_two_methods_of_a_finalist_stand_side_by_side()
+    {
+        FinalsStanding standing = Standing(
+            [Oss],
+            [
+                .. Ran(Oss, ReviewMethod.WithoutSkills, passed: 12),
+                .. Ran(Oss, ReviewMethod.Handoff, passed: 11),
+                .. Ran(Oss, ReviewMethod.Continuous, passed: 10),
+            ]);
+
+        string report = FinalsReport.Write(standing).Markdown;
+
+        Assert.Contains("## claude with gpt-oss:20b@nothink", report, StringComparison.Ordinal);
+        Assert.Contains("| Figure | Without skills | Handoff | Continuous |", report, StringComparison.Ordinal);
+        Assert.Contains("| Passed | 12 of 12 | 11 of 12 | 10 of 12 |", report, StringComparison.Ordinal);
+        Assert.Contains("| Passed, not followed | - | 0 | 0 |", report, StringComparison.Ordinal);
+        Assert.Contains("| Turns | 60 | 60 | 60 |", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_the_finals_report_names_the_first_two_with_subagents_too()
+    {
+        FinalsStanding standing = new FinalsStanding(
+            [Oss],
+            StageReport.Order(
+            [
+                new WrapperRuns(Wrapper.Codex, [.. Runs(Wrapper.Codex, passed: 4)]),
+                new WrapperRuns(Wrapper.OpenCode, [.. Runs(Wrapper.OpenCode, passed: 3)]),
+                new WrapperRuns(Wrapper.Pi, [.. Runs(Wrapper.Pi, passed: 1)]),
+            ]),
+            [Wrapper.Codex, Wrapper.OpenCode],
+            [])
+        {
+            WithoutSubagents = new HashSet<Wrapper> { Wrapper.Codex },
+        };
+
+        string report = FinalsReport.Write(standing).Markdown;
+
+        Assert.Contains("1. codex: 4 of 4 counted", report, StringComparison.Ordinal);
+        Assert.Contains("Finalists: codex, opencode.", report, StringComparison.Ordinal);
+        Assert.Contains("can have subagents: opencode, pi.", report, StringComparison.Ordinal);
+        Assert.Contains("not tried for a wrapper that is no finalist", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_each_model_and_context_size_gets_its_own_conclusion()
+    {
+        FinalsStanding standing = Standing(
+            [Oss, Qwen],
+            [
+                .. Ran(Oss, ReviewMethod.Handoff, passed: 11),
+                .. Ran(Oss, ReviewMethod.Continuous, passed: 12),
+                .. Ran(Qwen, ReviewMethod.Handoff, passed: 9),
+                .. Ran(Qwen, ReviewMethod.Continuous, passed: 12),
+            ]);
+
+        string report = FinalsReport.Write(standing).Markdown;
+
+        Assert.Contains(
+            "- gpt-oss:20b@nothink, context of 32768 tokens: handoff is as good as continuous",
+            report,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "- qwen3:8b@nothink, context of 8192 tokens: handoff is not as good as continuous",
+            report,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_an_unscored_passed_run_gives_no_conclusion()
+    {
+        FinalsStanding standing = Standing(
+            [Oss],
+            [
+                .. Ran(Oss, ReviewMethod.Handoff, passed: 12),
+                .. Ran(Oss, ReviewMethod.Continuous, passed: 12),
+            ]);
+
+        string report = FinalsReport.Write(standing with { Scores = [.. standing.Scores.Skip(1)] }).Markdown;
+
+        Assert.Contains("no conclusion, because a passed run is not scored", report, StringComparison.Ordinal);
+    }
+
+    private static FinalsStanding Standing(IReadOnlyList<ModelChoice> models, IReadOnlyList<RunResult> runs) =>
+        new FinalsStanding(
+            models,
+            [new WrapperRuns(Wrapper.ClaudeCode, [.. Runs(Wrapper.ClaudeCode, passed: 4)])],
+            [Wrapper.ClaudeCode],
+            runs)
+        {
+            Scores = [.. runs.Where(run => run.IsPassed).Select(Scored)],
+            ContextSizes = new Dictionary<ModelChoice, int> { [Oss] = 32_768, [Qwen] = 8192 },
+        };
+
+    private static IEnumerable<RunResult> Ran(ModelChoice model, ReviewMethod method, int passed)
+    {
+        string setup = StageCall.CreateSetup(model, Wrapper.ClaudeCode, method).FolderName;
+        int[] repeats = [1, 2, 3];
+        return repeats
+            .SelectMany(repeat => FirstStage.TicketNames.Select(ticket => (ticket, repeat)))
+            .Select((run, index) => Template with
+            {
+                Ticket = run.ticket,
+                Repeat = run.repeat,
+                Setup = setup,
+                IsPassed = index < passed,
+                WorkflowFollowed = index < passed,
+            });
+    }
+
+    private static RunScore Scored(RunResult run)
+    {
+        Score score = new Score(run.Ticket, "ticket", "diff", "reference", "rubric", "judge", "session", FullScore);
+        return new RunScore(Run: run, Change: score, Reference: score);
+    }
+}

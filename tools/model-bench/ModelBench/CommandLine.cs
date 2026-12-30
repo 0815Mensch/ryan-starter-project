@@ -35,7 +35,8 @@ public sealed class CommandLine(
         $"""
         modelbench <setup>... [--ticket <name>]... [options]
         modelbench --wrappers <list> --models <list> [options]
-        modelbench --wrappers-skills --models <list> [options]
+        modelbench --wrappers-skills <list> --models <list> [options]
+        modelbench --finals <list> --models <list> [options]
         modelbench {ReviewCall.Option} <list> [options]
         modelbench --report [--results <folder>]
         modelbench {JudgeFlag} [options]
@@ -45,8 +46,10 @@ public sealed class CommandLine(
         modelbench {LaunchCheck.Option}
           <setup>                writer[@level][/reviewer[@level]][+skills[-continuous]][~wrapper], such as
                                  haiku@low, haiku@low/opus@high+skills or gpt-oss:20b
-          --wrappers, --models   the first stage: each wrapper runs each local model once on each of its tickets
-          --wrappers-skills      the second stage: the two best wrappers of the first run the models with skills
+          --wrappers, --models   the screen without skills: each wrapper runs each local model once on each
+                                 ticket of the screen
+          --wrappers-skills      the screen with skills, reviews by handoff: the same runs
+          --finals <list>        the finalists of these wrappers run 3 times each, and the winners are recorded
           {SelfTestFlag}            test the tickets themselves, all or those named
           {ReviewCall.Option} <list>   the review test: each model, such as haiku,gpt-oss:20b, reviews every case
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
@@ -89,7 +92,7 @@ public sealed class CommandLine(
         RunCommand command = ParseArguments(arguments.CommandArguments, files);
         StageRecords records = new StageRecords(command.ResultsFolder);
         Setup[] setups = records.CompleteSetups(
-            [.. arguments.ListSetups(records), .. command.Setups],
+            [.. arguments.ListSetups(), .. command.Setups],
             command.Builds,
             skillsLaunches);
         return CheckSetups(command with { Setups = setups });

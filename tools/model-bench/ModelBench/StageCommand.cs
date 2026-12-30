@@ -2,7 +2,7 @@ using System.Diagnostics;
 using ModelBench.Copies;
 using ModelBench.Judging;
 using ModelBench.Running;
-using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
 
 namespace ModelBench;
 
@@ -16,7 +16,8 @@ public sealed class StageCommand(
     public Task<ExitCode> RunAsync(StageArguments stage) => stage switch
     {
         NamedStage first => RunFirstAsync(first.Call),
-        SkillsStage second => RunSecondAsync(second.Models),
+        SkillsStage second => RunSecondAsync(second.Call),
+        FinalsStage finals => RunFinalsAsync(finals.Call),
         _ => throw new UnreachableException(),
     };
 
@@ -26,20 +27,35 @@ public sealed class StageCommand(
         return await ShowAsync(await firstStage.RunAsync(call.Wrappers, call.Models));
     }
 
-    private async Task<ExitCode> RunSecondAsync(IReadOnlyList<ModelChoice> models)
+    private async Task<ExitCode> RunSecondAsync(StageCall call)
     {
         SecondStage secondStage = new SecondStage(runs, run, files, resultsFolder);
-        switch (await secondStage.RunAsync(models))
+        return await ShowAsync(await secondStage.RunAsync(call.Wrappers, call.Models));
+    }
+
+    private async Task<ExitCode> RunFinalsAsync(StageCall call)
+    {
+        Finals finals = new Finals(runs, run, files, resultsFolder);
+        switch (await finals.RunAsync(call.Wrappers, call.Models))
         {
-            case SecondStageDone done:
-                return await ShowAsync(done.Report);
-            case SecondStageRefused refused:
+            case FinalsDone done:
+                await output.WriteAsync(done.Markdown);
+                return done.HasEveryRun ? ExitCode.Done : ExitCode.Stopped;
+            case FinalsRefused refused:
                 await output.WriteLineAsync(refused.Why);
                 return ExitCode.WrongCall;
+            case FinalsAwaitSubagents waiting:
+                await output.WriteLineAsync(Describe(waiting));
+                return ExitCode.Stopped;
             default:
                 throw new UnreachableException();
         }
     }
+
+    private static string Describe(FinalsAwaitSubagents waiting) =>
+        $"Finalists: {string.Join(", ", waiting.Finalists.Select(WrapperNames.NameOf))}. No run is made: build "
+        + "subagents, or record that there are none, for "
+        + $"{string.Join(", ", waiting.Due.Select(WrapperNames.NameOf))}, then run --finals again.";
 
     private async Task<ExitCode> ShowAsync(StageReportResult report)
     {
