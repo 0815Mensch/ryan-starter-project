@@ -78,7 +78,12 @@ public static class ClaudeCommand
 
         foreach (string name in TemporaryFolderVariables)
         {
-            isolated[name] = request.TempFolder;
+            isolated[name] = request.OwnFolder?.Temp ?? request.TempFolder;
+        }
+
+        if (request.OwnFolder is OwnFolder own)
+        {
+            isolated["PATH"] = $"{own.Programs}{Path.PathSeparator}{isolated.GetValueOrDefault("PATH", "")}";
         }
 
         if (CountsSubagents(request))
@@ -164,7 +169,11 @@ public sealed record SessionRequest(
     public string WorkFolder { get; init; } = "";
 
     public Wrapper Wrapper { get; init; } = Wrapper.ClaudeCode;
+
+    public OwnFolder? OwnFolder { get; init; }
 }
+
+public sealed record OwnFolder(string Programs, string Temp);
 
 public record SessionRun(ProcessOutcome Process, Transcript Transcript)
 {

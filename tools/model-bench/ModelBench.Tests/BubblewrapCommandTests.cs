@@ -39,7 +39,7 @@ public sealed class BubblewrapCommandTests
     public void Assert_the_own_temporary_folder_wins_over_the_one_of_a_build()
     {
         IReadOnlyList<string> words = new BubblewrapCommand("/shed/packages").ListWords(
-            "/shed/work/copy",
+            SharedFolders.OfBuild("/shed/work/copy"),
             new Dictionary<string, string> { ["TMPDIR"] = "/shed/work/temporary", ["SHELF"] = "oak" });
 
         string text = string.Join(' ', words);

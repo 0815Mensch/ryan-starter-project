@@ -166,6 +166,17 @@ public sealed class ClaudeCommandTests : IDisposable
     }
 
     [Fact]
+    public void Assert_an_own_folder_holds_the_first_programs_and_the_temporary_files()
+    {
+        OwnFolder own = new OwnFolder(Programs: "/guard/programs", Temp: "/guard/tmp");
+
+        ProcessRequest command = Build(CreateRequest() with { OwnFolder = own }, ("PATH", "/usr/bin"));
+
+        Assert.All(["TMPDIR", "TEMP", "TMP"], name => Assert.Equal(own.Temp, command.Environment[name]));
+        Assert.Equal($"{own.Programs}{Path.PathSeparator}/usr/bin", command.Environment["PATH"]);
+    }
+
+    [Fact]
     public void Assert_claude_and_git_variables_are_removed()
     {
         ProcessRequest command = Build(

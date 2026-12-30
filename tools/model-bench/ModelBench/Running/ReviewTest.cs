@@ -9,6 +9,8 @@ namespace ModelBench.Running;
 
 public sealed class ReviewTest
 {
+    internal static readonly IReadOnlyList<SkillSet> SkillSets = [SkillSet.None, SkillSet.Full];
+
     private const int Repeats = 3;
 
     private static readonly ModelChoice NeverAsked = new ModelChoice(Name: "haiku", Level: "low");
@@ -39,11 +41,6 @@ public sealed class ReviewTest
 
     public async Task<ReviewTestResult> RunAsync(IReadOnlyList<ModelChoice> reviewers)
     {
-        if (!HasReviewsWithSkills(Place))
-        {
-            await _bench.Output.WriteLineAsync("Reviews with skills are not run with --builds bwrap.");
-        }
-
         List<ReviewResult> results = [];
         foreach (PlannedReview planned in Plan(reviewers))
         {
@@ -74,15 +71,10 @@ public sealed class ReviewTest
             select new PlannedReview(ticket, reviewCase, setup.Resolve(winners), repeat);
     }
 
-    internal static SkillSet[] ListSkillSets(BuildPlace place) =>
-        HasReviewsWithSkills(place) ? [SkillSet.None, SkillSet.Full] : [SkillSet.None];
-
-    private static bool HasReviewsWithSkills(BuildPlace place) => place != BuildPlace.Bubblewrap;
-
-    private Setup[] ListSetups(ModelChoice model)
+    private static Setup[] ListSetups(ModelChoice model)
     {
         Setup without = new Setup(model, new WithReviewer(model), ReviewMethod.WithoutSkills);
-        return HasReviewsWithSkills(Place) ? [without, without with { Method = ReviewMethod.Handoff }] : [without];
+        return [without, without with { Method = ReviewMethod.Handoff }];
     }
 
     private async Task<ReviewStep> FinishAsync(PlannedReview planned)

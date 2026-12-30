@@ -50,7 +50,7 @@ public sealed class BubblewrapReviewTests : IAsyncLifetime
         MockBuildHost host = new MockBuildHost(request => MockBuildHost.Passing.RunAsync(request.Folder, request))
         {
             CreateWrapper = workspace =>
-                new ShellWrapper(command.ListWords(workspace.Root, workspace.GitEnvironment)),
+                new ShellWrapper(command.ListWords(SharedFolders.OfBuild(workspace.Root), workspace.GitEnvironment)),
         };
         TicketRun run = new TicketRun(
             _repository.Files,

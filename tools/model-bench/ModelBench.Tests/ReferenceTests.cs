@@ -1,5 +1,6 @@
 using ModelBench.Authoring;
 using ModelBench.Copies;
+using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
 
@@ -243,13 +244,12 @@ public sealed class ReferenceTests
     }
 
     [Fact]
-    public void Assert_a_reference_is_refused_with_bubblewrap()
+    public void Assert_a_reference_is_allowed_with_bwrap()
     {
         using MockRepository repository = MockRepository.Create("\n");
 
-        FormatException refusal = Assert.Throws<FormatException>(
-            () => CommandLine.Parse(["--reference", "--builds", "bwrap"], repository.Files));
+        RunCommand command = CommandLine.Parse(["--reference", "--builds", "bwrap"], repository.Files);
 
-        Assert.Contains("--builds bwrap refuses", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal((BenchTask.Reference, BuildPlace.Bubblewrap), (command.Task, command.Builds));
     }
 }

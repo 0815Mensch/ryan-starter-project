@@ -41,7 +41,7 @@ The four tickets of the first stage also test a reviewer: [their review cases](.
 
 ## Bubblewrap, for runs in the cloud
 
-With `--builds bwrap` on Linux, each build, test and shell command of a model runs in a [bubblewrap](https://github.com/containers/bubblewrap) sandbox: no network, and of the computer's files only its programs, the NuGet packages and the copy the model works on. So the model's shell may run any command there: the list of allowed commands holds only without bubblewrap. Claude Code itself stays outside, and its file tools are still refused paths outside the model's folder. [How to set it up, and what it does not close](../../tools/model-bench/README.md#builds-in-bubblewrap).
+With `--builds bwrap` on Linux, each build, test and shell command of a model runs in a [bubblewrap](https://github.com/containers/bubblewrap) sandbox: no network, and of the computer's files only its programs, the NuGet packages and the copy the model works on (with skills also its `origin` and temporary folder). So the model's shell may run any command there: the list of allowed commands holds only without bubblewrap. Claude Code itself stays outside, and its file tools are still refused paths outside the model's folder. [How to set it up, and what it does not close](../../tools/model-bench/README.md#builds-in-bubblewrap).
 
 Tried in a cloud session on 28 Dec 2026, bubblewrap 0.9.0, .NET SDK 10.0.116: the project's check took 27 s inside, and 11 s with NuGet's audit switched off, which waits for the network.
 

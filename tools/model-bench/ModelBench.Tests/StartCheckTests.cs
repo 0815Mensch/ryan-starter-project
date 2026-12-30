@@ -117,10 +117,13 @@ public sealed class StartCheckTests : IDisposable
     }
 
     [Fact]
-    public void Assert_a_review_test_in_bubblewrap_is_tried_without_skills_only() =>
+    public void Assert_a_review_test_is_tried_without_and_with_skills_for_a_Claude_reviewer_only()
+    {
         Assert.Equal(
-            [SkillSet.None],
-            StartCheckRequest.ListTrialSkills([ModelChoice.Parse("haiku")], BuildPlace.Bubblewrap));
+            [SkillSet.None, SkillSet.Full],
+            StartCheckRequest.ListTrialSkills([ModelChoice.Parse("gpt-oss:20b"), ModelChoice.Parse("haiku")]));
+        Assert.Empty(StartCheckRequest.ListTrialSkills([ModelChoice.Parse("gpt-oss:20b")]));
+    }
 
     [Fact]
     public async Task Assert_the_trial_session_is_haiku_at_low_with_5_turns_and_5_minutes()

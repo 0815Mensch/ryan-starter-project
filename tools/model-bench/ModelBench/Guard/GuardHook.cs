@@ -35,7 +35,7 @@ public static class GuardHook
             SettingsFile: Path.Combine(folder, "settings.json"),
             LogFile: Path.Combine(folder, LogFileName));
         File.WriteAllText(scopeFile, JsonSerializer.Serialize(scope));
-        File.WriteAllText(files.SettingsFile, FormatSettings(scopeFile: scopeFile, logFile: files.LogFile));
+        File.WriteAllText(files.SettingsFile, FormatSettings(scopeFile: scopeFile, files.LogFile, scope.Wrapper));
         return files;
     }
 
@@ -124,7 +124,7 @@ public static class GuardHook
                 ShellFolder = place.Folder,
             });
 
-    private static string FormatSettings(string scopeFile, string logFile)
+    private static string FormatSettings(string scopeFile, string logFile, ShellWrapper wrapper)
     {
         string[] files = [typeof(GuardHook).Assembly.Location, scopeFile, logFile];
         string[] quoted = [.. files.Select(file => $"\"{file.Replace('\\', '/')}\"")];
@@ -140,6 +140,7 @@ public static class GuardHook
             {
                 [HookEvent] = [new { matcher = string.Join('|', GuardedTools), hooks = new[] { hook } }],
             },
+            disableSkillShellExecution = wrapper.IsSandbox,
         });
     }
 

@@ -155,6 +155,6 @@ public sealed record StartCheckRequest(
     public static IEnumerable<SkillSet> ListTrialSkills(IReadOnlyList<Setup> setups) =>
         setups.Where(setup => setup.HasClaudeRole).Select(setup => setup.WriterSkills);
 
-    public static IEnumerable<SkillSet> ListTrialSkills(IReadOnlyList<ModelChoice> reviewers, BuildPlace place) =>
-        reviewers.Any(model => !model.IsLocal) ? ReviewTest.ListSkillSets(place) : [];
+    public static IEnumerable<SkillSet> ListTrialSkills(IReadOnlyList<ModelChoice> reviewers) =>
+        reviewers.Any(model => !model.IsLocal) ? ReviewTest.SkillSets : [];
 }
