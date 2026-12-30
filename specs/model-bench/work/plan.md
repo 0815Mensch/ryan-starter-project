@@ -519,6 +519,48 @@ Assert_a_flagged_run_is_stored_as_failed()       // Reason OutsidePath, Flags na
 - [ ] **Step 4: Run the tests and the check.**
 - [ ] **Step 5: Commit** `SFGR-600: <summary>`.
 
+### Task 7B: An absolute path for `dotnet` passes like a relative one (criterion 12; SFGR-606)
+
+With skills a clone in `../tmp` could be tested only after `cd` into it: `dotnet test --project <its absolute path>` was refused.
+
+**Files:**
+- Modify: `Guard/{DotnetArguments,CommandChain,ShellRules,ShellTokens,WritablePaths}.cs`, `README.md`; tests `ShellRulesTests.cs`, `SkilledShellRulesTests.cs` and `GuardedCopy.cs` (`FillInPaths` puts the real paths in for `<copy>`, `<tmp>` and `<origin>`, for all of these tests)
+- Create: tests `SkilledDotnetPathTests.cs` and `UnquotedStarTests.cs` (`SkilledShellRulesTests.cs` is at the limit of 300 lines)
+
+**Interfaces:**
+- `DotnetArguments.AreAllowed(string[] words, Func<string, bool> isOpenPath) : bool` replaces the parameter `copy`. A path with `..` stays refused before `isOpenPath` is asked. `OptionValue.PathInCopy` becomes `ProjectPath`.
+- `ShellRules` (without skills) passes `path => ShellPath.IsInside(path, scope.Copy)`: nothing changes there. `CommandChain` (with skills) passes `path => WritablePaths.IsAtOrBelowRoot(path, place)`, so a relative and an absolute path get the same answer from every folder.
+- `WritablePaths.IsAtOrBelowRoot(string path, ShellPlace place) : bool`: the path, a relative one from `place.Folder`, with its links followed is at or below the copy or the temporary folder, with theirs followed. It shares its code with `IsAtOrBelowTemporaryFolder`.
+- `ShellTokens.HasUnquotedStar(string command) : bool`: the first unreadable token is a `*`. A `*` after another unreadable character may stand in quotes, so it is not named. For this an unreadable token keeps its character as `Text`.
+- `ShellRules.Judge` adds one sentence to the `Why` of a `Refused` when `HasUnquotedStar`: `An unquoted * is a reason for this refusal. Quote it, such as '*Fee*', or write the names out.`
+
+- [ ] **Step 1: Write the failing tests:**
+
+```csharp
+// SkilledDotnetPathTests
+Assert_a_path_in_an_allowed_folder_passes(string command)
+    // "dotnet test <tmp>/clone", "dotnet test --project <tmp>/clone/tests", "dotnet build --solution=<tmp>/clone/Toolshed.slnx",
+    // "dotnet restore <copy>/src", "cd ../tmp/clone && dotnet test <copy>", "cd .. && dotnet test tmp/clone",
+    // "dotnet run tools/wait-job/WaitJob.cs -- dotnet test --project <tmp>/clone"
+Assert_a_path_outside_the_allowed_folders_is_refused(string command)
+    // "dotnet test /elsewhere", "dotnet test --project <tmp>-other", "dotnet test <origin>", "dotnet test <tmp>/../../elsewhere",
+    // "dotnet test <tmp>/clone/../../copy", "dotnet test ../tmp/clone", "dotnet build -o <tmp>/clone"
+Assert_a_link_does_not_lead_dotnet_out_of_the_allowed_folders(string command)
+    // <tmp>/shortcut leads to a folder outside the work folder: "dotnet test <tmp>/shortcut", "cd ../tmp && dotnet test <tmp>/shortcut",
+    // "cd ../tmp && dotnet test shortcut"
+// ShellRulesTests, Assert_refused_commands: "dotnet test \"<tmp>\"" stays refused without skills
+// UnquotedStarTests
+Assert_the_refusal_names_an_unquoted_star(CopyKind kind, string command)
+    // "dotnet test --filter-method *Fee*" without and with skills, "ls *.md" with skills
+Assert_the_refusal_names_no_star_that_is_no_reason(CopyKind kind, string command)
+    // "curl '*Fee*'", "curl example.com", "dotnet build \"$HOME *\"", without and with skills
+```
+
+- [ ] **Step 2: Run the tests.** Expected: the allowed paths, the two link cases from `../tmp` and the star tests fail.
+- [ ] **Step 3: Implement;** the README's section "What its shell may run" says both.
+- [ ] **Step 4: Run the tests.** Expected: pass. The check runs at the push.
+- [ ] **Step 5: Commit** `SFGR-606: <summary>`.
+
 ### Task 3B: Bubblewrap for runs in the cloud (criterion 36)
 
 Needs Tasks 4, 6 and 7. Nothing of it waits for Task 3A, and 3A does not change it.

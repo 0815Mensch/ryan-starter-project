@@ -246,7 +246,7 @@ A hook (the guard) sees each tool call before it runs. It refuses all shell comm
 
 [With skills](#with-skills) it may also run these, several joined with `&&`:
 
-- `cd` to any folder in the work folder, and the commands above there, such as in a clone in `../tmp`
+- `cd` to any folder in the work folder, and the commands above there, such as in a clone in `../tmp`. `dotnet build`, `dotnet test` and `dotnet restore` also take the absolute path of a project in the copy or `../tmp`, without `cd`
 - `ls`, `cat`, `grep`, `head`, `tail`, `wc` and `sha256sum` (without options), also after a pipe. `wc --files0-from` and `grep --exclude-from` are refused: the path check cannot see every file they open
 - `mkdir`, `cp`, `mv` and `rm`, in the copy and `../tmp`
 - `git` `status`, `diff`, `log`, `show`, `add`, `commit`, `switch`, `branch`, `merge`, `rev-parse`, `remote`, `fetch`, `push`, `clone` and `worktree`, each with listed options only. Pushes and fetches go to `origin`, clones come from `../origin.git` or the copy. `git config`, `git -c` and `git -C` are refused, and so is a push after `.githooks/check` was changed
@@ -258,7 +258,7 @@ A hook (the guard) sees each tool call before it runs. It refuses all shell comm
 
 A Claude session that works on what a local model wrote only reads: `git` `status`, `diff`, `log` and `show` and the reading commands above, in the copy. Its file tools write only in `../tmp`.
 
-After a command, `2>&1`, output to `/dev/null` and pipes to `head` or `tail` with a number are allowed. Commands in the background are off. A refusal tells the model what is on the list. If the guard fails, the call is refused.
+After a command, `2>&1`, output to `/dev/null` and pipes to `head` or `tail` with a number are allowed. Commands in the background are off. A refusal tells the model what is on the list, and names an unquoted `*` where that is a reason. If the guard fails, the call is refused.
 
 The settings of the hook and its log lie in `modelbench/guard-…` of the temporary folder, not in the work folder, and are removed after the run.
 
