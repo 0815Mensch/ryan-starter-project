@@ -81,6 +81,5 @@ public sealed class WorkerInstructionsTests
         Assert.DoesNotContain("\"Start as master session", stripped, StringComparison.Ordinal);
     }
 
-    // Each line ends with a line end, as a file does.
     private static string Lines(params string[] lines) => string.Concat(lines.Select(line => line + "\n"));
 }

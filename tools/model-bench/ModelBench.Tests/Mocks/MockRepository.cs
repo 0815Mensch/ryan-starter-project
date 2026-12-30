@@ -101,21 +101,9 @@ internal sealed class MockRepository : IDisposable
         WriteRepositoryFile("SonarLint.xml", "<AnalysisInput />");
         WriteRepositoryFile("global.json", "{}");
         WriteRepositoryFile("CLAUDE.md", "@AGENTS.md");
-        WriteRepositoryFile(
-            "AGENTS.md",
-            "# Agent instructions",
-            "",
-            "For any coding assistant and model working in this repository.",
-            "",
-            InstructionsStartLine,
-            "",
-            "## First session (delete when setup is done)",
-            "",
-            FirstSessionBullet,
-            "",
-            "## Keep calls small",
-            "",
-            "- Every call re-reads the whole context, so read only the part of a file you need.");
+        TestFile.Write(
+            path: Path.Combine(_folder.Path, "AGENTS.md"),
+            text: Instructions.Replace("\n", _lineEnd, StringComparison.Ordinal));
         WriteRepositoryFile(".claude/skills/coding-guidelines/SKILL.md", "# Coding guidelines");
     }
 

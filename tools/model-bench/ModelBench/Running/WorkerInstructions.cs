@@ -1,8 +1,5 @@
-using System.Text;
-
 namespace ModelBench.Running;
 
-// The copy's AGENTS.md without the start lines of the coordinating session: a worker is not the master session.
 public static class WorkerInstructions
 {
     public const string FileName = "AGENTS.md";
@@ -19,9 +16,7 @@ public static class WorkerInstructions
 
     public static string ReadFrom(string file) => Strip(File.ReadAllText(file));
 
-    // Written without a byte order mark, as the copy's other files are.
-    public static void CopyTo(string source, string target) =>
-        File.WriteAllText(target, ReadFrom(source), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+    public static void CopyTo(string source, string target) => File.WriteAllText(target, ReadFrom(source));
 
     public static string Strip(string text)
     {
@@ -48,7 +43,6 @@ public static class WorkerInstructions
         }
     }
 
-    // A project that has done its setup has no first session section (project-setup, step 7).
     private static void RemoveFirstSession(string[] lines, bool[] removed)
     {
         int[] headings = FindLines(lines, FirstSessionPrefix);

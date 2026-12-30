@@ -82,10 +82,9 @@ public sealed record RunKey(string Ticket, string Shared)
         };
     }
 
-    // The key holds the text a copy gets, so editing a line the copy drops does not make results outdated.
     private static IEnumerable<KeyFile> ReadRootFiles(string root, string path)
     {
-        if (path != WorkerInstructions.FileName || !File.Exists(Path.Combine(root, path)))
+        if (path != WorkerInstructions.FileName)
         {
             return ReadFiles(root, path);
         }
