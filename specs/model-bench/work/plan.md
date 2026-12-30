@@ -1826,7 +1826,25 @@ Assert_a_review_without_skills_still_gets_the_bench_prompt()
 - Consumes: the work folder of a setup with skills (copy, `origin`, temporary folder).
 - Produces: a session with skills is no longer refused with `--builds bwrap`. Inside, the copy, `origin` and the temporary folder can be written; `.claude`, `.githooks`, the root's `tools/`, and `config` and `hooks` of both repositories cannot. `TMPDIR` names the temporary folder, and the prompt's note says what is kept and that commits work. `--reference`, whose session has skills, is no longer refused with `--builds bwrap` either.
 
-- [ ] First settle what else git or Claude Code outside would run from a writable `.git` or `origin` (for one: `.git/info/attributes`, `commondir`, a `config.worktree`, a replaced `.git` folder), and whether the runner may run git in such a copy at all; criterion 25's way of taking plain files is the fallback. Write it down here. If a way out stays open, stop and report.
+- [x] First settle what else git or Claude Code outside would run from a writable `.git` or `origin` (for one: `.git/info/attributes`, `commondir`, a `config.worktree`, a replaced `.git` folder), and whether the runner may run git in such a copy at all; criterion 25's way of taking plain files is the fallback. Write it down here. If a way out stays open, stop and report.
+
+**Settled** (30 Dec 2026, cloud session, git 2.43.0, bubblewrap 0.9.0, Claude Code 2.1.358 against a mock server, no model). None stays open; the second column says what was tried:
+
+| What a shell command inside could leave behind | What happened outside | How it is closed |
+|---|---|---|
+| A repository in the copy, added as a gitlink, whose own `config` names a `core.fsmonitor` | Claude Code's plain `git status` at its start ran that program | Claude Code finds a `git` of the runner's first on its `PATH`. It runs git in the same sandbox as a shell command, so whatever git starts stays inside |
+| `.git/commondir` that names another repository | git outside read that repository's `config` | the runner writes a `commondir` holding `.` in both repositories, bound read-only. Commit, `worktree`, `gc`, clone and push work with it |
+| A replaced `.git`, `config` or `hooks` | not tried outside | `.git` is a mount of its own, so it cannot be renamed; `config` and `hooks` of both repositories are bound read-only |
+| `config.worktree`, `info/attributes`, `.gitattributes` | nothing: git reads the first only with an extension, and the others name only filters, that `config` sets | `config` is read-only |
+| `src/.claude/skills/<name>/SKILL.md` with a command in it | after a read below `src`, Claude Code offered the skill and ran its command outside, past the guard | the runner's settings turn off commands in skills (`disableSkillShellExecution`) |
+| Nested `.claude/agents`, `.claude/commands`, `.claude/settings.json`; a nested skill with `hooks` or `allowed-tools` | not picked up, or denied since nobody can approve | nothing needed |
+| Links and sockets in Claude Code's own `TMPDIR`, where it and the guard keep files and .NET its diagnostic sockets | not tried outside | Claude Code gets a `TMPDIR` of its own, which no sandbox sees; `../tmp` is only the session's |
+| A folder swapped for a symbolic link between the guard's look and a file tool's write, by a second subagent at the same time | two subagents did run commands in the same second | the system call filter refuses to make symbolic links in a session with skills |
+
+**The runner runs no git in such a copy.** `Workspace.Duplicate` fetched from the session's `origin` for a continuous reviewer; it takes plain files as criterion 25 says. The start check and the grading never ran git there.
+
+What follows for the session: git settings cannot be changed, so `git push --set-upstream` works but prints that it could not write the settings; a subagent cannot get a worktree from Claude Code, which makes them below `.claude`, but `git worktree add` in `../tmp` works.
+
 - [ ] Write the failing tests; see them fail:
 
 ```csharp
