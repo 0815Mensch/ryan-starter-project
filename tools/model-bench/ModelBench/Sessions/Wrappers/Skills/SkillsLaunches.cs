@@ -7,6 +7,7 @@ public static class SkillsLaunches
         [Wrapper.ClaudeCode] = new ClaudeCodeLaunch(),
         [Wrapper.OpenCode] = new OpenCodeSkillsLaunch(),
         [Wrapper.Codex] = new CodexSkillsLaunch(),
+        [Wrapper.Pi] = new PiSkillsLaunch(),
         [Wrapper.Qwen] = new QwenSkillsLaunch(),
     };
 

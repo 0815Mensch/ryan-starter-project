@@ -157,6 +157,8 @@ These parts do the work:
 | [CodexLaunch](ModelBench/Sessions/Wrappers/CodexLaunch.cs) | How Codex CLI is started inside: the Responses API, the context size, no bundled skills, no subagents, no web search |
 | [CodexSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/CodexSkillsLaunch.cs) | The same with skills: the copy's `AGENTS.md` is read, and its `.claude/skills` are copied into an emptied home, where Codex CLI finds them |
 | [PiLaunch](ModelBench/Sessions/Wrappers/PiLaunch.cs) | How Pi is started inside: the Messages API, the context size, its file and shell tools only, no extensions, skills or context files |
+| [PiSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/PiSkillsLaunch.cs) | The same with skills: each session starts with a fresh home that holds the copy's `.claude/skills`, and the copy's `AGENTS.md` is read. Project files of Pi's own in the copy are not read, and there is no subagent tool |
+| [HomeSkills](ModelBench/Sessions/Wrappers/Skills/HomeSkills.cs) | Copies the copy's `.claude/skills` into a session's home, without following links, for Codex CLI, Pi and Qwen Code |
 | [QwenLaunch](ModelBench/Sessions/Wrappers/QwenLaunch.cs) | How Qwen Code is started inside: the Responses API, the context size, no memory, no tools for subagents, the web, skills, schedules, worktrees or other sessions |
 | [QwenSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/QwenSkillsLaunch.cs) | The same with skills: the copy's `AGENTS.md` is read, its `.claude/skills` are copied to `.agents/skills` in the home folder, which is emptied first, and the skill tool is on, without the skills that come with Qwen Code. MCP servers are off, also one the copy names. Web and subagent tools stay off |
 | [GooseLaunch](ModelBench/Sessions/Wrappers/GooseLaunch.cs) | How Goose is started inside: the Responses API, the context size, only its developer tools. Two skills that come with Goose stay in its instructions |
@@ -192,7 +194,7 @@ A run that stores nothing ends the stage, and the report shows what there is. Th
 
     dotnet run --project tools/model-bench/ModelBench -- --wrappers-skills --models gpt-oss:20b,qwen3:8b
 
-It compares the two wrappers in `two-best.txt` [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are only built for `claude`, `opencode`, `codex` and `qwen` today**, so a call with any other recorded wrapper is refused.
+It compares the two wrappers in `two-best.txt` [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while two wrappers are not recorded, and while skills are not built for one of the two. **Skills are only built for `claude`, `opencode`, `codex`, `pi` and `qwen` today**, so a call with any other recorded wrapper is refused.
 
 The report is saved as `second-stage.md`. Like the first stage's report, it shows the table, the order and the winner, but names no two best. No session has subagents: the requests and tokens of the reviewers' sessions count to the run.
 

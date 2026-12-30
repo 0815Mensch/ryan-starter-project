@@ -22,13 +22,19 @@ internal static class GitHistory
             File.Delete(old);
         }
 
-        FileSystemEntries.CopyFiles(ListFiles(with), from: with, to: repository);
+        foreach (string file in ListFiles(with))
+        {
+            string target = Path.Combine(repository, file);
+            Directory.CreateDirectory(Path.Combine(target, ".."));
+            File.Copy(Path.Combine(with, file), target);
+        }
     }
 
     private static string[] ListFiles(string repository) =>
     [
-        .. FileSystemEntries
-            .ListRelativePlainFiles(repository)
+        .. Directory
+            .EnumerateFiles(repository, "*", FileSystemEntries.EveryPlainFile)
+            .Select(file => Path.GetRelativePath(repository, file))
             .Where(file => !NeverCopied.Contains(file.Split(Path.DirectorySeparatorChar)[0])),
     ];
 }

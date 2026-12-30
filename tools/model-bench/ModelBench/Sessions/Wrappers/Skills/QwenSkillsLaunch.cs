@@ -14,8 +14,6 @@ public sealed class QwenSkillsLaunch : IWrapperLaunch
 
     private const string SettingsFile = ".qwen/settings.json";
 
-    private static readonly string[] SkillsOfTheCopy = [".claude", "skills"];
-
     private readonly QwenLaunch _withoutSkills = new QwenLaunch();
 
     public string Program => _withoutSkills.Program;
@@ -25,7 +23,7 @@ public sealed class QwenSkillsLaunch : IWrapperLaunch
         StartWithAnEmptyHome(homeFolder);
         ProcessRequest command = _withoutSkills.Prepare(request, homeFolder);
         ChangeSettings(Path.Combine(homeFolder, SettingsFile));
-        CopySkills(request.Folder, homeFolder);
+        HomeSkills.CopySkills(copy: request.Folder, homeFolder);
         ProcessRequest skilled = command with { Arguments = AllowSkillTool(command.Arguments) };
         return SubagentSupport.TurnOnIfContinuous(skilled, request, homeFolder);
     }
@@ -63,22 +61,4 @@ public sealed class QwenSkillsLaunch : IWrapperLaunch
             ? string.Join(',', argument.Split(',').Where(tool => tool != SkillTool))
             : argument),
     ];
-
-    private static void CopySkills(string copy, string homeFolder)
-    {
-        DirectoryInfo source = new DirectoryInfo(copy);
-        foreach (string part in SkillsOfTheCopy)
-        {
-            source = new DirectoryInfo(Path.Combine(source.FullName, part));
-            if (!source.Exists || FileSystemEntries.IsLink(source.Attributes))
-            {
-                return;
-            }
-        }
-
-        FileSystemEntries.CopyFiles(
-            FileSystemEntries.ListRelativePlainFiles(source.FullName),
-            from: source.FullName,
-            to: Path.Combine(homeFolder, ".agents", "skills"));
-    }
 }

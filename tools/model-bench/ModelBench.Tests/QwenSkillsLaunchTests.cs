@@ -23,7 +23,8 @@ public sealed class QwenSkillsLaunchTests : IDisposable
 
     private readonly QwenSkillsLaunch _launch = new QwenSkillsLaunch();
 
-    public QwenSkillsLaunchTests() => Plant(_copy.Path, $".claude/skills/{SkillFile}", "Write it well.");
+    public QwenSkillsLaunchTests() =>
+        TestFile.Write(Path.Combine(_copy.Path, ".claude/skills", SkillFile), "Write it well.");
 
     private string HomeSkills => Path.Combine(_home.Path, ".agents", "skills");
 
@@ -97,8 +98,8 @@ public sealed class QwenSkillsLaunchTests : IDisposable
     [Fact]
     public void Assert_nothing_an_earlier_session_left_in_the_home_stays()
     {
-        Plant(_home.Path, ".agents/skills/planted/SKILL.md", "Planted.");
-        Plant(_home.Path, ".qwen/QWEN.md", "Remember this.");
+        TestFile.Write(Path.Combine(_home.Path, ".agents/skills/planted/SKILL.md"), "Planted.");
+        TestFile.Write(Path.Combine(_home.Path, ".qwen/QWEN.md"), "Remember this.");
 
         Prepare(SkillSet.WithoutSubagents);
 
@@ -110,7 +111,7 @@ public sealed class QwenSkillsLaunchTests : IDisposable
     public void Assert_a_home_replaced_by_a_link_is_not_written_through()
     {
         using TemporaryFolder outside = TemporaryFolder.Create("qwen-skills-outside");
-        Plant(outside.Path, "kept.txt", "kept");
+        TestFile.Write(Path.Combine(outside.Path, "kept.txt"), "kept");
         Directory.Delete(_home.Path);
         LinkOrSkip.CreateFolderLink(_home.Path, outside.Path);
 
@@ -129,8 +130,8 @@ public sealed class QwenSkillsLaunchTests : IDisposable
     public void Assert_a_linked_folder_in_the_copy_is_not_followed(string link)
     {
         using TemporaryFolder outside = TemporaryFolder.Create("qwen-skills-outside");
-        Plant(outside.Path, "skills/secret.txt", "secret");
-        Plant(outside.Path, "secret.txt", "secret");
+        TestFile.Write(Path.Combine(outside.Path, "skills/secret.txt"), "secret");
+        TestFile.Write(Path.Combine(outside.Path, "secret.txt"), "secret");
         string path = Path.Combine(_copy.Path, link);
         Directory.CreateDirectory(path);
         Directory.Delete(path, recursive: true);
@@ -147,7 +148,7 @@ public sealed class QwenSkillsLaunchTests : IDisposable
     public void Assert_a_linked_file_in_the_copys_skills_is_not_copied()
     {
         using TemporaryFolder outside = TemporaryFolder.Create("qwen-skills-outside");
-        Plant(outside.Path, "secret.txt", "secret");
+        TestFile.Write(Path.Combine(outside.Path, "secret.txt"), "secret");
         LinkOrSkip.CreateFileLink(
             Path.Combine(_copy.Path, ".claude/skills/secret.txt"),
             Path.Combine(outside.Path, "secret.txt"));
@@ -192,13 +193,6 @@ public sealed class QwenSkillsLaunchTests : IDisposable
 
         Assert.Equal(new Completed("The shelf is mended."), result.Outcome);
         Assert.Equal(new AtMost(7), _launch.LimitRequests(MockWrapperSession.CreateRequest()));
-    }
-
-    private static void Plant(string folder, string file, string content)
-    {
-        string path = Path.Combine(folder, file);
-        Directory.CreateDirectory(Path.Combine(path, ".."));
-        File.WriteAllText(path, content);
     }
 
     private ProcessRequest Prepare(SkillSet skills) => _launch.Prepare(
