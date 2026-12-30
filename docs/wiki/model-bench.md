@@ -138,9 +138,16 @@ Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session 
 | Wrapper | Version | `AGENTS.md` in the first request | A skill's text after the skill tool | Tools offered |
 |---|---|---|---|---|
 | OpenCode | 1.19.6 | yes | yes | `bash`, `edit`, `glob`, `grep`, `read`, `skill`, `todowrite`, `write` |
+| Goose | 1.64.0 | yes | yes | `edit`, `load_skill`, `read_image`, `shell`, `tree`, `write` |
 
 - OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
 - A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
 - The only other host OpenCode asked was `registry.npmjs.org`, as without skills.
+- Goose was checked with the files a copy with skills gets, in a new repository.
+- Goose brings two skills of its own, `web-search` and `goose-doc-guide`, with and without skills. They are in the list the model sees, and no setting to turn them off was found. They are text only: the sandbox reaches no web.
+- A call of `delegate`, Goose's tool for subagents, was answered as a tool that is not available, and no request came from it.
+- The only other host Goose asked was `models.dev`, as without skills.
+- Goose also reads skills from the copy's `.agents/skills` and `.goose/skills`, and hooks of plugins in `.agents/plugins`. The runner restores all of these after a session.
+- Goose also looks for `.config/goose/settings.json` and `settings.local.json` in the copy, which the runner does not restore (`.config` is not in the list of criterion 25). Hooks and MCP servers written into these files did not start.
 
 [Back to wiki home](../README.md)
