@@ -264,6 +264,7 @@ The settings of the hook and its log lie in `modelbench/guard-…` of the tempor
 A run in which the model gave a tool a path outside its [work folder](#the-folder-a-model-works-in) fails with `OutsidePath`, also when the call was refused. It is graded all the same. `Flags` in the result names each tool and path; a run that reached a limit keeps that reason and has its flags too.
 
 - Checked are the paths of `Read`, `Edit`, `Write`, `Glob` and `Grep` and those in shell commands. [In bubblewrap](#builds-in-bubblewrap), those in shell commands are not checked. `~`, `$HOME`, Windows paths and links are followed. A path is refused if it leads outside with these expanded or taken literally, or if the guard cannot tell where its links lead.
+- The guard itself allows the file tools in the run's temporary folder, `../tmp`. It lies outside the copy, where Claude Code would otherwise ask first and, as nobody can answer, deny the call.
 - Allowed outside are the null device and the files in which Claude Code saves long output of the same session.
 - Reading the .NET install folders is allowed too: below the root of the .NET that runs the guard, `/usr/share/dotnet`, `/usr/lib/dotnet` and `~/.dotnet`. A root inside your home folder counts only with `host`, `library-packs`, `metadata`, `packs`, `sdk`, `sdk-manifests`, `shared` and `templates`. Reading is `Read`, `Glob`, `Grep` and the paths given to `ls`, `cat`, `grep`, `head`, `tail`, `wc` and `sha256sum`. Writing there, also with a redirect, is flagged.
 - In a command, search patterns, text for `echo` and here-documents do not count as paths. The arguments of `grep` are read as GNU grep reads them, also shortened options, `--` and a pattern given after the files. A path inside other quoted text, such as a script for `python3 -c`, is not found. The guard refuses such a command anyway.
@@ -487,9 +488,11 @@ Only the variables listed in [PassedVariables.cs](ModelBench/Sessions/PassedVari
 
 ## How Claude Code starts
 
-The first line Claude Code prints names its tools, MCP servers, slash commands, skills, plugins and agents. The runner compares them with fixed lists in [LaunchSurface.cs](ModelBench/Sessions/LaunchSurface.cs), one set for each kind of session: without skills, handoff, continuous, and judging, which has no tools. If a list differs or is not named, the run, review or judge call stops, names the difference and stores nothing. So a new version of Claude Code, or a new skill in this repository, needs its lists changed there first; a test compares the skills and agents.
+Claude Code's start message names its tools, MCP servers, slash commands, skills, plugins and agents. The runner compares them with fixed lists in [LaunchSurface.cs](ModelBench/Sessions/LaunchSurface.cs), one set for each kind of session: without skills, handoff, continuous, and judging, which has no tools. If a list differs or is not named, the session is stopped as soon as that message arrives, and the run, review or judge call names the difference and stores nothing. So a new version of Claude Code, or a new skill in this repository, needs its lists changed there first; a test compares the skills and agents.
 
 Every session with tools has the todo tool `TodoWrite`. It takes no path, so the guard does not judge it.
+
+Every session of Claude Code runs with `CLAUDE_CODE_DISABLE_FEATURE_FLAGS=1`, so no feature flag of the account or the computer changes what it starts with. In a cloud session the flags added the slash commands `advisor`, `big-bets`, `import`, `skill-doctor` and `ultrareview` and the agent `web-fetch`. The switch needs Claude Code 2.1.319 or later.
 
     dotnet run --project tools/model-bench/ModelBench -- --check-launch
 

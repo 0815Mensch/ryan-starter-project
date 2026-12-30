@@ -113,10 +113,7 @@ public sealed class DockerSandbox(
             return new Lost($"The sandbox does not say when it started: {Describe(start)}");
         }
 
-        ProcessOutcome outcome = await program.RunAsync(
-            ListExecArguments(name, command),
-            command.TimeLimit,
-            command.Input);
+        ProcessOutcome outcome = await program.RunCommandAsync(ListExecArguments(name, command), command);
         return await EndOfCommandAsync(name, command, start, outcome);
     }
 
@@ -165,13 +162,20 @@ public sealed class SandboxProgram(string fileName, IReadOnlyDictionary<string, 
     public Task<ProcessOutcome> RunAsync(IReadOnlyList<string> arguments) => RunAsync(arguments, AnswerLimit);
 
     public Task<ProcessOutcome> RunAsync(IReadOnlyList<string> arguments, TimeSpan limit, string input = "") =>
-        ProcessRunner.RunAsync(new ProcessRequest(
+        ProcessRunner.RunAsync(CreateRequest(arguments, limit, input));
+
+    public Task<ProcessOutcome> RunCommandAsync(IReadOnlyList<string> arguments, ProcessRequest command) =>
+        ProcessRunner.RunAsync(
+            CreateRequest(arguments, command.TimeLimit, command.Input) with { IsLastLine = command.IsLastLine });
+
+    public Task<ProcessOutcome> RemoveSandboxAsync(string name) => RunAsync(["rm", name, "--force"]);
+
+    private ProcessRequest CreateRequest(IReadOnlyList<string> arguments, TimeSpan limit, string input) =>
+        new ProcessRequest(
             FileName: fileName,
             Arguments: arguments,
             Environment: PassedVariables.Select(userEnvironment).ToDictionary(StringComparer.Ordinal),
             Folder: AppContext.BaseDirectory,
             Input: input,
-            TimeLimit: limit));
-
-    public Task<ProcessOutcome> RemoveSandboxAsync(string name) => RunAsync(["rm", name, "--force"]);
+            TimeLimit: limit);
 }

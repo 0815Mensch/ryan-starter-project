@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -26,6 +27,8 @@ public static class GuardHook
     private const int Blocked = 2; // Claude Code refuses the call on this exit code only.
 
     private static readonly string[] GuardedTools = Enum.GetNames<SessionTool>();
+
+    private static readonly SearchValues<char> Wildcards = SearchValues.Create("*?[{");
 
     public static GuardFiles WriteSettings(string folder, ShellScope scope)
     {
@@ -156,8 +159,35 @@ public static class GuardHook
             (nameof(SessionTool.Write) or nameof(SessionTool.Edit), _)
                 when WritablePaths.JudgeWrite(call.Input.ReadText("file_path"), place) is Refused refused =>
                 FormatAnswer(CreateAnswer(refused)),
-            _ => LeftToClaudeCode,
+            _ => AnswerFileTool(call, place),
         };
+    }
+
+    private static string AnswerFileTool(ToolCall call, ShellPlace place)
+    {
+        string target = ReadTarget(call);
+        return target.Length > 0 && WritablePaths.IsAtOrBelowTemporaryFolder(target, place)
+            ? FormatAnswer(CreateAnswer(new Allowed()))
+            : LeftToClaudeCode;
+    }
+
+    private static string ReadTarget(ToolCall call) => call.Name switch
+    {
+        nameof(SessionTool.Grep) => call.Input.ReadText("path"),
+        nameof(SessionTool.Glob) when call.Input.ReadText("path") is { Length: > 0 } folder => folder,
+        nameof(SessionTool.Glob) => FindFixedFolder(call.Input.ReadText("pattern")),
+        _ => call.Input.ReadText("file_path"),
+    };
+
+    private static string FindFixedFolder(string pattern)
+    {
+        if (!Path.IsPathFullyQualified(pattern))
+        {
+            return "";
+        }
+
+        int wildcard = pattern.AsSpan().IndexOfAny(Wildcards);
+        return Path.GetDirectoryName(wildcard < 0 ? pattern : pattern[..wildcard]) ?? "";
     }
 
     private static ShellDecision JudgeCommand(ToolCall call, ShellDecision byPath, ShellPlace place) =>

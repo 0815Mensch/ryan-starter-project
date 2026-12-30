@@ -39,6 +39,9 @@ internal static class MockLaunch
     public static string FormatInit(LaunchSurface surface) =>
         NameMissingLists("""{"type":"system","subtype":"init","session_id":"shelf","model":"haiku"}""", surface);
 
+    public static string FormatDifferingInit(LaunchSurface expected) =>
+        FormatInit(expected with { Agents = [.. expected.Agents, "web-fetch"] });
+
     private static string NameListsOfLine(string line, LaunchSurface surface)
     {
         if (!line.Contains("\"subtype\":\"init\"", StringComparison.Ordinal)
