@@ -70,7 +70,7 @@ public void Assert_two_items_are_added_up()
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `dotnet test`
+Run: `dotnet test --project tests/Project.Tests --filter-class '*OrderTotalTests'`
 Expected: the build fails, `OrderTotal` does not exist
 
 - [ ] **Step 3: Implement `static int OrderTotal.AddUpCents(IReadOnlyList<int> itemCents)` in `src/Project/OrderTotal.cs`**
@@ -81,7 +81,7 @@ algorithm they do not determine.
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `dotnet test`
+Run: `dotnet test --project tests/Project.Tests --filter-class '*OrderTotalTests'`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -96,6 +96,7 @@ Fold setup, configuration and documentation steps into the task whose deliverabl
 
 ## What a Step Contains
 
+Each step is one action with a checkable result.
 A step is done when the implementer can write exactly one reasonable thing
 from it. That is the whole requirement: unambiguous, not complete. Each kind
 of step carries what makes it unambiguous and nothing more:
@@ -119,15 +120,6 @@ fix them before the plan review.
 
 Before the plan review, check that every spec requirement has a task, and that
 every name and signature matches across tasks.
-
-## Step Granularity
-
-**Each step is one action with a checkable result:**
-- "Write the failing test" - step
-- "Run it to make sure it fails" - step
-- "Implement the minimal code to make the test pass" - step
-- "Run the tests and make sure they pass" - step
-- "Commit" - step
 
 ## After the plan
 
