@@ -60,6 +60,7 @@ public static class ClaudeCommand
             skills == SkillSet.None ? "CLAUDE_CODE_DISABLE_CLAUDE_MDS" : "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS"] = On;
         environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = On;
         environment["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = On;
+        environment["CLAUDE_CODE_DISABLE_FEATURE_FLAGS"] = On;
         environment["CLAUDE_CODE_ENABLE_TODO_TOOLS"] = On;
         environment["CLAUDE_CODE_ENABLE_TASKS"] = Off;
     }
