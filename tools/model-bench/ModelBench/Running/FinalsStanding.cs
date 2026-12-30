@@ -5,7 +5,6 @@ using ModelBench.Sessions.Wrappers.Subagents;
 
 namespace ModelBench.Running;
 
-/// <summary>What the finals know: the screen order, its finalists and their current runs.</summary>
 public sealed record FinalsStanding(
     IReadOnlyList<ModelChoice> Models,
     IReadOnlyList<WrapperRuns> ScreenOrder,
@@ -59,6 +58,4 @@ public sealed record FinalsStanding(
     }
 }
 
-/// <param name="Model">The model that no finalist passed a screen run with.</param>
-/// <param name="Half">Without skills, or handoff for the whole half with skills.</param>
-public sealed record SkippedHalf(ModelChoice Model, ReviewMethod Half);
+public sealed record SkippedHalf(ModelChoice Model, ReviewMethod ScreenMethod);

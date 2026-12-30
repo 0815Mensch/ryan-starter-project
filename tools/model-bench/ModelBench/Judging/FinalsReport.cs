@@ -72,7 +72,7 @@ public static class FinalsReport
     private static IEnumerable<string> SaySkipped(FinalsStanding standing)
     {
         IEnumerable<string> lines = standing.Skipped.Select(skipped =>
-            $"- {skipped.Model} {(skipped.Half == ReviewMethod.WithoutSkills ? "without" : "with")} skills: "
+            $"- {skipped.Model} {(skipped.ScreenMethod == ReviewMethod.WithoutSkills ? "without" : "with")} skills: "
             + "no finalist passed a screen run.");
         return standing.Skipped.Count == 0 ? [] : ["## Skipped", string.Join('\n', lines)];
     }

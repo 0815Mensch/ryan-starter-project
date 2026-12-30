@@ -3,7 +3,6 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Judging;
 
-/// <summary>The winner of one half, over the finalists' runs of it. Continuous runs count for none.</summary>
 internal static class FinalsWinner
 {
     public static Winner Choose(FinalsStanding standing, ReviewMethod half)

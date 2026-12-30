@@ -61,6 +61,88 @@ public sealed class FinalsTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_the_finals_refuse_when_no_screen_run_counted()
+    {
+        await _finals.ScreenAsync(Wrappers);
+        _finals.Change(_ => true, run => run with { IsPassed = false });
+        int screened = _finals.Sessions;
+
+        FinalsRefused refused = Assert.IsType<FinalsRefused>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
+
+        Assert.Contains("No finalist", refused.Why, StringComparison.Ordinal);
+        Assert.Equal(screened, _finals.Sessions);
+    }
+
+    [Fact]
+    public async Task Assert_the_screen_order_stays_as_it_was_whatever_the_later_runs_give()
+    {
+        await _finals.ScreenAsync(Wrappers);
+        FinalsDone first = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
+        _finals.Change(
+            run => run.Is(Wrapper.OpenCode, ReviewMethod.WithoutSkills) && run.Repeat > 1,
+            run => run with { IsPassed = false });
+
+        FinalsDone again = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
+
+        Assert.Equal(ReadScreenOrder(first), ReadScreenOrder(again));
+    }
+
+    [Fact]
+    public async Task Assert_the_finals_compare_handoff_and_continuous_by_the_stored_scores()
+    {
+        await _finals.ScreenAsync(Wrappers);
+        await _finals.RunAsync(Wrappers, Wrapper.OpenCode);
+        _finals.WriteChange(
+            Wrapper.ClaudeCode,
+            ReviewMethod.Handoff,
+            MockScoring.CreateDiffWorth(points: 3, name: "handoff"));
+        _finals.WriteChange(
+            Wrapper.ClaudeCode,
+            ReviewMethod.Continuous,
+            MockScoring.CreateDiffWorth(points: 5, name: "continuous"));
+        await _finals.JudgeAsync();
+
+        FinalsDone done = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
+
+        Assert.Contains("handoff is not as good as continuous.", done.Markdown, StringComparison.Ordinal);
+        Assert.Contains("passed, mean blind score 3.00; continuous:", done.Markdown, StringComparison.Ordinal);
+        Assert.Contains("passed, mean blind score 5.00.", done.Markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_the_finals_command_names_the_finalists_and_those_due_for_subagents()
+    {
+        await _finals.ScreenAsync(Wrappers);
+
+        ExitCode code = await _finals.RunCommandAsync(Wrappers);
+
+        Assert.Equal(ExitCode.Stopped, code);
+        Assert.Contains(
+            "Finalists: opencode, claude. No run is made: build subagents, or record that there are none, for "
+                + "opencode, then run --finals again.",
+            _finals.Output,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_the_finals_command_is_done_only_when_no_run_is_missing()
+    {
+        await _finals.ScreenAsync(Wrappers);
+        _finals.Change(
+            run => Setup.FromFolderName(run.Setup).LocalWrapper == Wrapper.OpenCode,
+            run => run with { IsPassed = false });
+
+        ExitCode whole = await _finals.RunCommandAsync(Wrappers);
+        _finals.DeleteRun(Wrapper.ClaudeCode, ReviewMethod.Handoff, repeat: 2);
+        _finals.BreakSessions();
+        ExitCode lacking = await _finals.RunCommandAsync(Wrappers);
+
+        Assert.Equal(ExitCode.Done, whole);
+        Assert.Equal(ExitCode.Stopped, lacking);
+        Assert.Contains("# Finals", _finals.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_a_finalist_gets_2_more_runs_of_both_halves_and_3_continuous_runs()
     {
         await _finals.ScreenAsync(Wrappers);
@@ -189,4 +271,7 @@ public sealed class FinalsTests : IDisposable
         Assert.Contains("Winner without skills: none", done.Markdown, StringComparison.Ordinal);
         Assert.Contains("Winner with skills: none", done.Markdown, StringComparison.Ordinal);
     }
+
+    private static string ReadScreenOrder(FinalsDone done) =>
+        done.Markdown.Split("\n\n").SkipWhile(block => block != "## Screen order").ElementAt(1);
 }

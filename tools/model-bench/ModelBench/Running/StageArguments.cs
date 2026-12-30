@@ -120,7 +120,6 @@ public sealed record SkillsStage(StageCall Call, IReadOnlyList<string> CommandAr
     public override IEnumerable<Setup> ListSetups() => Call.ListSetups();
 }
 
-/// <summary>The finals need skills built for every wrapper named, so their setups with skills count too.</summary>
 public sealed record FinalsStage(StageCall Call, IReadOnlyList<string> CommandArguments)
     : StageArguments(CommandArguments)
 {

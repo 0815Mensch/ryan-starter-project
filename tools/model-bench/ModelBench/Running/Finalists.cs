@@ -12,7 +12,7 @@ public static class Finalists
     public static IReadOnlyList<Wrapper> Choose(IReadOnlyList<WrapperRuns> ordered)
     {
         WrapperRuns[] able = [.. ordered.Where(runs => runs.Counted > 0)];
-        bool hasClosedThird = able.Length > Sure && able[Sure - 1].Counted - able[Sure].Counted <= FewerRunsAllowed;
-        return [.. able.Take(hasClosedThird ? Sure + 1 : Sure).Select(runs => runs.Wrapper)];
+        bool hasCloseThird = able.Length > Sure && able[Sure - 1].Counted - able[Sure].Counted <= FewerRunsAllowed;
+        return [.. able.Take(hasCloseThird ? Sure + 1 : Sure).Select(runs => runs.Wrapper)];
     }
 }

@@ -33,8 +33,7 @@ public sealed class PlannedRuns(RepeatedRuns runs, TicketRun run, RepositoryFile
         return keys;
     }
 
-    /// <returns>The section of the report that lists what stored nothing, empty when every run stored.</returns>
-    public async Task<string> RunUntilStoresNothingInARowAsync(IReadOnlyList<ScheduledRun> planned)
+    public async Task<string> RunAndDescribeStoredNothingAsync(IReadOnlyList<ScheduledRun> planned)
     {
         List<string> failed = [];
         int storedNothingInARow = 0;

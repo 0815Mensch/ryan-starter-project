@@ -1,4 +1,4 @@
-using ModelBench.Copies;
+using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
@@ -7,7 +7,7 @@ namespace ModelBench.Tests.Mocks;
 
 internal sealed class MockFinals : IDisposable
 {
-    private readonly MockRepository _repository = MockRepository.Create("\n");
+    private readonly MockRepository _repository = MockStageRepository.Create();
 
     private readonly StringWriter _output = new StringWriter();
 
@@ -23,20 +23,11 @@ internal sealed class MockFinals : IDisposable
         _sessions = new MockSessions(_ => _areBroken
             ? MockSessions.Finish("")
             : MockSessions.ReadFixture("session.jsonl"));
-        MockWriterPrompt.Write(_repository.Files);
-        MockSkills.Write(_repository.Files);
-        foreach (string ticket in FirstStage.TicketNames)
-        {
-            _repository.AddTicket(ticket);
-        }
-
-        foreach (Ticket ticket in Ticket.ReadAll(_repository.Files.BenchFolder))
-        {
-            MockSkills.WriteStory(ticket);
-        }
     }
 
     public int Sessions => _sessions.Requests.Count;
+
+    public string Output => _output.ToString();
 
     private string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
 
@@ -76,6 +67,23 @@ internal sealed class MockFinals : IDisposable
         return finals.RunAsync(wrappers, _models);
     }
 
+    public Task<ExitCode> RunCommandAsync(IReadOnlyList<Wrapper> wrappers)
+    {
+        (TicketRun run, RepeatedRuns repeated) = CreateRuns();
+        StageCommand command = new StageCommand(repeated, run, _repository.Files, ResultsFolder, _output);
+        return command.RunAsync(new FinalsStage(new StageCall(wrappers, _models), CommandArguments: []));
+    }
+
+    public Task<JudgeResult> JudgeAsync()
+    {
+        TestFile.Write(Path.Combine(_repository.Files.BenchFolder, "judge.md"), MockScoring.Rubric);
+        JudgeOptions options =
+            new JudgeOptions(ResultsFolder, TimeSpan.FromMinutes(1), new Random(1), _output);
+        MockJudgeSessions judge = new MockJudgeSessions();
+        return new Judge(_repository.Files, judge, _ => Task.FromResult(MockJudgeSessions.ModelId), options)
+            .RunAsync();
+    }
+
     public void BreakSessions() => _areBroken = true;
 
     public IReadOnlyList<RunResult> ReadRuns() => Store.ReadAll();
@@ -99,17 +107,26 @@ internal sealed class MockFinals : IDisposable
     public void Follow(Wrapper wrapper, ReviewMethod method) =>
         Change(run => run.Is(wrapper, method), run => run with { WorkflowFollowed = true });
 
+    public void WriteChange(Wrapper wrapper, ReviewMethod method, string diff)
+    {
+        foreach (RunResult run in ReadRuns().Where(run => run.Is(wrapper, method)))
+        {
+            File.WriteAllText(Path.Combine(FindRunFolder(run), ResultStore.ChangeFile), diff);
+        }
+    }
+
     public void DeleteRun(Wrapper wrapper, ReviewMethod method, int repeat)
     {
         RunResult run = ReadRuns().First(run => run.Is(wrapper, method) && run.Repeat == repeat);
-        Directory.Delete(
-            Store.RunFolder(run.Ticket, Setup.FromFolderName(run.Setup), repeat, run.Place),
-            recursive: true);
+        Directory.Delete(FindRunFolder(run), recursive: true);
     }
 
     public void WriteRecord(string file, string text) => TestFile.Write(Path.Combine(ResultsFolder, file), text);
 
     public string ReadRecord(string file) => File.ReadAllText(Path.Combine(ResultsFolder, file));
+
+    private string FindRunFolder(RunResult run) =>
+        Store.RunFolder(run.Ticket, Setup.FromFolderName(run.Setup), run.Repeat, run.Place);
 
     private (TicketRun Run, RepeatedRuns Repeated) CreateRuns()
     {

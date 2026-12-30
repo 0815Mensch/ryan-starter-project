@@ -10,15 +10,9 @@ public sealed class FirstStage(RepeatedRuns runs, TicketRun run, RepositoryFiles
     public static readonly IReadOnlyList<string> TicketNames =
         ["1-1-due-day-fee", "1-2-search-capitals", "1-3-returned-tool", "3-3-loan-limit"];
 
-    public async Task<StageReportResult> RunAsync(
-        IReadOnlyList<Wrapper> wrappers,
-        IReadOnlyList<ModelChoice> models)
-    {
-        StageRuns stageRuns = new StageRuns(runs, run, files, resultsFolder);
-        StageReportResult report = await stageRuns.RunAsync(new StageCall(wrappers, models));
-        await new StageRecords(resultsFolder).SaveReportAsync(StageReport.FileName, report.Markdown);
-        return report;
-    }
+    public Task<StageReportResult> RunAsync(IReadOnlyList<Wrapper> wrappers, IReadOnlyList<ModelChoice> models) =>
+        new StageRuns(runs, run, files, resultsFolder)
+            .RunAsync(new StageCall(wrappers, models), StageReport.FileName);
 }
 
 public sealed record StageCall(IReadOnlyList<Wrapper> Wrappers, IReadOnlyList<ModelChoice> Models)

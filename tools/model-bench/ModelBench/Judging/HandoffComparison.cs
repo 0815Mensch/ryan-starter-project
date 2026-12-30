@@ -1,6 +1,5 @@
 namespace ModelBench.Judging;
 
-/// <summary>Whether reviews by handoff were as good as by a continuous worker (criterion of the spec).</summary>
 public static class HandoffComparison
 {
     private const int RunsForEachFewerPassed = 12;
@@ -15,7 +14,7 @@ public static class HandoffComparison
             return new NoConclusion(why);
         }
 
-        if (!HasEnoughPassed(handoff, continuous))
+        if (!IsShareAtMostOneInTwelveLower(handoff, continuous))
         {
             return new NotAsGood();
         }
@@ -25,7 +24,8 @@ public static class HandoffComparison
             return new NoConclusion("handoff has no passed run to score");
         }
 
-        return continuous.Passed == 0 || HasScoreNear(handoff, continuous) ? new AsGood() : new NotAsGood();
+        bool isScoreNear = continuous.Passed == 0 || IsMeanScoreAtMostHalfAPointLower(handoff, continuous);
+        return isScoreNear ? new AsGood() : new NotAsGood();
     }
 
     private static string FindWhyNone(MethodFigures handoff, MethodFigures continuous) =>
@@ -37,13 +37,11 @@ public static class HandoffComparison
             _ => "",
         };
 
-    // The shares of passed runs differ by at most 1 in 12, in whole numbers so that the limit is exact.
-    private static bool HasEnoughPassed(MethodFigures handoff, MethodFigures continuous) =>
+    private static bool IsShareAtMostOneInTwelveLower(MethodFigures handoff, MethodFigures continuous) =>
         RunsForEachFewerPassed * ((continuous.Passed * handoff.Runs) - (handoff.Passed * continuous.Runs))
             <= handoff.Runs * continuous.Runs;
 
-    // The mean scores differ by at most half a point, in whole numbers for the same reason.
-    private static bool HasScoreNear(MethodFigures handoff, MethodFigures continuous) =>
+    private static bool IsMeanScoreAtMostHalfAPointLower(MethodFigures handoff, MethodFigures continuous) =>
         ScorePartsOfAPoint * ((continuous.Points * handoff.Scored) - (handoff.Points * continuous.Scored))
             <= handoff.Scored * continuous.Scored;
 }

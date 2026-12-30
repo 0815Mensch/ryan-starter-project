@@ -30,26 +30,11 @@ public sealed class SecondStageTests : IDisposable
 
     private static readonly RunKey CurrentKey = new RunKey(Ticket: "ticket-key", Shared: "shared-key");
 
-    private readonly MockRepository _repository = MockRepository.Create("\n");
+    private readonly MockRepository _repository = MockStageRepository.Create();
 
     private readonly StringWriter _output = new StringWriter();
 
     private readonly MockSessions _sessions = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
-
-    public SecondStageTests()
-    {
-        MockWriterPrompt.Write(_repository.Files);
-        MockSkills.Write(_repository.Files);
-        foreach (string ticket in FirstStage.TicketNames)
-        {
-            _repository.AddTicket(ticket);
-        }
-
-        foreach (Ticket ticket in Ticket.ReadAll(_repository.Files.BenchFolder))
-        {
-            MockSkills.WriteStory(ticket);
-        }
-    }
 
     private string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
 

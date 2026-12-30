@@ -30,7 +30,7 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
         string[] missing = [.. ListMissing(screen, screened)];
         return missing.Length > 0
             ? new FinalsRefused(DescribeMissing(missing))
-            : await RunFinalistsAsync(Stand(wrappers, models, screened), tickets, keys);
+            : await RunFinalistsAsync(Stand(wrappers, models, screened), tickets);
     }
 
     private static IEnumerable<ScheduledRun> ListScreen(
@@ -91,10 +91,7 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
             select new SkippedHalf(model, half);
     }
 
-    private async Task<FinalsResult> RunFinalistsAsync(
-        FinalsStanding standing,
-        Ticket[] tickets,
-        Dictionary<StageRun, RunKey> screenKeys)
+    private async Task<FinalsResult> RunFinalistsAsync(FinalsStanding standing, Ticket[] tickets)
     {
         if (standing.Finalists.Count == 0)
         {
@@ -109,12 +106,7 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
 
         ScheduledRun[] planned = [.. ListPlanned(standing, tickets)];
         Dictionary<StageRun, RunKey> keys = await _plannedRuns.CreateKeysAsync(planned);
-        foreach ((StageRun screened, RunKey key) in screenKeys)
-        {
-            keys.TryAdd(screened, key);
-        }
-
-        string end = await _plannedRuns.RunUntilStoresNothingInARowAsync(planned);
+        string end = await _plannedRuns.RunAndDescribeStoredNothingAsync(planned);
         return await ReportAsync(await CompleteAsync(standing, tickets, keys), end);
     }
 
