@@ -35,7 +35,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17 | All 15 tickets `Ready` with a Fable reference | The same |
-| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, the first stage run, 39, 40, 41, 42 (once per wrapper, side by side), 43, 44, the second stage run, 37 | The wrapper comparison without and with skills, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
+| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 43, 44, the screen runs, the finals run, 37 | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | 24A, 24B | The review test, without and with skills | The PC for local models |
 | Last | 36 | The full run and Fable's comparison | The PC |
 
@@ -59,9 +59,9 @@ They move into the spec at finalize where they define behavior.
 - The proxy listens on port 11500 of 127.0.0.1; a sandbox reaches it as `host.docker.internal:11500`.
 - Where builds run is `--builds local` or `--builds sandbox` (the default; before Task 3A it stops with "the sandbox is not built yet"). `local` is refused for any setup, review or copy with a local model.
 - No command has a default local model: `--wrappers` and `--wrappers-skills` need `--models`.
-- The owner decided (30 Dec 2026): all six wrappers are compared with skills too, 3 runs per ticket, with the full workflow and both review methods (`--wrappers-skills`, Tasks 40 to 44). This replaces "only the two best" of 27 Dec 2026. Comparing wrappers with a separate reviewer stays out.
-- The first stage's records are `bench-results/winner.txt` and `bench-results/two-best.txt`; the second stage's are `bench-results/second-stage.md` and `bench-results/winner-skills.txt`.
-- A wrapper found unable to give subagents (Task 42) is added to `TwoBest.WithoutSubagents`, in code, and `--wrappers` is called again with the same lists: it starts no session and writes the report and the two best anew.
+- The owner decided (30 Dec 2026): all six wrappers are screened (1 run per first-stage ticket, without skills and with skills by handoff); the top two, and a close third, go to the finals: 3 runs of both, and 3 as a continuous worker where they have subagents (`--wrappers`, `--wrappers-skills`, `--finals`, Tasks 40 to 44). Comparing wrappers with a separate reviewer stays out.
+- The records are `bench-results/winner.txt` and `bench-results/winner-skills.txt`, both written by the finals; the reports are `first-stage.md`, `second-stage.md` and `finals.md`. Until Task 43 the stages write what Tasks 23A and 39 say, `two-best.txt` included.
+- A wrapper found unable to give subagents (Task 42) is added to `TwoBest.WithoutSubagents`, in code; the finals then run no continuous worker for it.
 - The first run (Task 23R) is `haiku@low` and `sonnet@low`; the owner may name others.
 
 ## Review Focus
@@ -1098,6 +1098,8 @@ Assert_a_changed_launch_gives_a_new_key_only_for_its_wrapper()
 
 ### Task 23A: First stage, its report, the winner and the two best (criteria 17, 20, 21)
 
+Task 43 changes what this records: the finals name the winner, and no two best are recorded.
+
 **Files:** Create `Running/FirstStage.cs`, `Running/TwoBest.cs`, `Judging/StageReport.cs`; tests `FirstStageTests.cs`, `StageReportTests.cs`; modify `CommandLine.cs` (`--wrappers <list of claude, opencode, codex, pi, qwen, goose> --models <list>`; without `--models` it stops and says that no local model is picked by default), `Running/TicketRun.cs` (resolve a setup without a wrapper), README, the wiki page.
 
 **Interfaces:**
@@ -1135,9 +1137,9 @@ Assert_a_second_call_starts_no_session_and_writes_the_two_best_anew()
 
 - [ ] See them fail, implement, verify; commit `<KEY> Model benchmark: first stage`.
 
-### The first stage run (after Task 23A; no pull request)
+### The first stage run (after Tasks 43 and 44; no pull request)
 
-On the PC: set `OLLAMA_CONTEXT_LENGTH=64000` or more on the server and check `ollama ps` shows the size; then `-- --wrappers claude,opencode,codex,pi,qwen,goose --models <the models the owner names>`. Read `first-stage.md` and a transcript per wrapper. This uses no Claude account limits. Since Task 43 a ticket is run 3 times; a call made again then adds only the missing runs.
+On the PC: set `OLLAMA_CONTEXT_LENGTH=64000` or more on the server and check `ollama ps` shows the size; then `-- --wrappers claude,opencode,codex,pi,qwen,goose --models <two local models the owner names, one stronger and one weaker>`. Read `first-stage.md` and a transcript per wrapper. This uses no Claude account limits. A ticket is run once; a call made again adds only the missing runs.
 
 ### Task 38: Skills and subagents in one of the two best (criteria 10, 18, 32)
 
@@ -1157,6 +1159,8 @@ Once for each wrapper in `two-best.txt` other than Claude Code, one pull request
 - [ ] Implement; run the tests and the check; commit `<KEY> Model benchmark: skills in <wrapper>`.
 
 ### Task 39: Second stage, its report and the winner with skills (criteria 31, 33)
+
+Task 43 changes this: all named wrappers run, not the two best, and the finals name the winner with skills.
 
 **Files:** Create `Running/SecondStage.cs`; test `SecondStageTests.cs`; modify `CommandLine.cs` (`--wrappers-skills --models <list>`), `Judging/StageReport.cs` (a title and the note that only Claude Code has the repository's agent types), `Running/TicketRun.cs` (`Winners.WithSkills` from the record), README, the wiki page. Can be built beside Task 38.
 
@@ -1184,7 +1188,11 @@ Assert_subagent_requests_and_tokens_count_to_their_session()
 
 ### The second stage run (after Tasks 43 and 44; no pull request)
 
-On the PC, with the server as for the first stage run: `-- --wrappers-skills claude,opencode,codex,pi,qwen,goose --models <the models the owner names>`. Read `second-stage.md` and a transcript per wrapper and method: skills were loaded; in a handoff the writer asked for its reviews and started none; as a continuous worker it started review subagents. This uses no Claude account limits.
+On the PC, with the server as for the first stage run: `-- --wrappers-skills claude,opencode,codex,pi,qwen,goose --models <the same models>`. Read `second-stage.md` and a transcript per wrapper: skills were loaded, and the writer asked for its reviews and started none. This uses no Claude account limits.
+
+### The finals run (after both stage runs; no pull request)
+
+On the PC, with the same server: `-- --finals claude,opencode,codex,pi,qwen,goose --models <the same models>`. Read `finals.md` and a transcript per finalist and method: in a handoff the writer asked for its reviews and started none; as a continuous worker it started review subagents. This uses no Claude account limits.
 
 ### Task 37: Resume for the winners (criterion 7)
 
@@ -1196,7 +1204,7 @@ Once for each wrapper other than Claude Code that `winner.txt` or `winner-skills
 
 - [ ] Write `Assert_a_fix_resumes_the_writers_session()`, `Assert_a_review_is_a_new_session()`, `Assert_the_turn_and_time_left_apply_to_the_resumed_call()`; see them fail.
 - [ ] Probe the resume against `MockModelServer` (the second request holds the first answer), implement, verify; commit `<KEY> Model benchmark: resume for the winner`.
-- [ ] Note in the README that changing a launch file makes that wrapper's stage results outdated: a stage report is read before this task, not written again after it.
+- [ ] Note in the README that changing a launch file makes that wrapper's stage and finals results outdated: their reports are read before this task, not written again after it.
 
 # Stage 4: the review test
 
@@ -1246,14 +1254,14 @@ public void Assert_a_ticket_with_planted_changes_has_a_clean_and_two_planted_cas
 
 With `--builds bwrap` (criterion 36) a call that names a local model is refused. Otherwise it makes the 36 reviews without skills, whose prompts start with the wrapper's `PromptNote` as in Task 8, stored under `reviews-bwrap/`, says that those with skills are not run there, and the report shows them as not run: `Assert_a_local_reviewer_is_refused_with_bubblewrap()`, `Assert_reviews_in_bubblewrap_are_kept_apart()`, `Assert_only_reviews_without_skills_run_in_bubblewrap()`.
 
-Needs Task 24A, Task 8 (the reviewer) and Task 10 (with skills). For a local model it also needs stage 3: the first stage's winner for the reviews without skills, and Tasks 42 and 43 for those with skills. Nothing of stage 1 or 2 is changed by it.
+Needs Task 24A, Task 8 (the reviewer) and Task 10 (with skills). For a local model it also needs stage 3: the winner without skills of the finals run for the reviews without skills, and Tasks 42 and 43 for those with skills. Nothing of stage 1 or 2 is changed by it.
 
 **Files:**
 - Create: `Running/{ReviewTest,ReviewStore,UsageWait}.cs`, `Judging/FindingMatches.cs`, `tools/model-bench/judge-findings.md`; tests `ReviewTestTests.cs`, `FindingMatchesTests.cs`
 - Modify: `Running/{RepeatedRuns,RunKey}.cs`, `Judging/Report.cs`, `ReportTests.cs`, `CommandLine.cs` (`--review-test <list of model[@level]>`; `--judge` also matches findings), README, `docs/wiki/model-bench.md`
 
 **Interfaces:**
-- Consumes: `ReviewCases.Of`, `Workspace.Apply`, `ReviewLoop.RunAsync` with `MaxReviews: 1` (one review, no fix, the writer is never called), `ReviewFindings.Read`, `RunKey`, `ISessionRunner`, `ModelIdResolver`, `SkillSet.Full` and the with-skills copy (Task 10), the winner records of both stages (`Winners`, Tasks 23A and 39).
+- Consumes: `ReviewCases.Of`, `Workspace.Apply`, `ReviewLoop.RunAsync` with `MaxReviews: 1` (one review, no fix, the writer is never called), `ReviewFindings.Read`, `RunKey`, `ISessionRunner`, `ModelIdResolver`, `SkillSet.Full` and the with-skills copy (Task 10), the two winner records (without and with skills) (`Winners`, Tasks 23A and 39).
 - Produces:
   - `record ReviewResult(string Ticket, string Case, string Setup, int Repeat, RunKey Key, ReviewVerdict Verdict, string Findings, FailReason Reason, IReadOnlyList<RoleUsage> Usage, int ServerRequests, IReadOnlyList<WrapperVersion> Versions)`; `Usage`, `ServerRequests` and `Versions` come from the `SessionTotals` given to the loop, `Reason` from `Ended`, the transcript lies beside `result.json`.
   - `ReviewStore(string resultsFolder)`: `Folder(ReviewResult-key parts, BuildPlace place)` = `reviews/<ticket>/<case>/<setup>/<repeat>/`, or `reviews-local/...` for `Local`; `Save`, `TryRead`, `ReadAll` (both places). `ReviewResult` gains `BuildPlace Place`, the review tables name the place and never add up two places, and `--regrade` leaves reviews alone. Tests: `Assert_reviews_of_the_two_build_places_lie_in_two_folders()`, `Assert_the_review_tables_name_the_build_place()`.
@@ -1338,7 +1346,7 @@ public void Assert_the_report_shows_the_review_figures_per_model_level_and_wrapp
 
 # Added 30 Dec 2026: the full workflow and every wrapper with skills
 
-Tasks 40 to 44 build the owner's decisions of 30 Dec 2026 (spec, "Decided by the owner"; rules.md, criteria 31 to 38). They start after the pull requests of Tasks 23A and 39 are merged, and are done before Task 36. A task number above 39 does not come after Task 36.
+Tasks 40 to 44 build the owner's decisions of 30 Dec 2026 (spec, "Decided by the owner"; rules.md, criteria 31 to 40). They start after the pull requests of Tasks 23A and 39 are merged, and are done before Task 36. A task number above 39 does not come after Task 36.
 
 ### Task 40: With skills, the full workflow (criteria 10, 13, 15, 35)
 
@@ -1418,37 +1426,45 @@ Once for each of OpenCode, Codex CLI, Pi, Qwen Code and Goose, one pull request 
 
 Commit `<KEY> Model benchmark: skills in <wrapper>`.
 
-### Task 43: Both stages with 3 runs, all six wrappers with skills (criteria 17, 20, 21, 31, 33)
+### Task 43: The screen round with all six wrappers, and the finals (criteria 17, 20, 21, 31, 33, 39, 40)
 
-**Files:** Modify `Running/{FirstStage,SecondStage}.cs`, `Judging/StageReport.cs`, `CommandLine.cs`, README, the wiki page; test `FirstStageTests.cs`, `SecondStageTests.cs`, `StageReportTests.cs`. Needs Tasks 23A, 39 and 42.
+**Files:** Create `Running/{Finals,Finalists}.cs`; test `FinalsTests.cs`; modify `Running/{SecondStage,StageRecords,StageArguments}.cs`, `StageCommand.cs`, `Judging/StageReport.cs`, `CommandLine.cs`, README, the wiki page; test `FirstStageTests.cs`, `SecondStageTests.cs`, `StageReportTests.cs`. Needs Tasks 23A, 39 and 42.
 
 **Interfaces:**
-- Consumes: `RepeatedRuns`, `SkillsLaunches`, `Setup.Method`, `StageReport.Order`.
-- Produces: `SecondStage.RunAsync(IReadOnlyList<Wrapper>, IReadOnlyList<ModelChoice>) : Task<SecondStageResult>`; both stages pass `repeats: 3`; `--wrappers-skills <list of wrappers> --models <list>`.
+- Consumes: `RepeatedRuns`, `SkillsLaunches`, `Setup.Method`, `StageReport.Order`, `TwoBest.Choose` (for the finals report only).
+- Produces: `SecondStage.RunAsync(IReadOnlyList<Wrapper>, IReadOnlyList<ModelChoice>) : Task<SecondStageResult>` and `--wrappers-skills <list of wrappers> --models <list>`; both stages keep one run per ticket and record no winner; `Finalists.Choose(IReadOnlyList<WrapperRuns> ordered) : IReadOnlyList<Wrapper>`; `Finals.RunAsync(IReadOnlyList<Wrapper>, IReadOnlyList<ModelChoice>) : Task<FinalsResult>` = `FinalsDone` | `FinalsRefused(string Why)` and `--finals <list of wrappers> --models <list>`; the report `bench-results/finals.md`; `winner.txt` and `winner-skills.txt` written by the finals only; `two-best.txt` no longer written or read. The tests of Tasks 23A and 39 for the records move to the finals.
 
 - [ ] Write the failing tests; see them fail:
 
 ```csharp
-Assert_each_wrapper_runs_each_model_3_times_on_each_first_stage_ticket()
-Assert_a_wrapper_with_subagents_runs_both_methods_with_skills()   // 3 handoff and 3 continuous
-Assert_a_wrapper_without_subagents_runs_the_handoff_only()
-Assert_the_second_stage_needs_no_recorded_two_best()
+Assert_the_first_stage_runs_each_ticket_once_and_records_no_winner()
+Assert_each_wrapper_runs_each_model_once_on_each_first_stage_ticket_by_handoff()
+Assert_the_second_stage_needs_no_recorded_two_best_and_records_no_winner()
+Assert_the_finals_make_no_run_while_a_screen_result_is_missing_or_outdated()
+Assert_the_finals_refuse_fewer_than_two_wrappers()
+Assert_finalists_are_ordered_over_both_halves_and_all_models()   // passed, open source before Claude Code, tokens
+Assert_a_third_one_passed_run_behind_the_second_is_a_finalist()
+Assert_a_third_two_behind_and_a_fourth_are_no_finalists()
+Assert_a_wrapper_without_a_passed_run_is_no_finalist()           // one passer: it alone; none: no run
+Assert_a_finalist_gets_2_more_runs_of_both_halves_and_3_continuous_runs()
+Assert_a_finalist_without_subagents_runs_no_continuous_worker()
+Assert_the_finals_name_the_winners_without_and_with_skills_apart()
 Assert_the_winner_with_skills_is_taken_from_the_handoff_runs()
-Assert_the_two_methods_of_a_wrapper_stand_side_by_side()
-Assert_the_first_stages_report_names_the_two_best_with_and_without_subagents()   // unless PR 173 already has this test
-Assert_a_wrapper_lacking_one_of_3_runs_is_incomplete()
+Assert_a_half_with_a_missing_run_or_no_passed_run_keeps_its_record()
+Assert_the_two_methods_of_a_finalist_stand_side_by_side()
+Assert_the_finals_report_names_the_first_two_with_subagents_too()
 Assert_a_call_again_adds_only_the_missing_runs()
 ```
 
-- [ ] Implement; run the tests and the check; commit `<KEY> Model benchmark: compare every wrapper with skills`.
+- [ ] Implement; run the tests and the check; commit `<KEY> Model benchmark: screen the wrappers, then the finals`.
 
 ### Task 44: One-ticket trial of the handoff (on the PC; a pull request only for what it changes)
 
-Needs Tasks 41 and 42. Before the second stage run and Task 36.
+Needs Tasks 41 and 42. Before the screen runs and Task 36.
 
 - [ ] With one local model the owner names, run `3-3-loan-limit` once per wrapper as `<model>+skills~<wrapper>`.
 - [ ] Read each transcript: at every point where a skill asks for a review, the writer ended with a `REVIEW` line and reviewed nothing itself. Note per wrapper the sessions, turns, tokens and time, and whether the caps were enough.
-- [ ] Where a model follows `reviewing-work` over the brief, write the override into the copy's `reviewing-work` skill too (the runner writes it into the copy it makes), with a test, and run that wrapper again. No second stage run while a wrapper fails this.
+- [ ] Where a model follows `reviewing-work` over the brief, write the override into the copy's `reviewing-work` skill too (the runner writes it into the copy it makes), with a test, and run that wrapper again. No screen run while a wrapper fails this.
 
 ## After the last task
 
