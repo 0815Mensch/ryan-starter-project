@@ -105,10 +105,11 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
         }
 
         CampaignState campaign = CampaignState.Read(files, CampaignState.HashTickets(files, tickets));
-        ScheduledRun[] planned = [.. ListPlanned(standing, tickets)];
+        FinalsStanding sized = standing with { ContextSizes = await LoadContextSizesAsync(standing.Models) };
+        ScheduledRun[] planned = [.. ListPlanned(sized, tickets)];
         Dictionary<StageRun, RunKey> keys = await _plannedRuns.CreateKeysAsync(planned);
         string end = await _plannedRuns.RunAndDescribeStoredNothingAsync(planned);
-        return await ReportAsync(await CompleteAsync(standing, campaign, keys), campaign.Describe() + end);
+        return await ReportAsync(Complete(sized, campaign, keys), campaign.Describe() + end);
     }
 
     private static bool IsDue(FinalsStanding standing, Wrapper wrapper) =>
@@ -124,23 +125,27 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
         from ticket in tickets
         select new ScheduledRun(StageCall.CreateSetup(model, wrapper, method), ticket, repeat);
 
-    private async Task<FinalsStanding> CompleteAsync(
+    private async Task<Dictionary<ModelChoice, int>> LoadContextSizesAsync(IEnumerable<ModelChoice> models)
+    {
+        Dictionary<ModelChoice, int> contextSizes = [];
+        foreach (ModelChoice model in models)
+        {
+            contextSizes[model] = (await run.LoadModelAsync(model)).ContextSize;
+        }
+
+        return contextSizes;
+    }
+
+    private FinalsStanding Complete(
         FinalsStanding standing,
         CampaignState campaign,
         Dictionary<StageRun, RunKey> keys)
     {
         RunResult[] current = ReadCurrent(keys);
-        Dictionary<ModelChoice, int> contextSizes = [];
-        foreach (ModelChoice model in standing.Models)
-        {
-            contextSizes[model] = (await run.LoadModelAsync(model)).ContextSize;
-        }
-
         return standing with
         {
             Runs = current,
             Scores = new RunScores(files, resultsFolder).Find(current, campaign.TicketHashes),
-            ContextSizes = contextSizes,
         };
     }
 

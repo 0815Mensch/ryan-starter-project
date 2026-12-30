@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Judging;
+using ModelBench.Local;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
@@ -17,6 +18,8 @@ internal sealed class MockFinals : IDisposable
     private readonly MockSessions _sessions;
 
     private bool _areBroken;
+
+    private int _sessionsWithAServer = int.MaxValue;
 
     public MockFinals(IReadOnlyList<ModelChoice> models)
     {
@@ -89,6 +92,12 @@ internal sealed class MockFinals : IDisposable
 
     public void BreakSessions() => _areBroken = true;
 
+    public void LoseModelServerAfterOneSession()
+    {
+        BreakSessions();
+        _sessionsWithAServer = Sessions;
+    }
+
     public string CommitAll() => _repository.CommitAll();
 
     public Task<ExitCode> RunReportAsync() =>
@@ -136,15 +145,16 @@ internal sealed class MockFinals : IDisposable
     private string FindRunFolder(RunResult run) =>
         Store.RunFolder(run.Ticket, Setup.FromFolderName(run.Setup), run.Repeat, run.Place);
 
-    private (TicketRun Run, RepeatedRuns Repeated) CreateRuns()
-    {
-        RunOptions options = new RunOptions(
-            Store,
-            MockReviewedRun.UsualLimits,
-            MockBuildHost.PassingAs(BuildPlace.Sandbox));
-        TicketRun run = new TicketRun(_repository.Files, _sessions, MockSessions.LoadModelAsync, options);
-        return (run, new RepeatedRuns(run, options, new MockTime(DateTimeOffset.UnixEpoch), _output));
-    }
+    private (TicketRun Run, RepeatedRuns Repeated) CreateRuns() => MockStageRuns.Create(
+        _repository.Files,
+        _sessions,
+        new MockTime(DateTimeOffset.UnixEpoch),
+        _output,
+        LoadModelAsync);
+
+    private Task<LoadedModel> LoadModelAsync(ModelChoice model) => Sessions > _sessionsWithAServer
+        ? throw new InvalidOperationException("The model server is gone.")
+        : MockSessions.LoadModelAsync(model);
 }
 
 internal static class MockRunResults

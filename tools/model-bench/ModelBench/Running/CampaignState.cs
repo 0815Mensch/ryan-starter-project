@@ -17,7 +17,6 @@ public sealed record CampaignState(
             Commit: Git.Run(files.Root, environment, "rev-parse", "HEAD").Trim(),
             IsChanged: Git.Run(files.Root, environment, "status", "--porcelain").Length > 0,
             TicketHashes: ticketHashes,
-            // The runner makes the same skills for every wrapper's copy, so there is one set.
             SkillsHashes: new Dictionary<string, IReadOnlyList<Wrapper>>(StringComparer.Ordinal)
             {
                 [RunKey.HashSkills(files)] = Enum.GetValues<Wrapper>(),

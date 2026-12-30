@@ -22,6 +22,9 @@ public sealed class CampaignTests : IDisposable
     private static readonly DateTimeOffset Start =
         DateTimeOffset.FromUnixTimeSeconds(MockSessions.ResetSeconds) - TimeSpan.FromMinutes(10);
 
+    private static readonly TimeSpan[] TryTimes =
+        [.. new[] { 0, 5, 10, 15 }.Select(minutes => TimeSpan.FromMinutes(minutes))];
+
     private readonly MockRepository _repository = MockStageRepository.Create();
 
     private readonly StringWriter _output = new StringWriter();
@@ -43,8 +46,20 @@ public sealed class CampaignTests : IDisposable
     {
         StageReportResult report = await RunStageAsync(StopTheFirst(3));
 
-        TimeSpan[] expected = [.. new[] { 0, 5, 10, 15 }.Select(minutes => TimeSpan.FromMinutes(minutes))];
-        Assert.Equal(expected, _calls.Take(expected.Length));
+        Assert.Equal(TryTimes, _calls.Take(TryTimes.Length));
+        Assert.True(report.HasEveryRun);
+    }
+
+    [Fact]
+    public async Task Assert_a_run_thrown_out_for_a_hole_is_tried_again_like_a_stop()
+    {
+        MockSessions sessions = new MockSessions(request => Record(_calls.Count < 3
+            ? MockOutsideRead.GotThrough(request, MockSessions.ReadFixture("session.jsonl"))
+            : MockSessions.ReadFixture("session.jsonl")));
+
+        StageReportResult report = await RunStageAsync(sessions);
+
+        Assert.Equal(TryTimes, _calls.Take(TryTimes.Length));
         Assert.True(report.HasEveryRun);
     }
 
@@ -72,10 +87,9 @@ public sealed class CampaignTests : IDisposable
         Assert.Equal(16, _calls.Count);
         string report = ReadReport(StageReport.FileName);
         Assert.All(FirstStage.TicketNames, ticket => Assert.Contains(
-            $"- gpt-oss=20b@nothink on {ticket}: {Skipped}",
+            $"- gpt-oss=20b@nothink on {ticket}, repeat 1: {Skipped}",
             report,
             StringComparison.Ordinal));
-        Assert.DoesNotContain("Runs not attempted", report, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -145,6 +159,21 @@ public sealed class CampaignTests : IDisposable
         Assert.Contains(ChangedNote, changed, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Assert_a_report_of_only_reviews_prints_the_hashes_of_their_tickets()
+    {
+        Ticket ticket = _repository.AddPlantedChanges(FirstStage.TicketNames[0]);
+        new ReviewStore(ResultsFolder).Save(
+            MockReviewResults.Create(_repository.Files, ticket, caseName: "clean", findings: ""));
+
+        string report = await ReportIntoAsync(ResultsFolder);
+
+        Assert.Contains(
+            $"- {ticket.Name}: {RunKey.HashTicket(_repository.Files, ticket)}",
+            report,
+            StringComparison.Ordinal);
+    }
+
     private static string[] ListExpectedLines(RepositoryFiles files, string commit)
     {
         string wrappers = string.Join(", ", Enum.GetValues<Wrapper>().Select(WrapperNames.NameOf));
@@ -176,15 +205,8 @@ public sealed class CampaignTests : IDisposable
         return outcome;
     }
 
-    private (TicketRun Run, RepeatedRuns Repeated) CreateRuns(MockSessions sessions)
-    {
-        RunOptions options = new RunOptions(
-            new ResultStore(ResultsFolder),
-            MockReviewedRun.UsualLimits,
-            MockBuildHost.PassingAs(BuildPlace.Sandbox));
-        TicketRun run = new TicketRun(_repository.Files, sessions, MockSessions.LoadModelAsync, options);
-        return (run, new RepeatedRuns(run, options, _time, _output));
-    }
+    private (TicketRun Run, RepeatedRuns Repeated) CreateRuns(MockSessions sessions) =>
+        MockStageRuns.Create(_repository.Files, sessions, _time, _output, MockSessions.LoadModelAsync);
 
     private Task<StageReportResult> RunStageAsync(MockSessions sessions)
     {

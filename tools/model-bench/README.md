@@ -178,7 +178,7 @@ These parts do the work:
 | [GooseLaunch](ModelBench/Sessions/Wrappers/GooseLaunch.cs) | How Goose is started inside: the Responses API, the context size, only its developer tools. Two skills that come with Goose stay in its instructions |
 | [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID, its context size and Ollama's version from Ollama at `127.0.0.1:11434` |
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, counts requests and tokens, and notes a line per request. It serves the Messages and Responses APIs, not the chat API |
-| [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing |
+| [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run. A stage [tries the run again](#the-first-stage), then skips it and goes on |
 
 Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. It changes none of the sampling fields `temperature`, `top_p` and `top_k`. As a second barrier, turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs. The proxy also refuses a request with an `Origin` header, which only a web page sends.
 
@@ -214,7 +214,7 @@ It then shows a report and saves it as `first-stage.md` in the results folder. P
 
 It names no winner and no order: this is the screen without skills, which [the finals](#the-finals) read.
 
-A stop, one of the ends that [store nothing](#how-a-run-ends), does not end the stage. The runner tries the same run again after 5 minutes, at most 3 times, each try with its checks as always, then skips it and goes on. A usage limit is waited out as always and counts as no try. A run thrown out for [a hole in the guard](#paths-outside-its-folder) is not tried again, and three of them with no stored run between end the stage. The report lists every run that stored nothing with its last reason at the end, and the exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again. Ladder calls and calls with named setups stop at once.
+A stop, one of the ends that [store nothing](#how-a-run-ends), does not end the stage. The runner tries the same run again after 5 minutes, at most 3 times, each try with its checks as always, then skips it and goes on. A usage limit is waited out as always and counts as no try. A run thrown out for [a hole in the guard](#paths-outside-its-folder) is tried again in the same way. The report lists every run that stored nothing with its last reason at the end, and the exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again. Ladder calls and calls with named setups stop at once.
 
 ## The second stage
 
@@ -263,7 +263,7 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 | The writer ends by itself, and the reviews are over | Graded, then stored as passed or as failed: `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
 | A local model causes an error of the server, such as a malformed tool call, or its wrapper fails after the server answered | Stored as failed with `ModelError` or `WrapperError`, not graded |
-| A call with a path outside its folder [got through](#paths-outside-its-folder) | Nothing is stored and the runner stops. In a stage the run is not tried again: the runner goes on with the next run, and three such runs with no stored run between end the call |
+| A call with a path outside its folder [got through](#paths-outside-its-folder) | Nothing is stored and the runner stops. A stage [tries the run again](#the-first-stage), then skips it and goes on |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
 | Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone or unable to load the model, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason. A stage [tries the run again](#the-first-stage), then skips it and goes on |
 
@@ -342,7 +342,7 @@ Set it up once:
         sbx policy init deny-all
         sbx policy allow network localhost:11500
 
-   The preset is global: it holds for every sandbox on your computer, not only the benchmark's. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`. In a stage the runner goes on with the next run, and it stops after three runs in a row that store nothing.
+   The preset is global: it holds for every sandbox on your computer, not only the benchmark's. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`. A stage [tries the run again](#the-first-stage), then skips it and goes on.
 4. Prepare the template from the repository root. It takes the files of the last commit, and some minutes:
 
         dotnet run tools/model-bench/template/prepare.cs -- <image@sha256:...> <SHA-512 of the .NET SDK>

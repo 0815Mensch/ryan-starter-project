@@ -98,7 +98,6 @@ internal sealed class MockRepository : IDisposable
         return RunGit("rev-parse", "HEAD").Trim();
     }
 
-    // The reports name the runner's commit, so the repository needs one.
     private void CreateGitRepository()
     {
         RunGit("init", "--quiet");
