@@ -503,6 +503,22 @@ Assert_a_flagged_run_is_stored_as_failed()       // Reason OutsidePath, Flags na
 - [ ] **Step 5: Run the tests and the check.**
 - [ ] **Step 6: Commit** `<KEY> Model benchmark: flag paths outside the copy`.
 
+### Task 7A: A refused call does not fail a run, a hole throws it out (criteria 12, 13, 15; SFGR-600)
+
+**Files:**
+- Create: `Running/HoleStore.cs`; tests `GuardHoleTests.cs`
+- Modify: `Guard/GuardHook.cs`, `Sessions/Transcript.cs`, `Sessions/SessionOutcome.cs`, `Running/RoleSession.cs`, `Running/TicketRun.cs`, `Running/ReviewTest.cs`, `Running/Regrade.cs`, `Running/RunResult.cs`, `Judging/Report.cs`, `README.md`
+
+**Interfaces:**
+- `GuardHook.FindOutsidePaths(...)` gives `OutsideCalls(IReadOnlyList<string> Stopped, IReadOnlyList<string> GotThrough)`. `ToolResult.DidNotRun`: `non_execution_kind` for its call in the event's `tool_result_meta`, or a `<tool_use_error>` text.
+- `GuardHole(IReadOnlyList<string> Calls) : SessionOutcome`; `HoleStore(string resultsFolder)` with `Save` and `ReadAll`.
+
+- [ ] **Step 1: Write the failing tests,** for a benchmark run and a reference run: a refused call leaves the grade to decide and is named in the report; a call that got through stores no result, is named as a hole and the next call runs again. Also a review of the review test with a hole.
+- [ ] **Step 2: Run the tests.** Expected: fail.
+- [ ] **Step 3: Implement.** Keep `FailReason.OutsidePath`: stored results name it.
+- [ ] **Step 4: Run the tests and the check.**
+- [ ] **Step 5: Commit** `SFGR-600: <summary>`.
+
 ### Task 3B: Bubblewrap for runs in the cloud (criterion 36)
 
 Needs Tasks 4, 6 and 7. Nothing of it waits for Task 3A, and 3A does not change it.
