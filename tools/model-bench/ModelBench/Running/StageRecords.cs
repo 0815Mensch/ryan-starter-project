@@ -13,14 +13,28 @@ public sealed class StageRecords(string resultsFolder)
     public Winners ReadWinners()
     {
         string file = Locate(WinnerFile);
-        return File.Exists(file)
-            ? Winners.NoneRecorded with { WithoutSkills = WrapperNames.Parse(File.ReadAllText(file).Trim()) }
-            : Winners.NoneRecorded;
+        if (!File.Exists(file))
+        {
+            return Winners.NoneRecorded;
+        }
+
+        try
+        {
+            return Winners.NoneRecorded with { WithoutSkills = WrapperNames.Parse(File.ReadAllText(file).Trim()) };
+        }
+        catch (FormatException exception)
+        {
+            throw new FormatException(
+                $"The recorded winner in \"{file}\" is damaged: {exception.Message}\n" +
+                "Delete the file to go back to Claude Code.");
+        }
     }
 
     public Setup[] CompleteSetups(IReadOnlyList<Setup> setups, BuildPlace place)
     {
-        Winners recorded = ReadWinners();
+        Winners recorded = setups.Any(setup => setup.Wrapper is NotNamed && setup.HasLocalRole)
+            ? ReadWinners()
+            : Winners.NoneRecorded;
         Setup[] complete = [.. setups.Select(setup => setup.Resolve(recorded)).Distinct()];
         string? refusal = complete
             .SelectMany(setup => new[] { setup.RefuseUnbuilt(), setup.RefusePlace(place) })
