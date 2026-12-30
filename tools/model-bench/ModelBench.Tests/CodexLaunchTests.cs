@@ -93,9 +93,7 @@ public sealed class CodexLaunchTests : IDisposable
     [Fact]
     public void Assert_a_turn_cut_off_before_its_end_is_a_wrapper_error()
     {
-        string output = string.Join(
-            '\n',
-            Fixture.Read("codex.jsonl").Split('\n').Where(line => !line.Contains("\"turn.completed\"")));
+        string output = CutOff.Without("codex.jsonl", "\"turn.completed\"");
 
         Assert.IsType<Broken>(_launch.Read(MockWrapperSession.End(output)).Outcome);
     }

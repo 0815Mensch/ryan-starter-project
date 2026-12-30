@@ -9,7 +9,6 @@ public sealed class OpenCodeLaunch : HomeFolderLaunch
 
     private const string ConfigFile = "opencode.json";
 
-    // OpenCode wants a limit of the answer beside the context size.
     private const int MostOutputTokens = 16_384;
 
     public override string Program => "opencode";

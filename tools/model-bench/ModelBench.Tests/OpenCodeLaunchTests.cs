@@ -96,9 +96,7 @@ public sealed class OpenCodeLaunchTests : IDisposable
     [Fact]
     public void Assert_a_run_cut_off_before_its_last_step_ends_is_a_wrapper_error()
     {
-        string output = string.Join(
-            '\n',
-            Fixture.Read("opencode.jsonl").Split('\n').Where(line => !line.Contains("\"step_finish\"")));
+        string output = CutOff.Without("opencode.jsonl", "\"step_finish\"");
 
         Assert.IsType<Broken>(_launch.Read(MockWrapperSession.End(output)).Outcome);
     }
@@ -106,9 +104,7 @@ public sealed class OpenCodeLaunchTests : IDisposable
     [Fact]
     public void Assert_a_last_step_that_ends_for_tool_calls_is_a_wrapper_error()
     {
-        string output = string.Join(
-            '\n',
-            Fixture.Read("opencode.jsonl").Split('\n').Where(line => !line.Contains("\"reason\":\"stop\"")));
+        string output = CutOff.Without("opencode.jsonl", "\"reason\":\"stop\"");
 
         Assert.IsType<Broken>(_launch.Read(MockWrapperSession.End(output)).Outcome);
     }
