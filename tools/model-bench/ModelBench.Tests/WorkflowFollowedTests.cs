@@ -15,6 +15,8 @@ public sealed class WorkflowFollowedTests
 
     private const string ReviewPass = "Read .claude/skills/review-pass/SKILL.md and follow it.";
 
+    private const int TurnsOfOneCall = 3;
+
     private const int TurnsOfAWholeRun = 6;
 
     private static readonly string Spec = AddFile("specs/fee/spec.md", lines: 5);
@@ -125,9 +127,9 @@ public sealed class WorkflowFollowedTests
     }
 
     [Theory]
-    [InlineData(Handoff, "REVIEW docs; specs/fee/spec.md; none", 3)]
+    [InlineData(Handoff, "REVIEW docs; specs/fee/spec.md; none", TurnsOfOneCall)]
     [InlineData(Handoff, MockHandoff.AskForCode, TurnsOfAWholeRun)]
-    [InlineData(Continuous, MockHandoff.AskForCode, 3)]
+    [InlineData(Continuous, MockHandoff.AskForCode, TurnsOfOneCall)]
     public async Task Assert_a_review_line_without_a_reviewer_does_not_count(string setup, string reply, int turns)
     {
         using MockReviewedRun run = new MockReviewedRun
