@@ -124,7 +124,7 @@ These parts do the work:
 | [LocalSessions](ModelBench/Sessions/Wrappers/LocalSessions.cs) | Runs a session in the sandbox, with the proxy open for as long as it takes |
 | [ClaudeCodeLaunch](ModelBench/Sessions/Wrappers/ClaudeCodeLaunch.cs) | How Claude Code is started inside: where the proxy is, the model for its subagents, the context size, an empty settings folder |
 | [HomeFolderLaunch](ModelBench/Sessions/Wrappers/HomeFolderLaunch.cs) | What the other wrappers share: an empty home folder with their settings, and how their session is judged |
-| [OpenCodeLaunch](ModelBench/Sessions/Wrappers/OpenCodeLaunch.cs) | How OpenCode is started inside: the Messages API, the context size, web, task and skill tools off. It asks again after an error of the server until the time is up, so such a run is stored with the time cap |
+| [OpenCodeLaunch](ModelBench/Sessions/Wrappers/OpenCodeLaunch.cs) | How OpenCode is started inside: the Messages API, the context size, web, task and skill tools off. It asks again after every error of the server, so after 5 in a row the proxy refuses the next request: OpenCode then ends, and the run is stored as an error of the model |
 | [CodexLaunch](ModelBench/Sessions/Wrappers/CodexLaunch.cs) | How Codex CLI is started inside: the Responses API, the context size, no bundled skills, no subagents, no web search |
 | [PiLaunch](ModelBench/Sessions/Wrappers/PiLaunch.cs) | How Pi is started inside: the Messages API, the context size, its file and shell tools only, no extensions, skills or context files |
 | [QwenLaunch](ModelBench/Sessions/Wrappers/QwenLaunch.cs) | How Qwen Code is started inside: the Responses API, the context size, no memory, no tools for subagents, the web, skills, schedules, worktrees or other sessions |
