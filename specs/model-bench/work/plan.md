@@ -1771,6 +1771,69 @@ Assert_other_use_of_the_dotnet_folders_in_a_command_is_found()           // rm, 
 
 - [ ] Implement; run the tests and the check; commit `SFGR-587: Model benchmark: reading the .NET folders is not outside`.
 
+### Task 54: The copy's AGENTS.md without the master's start lines (criterion 45)
+
+A change of the runner after the stages started; its results with skills are outdated by the key (criterion 11).
+
+**Files:**
+- Create: `tools/model-bench/ModelBench/Running/WorkerInstructions.cs`, `tools/model-bench/ModelBench.Tests/WorkerInstructionsTests.cs`
+- Modify: `tools/model-bench/ModelBench/Copies/Workspace.cs` (`CopyStartFiles`), `tools/model-bench/ModelBench/Running/RunKey.cs` (`ListSharedContent`), `tools/model-bench/ModelBench.Tests/Mocks/MockRepository.cs` (its `AGENTS.md` holds both parts, then a `## Keep calls small` section, as the real file does), `tools/model-bench/ModelBench.Tests/SkilledCopyTests.cs`, `tools/model-bench/ModelBench.Tests/RunKeyTests.cs`, `tools/model-bench/README.md`
+
+**Interfaces:**
+- Produces: `WorkerInstructions.FileName` (`"AGENTS.md"`); `string WorkerInstructions.Strip(string text)`, which removes the line that starts with `"Start as master session` (and the blank line after it) and the `## First session` section (from its heading to the next line that starts with `## `, blank lines included); it throws `InvalidOperationException` unless the start line is found exactly once and the section at most once; `string WorkerInstructions.ReadFrom(string file)`, the stripped text of a file.
+- Consumes: nothing.
+
+- [ ] **Step 1: Write the failing tests**
+
+In `WorkerInstructionsTests.cs`:
+
+```csharp
+[Fact]
+public void Assert_the_start_line_and_the_first_session_go_and_the_rest_stays()
+// input: the real AGENTS.md layout (sample text in the test); expected: the same text without those parts
+[Fact]
+public void Assert_line_ends_come_out_as_lf()
+[Fact]
+public void Assert_a_file_without_the_first_session_keeps_the_rest()
+// a project after setup: the start line goes, nothing else changes
+[Theory]
+// InlineData: no start line, two start lines, two first session sections
+public void Assert_a_file_with_the_start_line_missing_or_twice_fails_loudly(string text)
+[Fact]
+public void Assert_the_real_agents_file_still_holds_the_start_line()
+// Fixture.Locate("../../../..") as SkilledCopyTests does; Strip must not throw and no line starts with the start line
+```
+
+In `SkilledCopyTests.cs`:
+```csharp
+[Fact]
+public void Assert_a_skilled_copy_has_the_instructions_without_the_start_lines()
+// the mock repository's AGENTS.md holds both parts; the copy's AGENTS.md is Strip of it, status is empty, the repository's file is unchanged
+```
+
+In `RunKeyTests.cs`:
+```csharp
+[Fact]
+public void Assert_the_key_of_a_run_with_skills_holds_the_instructions_the_copy_gets()
+// the mock's AGENTS.md holds both parts: an edit inside the first session section, or on the start line, keeps the skilled key; an edit of another line changes it; without skills an edit of AGENTS.md keeps the key
+```
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `dotnet test --project tools/model-bench/ModelBench.Tests --filter "FullyQualifiedName~WorkerInstructions|FullyQualifiedName~SkilledCopyTests|FullyQualifiedName~RunKeyTests"`
+Expected: the build fails, `WorkerInstructions` does not exist
+
+- [ ] **Step 3: Implement `WorkerInstructions` in `WorkerInstructions.cs`, and use it in `Workspace.CopyStartFiles` (written with UTF-8 without a byte order mark) and in `RunKey.ListSharedContent` (the root file's content is `WorkerInstructions.ReadFrom`, base64 as the other key files)**
+
+Run: as Step 2
+Expected: PASS
+
+- [ ] **Step 4: Update the README's description of the copy and the outdated rule**
+
+- [ ] **Step 5: Commit**
+
+Message: `SFGR-605: The copy's AGENTS.md drops the master session's start lines`
+
 ## After the last task
 
 Finalize the spec (`spec-driven-development` phase 8): the assumptions above become criteria with tests, `specs/model-bench/work/` is deleted, then security and final review.

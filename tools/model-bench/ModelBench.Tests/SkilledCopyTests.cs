@@ -73,6 +73,19 @@ public sealed class SkilledCopyTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_skilled_copy_has_the_instructions_without_the_start_lines()
+    {
+        Workspace copy = CreateCopy(CopyKind.WithSkills);
+
+        string copied = File.ReadAllText(Path.Combine(copy.Root, "AGENTS.md"));
+        Assert.Equal(WorkerInstructions.Strip(MockRepository.Instructions), copied);
+        Assert.DoesNotContain("\"Start as master session", copied, StringComparison.Ordinal);
+        Assert.DoesNotContain("## First session", copied, StringComparison.Ordinal);
+        Assert.Equal("", RunGit(copy, "status", "--porcelain"));
+        Assert.Equal(MockRepository.Instructions, File.ReadAllText(Path.Combine(_repository.Files.Root, "AGENTS.md")));
+    }
+
+    [Fact]
     public void Assert_a_copy_without_skills_has_none_of_it()
     {
         Workspace copy = CreateCopy(CopyKind.WithoutSkills);

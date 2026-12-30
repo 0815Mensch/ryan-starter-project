@@ -89,7 +89,7 @@ The limits of a session hold for each review, and for the writer and all its fix
 
 With `+skills`, as in `haiku@low+skills`, the model works with this repository's instructions, skills and hooks, as a session in this project does. Without it, it gets only the prompt and the ticket.
 
-- [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md`, the skills with their agent files and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
+- [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md` without the master session's start line and first-session section, the skills with their agent files and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
 - The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It follows the full workflow, with spec, plan and every review. Left out is only what cannot exist here: pull request, CI, tracker, merge and answers. The brief also says what to do instead of a command its shell refuses.
 - Its reviews are the workflow's own, inside the work. The bench review does not follow.
 - The writer's last line is `READY` or `BLOCKED <what it needs>`, in a handoff also `REVIEW <kind>; <spec path>; <range>`. The runner stores the last one of the run and answers no `BLOCKED`. The work is graded as always.
@@ -475,7 +475,7 @@ The cost measures usage. It does not say how much of your limits a run takes. To
 | `origin.git/` | Only with skills: the bare repository the copy's `origin` points at. It starts with the same commit |
 | `home/` | Only for a local model: the settings folder of its wrapper, empty at first. A fix resumes the session from it, and the next writer session of a handoff finds it |
 
-With skills the commit also holds `CLAUDE.md`, `AGENTS.md`, `.claude/` (agents, hooks, `settings.json`, skills), `.githooks/install`, `.githooks/pre-push`, and `wait-job`, `pr-status` and `shared` of `tools/`. The pre-push hook is installed, except where the copy holds what a local model wrote.
+With skills the commit also holds `CLAUDE.md`, `AGENTS.md` (without the master session's start line and first-session section), `.claude/` (agents, hooks, `settings.json`, skills), `.githooks/install`, `.githooks/pre-push`, and `wait-job`, `pr-status` and `shared` of `tools/`. The pre-push hook is installed, except where the copy holds what a local model wrote.
 
 It is made under the temporary folder of your computer, in `modelbench/`. The runner refuses to make it inside a repository or below build rules, which git or .NET would take over. With skills it also refuses a place below a `CLAUDE.md`, `.claude/CLAUDE.md` or `.claude/rules`, because Claude Code reads those of parent folders. On Windows the temporary folder usually lies in your user folder: if you have a `.claude/CLAUDE.md` there, set `TEMP` and `TMP` to a folder elsewhere for the call.
 

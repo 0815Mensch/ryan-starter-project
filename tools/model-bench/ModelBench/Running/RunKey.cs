@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ModelBench.Copies;
@@ -73,12 +74,24 @@ public sealed record RunKey(string Ticket, string Shared)
             RuleSources: [.. inputs.RuleSources.Where(source => source.CountsFor(inputs))],
             Files:
             [
-                .. rootInputs.SelectMany(path => ReadFiles(inputs.Files.Root, path)),
+                .. rootInputs.SelectMany(path => ReadRootFiles(inputs.Files.Root, path)),
                 .. prompts.SelectMany(path => ReadFiles(inputs.Files.BenchFolder, path)),
             ])
         {
             Method = inputs.Setup.Method,
         };
+    }
+
+    // The key holds the text a copy gets, so editing a line the copy drops does not make results outdated.
+    private static IEnumerable<KeyFile> ReadRootFiles(string root, string path)
+    {
+        if (path != WorkerInstructions.FileName || !File.Exists(Path.Combine(root, path)))
+        {
+            return ReadFiles(root, path);
+        }
+
+        string text = WorkerInstructions.ReadFrom(Path.Combine(root, path));
+        return [new KeyFile(Path: path, Content: Convert.ToBase64String(Encoding.UTF8.GetBytes(text)))];
     }
 
     private static IEnumerable<KeyFile> ReadFiles(string root, string path)
