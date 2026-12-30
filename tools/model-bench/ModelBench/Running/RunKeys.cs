@@ -12,11 +12,13 @@ public sealed class RunKeys(
     private static readonly LoadedModel NoModel =
         new LoadedModel(ExactId: "", ContextSize: RunInputs.ModelsOwnContext);
 
+    public ReviewerChoice ReviewerAfterSkills { get; init; } = new NoReviewer();
+
     public async Task<RunKey> CreateAsync(Ticket ticket, Setup setup, BuildPlace place, SandboxRules sandbox)
     {
         LoadedModel writer = await loadModelAsync(setup.Writer);
-        LoadedModel reviewer =
-            setup.Reviewer is WithReviewer named ? await loadModelAsync(named.Model) : NoModel;
+        ReviewerChoice chosen = setup.Reviewer is WithReviewer ? setup.Reviewer : ReviewerAfterSkills;
+        LoadedModel reviewer = chosen is WithReviewer named ? await loadModelAsync(named.Model) : NoModel;
         int largestContextSize = Math.Max(writer.ContextSize, reviewer.ContextSize);
         return RunKey.Of(new RunInputs(
             Files: files,
@@ -32,6 +34,7 @@ public sealed class RunKeys(
             RuleSources: RuleSource.ReadEmbedded())
         {
             Sandbox = sandbox,
+            ReviewerAfterSkills = ReviewerAfterSkills,
         });
     }
 
