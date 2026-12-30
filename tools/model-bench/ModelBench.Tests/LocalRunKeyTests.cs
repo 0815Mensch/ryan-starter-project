@@ -62,15 +62,8 @@ public sealed class LocalRunKeyTests : IDisposable
     [Theory]
     [InlineData("gpt-oss:20b+skills~codex")]
     [InlineData("gpt-oss:20b+skills~pi")]
-    public void Assert_a_changed_home_copy_gives_a_new_key_for_codex_and_pi_with_skills(string its)
-    {
-        const string file = "ModelBench.Sessions.Wrappers.Skills.HomeSkills.cs";
-        RunInputs inputs = CreateInputs(its) with { RuleSources = [new RuleSource(file, "started")] };
-
-        Assert.NotEqual(
-            RunKey.Of(inputs),
-            RunKey.Of(inputs with { RuleSources = [new RuleSource(file, "changed")] }));
-    }
+    public void Assert_a_changed_home_copy_gives_a_new_key_for_codex_and_pi_with_skills(string its) =>
+        Assert.True(HasNewKeyAfterHomeCopyChange(its));
 
     [Theory]
     [InlineData("gpt-oss:20b+skills~opencode")]
@@ -78,14 +71,17 @@ public sealed class LocalRunKeyTests : IDisposable
     [InlineData("haiku/sonnet+skills")]
     [InlineData("gpt-oss:20b~codex")]
     [InlineData("gpt-oss:20b~pi")]
-    public void Assert_a_changed_home_copy_keeps_the_key_of_the_other_setups(string other)
-    {
-        const string file = "ModelBench.Sessions.Wrappers.Skills.HomeSkills.cs";
-        RunInputs inputs = CreateInputs(other) with { RuleSources = [new RuleSource(file, "started")] };
+    public void Assert_a_changed_home_copy_keeps_the_key_of_the_other_setups(string other) =>
+        Assert.False(HasNewKeyAfterHomeCopyChange(other));
 
-        Assert.Equal(
-            RunKey.Of(inputs),
-            RunKey.Of(inputs with { RuleSources = [new RuleSource(file, "changed")] }));
+    private bool HasNewKeyAfterHomeCopyChange(string setup)
+    {
+        RuleSource source = Assert.Single(
+            RuleSource.ReadEmbedded(),
+            entry => entry.Name == "ModelBench.Sessions.Wrappers.Skills.HomeSkills.cs");
+        RuleSource changed = source with { Text = source.Text + "changed" };
+        RunInputs inputs = CreateInputs(setup) with { RuleSources = [source] };
+        return RunKey.Of(inputs) != RunKey.Of(inputs with { RuleSources = [changed] });
     }
 
     [Theory]

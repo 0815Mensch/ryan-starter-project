@@ -171,7 +171,6 @@ public sealed record RuleSource(string Name, string Text)
             _ => !(IsOfTheHandoff || IsOfTheSkills || IsOfTheSubagents),
         });
 
-    // Only Codex CLI and Pi copy the skills into their home with this helper, so only they count it.
     private bool IsForTheHomeSkills(Setup setup) =>
         !IsPartOf(".Wrappers.Skills.HomeSkills.")
         || (setup.UsesSkills && setup.LocalWrapper is Wrapper.Codex or Wrapper.Pi);
