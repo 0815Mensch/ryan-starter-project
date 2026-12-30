@@ -31,38 +31,15 @@ public sealed class OllamaServer(HttpClient client)
             : throw Refuse(model, "it names no context size for the loaded model");
     }
 
-    // Asked once per server. A failed ask is forgotten, so that the next call asks again.
-    public async Task<string> VersionAsync()
-    {
-        Task<string> asked = StartVersionAsk();
-        try
-        {
-            return await asked;
-        }
-        catch (Exception)
-        {
-            ForgetVersion(asked);
-            throw;
-        }
-    }
-
-    private Task<string> StartVersionAsk()
+    public Task<string> VersionAsync()
     {
         lock (_versionLock)
         {
-            _version ??= AskVersionAsync();
-            return _version;
-        }
-    }
-
-    private void ForgetVersion(Task<string> failed)
-    {
-        lock (_versionLock)
-        {
-            if (ReferenceEquals(_version, failed))
+            if (_version is null or { IsFaulted: true })
             {
-                _version = null;
+                _version = AskVersionAsync();
             }
+            return _version;
         }
     }
 
