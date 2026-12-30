@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -26,6 +27,8 @@ public static class GuardHook
     private const int Blocked = 2; // Claude Code refuses the call on this exit code only.
 
     private static readonly string[] GuardedTools = Enum.GetNames<SessionTool>();
+
+    private static readonly SearchValues<char> Wildcards = SearchValues.Create("*?[{");
 
     public static GuardFiles WriteSettings(string folder, ShellScope scope)
     {
@@ -160,14 +163,31 @@ public static class GuardHook
         };
     }
 
-    // Claude Code denies a file tool outside the copy, the temporary folder too, unless the guard allows it.
     private static string AnswerFileTool(ToolCall call, ShellPlace place)
     {
-        string field = call.Name is nameof(SessionTool.Glob) or nameof(SessionTool.Grep) ? "path" : "file_path";
-        string target = call.Input.ReadText(field);
+        string target = ReadTarget(call);
         return target.Length > 0 && WritablePaths.IsAtOrBelowTemporaryFolder(target, place)
             ? FormatAnswer(CreateAnswer(new Allowed()))
             : LeftToClaudeCode;
+    }
+
+    private static string ReadTarget(ToolCall call) => call.Name switch
+    {
+        nameof(SessionTool.Grep) => call.Input.ReadText("path"),
+        nameof(SessionTool.Glob) when call.Input.ReadText("path") is { Length: > 0 } folder => folder,
+        nameof(SessionTool.Glob) => FindFixedFolder(call.Input.ReadText("pattern")),
+        _ => call.Input.ReadText("file_path"),
+    };
+
+    private static string FindFixedFolder(string pattern)
+    {
+        if (!Path.IsPathFullyQualified(pattern))
+        {
+            return "";
+        }
+
+        int wildcard = pattern.AsSpan().IndexOfAny(Wildcards);
+        return Path.GetDirectoryName(wildcard < 0 ? pattern : pattern[..wildcard]) ?? "";
     }
 
     private static ShellDecision JudgeCommand(ToolCall call, ShellDecision byPath, ShellPlace place) =>
