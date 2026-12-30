@@ -20,13 +20,27 @@ public sealed class StageRecords(string resultsFolder)
     {
         string file = Locate(TwoBestFile);
         Wrapper[] named = File.Exists(file)
-            ? [.. File.ReadAllLines(file).Select(line => WrapperNames.Parse(line.Trim())).Distinct()]
+            ? [.. File.ReadAllLines(file).Select(line => ParseRecorded(file, line.Trim())).Distinct()]
             : [];
         return named is [Wrapper first, Wrapper second]
             ? new Pair(First: first, Second: second)
             : new NoPair(
                 $"The second stage needs two best wrappers in {TwoBestFile} of the results folder. "
                 + "The first stage (--wrappers) records them.");
+    }
+
+    private static Wrapper ParseRecorded(string file, string name)
+    {
+        try
+        {
+            return WrapperNames.Parse(name);
+        }
+        catch (FormatException exception)
+        {
+            throw new FormatException(
+                $"The recorded wrapper in \"{file}\" is damaged: {exception.Message}\n" +
+                "Correct the file, or run the first stage (--wrappers) again to record them.");
+        }
     }
 
     public Setup[] CompleteSetups(IReadOnlyList<Setup> setups, BuildPlace place)
