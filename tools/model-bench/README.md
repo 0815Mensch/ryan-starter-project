@@ -404,7 +404,7 @@ A session with skills commits, pushes and keeps notes, so its shell can also wri
 - No symbolic link can be made, since one could lead a file tool outside while the guard has just checked the path.
 - The runner runs no git in these folders. A reviewer gets their plain files, without settings and hooks.
 
-The check before a session covers these too.
+The check before a session also covers these folders, the protected paths and the links.
 
 **What bubblewrap does not close:**
 

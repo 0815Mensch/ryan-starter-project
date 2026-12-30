@@ -19,10 +19,9 @@ done
 for path in "${writable_paths[@]}"; do
   [ -w "$path" ] || echo "$path cannot be written"
 done
-probe_link=$temporary_folder/symbolic-link
-if [ "$links" = Refused ] && ln --symbolic / "$probe_link" 2>/dev/null; then
-  rm "$probe_link"
-  echo 'a symbolic link can be made'
+if [ "$links" = Refused ] && probe_folder=$(mktemp --directory --tmpdir="$temporary_folder" 2>/dev/null); then
+  if ln --symbolic / "$probe_folder/link" 2>/dev/null; then echo 'a symbolic link can be made'; fi
+  rm --recursive "$probe_folder"
 fi
 [ "$(wc -l </proc/net/route)" = 1 ] || echo 'there is a route'
 [ "$(sed -n '3,$s/^ *\([^:]*\):.*/\1/p' /proc/net/dev)" = lo ] || echo 'there is a network device'

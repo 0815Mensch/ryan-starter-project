@@ -140,7 +140,7 @@ public static class GuardHook
             {
                 [HookEvent] = [new { matcher = string.Join('|', GuardedTools), hooks = new[] { hook } }],
             },
-            disableSkillShellExecution = wrapper.IsSandbox, // Those commands would run outside, past this hook.
+            disableSkillShellExecution = wrapper.IsSandbox,
         });
     }
 
