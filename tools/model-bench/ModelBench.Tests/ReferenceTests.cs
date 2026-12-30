@@ -45,6 +45,20 @@ public sealed class ReferenceTests
         Assert.Equal(first.Diff, reference.ReadReference());
     }
 
+    [Theory]
+    [InlineData("BLOCKED a decision", MockReviewedRun.FindsNothing, "BLOCKED a decision")]
+    [InlineData("Done.", MockReviewedRun.FindsFault, "review 4")]
+    public async Task Assert_a_stored_rejection_stays_without_a_new_session(string reply, string review, string why)
+    {
+        using MockReference reference = new MockReference { Reply = reply, Review = review };
+        await reference.AssertRejectedAsync(why);
+        int sessions = reference.Sessions.Requests.Count;
+
+        await reference.AssertRejectedAsync(why);
+
+        Assert.Equal(sessions, reference.Sessions.Requests.Count);
+    }
+
     [Fact]
     public async Task Assert_a_changed_review_prompt_solves_the_reference_again()
     {
