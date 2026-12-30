@@ -1,5 +1,7 @@
 using ModelBench.Authoring;
 using ModelBench.Copies;
+using ModelBench.Running;
+using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -23,7 +25,7 @@ public sealed class SelfTestTests : IDisposable
 
         SelfTestResult result = await RunAsync(builds);
 
-        Assert.Equal(new Ready(FailedBy.Assertion), result);
+        Assert.Equal(new ModelBench.Authoring.Ready(FailedBy.Assertion), result);
         Assert.Empty(builds.HiddenOnReference);
     }
 
@@ -45,7 +47,7 @@ public sealed class SelfTestTests : IDisposable
             HiddenOnStart = MockTicketBuilds.CreateFailedBuild(errorCode),
         };
 
-        Assert.Equal(new Ready(FailedBy.MissingMember), await RunAsync(builds));
+        Assert.Equal(new ModelBench.Authoring.Ready(FailedBy.MissingMember), await RunAsync(builds));
     }
 
     [Fact]
@@ -142,6 +144,99 @@ public sealed class SelfTestTests : IDisposable
         TestFile.Write(_repository.ReadTicket().ReferenceDiff, "not a diff\n");
 
         AssertNotReady("does not apply", await RunAsync(new MockTicketBuilds()));
+    }
+
+    [Fact]
+    public async Task Assert_a_ticket_with_good_planted_changes_is_ready()
+    {
+        Ticket ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
+
+        SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
+
+        Assert.Equal(new ModelBench.Authoring.Ready(FailedBy.Assertion), result);
+    }
+
+    [Theory]
+    [InlineData("planted-1.diff")]
+    [InlineData("planted-1.md")]
+    [InlineData("planted-2.diff")]
+    [InlineData("planted-2.md")]
+    public async Task Assert_the_self_test_rejects_a_first_stage_ticket_without_both_planted_changes(string missing)
+    {
+        string name = FirstStage.TicketNames[0];
+        _repository.AddTicket(name);
+        Ticket ticket = _repository.AddPlantedChanges(name);
+        File.Delete(Path.Combine(ticket.Folder, missing));
+
+        SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
+
+        AssertNotReady("planted-1 and planted-2", result);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("One thing.\nAnother thing.\n")]
+    public async Task Assert_the_self_test_rejects_a_planted_change_without_exactly_one_line(string text)
+    {
+        Ticket ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
+        TestFile.Write(Path.Combine(ticket.Folder, "planted-2.md"), text);
+
+        SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
+
+        AssertNotReady("one line", result);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task Assert_the_self_test_rejects_a_planted_case_that_fails_no_hidden_test(int exitCode)
+    {
+        Ticket ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
+        MockTicketBuilds builds = new MockTicketBuilds
+        {
+            HiddenOnPlanted = new Finished(ExitCode: exitCode, Output: "", Errors: ""),
+        };
+
+        SelfTestResult result = await CreateSelfTest(builds).RunAsync(ticket);
+
+        AssertNotReady("case planted-1 fails no hidden test", result);
+    }
+
+    [Fact]
+    public async Task Assert_the_self_test_rejects_a_case_that_fails_the_check()
+    {
+        Ticket ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
+        MockTicketBuilds builds = new MockTicketBuilds
+        {
+            CheckOfPlanted = MockTicketBuilds.CreateFailedBuild("IDE0011"),
+        };
+
+        SelfTestResult result = await CreateSelfTest(builds).RunAsync(ticket);
+
+        AssertNotReady("case planted-1 fails the check", result);
+        Assert.Contains("IDE0011", _log.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_the_self_test_rejects_a_case_that_hits_the_time_limit()
+    {
+        Ticket ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
+        MockTicketBuilds builds = new MockTicketBuilds { HiddenOnPlanted = MockTicketBuilds.Hanging };
+
+        SelfTestResult result = await CreateSelfTest(builds).RunAsync(ticket);
+
+        AssertNotReady("case planted-1 hit its time limit", result);
+    }
+
+    [Fact]
+    public async Task Assert_the_self_test_rejects_a_case_that_does_not_apply()
+    {
+        Ticket ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
+        TestFile.Write(Path.Combine(ticket.Folder, "planted-2.diff"), "not a diff\n");
+
+        SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
+
+        AssertNotReady("case planted-2 does not apply", result);
     }
 
     private static void AssertNotReady(string reason, SelfTestResult result) =>

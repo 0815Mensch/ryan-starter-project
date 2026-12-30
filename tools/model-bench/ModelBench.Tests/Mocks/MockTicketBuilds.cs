@@ -24,6 +24,10 @@ internal sealed class MockTicketBuilds
 
     public ProcessOutcome CheckOfReference { get; init; } = Passed;
 
+    public ProcessOutcome CheckOfPlanted { get; init; } = Passed;
+
+    public ProcessOutcome HiddenOnPlanted { get; init; } = TestsFailed;
+
     public Queue<ProcessOutcome> HiddenOnReference { get; } =
         new Queue<ProcessOutcome>(Enumerable.Repeat(Passed, SelfTest.ReferenceRuns));
 
@@ -39,6 +43,10 @@ internal sealed class MockTicketBuilds
         File.ReadAllText(Path.Combine(folder, MockRepository.CodeFile))
             .Contains(MockRepository.StartLine, StringComparison.Ordinal);
 
+    private static bool IsReference(string folder) =>
+        File.ReadAllText(Path.Combine(folder, MockRepository.CodeFile))
+            .Contains(MockRepository.ProjectLine, StringComparison.Ordinal);
+
     public void FailLastReferenceRun()
     {
         HiddenOnReference.Clear();
@@ -49,11 +57,13 @@ internal sealed class MockTicketBuilds
     }
 
     private ProcessOutcome Answer(ProcessRequest command) =>
-        (IsStart(command.Folder), IsCheck: command.FileName == "sh") switch
+        (IsStart(command.Folder), IsReference(command.Folder), IsCheck: command.FileName == "sh") switch
         {
-            (true, true) => CheckOfStart,
-            (true, false) => HiddenOnStart,
-            (false, true) => CheckOfReference,
-            (false, false) => HiddenOnReference.Dequeue(),
+            (true, _, true) => CheckOfStart,
+            (true, _, false) => HiddenOnStart,
+            (false, true, true) => CheckOfReference,
+            (false, true, false) => HiddenOnReference.Dequeue(),
+            (false, false, true) => CheckOfPlanted,
+            (false, false, false) => HiddenOnPlanted,
         };
 }
