@@ -15,8 +15,6 @@ public static class Report
 
     private const string TierHeader = "Tier";
 
-    private const string WholeTokens = "N0";
-
     private const string Dollars = "0.0000";
 
     private const string CostNote =
@@ -49,34 +47,39 @@ public static class Report
         new Column<ReviewRow>("Failed", row => Format(row.Figures.Failed)),
         new Column<ReviewRow>("Unjudged", row => Format(row.Figures.Unjudged)),
         new Column<ReviewRow>("Failures", ListReviewFailures),
-        new("Wrapper versions", row => ListVersions(row.Reviews.SelectMany(judged => judged.Review.Versions))),
-        new("Ollama versions", row => ListDistinct(row.Reviews.SelectMany(judged => judged.Review.OllamaVersions))),
-        .. WithoutTier(IdentifyBy<ReviewRow>(row => row.Key)).Skip(1),
+        new Column<ReviewRow>(
+            "Wrapper versions",
+            row => ListVersions(row.Reviews.SelectMany(judged => judged.Review.Versions))),
+        new Column<ReviewRow>(
+            "Ollama versions",
+            row => ListDistinct(row.Reviews.SelectMany(judged => judged.Review.OllamaVersions))),
+        new Column<ReviewRow>("Built", row => Name(row.Key.Place)),
+        new Column<ReviewRow>("Key", row => ShortKey(row.Key.Shared)),
     ];
 
     private static readonly Column<CaseRow>[] CaseColumns =
     [
         new Column<CaseRow>("Case", line => line.Case),
         new Column<CaseRow>("Found", line => FormatCaseFound(line.Row)),
-        .. WithoutTier(IdentifyBy<CaseRow>(line => line.Row.Key)),
+        .. IdentifyReviewBy<CaseRow>(line => line.Row.Key),
     ];
 
-    private static readonly Column<TokenLine>[] ModelTokenColumns =
+    private static readonly Column<TokenLine<RowKey>>[] TokenColumns =
+        [.. IdentifyBy<TokenLine<RowKey>>(line => line.Key), .. ModelTokenColumns<RowKey>()];
+
+    private static readonly Column<TokenLine<ReviewKey>>[] ReviewTokenColumns =
+        [.. IdentifyReviewBy<TokenLine<ReviewKey>>(line => line.Key), .. ModelTokenColumns<ReviewKey>()];
+
+    private static Column<TokenLine<TKey>>[] ModelTokenColumns<TKey>() =>
     [
-        new Column<TokenLine>("Role", line => Name(line.Role)),
-        new Column<TokenLine>("Model", line => line.Model),
-        new Column<TokenLine>("Input", line => line.FormatMean(line.Total.Input)),
-        new Column<TokenLine>("Output", line => line.FormatMean(line.Total.Output)),
-        new Column<TokenLine>("Cache write", line => line.FormatMean(line.Total.CacheWrite)),
-        new Column<TokenLine>("Cache read", line => line.FormatMean(line.Total.CacheRead)),
-        new Column<TokenLine>("Cost in USD", FormatCost),
+        new Column<TokenLine<TKey>>("Role", line => Name(line.Role)),
+        new Column<TokenLine<TKey>>("Model", line => line.Model),
+        new Column<TokenLine<TKey>>("Input", line => line.FormatMean(line.Total.Input)),
+        new Column<TokenLine<TKey>>("Output", line => line.FormatMean(line.Total.Output)),
+        new Column<TokenLine<TKey>>("Cache write", line => line.FormatMean(line.Total.CacheWrite)),
+        new Column<TokenLine<TKey>>("Cache read", line => line.FormatMean(line.Total.CacheRead)),
+        new Column<TokenLine<TKey>>("Cost in USD", FormatCost),
     ];
-
-    private static readonly Column<TokenLine>[] TokenColumns =
-        [.. IdentifyBy<TokenLine>(line => line.Key), .. ModelTokenColumns];
-
-    private static readonly Column<TokenLine>[] ReviewTokenColumns =
-        [.. WithoutTier(IdentifyBy<TokenLine>(line => line.Key)), .. ModelTokenColumns];
 
     public static string Write(ReportInputs inputs)
     {
@@ -154,8 +157,7 @@ public static class Report
 
     private static IEnumerable<ReviewRow> GroupReviews(IEnumerable<JudgedReview> reviews) =>
         reviews
-            .GroupBy(judged => new RowKey(
-                Tier: 0,
+            .GroupBy(judged => new ReviewKey(
                 judged.Review.Setup,
                 judged.Review.Place,
                 judged.Review.Key.Shared))
@@ -190,18 +192,18 @@ public static class Report
     private static RunScore[] PickScores(IEnumerable<RunResult> runs, Dictionary<RunResult, RunScore> scores) =>
         [.. runs.Where(scores.ContainsKey).Select(run => scores[run])];
 
-    private static IEnumerable<TokenLine> SumTokens(Row row) =>
+    private static IEnumerable<TokenLine<RowKey>> SumTokens(Row row) =>
         SumTokens(row.Key, [.. row.Runs.SelectMany(run => run.Usage)], row.Runs.Count);
 
-    private static IEnumerable<TokenLine> SumTokens(ReviewRow row) =>
+    private static IEnumerable<TokenLine<ReviewKey>> SumTokens(ReviewRow row) =>
         SumTokens(row.Key, [.. row.Reviews.SelectMany(review => review.Review.Usage)], row.Reviews.Count);
 
-    private static IEnumerable<TokenLine> SumTokens(RowKey key, IReadOnlyList<RoleUsage> usages, int count) =>
+    private static IEnumerable<TokenLine<TKey>> SumTokens<TKey>(TKey key, IReadOnlyList<RoleUsage> usages, int count) =>
         usages
             .GroupBy(usage => (usage.Role, usage.Model))
             .OrderBy(group => group.Key.Role)
             .ThenBy(group => group.Key.Model, StringComparer.Ordinal)
-            .Select(group => new TokenLine(
+            .Select(group => new TokenLine<TKey>(
                 key,
                 usages,
                 count,
@@ -209,16 +211,22 @@ public static class Report
                 group.Key.Model,
                 group.Aggregate(TokenCount.Zero, (total, usage) => total.Add(usage.Tokens))));
 
-    private static Column<T>[] WithoutTier<T>(Column<T>[] columns) =>
-        [.. columns.Where(column => column.Header != TierHeader)];
-
     private static Column<T>[] IdentifyBy<T>(Func<T, RowKey> key) =>
     [
         new Column<T>("Setup", line => key(line).Setup),
         new Column<T>(TierHeader, line => Format(key(line).Tier)),
         new Column<T>("Built", line => Name(key(line).Place)),
-        new Column<T>("Key", line => string.Concat(key(line).Shared.Take(ShownKeyLength))),
+        new Column<T>("Key", line => ShortKey(key(line).Shared)),
     ];
+
+    private static Column<T>[] IdentifyReviewBy<T>(Func<T, ReviewKey> key) =>
+    [
+        new Column<T>("Setup", line => key(line).Setup),
+        new Column<T>("Built", line => Name(key(line).Place)),
+        new Column<T>("Key", line => ShortKey(key(line).Shared)),
+    ];
+
+    private static string ShortKey(string shared) => string.Concat(shared.Take(ShownKeyLength));
 
     private static string FormatScore(Row row)
     {
@@ -261,7 +269,7 @@ public static class Report
             .Select(usage => usage.Model);
     }
 
-    private static string FormatCost(TokenLine line)
+    private static string FormatCost<TKey>(TokenLine<TKey> line)
     {
         string mean = line.FormatMean(line.Total.CostUsd, Dollars);
         return (ModelChoice.IsLocalName(line.Model), line.HoldsCutOffRun) switch
@@ -300,30 +308,16 @@ public static class Report
 
     private sealed record RowKey(int Tier, string Setup, BuildPlace Place, string Shared);
 
+    private sealed record ReviewKey(string Setup, BuildPlace Place, string Shared);
+
     private sealed record Row(RowKey Key, IReadOnlyList<RunResult> Runs, IReadOnlyList<RunScore> Scores);
 
-    private sealed record ReviewRow(RowKey Key, IReadOnlyList<JudgedReview> Reviews)
+    private sealed record ReviewRow(ReviewKey Key, IReadOnlyList<JudgedReview> Reviews)
     {
         public ReviewFigures Figures => new ReviewFigures(Reviews);
     }
 
     private sealed record CaseRow(string Case, ReviewRow Row);
-
-    private sealed record TokenLine(
-        RowKey Key,
-        IReadOnlyList<RoleUsage> Usages,
-        int Count,
-        Role Role,
-        string Model,
-        TokenCount Total)
-    {
-        public bool HoldsCutOffRun => Usages.Any(usage => usage.Role == Role && !usage.Tokens.IsCostComplete);
-
-        public string FormatMean(long total) => FormatMean(total, WholeTokens);
-
-        public string FormatMean(decimal total, string format) =>
-            (total / Count).ToString(format, CultureInfo.InvariantCulture);
-    }
 }
 
 public sealed record ReportInputs(

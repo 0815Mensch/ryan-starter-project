@@ -60,6 +60,14 @@ internal sealed class MockScoring : IDisposable
         return run;
     }
 
+    public ReviewResult SavePlantedReview(string findings)
+    {
+        Ticket ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
+        ReviewResult review = MockReviewResults.Create(Files, ticket, caseName: "planted-1", findings: findings);
+        new ReviewStore(ResultsFolder).Save(review);
+        return review;
+    }
+
     public void WriteBenchFile(string file, string text) =>
         TestFile.Write(Path.Combine(Files.BenchFolder, file), text);
 
