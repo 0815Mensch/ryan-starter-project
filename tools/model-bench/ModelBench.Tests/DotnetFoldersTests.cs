@@ -41,6 +41,15 @@ public sealed class DotnetFoldersTests : IDisposable
     public void Assert_the_folder_of_the_running_dotnet_can_be_read() =>
         Assert.Empty(FindFile("Read", Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "System.dll")));
 
+    [Fact]
+    public void Assert_a_dotnet_installed_elsewhere_is_a_root()
+    {
+        string root = Path.Combine(_workFolder.Path, "installed");
+        string runtime = Path.Combine(root, "shared", "Microsoft.NETCore.App", "10.0.0") + Path.DirectorySeparatorChar;
+
+        Assert.Contains(root, DotnetFolders.ListRoots(runtime));
+    }
+
     [Theory]
     [InlineData("Edit", "/usr/lib/dotnet/packs/x")]
     [InlineData("Write", "/usr/share/dotnet/x")]

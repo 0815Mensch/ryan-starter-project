@@ -1736,17 +1736,21 @@ Assert_review_cases_are_needed_for_the_review_tickets_only()
 
 **Files:**
 - Create: `Guard/DotnetFolders.cs`
-- Modify: `Guard/{GivenPath,OutsidePaths,CommandPaths,CommandChain}.cs`, `OutsidePathsTests.cs`, `specs/model-bench/work/rules.md` (criterion 12), README
+- Modify: `Guard/{GivenPath,OutsidePaths,CommandPaths,CommandChain,ExpectedArgument}.cs`, `DotnetFoldersTests.cs` (new), `specs/model-bench/work/rules.md` (criterion 12), README
 
 **Interfaces:**
 - Produces: `DotnetFolders.Holds(string followedPath) : bool`. Roots: the one of the running runtime (`RuntimeEnvironment.GetRuntimeDirectory()`, three folders up), `/usr/share/dotnet`, `/usr/lib/dotnet`, `~/.dotnet`. A root outside the home folder holds all of itself; one inside it only `host`, `library-packs`, `metadata`, `packs`, `sdk`, `sdk-manifests`, `shared`, `templates`.
 - `GivenPath.IsReadOnly` (init, default false): only then does `DotnetFolders` count as inside, for the path with its links followed against the roots with theirs. Set for `Read`, `Glob`, `Grep`, and in a command for the arguments of the reading programs of `CommandChain`, never for a redirect target or another program.
 
-- [ ] Write the failing tests in `OutsidePathsTests`; see the first fail:
+- [ ] Write the failing tests in `DotnetFoldersTests`; see the first fail:
 
 ```csharp
-Assert_reading_the_dotnet_install_folders_passes()   // Read, Glob, Grep, ls of the three folders of the failed run, cat piped, a Read below RuntimeEnvironment.GetRuntimeDirectory()
-Assert_other_use_of_the_dotnet_folders_is_found()    // Edit, Write, rm, cp from or to, `> file`, `cd` then rm, find, a `..` out of the folder, ~/.dotnet/tools, a sibling such as /usr/lib/dotnet-other
+Assert_commands_that_read_the_dotnet_folders_pass()                      // the three folders of the failed run, cat piped
+Assert_file_tools_that_read_the_dotnet_folders_pass()                    // Read, Glob, Grep
+Assert_the_folder_of_the_running_dotnet_can_be_read()
+Assert_a_dotnet_installed_elsewhere_is_a_root()                          // DotnetFolders.ListRoots(runtimeFolder)
+Assert_other_use_of_the_dotnet_folders_by_a_file_tool_is_found()         // Edit, Write, a `..` out, ~/.dotnet/tools, a sibling
+Assert_other_use_of_the_dotnet_folders_in_a_command_is_found()           // rm, cp from or to, `> file`, `cd` then rm, find, dotnet -o
 ```
 
 - [ ] Implement; run the tests and the check; commit `SFGR-587: Model benchmark: reading the .NET folders is not outside`.
