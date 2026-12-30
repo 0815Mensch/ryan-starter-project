@@ -68,6 +68,8 @@ public sealed class WrapperSetupTests
     [InlineData("gpt-oss:20b~claude")]
     [InlineData("gpt-oss:20b@think/opus@high+skills~pi")]
     [InlineData("haiku@low/sonnet@low")]
+    [InlineData("haiku@low+skills-continuous")]
+    [InlineData("gpt-oss:20b+skills-continuous~pi")]
     public void Assert_a_folder_name_is_read_back_as_its_setup(string text)
     {
         Setup setup = Setup.Parse(text);

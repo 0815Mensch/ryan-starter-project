@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Sandbox;
+using ModelBench.Sessions;
 
 namespace ModelBench.Running;
 
@@ -40,14 +41,33 @@ public static class SkillCopy
             "alias.install-hook=!sh .githooks/install",
             "install-hook");
 
-    public static void PointAtOriginInSandbox(Workspace copy) =>
+    // Only for a copy that no session has worked in yet: git runs in it.
+    public static void PointAtOriginFor(ModelChoice model, Workspace copy)
+    {
+        if (model.IsLocal && copy.HasSkills)
+        {
+            Git.Run(
+                copy.Root,
+                copy.GitEnvironment,
+                "remote",
+                "set-url",
+                OriginName,
+                DockerSandbox.LocateInside(copy.OriginFolder));
+        }
+    }
+
+    public static void Commit(Workspace copy, string message)
+    {
+        Git.Run(copy.Root, copy.GitEnvironment, "add", "--all", "--force");
         Git.Run(
             copy.Root,
-            copy.GitEnvironment,
-            "remote",
-            "set-url",
-            OriginName,
-            DockerSandbox.LocateInside(copy.OriginFolder));
+            Git.WithFixedDate(copy.GitEnvironment),
+            "commit",
+            "--quiet",
+            "--allow-empty",
+            "--message",
+            message);
+    }
 
     public static void FetchOrigin(Workspace from, Workspace to)
     {

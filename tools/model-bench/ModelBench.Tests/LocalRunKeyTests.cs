@@ -67,6 +67,37 @@ public sealed class LocalRunKeyTests : IDisposable
     }
 
     [Theory]
+    [InlineData("ModelBench.Running.HandoffLoop.cs")]
+    [InlineData("ModelBench.Running.HandoffPrompts.cs")]
+    [InlineData("ModelBench.Running.ReviewPrompts.cs")]
+    [InlineData("ModelBench.Sessions.ReplyLine.cs")]
+    public void Assert_a_handoff_file_changes_only_the_keys_of_a_handoff(string file)
+    {
+        RuleSource source = Assert.Single(RuleSource.ReadEmbedded(), entry => entry.Name == file);
+        RuleSource[] changed = [source with { Text = source.Text + "changed" }];
+        RunInputs handoff = CreateInputs("haiku+skills") with { RuleSources = [source] };
+        RunInputs[] others =
+        [
+            CreateInputs("haiku") with { RuleSources = [source] },
+            CreateInputs("haiku+skills-continuous") with { RuleSources = [source] },
+        ];
+
+        Assert.NotEqual(RunKey.Of(handoff), RunKey.Of(handoff with { RuleSources = changed }));
+        Assert.All(others, other => Assert.Equal(RunKey.Of(other), RunKey.Of(other with { RuleSources = changed })));
+    }
+
+    [Fact]
+    public void Assert_the_method_is_part_of_the_setup_and_the_key()
+    {
+        RunInputs handoff = CreateInputs("haiku+skills");
+        RunInputs continuous = CreateInputs("haiku+skills-continuous");
+
+        Assert.NotEqual(handoff.Setup, continuous.Setup);
+        Assert.NotEqual(handoff.Setup.FolderName, continuous.Setup.FolderName);
+        Assert.NotEqual(RunKey.Of(handoff), RunKey.Of(continuous));
+    }
+
+    [Theory]
     [InlineData("gpt-oss:20b")]
     [InlineData("haiku/gpt-oss:20b")]
     [InlineData("gpt-oss:20b/haiku")]

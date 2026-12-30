@@ -18,16 +18,12 @@ public sealed class RoleSessions(
         ShellScope scope = new ShellScope(
             Copy: workspace.Root,
             WorkFolder: workspace.WorkFolder,
-            Skills: FindSkills(workspace),
+            Skills: start.Skills,
             StartTree: workspace.StartTree,
             CanBuild: start.CanBuild,
             Wrapper: wrapper);
         GuardFiles guard = GuardHook.WriteSettings(record.CreateFolder("guard").Path, scope);
         LoadedModel model = await loadModelAsync(start.Model);
-        if (start.Model.IsLocal && workspace.HasSkills)
-        {
-            SkillCopy.PointAtOriginInSandbox(workspace);
-        }
 
         Budget budget = workspace.HasSkills
             ? new Budget(options.Limits.ForSkills(), record.Spent)
@@ -57,20 +53,22 @@ public sealed class RoleSessions(
             TimeLeft: left.Time,
             ExtraEnvironment: start.Workspace.GitEnvironment,
             SettingsFile: guard.SettingsFile,
-            Skills: FindSkills(start.Workspace))
+            Skills: start.Skills)
         {
             ContextSize = model.ContextSize,
             WorkFolder = start.Workspace.WorkFolder,
             Wrapper = start.Setup.LocalWrapper,
         };
-
-    private static SkillSet FindSkills(Workspace workspace) =>
-        workspace.HasSkills ? SkillSet.Full : SkillSet.None;
 }
 
 public sealed record RoleStart(Ticket Ticket, Role Role, Setup Setup, Workspace Workspace, bool CanBuild)
 {
     public ModelChoice Model => Setup.ModelOf(Role);
+
+    public SkillSet Skills { get; init; } = Workspace.HasSkills ? SkillSet.Full : SkillSet.None;
+
+    public static RoleStart OfWriter(Ticket ticket, Setup setup, Workspace workspace) =>
+        new RoleStart(ticket, Role.Writer, setup, workspace, CanBuild: true) { Skills = setup.WriterSkills };
 }
 
 public sealed record GuardedPlace(Workspace Workspace, GuardFiles Guard, ShellWrapper Wrapper);

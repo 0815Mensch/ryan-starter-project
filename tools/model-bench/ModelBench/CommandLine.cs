@@ -44,8 +44,8 @@ public sealed class CommandLine(
         modelbench {SelfTestFlag} [--ticket <name>]... [options]
         modelbench {ReferenceFlag} [--ticket <name>]... [options]
         modelbench {RegradeFlag} [options]
-          <setup>                writer[@level][/reviewer[@level]][+skills][~wrapper], such as haiku@low,
-                                 haiku@low+skills or gpt-oss:20b
+          <setup>                writer[@level][/reviewer[@level]][+skills[-continuous]][~wrapper], such as
+                                 haiku@low, haiku@low/opus@high+skills or gpt-oss:20b
           --wrappers, --models   the first stage: each wrapper runs each local model once on each of its tickets
           --wrappers-skills      the second stage: the two best wrappers of the first run the models with skills
           {SelfTestFlag}            test the tickets themselves, all or those named
