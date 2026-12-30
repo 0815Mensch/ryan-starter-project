@@ -184,8 +184,46 @@ public sealed class ReviewLoopTests
 
         Assert.Equal(
             MockLaunch.NameMissingLists(limited.Output, MockLaunch.Expect(LaunchMode.WithoutSkills)),
-            run.ReadRunFile("stopped.jsonl"));
+            run.ReadRunFile("unfinished/stopped.jsonl"));
         Assert.False(ResultStore.TryRead(run.RunFolder, out _));
+    }
+
+    [Fact]
+    public async Task Assert_a_check_that_throws_in_the_review_loop_keeps_the_change_and_transcripts()
+    {
+        using MockReviewedRun run = new MockReviewedRun(MockReviewedRun.FindsNothing)
+        {
+            Host = MockBuildHost.Answering(new Lost("the sandbox is gone")),
+            Write = MendFee,
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => run.RunAsync());
+
+        Assert.Contains("+" + MendedLine, run.ReadRunFile("unfinished/change.diff"), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(run.RunFolder, "unfinished", "transcript-1.jsonl")));
+        Assert.False(ResultStore.TryRead(run.RunFolder, out _));
+    }
+
+    [Fact]
+    public async Task Assert_a_stop_after_a_review_keep_keeps_the_earlier_change_diff()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no mkfifo.");
+        string? writerFolder = null;
+        using MockReviewedRun run = new MockReviewedRun
+        {
+            Write = request =>
+            {
+                writerFolder ??= request.Folder;
+                MendFee(request);
+            },
+            Review = _ => MockPipe.AddPipeThatGitRefuses(writerFolder!),
+        };
+        run.AddReview(MockSessions.ReadFixture("not-logged-in.jsonl"));
+
+        Assert.IsType<Stopped>(await run.RunAsync());
+
+        Assert.Contains("+" + MendedLine, run.ReadRunFile("unfinished/change.diff"), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(run.RunFolder, "unfinished", "keep-error.txt")));
     }
 
     [Fact]

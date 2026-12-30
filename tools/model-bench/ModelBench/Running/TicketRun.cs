@@ -25,6 +25,10 @@ public sealed class TicketRun
 
     private readonly RunKeys _keys;
 
+    private const string StoppedFile = "stopped.jsonl";
+
+    private const string KeepErrorFile = "keep-error.txt";
+
     public TicketRun(
         RepositoryFiles files,
         ISessionRunner sessions,
@@ -70,10 +74,8 @@ public sealed class TicketRun
             Reviewed => await StoreAsync(planned, record, reviewed, await GradeAsync(ticket, writer, record)),
             Ended { Why: ModelFailed failed } =>
                 await StoreAsync(planned, record, reviewed, DescribeUngraded(writer, failed)),
-            Ended { Why: UsageLimited limited } =>
-                await KeepTranscriptAsync(runFolder, record, new Waiting(limited.ResetsAt)),
-            Ended { Why: Broken broken } =>
-                await KeepTranscriptAsync(runFolder, record, new Stopped(broken.Reason)),
+            Ended { Why: UsageLimited limited } => await KeepAsync(record, writer, new Waiting(limited.ResetsAt)),
+            Ended { Why: Broken broken } => await KeepAsync(record, writer, new Stopped(broken.Reason)),
             _ => throw new UnreachableException(),
         };
     }
@@ -113,10 +115,11 @@ public sealed class TicketRun
     private async Task<Work> GradeAsync(Ticket ticket, RoleSession writer, RunRecord record)
     {
         TakenOver work = writer.HandOver();
+        string diff = await record.KeepUnfinishedAsync(work.Copy);
         TimeSpan buildLimit = TimeSpan.FromMinutes(_options.Limits.BuildMinutes);
         Grade grade = await _grader.GradeAsync(ticket, work.Copy, buildLimit);
         return new Work(
-            work.Copy.DiffFromStart(),
+            diff,
             grade with { HasTouchedRules = grade.HasTouchedRules || work.HasTouchedRules },
             RunResult.ReasonFor(grade, record.Flags));
     }
@@ -145,13 +148,22 @@ public sealed class TicketRun
         return new Stored(result);
     }
 
-    private static async Task<TicketRunOutcome> KeepTranscriptAsync(
-        string runFolder,
+    private static async Task<TicketRunOutcome> KeepAsync(
         RunRecord record,
+        RoleSession writer,
         TicketRunOutcome outcome)
     {
-        Directory.CreateDirectory(runFolder);
-        await record.SaveLastTranscriptAsync(Path.Combine(runFolder, "stopped.jsonl"));
+        string folder = await record.KeepTranscriptsAsync();
+        await record.SaveLastTranscriptAsync(Path.Combine(folder, StoppedFile));
+        try
+        {
+            await RunRecord.KeepChangeAsync(folder, writer.HandOver().Copy);
+        }
+        catch (Exception failure)
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder, KeepErrorFile), failure.ToString());
+        }
+
         return outcome;
     }
 
