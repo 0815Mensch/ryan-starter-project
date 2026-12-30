@@ -30,9 +30,10 @@ public sealed class ReviewTest
         _bench = bench;
         _store = new ReviewStore(bench.ResultsFolder);
         _reviewer = new ReviewerSessions(bench.Sessions);
-        RoleSessions sessions = new RoleSessions(_reviewer, bench.LoadModelAsync, bench.Options);
-        _loop = new ReviewLoop(bench.Files, sessions, bench.Options);
-        _chain = new ChainReview(bench.Files, sessions, bench.Options);
+        RunOptions options = bench.Options with { BuildHost = new CheckReusingBuildHost(bench.Options.BuildHost) };
+        RoleSessions sessions = new RoleSessions(_reviewer, bench.LoadModelAsync, options);
+        _loop = new ReviewLoop(bench.Files, sessions, options);
+        _chain = new ChainReview(bench.Files, sessions, options);
         _keys = new RunKeys(bench.Files, bench.LoadModelAsync, bench.Options.Limits);
     }
 
