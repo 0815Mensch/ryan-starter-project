@@ -6,13 +6,16 @@ namespace ModelBench.Running;
 
 public sealed class StageRuns(RepeatedRuns runs, TicketRun run, RepositoryFiles files, string resultsFolder)
 {
+    private const int StoresNothingInARowToStop = 3;
+
     public async Task<StageReportResult> RunAsync(StageCall call)
     {
         PlannedRun[] planned = PlanRuns(call, FindTickets());
         Dictionary<StageRun, RunKey> currentKeys = await CreateKeysAsync(planned);
-        await RunUntilOneStoresNothingAsync(planned);
+        StageEnd end = await RunUntilStoresNothingInARowAsync(planned);
         IReadOnlyList<RunResult> stored = new ResultStore(resultsFolder).ReadAll();
-        return StageReport.Write(stored, call, currentKeys);
+        StageReportResult report = StageReport.Write(stored, call, currentKeys);
+        return report with { Markdown = report.Markdown + DescribeEnd(end) };
     }
 
     private static PlannedRun[] PlanRuns(StageCall call, Ticket[] tickets) =>
@@ -33,15 +36,48 @@ public sealed class StageRuns(RepeatedRuns runs, TicketRun run, RepositoryFiles 
         return keys;
     }
 
-    private async Task RunUntilOneStoresNothingAsync(PlannedRun[] planned)
+    private async Task<StageEnd> RunUntilStoresNothingInARowAsync(PlannedRun[] planned)
     {
-        foreach (PlannedRun next in planned)
+        List<FailedRun> failed = [];
+        int storedNothingInARow = 0;
+        for (int index = 0; index < planned.Length; index++)
         {
-            if ((await runs.RunAsync(next.Ticket, next.Setup, repeats: 1)).Count == 0)
+            PlannedRun next = planned[index];
+            TicketRunOutcome outcome = await runs.RunOnceAsync(next.Ticket, next.Setup, repeat: 1);
+            if (outcome is Stored)
             {
-                return;
+                storedNothingInARow = 0;
+                continue;
+            }
+
+            string reason = outcome.Summary.ReplaceLineEndings(" ");
+            failed.Add(new FailedRun(next.Setup.FolderName, next.Ticket.Name, reason));
+            storedNothingInARow++;
+            if (storedNothingInARow == StoresNothingInARowToStop)
+            {
+                return new StageEnd(failed, NotAttempted: planned.Length - index - 1);
             }
         }
+
+        return new StageEnd(failed, NotAttempted: 0);
+    }
+
+    private static string DescribeEnd(StageEnd end)
+    {
+        if (end.Failed.Count == 0)
+        {
+            return "";
+        }
+
+        List<string> lines = ["", "## Runs that stored nothing", ""];
+        lines.AddRange(end.Failed.Select(failed => $"- {failed.Setup} on {failed.Ticket}: {failed.Outcome}"));
+        if (end.NotAttempted > 0)
+        {
+            lines.Add("");
+            lines.Add($"Runs not attempted: {end.NotAttempted}.");
+        }
+
+        return string.Join("\n", lines) + "\n";
     }
 
     private Ticket[] FindTickets()
@@ -55,4 +91,8 @@ public sealed class StageRuns(RepeatedRuns runs, TicketRun run, RepositoryFiles 
     }
 
     private sealed record PlannedRun(Setup Setup, Ticket Ticket);
+
+    private sealed record FailedRun(string Setup, string Ticket, string Outcome);
+
+    private sealed record StageEnd(IReadOnlyList<FailedRun> Failed, int NotAttempted);
 }

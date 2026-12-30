@@ -75,7 +75,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         Workspace copy = isTakenOver
             ? CommitChange(handover, folder)
             : DuplicateWithHistory(inputs, folder);
-        string checkFile = await WriteCheckAsync(inputs.Ticket, handover, copy);
+        string checkFile = await WriteCheckAsync(inputs.Ticket, inputs.Record, handover, copy);
         RoleStart start = new RoleStart(
             inputs.Ticket,
             Role.Reviewer,
@@ -118,13 +118,14 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         return copy;
     }
 
-    private async Task<string> WriteCheckAsync(Ticket ticket, Handover handover, Workspace copy)
+    private async Task<string> WriteCheckAsync(Ticket ticket, RunRecord record, Handover handover, Workspace copy)
     {
         if (KindsWithoutCheck.Contains(handover.Past.FindKindBehindFixes(handover.Asked)))
         {
             return "";
         }
 
+        await record.KeepUnfinishedAsync(handover.Work);
         TimeSpan buildLimit = TimeSpan.FromMinutes(options.Limits.BuildMinutes);
         CheckGrade check = await _grader.CheckAsync(ticket, handover.Work, buildLimit);
         await File.WriteAllTextAsync(

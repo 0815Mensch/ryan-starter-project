@@ -1,5 +1,6 @@
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
+using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
@@ -90,10 +91,13 @@ public sealed class WrapperSetupTests
         Assert.Equal("", Setup.Parse(setup).RefuseUnbuilt());
 
     [Theory]
-    [InlineData("gpt-oss:20b+skills~goose")]
-    [InlineData("haiku/gpt-oss:20b+skills~goose")]
+    [InlineData("gpt-oss:20b+skills~qwen")]
+    [InlineData("haiku/gpt-oss:20b+skills~qwen")]
     public void Assert_skills_with_a_local_role_outside_claude_code_are_refused(string setup) =>
-        Assert.Contains("skills in the wrapper goose", Setup.Parse(setup).RefuseUnbuilt(), StringComparison.Ordinal);
+        Assert.Contains(
+            "skills in the wrapper qwen",
+            Setup.Parse(setup).RefuseUnbuilt(MockSkillsLaunches.WithoutQwen),
+            StringComparison.Ordinal);
 
     [Theory]
     [InlineData("opencode")]

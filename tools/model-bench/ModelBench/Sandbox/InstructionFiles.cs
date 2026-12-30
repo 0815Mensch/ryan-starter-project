@@ -25,6 +25,7 @@ public static class InstructionFiles
             "opencode.jsonc",
             ".qwen",
             ".goose",
+            ".config/goose",
             ".qwenignore",
             ".agentignore",
             ".aiignore",
@@ -35,5 +36,11 @@ public static class InstructionFiles
         ],
         StringComparer.OrdinalIgnoreCase);
 
-    public static bool Contain(string file) => Array.Exists(file.Split('/'), Names.Contains);
+    private static readonly string[] NamesInPath = [.. Names.Select(name => $"/{name}/")];
+
+    public static bool Contain(string file)
+    {
+        string path = $"/{file}/";
+        return Array.Exists(NamesInPath, name => path.Contains(name, StringComparison.OrdinalIgnoreCase));
+    }
 }
