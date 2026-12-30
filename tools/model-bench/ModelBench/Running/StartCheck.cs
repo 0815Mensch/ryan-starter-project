@@ -30,7 +30,7 @@ public sealed class StartCheck(ISessionRunner sessions) : IStartCheck
         new SourceFile("Trivial.cs", "public static class Trivial { }"u8.ToArray()),
     ];
 
-    public string CopiesFolder { get; init; } = TemporaryFolder.RunnerTemp;
+    public string RulesCheckedFrom { get; init; } = TemporaryFolder.RunnerTemp;
 
     public async Task ThrowIfStartFailsAsync(StartCheckRequest request)
     {
@@ -44,7 +44,7 @@ public sealed class StartCheck(ISessionRunner sessions) : IStartCheck
 
     private async Task BuildTrivialProjectAsync(RunOptions options)
     {
-        ParentFolderRules.ThrowIfAnyApply(CopiesFolder, CopyKind.WithoutSkills);
+        ParentFolderRules.ThrowIfAnyApply(RulesCheckedFrom, CopyKind.WithoutSkills);
         using GradingCopy copy = GradingCopy.Create(TrivialProject);
         ProcessRequest build = new ProcessRequest(
             FileName: "dotnet",

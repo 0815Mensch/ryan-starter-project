@@ -48,14 +48,11 @@ public sealed class StartCheckTests : IDisposable
         string rules = Path.Combine(parent.Path, "Directory.Build.targets");
         TestFile.Write(rules, "<Project />");
         List<ProcessRequest> builds = [];
-        MockBuildHost host = new MockBuildHost(command =>
-        {
-            builds.Add(command);
-            return MockBuildHost.Passing.RunAsync(command.Folder, command);
-        });
+        MockBuildHost host = CreateRecordingHost(builds);
+
         StartCheck check = new StartCheck(new MockTrialSession().CreateSessions())
         {
-            CopiesFolder = Path.Combine(parent.Path, "copies"),
+            RulesCheckedFrom = Path.Combine(parent.Path, "below"),
         };
 
         InvalidOperationException stop = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -85,11 +82,8 @@ public sealed class StartCheckTests : IDisposable
     public async Task Assert_a_call_without_a_Claude_model_is_only_built()
     {
         List<ProcessRequest> builds = [];
-        MockBuildHost host = new MockBuildHost(command =>
-        {
-            builds.Add(command);
-            return MockBuildHost.Passing.RunAsync(command.Folder, command);
-        });
+        MockBuildHost host = CreateRecordingHost(builds);
+
         MockSessions sessions = new MockTrialSession().CreateSessions();
 
         await new StartCheck(sessions).ThrowIfStartFailsAsync(CreateRequest(host));
@@ -204,6 +198,12 @@ public sealed class StartCheckTests : IDisposable
         Assert.StartsWith(Failure, stop.Message, StringComparison.Ordinal);
         return stop.Message;
     }
+
+    private static MockBuildHost CreateRecordingHost(List<ProcessRequest> builds) => new MockBuildHost(command =>
+    {
+        builds.Add(command);
+        return MockBuildHost.Passing.RunAsync(command.Folder, command);
+    });
 
     private StartCheckRequest CreateRequest(IBuildHost host, params SkillSet[] trialSkills)
     {
