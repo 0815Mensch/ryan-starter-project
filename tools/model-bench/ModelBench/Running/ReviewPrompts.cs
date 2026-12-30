@@ -34,7 +34,7 @@ public static class ReviewPrompts
         Fix the Critical and Important findings. How to work and how to end is still as the first message says.
         """;
 
-    private static string MakePathsRelative(string text) =>
+    public static string MakePathsRelative(string text) =>
         Regex.Replace(
             text,
             $@"{Regex.Escape(TemporaryFolder.RunnerTemp)}[\\/][a-z-]+-[0-9a-f]{{32}}[\\/]copy\b",

@@ -8,7 +8,7 @@ namespace ModelBench.Tests;
 
 public sealed class SkilledRunTests
 {
-    private const string Alone = "haiku@low+skills";
+    private const string Alone = "haiku@low+skills-continuous";
 
     private const string FeeQuestion = "BLOCKED which fee?";
 
@@ -118,7 +118,7 @@ public sealed class SkilledRunTests
     {
         using MockReviewedRun run = new MockReviewedRun(MockReviewedRun.FindsFault)
         {
-            Setup = "haiku@low/sonnet@high+skills",
+            Setup = Alone,
             FirstReply = "READY",
         };
 

@@ -8,7 +8,7 @@ namespace ModelBench.Tests;
 
 public sealed class SkilledLimitsTests : IDisposable
 {
-    private const string Skilled = "haiku@low+skills";
+    private const string Skilled = "haiku@low+skills-continuous";
 
     private const int OwnRequests = 3;
 

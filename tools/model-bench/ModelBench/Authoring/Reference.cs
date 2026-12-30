@@ -12,7 +12,7 @@ public sealed class Reference(RepositoryFiles files, SolverSessions sessions, Ru
 
     private const int OnlyRun = 1;
 
-    public static readonly Setup SolvingSetup = Setup.Parse("fable@high+skills");
+    public static readonly Setup SolvingSetup = Setup.Parse("fable@high+skills-continuous");
 
     private readonly Grader _grader = new Grader(files, options.BuildHost);
 

@@ -78,7 +78,7 @@ public sealed class SecondStageTests : IDisposable
         Assert.Equal(expected.Length, _sessions.Requests.Count);
         Assert.True(report.HasEveryRun);
         Assert.StartsWith("# Second stage\n", report.Markdown, StringComparison.Ordinal);
-        Assert.Contains("Only Claude Code has the repository's agent types", report.Markdown, StringComparison.Ordinal);
+        Assert.Contains("Reviews are by handoff", report.Markdown, StringComparison.Ordinal);
         Assert.Contains("Winner with skills: ", report.Markdown, StringComparison.Ordinal);
         Assert.DoesNotContain("Two best", report.Markdown, StringComparison.Ordinal);
         Assert.Equal(report.Markdown, ReadRecord(StageReport.SkillsFileName));
@@ -96,7 +96,7 @@ public sealed class SecondStageTests : IDisposable
         {
             Assert.Equal(Role.Writer, request.Role);
             Assert.Equal(ModelChoice.ThinkingOff, request.Model.Level);
-            Assert.Equal(SkillSet.Full, request.Skills);
+            Assert.Equal(SkillSet.WithoutSubagents, request.Skills);
         });
     }
 

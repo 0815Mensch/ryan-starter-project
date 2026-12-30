@@ -29,7 +29,7 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
 
             SessionOutcome fix = await inputs.Writer.AskAsync(
                 WriterBrief.WriteFix(files, inputs.Setup, findings));
-            last = last with { Reply = inputs.Setup.UsesSkills ? ReplyLine.ReadFrom(fix) : null };
+            last = last with { Reply = inputs.Setup.UsesSkills ? ReplyLine.ReadFrom(fix, inputs.Setup.Method) : null };
             if (fix is not Completed)
             {
                 return new Ended(last.Rounds, last.Verdict, fix) { Reply = last.Reply };
@@ -47,11 +47,13 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
         Workspace work = inputs.Writer.HandOver().Copy;
         TimeSpan buildLimit = TimeSpan.FromMinutes(options.Limits.BuildMinutes);
         CheckGrade check = await _grader.CheckAsync(inputs.Ticket, work, buildLimit);
+        Workspace copy = work.Duplicate(inputs.Record.CreateFolder("review"));
+        SkillCopy.PointAtOriginFor(inputs.Setup.ModelOf(Role.Reviewer), copy);
         RoleStart start = new RoleStart(
             inputs.Ticket,
             Role.Reviewer,
             inputs.Setup,
-            work.Duplicate(inputs.Record.CreateFolder("review")),
+            copy,
             CanBuild: !inputs.Setup.Writer.IsLocal);
         RoleSession reviewer = await sessions.OpenAsync(start, inputs.Record);
         return await reviewer.AskAsync(

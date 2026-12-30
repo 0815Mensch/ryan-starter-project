@@ -8,8 +8,7 @@ public sealed class SkilledBriefTests
 {
     private static readonly RepositoryFiles Files = new RepositoryFiles(Fixture.Locate("../../../.."));
 
-    private readonly string _brief =
-        WriterBrief.Write(Files, Ticket.ReadAll(Files.BenchFolder)[0], Setup.Parse("haiku+skills"));
+    private readonly string _brief = Write("haiku+skills-continuous");
 
     private string Introduction => _brief.Split('\n')[0];
 
@@ -68,7 +67,58 @@ public sealed class SkilledBriefTests
             ReadLine("Reviews"),
             StringComparison.Ordinal);
 
+    [Fact]
+    public void Assert_a_handoffs_brief_asks_for_a_review_line_and_no_reviewer()
+    {
+        string handoff = Write("haiku+skills");
+
+        string reviews = ReadLine(handoff, "Reviews");
+        Assert.All(
+            [
+                "start no reviewer and no subagent, whatever a skill says",
+                "do not reply `BLOCKED` for the lack of one",
+                "commit what you have, note what comes next in `../tmp/next.md`",
+                "end with the line `REVIEW <kind>; <spec path>; <range>`",
+                "`spec`, `plan`, `code`, `security`, `final`, `combined`, `fix`",
+            ],
+            part => Assert.Contains(part, reviews, StringComparison.Ordinal));
+        Assert.DoesNotContain("with review subagents", handoff, StringComparison.Ordinal);
+        Assert.Contains("`REVIEW <kind>; <spec path>; <range>`", handoff.Split('\n')[^1], StringComparison.Ordinal);
+        Assert.DoesNotContain("REVIEW", _brief, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_both_briefs_differ_only_in_the_reviews_and_the_reply()
+    {
+        string[] continuous = _brief.Split('\n');
+
+        IEnumerable<string> onlyInHandoff = Write("haiku+skills").Split('\n').Except(continuous);
+
+        Assert.Equal(
+            ["Reviews", "Your last message is this one line alone, with no report before it"],
+            onlyInHandoff.Select(ReadLabel));
+    }
+
+    [Fact]
+    public void Assert_the_brief_names_the_model_and_level_that_reviews()
+    {
+        Assert.StartsWith(
+            "Reviews: opus, high, for every review",
+            ReadLine(Write("haiku/opus@high+skills"), "Reviews"),
+            StringComparison.Ordinal);
+        Assert.StartsWith(
+            "Reviews: haiku, low, for every review",
+            ReadLine(Write("haiku+skills"), "Reviews"),
+            StringComparison.Ordinal);
+    }
+
+    private static string Write(string setup) =>
+        WriterBrief.Write(Files, Ticket.ReadAll(Files.BenchFolder)[0], Setup.Parse(setup));
+
     private static string ReadLabel(string line) => line.Split(": ")[0];
 
-    private string ReadLine(string label) => _brief.Split('\n').Single(line => ReadLabel(line) == label);
+    private string ReadLine(string label) => ReadLine(_brief, label);
+
+    private static string ReadLine(string brief, string label) =>
+        brief.Split('\n').Single(line => ReadLabel(line) == label);
 }

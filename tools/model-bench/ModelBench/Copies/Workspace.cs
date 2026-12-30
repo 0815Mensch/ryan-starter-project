@@ -83,13 +83,24 @@ public sealed class Workspace
     {
         CopyKind kind = Kind == CopyKind.WithSkillsToCompare ? CopyKind.WithSkillsToRead : Kind;
         Workspace duplicate = Create(_start with { Kind = kind }, workFolder);
-        duplicate.ReplaceFilesWith(this, isKept: InstructionFiles.Contain);
+        duplicate.ReplaceWorkWith(this);
         if (HasOrigin)
         {
             SkillCopy.FetchOrigin(from: this, to: duplicate);
         }
 
         return duplicate;
+    }
+
+    public Workspace CreateStartIn(TemporaryFolder workFolder) => Create(_start, workFolder);
+
+    public void ReplaceWorkWith(Workspace other) => ReplaceFilesWith(other, isKept: InstructionFiles.Contain);
+
+    public void ReplaceFilesAndHistoryWith(Workspace other, Func<string, bool> isKept)
+    {
+        ReplaceFilesWith(other, isKept);
+        GitHistory.Replace(Path.Combine(Root, GitFolder), with: Path.Combine(other.Root, GitFolder));
+        GitHistory.Replace(OriginFolder, with: other.OriginFolder);
     }
 
     public IReadOnlyList<string> ListModelFiles() => ListFiles(Root);

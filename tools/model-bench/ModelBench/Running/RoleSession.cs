@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ModelBench.Copies;
 using ModelBench.Guard;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
@@ -27,7 +28,7 @@ public sealed class RoleSession(
             return new ModelFailed(FailReason.TimeCap);
         }
 
-        bool isResumed = _next.ResumeId.Length > 0;
+        bool hasSpentBefore = budget.Spent.Time > TimeSpan.Zero;
         long startedAt = Stopwatch.GetTimestamp();
         SessionRun run = await runner.RunAsync(_next with
         {
@@ -39,8 +40,10 @@ public sealed class RoleSession(
         budget.Spent.Add(run.Turns, wall);
         _next = start with { ResumeId = run.Transcript.SessionId };
         record.Add(start.Role, run, FindFlags(run), wall);
-        return ReadOutcome(run, isResumed);
+        return ReadOutcome(run, hasSpentBefore);
     }
+
+    public Workspace Workspace => place.Workspace;
 
     public TakenOver HandOver() =>
         start.Model.IsLocal
@@ -54,7 +57,7 @@ public sealed class RoleSession(
             place.Workspace.WorkFolder,
             place.Wrapper);
 
-    private SessionOutcome ReadOutcome(SessionRun run, bool isResumed)
+    private SessionOutcome ReadOutcome(SessionRun run, bool hasSpentBefore)
     {
         IReadOnlyList<string> unguarded = GuardHook.FindUnguarded(run.Transcript, place.Guard.LogFile);
         if (unguarded.Count > 0)
@@ -63,7 +66,7 @@ public sealed class RoleSession(
         }
 
         SessionOutcome outcome = run.Outcome;
-        return isResumed && outcome is Broken { IsTimedOut: true }
+        return hasSpentBefore && outcome is Broken { IsTimedOut: true }
             ? new ModelFailed(FailReason.TimeCap)
             : outcome;
     }

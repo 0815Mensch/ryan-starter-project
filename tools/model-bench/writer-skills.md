@@ -2,7 +2,7 @@ You are a worker of a coordinating session that is not here: you are not the mas
 
 Your shell may refuse commands that the skills ask for. Do this instead:
 
-- `{ ... }`, `;`, `$(...)` or a redirect to a file: give each command alone, and write what a file has to hold with your Write tool. So push with `git push -u origin <branch>`, then run `git rev-parse <branch> origin/main`, and write the output of both and whether the push passed to `../tmp/push.txt`. That is the file for `Push output:` in a reviewer's prompt.
+- `{ ... }`, `;`, `$(...)` or a redirect to a file: give each command alone, and write what a file has to hold with your Write tool. So push with `git push -u origin <branch>`, then run `git rev-parse <branch> origin/main`, and write the output of both and whether the push passed to `../tmp/push.txt`.
 - A command in the background: run it in the foreground, a push, build, test or check with a `timeout` of 600000.
 - `./install.sh`, `gh` and `tools/pr-status`: leave them out. The pre-push hook is installed, and there is no pull request.
 - A worktree that is made for a subagent (`isolation`): make one yourself with `git worktree add ../tmp/<name>`.
@@ -33,7 +33,7 @@ Check: the full check passes at your push to `origin`, as writing-code-well's "T
 
 Commit: `"<KEY>: <summary>"`
 
-Reviews: <MODEL AND LEVEL>, for every review (reviewing-work). Every subagent here already runs on this model and level, whatever a skill or an agent file names, so name neither when you start one. Run the reviews as `reviewing-work` says, with review subagents, and end each reviewer's prompt with "There is no pull request and no CI here: neither is missing."
+Reviews: <MODEL AND LEVEL>, for every review (reviewing-work). <WHO REVIEWS>
 
 PR: none here. Push the branch to `origin` only.
 
@@ -45,4 +45,4 @@ Leave to master: nothing. There is no tracker and no merge.
 
 Write no text between tool calls, except brainstorming's questions and design (brainstorming, "Agree").
 
-Your last message is this one line alone, with no report before it: `READY`, or `BLOCKED <what you need>`
+Your last message is this one line alone, with no report before it: <REPLY>
