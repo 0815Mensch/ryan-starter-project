@@ -15,31 +15,11 @@ public sealed class CodexSkillsLaunch : IWrapperLaunch
     {
         TemporaryFolder.Empty(homeFolder);
         ProcessRequest command = _withoutSkills.Prepare(request, homeFolder);
-        CopySkills(request.Folder, homeFolder);
+        HomeSkills.CopySkills(copy: request.Folder, homeFolder);
         return SubagentSupport.TurnOnIfContinuous(command, request, homeFolder);
     }
 
     public RequestCap LimitRequests(SessionRequest request) => _withoutSkills.LimitRequests(request);
 
     public WrapperResult Read(ProcessOutcome process) => _withoutSkills.Read(process);
-
-    private static void CopySkills(string copy, string homeFolder)
-    {
-        DirectoryInfo settings = new DirectoryInfo(Path.Combine(copy, ".claude"));
-        DirectoryInfo skills = new DirectoryInfo(Path.Combine(settings.FullName, "skills"));
-        if (!skills.Exists
-            || FileSystemEntries.IsLink(settings.Attributes)
-            || FileSystemEntries.IsLink(skills.Attributes))
-        {
-            return;
-        }
-
-        foreach (FileInfo skill in skills.EnumerateFiles("*", FileSystemEntries.EveryPlainFile))
-        {
-            string below = Path.GetRelativePath(skills.FullName, skill.FullName);
-            string target = Path.Combine(homeFolder, ".agents", "skills", below);
-            Directory.CreateDirectory(Path.Combine(target, ".."));
-            skill.CopyTo(target);
-        }
-    }
 }

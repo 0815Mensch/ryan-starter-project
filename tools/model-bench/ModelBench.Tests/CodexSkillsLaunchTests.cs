@@ -25,7 +25,7 @@ public sealed class CodexSkillsLaunchTests : IDisposable
 
     public CodexSkillsLaunchTests()
     {
-        Write(Path.Combine(SkillsOfTheCopy, Skill), "Tidy the shed.");
+        TestFile.Write(Path.Combine(SkillsOfTheCopy, Skill), "Tidy the shed.");
         Directory.CreateDirectory(Home);
     }
 
@@ -71,7 +71,7 @@ public sealed class CodexSkillsLaunchTests : IDisposable
     [Fact]
     public void Assert_the_skills_are_copied_into_the_home_not_the_copy()
     {
-        Write(Path.Combine(SkillsOfTheCopy, "tidying", "shelves", ".order"), "Top first.");
+        TestFile.Write(Path.Combine(SkillsOfTheCopy, "tidying", "shelves", ".order"), "Top first.");
 
         Prepare(SkillSet.WithoutSubagents);
 
@@ -84,7 +84,7 @@ public sealed class CodexSkillsLaunchTests : IDisposable
     public void Assert_a_link_among_the_skills_is_not_followed()
     {
         string outside = Path.Combine(_folder.Path, "outside");
-        Write(Path.Combine(outside, "key.txt"), "secret");
+        TestFile.Write(Path.Combine(outside, "key.txt"), "secret");
         string link = Path.Combine(SkillsOfTheCopy, "tidying", "key.txt");
         LinkOrSkip.CreateFileLink(link, Path.Combine(outside, "key.txt"));
         LinkOrSkip.CreateFolderLink(Path.Combine(SkillsOfTheCopy, "chest"), outside);
@@ -115,8 +115,8 @@ public sealed class CodexSkillsLaunchTests : IDisposable
     public void Assert_nothing_of_an_earlier_session_stays_in_the_home_or_leads_out_of_it()
     {
         string outside = Path.Combine(_folder.Path, "outside");
-        Write(Path.Combine(outside, "config.toml"), "mine");
-        Write(Path.Combine(Home, "memories.sqlite"), "earlier");
+        TestFile.Write(Path.Combine(outside, "config.toml"), "mine");
+        TestFile.Write(Path.Combine(Home, "memories.sqlite"), "earlier");
         File.SetAttributes(Path.Combine(Home, "memories.sqlite"), FileAttributes.ReadOnly);
         LinkOrSkip.CreateFileLink(Path.Combine(Home, "config.toml"), Path.Combine(outside, "config.toml"));
         LinkOrSkip.CreateFolderLink(Path.Combine(Home, ".agents"), outside);
@@ -153,12 +153,6 @@ public sealed class CodexSkillsLaunchTests : IDisposable
 
         Assert.Equal(new Completed("The shelf is mended."), result.Outcome);
         Assert.Equal(new AtMost(7), _launch.LimitRequests(MockWrapperSession.CreateRequest()));
-    }
-
-    private static void Write(string path, string content)
-    {
-        Directory.CreateDirectory(Path.Combine(path, ".."));
-        File.WriteAllText(path, content);
     }
 
     private ProcessRequest Prepare(SkillSet skills) => _launch.Prepare(

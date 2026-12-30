@@ -148,6 +148,7 @@ Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session 
 |---|---|---|---|---|
 | OpenCode | 1.19.6 | yes | yes | `bash`, `edit`, `glob`, `grep`, `read`, `skill`, `todowrite`, `write` |
 | Codex CLI | 0.180.0 | yes | yes, read with its shell: it has no skill tool | `exec_command`, `write_stdin`, `message_user`, `view_image`, `goals` |
+| Pi | 1.12.0 | yes | yes, read with `read` (Pi has no skill tool) | `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls` |
 
 - OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
 - A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
@@ -157,5 +158,9 @@ Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session 
 - `--ignore-rules` does not drop `AGENTS.md`.
 - With `--no-subagents`, a call of `spawn_agent`, which starts subagents, was answered as unsupported, and no request came from it.
 - The other hosts Codex CLI asked were `github.com`, `api.github.com`, `chatgpt.com` and `ab.chatgpt.com`, the same as without skills.
+- Pi reads the skills from `.agents/skills` of its own folder, where the runner copies the copy's `.claude/skills`. It does not list `review-pass`, which says `disable-model-invocation`: a session can only read its file. A skill's links to files outside `.claude/skills` lead nowhere from there.
+- A call of a `subagent` tool was answered as not found, and no request came from it.
+- A system prompt in the copy's `.pi` and a skill in its `.agents` were not loaded.
+- Pi asked no other host through the proxy settings.
 
 [Back to wiki home](../README.md)
