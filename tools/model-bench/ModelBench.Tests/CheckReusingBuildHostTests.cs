@@ -34,14 +34,24 @@ public sealed class CheckReusingBuildHostTests : IDisposable
 
     [Theory]
     [InlineData(Menu, "stew")]
-    [InlineData("src/Lunch.cs", "soup")]
     [InlineData(Hook, "exit 1")]
-    public async Task Assert_other_content_another_path_or_another_hidden_file_is_built_again(string path, string text)
+    public async Task Assert_other_content_or_another_hidden_file_is_built_again(string path, string text)
     {
         CheckReusingBuildHost host = CreateHost();
 
         await CheckAsync(host, WriteCopy("first", Menu, "soup"));
         await CheckAsync(host, WriteCopy("second", path, text));
+
+        Assert.Equal(2, _built.Count);
+    }
+
+    [Fact]
+    public async Task Assert_a_renamed_file_is_built_again()
+    {
+        CheckReusingBuildHost host = CreateHost();
+
+        await CheckAsync(host, WriteCopy("first", "src/Lunch.cs", "stew"));
+        await CheckAsync(host, WriteCopy("second", "src/Dinner.cs", "stew"));
 
         Assert.Equal(2, _built.Count);
     }

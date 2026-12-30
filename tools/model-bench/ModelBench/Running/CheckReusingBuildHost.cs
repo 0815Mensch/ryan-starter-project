@@ -10,13 +10,6 @@ public sealed class CheckReusingBuildHost(IBuildHost host) : IBuildHost
 {
     private static readonly string GitFolder = ".git" + Path.DirectorySeparatorChar;
 
-    private static readonly EnumerationOptions EveryFile = new EnumerationOptions
-    {
-        AttributesToSkip = FileAttributes.None, // .NET skips dot files by default, such as the check itself.
-        IgnoreInaccessible = false,
-        RecurseSubdirectories = true,
-    };
-
     private readonly Dictionary<string, BuildRun> _finished = new Dictionary<string, BuildRun>(StringComparer.Ordinal);
 
     public BuildPlace Place => host.Place;
@@ -44,11 +37,10 @@ public sealed class CheckReusingBuildHost(IBuildHost host) : IBuildHost
         return run;
     }
 
-    // The environment is left out: it differs only in the temporary paths of each copy.
     private static string DescribeBuild(string folder, ProcessRequest command)
     {
         IEnumerable<string> files = Directory
-            .EnumerateFiles(folder, "*", EveryFile)
+            .EnumerateFiles(folder, "*", Workspace.EveryEntry)
             .Select(file => Path.GetRelativePath(folder, file))
             .Where(file => !file.StartsWith(GitFolder, StringComparison.Ordinal))
             .Order(StringComparer.Ordinal)

@@ -10,7 +10,7 @@ public sealed class Workspace
 
     private static ReadOnlySpan<byte> WindowsLineEnd => "\r\n"u8;
 
-    private static readonly EnumerationOptions EveryEntry = new EnumerationOptions
+    public static readonly EnumerationOptions EveryEntry = new EnumerationOptions
     {
         AttributesToSkip = FileAttributes.None,
         IgnoreInaccessible = false,

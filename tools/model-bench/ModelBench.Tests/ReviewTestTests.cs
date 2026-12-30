@@ -17,7 +17,11 @@ public sealed partial class ReviewTestTests : IDisposable
     private const string Planted = "planted-1";
     private const int ReviewsOfASetup = 9;
     private const int ReviewsOfAModel = 2 * ReviewsOfASetup;
-    private const int SetsOfCheckedFiles = 2 * 3; // Each of the 3 cases, without and with skills.
+    private const int Models = 2;
+    private const int Cases = 3;
+    private const int RepeatsOfAReview = 3;
+    private const int SkillSets = 2;
+    private const int SetsOfCheckedFiles = Cases * SkillSets;
 
     private static readonly Limits Limits = new Limits(Turns: 20, SessionMinutes: 5, BuildMinutes: 1);
 

@@ -15,17 +15,23 @@ public sealed partial class ReviewTestTests
     public async Task Assert_identical_files_are_checked_once_for_all_repeats_and_models()
     {
         int builds = 0;
-        MockBuildHost host = new MockBuildHost(_ => Task.FromResult<BuildRun>(
-            new Ran(new Finished(ExitCode: 0, Output: $"build {++builds}.", Errors: ""))));
+        MockBuildHost host = new MockBuildHost(_ =>
+        {
+            builds++;
+            Finished finished = new Finished(ExitCode: 0, Output: $"build {builds}.", Errors: "");
+            return Task.FromResult<BuildRun>(new Ran(finished));
+        });
         List<string> results = [];
         MockSessions sessions = Watching(request => results.Add(ReadCheckResult(request)));
 
         await RunAsync(sessions, host, Haiku, "sonnet");
 
         Assert.Equal(SetsOfCheckedFiles, builds);
-        Assert.Equal(2 * ReviewsOfAModel, results.Count);
+        Assert.Equal(Models * ReviewsOfAModel, results.Count);
         Assert.Equal(SetsOfCheckedFiles, results.Distinct().Count());
-        Assert.All(results.GroupBy(result => result), sameResult => Assert.Equal(2 * 3, sameResult.Count()));
+        Assert.All(
+            results.GroupBy(result => result),
+            sameResult => Assert.Equal(Models * RepeatsOfAReview, sameResult.Count()));
     }
 
     [Fact]
@@ -49,7 +55,6 @@ public sealed partial class ReviewTestTests
             stored.Key));
     }
 
-    // Without skills the check is in the prompt, with them in a file.
     private static string ReadCheckResult(SessionRequest request)
     {
         string file = Path.Combine(request.TempFolder, "check.txt");
