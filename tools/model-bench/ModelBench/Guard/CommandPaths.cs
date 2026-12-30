@@ -40,7 +40,7 @@ public static partial class CommandPaths
             string word = string.Concat(part.Groups["part"].Captures);
             Argument kind = expected.ClassifyWord(word);
             string value = OptionNameOrMsBuildSwitch().Replace(expected.RemoveJoinedLetters(word), "");
-            GivenPath path = copy with { Text = value, Folder = folder };
+            GivenPath path = copy with { Text = value, Folder = folder, IsReadOnly = expected.IsReading };
             if (kind is Argument.Path or Argument.ExtraFile or Argument.Folder && !LineBreak().IsMatch(word))
             {
                 yield return path;
@@ -49,7 +49,7 @@ public static partial class CommandPaths
             string file = expected.FindFileTakenForPattern(word);
             if (file.Length > 0)
             {
-                yield return copy with { Text = file, Folder = folder };
+                yield return path with { Text = file };
             }
 
             folder = kind == Argument.Folder ? path.ListFolders()[0] : folder;

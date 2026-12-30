@@ -34,7 +34,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 | Stage | Tasks, in order | Ends with | Needs |
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
-| 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17 | All 15 tickets `Ready` with a Fable reference | The same |
+| 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | The review test runs; their tasks (24A, 24B, 50) are done in stage 3 | The review test, without and with skills | The PC for local models |
 | Last | 36 | The full run and Fable's comparison | The PC |
@@ -1729,6 +1729,31 @@ Assert_review_cases_are_needed_for_the_review_tickets_only()
 
 - [ ] Implement; run the tests and the check; commit `<KEY> Model benchmark: screen tickets`.
 - [ ] Before the first `--judge`: give the four screen tickets a Fable reference (`--reference`), read each `reference.diff` and run `--self-test`.
+
+### Task 53: Reading the .NET install folders (criterion 12)
+
+**New, the owner's decision of 30 Dec 2026.** A Fable reference of `3-1-tool-condition` failed as `OutsidePath` for `ls /usr/share/dotnet/packs/... /usr/lib/dotnet/packs/... /root/.dotnet/packs/...`.
+
+**Files:**
+- Create: `Guard/DotnetFolders.cs`
+- Modify: `Guard/{GivenPath,OutsidePaths,CommandPaths,CommandChain,ExpectedArgument}.cs`, `DotnetFoldersTests.cs` (new), `specs/model-bench/work/rules.md` (criterion 12), README
+
+**Interfaces:**
+- Produces: `DotnetFolders.Holds(string followedPath) : bool`. Roots: the one of the running runtime (`RuntimeEnvironment.GetRuntimeDirectory()`, three folders up), `/usr/share/dotnet`, `/usr/lib/dotnet`, `~/.dotnet`. A root outside the home folder holds all of itself; one inside it only `host`, `library-packs`, `metadata`, `packs`, `sdk`, `sdk-manifests`, `shared`, `templates`.
+- `GivenPath.IsReadOnly` (init, default false): only then does `DotnetFolders` count as inside, for the path with its links followed against the roots with theirs. Set for `Read`, `Glob`, `Grep`, and in a command for the arguments of the reading programs of `CommandChain`, never for a redirect target or another program.
+
+- [ ] Write the failing tests in `DotnetFoldersTests`; see the first fail:
+
+```csharp
+Assert_commands_that_read_the_dotnet_folders_pass()                      // the three folders of the failed run, cat piped
+Assert_file_tools_that_read_the_dotnet_folders_pass()                    // Read, Glob, Grep
+Assert_the_folder_of_the_running_dotnet_can_be_read()
+Assert_a_dotnet_installed_elsewhere_is_a_root()                          // DotnetFolders.ListRoots(runtimeFolder)
+Assert_other_use_of_the_dotnet_folders_by_a_file_tool_is_found()         // Edit, Write, a `..` out, ~/.dotnet/tools, a sibling
+Assert_other_use_of_the_dotnet_folders_in_a_command_is_found()           // rm, cp from or to, `> file`, `cd` then rm, find, dotnet -o
+```
+
+- [ ] Implement; run the tests and the check; commit `SFGR-587: Model benchmark: reading the .NET folders is not outside`.
 
 ## After the last task
 

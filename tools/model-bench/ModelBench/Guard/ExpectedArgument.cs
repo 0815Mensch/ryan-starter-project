@@ -117,6 +117,11 @@ public sealed partial record ExpectedArgument
 
     private Argument RedirectTarget { get; init; } = Argument.None;
 
+    public bool IsReading =>
+        RedirectTarget == Argument.None && CommandChain.ReadingPrograms.Contains(CommandName);
+
+    private string CommandName { get; init; } = "";
+
     private bool HasEndedOptions { get; init; }
 
     private bool IsStartedByFind { get; init; }
@@ -138,7 +143,11 @@ public sealed partial record ExpectedArgument
     public ExpectedArgument AdvancePastWord(string word)
     {
         bool isArgument = RedirectTarget == Argument.None && word != LineBreak;
-        return Advance(word) with { IsAfterFoundFiles = isArgument ? word == FoundFiles : IsAfterFoundFiles };
+        return Advance(word) with
+        {
+            IsAfterFoundFiles = isArgument ? word == FoundFiles : IsAfterFoundFiles,
+            CommandName = isArgument && CommandName.Length == 0 ? word : CommandName,
+        };
     }
 
     public string FindFileTakenForPattern(string word) =>
