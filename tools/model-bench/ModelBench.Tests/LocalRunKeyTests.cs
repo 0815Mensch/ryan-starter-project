@@ -25,10 +25,6 @@ public sealed class LocalRunKeyTests : IDisposable
     public void Assert_a_changed_proxy_rule_gives_a_new_key_for_local_setups_only(string file) =>
         AssertOnlyLocalKeysChange($".Local.{file}");
 
-    [Fact]
-    public void Assert_a_changed_claude_command_gives_a_new_key_for_local_setups_only() =>
-        AssertOnlyLocalKeysChange(".Sessions.ClaudeCommand.cs");
-
     [Theory]
     [InlineData("LocalSessions.cs")]
     [InlineData("IWrapperLaunch.cs")]

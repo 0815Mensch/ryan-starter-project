@@ -86,13 +86,20 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
         SessionRequest request,
         ProcessOutcome process,
         WrapperResult result,
-        ProxyUsage usage) =>
-        new LocalRun(
+        ProxyUsage usage)
+    {
+        Transcript ofClaudeCode = Transcript.Read(request.Wrapper == Wrapper.ClaudeCode ? process.Output : "");
+        Transcript transcript = CreateTranscriptWithoutToolCalls(request.Wrapper, result.SessionId);
+        return new LocalRun(
             process,
-            CreateTranscriptWithoutToolCalls(request.Wrapper, result.SessionId),
+            transcript with { LaunchSurface = ofClaudeCode.LaunchSurface },
             result.Outcome,
             usage,
-            request.Model.Name);
+            request.Model.Name)
+        {
+            LaunchDifference = LaunchSurface.DescribeDifference(ofClaudeCode, request),
+        };
+    }
 
     private Transcript CreateTranscriptWithoutToolCalls(Wrapper wrapper, string sessionId) =>
         Transcript.Read("") with
@@ -123,7 +130,7 @@ public sealed record LocalRun(
 
     public override int Reviews => Transcript.Read(Process.Output).Reviews;
 
-    public override SessionOutcome Outcome => End;
+    protected override SessionOutcome OwnOutcome => End;
 }
 
 public sealed class SessionsByModel(ISessionRunner claude, ISessionRunner local) : ISessionRunner

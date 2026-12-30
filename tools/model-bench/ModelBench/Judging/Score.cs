@@ -1,3 +1,5 @@
+using ModelBench.Sessions;
+
 namespace ModelBench.Judging;
 
 public sealed record Score(
@@ -8,4 +10,7 @@ public sealed record Score(
     string RubricHash,
     string JudgeModel,
     string JudgeSession,
-    int Points);
+    int Points)
+{
+    public LaunchSurface? LaunchSurface { get; init; }
+}
