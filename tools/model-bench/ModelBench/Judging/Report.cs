@@ -13,6 +13,8 @@ public static class Report
 
     private const string NoneNamed = "none";
 
+    private const string TierHeader = "Tier";
+
     private const string WholeTokens = "N0";
 
     private const string Dollars = "0.0000";
@@ -37,9 +39,27 @@ public static class Report
         new Column<Row>("Judge", row => Join(row.Scores.Select(score => score.Change.JudgeModel).Distinct())),
     ];
 
-    private static readonly Column<TokenLine>[] TokenColumns =
+    private static readonly Column<ReviewRow>[] ReviewColumns =
     [
-        .. IdentifyBy<TokenLine>(line => line.Row.Key),
+        new Column<ReviewRow>("Setup", row => row.Key.Setup),
+        new Column<ReviewRow>("Found", row => row.Figures.Found),
+        new Column<ReviewRow>("Unmatched", row => Format(row.Figures.Unmatched)),
+        new Column<ReviewRow>("Wrongly not clean", row => row.Figures.WronglyNotClean),
+        new Column<ReviewRow>("Failed", row => Format(row.Figures.Failed)),
+        new Column<ReviewRow>("Unjudged", row => Format(row.Figures.Unjudged)),
+        new Column<ReviewRow>("Failures", ListReviewFailures),
+        .. WithoutTier(IdentifyBy<ReviewRow>(row => row.Key)).Skip(1),
+    ];
+
+    private static readonly Column<CaseRow>[] CaseColumns =
+    [
+        new Column<CaseRow>("Case", line => line.Case),
+        new Column<CaseRow>("Found", line => FormatCaseFound(line.Row)),
+        .. WithoutTier(IdentifyBy<CaseRow>(line => line.Row.Key)),
+    ];
+
+    private static readonly Column<TokenLine>[] ModelTokenColumns =
+    [
         new Column<TokenLine>("Role", line => Name(line.Role)),
         new Column<TokenLine>("Model", line => line.Model),
         new Column<TokenLine>("Input", line => line.FormatMean(line.Total.Input)),
@@ -49,15 +69,24 @@ public static class Report
         new Column<TokenLine>("Cost in USD", FormatCost),
     ];
 
+    private static readonly Column<TokenLine>[] TokenColumns =
+        [.. IdentifyBy<TokenLine>(line => line.Key), .. ModelTokenColumns];
+
+    private static readonly Column<TokenLine>[] ReviewTokenColumns =
+        [.. WithoutTier(IdentifyBy<TokenLine>(line => line.Key)), .. ModelTokenColumns];
+
     public static string Write(ReportInputs inputs)
     {
         ILookup<bool, RunResult> isCurrent = inputs.Results.ToLookup(run =>
             inputs.CurrentTicketKeys.TryGetValue(run.Ticket, out string? key) && key == run.Key.Ticket);
+        Row[] rows = GroupRows(isCurrent[true], inputs.Scores.ToDictionary(score => score.Run));
+        string[] reviews = [.. WriteReviews(inputs)];
         string[] blocks =
         [
             "# Model benchmark report",
             .. SayLeftOut(isCurrent[false]),
-            .. WriteTables(GroupRows(isCurrent[true], inputs.Scores.ToDictionary(score => score.Run))),
+            .. rows.Length == 0 && reviews.Length > 0 ? [] : WriteTables(rows),
+            .. reviews,
         ];
         return string.Join("\n\n", blocks) + "\n";
     }
@@ -81,6 +110,66 @@ public static class Report
                 FormatTable(TokenColumns, rows.SelectMany(SumTokens)),
             ];
 
+    private static IEnumerable<string> WriteReviews(ReportInputs inputs)
+    {
+        JudgedReviews judged = JudgedReviews.Of(inputs.Reviews, inputs.CurrentCaseKeys, inputs.Matches);
+        return [.. SayLeftOutReviews(judged.Outdated), .. WriteReviewTables(judged.Current)];
+    }
+
+    private static IEnumerable<string> SayLeftOutReviews(IEnumerable<ReviewResult> outdated) =>
+        outdated
+            .GroupBy(review => $"{review.Ticket} {review.Case}", StringComparer.Ordinal)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group =>
+                $"Left out, as the case has changed or is gone: {group.Key} (reviews: {Format(group.Count())})");
+
+    private static string[] WriteReviewTables(IReadOnlyList<JudgedReview> reviews)
+    {
+        ReviewRow[] rows = [.. GroupReviews(reviews)];
+        CaseRow[] cases =
+        [
+            .. reviews
+                .Where(review => review.IsPlanted)
+                .GroupBy(review => $"{review.Review.Ticket} {review.Review.Case}", StringComparer.Ordinal)
+                .OrderBy(group => group.Key, StringComparer.Ordinal)
+                .SelectMany(group => GroupReviews(group).Select(row => new CaseRow(group.Key, row))),
+        ];
+        return rows.Length == 0
+            ? []
+            :
+            [
+                "## Reviews",
+                FormatTable(ReviewColumns, rows),
+                .. JudgedReviews.SayNotRun(reviews),
+                "## Planted defects found per case",
+                FormatTable(CaseColumns, cases),
+                "## Tokens per review",
+                CostNote,
+                FormatTable(ReviewTokenColumns, rows.SelectMany(SumTokens)),
+            ];
+    }
+
+    private static IEnumerable<ReviewRow> GroupReviews(IEnumerable<JudgedReview> reviews) =>
+        reviews
+            .GroupBy(judged => new RowKey(
+                Tier: 0, judged.Review.Setup, judged.Review.Place, judged.Review.Key.Shared))
+            .Select(group => new ReviewRow(group.Key, [.. group]))
+            .OrderBy(row => row.Key.Setup, StringComparer.Ordinal)
+            .ThenBy(row => row.Key.Place)
+            .ThenBy(row => row.Key.Shared, StringComparer.Ordinal);
+
+    private static string FormatCaseFound(ReviewRow row)
+    {
+        ReviewFigures figures = row.Figures;
+        return figures.Unjudged == 0 ? figures.Found : $"{figures.Found} ({Format(figures.Unjudged)} unjudged)";
+    }
+
+    private static string ListReviewFailures(ReviewRow row) =>
+        Join(row.Figures.FailureNames
+            .GroupBy(name => name, StringComparer.Ordinal)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => $"{group.Key} {Format(group.Count())}"));
+
     private static Row[] GroupRows(
         IEnumerable<RunResult> results,
         Dictionary<RunResult, RunScore> scores) =>
@@ -98,21 +187,31 @@ public static class Report
         [.. runs.Where(scores.ContainsKey).Select(run => scores[run])];
 
     private static IEnumerable<TokenLine> SumTokens(Row row) =>
-        row.Runs
-            .SelectMany(run => run.Usage)
+        SumTokens(row.Key, [.. row.Runs.SelectMany(run => run.Usage)], row.Runs.Count);
+
+    private static IEnumerable<TokenLine> SumTokens(ReviewRow row) =>
+        SumTokens(row.Key, [.. row.Reviews.SelectMany(review => review.Review.Usage)], row.Reviews.Count);
+
+    private static IEnumerable<TokenLine> SumTokens(RowKey key, IReadOnlyList<RoleUsage> usages, int count) =>
+        usages
             .GroupBy(usage => (usage.Role, usage.Model))
             .OrderBy(group => group.Key.Role)
             .ThenBy(group => group.Key.Model, StringComparer.Ordinal)
             .Select(group => new TokenLine(
-                row,
+                key,
+                usages,
+                count,
                 group.Key.Role,
                 group.Key.Model,
                 group.Aggregate(TokenCount.Zero, (total, usage) => total.Add(usage.Tokens))));
 
+    private static Column<T>[] WithoutTier<T>(Column<T>[] columns) =>
+        [.. columns.Where(column => column.Header != TierHeader)];
+
     private static Column<T>[] IdentifyBy<T>(Func<T, RowKey> key) =>
     [
         new Column<T>("Setup", line => key(line).Setup),
-        new Column<T>("Tier", line => Format(key(line).Tier)),
+        new Column<T>(TierHeader, line => Format(key(line).Tier)),
         new Column<T>("Built", line => Name(key(line).Place)),
         new Column<T>("Key", line => string.Concat(key(line).Shared.Take(ShownKeyLength))),
     ];
@@ -200,22 +299,33 @@ public static class Report
 
     private sealed record Row(RowKey Key, IReadOnlyList<RunResult> Runs, IReadOnlyList<RunScore> Scores);
 
-    private sealed record TokenLine(Row Row, Role Role, string Model, TokenCount Total)
+    private sealed record ReviewRow(RowKey Key, IReadOnlyList<JudgedReview> Reviews)
+    {
+        public ReviewFigures Figures => new ReviewFigures(Reviews);
+    }
+
+    private sealed record CaseRow(string Case, ReviewRow Row);
+
+    private sealed record TokenLine(
+        RowKey Key, IReadOnlyList<RoleUsage> Usages, int Count, Role Role, string Model, TokenCount Total)
     {
         public bool HoldsCutOffRun =>
-            Row.Runs.SelectMany(run => run.Usage).Any(usage => usage.Role == Role && !usage.Tokens.IsCostComplete);
+            Usages.Any(usage => usage.Role == Role && !usage.Tokens.IsCostComplete);
 
         public string FormatMean(long total) => FormatMean(total, WholeTokens);
 
         public string FormatMean(decimal total, string format) =>
-            (total / Row.Runs.Count).ToString(format, CultureInfo.InvariantCulture);
+            (total / Count).ToString(format, CultureInfo.InvariantCulture);
     }
 }
 
 public sealed record ReportInputs(
     IReadOnlyList<RunResult> Results,
     IReadOnlyDictionary<string, string> CurrentTicketKeys,
-    IReadOnlyList<RunScore> Scores)
+    IReadOnlyList<RunScore> Scores,
+    IReadOnlyList<ReviewResult> Reviews,
+    IReadOnlyList<FindingMatch> Matches,
+    CurrentCases CurrentCaseKeys)
 {
     public static ReportInputs Read(RepositoryFiles files, string resultsFolder)
     {
@@ -224,6 +334,13 @@ public sealed record ReportInputs(
         Dictionary<string, string> ticketKeys = Ticket.ReadAll(files.BenchFolder)
             .Where(ticket => ran.Contains(ticket.Name))
             .ToDictionary(ticket => ticket.Name, ticket => RunKey.HashTicket(files, ticket), StringComparer.Ordinal);
-        return new ReportInputs(results, ticketKeys, new RunScores(files, resultsFolder).Find(results, ticketKeys));
+        IReadOnlyList<ReviewResult> reviews = new ReviewStore(resultsFolder).ReadAll();
+        return new ReportInputs(
+            results,
+            ticketKeys,
+            new RunScores(files, resultsFolder).Find(results, ticketKeys),
+            reviews,
+            new MatchStore(resultsFolder).ReadAll(),
+            CurrentCases.Read(files, reviews));
     }
 }

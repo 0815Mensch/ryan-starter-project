@@ -63,7 +63,7 @@ public sealed class CommandLine(
           --builds <place>       where builds and tests run: sandbox (usual), local or bwrap (bubblewrap,
                                  on Linux)
           --results <folder>     where results are kept, a folder named {ResultStore.FolderName}
-          {JudgeFlag}                score the current passing changes and their references
+          {JudgeFlag}                score the current passing changes and references, match review findings
           --report               tables of the stored results, also saved there as {Report.FileName}
         """;
 
@@ -147,7 +147,7 @@ public sealed class CommandLine(
                 BenchTask.SelfTest => await RunSelfTestsAsync(command, files),
                 BenchTask.Regrade => await RegradeAsync(command, files),
                 BenchTask.Reference => await CreateReferencesAsync(command, files),
-                BenchTask.Judge => await new JudgeCommand(files, sessions, resolveModelAsync, output).RunAsync(command),
+                BenchTask.Judge => await new JudgeRun(files, sessions, resolveModelAsync, output).RunAsync(command),
                 _ => await RunSetupsAsync(command, files, stage),
             };
         }

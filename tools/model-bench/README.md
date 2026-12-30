@@ -25,7 +25,8 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--builds <place>` | Where those builds run: `sandbox`, [in Docker Sandboxes](#builds-in-the-sandbox), `bwrap`, [in bubblewrap](#builds-in-bubblewrap), or `local`, on this computer | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
 | `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge`, `--reference` or `--self-test` | Runs the setups |
-| `--judge` | [Scores the current passing changes and their references](#score-the-changes). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference` or `--self-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
+| `--judge` | [Scores the current passing changes and their references](#score-the-changes). Then [judges which review findings name the planted defect](#match-the-findings). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference` or `--self-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
+| `--review-test <list>` | Runs [the review test](#the-review-test) with each model of the comma-separated list, such as `haiku,gpt-oss:20b`. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken, and no setup | Runs the setups |
 | `--reference` | [Writes the reference solutions](#write-a-reference) of all or the named tickets. Refused with a setup, `--builds bwrap` or another of these tasks | Runs the setups |
 | `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
 
@@ -50,7 +51,7 @@ This tests the tickets themselves and runs no model. It takes no setup. It tests
 3. On a copy with `reference.diff` applied, hidden tests and check pass 5 times in a row.
 4. For each of the four tickets of [the first stage](#the-first-stage), and any other with a `planted-1.diff`, its review cases hold.
 
-The review cases are three fixed changes a reviewer gets: `clean` is `reference.diff`, and `planted-1` and `planted-2` are `reference.diff` with `planted-1.diff` or `planted-2.diff` applied on it. Each planted change breaks one thing the ticket asks for, and its `planted-<n>.md` says what, in one line that no reviewer sees. The cases hold if both planted changes and their lines are there, each planted case applies and passes the check, and at least one hidden test fails on it. `clean` needs no run of its own: point 3 has tested the reference. The review test that uses them is not built yet.
+The review cases are three fixed changes a reviewer gets: `clean` is `reference.diff`, and `planted-1` and `planted-2` are `reference.diff` with `planted-1.diff` or `planted-2.diff` applied on it. Each planted change breaks one thing the ticket asks for, and its `planted-<n>.md` says what, in one line that no reviewer sees. The cases hold if both planted changes and their lines are there, each planted case applies and passes the check, and at least one hidden test fails on it. `clean` needs no run of its own: point 3 has tested the reference. [The review test](#the-review-test) uses them.
 
 Else it is `Not ready`, with the first reason found. The output of the two builds of the start is printed, and that of a failed run on the reference or a case. The exit code is 0 when every ticket tested is ready, 1 if one is not or after a stop, and 2 for a wrong call.
 
@@ -158,6 +159,20 @@ It compares the two wrappers in `two-best.txt` [with skills](#with-skills): each
 The report is saved as `second-stage.md`. It shows what the first stage's shows, and a subagent's requests and tokens count to its session. Only Claude Code has the repository's agent types: another wrapper gives its own general subagent.
 
 With a current result of both wrappers for every named model and ticket, and a passed run, the winner by the order of the first stage goes into `winner-skills.txt`. From then on a setup with `+skills` whose local model names no wrapper uses it. Otherwise the file stays as it was. `winner.txt` and `two-best.txt` are never changed here. A run that stores nothing ends this stage too.
+
+## The review test
+
+    dotnet run --project tools/model-bench/ModelBench -- --review-test haiku,sonnet
+
+Each model of the list reviews each [review case](#test-the-tickets) of every ticket that has them, 3 times without skills and 3 times with them: 72 reviews with four such tickets. A review is one session of [a reviewer](#with-a-reviewer): a fresh session that gets review.md, the ticket, the measured result of the check and the change, in a folder of its own. It sees neither the hidden tests nor what was planted. Nobody fixes anything, and no writer is asked. A Claude model may build and test.
+
+- With skills the folder is a [with-skills copy](#with-skills) with its own `origin`, and the session has the instructions, skills and subagents of the project. The case's change is one commit on `main`, which `origin` has too. `origin` gets it by a fetch, not a push, so no hook runs and nothing is built. Without skills the change is not committed.
+- A local model reviews without skills in the wrapper that `winner.txt` names, with them in that of `winner-skills.txt`, and in Claude Code while there is none.
+- A review that reaches a limit or ends with an unreadable reply is stored as it is: it finds nothing and is not repeated.
+- At a usage limit the runner waits and repeats the review. A failed login, a lost sandbox and the other ends that [store nothing](#how-a-run-ends) stop the call.
+- A stored review is not run again while the case's diffs, the ticket and what [a run depends on](#run-it) are unchanged.
+- With `--builds bwrap` a local model is refused. The reviews without skills run, and are kept apart from those of the other build places; those with skills are not run there.
+- With `--builds local` a local model is refused too.
 
 ## How a run ends
 
@@ -280,7 +295,7 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 - The temporary folder (`TMPDIR`) must not lie inside your home, the repository or the results.
 - The kernel refuses the calls for its keyring, for `io_uring` and for sockets other than Unix, IP and netlink ones, since no sandbox folder or network setting closes them. The runner knows the numbers of these calls for x64 and Arm64, and stops on another processor.
 - `dotnet` and `git` must be in `/usr/bin`. A .NET SDK elsewhere is not found.
-- Setups with skills or a local model are refused.
+- Setups with skills or a local model are refused. [The review test](#the-review-test) refuses a local model and leaves out the reviews with skills.
 - The model's shell may run any command. [The guard](#what-its-shell-may-run) checks neither what it says nor its paths, but hands it back to Claude Code so that it runs inside. The log and the transcript keep the command the model gave.
 - Each command starts in the copy, and what it leaves elsewhere, in `/tmp` too, is gone when it ends. The prompt begins with a note that says so.
 - `Read`, `Edit`, `Write`, `Glob` and `Grep` run outside, so [their paths](#paths-outside-its-folder) are checked as always. A `Read` of a file in `/tmp` is refused, and the run fails with `OutsidePath`.
@@ -314,7 +329,9 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 | `transcript-1.jsonl` | The standard output of the writer's session. With a reviewer, `transcript-2.jsonl` is the first review, `transcript-3.jsonl` the first fix, and so on |
 | `stopped.jsonl` | The same of the session that ended a run without a result. The next attempt removes it |
 
-`scores/<ticket>/<hash of the change>.json` holds a [score](#score-the-changes).
+`scores/<ticket>/<hash of the change>.json` holds a [score](#score-the-changes), and `scores/findings/<hash>.json` [whether a finding names a planted defect](#match-the-findings).
+
+A review lies in `reviews/<ticket>/<case>/<setup>/<repeat>/`, or in `reviews-local/` or `reviews-bwrap/`: `result.json` holds the verdict, the reply with the findings, the reason of a failure, tokens, requests and versions, and `transcript-1.jsonl` stands beside it. The setup is the model, its level, `+skills` and the wrapper, unless that is Claude Code. `--regrade` leaves reviews alone.
 
 `<repeat>.work-folders`, beside the folder of a run, lists the work and guard folders of its last attempts, the reviewer's too. The next attempt empties those that a killed runner left behind.
 
@@ -340,6 +357,15 @@ It sees judge.md, the ticket and at most 4 changes under the letters A to D: the
 
 After a new Fable model, run `--judge` again before `--report`: the report shows a change's score only if the same model scored its reference.
 
+## Match the findings
+
+`--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, and the Critical and Important findings of one review, numbered. It answers `yes` or `no` for each.
+
+- A finding is judged once: again only if the finding, the line or the judge's model changes.
+- Minor findings are not judged, and nothing on the clean case is: there is no planted defect to name.
+- An answer that does not answer every number exactly once stores nothing for that review. The command goes on and ends with a failure.
+- A usage limit or a failed session stops the command, which does not wait.
+
 ## The report
 
     dotnet run --project tools/model-bench/ModelBench -- --report
@@ -364,6 +390,18 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 | Judge | The model that gave the scores |
 
 The second table has a line per role and model: the mean tokens of a run of the row, and Claude Code's cost at API prices. The cost is `none` for a local model, and marked `too low` if a run of the row was cut off in that role.
+
+With stored reviews the report has three more tables. Their rows stand for one setup, build place and `Key`, so reviews without and with skills, two wrappers and two build places are never added up. A model with reviews of only one of without and with skills is named with the part not run. Reviews of a case that has changed or is gone are left out and named.
+
+| Column | Meaning |
+|---|---|
+| Found | Reviews of planted cases with a finding that names the defect, of those reviews: 24 for a whole part. The second table has this per planted case, of 3, with the number not yet judged |
+| Unmatched | Critical and Important findings that name no planted defect, those on the clean case too |
+| Wrongly not clean | Reviews of the clean case that end with `Verdict: Not clean`, of those reviews: 12 for a whole part |
+| Failed, Failures | Reviews that reached a limit, failed or have an unreadable reply, and their number per reason |
+| Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet: they count neither as found nor as unmatched |
+
+The third table has the mean tokens of a review by role and model, as the second table of the runs does.
 
 The cost measures usage. It does not say how much of your limits a run takes. To relate the two, read the limits (`/usage` in Claude Code) before and after one large batch while nothing else uses the account.
 
