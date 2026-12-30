@@ -192,7 +192,7 @@ It runs each wrapper without skills and in each skill mode built for it, one aft
 
 A setup passes if its run was stored, the model gave output, and neither the wrapper (`WrapperError`) nor the model server (`ModelError`) broke. Whether the model solved the ticket does not matter, and neither does a reached limit. A setup that fails does not stop the others. The summary at the end names each one, and the exit code is 1 if any failed.
 
-A session has 5 turns and 3 minutes; with skills a whole run, all its sessions together, has 30 turns and 12 minutes. A build or test run has 10 minutes. `--max-turns`, `--session-minutes`, `--build-minutes` and `--ticket` change these for one call. The benchmark's own limits stay. Every call runs everything afresh and keeps its results in `bench-results/rehearsal/`, which the report and the stages do not read. A stored run of a failed setup has its transcripts and `requests.log` there, a stopped one `stopped.jsonl`.
+A session has 5 turns and 3 minutes; with skills a whole run, all its sessions together, has 30 turns and 12 minutes. A build or test run has 10 minutes. `--max-turns`, `--session-minutes`, `--build-minutes` and `--ticket` change these for one call. The benchmark's own limits stay. Every call runs everything afresh and keeps its results in `bench-results/rehearsal/`, which the report and the stages do not read. A stored run of a failed setup has its transcripts and `requests.log` there. A stopped run keeps its files under `unfinished/` in its run folder there: the transcripts, `stopped.jsonl` (the last one) and `change.diff`.
 
 ## The first stage
 
