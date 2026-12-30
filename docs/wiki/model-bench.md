@@ -138,9 +138,15 @@ Checked in a Linux cloud session on 30 Dec 2026, outside a sandbox: one session 
 | Wrapper | Version | `AGENTS.md` in the first request | A skill's text after the skill tool | Tools offered |
 |---|---|---|---|---|
 | OpenCode | 1.19.6 | yes | yes | `bash`, `edit`, `glob`, `grep`, `read`, `skill`, `todowrite`, `write` |
+| Qwen Code | 0.32.0 | yes | yes | `edit`, `glob`, `grep_search`, `read_file`, `run_shell_command`, `skill`, `tool_call`, `tool_search`, `write_file` |
 
 - OpenCode brings a skill of its own, `customize-opencode`. The runner's settings refuse it: it is not in the list the model sees, and loading it fails.
 - A call of the `task` tool, which starts subagents, was answered as an unknown tool, and no request came from it.
 - The only other host OpenCode asked was `registry.npmjs.org`, as without skills.
+- For Qwen Code the folder held only the files the with-skills copy takes, not a whole clone, and the session was started by `QwenSkillsLaunch`.
+- Qwen Code does not read `.claude/skills`. It reads `.agents/skills` of its home folder, where the runner copies them. Its bundled skills are turned off by `skills.disabledLevels`: loading one fails.
+- Qwen Code started the server of a `.mcp.json` planted in the copy. With `mcp.excluded` it did not. A hook in the copy's `.claude/settings.json` did not run. The copy has neither file unless a session writes it.
+- A call of Qwen Code's `agent` tool was refused, directly and through `tool_call`, and no request came from it.
+- Qwen Code asked no other host.
 
 [Back to wiki home](../README.md)
