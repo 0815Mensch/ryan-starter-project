@@ -29,22 +29,23 @@ public sealed class RoleSessions(
             SkillCopy.PointAtOriginInSandbox(workspace);
         }
 
-        Limits limits = options.Limits with
-        {
-            Turns = RequestCap.CountTurns(start.Model, FindSkills(workspace), options.Limits.Turns),
-        };
+        Budget budget = workspace.HasSkills
+            ? new Budget(options.Limits.ForSkills(), record.Spent)
+            : new Budget(options.Limits, new Spent());
         return new RoleSession(
             runner,
-            CreateRequest(start, model, guard, limits),
+            CreateRequest(start, model, guard, budget.Left),
             new GuardedPlace(workspace, guard, wrapper),
-            limits,
+            budget,
             record);
     }
 
-    private static SessionRequest CreateRequest(RoleStart start, LoadedModel model, GuardFiles guard, Limits limits)
-    {
-        CallLimits whole = limits.Left(turnsUsed: 0, timeUsed: TimeSpan.Zero);
-        return new SessionRequest(
+    private static SessionRequest CreateRequest(
+        RoleStart start,
+        LoadedModel model,
+        GuardFiles guard,
+        CallLimits left) =>
+        new SessionRequest(
             Folder: start.Workspace.Root,
             TempFolder: start.Workspace.TempFolder,
             Model: start.Model,
@@ -52,8 +53,8 @@ public sealed class RoleSessions(
             Role: start.Role,
             Prompt: "",
             ResumeId: "",
-            TurnsLeft: whole.Turns,
-            TimeLeft: whole.Time,
+            TurnsLeft: left.Turns,
+            TimeLeft: left.Time,
             ExtraEnvironment: start.Workspace.GitEnvironment,
             SettingsFile: guard.SettingsFile,
             Skills: FindSkills(start.Workspace))
@@ -62,7 +63,6 @@ public sealed class RoleSessions(
             WorkFolder = start.Workspace.WorkFolder,
             Wrapper = start.Setup.LocalWrapper,
         };
-    }
 
     private static SkillSet FindSkills(Workspace workspace) =>
         workspace.HasSkills ? SkillSet.Full : SkillSet.None;

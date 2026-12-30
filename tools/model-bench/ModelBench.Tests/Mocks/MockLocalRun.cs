@@ -39,6 +39,8 @@ internal sealed class MockLocalRun : IAsyncDisposable
 
     public Limits Limits { get; init; } = MockReviewedRun.UsualLimits;
 
+    public ReviewerChoice ReviewerAfterSkills { get; set; } = new NoReviewer();
+
     public int ProxyPort { get; set; }
 
     public MockSandbox Sandbox { get; }
@@ -81,7 +83,10 @@ internal sealed class MockLocalRun : IAsyncDisposable
             _repository.Files,
             new SessionsByModel(Claude, local),
             model => model.IsLocal ? server.LoadAsync(model.Name) : MockSessions.LoadModelAsync(model),
-            new RunOptions(Store, Limits, MockBuildHost.PassingAs(BuildPlace.Sandbox)));
+            new RunOptions(Store, Limits, MockBuildHost.PassingAs(BuildPlace.Sandbox))
+            {
+                ReviewerAfterSkills = ReviewerAfterSkills,
+            });
         return await run.RunAsync(_repository.ReadTicket(), ModelBench.Sessions.Setup.Parse(Setup), repeat: 1);
     }
 

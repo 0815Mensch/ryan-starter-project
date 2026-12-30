@@ -86,12 +86,20 @@ public sealed class SetupTests
 
     [Theory]
     [InlineData("haiku+skills")]
-    [InlineData("haiku/opus+skills")]
     [InlineData("gpt-oss:20b+skills")]
-    [InlineData("haiku/gpt-oss:20b+skills")]
-    [InlineData("gpt-oss:20b/haiku+skills~claude")]
+    [InlineData("gpt-oss:20b+skills~claude")]
     public void Assert_skills_run_with_every_model_in_claude_code(string setup) =>
         Assert.Empty(Setup.Parse(setup).RefuseUnbuilt());
+
+    [Theory]
+    [InlineData("haiku/opus+skills")]
+    [InlineData("haiku/gpt-oss:20b+skills")]
+    [InlineData("gpt-oss:20b/haiku+skills~claude")]
+    public void Assert_a_separate_reviewer_with_skills_is_refused(string setup) =>
+        Assert.Contains(
+            "Not built yet: a setup with skills and a separate reviewer",
+            Setup.Parse(setup).RefuseUnbuilt(),
+            StringComparison.Ordinal);
 
     [Theory]
     [InlineData("haiku+skills", "skills")]
@@ -123,7 +131,6 @@ public sealed class SetupTests
     [InlineData("haiku@low")]
     [InlineData("haiku@low/opus@high")]
     [InlineData("haiku@low+skills")]
-    [InlineData("haiku@low/opus@high+skills")]
-    public void Assert_a_claude_writer_can_run_with_and_without_a_reviewer_and_skills(string setup) =>
+    public void Assert_a_claude_writer_can_run_alone_with_a_reviewer_or_with_skills(string setup) =>
         Assert.Equal("", Setup.Parse(setup).RefuseUnbuilt());
 }

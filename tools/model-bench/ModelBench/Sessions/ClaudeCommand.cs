@@ -10,6 +10,8 @@ public static class ClaudeCommand
 {
     public static readonly IReadOnlyList<string> TemporaryFolderVariables = ["TMPDIR", "TEMP", "TMP"];
 
+    public const string SubagentTool = "Agent";
+
     private const string On = "1";
 
     private static readonly string[] ProgramNames =
@@ -42,6 +44,7 @@ public static class ClaudeCommand
         "--setting-sources", HasSkills(request) ? "project" : "",
         "--strict-mcp-config",
         .. HasSkills(request) ? Array.Empty<string>() : ["--disable-slash-commands"],
+        .. CountsSubagents(request) ? ["--forward-subagent-text"] : Array.Empty<string>(),
         "--tools", ListTools(request),
         .. ListOption("--settings", request.SettingsFile),
         .. ListOption("--resume", request.ResumeId),
@@ -71,6 +74,12 @@ public static class ClaudeCommand
             isolated[name] = request.TempFolder;
         }
 
+        if (CountsSubagents(request))
+        {
+            isolated["CLAUDE_CODE_SUBAGENT_MODEL"] = request.ExactModel;
+            isolated["CLAUDE_CODE_SUBAGENT_MODEL_FORCE"] = On;
+        }
+
         TurnOffExtras(isolated, request.Skills);
         BuildServers.TurnOff(isolated);
         return isolated;
@@ -88,7 +97,7 @@ public static class ClaudeCommand
 
     private static string ListTools(SessionRequest request)
     {
-        string[] skillTools = HasSkills(request) ? ["Skill", "Agent"] : [];
+        string[] skillTools = HasSkills(request) ? ["Skill", SubagentTool] : [];
         return request.Role == Role.Judge
             ? ""
             : string.Join(',', Enum.GetNames<SessionTool>().Concat(skillTools));
@@ -100,6 +109,8 @@ public static class ClaudeCommand
             : request.TurnsLeft.ToString(CultureInfo.InvariantCulture);
 
     private static bool HasSkills(SessionRequest request) => request.Skills == SkillSet.Full;
+
+    private static bool CountsSubagents(SessionRequest request) => HasSkills(request) && !request.Model.IsLocal;
 
     private static string[] ListOption(string name, string value) => value.Length == 0 ? [] : [name, value];
 }
@@ -145,7 +156,14 @@ public record SessionRun(ProcessOutcome Process, Transcript Transcript)
 {
     public virtual int Turns => Transcript.Turns;
 
+    public virtual int Reviews => Transcript.Reviews;
+
     public virtual SessionOutcome Outcome => SessionOutcome.Of(this);
+
+    public static SessionRun Read(SessionRequest request, ProcessOutcome outcome) =>
+        new SessionRun(
+            outcome,
+            Transcript.Read(outcome.Output) with { CountsEveryRequest = request.Skills == SkillSet.Full });
 }
 
 public interface ISessionRunner
@@ -157,8 +175,11 @@ public sealed class ClaudeSessions(IReadOnlyDictionary<string, string> environme
 {
     public async Task<SessionRun> RunAsync(SessionRequest request)
     {
-        ProcessOutcome outcome = await ProcessRunner.RunAsync(ClaudeCommand.Build(request, environment));
-        return new SessionRun(outcome, Transcript.Read(outcome.Output));
+        ProcessRequest command = ClaudeCommand.Build(request, environment);
+        ProcessOutcome outcome = request.Skills == SkillSet.Full
+            ? await ProcessRunner.RunAsync(command, new RequestCounter(request.TurnsLeft).AddAndCheckCap)
+            : await ProcessRunner.RunAsync(command);
+        return SessionRun.Read(request, outcome);
     }
 }
 

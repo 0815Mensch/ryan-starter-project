@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Sessions;
+using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
@@ -92,6 +93,19 @@ public sealed class ClaudeCommandTests : IDisposable
         Assert.DoesNotContain("CLAUDE_CODE_DISABLE_CLAUDE_MDS", command.Environment.Keys);
         Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_BUNDLED_SKILLS"]);
         Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]);
+    }
+
+    [Fact]
+    public void Assert_subagents_of_a_claude_writer_run_on_its_model()
+    {
+        ProcessRequest skilled = Build(CreateRequest() with { Skills = SkillSet.Full });
+        ProcessRequest bare = Build(CreateRequest());
+
+        Assert.Equal("claude-haiku-5-5", skilled.Environment["CLAUDE_CODE_SUBAGENT_MODEL"]);
+        Assert.Equal("1", skilled.Environment["CLAUDE_CODE_SUBAGENT_MODEL_FORCE"]);
+        Assert.Contains("--forward-subagent-text", skilled.Arguments);
+        Assert.DoesNotContain("CLAUDE_CODE_SUBAGENT_MODEL", bare.Environment.Keys);
+        Assert.DoesNotContain("--forward-subagent-text", bare.Arguments);
     }
 
     [Fact]
@@ -235,17 +249,7 @@ public sealed class ClaudeCommandTests : IDisposable
         command.Arguments.SkipWhile(argument => argument != name).ElementAt(1);
 
     [UnsupportedOSPlatform("windows")]
-    private Dictionary<string, string> WriteMockClaude(string script)
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock is a shell script.");
-        string program = Path.Combine(_programs.Path, "claude");
-        TestFile.WriteProgram(program, $"#!/bin/sh\n{script}\n");
-        string path = Environment.GetEnvironmentVariable("PATH") ?? "";
-        return new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["PATH"] = _programs.Path + Path.PathSeparator + path,
-        };
-    }
+    private Dictionary<string, string> WriteMockClaude(string script) => MockClaude.Write(_programs.Path, script);
 
     private SessionRequest CreateRequest() => new SessionRequest(
         Folder: _work.Path,

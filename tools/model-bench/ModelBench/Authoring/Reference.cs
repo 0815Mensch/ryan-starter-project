@@ -12,7 +12,7 @@ public sealed class Reference(RepositoryFiles files, SolverSessions sessions, Ru
 
     private const int OnlyRun = 1;
 
-    public static readonly Setup SolvingSetup = Setup.Parse("fable@high/fable@high+skills");
+    public static readonly Setup SolvingSetup = Setup.Parse("fable@high+skills");
 
     private readonly Grader _grader = new Grader(files, options.BuildHost);
 
@@ -69,7 +69,11 @@ public sealed class Reference(RepositoryFiles files, SolverSessions sessions, Ru
     private async Task<ReferenceResult> SolveAsync(Ticket ticket)
     {
         ResultStore.EmptyRun(LocateRun(ticket));
-        TicketRun run = new TicketRun(files, sessions.Runner, sessions.ResolveModelAsync, options);
+        TicketRun run = new TicketRun(
+            files,
+            sessions.Runner,
+            sessions.ResolveModelAsync,
+            options with { ReviewerAfterSkills = new WithReviewer(SolvingSetup.Writer) });
         RepeatedRuns runs = new RepeatedRuns(run, options, sessions.Time, log);
         return await runs.RunAsync(ticket, SolvingSetup, OnlyRun) is [RunResult result]
             ? await JudgeAsync(ticket, result)

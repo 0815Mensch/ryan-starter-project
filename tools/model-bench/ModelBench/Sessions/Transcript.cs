@@ -15,7 +15,17 @@ public sealed record Transcript(
 {
     private const string NoModel = "<synthetic>"; // Claude Code names it in messages it wrote itself.
 
-    public int Turns => ResultEvent is JsonElement result ? (int)result.ReadInteger("num_turns") : Messages.Count;
+    private const string ReviewSkill = "review-pass";
+
+    public bool CountsEveryRequest { get; init; }
+
+    public int Turns => ResultEvent is JsonElement result && !CountsEveryRequest
+        ? (int)result.ReadInteger("num_turns")
+        : Messages.Count;
+
+    public int Reviews => ToolCalls.Count(call =>
+        call.Name == ClaudeCommand.SubagentTool
+        && call.Input.ReadText("prompt").Contains(ReviewSkill, StringComparison.Ordinal));
 
     public static Transcript Read(string output)
     {

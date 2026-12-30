@@ -15,6 +15,10 @@ public sealed class RunRecord(string runFolder) : IDisposable
 
     public SessionTotals Totals { get; } = new SessionTotals();
 
+    public Spent Spent { get; } = new Spent();
+
+    public int WriterReviews { get; private set; }
+
     public IReadOnlyList<string> Flags => [.. _flags.Distinct(StringComparer.Ordinal)];
 
     public TemporaryFolder CreateFolder(string label)
@@ -33,6 +37,7 @@ public sealed class RunRecord(string runFolder) : IDisposable
             Totals.AddServerUsage(role, local.Model, local.Usage);
         }
 
+        WriterReviews += role == Role.Writer ? run.Reviews : 0;
         _transcripts.Add(run.Process.Output);
         _flags.AddRange(flags);
     }

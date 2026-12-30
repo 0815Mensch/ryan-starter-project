@@ -6,7 +6,7 @@ public static class CommandChain
 {
     private const string TimeoutOption = "--timeout";
 
-    private static readonly string[] ReadingPrograms = ["ls", "cat", "grep", "head", "tail", "wc"];
+    private static readonly string[] ReadingPrograms = ["ls", "cat", "grep", "head", "tail", "wc", "sha256sum"];
 
     public static ShellDecision Judge(string command, ShellScope scope, string currentFolder)
     {

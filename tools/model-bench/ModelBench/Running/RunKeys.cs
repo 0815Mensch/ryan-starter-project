@@ -26,7 +26,7 @@ public sealed class RunKeys(
                 Writer: writer.ExactId,
                 Reviewer: reviewer.ExactId,
                 Subagents: setup.UsesSkills ? await ResolveSubagentsAsync() : SubagentIds.None),
-            Limits: limits,
+            Limits: setup.UsesSkills ? limits.ForSkills() : limits,
             Place: place,
             ContextTokens: largestContextSize,
             RuleSources: RuleSource.ReadEmbedded())
