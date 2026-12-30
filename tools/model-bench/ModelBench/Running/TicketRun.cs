@@ -64,11 +64,13 @@ public sealed class TicketRun
         ReviewOutcome reviewed = await ReviewAsync(planned, writer, written, record);
         return reviewed switch
         {
-            Reviewed => await StoreAsync(planned, record, reviewed, await GradeAsync(ticket, writer, record)),
+            Reviewed => await StoreAsync(planned, record, reviewed, await GradeAsync(ticket, writer)),
             Ended { Why: ModelFailed failed } =>
                 await StoreAsync(planned, record, reviewed, DescribeUngraded(writer, failed)),
             Ended { Why: UsageLimited limited } =>
                 await KeepTranscriptAsync(runFolder, record, new Waiting(limited.ResetsAt)),
+            Ended { Why: GuardHole hole } =>
+                await KeepHoleAsync(runFolder, record, hole),
             Ended { Why: Broken broken } =>
                 await KeepTranscriptAsync(runFolder, record, new Stopped(broken.Reason)),
             _ => throw new UnreachableException(),
@@ -107,7 +109,7 @@ public sealed class TicketRun
         };
     }
 
-    private async Task<Work> GradeAsync(Ticket ticket, RoleSession writer, RunRecord record)
+    private async Task<Work> GradeAsync(Ticket ticket, RoleSession writer)
     {
         TakenOver work = writer.HandOver();
         TimeSpan buildLimit = TimeSpan.FromMinutes(_options.Limits.BuildMinutes);
@@ -115,7 +117,7 @@ public sealed class TicketRun
         return new Work(
             work.Copy.DiffFromStart(),
             grade with { HasTouchedRules = grade.HasTouchedRules || work.HasTouchedRules },
-            RunResult.ReasonFor(grade, record.Flags));
+            grade.FailReason);
     }
 
     private static Work DescribeUngraded(RoleSession writer, ModelFailed failed)
@@ -150,6 +152,12 @@ public sealed class TicketRun
         Directory.CreateDirectory(runFolder);
         await record.SaveLastTranscriptAsync(Path.Combine(runFolder, "stopped.jsonl"));
         return outcome;
+    }
+
+    private async Task<ThrownOut> KeepHoleAsync(string runFolder, RunRecord record, GuardHole hole)
+    {
+        await _options.Store.Holes.SaveAsync(runFolder, record, hole.Calls);
+        return new ThrownOut(hole.Calls);
     }
 
     private static RunResult RecordWorkflow(RunResult result, Setup setup, RunRecord record, Work work)
@@ -233,3 +241,6 @@ public sealed record Waiting(DateTimeOffset ResetsAt)
     : TicketRunOutcome("Usage limit reached, nothing stored.");
 
 public sealed record Stopped(string Reason) : TicketRunOutcome($"Stopped, nothing stored: {Reason}");
+
+public sealed record ThrownOut(IReadOnlyList<string> Calls) : TicketRunOutcome(
+    $"Nothing stored, a hole in the guard let through: {string.Join(", ", Calls)}");

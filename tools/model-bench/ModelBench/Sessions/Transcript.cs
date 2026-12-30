@@ -54,7 +54,7 @@ public sealed record Transcript(
             SessionId: init.ReadText("session_id"),
             WrapperVersion: init.ReadText("claude_code_version"),
             ToolCalls: [.. messages.SelectMany(ReadToolCalls)],
-            ToolResults: [.. SelectMessages(events, "user").SelectMany(ReadToolResults)],
+            ToolResults: [.. SelectType(events, "user").SelectMany(ReadToolResults)],
             Messages: ReadUsage(messages),
             ResultEvent: SelectType(events, "result").Cast<JsonElement?>().LastOrDefault(),
             RateLimit: SelectType(events, "rate_limit_event").Select(ReadRateLimit).LastOrDefault(),
@@ -82,12 +82,19 @@ public sealed record Transcript(
         SelectType([.. message.ReadList("content")], "tool_use")
             .Select(block => new ToolCall(block.ReadText("id"), block.ReadText("name"), block.Find("input")));
 
-    private static IEnumerable<ToolResult> ReadToolResults(JsonElement message) =>
-        SelectType([.. message.ReadList("content")], "tool_result")
+    private static IEnumerable<ToolResult> ReadToolResults(JsonElement entry)
+    {
+        HashSet<string> refused = entry.ReadList("tool_result_meta")
+            .Where(meta => meta.ReadText("non_execution_kind").Length > 0)
+            .Select(meta => meta.ReadText("id"))
+            .ToHashSet(StringComparer.Ordinal);
+        return SelectType([.. entry.Find("message").ReadList("content")], "tool_result")
             .Select(block => new ToolResult(CallId: block.ReadText("tool_use_id"), Text: block.ReadText("content"))
             {
                 IsError = block.Find("is_error").ValueKind == JsonValueKind.True,
+                IsRefused = refused.Contains(block.ReadText("tool_use_id")),
             });
+    }
 
     private static MessageUsage[] ReadUsage(JsonElement[] messages) =>
     [
@@ -134,7 +141,13 @@ public sealed record ToolCall(string Id, string Name, JsonElement Input);
 
 public sealed record ToolResult(string CallId, string Text)
 {
+    public const string NotTaken = "<tool_use_error>"; // Claude Code did not take the call as it was written.
+
     public bool IsError { get; init; }
+
+    public bool IsRefused { get; init; }
+
+    public bool DidNotRun => IsRefused || Text.StartsWith(NotTaken, StringComparison.Ordinal);
 }
 
 public sealed record MessageUsage(string Id, string Model, TokenCount Tokens);

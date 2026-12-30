@@ -17,8 +17,6 @@ public static class GuardHook
 
     private const string CommandField = "command";
 
-    private const string RefusedBeforeTheGuard = "<tool_use_error>";
-
     private const string LeftToClaudeCode = "";
 
     private const int Answered = 0;
@@ -70,14 +68,14 @@ public static class GuardHook
     {
         IEnumerable<string> guarded = GuardLog.ReadCalls(logFile).Select(entry => entry.Call.Id);
         IEnumerable<string> started = transcript.ToolResults
-            .Where(result => !result.Text.StartsWith(RefusedBeforeTheGuard, StringComparison.Ordinal))
+            .Where(result => !result.Text.StartsWith(ToolResult.NotTaken, StringComparison.Ordinal))
             .Select(result => result.CallId);
         IEnumerable<string> calls =
             transcript.ToolCalls.Where(call => GuardedTools.Contains(call.Name)).Select(call => call.Id);
         return [.. calls.Intersect(started).Except(guarded)];
     }
 
-    public static IReadOnlyList<string> FindOutsidePaths(
+    public static OutsideCalls FindOutsideCalls(
         Transcript transcript,
         string logFile,
         string workFolder,
@@ -90,13 +88,20 @@ public static class GuardHook
             IsShellClosedIn: wrapper.IsSandbox);
 
         IEnumerable<string> judged = guarded.Select(call => call.Call.Id);
-        ToolCall[] others = [.. transcript.ToolCalls.ExceptBy(judged, call => call.Id)];
-        return
+        IEnumerable<ToolCall> others = transcript.ToolCalls.ExceptBy(judged, call => call.Id);
+        (string Id, string Path)[] outside =
         [
-            .. guarded
-                .SelectMany(call => call.OutsidePaths)
-                .Union(OutsidePaths.FindInCalls(others, scope), StringComparer.Ordinal),
+            .. guarded.SelectMany(call => call.OutsidePaths.Select(path => (call.Call.Id, path))),
+            .. others.SelectMany(call => OutsidePaths.FindInCalls([call], scope).Select(path => (call.Id, path))),
         ];
+        HashSet<string> ran = transcript.ToolResults
+            .Where(result => !result.DidNotRun)
+            .Select(result => result.CallId)
+            .ToHashSet(StringComparer.Ordinal);
+        ILookup<bool, string> paths = outside.ToLookup(call => ran.Contains(call.Id), call => call.Path);
+        return new OutsideCalls(
+            Stopped: [.. paths[false].Distinct(StringComparer.Ordinal)],
+            GotThrough: [.. paths[true].Distinct(StringComparer.Ordinal)]);
     }
 
     private static string ReadCurrentFolder(JsonElement request, ShellScope scope)
@@ -194,3 +199,5 @@ public static class GuardHook
 }
 
 public sealed record GuardFiles(string SettingsFile, string LogFile);
+
+public sealed record OutsideCalls(IReadOnlyList<string> Stopped, IReadOnlyList<string> GotThrough);

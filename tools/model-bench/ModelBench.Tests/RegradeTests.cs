@@ -128,7 +128,7 @@ public sealed class RegradeTests : IDisposable
         await RegradeAsync(PassingSandbox());
 
         Assert.True(ResultStore.TryRead(SandboxFolder, out RunResult? regraded));
-        Assert.True(regraded is { Reason: FailReason.OutsidePath, HasTouchedRules: true });
+        Assert.True(regraded is { Reason: FailReason.None, HasTouchedRules: true });
         Assert.Equal(["Read: /etc/x"], regraded.Flags);
     }
 

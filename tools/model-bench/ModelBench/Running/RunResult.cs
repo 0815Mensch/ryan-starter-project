@@ -1,4 +1,3 @@
-using ModelBench.Grading;
 using ModelBench.Local;
 using ModelBench.Sessions;
 
@@ -39,9 +38,6 @@ public sealed record RunResult(
     public bool WorkflowFollowed { get; init; }
 
     public IReadOnlyList<RoleSurface> LaunchSurfaces { get; init; } = [];
-
-    public static FailReason ReasonFor(Grade grade, IReadOnlyList<string> flags) =>
-        flags.Count == 0 ? grade.FailReason : FailReason.OutsidePath;
 
     public static bool IsSessionLimit(FailReason reason) =>
         reason is FailReason.TurnCap or FailReason.TimeCap or FailReason.ContextLimit;

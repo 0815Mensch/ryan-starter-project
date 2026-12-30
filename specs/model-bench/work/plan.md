@@ -506,12 +506,12 @@ Assert_a_flagged_run_is_stored_as_failed()       // Reason OutsidePath, Flags na
 ### Task 7A: A refused call does not fail a run, a hole throws it out (criteria 12, 13, 15; SFGR-600)
 
 **Files:**
-- Create: `Running/HoleStore.cs`; tests `GuardHoleTests.cs`
-- Modify: `Guard/GuardHook.cs`, `Sessions/Transcript.cs`, `Sessions/SessionOutcome.cs`, `Running/RoleSession.cs`, `Running/TicketRun.cs`, `Running/ReviewTest.cs`, `Running/Regrade.cs`, `Running/RunResult.cs`, `Judging/Report.cs`, `README.md`
+- Create: `Running/HoleStore.cs`, `Judging/ReportCalls.cs`, `Judging/ReportInputs.cs`; tests `GuardHoleTests.cs`
+- Modify: `Guard/GuardHook.cs`, `Sessions/Transcript.cs`, `Sessions/SessionOutcome.cs`, `Running/RoleSession.cs`, `Running/TicketRun.cs`, `Running/ReviewTest.cs`, `Running/Regrade.cs`, `Running/RunResult.cs`, `Judging/Report.cs`, `Running/ResultStore.cs`, `Running/ReviewStore.cs`, `README.md`
 
 **Interfaces:**
-- `GuardHook.FindOutsidePaths(...)` gives `OutsideCalls(IReadOnlyList<string> Stopped, IReadOnlyList<string> GotThrough)`. `ToolResult.DidNotRun`: `non_execution_kind` for its call in the event's `tool_result_meta`, or a `<tool_use_error>` text.
-- `GuardHole(IReadOnlyList<string> Calls) : SessionOutcome`; `HoleStore(string resultsFolder)` with `Save` and `ReadAll`.
+- `GuardHook.FindOutsideCalls(...)` gives `OutsideCalls(IReadOnlyList<string> Stopped, IReadOnlyList<string> GotThrough)`. `ToolResult.DidNotRun`: `non_execution_kind` for its call in the event's `tool_result_meta`, or a `<tool_use_error>` text.
+- `GuardHole(IReadOnlyList<string> Calls) : SessionOutcome`; `HoleStore(string resultsFolder)` with `SaveAsync` and `ReadAll`.
 
 - [ ] **Step 1: Write the failing tests,** for a benchmark run and a reference run: a refused call leaves the grade to decide and is named in the report; a call that got through stores no result, starts no further session, is named as a hole and the next call runs again. A hole ends the call with exit 1 and prints the calls that got through: no further ticket or setup runs, a tier with such a run is not judged, and a stage command treats it as a stop. A call with no result is named with the refused ones and makes no hole. Also a review of the review test with a hole.
 - [ ] **Step 2: Run the tests.** Expected: fail.

@@ -59,11 +59,11 @@ public sealed class GuardedFolderTests : IDisposable
     }
 
     private IReadOnlyList<string> FindFlags(string transcript) =>
-        GuardHook.FindOutsidePaths(
+        GuardHook.FindOutsideCalls(
             Transcript.Read(transcript),
             _files.LogFile,
             _guarded.Scope.WorkFolder,
-            ShellWrapper.None);
+            ShellWrapper.None).Stopped;
 
     private async Task<string> AskGuardAsync<T>(string tool, T input, string currentFolder)
     {

@@ -300,7 +300,7 @@ public sealed class GuardHookTests : IDisposable
         FindOutsidePaths(transcript, ShellWrapper.None);
 
     private IReadOnlyList<string> FindOutsidePaths(Transcript transcript, ShellWrapper wrapper) =>
-        GuardHook.FindOutsidePaths(transcript, _files.LogFile, _guarded.Scope.WorkFolder, wrapper);
+        GuardHook.FindOutsideCalls(transcript, _files.LogFile, _guarded.Scope.WorkFolder, wrapper).Stopped;
 
     private async Task<Finished> StartGuardAsync(string input)
     {

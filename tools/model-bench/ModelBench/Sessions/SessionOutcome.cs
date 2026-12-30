@@ -81,6 +81,8 @@ public sealed record Completed(string Text) : SessionOutcome;
 
 public sealed record ModelFailed(FailReason Reason) : SessionOutcome;
 
+public sealed record GuardHole(IReadOnlyList<string> Calls) : SessionOutcome;
+
 public sealed record UsageLimited(DateTimeOffset ResetsAt) : SessionOutcome
 {
     public static readonly DateTimeOffset UnknownReset = DateTimeOffset.UnixEpoch;
