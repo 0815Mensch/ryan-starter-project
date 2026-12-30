@@ -15,6 +15,9 @@ public sealed class SkilledLimitsTests : IDisposable
     private const string Result =
         """{"type":"result","terminal_reason":"completed","is_error":false,"num_turns":3}""";
 
+    private static readonly string Compaction =
+        FormatSynthetic("This session is being continued from a previous conversation that ran out of context.");
+
     private static readonly Limits OneTurn = MockReviewedRun.UsualLimits with { Turns = 1 };
 
     private readonly TemporaryFolder _work = TemporaryFolder.Create("test-limits");
@@ -27,14 +30,29 @@ public sealed class SkilledLimitsTests : IDisposable
     {
         SessionRequest request = await AskAsync(OneTurn);
 
-        SessionRun atCap = await RunMockClaudeAsync(request, subagentRequests: 3);
-        SessionRun pastCap = await RunMockClaudeAsync(request, subagentRequests: 4);
+        SessionRun atCap = await RunMockClaudeAsync(request, AnswerWithSubagents(3), pauseSeconds: 0);
+        SessionRun pastCap = await RunMockClaudeAsync(request, AnswerWithSubagents(4), pauseSeconds: 60);
 
         Assert.Equal(6, request.TurnsLeft);
         Assert.IsType<Completed>(atCap.Outcome);
         Assert.Equal(6, atCap.Turns);
         Assert.Equal(new ModelFailed(FailReason.TurnCap), pastCap.Outcome);
         Assert.Null(pastCap.Transcript.ResultEvent);
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task Assert_a_compaction_counts_as_a_request_and_a_loaded_skill_does_not()
+    {
+        SessionRequest request = await AskAsync(OneTurn);
+        string[] lines = [.. AnswerWithSubagents(2), FormatSynthetic("Base directory for this skill"), Compaction];
+
+        SessionRun atCap = await RunMockClaudeAsync(request, lines, pauseSeconds: 0);
+        SessionRun pastCap = await RunMockClaudeAsync(request, [.. lines, Compaction], pauseSeconds: 60);
+
+        Assert.IsType<Completed>(atCap.Outcome);
+        Assert.Equal(6, atCap.Turns);
+        Assert.Equal(new ModelFailed(FailReason.TurnCap), pastCap.Outcome);
     }
 
     [Fact]
@@ -69,20 +87,26 @@ public sealed class SkilledLimitsTests : IDisposable
     }
 
     [UnsupportedOSPlatform("windows")]
-    private Task<SessionRun> RunMockClaudeAsync(SessionRequest request, int subagentRequests)
+    private Task<SessionRun> RunMockClaudeAsync(SessionRequest request, string[] lines, int pauseSeconds)
     {
-        string[] answers =
-        [
-            .. Enumerable.Range(1, OwnRequests).Select(number => FormatAnswer($"own-{number}", startedBy: "null")),
-            .. Enumerable.Range(1, subagentRequests)
-                .Select(number => FormatAnswer($"subagent-{number}", startedBy: "\"call\"")),
-        ];
         string output = Path.Combine(_work.Path, "output.jsonl");
-        File.WriteAllLines(output, answers);
+        File.WriteAllLines(output, lines);
         Dictionary<string, string> environment =
-            MockClaude.Write(_work.Path, $"cat '{output}'; sleep 1; echo '{Result}'");
+            MockClaude.Write(_work.Path, $"cat '{output}'; sleep {pauseSeconds}; echo '{Result}'");
         return new ClaudeSessions(environment).RunAsync(request with { Folder = _work.Path });
     }
+
+    private static string[] AnswerWithSubagents(int requests) =>
+    [
+        .. Enumerable.Range(1, OwnRequests).Select(number => FormatAnswer($"own-{number}", startedBy: "null")),
+        .. Enumerable.Range(1, requests)
+            .Select(number => FormatAnswer($"subagent-{number}", startedBy: "\"call\"")),
+    ];
+
+    private static string FormatSynthetic(string text) =>
+        $$$"""
+        {"type":"user","isSynthetic":true,"message":{"content":[{"type":"text","text":"{{{text}}}"}]}}
+        """;
 
     private static string FormatAnswer(string id, string startedBy) =>
         $$$"""

@@ -96,7 +96,7 @@ With `+skills`, as in `haiku@low+skills`, the model works with this repository's
 
 A local model gets the same: its session in the sandbox has the copy's instructions, skills and subagents, which run on that local model too. There the runner's proxy counts the requests and refuses the first one past the cap.
 
-How a Claude session's requests are counted was tried with Claude Code 2.1.358: with `--forward-subagent-text` its output holds every request of a subagent, also of one started by a subagent. Without it the last request of each is missing.
+How a Claude session's requests are counted was tried with Claude Code 2.1.358: with `--forward-subagent-text` its output holds every request of a subagent, also of one started by a subagent. Without it the last request of each is missing. A compaction, of the session or a subagent, is a request too. It has no answer in the output, so the runner counts the summary that follows it.
 
 `+skills` is refused with `--builds bwrap`, where `.git` cannot be written.
 
