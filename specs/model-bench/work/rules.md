@@ -868,3 +868,20 @@ Claude Code needs nothing more: Task 10's arguments inside the sandbox, with `CL
 - The judge of specs is Fable, which also wrote the approved specs, and may favour specs like its own. Its rubric says wording and order are no error.
 - The spec review cases are specs of three one-line bugs and one change across files: short, so a planted defect may be easy to find.
 - A handoff loses what a session had only in its head; that is what the comparison measures. Its caps are those of a continuous run, so more sessions buy no more room.
+
+**66.**
+- The calls are those that start a session of a local model: named setups and the ladder, `--wrappers-skills`, `--finals`, `--review-test`, `--spec-review-test`, `--spec-test` and `--rehearse`. `--rehearse --list` starts none.
+- The local models are those of the call, in any role. All are loaded and checked before the first session, a Claude writer's too.
+- The size is the one the server names for the loaded model, as the runner reads it for the run key. A server that cannot say stops the call, as it does today.
+- The minimum is one fixed number, 64000. Ollama's 64k setting (65536) passes.
+- The message says to set the context length in the Ollama app's settings or with `OLLAMA_CONTEXT_LENGTH`, and names the context size check.
+- A size that changes during a call is not checked again: the run key holds the size (criterion 11).
+
+**69. and 70.**
+- The sizes are 4096, 8192, 16384 and so on, up to 1048576 at most.
+- Wholly on the graphics card means Ollama's `size_vram` is at least `size` (`/api/ps`), read after the load.
+- Where the server loads the model with fewer tokens than asked, the row and the result carry the loaded number.
+- What else is on the graphics card at that moment counts: the answer is for this computer as it is.
+- The last load leaves the model loaded with the check's size. The next request without a size gets the server's setting again.
+
+**71.** A load that fails with a size above 4096 is no error: it ends the check, and the largest size before it counts.
