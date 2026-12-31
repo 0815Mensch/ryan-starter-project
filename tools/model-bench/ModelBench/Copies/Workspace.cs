@@ -233,7 +233,7 @@ public sealed class Workspace
         if (start.Spec == StartSpec.Approved)
         {
             Ticket.ThrowIfSpecMissing([start.Ticket]);
-            CopyWithLf(start.Ticket.SpecFile, Path.Combine(root, "specs", start.Ticket.Name, "spec.md"));
+            CopyWithLf(start.Ticket.SpecFile, Path.Combine(root, Ticket.LocateSpecInCopy(start.Ticket.Name)));
         }
 
         foreach (string file in ListSkillFiles(start))

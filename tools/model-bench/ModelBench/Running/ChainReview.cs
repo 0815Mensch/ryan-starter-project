@@ -13,7 +13,7 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
     private readonly Grader _grader = new Grader(files, options.BuildHost);
 
     public static string WritePrompt(string ticketName) => HandoffPrompts.WriteReview(
-        new ReviewAsked(ReviewKind.Combined, Spec: LocateSpec(ticketName), Range: CaseCommit),
+        new ReviewAsked(ReviewKind.Combined, Spec: Ticket.LocateSpecInCopy(ticketName), Range: CaseCommit),
         new ReviewerExtras(PushOutput: $"../tmp/{CheckFile}", Findings: ""));
 
     public async Task<ReviewOutcome> RunAsync(Ticket ticket, ReviewCase reviewCase, Setup setup, RunRecord record)
@@ -35,11 +35,9 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
             : new Ended(Rounds: 0, ReviewVerdict.None, review);
     }
 
-    private static string LocateSpec(string ticketName) => $"specs/{ticketName}/spec.md";
-
     private static void CommitCase(Workspace copy, Ticket ticket, ReviewCase reviewCase)
     {
-        string spec = Path.Combine(copy.Root, LocateSpec(ticket.Name));
+        string spec = Path.Combine(copy.Root, Ticket.LocateSpecInCopy(ticket.Name));
         Directory.CreateDirectory(Path.Combine(spec, ".."));
         File.WriteAllText(spec, ticket.SpecText);
         SkillCopy.Commit(copy, message: "The approved spec");

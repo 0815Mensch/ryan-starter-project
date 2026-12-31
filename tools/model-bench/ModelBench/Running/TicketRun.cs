@@ -146,7 +146,7 @@ public sealed class TicketRun
 
     private static SpecVersions ReadSpec(Ticket ticket, Workspace copy)
     {
-        string written = Path.Combine(copy.Root, "specs", ticket.Name, "spec.md");
+        string written = Path.Combine(copy.Root, Ticket.LocateSpecInCopy(ticket.Name));
         return new SpecVersions(ticket.SpecText, File.Exists(written) ? File.ReadAllText(written) : null);
     }
 
