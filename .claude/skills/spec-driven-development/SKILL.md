@@ -47,7 +47,12 @@ This first spec is what you build from. Debugging probes and trial changes that 
 
 Size slices, and report a spec that needs several PRs, as handling-tickets, "Structure", says.
 
-Every criterion is testable and covered by a slice. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default and list it under Scope as an assumption.
+Every criterion is testable and covered by a slice. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default. A default for a question the user must decide goes under Scope in its own list of open decisions, each with the default picked; any other default is listed under Scope as an assumption.
+
+A good criterion, in plain words:
+- One behaviour per criterion. Split one that joins two with "and".
+- An edge case gets its own criterion only when getting it wrong would matter to the user or the data.
+- No implementation detail: no class, file, method or library names. Say what the user sees or what the system returns.
 
 ## 2. Review spec
 Spec review with reviewing-work, until a clean pass. Apply the findings to the spec (for a small change, its plan too: see "Size and slices").
