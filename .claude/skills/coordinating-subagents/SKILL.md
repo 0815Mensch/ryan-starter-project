@@ -167,7 +167,7 @@ Research: drop `Edit only`, `Check`, `Commit`, `Reviews`, `PR`, `Before READY` a
 
 A session's PR: archive the session at once, as it is idle ("Pull requests and branches").
 
-- Before it is listed for the user: list its changed file names, no diff (`gh api 'repos/{owner}/{repo}/pulls/<n>/files?per_page=100' --jq '.[].filename'`), and compare them with `Edit only`. A file outside it, or a changed `specs/*/spec.md` whose approval is not recorded and that spec-driven-development, "The user's approval", does not exempt: the PR is not listed; the user decides.
+- Before it is listed for the user: list its changed file names, no diff (`gh api 'repos/{owner}/{repo}/pulls/<n>/files?per_page=100' --jq '.[].filename'`), and compare them with `Edit only`. A file outside it, or a changed `specs/*/spec.md` with no approval recorded that spec-driven-development, "The user's approval", does not exempt: the PR is not listed; the user decides.
 - Then check CI, its review table comments (not for an exact-text change, reviewing-work) and its Proof of testing comment for the last commit (reviewing-work, "Before calling a PR ready"), compare the table the review comments add up to and the description with `Done when`, without reading the diff;
 - if something is missing or unclear, send a fresh reviewer.
 - Do not run its reviews again.

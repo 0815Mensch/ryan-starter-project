@@ -19,7 +19,7 @@ With `Task:` in the prompt, read of the plan only its header (all before the
 first task) and those tasks, and judge only the criteria those slices'
 `tests:` parts name.
 
-With `Approval:` in the prompt, judge spec criteria changes as kinds.md (code) says; "none" means no approval.
+With `Approval:` in the prompt, judge spec criteria as kinds.md (code) says.
 
 Apply only the section for the given kind. Kind docs: the section below.
 Every other kind: also read [kinds.md](kinds.md) and apply its section for
@@ -64,7 +64,8 @@ Verdict: Clean, or Not clean. Critical or Important means Not clean.
 ## Kind: docs
 
 For a change of documents only. Nothing else is read for it: no kinds.md, no
-coding-guidelines, no break test, and no Branches line.
+coding-guidelines, no break test, and no Branches line. A change of a spec's
+criteria is not this kind (reviewing-work, "Kinds of review"): it gets code.
 
 The change is only text in `.md` files. Read each changed section whole, not
 only the diff. No test is due and nothing is broken on purpose: a missing test
