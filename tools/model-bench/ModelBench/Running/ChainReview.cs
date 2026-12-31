@@ -16,6 +16,15 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
         new ReviewAsked(ReviewKind.Combined, Spec: Ticket.LocateSpecInCopy(ticketName), Range: CaseCommit),
         new ReviewerExtras(PushOutput: $"../tmp/{CheckFile}", Findings: ""));
 
+    public async Task<ReviewOutcome> RunAsync(Ticket ticket, ReviewCase reviewCase, Setup setup, RunRecord record)
+    {
+        Workspace copy = Workspace.Create(files, ticket, record.CreateFolder("review"), setup.NeededCopy);
+        CommitCase(copy, ticket, reviewCase);
+        await WriteCheckAsync(ticket, copy);
+        ReviewerTask task = new ReviewerTask(ticket, setup, copy, WritePrompt(ticket.Name));
+        return await AskFreshReviewerAsync(sessions, record, task);
+    }
+
     public static async Task<ReviewOutcome> AskFreshReviewerAsync(
         RoleSessions sessions,
         RunRecord record,
@@ -40,15 +49,6 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
         string file = Path.Combine(copy.Root, path);
         Directory.CreateDirectory(Path.Combine(file, ".."));
         File.WriteAllText(file, text);
-    }
-
-    public async Task<ReviewOutcome> RunAsync(Ticket ticket, ReviewCase reviewCase, Setup setup, RunRecord record)
-    {
-        Workspace copy = Workspace.Create(files, ticket, record.CreateFolder("review"), setup.NeededCopy);
-        CommitCase(copy, ticket, reviewCase);
-        await WriteCheckAsync(ticket, copy);
-        ReviewerTask task = new ReviewerTask(ticket, setup, copy, WritePrompt(ticket.Name));
-        return await AskFreshReviewerAsync(sessions, record, task);
     }
 
     private static void CommitCase(Workspace copy, Ticket ticket, ReviewCase reviewCase)
