@@ -738,7 +738,7 @@ Story: a member holds at most 3 tools, open loans and reservations together, whe
 
 ### Task 23R: The first run (choice A, decided 27 Dec 2026)
 
-No pull request. Needs every task of stage 1 merged and a computer with Claude Code signed in, the .NET SDK and git: a cloud session (README, "In a cloud session"). Builds, tests and the models' shell run in bubblewrap there.
+No pull request. Needs every task of stage 1 merged; since 31 Dec 2026 also Tasks 59, 60, 63 to 65 and the specs of its four tickets from Task 68; and a computer with Claude Code signed in, the .NET SDK and git: a cloud session (README, "In a cloud session"). Builds, tests and the models' shell run in bubblewrap there.
 
 - [ ] `apt-get update && apt-get install -y bubblewrap` and `dotnet restore tools/model-bench/project/Toolshed.slnx`.
 - [ ] `sh .githooks/check`, then `-- --self-test --builds bwrap`. Expected: the four first tickets `Ready`.
@@ -2130,6 +2130,7 @@ Assert_the_prompt_without_skills_holds_the_ticket_and_then_the_spec()
 Assert_the_brief_names_the_approved_spec_and_asks_for_none()
 Assert_the_bench_review_prompt_holds_the_spec()
 Assert_the_review_test_with_skills_commits_the_approved_spec()
+Assert_a_changed_spec_outdates_a_review_of_the_review_test()
 ```
 
 - [ ] Commit `<KEY> Model benchmark: prompts name the approved spec`.
@@ -2189,6 +2190,7 @@ Assert_a_spec_test_stores_the_spec_the_session_wrote()
 Assert_a_session_without_a_spec_file_is_stored_as_failed()
 Assert_the_spec_writers_copy_and_prompt_hold_no_approved_spec()
 Assert_a_new_approved_spec_outdates_no_spec_run()
+Assert_a_spec_run_with_a_hole_in_the_guard_stores_nothing()
 ```
 
 - [ ] Commit `<KEY> Model benchmark: one run of the spec test`.
@@ -2197,7 +2199,7 @@ Assert_a_new_approved_spec_outdates_no_spec_run()
 
 **Files:**
 - Create: `SpecTestCommand.cs`; test `SpecTestCommandTests.cs`
-- Modify: `CommandLine.cs` (already over 300 lines: only the call of `SpecTestCommand`), `RunCommand.cs`, `../README.md`
+- Modify: `CommandLine.cs` (already over 300 lines: only the call of `SpecTestCommand`), `RunCommand.cs`, `Running/StartCheck.cs`, `../README.md`
 
 **Interfaces:**
 - Consumes: `SpecRun.RunAsync`, `StartCheck`.
@@ -2210,6 +2212,7 @@ Assert_each_setup_runs_every_ticket_or_the_named_ones_3_times()
 Assert_a_reviewer_without_skills_is_refused()
 Assert_a_current_spec_run_is_not_made_again()
 Assert_the_start_check_comes_before_the_first_session()
+Assert_the_start_check_of_a_spec_test_asks_for_no_approved_spec()
 ```
 
 - [ ] Commit `<KEY> Model benchmark: the spec test command`.
@@ -2252,6 +2255,7 @@ Assert_a_clean_spec_is_stored_in_the_ticket_folder()
 Assert_fable_fixes_and_a_fresh_session_reviews_again()
 Assert_4_reviews_not_clean_a_blocked_reply_or_no_file_store_nothing()
 Assert_an_existing_spec_is_never_overwritten()
+Assert_the_start_check_runs_for_a_ticket_that_has_no_spec_yet()
 ```
 
 - [ ] Commit `<KEY> Model benchmark: Fable writes a reference spec`.
@@ -2271,6 +2275,7 @@ Assert_an_existing_spec_is_never_overwritten()
 ```csharp
 Assert_the_judge_gets_the_approved_spec_named_as_such_and_the_others_by_letter()
 Assert_a_spec_is_scored_once_and_again_when_the_approved_spec_changes()
+Assert_the_judge_sees_no_design_slices_or_plan()
 Assert_the_specs_of_a_ticket_without_an_approved_spec_are_left_and_named()
 ```
 
@@ -2291,6 +2296,7 @@ Assert_the_specs_of_a_ticket_without_an_approved_spec_are_left_and_named()
 ```csharp
 Assert_the_spec_part_shows_runs_specs_mean_score_and_tokens()
 Assert_a_run_without_a_spec_is_not_in_the_mean()
+Assert_refused_calls_and_holes_of_the_spec_test_are_named()
 Assert_the_spec_test_changes_no_figure_of_the_writing_test()
 ```
 
@@ -2300,7 +2306,7 @@ Assert_the_spec_test_changes_no_figure_of_the_writing_test()
 
 **Files:** Create `tools/model-bench/tickets/<name>/spec.md` for all 15; modify `docs/wiki/model-bench.md` (a link to each). Needs Task 65.
 
-- [ ] `-- --reference-spec`. A person checks each against criterion 48: no design, no name the ticket does not give, no cause in tier 5, nothing a hidden test contradicts.
+- [ ] `-- --reference-spec`. A person checks each against criterion 48: no design, no name that neither the ticket nor the project has, no cause in tier 5, nothing a hidden test contradicts.
 - [ ] One pull request with the 15 specs. **The user approves them by merging it**; a change the user wants is made in it first. Commit `<KEY> Model benchmark: the approved specs`.
 
 ### Task 69: All references new from the approved specs (criteria 13, 27, 53)

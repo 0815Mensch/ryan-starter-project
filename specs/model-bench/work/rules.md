@@ -106,7 +106,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given a finished run, then it is not run again,
   - unless
-    - the ticket, its approved spec (writing runs only; a spec test's run never sees it), its start, hidden tests (writing runs only), build rules, skills, writer or review prompt, limits, context size or exact model ID have changed,
+    - the ticket, its approved spec (every run and review but the spec test's, whose runs never see it), its start, hidden tests (writing runs only), build rules, skills, writer or review prompt, limits, context size or exact model ID have changed,
     - or the shell list or grading rules,
     - for a local role the runner's proxy rules and the wrapper's start arguments and settings,
     - or with skills `CLAUDE.md`, `AGENTS.md`, `.claude`, `.githooks`, the `tools/` scripts or the exact ID behind a model name that the skills give subagents
@@ -137,7 +137,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - A call with such a path that got through is a hole in the guard: it has a result in the transcript that is neither a refusal in Claude Code's record of the call (`tool_result_meta`, `non_execution_kind`) nor a `<tool_use_error>`.
 - A call with no result, cut off with its session, is named with the refused ones: nothing shows that it got through.
 - After a session with a hole the run ends and no further session starts.
-- Nothing is stored as its result, the calls and the transcripts are kept under `guard-holes/` in the result folder (of the references: in theirs), where no later run empties them, and the report names the hole until a person deletes that folder.
+- Nothing is stored as its result, the calls and the transcripts are kept under `guard-holes/` in the result folder (of the references, the reference specs and the spec test: in theirs), where no later run empties them, and the report names the hole until a person deletes that folder.
 - A later call finds no result and makes the run again.
 - The call prints what got through and that nothing is stored, and a hole is handled as a stop of criterion 9 in every way: it ends the call (criterion 5: a tier with such a run is not judged, exit 1), and a stage command tries it again as it does a stop.
 - Reading the .NET install folders is no such path: the roots are that of the .NET running the guard, `/usr/share/dotnet`, `/usr/lib/dotnet` and `~/.dotnet`;
@@ -196,7 +196,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 **48.**
 
 - The approved spec is `tools/model-bench/tickets/<name>/spec.md`, LF line ends. It is approved when it is on `main`: the user approves it by merging the pull request that adds it, and may have it changed there first.
-- It says what must be true: Description, Scope and Acceptance criteria with their edge cases. No Design or Slices, no file, class or method name that neither the ticket nor the project's code gives a user of it, and for a tier 5 ticket no cause of the bug.
+- It says what must be true: Description, Scope and Acceptance criteria with their edge cases. No Design or Slices, no file, class or method name that neither the ticket nor the project already has, and for a tier 5 ticket no cause of the bug.
 - It asks for nothing that the hidden tests contradict and for nothing outside the ticket.
 - A call that needs it for a ticket that has none stops before any session and names the tickets. `--reference-spec`, `--spec-test`, `--self-test`, `--report` and `--regrade` need none; `--judge` leaves the specs of a ticket without one unscored and says so.
 - A run without skills gets it in its prompt, after the ticket, and as the file of criterion 3; a run with skills gets it as that file, which the brief names (criterion 35).
@@ -216,7 +216,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - The copy is the ticket's start as criterion 3 says, without the approved spec, hidden tests and reference.
 - Without skills the prompt is `tools/model-bench/spec-writer.md` and the ticket: write the spec to `specs/<KEY>/spec.md` with Description, Scope and Acceptance criteria, change no code, and end with at most 6 lines.
 - With skills the prompt is `tools/model-bench/spec-writer-skills.md`: the brief of criterion 35, with these differences. Goal: write the spec of the ticket, and no plan or code. Edit only `specs/`. Done when `specs/<KEY>/spec.md` is there and its spec review is finished. Its Reviews line and its reply are those of criterion 35; the handoff is criterion 37's loop.
-- The result of a run is the file `specs/<KEY>/spec.md` as the session leaves it, committed or not. None, or an empty one, is a failed run, reason `NoSpec`. The limits, waits, stops and stored transcripts are those of a writing run (criteria 9, 10, 16).
+- The result of a run is the file `specs/<KEY>/spec.md` as the session leaves it, committed or not. None, or an empty one, is a failed run, reason `NoSpec`. The limits, waits, stops, stored transcripts, refused calls and holes in the guard are those of a writing run (criteria 9, 10, 12, 16): a run with a hole stores no result and is not scored.
 - With skills the run also stores whether a review of kind `spec` ran and finished (as criterion 41 says it).
 - Its runs are under `bench-results/spec-runs/` (or `spec-runs-local/`, `spec-runs-bwrap/`), and the key is that of criterion 11 with the spec writer prompts, without hidden tests, approved spec or reference.
 
@@ -224,12 +224,13 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given `--judge`, then after the code scores Fable at high effort scores the current specs of the spec test, per ticket in groups of at most 3, under random letters.
 - Its prompt is `tools/model-bench/judge-spec.md` (the rubric of the spec), the ticket, the approved spec under its own heading, named as approved, and the specs.
+- Each spec is shown without its `## Design`, `## Slices` and `## Plan` parts, everything else as written: with skills a spec has them and without it has none, which would show the setup.
 - A wording or order other than the approved spec's is no error. Where a spec adds what the approved one leaves open, that is no error unless it is out of scope or contradicts the approved one.
-- The answer is one line per letter, as for code. A score is stored with its judge session, judge model, spec, ticket, approved spec and rubric, under `bench-results/scores/`.
+- The answer is one line per letter, as for code. A score is stored with its judge session, judge model, the spec as shown, ticket, approved spec and rubric, under `bench-results/scores/`.
 
 **52.**
 
-- Given the report, then a part headed as the spec test's shows per setup and tier: runs made, runs with a spec, failures per reason, the mean score with how many of the specs are scored (`4.5 (8 of 9 scored)`), with skills the runs whose spec review was not finished, the review method and number of reviews, and tokens per role and model as criterion 15.
+- Given the report, then a part headed as the spec test's shows per setup and tier: runs made, runs with a spec, failures per reason, the mean score with how many of the specs are scored (`4.5 (8 of 9 scored)`), with skills the runs whose spec review was not finished, the review method and number of reviews, tokens per role and model, and the calls for a path outside and holes in the guard by name, all as criterion 15.
 - A run without a spec has no score and is not in the mean.
 - It names no winner, decides no tier and adds nothing to the writing test's tables.
 
@@ -412,7 +413,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Given `--review-test` with a list of `model[@level]`, then each reviews each of the 12 cases 3 times without skills, each time in a fresh session that gets what a reviewer gets in a run (criterion 7: bench review prompt, ticket, approved spec, diff, measured check result, its own work folder), and nobody fixes anything.
 - The same call makes the reviews with skills (criterion 34).
 - A reviewer has the tools and shell list it has after a writer of the same kind (a Claude reviewer may build and test), so the figures do not show a Claude reviewer of a local model's work, which only reads.
-- Criteria 8 to 11 hold, a changed case counting like a changed ticket; so do criteria 22 to 24 for a local model.
+- Criteria 8 to 11 hold, a changed case or approved spec counting like a changed ticket; so do criteria 22 to 24 for a local model.
 - Without skills, a local model runs in the wrapper of the recorded winner without skills (criterion 40), or else Claude Code.
 - A review that fails or has no readable verdict is stored as such and finds nothing.
 
@@ -450,6 +451,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Its first paragraph is fixed text: nobody answers questions, so decide and go on;
   - the ticket is the tracker entry;
   - the spec at `specs/<KEY>/spec.md` is approved: write no spec, ask for no spec review, and change nothing in what it asks for;
+  - a small change's plan goes under `## Plan` in that file and needs no review of its own;
   - follow the skills' workflow as any worker does from that spec on, plan, code, reviews and finalize included;
   - `origin` in the copy is all there is of GitHub, so there is no pull request and no comment on one, and no CI;
   - there is no merge either, so each slice goes on top of the last, on the branch the session ends on;
@@ -665,6 +667,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - **Trial sessions**, when a writer or reviewer of the call is a Claude model: one for each mode that the call's Claude sessions use.
   - For setups (`--spec-test` too) these are the modes of the setups with a Claude role; `--reference` and `--reference-spec` are continuous; `--review-test` is without skills and continuous (its reviewer has the full skills).
   - Each is a writer's session of that mode on the start of the call's first named ticket, else of the first ticket, prepared as every session is: the same copy (with skills or without), the same arguments, the real guard, the place's own preparation (in the sandbox and in bubblewrap the build of that start).
+  - The trial session of `--reference-spec` or `--spec-test` has no approved spec, as their runs have none, so it starts on a ticket that has none yet.
   - The model is `haiku` at `low`, but Claude Code talks to a mock model that the runner serves on the loopback, with an empty settings folder and no login.
   - The mock asks for one `Bash` call, `dotnet restore`, and after its result answers `ok`.
   - Its limits are a run's, with 5 turns and 5 minutes for the usual ones.
