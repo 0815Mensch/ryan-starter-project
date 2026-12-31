@@ -1,6 +1,5 @@
 using ModelBench.Authoring;
 using ModelBench.Copies;
-using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
 
@@ -157,13 +156,31 @@ public sealed class SelfTestTests : IDisposable
     }
 
     [Theory]
+    [InlineData("1-1-due-day-fee", true)]
+    [InlineData("1-2-search-capitals", true)]
+    [InlineData("1-3-returned-tool", true)]
+    [InlineData("3-3-loan-limit", true)]
+    [InlineData("2-1-opening-hours", false)]
+    [InlineData("3-1-tool-condition", false)]
+    [InlineData("4-1-reservation-queue", false)]
+    public async Task Assert_review_cases_are_needed_for_the_review_tickets_only(string name, bool needsCases)
+    {
+        _repository.AddTicket(name);
+        Ticket ticket = Assert.Single(Ticket.Find([name], _repository.Files.BenchFolder));
+
+        SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
+
+        Assert.Equal(needsCases, result is NotReady);
+    }
+
+    [Theory]
     [InlineData("planted-1.diff")]
     [InlineData("planted-1.md")]
     [InlineData("planted-2.diff")]
     [InlineData("planted-2.md")]
-    public async Task Assert_the_self_test_rejects_a_first_stage_ticket_without_both_planted_changes(string missing)
+    public async Task Assert_the_self_test_rejects_a_review_ticket_without_both_planted_changes(string missing)
     {
-        string name = FirstStage.TicketNames[0];
+        string name = ReviewTickets.Names[0];
         _repository.AddTicket(name);
         Ticket ticket = _repository.AddPlantedChanges(name);
         File.Delete(Path.Combine(ticket.Folder, missing));

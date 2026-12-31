@@ -10,8 +10,7 @@ using ModelBench.Tests.Mocks;
 namespace ModelBench.Tests;
 
 [UnsupportedOSPlatform("windows")]
-[Collection(UsualProxyPort.Name)]
-public sealed class LocalCommandLineTests : IDisposable
+public sealed class LocalCommandLineTests : IAsyncLifetime
 {
     private static readonly string MockClaude =
         $$"""
@@ -36,6 +35,8 @@ public sealed class LocalCommandLineTests : IDisposable
 
     private readonly MockSbx _sbx;
 
+    private UsualProxyPort? _port;
+
     public LocalCommandLineTests()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock sbx is a shell script.");
@@ -47,12 +48,16 @@ public sealed class LocalCommandLineTests : IDisposable
         WriteProgram("dotnet", "#!/bin/sh\n");
     }
 
-    public void Dispose()
+    public async ValueTask InitializeAsync() => _port = await UsualProxyPort.TakeAsync();
+
+    public ValueTask DisposeAsync()
     {
+        _port?.Dispose();
         _sbx.Dispose();
         _repository.Dispose();
         _programs.Dispose();
         _output.Dispose();
+        return ValueTask.CompletedTask;
     }
 
     [Fact]
@@ -95,7 +100,7 @@ public sealed class LocalCommandLineTests : IDisposable
     {
         await using MockModelServer server = await MockModelServer.StartAsync();
         MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
-        foreach (string ticket in FirstStage.TicketNames)
+        foreach (string ticket in ScreenTickets.Names)
         {
             _repository.AddTicket(ticket);
         }
@@ -107,7 +112,7 @@ public sealed class LocalCommandLineTests : IDisposable
         Assert.True(exitCode == ExitCode.Done, _output.ToString());
         Assert.Contains("| claude | gpt-oss:20b@nothink |", _output.ToString(), StringComparison.Ordinal);
         string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName);
-        Assert.Equal(FirstStage.TicketNames.Count, new ResultStore(results).ReadAll().Count);
+        Assert.Equal(ScreenTickets.Names.Count, new ResultStore(results).ReadAll().Count);
         Assert.True(File.Exists(Path.Combine(results, StageReport.FileName)));
     }
 
@@ -118,7 +123,7 @@ public sealed class LocalCommandLineTests : IDisposable
         MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
         File.Delete(Path.Combine(_programs.Path, "claude"));
         WriteProgram("claude", "#!/bin/sh\nexit 1\n");
-        foreach (string ticket in FirstStage.TicketNames)
+        foreach (string ticket in ScreenTickets.Names)
         {
             _repository.AddTicket(ticket);
         }

@@ -61,7 +61,7 @@ This tests the tickets themselves and runs no model. It takes no setup. It tests
 1. Its start passes the project's check, so that no visible test gives the bug away.
 2. Its hidden tests fail on that start. `Assertion` means they build and a test fails. `MissingMember` means they do not build, and every compile error says that something is not there.
 3. On a copy with `reference.diff` applied, hidden tests and check pass 5 times in a row.
-4. For each of the four tickets of [the first stage](#the-first-stage), and any other with a `planted-1.diff`, its review cases hold.
+4. For each of the review tickets `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`, and any other with a `planted-1.diff`, its review cases hold.
 
 The review cases are three fixed changes a reviewer gets: `clean` is `reference.diff`, and `planted-1` and `planted-2` are `reference.diff` with `planted-1.diff` or `planted-2.diff` applied on it. Each planted change breaks one thing the ticket asks for, and its `planted-<n>.md` says what, in one line that no reviewer sees. The cases hold if both planted changes and their lines are there, each planted case applies and passes the check, and at least one hidden test fails on it. `clean` needs no run of its own: point 3 has tested the reference. [The review test](#the-review-test) uses them.
 
@@ -208,7 +208,7 @@ A session has 5 turns and 3 minutes; with skills a whole run, all its sessions t
 
     dotnet run --project tools/model-bench/ModelBench -- --wrappers claude --models gpt-oss:20b,qwen3:8b
 
-It compares the wrappers on local models: each named wrapper runs each named model once on each of the tickets `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`, without skills or reviewer and with thinking off. Commas separate the names of a list. A Claude model is refused, and no model is picked by default.
+It compares the wrappers on local models: each named wrapper runs each named model once on each of the screen tickets `2-1-opening-hours`, `3-1-tool-condition`, `3-3-loan-limit` and `4-1-reservation-queue`, without skills or reviewer and with thinking off. Commas separate the names of a list. A Claude model is refused, and no model is picked by default.
 
 It then shows a report and saves it as `first-stage.md` in the results folder. Per wrapper and model it gives the passed runs, those without a current result, the failures per reason, the turns (requests to the model server) and the tokens. Per wrapper it lists under "First requests" each different combination of API, tools and sampling fields that its runs' [first requests](#what-a-run-records) had. It says so if differing versions of Ollama were counted together.
 
@@ -220,7 +220,7 @@ A stop, one of the ends that [store nothing](#how-a-run-ends), does not end the 
 
     dotnet run --project tools/model-bench/ModelBench -- --wrappers-skills claude,opencode,codex,pi,goose,qwen --models gpt-oss:20b,qwen3:8b
 
-It compares the named wrappers [with skills](#with-skills), by handoff: each runs each named model once on each ticket of the first stage, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while skills are not built for one of the wrappers. **Skills are built for every wrapper today:** `claude`, `opencode`, `goose`, `codex`, `pi` and `qwen`.
+It compares the named wrappers [with skills](#with-skills), by handoff: each runs each named model once on each screen ticket, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while skills are not built for one of the wrappers. **Skills are built for every wrapper today:** `claude`, `opencode`, `goose`, `codex`, `pi` and `qwen`.
 
 The report is saved as `second-stage.md`. It gives what the first stage's report gives, with the passed runs that [followed the workflow](#with-skills) and those that did not in columns of their own, and the reviews per run. No session has subagents: the requests and tokens of the reviewers' sessions count to the run. It names no winner. A run that stores nothing is handled as in the first stage.
 

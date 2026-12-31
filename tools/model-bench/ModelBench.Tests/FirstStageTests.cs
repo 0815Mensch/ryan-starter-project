@@ -33,7 +33,7 @@ public sealed class FirstStageTests : IDisposable
     public FirstStageTests()
     {
         MockWriterPrompt.Write(_repository.Files);
-        foreach (string ticket in FirstStage.TicketNames)
+        foreach (string ticket in ScreenTickets.Names)
         {
             _repository.AddTicket(ticket);
         }
@@ -58,7 +58,7 @@ public sealed class FirstStageTests : IDisposable
         ];
         string[] expected =
         [
-            .. StageSetups.SelectMany(setup => FirstStage.TicketNames.Select(ticket => $"{setup} {ticket}")),
+            .. StageSetups.SelectMany(setup => ScreenTickets.Names.Select(ticket => $"{setup} {ticket}")),
         ];
         Assert.Equal(expected.Order(StringComparer.Ordinal), runs.Order(StringComparer.Ordinal));
         Assert.Equal(expected.Length, _sessions.Requests.Count);
@@ -97,7 +97,7 @@ public sealed class FirstStageTests : IDisposable
 
         await RunStageAsync(holed, Wrappers);
 
-        int tries = StageSetups.Length * FirstStage.TicketNames.Count * TriesOfOneRun;
+        int tries = StageSetups.Length * ScreenTickets.Names.Count * TriesOfOneRun;
         Assert.Equal(tries, holed.Requests.Count);
         Assert.Equal(tries, new HoleStore(ResultsFolder).ReadAll().Count);
         Assert.Empty(new ResultStore(ResultsFolder).ReadAll());
@@ -113,13 +113,13 @@ public sealed class FirstStageTests : IDisposable
 
         StageReportResult report = await RunStageAsync(sessions, Wrappers);
 
-        Assert.Equal(StageSetups.Length * FirstStage.TicketNames.Count - 1 + TriesOfOneRun, sessions.Requests.Count);
+        Assert.Equal(StageSetups.Length * ScreenTickets.Names.Count - 1 + TriesOfOneRun, sessions.Requests.Count);
         Assert.Equal(
-            StageSetups.Length * FirstStage.TicketNames.Count - 1,
+            StageSetups.Length * ScreenTickets.Names.Count - 1,
             new ResultStore(ResultsFolder).ReadAll().Count);
         Assert.False(report.HasEveryRun);
         Assert.Contains(
-            "gpt-oss=20b@nothink on 1-1-due-day-fee, repeat 1: Nothing stored, a hole in the guard",
+            "gpt-oss=20b@nothink on 2-1-opening-hours, repeat 1: Nothing stored, a hole in the guard",
             report.Markdown,
             StringComparison.Ordinal);
     }
@@ -138,7 +138,7 @@ public sealed class FirstStageTests : IDisposable
         StageReportResult report = await RunStageAsync(MockHoledSessions(), Wrappers);
 
         Assert.Contains("## Runs that stored nothing", report.Markdown, StringComparison.Ordinal);
-        Assert.All(FirstStage.TicketNames, ticket => Assert.Contains(
+        Assert.All(ScreenTickets.Names, ticket => Assert.Contains(
             $"- gpt-oss=20b@nothink on {ticket}, repeat 1: Nothing stored, a hole in the guard",
             report.Markdown,
             StringComparison.Ordinal));
@@ -270,9 +270,9 @@ public sealed class FirstStageTests : IDisposable
 
     private string RunFolderOfPlanned(int planned)
     {
-        Setup setup = new StageCall(Wrappers, Models).ListSetups().ElementAt(planned / FirstStage.TicketNames.Count);
+        Setup setup = new StageCall(Wrappers, Models).ListSetups().ElementAt(planned / ScreenTickets.Names.Count);
         return new ResultStore(ResultsFolder).RunFolder(
-            FirstStage.TicketNames[planned % FirstStage.TicketNames.Count],
+            ScreenTickets.Names[planned % ScreenTickets.Names.Count],
             setup,
             repeat: 1,
             BuildPlace.Sandbox);
@@ -301,12 +301,12 @@ public sealed class FirstStageTests : IDisposable
 
         StageReportResult report = await RunStageAsync(sessions, Wrappers);
 
-        Assert.Equal(StageSetups.Length * FirstStage.TicketNames.Count - 1 + TriesOfOneRun, sessions.Requests.Count);
+        Assert.Equal(StageSetups.Length * ScreenTickets.Names.Count - 1 + TriesOfOneRun, sessions.Requests.Count);
         Assert.Equal(
-            StageSetups.Length * FirstStage.TicketNames.Count - 1,
+            StageSetups.Length * ScreenTickets.Names.Count - 1,
             new ResultStore(ResultsFolder).ReadAll().Count);
         Assert.Contains(
-            "gpt-oss=20b@nothink on 1-1-due-day-fee, repeat 1: Stopped, nothing stored: broken again",
+            "gpt-oss=20b@nothink on 2-1-opening-hours, repeat 1: Stopped, nothing stored: broken again",
             report.Markdown,
             StringComparison.Ordinal);
     }

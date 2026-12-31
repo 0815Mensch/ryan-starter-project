@@ -1,7 +1,18 @@
 namespace ModelBench.Tests;
 
-[CollectionDefinition(Name)]
-public static class UsualProxyPort
+internal sealed class UsualProxyPort : IDisposable
 {
-    public const string Name = "tests that listen on the usual port of the proxy";
+    private static readonly SemaphoreSlim OneListener = new SemaphoreSlim(1, 1);
+
+    private UsualProxyPort()
+    {
+    }
+
+    public static async Task<UsualProxyPort> TakeAsync()
+    {
+        await OneListener.WaitAsync(TestContext.Current.CancellationToken);
+        return new UsualProxyPort();
+    }
+
+    public void Dispose() => OneListener.Release();
 }

@@ -36,6 +36,10 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
     public static MockBuildHost PassingAs(BuildPlace place) =>
         new MockBuildHost(command => Passing.RunAsync(command.Folder, command)) { Place = place };
 
+    // The compiler turns tiered compilation off, which costs seconds in a server that compiles only two projects.
+    public static void StartCompilerQuickly(IDictionary<string, string> environment) =>
+        environment["DOTNET_TieredCompilation"] = "1";
+
     public static Task<BuildRun> BuildQuicklyAsync(ProcessRequest command)
     {
         Dictionary<string, string> environment = new Dictionary<string, string>(command.Environment)
@@ -43,6 +47,7 @@ internal sealed class MockBuildHost(Func<ProcessRequest, Task<BuildRun>> build) 
             ["UseSharedCompilation"] = "true",
             ["SharedCompilationId"] = Guid.NewGuid().ToString("N"),
         };
+        StartCompilerQuickly(environment);
         foreach (string name in ClaudeCommand.TemporaryFolderVariables)
         {
             environment[name] = Path.GetTempPath();

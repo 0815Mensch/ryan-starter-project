@@ -46,7 +46,7 @@ public static class StageReport
         string[] blocks =
         [
             wording.Title,
-            $"{wording.Setups} and with thinking off: {string.Join(", ", FirstStage.TicketNames)}.",
+            $"{wording.Setups} and with thinking off: {string.Join(", ", ScreenTickets.Names)}.",
             WriteTable(rows, call),
             "Turns are requests to the model server, and tokens are counted there, alike for every wrapper.",
             .. wording.Notes,
@@ -56,7 +56,7 @@ public static class StageReport
         ];
         return new StageReportResult(
             string.Join("\n\n", blocks) + "\n",
-            HasEveryRun: Array.TrueForAll(rows, row => row.Runs.Count == FirstStage.TicketNames.Count));
+            HasEveryRun: Array.TrueForAll(rows, row => row.Runs.Count == ScreenTickets.Names.Count));
     }
 
     public static IReadOnlyList<WrapperRuns> Order(IEnumerable<WrapperRuns> wrappers) =>
@@ -83,7 +83,7 @@ public static class StageReport
             {
                 string setup = call.CreateSetup(model, wrapper).FolderName;
                 IEnumerable<StageRun> wanted =
-                    FirstStage.TicketNames.Select(ticket => new StageRun(Setup: setup, Ticket: ticket));
+                    ScreenTickets.Names.Select(ticket => new StageRun(Setup: setup, Ticket: ticket));
                 return new StageRow(wrapper, model, [.. wanted.Where(byRun.ContainsKey).Select(run => byRun[run])]);
             })),
         ];
@@ -134,7 +134,7 @@ public static class StageReport
             WrapperNames.NameOf(row.Wrapper),
             row.Model.ToString(),
             .. FormatPassed(row, call),
-            Format(FirstStage.TicketNames.Count - row.Runs.Count),
+            Format(ScreenTickets.Names.Count - row.Runs.Count),
             ListFailures(row.Runs),
             CountTurns(row.Runs),
             FormatTokens(tokens.Input),
@@ -148,7 +148,7 @@ public static class StageReport
     private static string[] FormatPassed(StageRow row, StageCall call)
     {
         int counted = row.Runs.Count(WrapperRuns.Counts);
-        string ofAll = $"{Format(counted)} of {Format(FirstStage.TicketNames.Count)}";
+        string ofAll = $"{Format(counted)} of {Format(ScreenTickets.Names.Count)}";
         return call.UsesSkills
             ? [ofAll, Format(row.Runs.Count(run => run.IsPassed) - counted)]
             : [ofAll];

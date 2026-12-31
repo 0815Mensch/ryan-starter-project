@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using ModelBench.Copies;
 using ModelBench.Grading;
-using ModelBench.Running;
 using ModelBench.Sessions;
 
 namespace ModelBench.Authoring;
@@ -111,7 +110,7 @@ public sealed partial class SelfTest(
 
     private async Task<SelfTestResult> JudgeCasesAsync(Ticket ticket, Ready ready)
     {
-        bool needsCases = FirstStage.TicketNames.Contains(ticket.Name, StringComparer.Ordinal)
+        bool needsCases = ReviewTickets.Names.Contains(ticket.Name, StringComparer.Ordinal)
             || ReviewCases.HasPlanted(ticket);
         if (!needsCases)
         {
@@ -182,4 +181,10 @@ public enum FailedBy
 {
     Assertion,
     MissingMember,
+}
+
+public static class ReviewTickets
+{
+    public static readonly IReadOnlyList<string> Names =
+        ["1-1-due-day-fee", "1-2-search-capitals", "1-3-returned-tool", "3-3-loan-limit"];
 }

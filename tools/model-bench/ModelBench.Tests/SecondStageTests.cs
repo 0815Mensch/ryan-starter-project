@@ -55,7 +55,7 @@ public sealed class SecondStageTests : IDisposable
         ];
         string[] expected =
         [
-            .. StageSetups.SelectMany(setup => FirstStage.TicketNames.Select(ticket => $"{setup} {ticket}")),
+            .. StageSetups.SelectMany(setup => ScreenTickets.Names.Select(ticket => $"{setup} {ticket}")),
         ];
         Assert.Equal(expected.Order(StringComparer.Ordinal), runs.Order(StringComparer.Ordinal));
         Assert.Equal(expected.Length, _sessions.Requests.Count);
@@ -172,7 +172,7 @@ public sealed class SecondStageTests : IDisposable
         RunResult result = await run.RunToResultAsync();
         StageCall stage = new StageCall(Wrappers, [Models[0]]) { Method = ReviewMethod.Handoff };
 
-        StageReportResult report = Write(stage, [result with { Ticket = FirstStage.TicketNames[0], Key = CurrentKey }]);
+        StageReportResult report = Write(stage, [result with { Ticket = ScreenTickets.Names[0], Key = CurrentKey }]);
 
         Assert.Equal(3, result.ServerRequests);
         Assert.Contains(
