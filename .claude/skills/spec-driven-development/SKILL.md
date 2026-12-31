@@ -49,6 +49,8 @@ Size slices, and report a spec that needs several PRs, as handling-tickets, "Str
 
 Every criterion is testable and covered by a slice. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default. A default for a question the user must decide goes under Scope in its own list of open decisions, each with the default picked; any other default is listed under Scope as an assumption.
 
+A spec for a bug fix or a changed behaviour also has 1 to 3 acceptance criteria that say what still works as before, each tied to an existing or new test. A spec for something wholly new needs none.
+
 A good criterion, in plain words:
 - One behaviour per criterion. Split one that joins two with "and".
 - An edge case gets its own criterion only when getting it wrong would matter to the user or the data.
