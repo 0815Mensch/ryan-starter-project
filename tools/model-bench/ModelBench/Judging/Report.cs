@@ -92,6 +92,7 @@ public static class Report
         [
             "# Model benchmark report",
             .. SayLeftOut(isCurrent[false]),
+            WritingLeaderboard.Write([.. isCurrent[true]]),
             .. rows.Length == 0 && reviews.Length > 0 ? [] : WriteTables(rows),
             .. LocalRunNotes.ListLoads(isCurrent[true]),
             .. reviews,
@@ -99,7 +100,7 @@ public static class Report
             .. ReportCalls.Refused(inputs, isCurrent[true]),
             .. ReportCalls.Holes(inputs.Holes),
         ];
-        return string.Join("\n\n", blocks) + "\n";
+        return string.Join("\n\n", blocks.Where(block => block.Length > 0)) + "\n";
     }
 
     private static IEnumerable<string> SayLeftOut(IEnumerable<RunResult> outdated) =>
@@ -228,7 +229,7 @@ public static class Report
         new Column<T>("Key", line => ShortKey(key(line).Shared)),
     ];
 
-    private static string ShortKey(string shared) => string.Concat(shared.Take(ShownKeyLength));
+    internal static string ShortKey(string shared) => string.Concat(shared.Take(ShownKeyLength));
 
     private static string FormatScore(Row row)
     {
@@ -285,23 +286,15 @@ public static class Report
         return joined.Length == 0 ? NoneNamed : joined;
     }
 
-    private static string Name<T>(T value)
+    internal static string Name<T>(T value)
         where T : struct, Enum => value.ToString().ToLowerInvariant();
 
     private static string Format(int number) => number.ToString(CultureInfo.InvariantCulture);
 
-    private static string FormatTable<T>(Column<T>[] columns, IEnumerable<T> lines)
-    {
-        string[] table =
-        [
-            FormatLine(columns.Select(column => column.Header)),
-            FormatLine(columns.Select(_ => "---")),
-            .. lines.Select(line => FormatLine(columns.Select(column => column.Cell(line)))),
-        ];
-        return string.Join('\n', table);
-    }
-
-    private static string FormatLine(IEnumerable<string> cells) => $"| {string.Join(" | ", cells)} |";
+    private static string FormatTable<T>(Column<T>[] columns, IEnumerable<T> lines) =>
+        RunFigures.FormatTable(
+            [.. columns.Select(column => column.Header)],
+            lines.Select(line => (string[])[.. columns.Select(column => column.Cell(line))]));
 
     private sealed record Column<T>(string Header, Func<T, string> Cell);
 

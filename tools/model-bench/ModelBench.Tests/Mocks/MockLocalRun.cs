@@ -67,18 +67,11 @@ internal sealed class MockLocalRun : IAsyncDisposable
     public static async Task<MockLocalRun> StartAsync(string setup, Limits limits) =>
         new MockLocalRun(await MockModelServer.StartAsync()) { Setup = setup, Limits = limits };
 
-    public async Task<TicketRunOutcome> RunAsync()
-    {
-        WriteRepositoryInputs();
-        using HttpClient client = new HttpClient { BaseAddress = _server.Address };
-        OllamaServer server = new OllamaServer(client);
-        TicketRun run = new TicketRun(
-            _repository.Files,
-            CreateSessions(server),
-            model => LoadModelAsync(server, model),
-            CreateOptions());
-        return await run.RunAsync(_repository.ReadTicket(), ModelBench.Sessions.Setup.Parse(Setup), repeat: 1);
-    }
+    public Task<TicketRunOutcome> RunAsync() => RunAsync((sessions, loadModelAsync) =>
+        new TicketRun(_repository.Files, sessions, loadModelAsync, CreateOptions()).RunAsync);
+
+    public Task<TicketRunOutcome> RunSpecAsync() => RunAsync((sessions, loadModelAsync) =>
+        new SpecRun(_repository.Files, sessions, loadModelAsync, CreateOptions()).RunAsync);
 
     public async Task<SessionRun> RunSessionAsync(Wrapper wrapper)
     {
@@ -145,6 +138,16 @@ internal sealed class MockLocalRun : IAsyncDisposable
         _repository.Dispose();
     }
 
+    private async Task<TicketRunOutcome> RunAsync(
+        Func<ISessionRunner, Func<ModelChoice, Task<LoadedModel>>, StartRun> create)
+    {
+        WriteRepositoryInputs();
+        using HttpClient client = new HttpClient { BaseAddress = _server.Address };
+        OllamaServer server = new OllamaServer(client);
+        StartRun start = create(CreateSessions(server), model => LoadModelAsync(server, model));
+        return await start(_repository.ReadTicket(), ModelBench.Sessions.Setup.Parse(Setup), repeat: 1);
+    }
+
     private static Task<LoadedModel> LoadModelAsync(OllamaServer server, ModelChoice model) =>
         model.IsLocal ? server.LoadAsync(model.Name) : MockSessions.LoadModelAsync(model);
 
@@ -177,6 +180,8 @@ internal sealed class MockLocalRun : IAsyncDisposable
 
     private int FindLastProxyPort() => Assert.IsType<ProxyOnly>(Sandbox.Specs[^1].Network).Port;
 }
+
+internal delegate Task<TicketRunOutcome> StartRun(Ticket ticket, ModelBench.Sessions.Setup setup, int repeat);
 
 internal sealed record MockWrapperCall(ProcessRequest Command, int ProxyPort)
 {

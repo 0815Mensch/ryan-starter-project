@@ -12,6 +12,10 @@ public sealed class RunRecord(string runFolder) : IDisposable
 
     private const string RequestsFile = "requests.log";
 
+    private const string StoppedFile = "stopped.jsonl";
+
+    private const string KeepErrorFile = "keep-error.txt";
+
     private readonly long _startedAt = Stopwatch.GetTimestamp();
 
     private readonly List<string> _requests = [];
@@ -108,6 +112,26 @@ public sealed class RunRecord(string runFolder) : IDisposable
     {
         string folder = await KeepTranscriptsAsync();
         return await KeepChangeAsync(folder, copy);
+    }
+
+    public async Task KeepStoppedAsync(RoleSession writer)
+    {
+        string folder = await KeepTranscriptsAsync();
+        await SaveLastTranscriptAsync(Path.Combine(folder, StoppedFile));
+        try
+        {
+            await KeepChangeAsync(folder, writer.HandOver().Copy);
+        }
+        catch (Exception failure)
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder, KeepErrorFile), failure.ToString());
+        }
+    }
+
+    public async Task<ThrownOut> KeepHoleAsync(HoleStore holes, GuardHole hole)
+    {
+        await holes.SaveAsync(runFolder, this, hole.Calls);
+        return new ThrownOut(hole);
     }
 
     public async Task SaveLastTranscriptAsync(string file)

@@ -27,10 +27,6 @@ public sealed class TicketRun
 
     private readonly Func<ModelChoice, Task<LoadedModel>> _loadModelAsync;
 
-    private const string StoppedFile = "stopped.jsonl";
-
-    private const string KeepErrorFile = "keep-error.txt";
-
     public TicketRun(
         RepositoryFiles files,
         ISessionRunner sessions,
@@ -83,7 +79,7 @@ public sealed class TicketRun
                 await StoreAsync(planned, record, reviewed, DescribeUngraded(ticket, writer, failed)),
             Ended { Why: UsageLimited limited } => await KeepAsync(record, writer, new Waiting(limited.ResetsAt)),
             Ended { Why: GuardHole hole } =>
-                await KeepAsync(record, writer, await KeepHoleAsync(runFolder, record, hole)),
+                await KeepAsync(record, writer, await record.KeepHoleAsync(_options.Store.Holes, hole)),
             Ended { Why: Broken broken } => await KeepAsync(record, writer, new Stopped(broken.Reason)),
             _ => throw new UnreachableException(),
         };
@@ -170,24 +166,8 @@ public sealed class TicketRun
         RoleSession writer,
         TicketRunOutcome outcome)
     {
-        string folder = await record.KeepTranscriptsAsync();
-        await record.SaveLastTranscriptAsync(Path.Combine(folder, StoppedFile));
-        try
-        {
-            await RunRecord.KeepChangeAsync(folder, writer.HandOver().Copy);
-        }
-        catch (Exception failure)
-        {
-            await File.WriteAllTextAsync(Path.Combine(folder, KeepErrorFile), failure.ToString());
-        }
-
+        await record.KeepStoppedAsync(writer);
         return outcome;
-    }
-
-    private async Task<ThrownOut> KeepHoleAsync(string runFolder, RunRecord record, GuardHole hole)
-    {
-        await _options.Store.Holes.SaveAsync(runFolder, record, hole.Calls);
-        return new ThrownOut(hole);
     }
 
     private static RunResult RecordWorkflow(RunResult result, Setup setup, RunRecord record, Work work)

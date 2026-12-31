@@ -528,7 +528,18 @@ It prints tables of the stored results and saves them as `report.md` in the resu
 
 Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
-A row stands for one setup, tier, build place and `Key`. The key is short for all that a run depends on beside its ticket, so runs that differ there are never added up.
+Above those tables stands the leaderboard of the writing test, one row per setup with skills, build place and `Key`. It counts repeats 1 to 3 of the tiers the setup's [ladder](#the-ladder) reaches: tier 1 up to the first tier not passed. A run of a higher tier or a further repeat adds nothing. Setups are ordered by the most counted runs (passed and followed the workflow), then by the fewest tokens over the counted runs (input, output, cache write and cache read of all roles), then by name.
+
+| Column | Meaning |
+|---|---|
+| Rank | `-` while a run of the tiers reached is missing. Those rows stand below the ranked ones; runs of the screen and the finals alone leave a setup there |
+| Counted runs | Counted runs of the runs made |
+| Highest tier passed | 0 for none |
+| Tokens per counted run | The mean over the counted runs. `-` without one |
+
+Where a [fallback](#runs-without-skills) ran, a second table under it has the runs without skills: ordered by name, without a rank, its counted runs the passed ones. The leaderboard names no winner and changes no grade, ladder or recorded winner. The reports of the screen and the finals have none.
+
+In the tables per setup and tier a row stands for one setup, tier, build place and `Key`. The key is short for all that a run depends on beside its ticket, so runs that differ there are never added up.
 
 | Column | Meaning |
 |---|---|

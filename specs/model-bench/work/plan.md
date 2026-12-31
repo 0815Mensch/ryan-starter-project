@@ -2186,7 +2186,7 @@ Assert_a_changed_spec_scores_a_change_again()
 - Modify: `Running/{ResultStore,RunKey,WriterBrief}.cs`, `SkilledBriefTests.cs`, `docs/wiki/model-bench.md`
 
 **Interfaces:**
-- Consumes: `Workspace.Create` with the with-skills copy and `StartSpec.None`, `RoleSessions`, `Limits`.
+- Consumes: `Workspace.Create` with the with-skills copy and `StartSpec.Ticket`, `RoleSessions`, `Limits`.
 - Produces: `SpecRun.RunAsync(ticket, setup, repeat)` as a continuous worker; the ticket as `specs/<KEY>/ticket.md` in the start commit; the spec brief; `SpecResult` (ticket, tier, setup, repeat, key, reason, reply, usage, place) under `spec-runs*/`, with `spec.md` beside it; `FailReason.NoSpec`.
 
 - [ ] Tests:

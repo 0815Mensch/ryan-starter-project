@@ -84,17 +84,34 @@ public sealed class SkilledBriefTests
     }
 
     [Fact]
-    public void Assert_the_brief_keeps_every_line_of_the_template()
+    public void Assert_the_brief_keeps_every_line_of_the_template() => AssertKeepsTheTemplate(_brief);
+
+    [Theory]
+    [InlineData("haiku+skills")]
+    [InlineData("haiku+skills-continuous")]
+    public void Assert_the_spec_brief_keeps_every_line_of_the_template(string setup) =>
+        AssertKeepsTheTemplate(WriteSpec(setup));
+
+    [Fact]
+    public void Assert_only_a_continuous_spec_writer_is_told_to_name_the_ticket_to_its_reviewers()
     {
-        string skill = Path.Combine(Files.LocateSkillFolder("coordinating-subagents"), "SKILL.md");
-        string prompt = File.ReadAllText(skill).ReplaceLineEndings("\n").Split("\n## Prompt\n")[1];
-        string[] labels = [.. prompt.Split("```\n")[1].TrimEnd().Split('\n').Select(ReadLabel)];
+        string line = $"`The spec was written from the ticket in specs/{FirstTicket.Name}/ticket.md.`";
 
-        IEnumerable<string> kept = _brief.Split('\n').Select(ReadLabel).Where(labels.Contains);
+        string continuous = ReadLine(WriteSpec("haiku+skills-continuous"), "Reviews");
+        string handoff = ReadLine(WriteSpec("haiku+skills"), "Reviews");
 
-        Assert.Contains("Reviews", labels);
-        Assert.Equal(labels, kept);
+        Assert.EndsWith(line, continuous, StringComparison.Ordinal);
+        Assert.DoesNotContain(line, handoff, StringComparison.Ordinal);
+        Assert.Contains("`REVIEW <kind>; <spec path>; <range>`", handoff, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData(BuildPlace.Sandbox, true)]
+    [InlineData(BuildPlace.Bubblewrap, false)]
+    public void Assert_a_spec_writer_gets_the_shell_note_as_a_writer_does(BuildPlace place, bool isNoted) =>
+        Assert.Equal(
+            isNoted,
+            WriteSpec("haiku+skills-continuous", place).Contains(NoteStart, StringComparison.Ordinal));
 
     [Fact]
     public void Assert_a_reviewers_prompt_is_told_there_is_no_pull_request_and_no_ci() =>
@@ -195,8 +212,25 @@ public sealed class SkilledBriefTests
             run.WriterCalls.Select(call => call.Prompt.Contains(NoteStart, StringComparison.Ordinal)));
     }
 
+    private static Ticket FirstTicket => Ticket.ReadAll(Files.BenchFolder)[0];
+
     private static string Write(string setup, BuildPlace place = BuildPlace.Sandbox) =>
-        WriterBrief.Write(Files, Ticket.ReadAll(Files.BenchFolder)[0], Setup.Parse(setup), place);
+        WriterBrief.Write(Files, FirstTicket, Setup.Parse(setup), place);
+
+    private static string WriteSpec(string setup, BuildPlace place = BuildPlace.Sandbox) =>
+        WriterBrief.WriteSpec(Files, FirstTicket, Setup.Parse(setup), place);
+
+    private static void AssertKeepsTheTemplate(string brief)
+    {
+        string skill = Path.Combine(Files.LocateSkillFolder("coordinating-subagents"), "SKILL.md");
+        string prompt = File.ReadAllText(skill).ReplaceLineEndings("\n").Split("\n## Prompt\n")[1];
+        string[] labels = [.. prompt.Split("```\n")[1].TrimEnd().Split('\n').Select(ReadLabel)];
+
+        IEnumerable<string> kept = brief.Split('\n').Select(ReadLabel).Where(labels.Contains);
+
+        Assert.Contains("Reviews", labels);
+        Assert.Equal(labels, kept);
+    }
 
     private static string ReadLabel(string line) => line.Split(": ")[0];
 
