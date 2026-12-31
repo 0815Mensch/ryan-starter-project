@@ -33,11 +33,16 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 
 `sh .githooks/check`, run once per commit by the pre-push hook. This section is its only rule; other skills point here.
 
-- Never run it, or a whole test project, by hand before a push, review fixes included: the push runs both. Until then run only the test classes the change touches: `dotnet test --project <test project> --filter-class '*<Class>'`.
+- Never run it, or a whole test project, by hand before a push, review fixes included: the push runs both, or leaves the slow tests to CI (next line). Until then run only the test classes the change touches: `dotnet test --project <test project> --filter-class '*<Class>'`.
+- In `0815Mensch/ryan-starter-project` only, the push of a branch other than `main`, not from Windows, leaves the slow tests to CI and names those it would have run (`Left to CI: ...`; [the check](../../../.githooks/check) lists them). Every other repository, also with a copy of these skills, runs the whole check at its push, and these three lines do not apply there:
+  - For the tests left to CI, CI green on the head commit is the proof. Call the PR ready without waiting for it, and do not run them by hand first.
+  - Only when the head commit gets no CI run, as with `[skip ci]`: run `sh .githooks/check` by hand, with main merged in, before READY.
+  - Nothing is merged before CI is green on its head commit, `[skip ci]` included (coordinating-subagents, merging.md).
 - Push with the output saved: `{ git push -u origin <branch>; echo "exit $? $(git rev-parse <branch>) main $(git rev-parse origin/main)"; } > <file> 2>&1`. On failure read only the failing lines.
 - The Proof of testing quotes that push: row `sh .githooks/check` (pre-push, `origin/main` merged in, its SHA from `git rev-parse origin/main` after the push), result `passed, push exit 0`, saved output in its logs (reviewing-work, comment-layouts).
 - A passing result is not run again for the same commit and `origin/main`, not by a reviewer, not by the master; a changed commit gets its own push. Passing results include:
   - a check that skipped the tests of a tool or hook because no file they read differs from `origin/main` (`Skipped, same as origin/main: ...`). `CHECK_ALL_TESTS=yes sh .githooks/check` runs every test, for when someone asks for that; CI does it every time and weekly, except that a pull request into `main` skips the model benchmark's tests when it changes no file they read.
+  - a push that says `Left to CI: ...`, in the starter: quote the line in the Proof of testing.
   - a push that says `already passed the check` or `running only the docs tests`: quote the line in the Proof of testing, with the run that passed where its output is at hand. The docs-tests line names `sh .githooks/check-docs.sh`; all other files passed the whole check before.
 - A run by hand counts for a later push only with `origin/main` merged in, everything committed and no untracked file; ignored files do not matter.
 - Only where the hook did not run the check (no pre-push hook, or it skipped the commit for lack of `global.json`): run it once yourself, with `tools/wait-job` where the repo has it, else with its output in a file. Quote that result.

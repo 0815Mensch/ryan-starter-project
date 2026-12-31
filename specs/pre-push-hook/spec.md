@@ -4,14 +4,17 @@
 A push that does not build fails in CI and costs minutes. A git pre-push hook finds that out before the push. The merge guard, a Claude Code hook, refuses a merge of a pull request by any session but the coordinating one. It guards against mistakes, not against intent.
 
 The check takes long, so files that passed it with the current `origin/main` merged in are not checked a second
-time. Outside a checkout of `main`, it also skips the tests of a tool or hook that read no file that differs from `origin/main`; CI runs every test, also once a week, except that a pull request into `main` which changes no file the model benchmark's tests read skips those tests. This trusts the computer: a check run by hand also sees ignored files, and a new NuGet advisory or a changed
+time. A push of a branch to the starter itself, `0815Mensch/ryan-starter-project`, leaves the slow tests to CI, which runs
+them on the pull request, so that nobody waits for the same tests twice.
+
+Outside a checkout of `main`, it also skips the tests of a tool or hook that read no file that differs from `origin/main`; CI runs every test, also once a week, except that a pull request into `main` which changes no file the model benchmark's tests read skips those tests. This trusts the computer: a check run by hand also sees ignored files, and a new NuGet advisory or a changed
 tool is not noticed.
 
 The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.
 
 ## Acceptance criteria
-- [x] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI, except as 30 and 40 say.
-- [x] 2. Given a commit whose build or tests fail after that merge, when it is pushed, then the push is refused.
+- [x] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI, except as 30, 40 and 48 say.
+- [x] 2. Given a commit whose build or tests fail after that merge, when it is pushed, then the push is refused, except for a failing test that 48 leaves to CI.
 - [x] 3. Given a commit that conflicts with `origin/main`, or that has a `<<<<<<<`, `|||||||` or `>>>>>>>` conflict marker line, when it is pushed, then the push is refused and the file is named.
 - [x] 4. Given `origin/main` cannot be fetched, when a commit is pushed, then the push is refused.
 - [x] 9. Given a remote without a `main` branch yet, when a commit is pushed, then it is built and tested as it is.
@@ -112,6 +115,28 @@ all other tests, such as those of the repository's own rules and skills, always 
   every Monday on `main`, and it can be started by hand.
 - [x] 45. The skills say that a check that skipped tests this way is the passing result for its commit: nobody runs every
   test for it once more.
+
+### A push to the starter leaves the slow tests to CI
+
+The starter is the GitHub repository `0815Mensch/ryan-starter-project`. A push goes to it only if its URL is on
+`github.com`, by `https` (also with a user in it), `ssh://git@` or `git@`, with that owner and name, compared without
+case, with or without `.git` or a last `/`. Any other URL, also a proxy's or a local path, is another repository. The
+slow tests are those of the check, the Python tests of `tools/local-bridge`, the tests of the model benchmark, of the
+Jira, PR status, open-PR check and wait-job tools, and the tool folder tests.
+
+- [x] 48. Given a push of a branch other than `main` to the starter, from a computer that is not Windows, when its
+  check runs, then the slow tests do not run, and one line of the output names those of them that 40 to 43 would have
+  run. Shellcheck, restore, lock files, build and all other due tests run.
+- [x] 49. Given a push to another repository, also from a copy of the starter's files, a push to `main` or of a tag, a
+  push from Windows (CI has no Windows, and some tests run only there), a check started by hand, or `CHECK_ALL_TESTS`
+  set, when the check runs, then no test is left to CI.
+- [x] 50. Given a check that left a test to CI, then it does not count as a pass for 30 and 34.
+- [x] 51. The skills say, for the starter only, that for the tests a push left to CI a CI run that is green on the head
+  commit is the proof. The author calls the pull request ready without waiting for that run, and runs the whole check
+  by hand only when the head commit gets no CI run, as with `[skip ci]`.
+- [x] 52. The skills say, for the starter only, that no pull request is merged, by a session or on a session's advice,
+  before CI is green on its head commit, also with `[skip ci]`.
+- [x] 53. Given a push of 48 with every test due, on 4 processors, then its check takes under 1 minute.
 
 ### Shellcheck
 
