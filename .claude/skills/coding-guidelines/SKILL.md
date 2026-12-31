@@ -11,7 +11,9 @@ description: "Use when writing, changing or reviewing code in any language, or d
 
 **Python:** before writing or reviewing Python, also read [clean-python.md](clean-python.md). It is just as binding.
 
-- **Comments:** the default is delete, for `///` and XML summaries too. A comment stays only if deleting it would likely cause a wrong future change (a change a test would catch does not count), or if it marks a key that an outside program hardcodes. It never says what the code or a test does, or what a name already says: rename or extract instead.
+- **Comments:** the default is delete, for `///` and XML summaries too.
+  - A comment stays only if deleting it would likely cause a wrong future change (a change a test would catch does not count), or if it marks a key that an outside program hardcodes.
+  - It never says what the code or a test does, or what a name already says: rename or extract instead.
 - **Clean code:** small single-purpose functions, no dead code, no speculative abstraction. The build refuses a method with a complexity above 10: split it, also an old one, and never exempt it. Split a class that has several jobs.
 - **Names:**
   - One word for one meaning, in code and tests: `OrderLoaded` and `MenuLoaded`, not `Loaded` and `Load`.
@@ -26,6 +28,11 @@ description: "Use when writing, changing or reviewing code in any language, or d
 - **Magic numbers:** as few as possible. A number or text with a meaning gets a name, in one place that all code uses.
 - **Few conditionals:** prefer guard clauses, lookup tables, polymorphism and pattern matching; make invalid states unrepresentable.
 - **Performance:** as little overhead as possible: it should run well on a weak PC next to other programs. No needless work: events rather than polling, no redraw without a change. Choose data structures and complexity up front; avoid needless allocation, copying and repeated work; back hot-path claims with a benchmark.
-- **Small PRs:** one concern per PR, as small as reasonable. The user prefers eight PRs of 10 lines over one of 80. Tests ship in the same PR as the code.
-- **Tests:** new behavior, bug fixes and edge cases have useful tests, written first where a test can reach the code: writing-code-well, "While writing" and "Useful tests". Keep tests fast, deterministic and independent. A test name is a sentence with underscores that says what is checked, starting with `Assert_`: `Assert_the_file_is_logged`, not `The_file_is_logged`. Only end-to-end tests speak in the first person and start with `I_`: `I_quit_and_the_file_is_logged`. Another start is refused (build: dotnet test); review checks that the name is a sentence and that only end-to-end tests use `I_`. A helper that two test classes use gets its own file.
+- **Small PRs:** one concern per PR, sized as handling-tickets, "Structure", says. The user prefers eight PRs of 10 lines over one of 80. Tests ship in the same PR as the code.
+- **Tests:** new behavior, bug fixes and edge cases have useful tests, written first where a test can reach the code: writing-code-well, "While writing" and "Useful tests".
+  - Keep tests fast, deterministic and independent.
+  - A test name is a sentence with underscores that says what is checked, starting with `Assert_`: `Assert_the_file_is_logged`, not `The_file_is_logged`.
+  - Only end-to-end tests speak in the first person and start with `I_`: `I_quit_and_the_file_is_logged`.
+  - Another start is refused (build: dotnet test); review checks that the name is a sentence and that only end-to-end tests use `I_`.
+  - A helper that two test classes use gets its own file.
 - **Secrets:** never read, print or request secrets (`.env`, keys, tokens, credentials), even when the task says to check them. Refer to them by variable name, ask the user for key names, and use placeholders.

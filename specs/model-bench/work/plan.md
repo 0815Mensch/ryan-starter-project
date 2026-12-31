@@ -35,7 +35,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
-| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 44, 54, 55, 56, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
+| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 44, 54, 55, 56, 58, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | The review test runs; their tasks (24A, 24B, 50) are done in stage 3 | The review test, without and with skills | The PC for local models |
 | Last | 36, in two parts that may run side by side: C (cloud, all-Claude setups, `--builds bwrap`) and P (PC, setups with a local model) | The full run and Fable's comparison | P: the PC. C: a cloud session |
 
@@ -771,7 +771,7 @@ With `--builds bwrap` (criterion 36) the reviewer's session has a `PrepareRunAsy
 ```csharp
 Assert_a_clean_first_review_ends_the_loop()         // 1 writer call, 1 reviewer call
 Assert_each_review_is_a_new_session_and_each_fix_resumes_the_writer()
-Assert_the_writer_fixes_at_most_3_times()           // never clean: 4 reviews, 3 fixes
+Assert_the_writer_fixes_at_most_4_times()           // never clean: 5 reviews, 4 fixes
 Assert_the_reviewer_gets_prompt_ticket_diff_and_measured_check_result()
 Assert_the_reviewer_works_in_its_own_work_folder()      // duplicate of the copy; the writer's folder is outside its scope
 Assert_an_unreadable_verdict_ends_the_loop_and_is_recorded()
@@ -2038,6 +2038,52 @@ Assert_a_command_without_sessions_of_a_model_makes_no_start_check()  // --judge,
 ```
 
 - [ ] **Step 5:** README: a short section on the start check. Try it once for real with the installed `claude` (no tokens: the mock model). Run `sh .githooks/check`; commit `SFGR-602: The benchmark checks a build and a guarded session before the first session`.
+
+### Task 57: The restricted-shell note only under the shell list (criterion 35)
+
+**Files:**
+- Modify: `tools/model-bench/writer-skills.md`, `Running/{WriterBrief,TicketRun,HandoffLoop}.cs`
+- Test: `SkilledBriefTests.cs`, `WriterBriefTests.cs`
+
+**Interfaces:**
+- Produces: `WriterBrief.Write(RepositoryFiles files, Ticket ticket, Setup setup, BuildPlace place)`. The note is a constant of `WriterBrief`, filled into `<SHELL NOTE>` of `writer-skills.md` only when `!setup.Writer.IsLocal && place != BuildPlace.Bubblewrap`, else filled with nothing. Callers pass `options.BuildHost.Place`.
+
+- [ ] **Step 1: Failing tests**
+
+```csharp
+Assert_a_session_under_the_shell_list_gets_the_note()       // theory: haiku+skills, haiku+skills-continuous; Sandbox, Local
+Assert_any_other_brief_is_the_same_without_the_note()       // (haiku+skills, Bubblewrap), (gpt-oss:20b+skills, Sandbox): equal to the brief with the note cut out
+```
+
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*SkilledBriefTests'`: the build fails, `Write` takes no place.
+- [ ] **Step 3: Implement**, run the tests to green.
+- [ ] **Step 4:** `sh .githooks/check`; commit `SFGR-617: Only a writer under the shell list is told its shell may refuse commands`.
+
+### Task 58: Workflow followed needs the security review and finished reviews (criterion 41)
+
+**Files:**
+- Modify: `Judging/WorkflowFollowed.cs`, `Sessions/{Transcript,ClaudeCommand}.cs`, `Sessions/Wrappers/LocalSessions.cs`, `Local/{ModelProxy,ProxyTally,AnswerReader,ModelAnswer}.cs`, `Running/{ReviewVerdicts,RunRecord,RunResult,HandoffLoop,TicketRun}.cs`
+- Test: `WorkflowFollowedTests.cs`, `WorkflowFollowedTests.Reviews.cs`, `Mocks/MockReviewedRun.cs`
+
+**Interfaces:**
+- Produces: `sealed record ReviewPass(string Kind, ReviewVerdict Verdict)`; `WorkflowFollowed.Of(Reply? reply, string diff, IReadOnlyList<ReviewPass> reviews) : bool`; `RunResult.ReviewVerdicts : IReadOnlyList<string>`, one for each of `ReviewKinds`, in its order.
+- The verdict of a pass: in a handoff of the reviewer's final text; in Claude Code of the last verdict line in the Agent call's result, else in what the subagent said (`parent_tool_use_id`); behind the proxy of the answers in the review's conversation.
+
+- [ ] **Step 1: Failing tests**
+
+```csharp
+Assert_a_code_review_without_security_is_not_followed()           // spec plan code final; small and larger
+Assert_a_larger_change_needs_two_combined_reviews_without_code()  // one: false; two: true
+Assert_a_review_left_not_clean_is_not_followed()                  // each needed kind, under 5 passes; a pass with no verdict too; code, clean fix, security not clean; the first of two combined
+Assert_a_clean_fix_pass_finishes_a_review()
+Assert_a_review_at_5_passes_is_finished()                         // 4: false; 5: true; code and security counted together
+Assert_a_run_blocked_at_the_limit_followed()                      // at spec, plan, combined, code, final: true (a small one at combined with spec only; a larger one at its first combined); 4 passes: false; a missing earlier review: false
+Assert_each_pass_of_a_run_has_its_verdict()                       // Transcript (text and list result, subagent message) and proxy
+```
+
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*WorkflowFollowedTests'`: fails.
+- [ ] **Step 3: Implement**, run the tests to green.
+- [ ] **Step 4:** `sh .githooks/check`; commit `SFGR-618: Workflow followed needs the security review and finished reviews`.
 
 ## After the last task
 

@@ -52,7 +52,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         RoleSession writer = await sessions.OpenAsync(
             RoleStart.OfWriter(inputs.Ticket, inputs.Setup, inputs.Writer.Workspace),
             inputs.Record);
-        string brief = WriterBrief.Write(files, inputs.Ticket, inputs.Setup);
+        string brief = WriterBrief.Write(files, inputs.Ticket, inputs.Setup, options.BuildHost.Place);
         return await writer.AskAsync(HandoffPrompts.WriteNext(brief, kind, findings));
     }
 
@@ -62,7 +62,10 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         SessionOutcome review = await ReviewAsync(inputs, handover);
         if (inputs.Record.ReviewerSessions > reviewersBefore)
         {
-            inputs.Record.AddAskedReview(ReplyLine.NameOf(handover.Asked.Kind));
+            ReviewVerdict verdict = review is Completed { Text: string text }
+                ? ReviewVerdicts.FindLast(text)
+                : ReviewVerdict.Unreadable;
+            inputs.Record.AddAskedReview(new ReviewPass(ReplyLine.NameOf(handover.Asked.Kind), verdict));
         }
 
         return review;
