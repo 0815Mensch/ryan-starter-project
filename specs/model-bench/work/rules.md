@@ -170,6 +170,23 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - It sees only the changes under `src/` and `tests/`, so that specs and notes do not show the setup.
 - Each score is stored with its judge session, judge model, diff, ticket, reference and rubric, and is scored again only when one of these changed.
 
+The spec score (SFGR-619):
+
+- A run's spec is the text of the `.md` files under `specs/` that its change adds or changes, in the state the run left them, without those in a `work/` folder (plans and notes).
+- `--judge` scores the spec of every finished with-skills benchmark run that has one: passed or not, workflow followed or not, and also when the ticket has no reference.
+- A run without skills, a reference run and a review of the review test get no spec score. A with-skills run without a spec gets none either, not a 1.
+- It judges the spec against the ticket alone: the judge gets no diff, test result or reference.
+- Specs of one ticket go in groups of at most 4, under random letters, by the spec rubric below. The setup is not named. The judge's session has no tools.
+- The spec rubric is a file of its own, so the scores of changes stay current.
+- The scale, where an error is a requirement of the ticket that no acceptance criterion covers, a criterion that no test could check, or a statement or added requirement that the ticket does not support:
+  - 5: no error.
+  - 4: only wording or detail that changes nothing an implementer would build.
+  - 3: one error.
+  - 2: two or more errors, and the spec still describes the ticket's task.
+  - 1: the spec misses the ticket's task or says nothing testable about it.
+- Each spec score is stored with its judge session, judge model, spec, ticket and spec rubric, and is scored again only when one of these changed. An answer that does not score every spec of its group once stores nothing, as for changes.
+- It changes no grade, ladder step, ranking, winner or handoff conclusion (criteria 5, 21, 40 and 41), and none of them waits for it.
+
 **15.**
 
 - Given the report,
@@ -181,6 +198,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
     - for a setup with skills the runs that passed but did not follow the workflow, in a column of their own (criterion 41; the ladder of criterion 5 still counts them as passed),
     - for a setup with skills its review method and each run's number of reviews (reviewer sessions of a handoff, review subagents of a continuous run; their tokens count to the reviewer in a handoff, to the writer otherwise, and a figure for the whole run adds them up),
     - mean blind score beside the reference's score,
+    - mean spec score (criterion 14) in a column of its own, `Spec score`, over the row's runs that have a spec, passed or not; with how many of them are scored while not all are; `-` for a setup without skills and for a row with no scored spec,
     - and per role (a subagent counts to the session that started it) and model the input, output, cache-write and cache-read tokens per run, and their weighted figure: Claude Code's cost at API prices, as a measure of usage (none for local models).
 - Below the tables it names, per run, the calls with a path outside the folder that were refused or have no result, and per hole in the guard (criterion 12) the calls that got through, for benchmark runs, reference runs and reviews of the review test.
 - The README says how to relate it to the limits: read them before and after one large batch with nothing else using the account.
