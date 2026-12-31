@@ -33,7 +33,10 @@ public sealed class Judge(
         int unreadable = 0;
         foreach (JudgeCall call in calls)
         {
-            string prompt = call.Group.WritePrompt(rubric: call.Ticket.Basis.Rubric, ticketText: call.Ticket.Text);
+            string prompt = call.Group.WritePrompt(
+                rubric: call.Ticket.Basis.Rubric,
+                ticketText: call.Ticket.Text,
+                specText: call.Ticket.Basis.Spec);
             SessionRun run = await sessions.RunAsync(JudgeSession.CreateRequest(prompt, bench, options.SessionLimit));
             SessionOutcome outcome = run.Outcome;
             if (outcome is not Completed completed)
@@ -66,9 +69,9 @@ public sealed class Judge(
         List<TicketChanges> tickets = [];
         foreach (Ticket ticket in Ticket.ReadAll(files.BenchFolder).Where(ticket => passed.Contains(ticket.Name)))
         {
-            if (!File.Exists(ticket.ReferenceDiff))
+            if (FindMissing(ticket) is string missing)
             {
-                await options.Output.WriteLineAsync($"Not scored, the ticket has no reference: {ticket.Name}");
+                await options.Output.WriteLineAsync($"Not scored, the ticket has no {missing}: {ticket.Name}");
                 continue;
             }
 
@@ -89,6 +92,14 @@ public sealed class Judge(
 
         return [.. tickets];
     }
+
+    private static string? FindMissing(Ticket ticket) =>
+        (File.Exists(ticket.ReferenceDiff), File.Exists(ticket.SpecFile)) switch
+        {
+            (false, _) => "reference",
+            (_, false) => "approved spec",
+            _ => null,
+        };
 
     private IEnumerable<JudgeCall> PlanCalls(TicketChanges ticket, JudgeBench bench)
     {
@@ -119,6 +130,7 @@ public sealed class Judge(
             _scores.Save(new Score(
                 Ticket: basis.Ticket,
                 TicketHash: basis.TicketHash,
+                SpecHash: basis.SpecHash,
                 DiffHash: points.Change.Hash,
                 ReferenceHash: basis.Reference.Hash,
                 RubricHash: basis.RubricHash,

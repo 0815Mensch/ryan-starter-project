@@ -265,7 +265,7 @@ public sealed partial class WorkflowFollowedTests
     }
 
     private static bool IsFollowed(Reply? reply, string diff, string kinds) =>
-        WorkflowFollowed.Of(reply, diff, [.. kinds.Split(' ').Select(ReadPass)]);
+        WorkflowFollowed.Of(reply, diff, [.. kinds.Split(' ').Select(ReadPass)], new SpecVersions("", ""));
 
     private static ReviewPass ReadPass(string word) => word[^1] switch
     {

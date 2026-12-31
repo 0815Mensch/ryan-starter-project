@@ -24,13 +24,15 @@ public sealed partial class ScoringGroup
         }),
     ];
 
-    public string WritePrompt(string rubric, string ticketText) =>
+    public string WritePrompt(string rubric, string ticketText, string specText) =>
         string.Join(
             "\n\n",
             [
                 rubric,
                 "# The ticket",
                 ticketText.TrimEnd(),
+                "# The approved spec",
+                specText.TrimEnd(),
                 .. _changes.Select((change, index) => $"## Change {NameLetter(index)}\n\n{change.Text.TrimEnd()}"),
             ]);
 
