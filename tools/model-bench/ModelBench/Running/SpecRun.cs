@@ -60,7 +60,7 @@ public sealed class SpecRun
 
     private static string ReadSpec(Workspace copy, Ticket ticket)
     {
-        string name = WriterBrief.NameSpecFile(ticket);
+        string name = Ticket.LocateSpecInCopy(ticket.Name);
         string path = Path.Combine(copy.Root, name);
 
         bool isFile = copy.ListModelFiles().Contains(name, StringComparer.Ordinal)

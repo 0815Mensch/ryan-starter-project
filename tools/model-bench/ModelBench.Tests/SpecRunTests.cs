@@ -136,6 +136,19 @@ public sealed partial class SpecRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_local_spec_run_stores_what_its_model_server_saw()
+    {
+        await using MockLocalRun run = await MockLocalRun.StartAsync("gpt-oss:20b+skills-continuous");
+
+        SpecResult result = Assert.IsType<SpecStored>(await run.RunSpecAsync()).Result;
+
+        Assert.Equal([MockModelServer.Version], result.OllamaVersions);
+        Assert.Equal(nameof(ModelApi.Messages), result.FirstRequest?.Api);
+        Assert.NotEmpty(result.LocalLoads);
+        Assert.Equal(1, result.ServerRequests);
+    }
+
+    [Fact]
     public async Task Assert_the_spec_writers_copy_holds_the_ticket_and_no_approved_spec()
     {
         string[] files = [];

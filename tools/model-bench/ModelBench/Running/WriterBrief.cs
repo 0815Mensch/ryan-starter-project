@@ -69,8 +69,6 @@ public static partial class WriterBrief
 
     public static string NameTicketFile(Ticket ticket) => $"specs/{ticket.Name}/ticket.md";
 
-    public static string NameSpecFile(Ticket ticket) => $"specs/{ticket.Name}/{ResultStore.SpecFile}";
-
     public static string WriteFix(RepositoryFiles files, Setup setup, ReviewVerdict verdict, string findings)
     {
         string fix = ReviewPrompts.WriteFix(verdict, findings);

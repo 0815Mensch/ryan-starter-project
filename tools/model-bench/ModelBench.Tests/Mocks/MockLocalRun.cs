@@ -80,6 +80,19 @@ internal sealed class MockLocalRun : IAsyncDisposable
         return await run.RunAsync(_repository.ReadTicket(), ModelBench.Sessions.Setup.Parse(Setup), repeat: 1);
     }
 
+    public async Task<TicketRunOutcome> RunSpecAsync()
+    {
+        WriteRepositoryInputs();
+        using HttpClient client = new HttpClient { BaseAddress = _server.Address };
+        OllamaServer server = new OllamaServer(client);
+        SpecRun run = new SpecRun(
+            _repository.Files,
+            CreateSessions(server),
+            model => LoadModelAsync(server, model),
+            CreateOptions());
+        return await run.RunAsync(_repository.ReadTicket(), ModelBench.Sessions.Setup.Parse(Setup), repeat: 1);
+    }
+
     public async Task<SessionRun> RunSessionAsync(Wrapper wrapper)
     {
         using HttpClient client = new HttpClient { BaseAddress = _server.Address };
