@@ -8,7 +8,7 @@ The runner gives one ticket to a model, in a `claude` session without your setti
 
 ## Run it
 
-Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. A run, `--reference` and `--review-test` need the ticket's approved spec, `spec.md` in its folder: the copy holds it as `specs/<name>/spec.md`, the prompts hold or name it, and a call that lacks one stops before any session and names the tickets. From the repository root:
+Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. A run, `--reference` and `--review-test` need the ticket's approved spec, `spec.md` in its folder: the copy holds it as `specs/<name>/spec.md`, the prompts hold or name it, and a call that lacks one stops before any session and names the tickets. [The spec test](#the-spec-test) needs none. From the repository root:
 
     dotnet run --project tools/model-bench/ModelBench -- haiku@low+skills --ticket <name> --repeats 1
 
@@ -18,30 +18,39 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--wrappers-skills <list>`, `--models <list>` | Runs [the screen](#the-screen), with no setup. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken | Runs the setups |
 | `--finals <list>`, `--models <list>` | Runs [the finals](#the-finals), with no setup. Takes the same other options as the screen. One of `--wrappers-skills` and `--finals` a call | Runs the setups |
 | `--ticket <name>` | A folder of `tools/model-bench/tickets/`; give it once for each ticket. Each setup runs each of them, outside the ladder | The setups climb [the ladder](#the-ladder) |
-| `--repeats <n>` | Runs of each setup on a named ticket | 3; another number is refused without `--ticket` |
+| `--repeats <n>` | Runs of each setup on a named ticket, or of [the spec test](#the-spec-test) | 3; another number is refused without `--ticket`, except for the spec test |
 | `--max-turns <n>` | Turns of a session. [With skills](#with-skills) a whole run has 6 times as many | 200 |
 | `--session-minutes <n>` | Time of a session. With skills a whole run has 4 times as much | 60 |
 | `--build-minutes <n>` | Time of each of the two builds that grade a run, and of the check before a review | 10 |
 | `--builds <place>` | Where those builds run: `sandbox`, [in Docker Sandboxes](#builds-in-the-sandbox), `bwrap`, [in bubblewrap](#builds-in-bubblewrap), or `local`, on this computer | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
-| `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge`, `--reference` or `--self-test` | Runs the setups |
-| `--judge` | [Scores the current passing changes and their references](#score-the-changes). Then [judges which review findings name the planted defect](#match-the-findings). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference` or `--self-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
+| `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge`, `--reference`, `--self-test` or `--spec-test` | Runs the setups |
+| `--judge` | [Scores the current passing changes and their references](#score-the-changes). Then [judges which review findings name the planted defect](#match-the-findings). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference`, `--self-test` or `--spec-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
 | `--rehearse [<model>]` | Runs [the rehearsal](#the-rehearsal): one short run of each wrapper setup. Of the other options only `--list`, `--ticket`, `--max-turns`, `--session-minutes` and `--build-minutes` are taken, and no setup | Runs the setups |
 | `--review-test <list>` | Runs [the review test](#the-review-test) with each model of the comma-separated list, such as `haiku,gpt-oss:20b`. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken, and no setup | Runs the setups |
+| `--spec-test` | Runs [the spec test](#the-spec-test) with the setups, on all or the named tickets | Runs the setups |
 | `--reference` | [Writes the reference solutions](#write-a-reference) of all or the named tickets. Refused with a setup or another of these tasks | Runs the setups |
 | `--check-launch` | [Prints the hashes of what Claude Code sends first](#how-claude-code-starts), to compare computers. Takes no other option and no setup | Runs the setups |
-| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
+| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test`, `--regrade` or `--spec-test`; of the other options only `--results` matters | Runs the setups |
 
 A stored run is not run again while nothing it depends on has changed: the ticket, its approved spec and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews, for a local continuous worker also how its wrapper gets subagents. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## The start check
 
-Before the first session of a call that runs a model (setups, the screen, the finals, `--reference` and `--review-test`), the runner checks, for free, what would else show only after a paid session:
+Before the first session of a call that runs a model (setups, the screen, the finals, `--spec-test`, `--reference` and `--review-test`), the runner checks, for free, what would else show only after a paid session:
 
 1. A trivial .NET project without packages builds in the call's build place.
 2. For each mode the call's Claude sessions may have (without skills, also where only [a fallback](#runs-without-skills) may need it; with skills; with skills as one continuous session), the installed Claude Code runs one trial session against a small server inside the runner, so no model is asked and no login is needed. That server answers with one call of `dotnet restore` in the Bash tool. The session passes if it ends as completed, the guard log holds the call and the call succeeds.
 
 If one of them fails, the runner stops with `Stopped: The start check: ...` and starts no session. It checks once per call, also when every run is already stored. `--judge`, `--regrade`, `--self-test`, `--report`, `--check-launch` and `--rehearse` make no check. A local model has no trial session.
+
+## The spec test
+
+    dotnet run --project tools/model-bench/ModelBench -- --spec-test haiku@low+skills-continuous
+
+Each setup writes a spec of each ticket, or of those named with `--ticket`, 3 times or as `--repeats` says. The session gets [spec-writer.md](spec-writer.md) and works in a copy of the ticket's start that holds the ticket, and no approved spec, hidden test or reference. No code is built or graded, and `--judge` and `--report` leave these specs alone. So far only `+skills-continuous` setups work: another one is refused before anything runs.
+
+A stored spec is not made again while nothing it depends on has changed, as [a run](#run-it) is not; the approved spec is not one of those things. A failed run, such as one that wrote no spec, is stored and the call goes on; a run that stores nothing, after a stop or a hole in the guard, ends the call.
 
 ## The ladder
 
@@ -482,6 +491,8 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 | `unfinished/` | What a run without a result keeps: `change.diff` as it stood before each grade or when the session ended, the transcripts and `requests.log`, `stopped.jsonl` (the last transcript) when a session ended broken, at a usage limit or with a hole in the guard, and `keep-error.txt` if the change could not be read. A run without a result is not counted. A stored result removes the folder, and so does the next attempt of the same run |
 
 `scores/<ticket>/<hash of the change>.json` holds a [score](#score-the-changes), and `scores/findings/<hash>.json` [whether a finding names a planted defect](#match-the-findings).
+
+A run of [the spec test](#the-spec-test) lies in `spec-runs/<ticket>/<setup>/<repeat>/`, or in `spec-runs-local/` or `spec-runs-bwrap/`, by the build place: `spec.md` is the spec it wrote, beside `result.json` and the transcript. `--regrade` leaves them alone.
 
 A review lies in `reviews/<ticket>/<case>/<setup>/<repeat>/`, or in `reviews-local/` or `reviews-bwrap/`: `result.json` holds the verdict, the reply with the findings, the reason of a failure, tokens, requests, versions and [what a run records](#what-a-run-records), and `transcript-1.jsonl` stands beside it, for a local model with `requests.log`. The setup is the model, its level, `+skills` and the wrapper, unless that is Claude Code. `--regrade` leaves reviews alone.
 
