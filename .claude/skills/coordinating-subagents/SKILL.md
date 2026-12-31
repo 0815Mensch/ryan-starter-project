@@ -37,7 +37,7 @@ Never work around a refusal.
 - A session sends the coordinating session no messages (AGENTS.md, "Dispatched sessions"): its last turn ends with one line, as "Prompt" below says.
 - The coordinating session answers only when an answer is needed, and collects follow-ups into one message.
 - The coordinating session checks on its sessions, not on their transcripts. How: `list_sessions` with `children` true, paged with `after_id` until `has_more` is false (it lists only sessions this session created). How a session's last turn ended: `list_events` with `kinds` `["result"]` and `limit` 100, which holds its line. `status_bucket` from `get_session` says working, blocked, review_ready, completed or failed. How often: before each dispatch, at the daily check, and, while any session runs, a `send_later` check about every 5 minutes while the user is working with the session and every 30 minutes otherwise, overnight too, so that an idle session is archived soon after it ends. A session whose `status_bucket` is `blocked` or `failed` gets an answer or a fresh session at once, and so does a session that is not running and whose last result holds no line.
-  - Not for `BLOCKED approve spec <link>`: pass the link to the user, and only their answer back by `send_message`.
+  - `BLOCKED approve spec <link>` gets no answer of the coordinating session's own: pass the link to the user, and send only their answer back by `send_message`.
 
 ### Comments on open pull requests
 
