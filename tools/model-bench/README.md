@@ -206,6 +206,7 @@ Into every request the proxy writes the setup's model and its thinking: `nothink
 | `gemma4:12b` | 256K | not measured |
 | `qwen3.5:9b` | 256K | not measured |
 | `mimo-v2.6:9b` | 256K | not measured |
+| `ornith-1.5:9b` | 256K | not measured |
 
 The maximum contexts are those of the ollama.com library pages on 31 Dec 2026.
 
