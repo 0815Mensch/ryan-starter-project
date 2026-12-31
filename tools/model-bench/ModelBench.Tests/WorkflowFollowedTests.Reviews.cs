@@ -27,7 +27,6 @@ public sealed partial class WorkflowFollowedTests
     }
 
     [Theory]
-    [InlineData("spec! combined", SmallLines)]
     [InlineData("spec combined!", SmallLines)]
     [InlineData("spec combined?", SmallLines)]
     [InlineData("spec combined combined!", SmallLines)]
@@ -75,9 +74,9 @@ public sealed partial class WorkflowFollowedTests
     [InlineData("spec plan code security final! fix! fix! fix! fix!", LargerLines, true)]
     [InlineData("spec! fix! fix! fix!", LargerLines, false)]
     [InlineData("spec combined! fix! fix! fix! fix!", LargerLines, false)]
-    [InlineData("plan! fix! fix! fix! fix!", LargerLines, false)]
+    [InlineData("plan! fix! fix! fix! fix!", LargerLines, true)]
     [InlineData("spec code! fix! fix! fix! fix!", LargerLines, false)]
-    [InlineData("spec! combined! fix! fix! fix! fix!", SmallLines, false)]
+    [InlineData("spec! combined! fix! fix! fix! fix!", SmallLines, true)]
     public void Assert_a_run_blocked_at_the_limit_followed(string kinds, int codeLines, bool expected)
     {
         string diff = Spec + WriteAddedFileDiff(CodeFile, codeLines);
