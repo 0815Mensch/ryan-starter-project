@@ -2280,6 +2280,7 @@ Assert_the_start_check_runs_for_a_ticket_that_has_no_spec_yet()
 - [ ] Tests:
 
 ```csharp
+Assert_a_failed_run_with_a_spec_is_not_judged()
 Assert_every_group_holds_the_approved_spec_under_a_letter()
 Assert_the_judge_is_not_told_which_spec_is_the_approved_one()
 Assert_a_spec_is_scored_once_and_again_when_the_approved_spec_changes()
@@ -2328,7 +2329,7 @@ Assert_setups_are_ordered_by_the_mean_score_over_all_45_runs()
 Assert_a_run_without_a_spec_or_a_finished_spec_review_counts_0()
 Assert_a_tie_goes_to_fewer_tokens()
 Assert_a_setup_with_a_run_missing_or_unscored_gets_no_rank()
-Assert_a_failed_run_counts_0_and_is_not_judged()
+Assert_a_failed_run_counts_0()
 Assert_the_approved_specs_mean_score_stands_under_the_leaderboard()
 ```
 
@@ -2448,7 +2449,7 @@ Assert_a_matched_finding_of_a_spec_review_is_not_asked_again()
 
 ```csharp
 Assert_the_spec_review_leaderboard_shows_found_extra_findings_clean_failures_and_tokens()
-Assert_rows_are_ordered_by_found_then_clean_then_extra_findings_then_tokens()
+Assert_rows_are_ordered_by_found_clean_failed_extra_findings_and_tokens()
 Assert_a_row_with_a_review_missing_or_unjudged_gets_no_rank()
 Assert_spec_reviews_change_no_figure_of_the_review_test()
 ```
@@ -2476,9 +2477,9 @@ Assert_spec_reviews_change_no_figure_of_the_review_test()
 - [ ] Tests:
 
 ```csharp
-Assert_the_review_leaderboard_is_ordered_by_found_then_clean_then_extra_findings_then_tokens()
+Assert_the_review_leaderboard_is_ordered_by_found_clean_failed_extra_findings_and_tokens()
 Assert_reviews_without_and_with_skills_stand_in_two_leaderboards()
-Assert_a_failed_review_of_a_clean_case_ranks_as_not_clean()
+Assert_a_failed_review_ranks_behind_a_false_alarm_with_a_finding()
 Assert_a_reviewer_with_a_review_missing_or_unjudged_gets_no_rank()
 Assert_both_review_tests_are_ordered_alike()
 ```

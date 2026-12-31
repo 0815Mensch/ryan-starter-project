@@ -258,7 +258,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - A tie goes to fewer tokens per run (input, output, cache write and cache read added up).
 - A setup with a run missing, or a spec not yet scored, stands below the ranked ones without a rank.
 - The approved specs' mean score stands under the leaderboard. No winner is recorded; the user picks from it.
-- The table per setup and tier shows: runs made, runs with a spec, failures per reason, the mean score of the runs with a spec and how many of them are scored (`4.5 (8 of 9 scored)`), the runs whose spec review was not finished, the review method and number of reviews, tokens per role and model, and the calls for a path outside and holes in the guard by name, all as criterion 15.
+- The table per setup and tier shows: runs made, runs with a spec (those that did not fail), failures per reason, the mean score of the runs with a spec and how many of them are scored (`4.5 (8 of 9 scored)`), the runs whose spec review was not finished, the review method and number of reviews, tokens per role and model, and the calls for a path outside and holes in the guard by name, all as criterion 15.
 - It decides no tier and adds nothing to the writing test's tables.
 
 **53.**
@@ -455,8 +455,8 @@ The runner then adds its own: the temporary folder, the git settings, the switch
     - failed or unreadable reviews and tokens as in criterion 15;
 - reviews not yet judged are shown as such.
 - The table of these figures is a leaderboard, one without skills and one with, one row per model, level, wrapper and place:
-  - ordered by most planted found, then fewest clean cases "Not clean" or failed, then fewest findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
-  - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made, and finds nothing. On a clean case the order counts it with "Not clean", so a reviewer that fails is never ahead of one that raises a false alarm; the figures show the two apart.
+  - ordered by most planted found, then fewest clean cases "Not clean" or failed, then fewest failed reviews, then fewest findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
+  - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made, and finds nothing. On a clean case the order counts it with "Not clean", and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
 - The user picks the reviewer of a chain from these figures.
 
 **34.**
@@ -500,7 +500,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
   - findings that name no planted defect,
   - clean specs answered with "Not clean" (of 12),
   - failed or unreadable reviews and tokens as in criterion 15.
-- Rows are ordered by most planted found, then fewest clean specs "Not clean" or failed (as criterion 29), then fewest findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
+- Rows are ordered by most planted found, then fewest clean specs "Not clean" or failed (as criterion 29), then fewest failed reviews, then fewest findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
 - No figure of it is added to the review test's. The user picks the spec reviewer of a chain from it.
 
 
