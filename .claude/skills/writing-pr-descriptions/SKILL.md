@@ -9,7 +9,10 @@ The reader is a person on the product side, who decides whether to merge and kno
 
 ## Title
 
-The ticket's key, a colon, then one plain sentence saying what is different now, starting with a capital letter: `ABC-13: The export button saves a CSV file`. The squash merge makes it the commit subject, so update it when the PR's content changes, not only the description. If there is no key, end the turn with `BLOCKED` so that the coordinating session supplies one.
+The ticket's key, a colon, then one plain sentence saying what is different now, starting with a capital letter: `ABC-13: The export button saves a CSV file`.
+
+- The squash merge makes it the commit subject, so update it when the PR's content changes, not only the description.
+- If there is no key, end the turn with `BLOCKED` so that the coordinating session supplies one.
 
 ## Template
 
@@ -50,7 +53,14 @@ The description's rest stays short, with nothing added beyond the template.
 - **Proof:** the description has no proof section. The proof is the "Proof of testing" comment (reviewing-work), with only what really happened: never "tested" for what was not, and a test in CI is not seen by hand.
 - **User confirms a step** (only the user's own test ticks a box): tick its box and add "confirmed by you" with the sha.
 - **New push:** renew the "Proof of testing" comment, as reviewing-work says, and change the description only where what it says changed. A PR is not ready while its proof is old. A ticked step keeps its sha; after a new push it is marked `old, from <sha>` until the user confirms it again.
-- **Merge:** "coordinating session may" only for a PR that changes only files in `.claude/skills`, or only files in test projects (no product code, project or build files, workflows, specs, designs or settings); deletes or weakens no test; adds or changes no approved picture; changes no merge rule, none of the user's rules and no skill sentence on what a session may do, must do, must ask, must report or when it stops; and is not marked `[skip ci]` (the coordinating session checks CI before it merges, merging.md). Otherwise, or if unsure, "user". Once reported ready, such a PR is frozen apart from merging main and retargeting: later changes go into a new one, and if it gets any other commit, also for a review thread, the line becomes "user".
+- **Merge:**
+  - "coordinating session may" only for a PR that changes only files in `.claude/skills`, or only files in test projects (no product code, project or build files, workflows, specs, designs or settings);
+    - deletes or weakens no test;
+    - adds or changes no approved picture;
+    - changes no merge rule, none of the user's rules and no skill sentence on what a session may do, must do, must ask, must report or when it stops;
+    - and is not marked `[skip ci]` (the coordinating session checks CI before it merges, merging.md).
+  - Otherwise, or if unsure, "user".
+  - Once reported ready, such a PR is frozen apart from merging main and retargeting: later changes go into a new one, and if it gets any other commit, also for a review thread, the line becomes "user".
 - **Review:** one line with the result. The table stays in its comment.
 - **Edit:** `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<file>`, and `-f title=<title>` for the title.
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ModelBench.Running;
 
 namespace ModelBench.Sessions;
 
@@ -15,6 +16,8 @@ public sealed record Transcript(
     bool HasUnreadableLines)
 {
     private const string NoModel = "<synthetic>"; // Claude Code names it in messages it wrote itself.
+
+    private const string HandBackTool = "SubagentHandback";
 
     private const string SummaryStart = "This session is being continued"; // Claude Code begins a compaction with it.
 
@@ -33,14 +36,14 @@ public sealed record Transcript(
         (false, null) => Messages.Count,
     };
 
-    public IReadOnlyList<string> ReviewKinds =>
+    public IReadOnlyList<SubagentText> SubagentTexts { get; private init; } = [];
+
+    public IReadOnlyList<ReviewPass> Reviews =>
     [
         .. ToolCalls
             .Where(call => call.Name == ClaudeCommand.SubagentTool && !HasFailed(call))
-            .Select(call => call.Input.ReadText("prompt"))
-            .Where(ReviewPrompt.IsReview)
-            .Select(ReviewPrompt.ReadKind)
-            .Where(kind => kind.Length > 0),
+            .Select(ReadReview)
+            .Where(review => review.Kind.Length > 0),
     ];
 
     public static Transcript Read(string output)
@@ -62,10 +65,54 @@ public sealed record Transcript(
         {
             LaunchSurface = init.ValueKind == JsonValueKind.Object ? LaunchSurface.Read(init) : null,
             Compactions = SelectType(events, "user").Count(IsCompaction),
+            SubagentTexts = [.. SelectType(events, "assistant").SelectMany(ReadSubagentTexts)],
         };
     }
 
     private bool HasFailed(ToolCall call) => ToolResults.Any(result => result.CallId == call.Id && result.IsError);
+
+    private ReviewPass ReadReview(ToolCall call)
+    {
+        string prompt = call.Input.ReadText("prompt");
+        string kind = ReviewPrompt.IsReview(prompt) ? ReviewPrompt.ReadKind(prompt) : "";
+        ReviewVerdict answered = FindVerdict(
+            ToolResults.Where(result => result.CallId == call.Id).Select(result => ReadAnswer(result.Content)));
+        return new ReviewPass(
+            kind,
+            answered != ReviewVerdict.Unreadable
+                ? answered
+                : FindVerdict(SubagentTexts.Where(said => said.CallId == call.Id).Select(said => said.Text)));
+    }
+
+    private static ReviewVerdict FindVerdict(IEnumerable<string> texts) =>
+        ReviewVerdicts.FindLast(string.Join('\n', texts));
+
+    private static IEnumerable<SubagentText> ReadSubagentTexts(JsonElement entry)
+    {
+        string callId = entry.ReadText("parent_tool_use_id");
+        return callId.Length == 0
+            ? []
+            : entry.Find("message").ReadList("content")
+                .SelectMany(ReadSaid)
+                .Select(text => new SubagentText(callId, text));
+    }
+
+    private static IEnumerable<string> ReadSaid(JsonElement block)
+    {
+        JsonElement input = block.Find("input");
+        return block.ReadText("name") == HandBackTool && input.ValueKind == JsonValueKind.Object
+            ? input.EnumerateObject()
+                .Where(field => field.Value.ValueKind == JsonValueKind.String)
+                .Select(field => field.Value.ToString())
+            : [block.ReadText("text")];
+    }
+
+    private static string ReadAnswer(JsonElement content) => content.ValueKind switch
+    {
+        JsonValueKind.Array => string.Join('\n', content.EnumerateArray().Select(part => part.ReadText("text"))),
+        JsonValueKind.String => content.ToString(),
+        _ => "",
+    };
 
     private static bool IsCompaction(JsonElement entry) =>
         entry.Find("isSynthetic").ValueKind == JsonValueKind.True
@@ -91,6 +138,7 @@ public sealed record Transcript(
         return SelectType([.. entry.Find("message").ReadList("content")], "tool_result")
             .Select(block => new ToolResult(CallId: block.ReadText("tool_use_id"), Text: block.ReadText("content"))
             {
+                Content = block.Find("content"),
                 IsError = block.Find("is_error").ValueKind == JsonValueKind.True,
                 IsRefused = refused.Contains(block.ReadText("tool_use_id")),
             });
@@ -143,12 +191,16 @@ public sealed record ToolResult(string CallId, string Text)
 {
     public const string NotTaken = "<tool_use_error>"; // Claude Code did not take the call as it was written.
 
+    public JsonElement Content { get; init; }
+
     public bool IsError { get; init; }
 
     public bool IsRefused { get; init; }
 
     public bool DidNotRun => IsRefused || Text.StartsWith(NotTaken, StringComparison.Ordinal);
 }
+
+public sealed record SubagentText(string CallId, string Text);
 
 public sealed record MessageUsage(string Id, string Model, TokenCount Tokens);
 

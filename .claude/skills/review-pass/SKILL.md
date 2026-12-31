@@ -44,12 +44,15 @@ Ask what the user would notice. Do not ask for behavior, checks or tests
 beyond the spec unless leaving them out breaks something real.
 
 Answer in this form and nothing else:
+
 Findings: one line each: severity, file:line or section, what is wrong,
 why it matters, how to fix it. Write "none" if there are none.
+
 Branches and loops (kinds code, combined and fix): one line each for every
 `if`, `else`, loop (`for`, `foreach`, `while`, `do`) the diff adds, test
 methods and test helpers included: file:line, what it is, then "kept: <reason>"
 or the number of the finding. Write "none" if the diff adds none.
+
 Set aside: one line each, or "none".
 Not checked: one line each, or "none".
 Verdict: Clean, or Not clean. Critical or Important means Not clean.
