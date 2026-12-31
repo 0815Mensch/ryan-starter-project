@@ -3,6 +3,7 @@ using ModelBench.Copies;
 using ModelBench.Local;
 using ModelBench.Running;
 using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -29,6 +30,16 @@ public sealed class LocalLoadTests
                 new ModelShare(MockModelServer.Bytes, MockModelServer.GraphicsBytes),
                 IsPromptRefused: false),
             Assert.Single(result.LocalLoads));
+    }
+
+    [Fact]
+    public async Task Assert_a_session_still_runs_when_its_model_cannot_be_loaded_for_the_share()
+    {
+        await using MockLocalRun run = await MockLocalRun.StartAsync("gone:1b");
+
+        SessionRun session = await run.RunSessionAsync(Wrapper.ClaudeCode);
+
+        Assert.Null(Assert.IsType<LocalRun>(session).Loaded.Share);
     }
 
     public static TheoryData<MockAnswer, bool> FullContexts => new TheoryData<MockAnswer, bool>

@@ -19,13 +19,13 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
             request.ContextSize,
             launch.LimitRequests(request));
         string ollamaVersion = await services.Server.VersionAsync();
-        LoadedModel loaded = await services.Server.LoadAsync(request.Model.Name);
+        LoadedModel? loaded = await TryLoadAsync(request.Model.Name);
         await using ModelProxy proxy = await ModelProxy.StartAsync(settings, services.ProxyPort);
         LocalRun run = await RunBehindAsync(proxy, request, launch, command);
         await proxy.StopAtOnceAsync();
         return run with
         {
-            Loaded = loaded with { ContextSize = request.ContextSize },
+            Loaded = run.Loaded with { ContextSize = request.ContextSize, Share = loaded?.Share },
             Seen = new ProxyRecord(proxy.FirstRequest, proxy.RequestLines, ollamaVersion),
             StartedReviews = request.Wrapper == Wrapper.ClaudeCode
                 ? Transcript.Read(run.Process.Output).Reviews
@@ -70,7 +70,7 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
     {
         await SharedCopy.RemoveTrapsAsync(request.WorkFolder);
         WrapperResult result = launch.Read(process);
-        bool isServerUp = result.Outcome is not Broken || await CanLoadAsync(request.Model);
+        bool isServerUp = result.Outcome is not Broken || await TryLoadAsync(request.Model.Name) is not null;
         return CreateRun(
             request,
             process,
@@ -78,16 +78,15 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
             usage);
     }
 
-    private async Task<bool> CanLoadAsync(ModelChoice model)
+    private async Task<LoadedModel?> TryLoadAsync(string model)
     {
         try
         {
-            await services.Server.LoadAsync(model.Name);
-            return true;
+            return await services.Server.LoadAsync(model);
         }
         catch (InvalidOperationException)
         {
-            return false;
+            return null;
         }
     }
 

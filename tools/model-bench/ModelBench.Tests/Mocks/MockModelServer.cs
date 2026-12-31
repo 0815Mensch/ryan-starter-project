@@ -104,7 +104,8 @@ public sealed class MockModelServer : IAsyncDisposable
             {"models":[
               {"name":"{{Model}}","digest":"{{Digest}}","context_length":{{ContextSize}},
                "size":{{Bytes}},"size_vram":{{GraphicsBytes}}},
-              {"name":"toolshed:latest","digest":"{{Digest}}","context_length":{{ContextSize}}}
+              {"name":"toolshed:latest","digest":"{{Digest}}","context_length":{{ContextSize}},
+               "size":{{Bytes}}}
             ]}
             """);
 

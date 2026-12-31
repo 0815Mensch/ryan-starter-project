@@ -42,6 +42,7 @@ public sealed partial class ReportTests
         Assert.Equal(["-"], ReportColumns.Read(report, "Largest prompt"));
         Assert.Equal(["-"], ReportColumns.Read(report, "On graphics card"));
         Assert.Equal(["-"], ReportColumns.Read(report, "On processor"));
+        Assert.Contains("No prompt was refused as too long.", report, StringComparison.Ordinal);
     }
 
     [Fact]
