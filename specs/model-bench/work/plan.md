@@ -2085,6 +2085,39 @@ Assert_each_pass_of_a_run_has_its_verdict()                       // Transcript 
 - [ ] **Step 3: Implement**, run the tests to green.
 - [ ] **Step 4:** `sh .githooks/check`; commit `SFGR-618: Workflow followed needs the security review and finished reviews`.
 
+### Task 59: The screen and finals reports say what their tickets test (criterion 48)
+
+**Files:**
+- Create: `Running/ScreenTickets.cs` (`ScreenTickets` moves there from `Running/FirstStage.cs`), `Judging/TicketNotes.cs`
+- Modify: `Running/FirstStage.cs`, `Judging/{StageReport,FinalsReport}.cs`, `README.md`
+- Test: `StageReportTests.cs`, `FinalsReportTests.cs`
+
+**Interfaces:**
+- Produces: `enum Likelihood { Common, Occasional, Rare }`; `sealed record ScreenTicket(string Name, Likelihood Likelihood, string Abilities)` with `string? Caveat { get; init; }`; `ScreenTickets.All : IReadOnlyList<ScreenTicket>`; `ScreenTickets.Names` is taken from `All`, so each name is written once; `static string TicketNotes.List()`, the block both reports put after their first paragraph.
+- The block: the heading `## What the tickets test`, then one line for each ticket of `All`: ``- <name> (<likelihood in lower case> request): <abilities>`` and, where there is one, a space and the caveat.
+- The texts:
+
+| Ticket | Likelihood | Abilities |
+|---|---|---|
+| `2-1-opening-hours` | Occasional | Write a new class from a stated text format: one opening day per line, open from the opening time up to but not at the closing time, closed on a day without a line, LF and CR LF read alike, any other line refused with an error that names its number. |
+| `3-1-tool-condition` | Common | Carry a new field through existing code: a tool's condition is saved and read back, a file from before the field still loads, and lending a damaged tool is refused with a new result while a worn one is lent. |
+| `3-3-loan-limit` | Common | Add one rule across two classes: a member holds at most 3 tools, open loans and reservations together, checked on borrowing and on reserving, without counting returned loans, other members' tools or a reserved tool twice. |
+| `4-1-reservation-queue` | Occasional | Turn one reservation per tool into a queue with deadlines: served in order with no member twice, 3 days to collect from a return at the desk, the following days for each next member worked out from the date, lapsed places dropped, cancelling moves the next up, other tools untouched. |
+
+- Caveat of `4-1-reservation-queue`: `This ticket is bigger than a normal story (likely two): failing it does not show that a model fails smaller stories.`
+
+- [ ] **Step 1: Failing tests**
+
+```csharp
+Assert_the_stage_report_says_what_each_screen_ticket_tests()   // theory over both stages: one line per name of the table, with its likelihood; the caveat on 4-1's line and on no other
+Assert_the_finals_report_says_what_each_screen_ticket_tests()  // the report holds TicketNotes.List()
+```
+
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*ReportTests'`: the new tests fail.
+- [ ] **Step 3: Implement**, run the tests to green.
+- [ ] **Step 4:** README: the first stage's and the finals' report paragraphs say that the report lists what each ticket tests.
+- [ ] **Step 5:** commit `SFGR-630: The screen and finals reports say what each ticket tests`.
+
 ## After the last task
 
 Finalize the spec (`spec-driven-development` phase 8): the assumptions above become criteria with tests, `specs/model-bench/work/` is deleted, then security and final review.
