@@ -54,9 +54,12 @@ public sealed partial class BenchPartsTests : IDisposable
     [GeneratedRegex(@"^ *part: \[(?<parts>.*)\]$", RegexOptions.Multiline)]
     private static partial Regex PartsLine { get; }
 
-    private static string[] ReadPartsInCi() => PartsLine
-        .Match(File.ReadAllText(Path.Combine(Repository, ".github/workflows/ci.yml")))
-        .Groups["parts"].Value.Split(", ");
+    private static string[] ReadPartsInCi()
+    {
+        Match line = PartsLine.Match(File.ReadAllText(Path.Combine(Repository, ".github/workflows/ci.yml")));
+        Assert.True(line.Success, "ci.yml has no line 'part: [...]' that names the parts.");
+        return line.Groups["parts"].Value.Split(", ");
+    }
 
     private static string[] FindTestClasses() =>
     [
@@ -118,6 +121,8 @@ public sealed partial class BenchPartsTests : IDisposable
             (Included.Length == 0 || IsNamedBy(Included, testClass)) && !IsNamedBy(Excluded, testClass);
 
         private static bool IsNamedBy(string[] patterns, string testClass) =>
-            Array.Exists(patterns, pattern => FileSystemName.MatchesSimpleExpression(pattern, testClass));
+            Array.Exists(
+                patterns,
+                pattern => FileSystemName.MatchesSimpleExpression(expression: pattern, name: testClass));
     }
 }
