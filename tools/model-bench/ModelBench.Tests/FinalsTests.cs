@@ -6,11 +6,11 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class FinalsTests : IDisposable
+public sealed class FinalsTests(FinalsFixture stored) : IClassFixture<FinalsFixture>, IDisposable
 {
-    private static readonly Wrapper[] Wrappers = [Wrapper.ClaudeCode, Wrapper.OpenCode];
+    private static readonly Wrapper[] Wrappers = FinalsFixture.Wrappers;
 
-    private static readonly ModelChoice[] OneModel = [ModelChoice.Parse("gpt-oss:20b")];
+    private static readonly ModelChoice[] OneModel = FinalsFixture.OneModel;
 
     private readonly MockFinals _finals = new MockFinals(OneModel);
 
@@ -38,8 +38,7 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_a_later_run_does_not_stand_in_for_a_missing_screen_run()
     {
-        await _finals.ScreenAsync(Wrappers);
-        await _finals.RunAsync(Wrappers, Wrapper.OpenCode);
+        stored.CopyFinalsTo(_finals);
         _finals.DeleteRun(Wrapper.ClaudeCode, ReviewMethod.WithoutSkills, repeat: 1);
         int before = _finals.Sessions;
 
@@ -63,7 +62,7 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_the_finals_name_the_finalists_and_wait_while_subagents_are_due()
     {
-        await _finals.ScreenAsync(Wrappers);
+        stored.CopyScreenTo(_finals);
         int screened = _finals.Sessions;
 
         FinalsAwaitSubagents waits = Assert.IsType<FinalsAwaitSubagents>(await _finals.RunAsync(Wrappers));
@@ -76,7 +75,7 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_the_finals_refuse_when_no_screen_run_counted()
     {
-        await _finals.ScreenAsync(Wrappers);
+        stored.CopyScreenTo(_finals);
         _finals.Change(_ => true, run => run with { IsPassed = false });
         int screened = _finals.Sessions;
 
@@ -89,7 +88,7 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_the_screen_order_stays_as_it_was_whatever_the_later_runs_give()
     {
-        await _finals.ScreenAsync(Wrappers);
+        stored.CopyScreenTo(_finals);
         FinalsDone first = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
         _finals.Change(
             run => run.Is(Wrapper.OpenCode, ReviewMethod.WithoutSkills) && run.Repeat > 1,
@@ -103,8 +102,7 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_the_finals_compare_handoff_and_continuous_by_the_stored_scores()
     {
-        await _finals.ScreenAsync(Wrappers);
-        await _finals.RunAsync(Wrappers, Wrapper.OpenCode);
+        stored.CopyFinalsTo(_finals);
         _finals.WriteChange(
             Wrapper.ClaudeCode,
             ReviewMethod.Handoff,
@@ -125,7 +123,7 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_the_finals_command_names_the_finalists_and_those_due_for_subagents()
     {
-        await _finals.ScreenAsync(Wrappers);
+        stored.CopyScreenTo(_finals);
 
         ExitCode code = await _finals.RunCommandAsync(Wrappers);
 
@@ -140,7 +138,7 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_the_finals_command_is_done_only_when_no_run_is_missing()
     {
-        await _finals.ScreenAsync(Wrappers);
+        stored.CopyScreenTo(_finals);
         _finals.Change(
             run => Setup.FromFolderName(run.Setup).LocalWrapper == Wrapper.OpenCode,
             run => run with { IsPassed = false });
@@ -159,7 +157,7 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_the_skipped_runs_are_listed_when_the_model_server_is_gone()
     {
-        await _finals.ScreenAsync(Wrappers);
+        stored.CopyScreenTo(_finals);
         _finals.LoseModelServerAfterOneSession();
 
         FinalsDone done = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
@@ -172,7 +170,7 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_a_finalist_gets_2_more_runs_of_both_halves_and_3_continuous_runs()
     {
-        await _finals.ScreenAsync(Wrappers);
+        stored.CopyFinalsTo(_finals);
 
         FinalsDone done = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
 
@@ -187,10 +185,9 @@ public sealed class FinalsTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_the_stages_and_finals_run_the_screen_tickets()
+    public void Assert_the_stages_and_finals_run_the_screen_tickets()
     {
-        await _finals.ScreenAsync(Wrappers);
-        await _finals.RunAsync(Wrappers, Wrapper.OpenCode);
+        stored.CopyFinalsTo(_finals);
 
         string[] screen = ["2-1-opening-hours", "3-1-tool-condition", "3-3-loan-limit", "4-1-reservation-queue"];
         IReadOnlyList<RunResult> runs = _finals.ReadRuns();
@@ -201,7 +198,7 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_a_finalist_without_subagents_runs_no_continuous_worker()
     {
-        await _finals.ScreenAsync(Wrappers);
+        stored.CopyFinalsTo(_finals);
 
         Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
 
@@ -215,17 +212,15 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_a_call_again_adds_only_the_missing_runs()
     {
-        await _finals.ScreenAsync(Wrappers);
-        await _finals.RunAsync(Wrappers, Wrapper.OpenCode);
-        int first = _finals.Sessions;
+        stored.CopyFinalsTo(_finals);
 
         await _finals.RunAsync(Wrappers, Wrapper.OpenCode);
         int again = _finals.Sessions;
         _finals.DeleteRun(Wrapper.OpenCode, ReviewMethod.Handoff, repeat: 3);
         await _finals.RunAsync(Wrappers, Wrapper.OpenCode);
 
-        Assert.Equal(first, again);
-        Assert.Equal(again + 1, _finals.Sessions);
+        Assert.Equal(0, again);
+        Assert.Equal(1, _finals.Sessions);
     }
 
     [Fact]
@@ -258,8 +253,7 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_the_finals_name_the_winners_without_and_with_skills_apart()
     {
-        await _finals.ScreenAsync(Wrappers);
-        await _finals.RunAsync(Wrappers, Wrapper.OpenCode);
+        stored.CopyFinalsTo(_finals);
         _finals.Follow(Wrapper.ClaudeCode, ReviewMethod.Handoff);
         _finals.Change(
             run => run.Is(Wrapper.ClaudeCode, ReviewMethod.WithoutSkills) && run.Repeat == 3,
@@ -276,8 +270,7 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_the_winner_with_skills_is_taken_from_the_handoff_runs()
     {
-        await _finals.ScreenAsync(Wrappers);
-        await _finals.RunAsync(Wrappers, Wrapper.OpenCode);
+        stored.CopyFinalsTo(_finals);
         _finals.Follow(Wrapper.OpenCode, ReviewMethod.Handoff);
         _finals.Follow(Wrapper.ClaudeCode, ReviewMethod.Continuous);
 
@@ -289,8 +282,7 @@ public sealed class FinalsTests : IDisposable
     [Fact]
     public async Task Assert_a_half_with_a_missing_run_or_no_passed_run_keeps_its_record()
     {
-        await _finals.ScreenAsync(Wrappers);
-        await _finals.RunAsync(Wrappers, Wrapper.OpenCode);
+        stored.CopyFinalsTo(_finals);
         _finals.Change(
             run => run.Is(Wrapper.OpenCode, ReviewMethod.WithoutSkills)
                 || run.Is(Wrapper.ClaudeCode, ReviewMethod.WithoutSkills),
