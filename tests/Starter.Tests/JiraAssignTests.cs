@@ -7,6 +7,8 @@ public sealed class JiraAssignTests : IDisposable
 {
     private const string Assign = "PUT /rest/api/3/issue/ABC-12/assignee";
 
+    private static readonly string IssueUsers = SearchAssignable("issueKey=ABC-12");
+
     private static readonly string Lena = Users(UserJson(LenaId, LenaName));
 
     private static readonly string TwoLenas = Users(UserJson(LenaId, LenaName), UserJson(OtherLenaId, LenaName));
@@ -247,10 +249,10 @@ public sealed class JiraAssignTests : IDisposable
         JiraScript.Run(new JiraSettings(_jira.Address), "assign", key, person);
 
     private static string ByName(string encodedName) =>
-        $"{SearchAssignable("issueKey=ABC-12")}&query={encodedName}";
+        $"{IssueUsers}&query={encodedName}";
 
     private static string ByAccountId(string accountId) =>
-        $"{SearchAssignable("issueKey=ABC-12")}&accountId={accountId}";
+        $"{IssueUsers}&accountId={accountId}";
 
     private static string[] OtherUsers(int count) =>
         Enumerable.Range(0, count).Select(number => UserJson($"id-{number}", $"User {number}")).ToArray();
