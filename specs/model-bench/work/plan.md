@@ -2191,6 +2191,7 @@ Assert_a_spec_test_stores_the_spec_the_session_wrote()
 Assert_a_session_without_a_spec_file_is_stored_as_failed()
 Assert_the_spec_writers_copy_holds_the_ticket_and_no_approved_spec()
 Assert_the_spec_brief_asks_for_a_spec_and_no_code()
+Assert_the_spec_brief_names_no_approved_spec()
 Assert_a_new_approved_spec_outdates_no_spec_run()
 Assert_a_spec_run_with_a_hole_in_the_guard_stores_nothing()
 ```
@@ -2257,6 +2258,8 @@ Assert_a_clean_spec_is_stored_in_the_ticket_folder()
 Assert_fable_fixes_and_a_fresh_session_reviews_again()
 Assert_4_reviews_not_clean_a_blocked_reply_or_no_file_store_nothing()
 Assert_an_existing_spec_is_never_overwritten()
+Assert_the_writer_and_its_reviewers_get_the_limits_of_a_reference_spec()
+Assert_design_slices_and_plan_are_not_stored()
 Assert_the_start_check_runs_for_a_ticket_that_has_no_spec_yet()
 ```
 
@@ -2380,6 +2383,7 @@ Assert_the_self_test_refuses_a_diff_that_does_not_apply_or_a_line_of_two()
 
 ```csharp
 Assert_the_reviewer_gets_the_chains_spec_review_prompt_and_the_ticket()
+Assert_the_reviewer_is_told_that_design_slices_and_plan_are_left_out()
 Assert_the_copy_holds_the_ticket_and_the_cases_spec_committed()
 Assert_nothing_is_built_and_no_check_is_run()
 Assert_a_changed_case_gives_a_new_key()

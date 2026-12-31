@@ -203,10 +203,11 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 **49.**
 
-- Given `--reference-spec`, then Fable at high effort writes the spec of each ticket that has no `spec.md`, all or those named, as a continuous worker with the brief of criterion 50.
+- Given `--reference-spec`, then Fable at high effort writes the spec of each ticket that has no `spec.md`, all or those named, as a continuous worker with the brief of criterion 50 and, added to it, the limits of a reference spec.
+- The limits are one fixed paragraph, which overrides the skills' spec format: write only Description, Scope and Acceptance criteria, with no Design, Slices or Plan; name no file, class or method that neither the ticket nor the project already has; for a tier 5 ticket name no cause of the bug. Every `spec` review of a reference spec gets the same paragraph, so no reviewer asks for what it leaves out.
 - Fresh Fable sessions at high effort then review it as kind `spec`, with the ticket as what it builds on, until one finds nothing Critical or Important, at most 4 rounds; the writer fixes in between.
 - A last reply of `BLOCKED`, no spec file, round 4 still not clean or a hole in the guard (criterion 12) stores nothing.
-- The file is stored as written, without its `work/` folder and Design or Slices part; a person checks it against criterion 48 before approving.
+- The file is stored as written, without its `work/` folder and any `## Design`, `## Slices` or `## Plan` part; a person checks it against criterion 48 before approving.
 - Its runs stay under `bench-results/spec-references/`, and the report names their refused calls and holes (criterion 15). A later call for a ticket that still has no `spec.md` starts anew.
 
 **50.**
@@ -214,7 +215,25 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Given `--spec-test` with setups, then each writes a spec from each named ticket (`--ticket`), else from all tickets, `--repeats` usually 3. There is no ladder.
 - A setup is `writer[@level][/reviewer[@level]]+skills[-continuous]`, with a wrapper for a local model. A setup without `+skills` is refused.
 - The copy is the ticket's start as criterion 3 says for a run with skills, without the approved spec, hidden tests and reference. Its start commit holds the ticket as `specs/<KEY>/ticket.md`.
-- The prompt is `tools/model-bench/spec-writer.md`: the brief of criterion 35, with these differences. Goal: write the spec of the ticket to `specs/<KEY>/spec.md`, and no plan or code. Edit only `specs/`. Done when that file is there and its spec review is finished. Its Reviews line and its reply are those of criterion 35; the handoff is criterion 37's loop.
+- The prompt is `tools/model-bench/spec-writer.md`, a brief of its own: the Prompt template of `coordinating-subagents`, filled as the table below says and in no other words of criterion 35's brief.
+- Its first paragraph is fixed text: nobody answers questions, so decide and go on, and a clean review is all the acceptance the spec gets; the ticket in `specs/<KEY>/ticket.md` is the tracker entry; do only the spec phase of the skills, the spec and its review, with no plan, code or later phase; there is no GitHub beyond `origin`, so no pull request, comment or CI; temporary files go in the temporary folder; the project is set up, so `AGENTS.md`'s first session does not apply; and this session is a worker, not the master session. The shell note of criterion 35 follows under the same rule.
+
+| Line | Filled with |
+|---|---|
+| Goal | write the spec of the ticket `<KEY>` to `specs/<KEY>/spec.md`; then its Story, In scope and Out of scope lists, verbatim |
+| Read | `specs/<KEY>/ticket.md`; `AGENTS.md`, `CLAUDE.md`, the copy's `.claude/skills` that the work needs; the copy's `src/` and `tests/` |
+| Edit only | the copy's `specs/` |
+| Done when | `specs/<KEY>/spec.md` is there, covers the ticket's Acceptance criteria (given here verbatim), and its spec review is finished |
+| Stop and report if | the design is ambiguous or a file outside "Edit only" must change: then the reply is `BLOCKED` |
+| Leave to master | nothing: there is no tracker and no merge |
+| Check | none: no code is written |
+| Commit | `"<KEY>: <summary>"` |
+| PR | none, and nothing needs pushing |
+| Before READY | nothing |
+| Write no text between tool calls | as the template has it |
+| Reviews | as criterion 35, with the handoff of criterion 37, and the ticket line below |
+| Reply | as criterion 35 |
+
 - Every spec review gets the ticket: a handoff reviewer's prompt has the line `The spec was written from the ticket in specs/<KEY>/ticket.md.`, and the brief tells a continuous worker to give its review subagents that line.
 - The result of a run is the file `specs/<KEY>/spec.md` as the session leaves it, committed or not. None, or an empty one, is a failed run, reason `NoSpec`. The limits, waits, stops, stored transcripts, refused calls and holes in the guard are those of a writing run (criteria 9, 10, 12, 16): a run with a hole stores no result and is not scored.
 - The run also stores whether a review of kind `spec` ran and finished (as criterion 41 says it).
@@ -461,6 +480,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given `--spec-review-test` with a list of `model[@level]`, then each reviews each of the 12 specs 3 times with skills, 36 reviews per model; nobody fixes anything.
 - Each review is a fresh session with the reviewer prompt a with-skills chain gives for a spec (criterion 37): kind `spec`, `Spec: specs/<KEY>/spec.md`, no range and no push output, and the ticket line of criterion 50.
+- One fixed line follows: `The spec leaves out Design, Slices and Plan on purpose.` So their absence is no finding.
 - Its copy is the ticket's start with the with-skills copy and its `origin`, and one commit on it that adds the ticket as `specs/<KEY>/ticket.md` and the case's spec as `specs/<KEY>/spec.md`. Nothing is built and no check runs for the review.
 - Instructions, skills, subagents, shell list and caps are those of a review with skills (criterion 34); findings and verdict are read from the answer form of `review-pass`.
 - Criteria 8 to 11 hold, a changed case or approved spec counting like a changed ticket; so do criteria 22 to 24 for a local model, which runs in the wrapper of the recorded winner with skills (criterion 40), or else Claude Code.
