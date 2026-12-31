@@ -230,10 +230,9 @@ public sealed class Workspace
             CopyWithLf(source: rule, target: Path.Combine(root, Path.GetFileName(rule)));
         }
 
-        if (start.Spec == StartSpec.Approved)
+        foreach ((string source, string name) in StartTicketFiles.Of(start.Spec, start.Ticket))
         {
-            Ticket.ThrowIfSpecMissing([start.Ticket]);
-            CopyWithLf(start.Ticket.SpecFile, Path.Combine(root, "specs", start.Ticket.Name, "spec.md"));
+            CopyWithLf(source: source, target: Path.Combine(root, name));
         }
 
         foreach (string file in ListSkillFiles(start))

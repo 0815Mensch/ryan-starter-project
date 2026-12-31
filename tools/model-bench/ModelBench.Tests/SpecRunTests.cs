@@ -190,6 +190,18 @@ public sealed partial class SpecRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_stopped_spec_run_keeps_only_what_its_session_changed()
+    {
+        _answer = _ => MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp);
+
+        await RunAsync(Continuous);
+
+        string change = await ReadAsync(Path.Combine(RunFolder, RunRecord.UnfinishedFolder, ResultStore.ChangeFile));
+        Assert.Contains(SpecName, change, StringComparison.Ordinal);
+        Assert.DoesNotContain(TicketName, change, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_a_lost_spec_session_stops_and_stores_no_result()
     {
         _answer = _ => MockSessions.Finish(output: "", errors: "Not logged in");

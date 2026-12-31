@@ -7,8 +7,6 @@ namespace ModelBench.Running;
 
 public sealed class SpecRun
 {
-    private const string StoppedFile = "stopped.jsonl";
-
     private readonly RepositoryFiles _files;
 
     private readonly RunOptions _options;
@@ -44,33 +42,20 @@ public sealed class SpecRun
         BuildPlace place = _options.BuildHost.Place;
         string runFolder = _options.Store.SpecRunFolder(ticket.Name, setup, repeat, place);
         using RunRecord record = new RunRecord(runFolder);
-        Workspace workspace = CreateCopy(ticket, record.CreateFolder("run"));
+        TemporaryFolder folder = record.CreateFolder("run");
+        Workspace workspace = Workspace.Create(_files, ticket, folder, CopyKind.WithSkills, StartSpec.Ticket);
         SkillCopy.PointAtOriginFor(setup.Writer, workspace);
         RoleSession writer = await _sessions.OpenAsync(RoleStart.OfWriter(ticket, setup, workspace), record);
         SessionOutcome written = await writer.AskAsync(WriterBrief.WriteSpec(_files, ticket, setup, place));
         return written switch
         {
             Completed or ModelFailed => await StoreAsync(planned, record, written, ReadSpec(workspace, ticket)),
-            UsageLimited limited => await KeepAsync(record, new Waiting(limited.ResetsAt)),
-            GuardHole hole => await KeepAsync(record, await KeepHoleAsync(runFolder, record, hole)),
-            Broken broken => await KeepAsync(record, new Stopped(broken.Reason)),
+            UsageLimited limited => await KeepAsync(record, writer, new Waiting(limited.ResetsAt)),
+            GuardHole hole =>
+                await KeepAsync(record, writer, await record.KeepHoleAsync(_options.Store.Holes, hole)),
+            Broken broken => await KeepAsync(record, writer, new Stopped(broken.Reason)),
             _ => throw new UnreachableException(),
         };
-    }
-
-    private Workspace CreateCopy(Ticket ticket, TemporaryFolder folder)
-    {
-        Workspace copy = Workspace.Create(_files, ticket, folder, CopyKind.WithSkills);
-        string name = WriterBrief.NameTicketFile(ticket);
-        string path = Path.Combine(copy.Root, name);
-        Directory.CreateDirectory(Path.Combine(path, ".."));
-        File.WriteAllText(path, ticket.Text.ReplaceLineEndings("\n"));
-        Git.Run(copy.Root, copy.GitEnvironment, "add", "--force", name);
-        Git.Run(copy.Root, Git.WithFixedDate(copy.GitEnvironment), "commit", "--quiet", "--amend", "--no-edit");
-
-        Git.Run(copy.Root, copy.GitEnvironment, "push", "--quiet", "--force", "--no-verify", "origin", "HEAD");
-        Git.Run(copy.Root, copy.GitEnvironment, "reflog", "expire", "--expire=now", "--all");
-        return copy;
     }
 
     private static string ReadSpec(Workspace copy, Ticket ticket)
@@ -128,17 +113,13 @@ public sealed class SpecRun
             ServerRequests = record.Totals.ServerRequests,
         };
 
-    private static async Task<TicketRunOutcome> KeepAsync(RunRecord record, TicketRunOutcome outcome)
+    private static async Task<TicketRunOutcome> KeepAsync(
+        RunRecord record,
+        RoleSession writer,
+        TicketRunOutcome outcome)
     {
-        string folder = await record.KeepTranscriptsAsync();
-        await record.SaveLastTranscriptAsync(Path.Combine(folder, StoppedFile));
+        await record.KeepStoppedAsync(writer);
         return outcome;
-    }
-
-    private async Task<ThrownOut> KeepHoleAsync(string runFolder, RunRecord record, GuardHole hole)
-    {
-        await _options.Store.Holes.SaveAsync(runFolder, record, hole.Calls);
-        return new ThrownOut(hole);
     }
 
     private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat, RunKey Key);
