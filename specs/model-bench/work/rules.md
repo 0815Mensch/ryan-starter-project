@@ -200,6 +200,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - It asks for nothing that the hidden tests contradict and for nothing outside the ticket.
 - A call that needs it for a ticket that has none stops before any session and names the tickets. `--reference-spec`, `--spec-test`, `--self-test`, `--report` and `--regrade` need none; `--judge` leaves the specs of a ticket without one unscored and says so.
 - A run without skills gets it in its prompt, after the ticket, and as the file of criterion 3; a run with skills gets it as that file, which the brief names (criterion 35).
+- With skills the reviewers read that file in the copy as the writer left it: the writer adds its plan there and rewrites it when it finalizes, as in real work. Nothing restores it; the brief tells the writer to change nothing in what it asks for.
 
 **49.**
 
@@ -237,7 +238,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 | Reply | as criterion 35 |
 
 - Every spec review gets the ticket: a handoff reviewer's prompt has the line `The spec was written from the ticket in specs/<KEY>/ticket.md.`, and the brief tells a continuous worker to give its review subagents that line.
-- The result of a run is the file `specs/<KEY>/spec.md` as the session leaves it, committed or not. None, or an empty one, is a failed run, reason `NoSpec`. The limits, waits, stops, stored transcripts, refused calls and holes in the guard are those of a writing run (criteria 9, 10, 12, 16): a run with a hole stores no result and is not scored.
+- The result of a run is the file `specs/<KEY>/spec.md` as the session leaves it, committed or not. None, or an empty one, is a failed run, reason `NoSpec`. A run that reaches a cap or time limit of criterion 10 is failed with that reason, whatever file it left; no failed run's spec is judged. The limits, waits, stops, stored transcripts, refused calls and holes in the guard are those of a writing run (criteria 9, 10, 12, 16): a run with a hole stores no result and is not scored.
 - The run also stores whether a review of kind `spec` ran and finished (as criterion 41 says it).
 - Its runs are under `bench-results/spec-runs/` (or `spec-runs-local/`, `spec-runs-bwrap/`), and the key is that of criterion 11 with the spec writer brief, without hidden tests, approved spec or reference.
 
@@ -253,7 +254,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 **52.**
 
 - Given the report, then a part headed as the spec test's shows its leaderboard first and then a table per setup and tier.
-- The leaderboard has one row per setup and place, ordered by the mean score over the 45 runs of all 15 tickets: a run without a spec, or whose spec review was not finished, counts 0.
+- The leaderboard has one row per setup and place, ordered by the mean score over the 45 runs (repeats 1 to 3) of all 15 tickets: a failed run, or one whose spec review was not finished, counts 0.
 - A tie goes to fewer tokens per run (input, output, cache write and cache read added up).
 - A setup with a run missing, or a spec not yet scored, stands below the ranked ones without a rank.
 - The approved specs' mean score stands under the leaderboard. No winner is recorded; the user picks from it.
@@ -454,8 +455,8 @@ The runner then adds its own: the temporary folder, the git settings, the switch
     - failed or unreadable reviews and tokens as in criterion 15;
 - reviews not yet judged are shown as such.
 - The table of these figures is a leaderboard, one without skills and one with, one row per model, level, wrapper and place:
-  - ordered by most planted found, then fewest clean cases "Not clean", then fewest findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
-  - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made, and finds nothing.
+  - ordered by most planted found, then fewest clean cases "Not clean" or failed, then fewest findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
+  - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made, and finds nothing. On a clean case the order counts it with "Not clean", so a reviewer that fails is never ahead of one that raises a false alarm; the figures show the two apart.
 - The user picks the reviewer of a chain from these figures.
 
 **34.**
@@ -499,7 +500,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
   - findings that name no planted defect,
   - clean specs answered with "Not clean" (of 12),
   - failed or unreadable reviews and tokens as in criterion 15.
-- Rows are ordered by most planted found, then fewest clean specs "Not clean", then fewest findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
+- Rows are ordered by most planted found, then fewest clean specs "Not clean" or failed (as criterion 29), then fewest findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
 - No figure of it is added to the review test's. The user picks the spec reviewer of a chain from it.
 
 
@@ -508,7 +509,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given the report (`--report`), then above the writing test's tables per setup and tier stand two leaderboards, one of the setups without skills and one of those with; one without a run is left out.
 - One row per setup and place, and per key as in the tables: runs that differ are never added up (criterion 11).
-- Its runs are those of the tiers the setup's ladder reaches: tier 1 up to the first tier not passed, else tier 5 (criterion 5). A run of a named ticket on a higher tier adds nothing.
+- Its runs are repeats 1 to 3 of the tiers the setup's ladder reaches: tier 1 up to the first tier not passed, else tier 5 (criterion 5). A run of a named ticket on a higher tier, or a further repeat, adds nothing.
 - Rows are ordered by most counted runs (without skills the passed runs, with skills those that passed and followed the workflow, criterion 41), then by fewest tokens over the counted runs alone (input, output, cache write and cache read of every role added up), then by name.
 - A setup whose ladder is not finished, so that a run of those tiers is missing, stands below the ranked ones without a rank. Runs of the screen and the finals alone leave a setup there.
 - A row shows the rank, setup, place, counted runs of runs made, the highest tier passed and the tokens per counted run.

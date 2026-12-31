@@ -2328,6 +2328,7 @@ Assert_setups_are_ordered_by_the_mean_score_over_all_45_runs()
 Assert_a_run_without_a_spec_or_a_finished_spec_review_counts_0()
 Assert_a_tie_goes_to_fewer_tokens()
 Assert_a_setup_with_a_run_missing_or_unscored_gets_no_rank()
+Assert_a_failed_run_counts_0_and_is_not_judged()
 Assert_the_approved_specs_mean_score_stands_under_the_leaderboard()
 ```
 
@@ -2477,6 +2478,7 @@ Assert_spec_reviews_change_no_figure_of_the_review_test()
 ```csharp
 Assert_the_review_leaderboard_is_ordered_by_found_then_clean_then_extra_findings_then_tokens()
 Assert_reviews_without_and_with_skills_stand_in_two_leaderboards()
+Assert_a_failed_review_of_a_clean_case_ranks_as_not_clean()
 Assert_a_reviewer_with_a_review_missing_or_unjudged_gets_no_rank()
 Assert_both_review_tests_are_ordered_alike()
 ```
@@ -2499,6 +2501,7 @@ Assert_both_review_tests_are_ordered_alike()
 Assert_setups_are_ordered_by_counted_runs_then_tokens_over_those_runs()
 Assert_a_passed_run_that_did_not_follow_is_not_counted_with_skills()
 Assert_a_run_above_the_tier_where_the_ladder_stops_adds_nothing()
+Assert_a_repeat_above_3_adds_nothing()
 Assert_a_setup_with_an_unfinished_ladder_gets_no_rank()
 Assert_setups_without_and_with_skills_stand_in_two_leaderboards()
 ```
