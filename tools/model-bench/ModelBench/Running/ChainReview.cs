@@ -21,25 +21,13 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
         Workspace copy = Workspace.Create(files, ticket, record.CreateFolder("review"), setup.NeededCopy);
         CommitCase(copy, ticket, reviewCase);
         await WriteCheckAsync(ticket, copy);
-        SkillCopy.PointAtOriginFor(setup.ModelOf(Role.Reviewer), copy);
-        RoleStart start = new RoleStart(
-            ticket,
-            Role.Reviewer,
-            setup,
-            copy,
-            CanBuild: !setup.Writer.IsLocal);
-        RoleSession reviewer = await sessions.OpenAsync(start, record);
-        SessionOutcome review = await reviewer.AskAsync(WritePrompt(ticket.Name));
-        return review is Completed { Text: string text }
-            ? new Reviewed(Rounds: 1, ReviewVerdicts.Read(text))
-            : new Ended(Rounds: 0, ReviewVerdict.None, review);
+        ReviewerTask task = new ReviewerTask(ticket, setup, copy, WritePrompt(ticket.Name));
+        return await FreshReviewer.AskAsync(sessions, record, task);
     }
 
     private static void CommitCase(Workspace copy, Ticket ticket, ReviewCase reviewCase)
     {
-        string spec = Path.Combine(copy.Root, Ticket.LocateSpecInCopy(ticket.Name));
-        Directory.CreateDirectory(Path.Combine(spec, ".."));
-        File.WriteAllText(spec, ticket.SpecText);
+        FreshReviewer.WriteInCopy(copy, Ticket.LocateSpecInCopy(ticket.Name), ticket.SpecText);
         SkillCopy.Commit(copy, message: "The approved spec");
         reviewCase.ApplyTo(copy);
 

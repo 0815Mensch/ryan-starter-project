@@ -291,6 +291,8 @@ A model that [fails nearly everything](#runs-without-skills) also reviews every 
 - With `--builds bwrap` a local model is refused. The reviews are kept apart from those of the other build places.
 - With `--builds local` a local model is refused too.
 
+No command reviews a [spec case](#test-the-tickets) yet. One such review is built: a fresh reviewer gets the ticket's start with the skills and its `origin`, and one commit on it with the ticket as `specs/<ticket>/ticket.md` and the case's spec as `specs/<ticket>/spec.md`. Its prompt is that of a handoff review of kind `spec`, followed by the line that names the ticket and `The spec leaves out Design, Slices and Plan on purpose.` Nothing of the case is built and no check runs for it. With builds in the sandbox or in bubblewrap, the ticket's start is built once before the first session, as for every run. Its results have folders of their own, `bench-results/spec-reviews/` (`spec-reviews-local/`, `spec-reviews-bwrap/`).
+
 ## How a run ends
 
 | End | What happens |
