@@ -187,7 +187,7 @@ public sealed partial class WorkflowFollowedTests
         await proxy.PostAsync(ProxyFixture.Responses, WriteRequestBody(new { input = fromPi }));
 
         Assert.Equal(["spec", "combined", "plan"], result.ReviewKinds);
-        Assert.Equal(["code", "final", "plan"], proxy.Proxy.ReviewKinds);
+        Assert.Equal(["code", "final", "plan"], proxy.Proxy.Reviews.Select(review => review.Kind));
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public sealed partial class WorkflowFollowedTests
         await proxy.PostAsync(ProxyFixture.Responses, WriteRequestBody(new { input = afterCall }));
         await proxy.PostAsync(ProxyFixture.Responses, WriteRequestBody(new { input = summary }));
 
-        Assert.Equal(["code"], proxy.Proxy.ReviewKinds);
+        Assert.Equal(["code"], proxy.Proxy.Reviews.Select(review => review.Kind));
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public sealed partial class WorkflowFollowedTests
         string output = JsonSerializer.Serialize(new { type = "assistant", message = new { content = calls } })
             + "\n" + JsonSerializer.Serialize(new { type = "user", message = new { content = results } });
 
-        Assert.Equal(["code"], Transcript.Read(output).ReviewKinds);
+        Assert.Equal(["code"], Transcript.Read(output).Reviews.Select(review => review.Kind));
     }
 
     [Theory]
@@ -249,7 +249,7 @@ public sealed partial class WorkflowFollowedTests
 
         SessionRun session = await run.RunSessionAsync(wrapper);
 
-        Assert.Equal([expected], session.ReviewKinds);
+        Assert.Equal([expected], session.Reviews.Select(review => review.Kind));
     }
 
     [Fact]

@@ -81,22 +81,16 @@ internal sealed class AnswerReader
         }
     }
 
-    // A stream gives the text in deltas, a whole answer in its blocks, of a message or of an output item.
     private void ReadText(JsonElement json)
     {
         JsonElement delta = json.Find("delta");
-        if (json.ReadText("type") == "response.output_text.delta")
+        _text.Append((json.ReadText("type"), delta.ReadText("type")) switch
         {
-            _text.Append(json.ReadText("delta"));
-        }
-        else if (delta.ReadText("type") == "text_delta")
-        {
-            _text.Append(delta.ReadText("text"));
-        }
-        else if (json.ReadText("type") is "content_block_start")
-        {
-            _text.Append('\n');
-        }
+            ("response.output_text.delta", _) => json.ReadText("delta"),
+            (_, "text_delta") => delta.ReadText("text"),
+            ("content_block_start", _) => "\n",
+            _ => "",
+        });
 
         IEnumerable<JsonElement> items = json.ReadList("output").SelectMany(item => item.ReadList("content"));
         foreach (JsonElement block in json.ReadList("content").Concat(items))

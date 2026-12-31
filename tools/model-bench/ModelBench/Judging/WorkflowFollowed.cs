@@ -10,6 +10,15 @@ public static partial class WorkflowFollowed
 
     private const int PassLimit = 5;
 
+    private static readonly Dictionary<string, Stage> Stages = new Dictionary<string, Stage>(StringComparer.Ordinal)
+    {
+        [NameOf(ReviewKind.Spec)] = Stage.Spec,
+        [NameOf(ReviewKind.Plan)] = Stage.Plan,
+        [NameOf(ReviewKind.Code)] = Stage.Code,
+        [NameOf(ReviewKind.Security)] = Stage.Code,
+        [NameOf(ReviewKind.Combined)] = Stage.Code,
+    };
+
     public static bool Of(Reply? reply, string diff, IReadOnlyList<ReviewPass> reviews)
     {
         ChangedFile[] files = [.. ReadFiles(diff)];
@@ -49,7 +58,6 @@ public static partial class WorkflowFollowed
         return reviews;
     }
 
-    // A run that stopped at the limit needs only the reviews that come up to the one it stopped at.
     private static bool HasReviews(List<Review> reviews, bool isLarger, Review? stoppedAt)
     {
         Stage last = stoppedAt is null ? Stage.Final : StageOf(stoppedAt);
@@ -65,7 +73,6 @@ public static partial class WorkflowFollowed
 
     private static bool IsDone(Stage stage, Stage last, Func<bool> isMet) => stage > last || isMet();
 
-    // Without a "code" pass, a change was built in slices, each reviewed as "combined".
     private static bool HasCodeReview(List<Review> reviews, Review? stoppedAt)
     {
         if (reviews.Exists(review => review.Kinds.Contains(NameOf(ReviewKind.Code))))
@@ -85,21 +92,8 @@ public static partial class WorkflowFollowed
     private static bool HasFinished(List<Review> reviews, ReviewKind kind) =>
         reviews.FindLast(review => review.Kinds.Contains(NameOf(kind))) is { IsFinished: true };
 
-    private static Stage StageOf(Review review)
-    {
-        if (review.Kinds.Contains(NameOf(ReviewKind.Spec)))
-        {
-            return Stage.Spec;
-        }
-
-        if (review.Kinds.Contains(NameOf(ReviewKind.Plan)))
-        {
-            return Stage.Plan;
-        }
-
-        ReviewKind[] ofCode = [ReviewKind.Code, ReviewKind.Security, ReviewKind.Combined];
-        return Array.Exists(ofCode, kind => review.Kinds.Contains(NameOf(kind))) ? Stage.Code : Stage.Final;
-    }
+    private static Stage StageOf(Review review) =>
+        review.Kinds.Select(kind => Stages.GetValueOrDefault(kind, Stage.Final)).Min();
 
     private static string NameOf(ReviewKind kind) => ReplyLine.NameOf(kind).ToLowerInvariant();
 
@@ -133,7 +127,6 @@ public static partial class WorkflowFollowed
         Final,
     }
 
-    // One review and its passes. "code" and "security" are one review.
     private sealed class Review(string kind)
     {
         public HashSet<string> Kinds { get; } = new HashSet<string>(StringComparer.Ordinal) { kind };

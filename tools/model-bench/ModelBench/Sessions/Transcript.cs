@@ -17,6 +17,8 @@ public sealed record Transcript(
 {
     private const string NoModel = "<synthetic>"; // Claude Code names it in messages it wrote itself.
 
+    private const string HandBackTool = "SubagentHandback";
+
     private const string SummaryStart = "This session is being continued"; // Claude Code begins a compaction with it.
 
     public bool CountsEveryRequest { get; init; }
@@ -43,8 +45,6 @@ public sealed record Transcript(
             .Select(ReadReview)
             .Where(review => review.Kind.Length > 0),
     ];
-
-    public IReadOnlyList<string> ReviewKinds => [.. Reviews.Select(review => review.Kind)];
 
     public static Transcript Read(string output)
     {
@@ -76,7 +76,7 @@ public sealed record Transcript(
         string prompt = call.Input.ReadText("prompt");
         string kind = ReviewPrompt.IsReview(prompt) ? ReviewPrompt.ReadKind(prompt) : "";
         ReviewVerdict answered = FindVerdict(
-            ToolResults.Where(result => result.CallId == call.Id).Select(result => result.Answer));
+            ToolResults.Where(result => result.CallId == call.Id).Select(result => ReadAnswer(result.Content)));
         return new ReviewPass(
             kind,
             answered != ReviewVerdict.Unreadable
@@ -97,24 +97,22 @@ public sealed record Transcript(
                 .Select(text => new SubagentText(callId, text));
     }
 
-    // A subagent may give its report as text or as the input of a tool that hands it back.
     private static IEnumerable<string> ReadSaid(JsonElement block)
     {
         JsonElement input = block.Find("input");
-        return input.ValueKind == JsonValueKind.Object
+        return block.ReadText("name") == HandBackTool && input.ValueKind == JsonValueKind.Object
             ? input.EnumerateObject()
                 .Where(field => field.Value.ValueKind == JsonValueKind.String)
                 .Select(field => field.Value.ToString())
             : [block.ReadText("text")];
     }
 
-    private static string ReadAnswer(JsonElement block)
+    private static string ReadAnswer(JsonElement content) => content.ValueKind switch
     {
-        JsonElement content = block.Find("content");
-        return content.ValueKind == JsonValueKind.Array
-            ? string.Join('\n', content.EnumerateArray().Select(part => part.ReadText("text")))
-            : block.ReadText("content");
-    }
+        JsonValueKind.Array => string.Join('\n', content.EnumerateArray().Select(part => part.ReadText("text"))),
+        JsonValueKind.String => content.ToString(),
+        _ => "",
+    };
 
     private static bool IsCompaction(JsonElement entry) =>
         entry.Find("isSynthetic").ValueKind == JsonValueKind.True
@@ -140,7 +138,7 @@ public sealed record Transcript(
         return SelectType([.. entry.Find("message").ReadList("content")], "tool_result")
             .Select(block => new ToolResult(CallId: block.ReadText("tool_use_id"), Text: block.ReadText("content"))
             {
-                Answer = ReadAnswer(block),
+                Content = block.Find("content"),
                 IsError = block.Find("is_error").ValueKind == JsonValueKind.True,
                 IsRefused = refused.Contains(block.ReadText("tool_use_id")),
             });
@@ -193,7 +191,7 @@ public sealed record ToolResult(string CallId, string Text)
 {
     public const string NotTaken = "<tool_use_error>"; // Claude Code did not take the call as it was written.
 
-    public string Answer { get; init; } = "";
+    public JsonElement Content { get; init; }
 
     public bool IsError { get; init; }
 

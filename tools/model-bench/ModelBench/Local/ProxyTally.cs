@@ -38,8 +38,7 @@ internal sealed class ProxyTally(int contextSize)
         }
     }
 
-    // Returns the prompt of the review this conversation is, or an empty text.
-    public string SeeConversation(JsonObject call)
+    public string SeeConversationAndFindReview(JsonObject call)
     {
         string review = "";
         foreach (string prompt in ReadOpeningTexts(call["messages"] ?? call["input"]).Where(ReviewPrompt.OpensAReview))

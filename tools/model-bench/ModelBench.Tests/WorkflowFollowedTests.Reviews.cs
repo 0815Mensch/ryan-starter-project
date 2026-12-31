@@ -137,6 +137,32 @@ public sealed partial class WorkflowFollowedTests
         Assert.Equal([new ReviewPass("code", ReviewVerdict.NotClean)], proxy.Proxy.Reviews);
     }
 
+    [Theory]
+    [InlineData(MockReviewedRun.FindsNothing, "Clean", true)]
+    [InlineData(MockReviewedRun.FindsFault, "NotClean", false)]
+    public async Task Assert_each_pass_of_a_handoff_run_has_the_verdict_of_its_reviewer(
+        string review,
+        string verdict,
+        bool isFollowed)
+    {
+        using MockReviewedRun run = new MockReviewedRun(MockReviewedRun.FindsNothing, review)
+        {
+            Setup = Handoff,
+            FirstReply = MockHandoff.AskForSpec,
+            LaterReplies = new Queue<string>([$"REVIEW combined; {MockHandoff.SpecFile}; origin/main..HEAD", "READY"]),
+            Write = request =>
+            {
+                string folder = Directory.CreateDirectory(Path.Combine(request.Folder, "specs/fee")).FullName;
+                File.WriteAllText(Path.Combine(folder, "spec.md"), "# Fee\n");
+            },
+        };
+
+        RunResult result = await run.RunToResultAsync();
+
+        Assert.Equal(["Clean", verdict], result.ReviewVerdicts);
+        Assert.Equal(isFollowed, result.WorkflowFollowed);
+    }
+
     private static object CreateCall(string id, string kind) =>
         new { type = "tool_use", id, name = "Agent", input = new { prompt = $"{AskForReview} Kind: {kind}." } };
 }

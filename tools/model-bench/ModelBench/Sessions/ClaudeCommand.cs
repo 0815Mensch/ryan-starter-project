@@ -182,8 +182,6 @@ public record SessionRun(ProcessOutcome Process, Transcript Transcript)
 
     public virtual IReadOnlyList<ReviewPass> Reviews => Transcript.Reviews;
 
-    public IReadOnlyList<string> ReviewKinds => [.. Reviews.Select(review => review.Kind)];
-
     public string LaunchDifference { get; init; } = "";
 
     public SessionOutcome Outcome => LaunchDifference.Length > 0 ? new Broken(LaunchDifference) : OwnOutcome;
