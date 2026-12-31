@@ -172,13 +172,16 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 **61.**
 
-- (The number follows criterion 60.) A setup fails nearly everything when fewer than 1 in 5 of its current runs with skills passed (criterion 6; followed the workflow or not): none of 4 screen runs, at most 1 of the 9 runs of one tier, at most 2 of 12 runs of the finals.
-- It is judged once all the runs with skills that the call plans for it are stored. While one is missing (a stop, a run that stored nothing), there is no fallback yet; a later call makes it.
-- The same call then runs the setup without skills: the same writer, reviewer, level and wrapper.
-  - A call of setups: as it ran the setup with skills, so the ladder from tier 1 by its own stop rule, or the named tickets and repeats.
+- (The number follows criterion 60.) A setup fails nearly everything when fewer than 1 in 5 of its runs with skills passed (criterion 6; followed the workflow or not): none of 4 screen runs, at most 1 of the 9 runs of one tier, at most 2 of 12 runs of the finals.
+- The runs counted are those the ladder, screen or finals of this call plans for it, current and stored, those of earlier calls included, and no other stored run.
+- A call with named tickets has no fallback, so the one-ticket trial has none.
+- It is judged once all of those runs are stored. While one is missing (a stop, a run that stored nothing), there is no fallback yet; a later call makes it.
+- The same call then runs the setup without skills: the same writer, level and wrapper, and the same separate reviewer where it names one. A setup without one falls back to one session with no review, not to a self-review.
+  - The ladder: from tier 1, by its own stop rule.
   - `--wrappers-skills`: one run on each screen ticket, without reviewer.
   - `--finals`: 3 runs on each screen ticket, once for a finalist and model whose handoff runs or continuous runs fail nearly everything; the screen's run without skills counts as the first while it is current. The 3 handoff runs, the screen run among them, are judged together, and so are the 3 continuous runs.
 - A run without skills that is still current is not made again (criterion 11).
+- A setup that is refused without skills (today a separate reviewer for a local writer outside Claude Code, whose session cannot be resumed for a fix) gets no run without them; the call and the report say which and why. Resume is built for the recorded winner's wrapper only (Task 37).
 - The report of the call shows both, never added up. Runs without skills count in no screen order, finalist choice or winner; the writing leaderboard without skills (criterion 57) holds them.
 
 
@@ -784,7 +787,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
   - As every copy, it is refused below a repository or build rules, before anything is built, with that refusal's own message.
   - It passes only if it ends with exit code 0.
 - **Trial sessions**, when a writer or reviewer of the call is a Claude model: one for each mode that the call's Claude sessions use.
-  - For setups (`--spec-test` too) these are the modes of the setups with a Claude role, and for a call of setups also without skills, since it may fall back (criterion 61); `--reference` and `--reference-spec` are continuous; `--review-test` is without skills and continuous (its reviewer has the full skills); `--spec-review-test` is continuous, for the same reason.
+  - For setups (`--spec-test` too) these are the modes of the setups with a Claude role, and for a ladder call also without skills, since it may fall back (criterion 61); `--reference` and `--reference-spec` are continuous; `--review-test` is without skills and continuous (its reviewer has the full skills); `--spec-review-test` is continuous, for the same reason.
   - Each is a writer's session of that mode on the start of the call's first named ticket, else of the first ticket, prepared as every session is: the same copy (with skills or without), the same arguments, the real guard, the place's own preparation (in the sandbox and in bubblewrap the build of that start).
   - The trial copy of `--reference-spec` or `--spec-test` holds no approved spec, whether or not the ticket has one, as their runs' copies hold none; that of `--spec-review-test` holds no case.
   - The model is `haiku` at `low`, but Claude Code talks to a mock model that the runner serves on the loopback, with an empty settings folder and no login.
