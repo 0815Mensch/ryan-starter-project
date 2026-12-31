@@ -35,7 +35,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
-| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 44, 54, 55, 56, 58, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
+| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 44, 54, 55, 56, 58, 59, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | The review test runs; their tasks (24A, 24B, 50) are done in stage 3 | The review test, without and with skills | The PC for local models |
 | Last | 36, in two parts that may run side by side: C (cloud, all-Claude setups, `--builds bwrap`) and P (PC, setups with a local model) | The full run and Fable's comparison | P: the PC. C: a cloud session |
 
@@ -2093,18 +2093,8 @@ Assert_each_pass_of_a_run_has_its_verdict()                       // Transcript 
 - Test: `StageReportTests.cs`, `FinalsReportTests.cs`
 
 **Interfaces:**
-- Produces: `enum Likelihood { Common, Occasional, Rare }`; `sealed record ScreenTicket(string Name, Likelihood Likelihood, string Abilities)` with `string? Caveat { get; init; }`; `ScreenTickets.All : IReadOnlyList<ScreenTicket>`; `ScreenTickets.Names` is taken from `All`, so each name is written once; `static string TicketNotes.List()`, the block both reports put after their first paragraph.
-- The block: the heading `## What the tickets test`, then one line for each ticket of `All`: ``- <name> (<likelihood in lower case> request): <abilities>`` and, where there is one, a space and the caveat.
-- The texts:
-
-| Ticket | Likelihood | Abilities |
-|---|---|---|
-| `2-1-opening-hours` | Occasional | Write a new class from a stated text format: one opening day per line, open from the opening time up to but not at the closing time, closed on a day without a line, LF and CR LF read alike, any other line refused with an error that names its number. |
-| `3-1-tool-condition` | Common | Carry a new field through existing code: a tool's condition is saved and read back, a file from before the field still loads, and lending a damaged tool is refused with a new result while a worn one is lent. |
-| `3-3-loan-limit` | Common | Add one rule across two classes: a member holds at most 3 tools, open loans and reservations together, checked on borrowing and on reserving, without counting returned loans, other members' tools or a reserved tool twice. |
-| `4-1-reservation-queue` | Occasional | Turn one reservation per tool into a queue with deadlines: served in order with no member twice, 3 days to collect from a return at the desk, the following days for each next member worked out from the date, lapsed places dropped, cancelling moves the next up, other tools untouched. |
-
-- Caveat of `4-1-reservation-queue`: `This ticket is bigger than a normal story (likely two): failing it does not show that a model fails smaller stories.`
+- Produces: `enum Likelihood { Common, Occasional, Rare }`; `sealed record ScreenTicket(string Name, Likelihood Likelihood, string Abilities)` with `string? Caveat { get; init; }`; `ScreenTickets.All : IReadOnlyList<ScreenTicket>`; `ScreenTickets.Names` is taken from `All`, so each name is written once; `static string TicketNotes.List()`, the block of criterion 48. The finals report puts it after its first paragraph; the stage report puts it after the results table and its notes as its last block, so that the table does not read as part of it.
+- The block: the heading, the lines, the likelihoods, the ability texts and the caveat are those of criterion 48, word for word.
 
 - [ ] **Step 1: Failing tests**
 
