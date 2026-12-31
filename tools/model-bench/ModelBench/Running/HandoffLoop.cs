@@ -63,7 +63,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         if (inputs.Record.ReviewerSessions > reviewersBefore)
         {
             ReviewVerdict verdict = review is Completed { Text: string text }
-                ? ReviewVerdicts.Read(text)
+                ? ReviewVerdicts.FindLast(text)
                 : ReviewVerdict.Unreadable;
             inputs.Record.AddAskedReview(new ReviewPass(ReplyLine.NameOf(handover.Asked.Kind), verdict));
         }

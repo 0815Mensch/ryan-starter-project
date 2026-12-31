@@ -141,6 +141,7 @@ public sealed partial class WorkflowFollowedTests
     [Theory]
     [InlineData(MockReviewedRun.FindsNothing, "Clean", true)]
     [InlineData(MockReviewedRun.FindsFault, "NotClean", false)]
+    [InlineData($"{MockReviewedRun.FindsNothing}\n\nHope this helps.", "Clean", true)]
     public async Task Assert_each_pass_of_a_handoff_run_has_the_verdict_of_its_reviewer(
         string review,
         string verdict,
