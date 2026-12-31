@@ -34,7 +34,7 @@ public sealed class StartCheckCallTests : IDisposable
     [InlineData("haiku+skills", "--builds", "local")]
     [InlineData("--reference", "--builds", "local")]
     [InlineData("--review-test", "haiku", "--builds", "local")]
-    [InlineData("--wrappers", "claude", "--models", "gpt-oss:20b")]
+    [InlineData("--wrappers-skills", "claude", "--models", "gpt-oss:20b")]
     public async Task Assert_a_failed_start_check_stops_before_any_session(params string[] arguments)
     {
         MockStartCheck check = new MockStartCheck { Failure = Failure };

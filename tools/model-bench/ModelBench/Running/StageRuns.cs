@@ -5,7 +5,7 @@ namespace ModelBench.Running;
 
 public sealed class StageRuns(RepeatedRuns runs, TicketRun run, RepositoryFiles files, string resultsFolder)
 {
-    public async Task<StageReportResult> RunAsync(StageCall call, string reportFile)
+    public async Task<StageReportResult> RunAsync(StageCall call)
     {
         PlannedRuns plannedRuns = new PlannedRuns(runs, run, files);
         Ticket[] tickets = plannedRuns.FindStageTickets();
@@ -20,7 +20,7 @@ public sealed class StageRuns(RepeatedRuns runs, TicketRun run, RepositoryFiles 
         IReadOnlyList<RunResult> stored = new ResultStore(resultsFolder).ReadAll();
         StageReportResult report = StageReport.Write(stored, call, currentKeys);
         StageReportResult whole = report with { Markdown = report.Markdown + campaign.Describe() + end };
-        await new StageRecords(resultsFolder).SaveReportAsync(reportFile, whole.Markdown);
+        await new StageRecords(resultsFolder).SaveReportAsync(StageReport.FileName, whole.Markdown);
         return whole;
     }
 }

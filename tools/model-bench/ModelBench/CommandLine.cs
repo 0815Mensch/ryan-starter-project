@@ -34,7 +34,6 @@ public sealed partial class CommandLine(
     private static readonly string Usage =
         $"""
         modelbench <setup>... [--ticket <name>]... [options]
-        modelbench --wrappers <list> --models <list> [options]
         modelbench --wrappers-skills <list> --models <list> [options]
         modelbench --finals <list> --models <list> [options]
         modelbench {ReviewCall.Option} <list> [options]
@@ -48,10 +47,9 @@ public sealed partial class CommandLine(
           <setup>                writer[@level][/reviewer[@level]]+skills[-continuous][~wrapper], such as
                                  haiku@low+skills or gpt-oss:20b+skills~pi; without +skills a setup
                                  is refused, since runs without skills are only the fallback
-          --wrappers, --models   the screen without skills: each wrapper runs each local model once on each
-                                 ticket of the screen
-          --wrappers-skills      the screen with skills, reviews by handoff: the same runs
-          --finals <list>        the finalists of these wrappers run 3 times each, and the winners are recorded
+          --wrappers-skills, --models   the screen, with skills and reviews by handoff: each wrapper runs
+                                 each local model once on each ticket of the screen
+          --finals <list>        the finalists of these wrappers run 3 times each, and the winner is recorded
           {SelfTestFlag}            test the tickets themselves, all or those named
           {ReviewCall.Option} <list>   the review test: each model, such as haiku,gpt-oss:20b, reviews every case
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named

@@ -21,12 +21,6 @@ public sealed record NotNamed : WrapperChoice;
 
 public sealed record Named(Wrapper Value) : WrapperChoice;
 
-public sealed record Winners(Wrapper WithoutSkills, Wrapper WithSkills)
-{
-    public static readonly Winners NoneRecorded =
-        new Winners(WithoutSkills: Wrapper.ClaudeCode, WithSkills: Wrapper.ClaudeCode);
-}
-
 public static class WrapperNames
 {
     private static readonly Dictionary<Wrapper, string> Names = new Dictionary<Wrapper, string>

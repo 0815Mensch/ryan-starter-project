@@ -103,7 +103,7 @@ public sealed partial class ReviewTestTests
         ReviewResult stored = Store.ReadAll().First(IsWithSkills);
         ModelChoice model = ModelChoice.Parse(Haiku);
         Setup setup = new Setup(model, new WithReviewer(model), ReviewMethod.Handoff)
-            .Resolve(new StageRecords(ResultsFolder).ReadWinners());
+            .Resolve(new StageRecords(ResultsFolder).ReadWinner());
         RunKeys keys = new RunKeys(_repository.Files, MockSessions.LoadModelAsync, Limits);
 
         RunKey ofTheBenchPrompt = RunKey.ForCase(

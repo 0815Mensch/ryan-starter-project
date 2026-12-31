@@ -99,17 +99,18 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Assert_the_first_stage_runs_from_the_command_line()
+    public async Task Assert_the_screen_runs_from_the_command_line()
     {
         await using MockModelServer server = await MockModelServer.StartAsync();
+        WriteProgram("claude", FormatClaude(LaunchMode.Handoff));
         MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
         foreach (string ticket in ScreenTickets.Names)
         {
-            _repository.AddTicket(ticket);
+            MockSkills.AddSkilledTicket(_repository, ticket);
         }
 
         ExitCode exitCode = await CreateCommandLine(claude, server.Address).RunAsync(
-            ["--wrappers", "claude", "--models", MockModelServer.Model],
+            ["--wrappers-skills", "claude", "--models", MockModelServer.Model],
             _repository.Files.ProjectFolder);
 
         Assert.True(exitCode == ExitCode.Done, _output.ToString());
@@ -120,7 +121,7 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Assert_a_first_stage_that_lacks_a_run_exits_as_stopped()
+    public async Task Assert_a_screen_that_lacks_a_run_exits_as_stopped()
     {
         await using MockModelServer server = await MockModelServer.StartAsync();
         MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
@@ -128,15 +129,15 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
         WriteProgram("claude", "#!/bin/sh\nexit 1\n");
         foreach (string ticket in ScreenTickets.Names)
         {
-            _repository.AddTicket(ticket);
+            MockSkills.AddSkilledTicket(_repository, ticket);
         }
 
         ExitCode exitCode = await CreateCommandLine(claude, server.Address).RunAsync(
-            ["--wrappers", "claude", "--models", MockModelServer.Model],
+            ["--wrappers-skills", "claude", "--models", MockModelServer.Model],
             _repository.Files.ProjectFolder);
 
         Assert.Equal(ExitCode.Stopped, exitCode);
-        Assert.Contains("# First stage", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("# Screen", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

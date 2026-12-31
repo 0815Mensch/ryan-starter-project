@@ -105,12 +105,21 @@ public sealed partial class ReviewTestTests : IDisposable
     }
 
     [Fact]
-    public Task Assert_a_local_model_reviews_in_the_winners_wrapper_else_claude_code() =>
-        AssertTheWinnersWrapperAsync(StageRecords.WinnerFile, SkillSet.None);
+    public async Task Assert_a_local_model_reviews_in_the_winners_wrapper_else_claude_code()
+    {
+        MockSessions unrecorded = Reviewing(MockReviewedRun.FindsNothing);
+        await RunAsync(unrecorded, LocalModel);
+        TestFile.Write(
+            path: Path.Combine(ResultsFolder, StageRecords.WinnerFile),
+            text: WrapperNames.NameOf(Wrapper.Pi) + "\n");
+        MockSessions recorded = Reviewing(MockReviewedRun.FindsNothing);
 
-    [Fact]
-    public Task Assert_a_local_model_reviews_with_skills_in_the_winner_with_skills_else_claude_code() =>
-        AssertTheWinnersWrapperAsync(StageRecords.SkillsWinnerFile, SkillSet.Full);
+        await RunAsync(recorded, LocalModel);
+
+        Assert.All(unrecorded.Requests, call => Assert.Equal(Wrapper.ClaudeCode, call.Wrapper));
+        Assert.Equal(ReviewsOfAModel, recorded.Requests.Count);
+        Assert.All(recorded.Requests, call => Assert.Equal(Wrapper.Pi, call.Wrapper));
+    }
 
     [Fact]
     public async Task Assert_committing_a_case_pushes_nothing_and_starts_no_build()
@@ -297,22 +306,6 @@ public sealed partial class ReviewTestTests : IDisposable
 
     private static IEnumerable<string> PromptsOf(MockSessions sessions, SkillSet skills) =>
         sessions.Requests.Where(call => call.Skills == skills).Select(call => call.Prompt);
-
-    private async Task AssertTheWinnersWrapperAsync(string winnerFile, SkillSet skills)
-    {
-        MockSessions unrecorded = Reviewing(MockReviewedRun.FindsNothing);
-        await RunAsync(unrecorded, LocalModel);
-        TestFile.Write(path: Path.Combine(ResultsFolder, winnerFile), text: WrapperNames.NameOf(Wrapper.Pi) + "\n");
-        MockSessions recorded = Reviewing(MockReviewedRun.FindsNothing);
-
-        await RunAsync(recorded, LocalModel);
-
-        Assert.All(
-            unrecorded.Requests.Where(call => call.Skills == skills),
-            call => Assert.Equal(Wrapper.ClaudeCode, call.Wrapper));
-        Assert.Equal(ReviewsOfASetup, recorded.Requests.Count);
-        Assert.All(recorded.Requests, call => Assert.Equal((skills, Wrapper.Pi), (call.Skills, call.Wrapper)));
-    }
 
     private async Task AssertRefusedAsync(string builds)
     {

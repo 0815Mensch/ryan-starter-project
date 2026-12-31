@@ -81,13 +81,13 @@ public sealed class CampaignTests : IDisposable
         StageCommand command = new StageCommand(repeated, run, _repository.Files, ResultsFolder, _output);
 
         ExitCode exitCode = await command.RunAsync(
-            new NamedStage(new StageCall(Wrappers, Models), CommandArguments: []));
+            new ScreenStage(new StageCall(Wrappers, Models), CommandArguments: []));
 
         Assert.Equal(ExitCode.Stopped, exitCode);
         Assert.Equal(16, _calls.Count);
         string report = ReadReport(StageReport.FileName);
         Assert.All(ScreenTickets.Names, ticket => Assert.Contains(
-            $"- gpt-oss=20b@nothink on {ticket}, repeat 1: {Skipped}",
+            $"- gpt-oss=20b@nothink+skills on {ticket}, repeat 1: {Skipped}",
             report,
             StringComparison.Ordinal));
     }
@@ -131,12 +131,12 @@ public sealed class CampaignTests : IDisposable
         string commit = finals.CommitAll();
         string[] expected = ListExpectedLines(finals.Files, commit);
 
-        await finals.ScreenAsync(FinalsWrappers);
+        await finals.ScreenFollowedAsync(FinalsWrappers);
         Assert.IsType<FinalsDone>(await finals.RunAsync(FinalsWrappers, Wrapper.OpenCode));
         Assert.Equal(ExitCode.Done, await finals.RunReportAsync());
 
         string[] reports =
-            [StageReport.FileName, StageReport.SkillsFileName, FinalsReport.FileName, Report.FileName];
+            [StageReport.FileName, FinalsReport.FileName, Report.FileName];
         Assert.All(reports, file =>
         {
             string report = finals.ReadRecord(file);
@@ -211,7 +211,8 @@ public sealed class CampaignTests : IDisposable
     private Task<StageReportResult> RunStageAsync(MockSessions sessions)
     {
         (TicketRun run, RepeatedRuns repeated) = CreateRuns(sessions);
-        return new FirstStage(repeated, run, _repository.Files, ResultsFolder).RunAsync(Wrappers, Models);
+        return new StageRuns(repeated, run, _repository.Files, ResultsFolder)
+            .RunAsync(new StageCall(Wrappers, Models));
     }
 
     private string ReadReport(string file) => File.ReadAllText(Path.Combine(ResultsFolder, file));

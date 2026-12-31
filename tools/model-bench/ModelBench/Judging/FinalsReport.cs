@@ -13,25 +13,23 @@ public static class FinalsReport
 
     private const string MeanFormat = "0.00";
 
-    private static readonly string[] Headers = ["Figure", "Without skills", "Handoff", "Continuous"];
+    private static readonly string[] Headers = ["Figure", "Handoff", "Continuous"];
 
     public static FinalsReportResult Write(FinalsStanding standing)
     {
-        Winner withoutSkills = FinalsWinner.Choose(standing, ReviewMethod.WithoutSkills);
-        Winner withSkills = FinalsWinner.Choose(standing, ReviewMethod.Handoff);
+        Winner winner = FinalsWinner.Choose(standing);
         WrapperRuns[] finalists = [.. standing.Finalists.Select(wrapper => new WrapperRuns(wrapper, [.. standing.Runs
             .Where(run => Setup.FromFolderName(run.Setup).LocalWrapper == wrapper)]))];
         string[] blocks =
         [
             "# Finals",
-            "Each finalist runs each model on each of these tickets 3 times without skills, 3 times with skills by "
-                + "handoff and, where it has subagents, 3 times with skills by continuous worker. The screen run is "
-                + $"the first of the 3. Thinking is off: {string.Join(", ", ScreenTickets.Names)}.",
+            "Each finalist runs each model on each of these tickets 3 times with skills by handoff and, where it has "
+                + "subagents, 3 times with skills by continuous worker. The screen run is the first of the 3. "
+                + $"Thinking is off: {string.Join(", ", ScreenTickets.Names)}.",
             TicketNotes.List(),
             .. SayOrder(standing),
             .. SaySkipped(standing),
-            DescribeWinner("Winner without skills", withoutSkills) + "\n"
-                + DescribeWinner("Winner with skills", withSkills),
+            DescribeWinner(winner),
             .. standing.Finalists.SelectMany(wrapper =>
                 standing.Models.SelectMany(model => SayFigures(standing, wrapper, model))),
             "Turns are requests to the model server, and tokens are counted there, alike for every wrapper.",
@@ -40,7 +38,7 @@ public static class FinalsReport
             .. SayComparison(standing),
             .. LocalRunNotes.ListFirstRequests(finalists),
         ];
-        return new FinalsReportResult(string.Join("\n\n", blocks) + "\n", withoutSkills, withSkills);
+        return new FinalsReportResult(string.Join("\n\n", blocks) + "\n", winner);
     }
 
     private static IEnumerable<string> SayOrder(FinalsStanding standing)
@@ -72,16 +70,14 @@ public static class FinalsReport
 
     private static IEnumerable<string> SaySkipped(FinalsStanding standing)
     {
-        IEnumerable<string> lines = standing.Skipped.Select(skipped =>
-            $"- {skipped.Model} {(skipped.ScreenMethod == ReviewMethod.WithoutSkills ? "without" : "with")} skills: "
-            + "no finalist passed a screen run.");
+        IEnumerable<string> lines = standing.Skipped.Select(model => $"- {model}: no finalist passed a screen run.");
         return standing.Skipped.Count == 0 ? [] : ["## Skipped", string.Join('\n', lines)];
     }
 
-    private static string DescribeWinner(string label, Winner winner) => winner switch
+    private static string DescribeWinner(Winner winner) => winner switch
     {
-        Chosen chosen => $"{label}: {WrapperNames.NameOf(chosen.Value)}",
-        NoWinner none => $"{label}: none, because {none.Why} The stored record stays as it was.",
+        Chosen chosen => $"Winner: {WrapperNames.NameOf(chosen.Value)}",
+        NoWinner none => $"Winner: none, because {none.Why} The stored record stays as it was.",
         _ => throw new UnreachableException(),
     };
 
@@ -214,4 +210,4 @@ public static class FinalsReport
     }
 }
 
-public sealed record FinalsReportResult(string Markdown, Winner WithoutSkills, Winner WithSkills);
+public sealed record FinalsReportResult(string Markdown, Winner Winner);

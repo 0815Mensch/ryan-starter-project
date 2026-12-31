@@ -7,29 +7,9 @@ namespace ModelBench.Judging;
 
 public static class StageReport
 {
-    public const string FileName = "first-stage.md";
-
-    public const string SkillsFileName = "second-stage.md";
+    public const string FileName = "screen.md";
 
     private const string WrapperHeader = "Wrapper";
-
-    private static readonly string[] PassedWithoutSkills = ["Passed"];
-
-    private static readonly string[] PassedWithSkills = ["Passed and followed", "Passed, not followed"];
-
-    private static readonly StageWording WithoutSkills = new StageWording(
-        Title: "# First stage",
-        Setups: "One run of each wrapper and model on each of these tickets, without skills or reviewer",
-        Notes: []);
-
-    private static readonly StageWording WithSkills = new StageWording(
-        Title: "# Second stage",
-        Setups: "One run of each wrapper and model on each of these tickets, with skills, without reviewer",
-        Notes:
-        [
-            "Reviews are by handoff: no session has subagents, and the requests and tokens of the reviewers' "
-                + "sessions count to the run.",
-        ]);
 
     public static StageReportResult Write(
         IReadOnlyList<RunResult> results,
@@ -42,14 +22,15 @@ public static class StageReport
             .. call.Wrappers.Select(wrapper =>
                 new WrapperRuns(wrapper, [.. rows.Where(row => row.Wrapper == wrapper).SelectMany(row => row.Runs)])),
         ];
-        StageWording wording = call.UsesSkills ? WithSkills : WithoutSkills;
         string[] blocks =
         [
-            wording.Title,
-            $"{wording.Setups} and with thinking off: {string.Join(", ", ScreenTickets.Names)}.",
+            "# Screen",
+            "One run of each wrapper and model on each of these tickets, with skills, without reviewer and with "
+                + $"thinking off: {string.Join(", ", ScreenTickets.Names)}.",
             WriteTable(rows, call),
             "Turns are requests to the model server, and tokens are counted there, alike for every wrapper.",
-            .. wording.Notes,
+            "Reviews are by handoff: no session has subagents, and the requests and tokens of the reviewers' "
+                + "sessions count to the run.",
             .. SayDifferingVersions(wrappers),
             .. LocalRunNotes.SayDifferingOllamaVersions(wrappers),
             .. LocalRunNotes.ListFirstRequests(wrappers),
@@ -82,7 +63,7 @@ public static class StageReport
         [
             .. call.Wrappers.SelectMany(wrapper => call.Models.Select(model =>
             {
-                string setup = call.CreateSetup(model, wrapper).FolderName;
+                string setup = StageCall.CreateSetup(model, wrapper, ReviewMethod.Handoff).FolderName;
                 IEnumerable<StageRun> wanted =
                     ScreenTickets.Names.Select(ticket => new StageRun(Setup: setup, Ticket: ticket));
                 return new StageRow(wrapper, model, [.. wanted.Where(byRun.ContainsKey).Select(run => byRun[run])]);
@@ -92,30 +73,31 @@ public static class StageReport
 
     private static string WriteTable(StageRow[] rows, StageCall call)
     {
-        string[] headers = ListHeaders(call);
+        string[] headers = ListHeaders();
         IEnumerable<string[]> notRun =
             Enum.GetValues<Wrapper>().Except(call.Wrappers).Select(wrapper => FormatNotRun(wrapper, headers));
         return FormatTable(
         [
             headers,
             [.. headers.Select(_ => "---")],
-            .. rows.Select(row => FormatCells(row, call)),
+            .. rows.Select(FormatCells),
             .. notRun,
         ]);
     }
 
-    private static string[] ListHeaders(StageCall call) =>
+    private static string[] ListHeaders() =>
     [
         WrapperHeader,
         "Model",
-        .. call.UsesSkills ? PassedWithSkills : PassedWithoutSkills,
+        "Passed and followed",
+        "Passed, not followed",
         "No current result",
         "Failures",
         "Turns",
         "Input tokens",
         "Output tokens",
         "Cache read tokens",
-        .. call.UsesSkills ? new[] { "Reviews" } : [],
+        "Reviews",
         "Wrapper versions",
     ];
 
@@ -127,37 +109,36 @@ public static class StageReport
         return cells;
     }
 
-    private static string[] FormatCells(StageRow row, StageCall call)
+    private static string[] FormatCells(StageRow row)
     {
         TokenCount tokens = SumTokens(row.Runs);
         return
         [
             WrapperNames.NameOf(row.Wrapper),
             row.Model.ToString(),
-            .. FormatPassed(row, call),
+            .. FormatPassed(row),
             Format(ScreenTickets.Names.Count - row.Runs.Count),
             ListFailures(row.Runs),
             CountTurns(row.Runs),
             FormatTokens(tokens.Input),
             FormatTokens(tokens.Output),
             FormatTokens(tokens.CacheRead),
-            .. call.UsesSkills ? new[] { ListReviews(row.Runs) } : [],
+            ListReviews(row.Runs),
             ListVersions(row.Runs),
         ];
     }
 
-    private static string[] FormatPassed(StageRow row, StageCall call)
+    private static string[] FormatPassed(StageRow row)
     {
         int counted = row.Runs.Count(WrapperRuns.Counts);
-        string ofAll = $"{Format(counted)} of {Format(ScreenTickets.Names.Count)}";
-        return call.UsesSkills
-            ? [ofAll, Format(row.Runs.Count(run => run.IsPassed) - counted)]
-            : [ofAll];
+        return
+        [
+            $"{Format(counted)} of {Format(ScreenTickets.Names.Count)}",
+            Format(row.Runs.Count(run => run.IsPassed) - counted),
+        ];
     }
 
     private sealed record StageRow(Wrapper Wrapper, ModelChoice Model, IReadOnlyList<RunResult> Runs);
-
-    private sealed record StageWording(string Title, string Setups, IReadOnlyList<string> Notes);
 }
 
 public sealed record StageRun(string Setup, string Ticket);

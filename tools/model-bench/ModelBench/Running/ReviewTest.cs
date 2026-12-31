@@ -60,7 +60,7 @@ public sealed class ReviewTest
 
     private IEnumerable<PlannedReview> Plan(IReadOnlyList<ModelChoice> reviewers)
     {
-        Winners winners = new StageRecords(_bench.ResultsFolder).ReadWinners();
+        Wrapper recorded = new StageRecords(_bench.ResultsFolder).ReadWinner();
         IReadOnlyList<Ticket> tickets = Ticket.ReadAll(_bench.Files.BenchFolder);
         return
             from model in reviewers
@@ -68,7 +68,7 @@ public sealed class ReviewTest
             from ticket in tickets
             from reviewCase in ReviewCases.Of(ticket)
             from repeat in Enumerable.Range(1, Repeats)
-            select new PlannedReview(ticket, reviewCase, setup.Resolve(winners), repeat);
+            select new PlannedReview(ticket, reviewCase, setup.Resolve(recorded), repeat);
     }
 
     private static Setup[] ListSetups(ModelChoice model)

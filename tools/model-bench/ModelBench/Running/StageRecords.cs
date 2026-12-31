@@ -6,22 +6,16 @@ namespace ModelBench.Running;
 
 public sealed class StageRecords(string resultsFolder)
 {
-    public const string WinnerFile = "winner.txt";
-
-    public const string SkillsWinnerFile = "winner-skills.txt";
-
-    public Winners ReadWinners() => new Winners(
-        WithoutSkills: ReadWinner(WinnerFile, Winners.NoneRecorded.WithoutSkills),
-        WithSkills: ReadWinner(SkillsWinnerFile, Winners.NoneRecorded.WithSkills));
+    public const string WinnerFile = "winner-skills.txt";
 
     public Setup[] CompleteSetups(
         IReadOnlyList<Setup> setups,
         BuildPlace place,
         SkillsLaunches skillsLaunches)
     {
-        Winners recorded = setups.Any(setup => setup.Wrapper is NotNamed && setup.HasLocalRole)
-            ? ReadWinners()
-            : Winners.NoneRecorded;
+        Wrapper recorded = setups.Any(setup => setup.Wrapper is NotNamed && setup.HasLocalRole)
+            ? ReadWinner()
+            : Wrapper.ClaudeCode;
         Setup[] complete = [.. setups.Select(setup => setup.Resolve(recorded)).Distinct()];
         string? refusal = complete
             .SelectMany(setup => new[]
@@ -40,18 +34,18 @@ public sealed class StageRecords(string resultsFolder)
         await File.WriteAllTextAsync(Locate(name), markdown);
     }
 
-    public async Task SaveWinnerAsync(string file, Wrapper winner)
+    public async Task SaveWinnerAsync(Wrapper winner)
     {
         Directory.CreateDirectory(resultsFolder);
-        await File.WriteAllTextAsync(Locate(file), WrapperNames.NameOf(winner) + "\n");
+        await File.WriteAllTextAsync(Locate(WinnerFile), WrapperNames.NameOf(winner) + "\n");
     }
 
-    private Wrapper ReadWinner(string name, Wrapper unrecorded)
+    public Wrapper ReadWinner()
     {
-        string file = Locate(name);
+        string file = Locate(WinnerFile);
         if (!File.Exists(file))
         {
-            return unrecorded;
+            return Wrapper.ClaudeCode;
         }
 
         try

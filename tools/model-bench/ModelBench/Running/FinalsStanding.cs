@@ -11,8 +11,7 @@ public sealed record FinalsStanding(
     IReadOnlyList<Wrapper> Finalists,
     IReadOnlyList<RunResult> Runs)
 {
-    public static readonly IReadOnlyList<ReviewMethod> Methods =
-        [ReviewMethod.WithoutSkills, ReviewMethod.Handoff, ReviewMethod.Continuous];
+    public static readonly IReadOnlyList<ReviewMethod> Methods = [ReviewMethod.Handoff, ReviewMethod.Continuous];
 
     private static readonly int[] EveryRepeat = [1, 2, 3];
 
@@ -20,7 +19,7 @@ public sealed record FinalsStanding(
 
     public IReadOnlySet<Wrapper> WithoutSubagents { get; init; } = TwoBest.WithoutSubagents;
 
-    public IReadOnlyList<SkippedHalf> Skipped { get; init; } = [];
+    public IReadOnlyList<ModelChoice> Skipped { get; init; } = [];
 
     public IReadOnlyList<RunScore> Scores { get; init; } = [];
 
@@ -32,14 +31,8 @@ public sealed record FinalsStanding(
     public bool HasSubagents(Wrapper wrapper) =>
         SubagentSupport.For(wrapper) is Built && !WithoutSubagents.Contains(wrapper);
 
-    public bool IsSkipped(ModelChoice model, ReviewMethod method)
-    {
-        ReviewMethod half = method == ReviewMethod.Continuous ? ReviewMethod.Handoff : method;
-        return Skipped.Contains(new SkippedHalf(model, half));
-    }
-
     public IReadOnlyList<int> ListRepeats(Wrapper wrapper, ModelChoice model, ReviewMethod method) =>
-        (method, IsSkipped(model, method)) switch
+        (method, Skipped.Contains(model)) switch
         {
             (ReviewMethod.Continuous, false) when HasSubagents(wrapper) => EveryRepeat,
             (ReviewMethod.Continuous, _) => [],
@@ -57,5 +50,3 @@ public sealed record FinalsStanding(
         return [.. Runs.Where(run => run.Setup == setup && repeats.Contains(run.Repeat))];
     }
 }
-
-public sealed record SkippedHalf(ModelChoice Model, ReviewMethod ScreenMethod);
