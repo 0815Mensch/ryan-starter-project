@@ -52,6 +52,11 @@ Every criterion is testable and covered by a slice. Its box stays `[ ]` until fi
 ## 2. Review spec
 Spec review with reviewing-work, until a clean pass. Apply the findings to the spec (for a small change, its plan too: see "Size and slices").
 
+**The user's approval:** a spec that adds or changes behaviour is approved by the user before any code; a later change to its behaviour is approved again.
+- None is needed for a fix back to behaviour a spec already states, an exact-text change (reviewing-work, "Docs changes") or a spec given to you as approved.
+- After the clean pass, ask with a link to `spec.md`. A dispatched session pushes it and ends with `BLOCKED approve spec <link to the pushed spec.md>`.
+- Work that does not depend on it goes on; a dispatched session does that work before it ends.
+
 ## 3. Write the implementation plan
 The first step of implementation. A small change: see "Size and slices". REQUIRED SUB-SKILL: writing-plans, the skill in this repo, not a plugin's skill of that name. Load it and write the plan in its full format, for a small change too.
 

@@ -50,6 +50,7 @@ Never work around a refusal.
   - `status_bucket` from `get_session` says working, blocked, review_ready, completed or failed.
   - How often: before each dispatch, at the daily check, and, while any session runs, a `send_later` check about every 5 minutes while the user is working with the session and every 30 minutes otherwise, overnight too, so that an idle session is archived soon after it ends.
   - A session whose `status_bucket` is `blocked` or `failed` gets an answer or a fresh session at once, and so does a session that is not running and whose last result holds no line.
+  - `BLOCKED approve spec <link>` gets no answer of the coordinating session's own: pass the link to the user, and send only their answer back by `send_message`.
 
 ### Comments on open pull requests
 
@@ -149,6 +150,8 @@ Your last message is this one line alone, with no report before it: `READY <PR U
 For a change of only text, `Done when` holds the exact new text and its place, so that it is worded once, before the work starts.
 
 For a slice worker, name its task under `Read` (writing-plans, "After the plan").
+
+For a spec the user has approved, say "approved" after it under `Read`.
 
 The session gets model, effort, repo and branch through `create_session`. It schedules no `send_later` check: later comments are read at the daily check.
 
