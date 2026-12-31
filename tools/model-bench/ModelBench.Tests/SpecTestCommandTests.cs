@@ -19,6 +19,8 @@ public sealed class SpecTestCommandTests : IDisposable
 
     private readonly MockSessions _sessions;
 
+    private string _spec = "# The spec the session wrote";
+
     private Func<SessionRequest, Finished> _answer = request =>
         MockReviewedRun.Finish("spec-session", request.ExactModel, "READY");
 
@@ -113,6 +115,19 @@ public sealed class SpecTestCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_run_without_a_spec_is_stored_as_failed_and_the_call_goes_on()
+    {
+        _spec = "";
+
+        ExitCode exitCode = await CallAsync([Setup, "--repeats", "1"]);
+
+        Assert.Equal(ExitCode.Done, exitCode);
+        Assert.Equal(2, _sessions.Requests.Count);
+        Assert.Contains("Stored as failed: NoSpec.", _output.ToString(), StringComparison.Ordinal);
+        Assert.Empty(ListStoredSpecs());
+    }
+
+    [Fact]
     public async Task Assert_the_start_check_comes_before_the_first_session()
     {
         MockStartCheck check = new MockStartCheck { Failure = "The start check failed." };
@@ -152,15 +167,8 @@ public sealed class SpecTestCommandTests : IDisposable
 
     private Finished Work(SessionRequest request)
     {
-        foreach (Ticket ticket in Ticket.ReadAll(_repository.Files.BenchFolder))
-        {
-            string folder = Path.Combine(request.Folder, "specs", ticket.Name);
-            if (Directory.Exists(folder))
-            {
-                TestFile.Write(Path.Combine(folder, "spec.md"), "# The spec the session wrote");
-            }
-        }
-
+        string folder = Assert.Single(Directory.GetDirectories(Path.Combine(request.Folder, "specs")));
+        TestFile.Write(Path.Combine(folder, "spec.md"), _spec);
         return _answer(request);
     }
 

@@ -50,7 +50,7 @@ If one of them fails, the runner stops with `Stopped: The start check: ...` and 
 
 Each setup writes a spec of each ticket, or of those named with `--ticket`, 3 times or as `--repeats` says. The session gets [spec-writer.md](spec-writer.md) and works in a copy of the ticket's start that holds the ticket, and no approved spec, hidden test or reference. No code is built or graded, and `--judge` and `--report` leave these specs alone. So far only `+skills-continuous` setups work: another one is refused before anything runs.
 
-A stored spec is not made again while nothing it depends on has changed, as [a run](#run-it) is not; the approved spec is not one of those things. A run that stores no spec ends the call.
+A stored spec is not made again while nothing it depends on has changed, as [a run](#run-it) is not; the approved spec is not one of those things. A failed run, such as one that wrote no spec, is stored and the call goes on; a run that stores nothing, after a stop or a hole in the guard, ends the call.
 
 ## The ladder
 
