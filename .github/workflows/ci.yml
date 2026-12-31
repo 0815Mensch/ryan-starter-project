@@ -48,8 +48,8 @@ jobs:
           findmnt --types tmpfs /tmp
       - if: steps.bench.outputs.skipped != 'model-bench' && matrix.part == 'bench-builds'
         run: |
-          install_bubblewrap() { sudo apt-get install -y --no-install-recommends bubblewrap; }
-          install_bubblewrap || { sudo apt-get update; install_bubblewrap; }
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --unshare-all --unshare-user --ro-bind / / true
       - if: steps.bench.outputs.skipped != 'model-bench'
