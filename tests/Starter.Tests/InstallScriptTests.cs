@@ -124,6 +124,18 @@ public sealed class InstallScriptTests : IDisposable
         Assert.StartsWith("install uv==", Assert.Single(ReadCalls(PipxCalls)), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Assert_a_pipx_still_missing_after_its_install_is_reported()
+    {
+        string folderInItsPlace = Path.Combine(_programs, PipxProgram);
+        Directory.CreateDirectory(folderInItsPlace);
+
+        ProgramRun run = Install(Uv, PipxProgram);
+
+        Assert.NotEqual(0, run.ExitCode);
+        Assert.Contains("install.sh: no pipx in ", run.Errors, StringComparison.Ordinal);
+    }
+
     private ProgramRun Install(params string[] missing)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The programs this test runs are shell scripts.");
@@ -143,13 +155,12 @@ public sealed class InstallScriptTests : IDisposable
         AddProgram(missing.Contains(PipxProgram) ? "pipx.installed" : PipxProgram, Pipx);
         AddProgram("uv.installed", FailingTool);
         File.WriteAllText(Path.Combine(_programs, SdkList), missing.Contains(Sdk) ? "" : SdkLine + "\n");
-        ProcessStartInfo start = new ProcessStartInfo("bash", [CopyScript()]);
+        ProcessStartInfo start = new ProcessStartInfo("bash", [CopyScriptWithMockPrograms()]);
         start.Environment["PATH"] = $"{_userPrograms}:{_programs}";
         return ProgramRun.Start(start);
     }
 
-    // The script names the system's folders, whose programs a test must never run.
-    private string CopyScript()
+    private string CopyScriptWithMockPrograms()
     {
         string script = File.ReadAllText(Path.Combine(Repository.FindRoot(), "install.sh"));
         Assert.Contains(SystemPrograms, script, StringComparison.Ordinal);

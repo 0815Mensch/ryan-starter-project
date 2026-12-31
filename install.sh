@@ -29,14 +29,13 @@ apt_install() {
     run_as_root "${apt[@]}" install -y --no-install-recommends "$@"
 }
 
-# Not a pipx in the user's home: run as root, it would leave files there that belong to root.
-find_pipx() { PATH=$system_programs command -v pipx; }
+find_system_pipx() { PATH=$system_programs command -v pipx; }
 
 # /opt and /usr/local/bin, so that every user can run it.
 install_uv() {
     local pipx
-    find_pipx >/dev/null || apt_install ca-certificates pipx
-    pipx=$(find_pipx)
+    find_system_pipx >/dev/null || apt_install ca-certificates pipx
+    pipx=$(find_system_pipx) || die "no pipx in $system_programs after apt-get install"
     run_as_root env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin "$pipx" install "uv==$uv_version" </dev/null
 }
 
