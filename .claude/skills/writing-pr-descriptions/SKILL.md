@@ -67,7 +67,3 @@ The description's rest stays short, with nothing added beyond the template.
 ## How to test
 
 If a person has something to test by hand, read [how-to-test.md](how-to-test.md) before writing or updating this block, also when only its download link has expired: download, install, settings, steps, and an example of a whole description. Otherwise use the one line in the template.
-
-## Pictures
-
-Anything visible needs a picture, in the "Proof of testing" comment, not in the description: for screenshot or GIF, and how to take and embed one, read [pictures.md](pictures.md).

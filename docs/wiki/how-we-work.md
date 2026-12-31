@@ -30,7 +30,6 @@ A coding assistant does the coding. Who accepts a pull request is written in the
 | [Handling tickets](../../.claude/skills/handling-tickets/SKILL.md) | Epics, stories and statuses |
 | [Writing PR descriptions](../../.claude/skills/writing-pr-descriptions/SKILL.md) | PR template, test steps and proof |
 | [How to test](../../.claude/skills/writing-pr-descriptions/how-to-test.md) | Test steps for a person |
-| [Pictures](../../.claude/skills/writing-pr-descriptions/pictures.md) | Screenshots and GIFs for a pull request |
 
 [AGENTS.md](../../AGENTS.md) is what a coding assistant reads first: it points to these skills. [CLAUDE.md](../../CLAUDE.md) only imports it, for Claude Code.
 
