@@ -38,7 +38,7 @@ Never work around a refusal.
 
 - Work goes to sessions and subagents (small edits: see "Who does it"), at most 5 at a time, each with a model and effort ("Model and effort"). The coordinating session runs on the cheapest model that coordinates well.
 - Work that ends in a PR goes to a session, which owns it including its review until its READY line, not to the coordinating session or its own subagents.
-- Work that does not depend on other work runs in parallel.
+- Work that does not edit the same section or lines as other work runs in parallel; see the conflict rules below the table.
 
 ### Messages and reports
 
@@ -101,7 +101,10 @@ The user merges, except for two kinds of PR that the coordinating session, and o
 | Tracker updates and lookups, any number | Master itself (handling-tickets) |
 | Any review | Fresh subagent (reviewing-work) |
 
-- One session per story, also when stories share a file; run them side by side, and merge main into a branch that then conflicts.
+- One session per story.
+- Stories known to edit the same section or lines run one after another.
+- All other stories run side by side, also those that share a file in different places.
+- A branch that still conflicts gets main merged into it.
 - Every agent that writes gets a worktree.
 - Follow-ups on the same story go to the same agent via SendMessage, with only the failing output.
 
