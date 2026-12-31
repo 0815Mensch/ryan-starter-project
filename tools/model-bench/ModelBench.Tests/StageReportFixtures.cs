@@ -45,27 +45,20 @@ internal static class StageReportFixtures
     {
         ModelChoice writer = model ?? Oss;
         TokenCount used = TokenCount.Zero with { Input = tokens, Output = 7, CacheRead = 9 };
-        string setup = Call(wrapper).CreateSetup(writer, wrapper).FolderName;
+        string setup = StageCall.CreateSetup(writer, wrapper, ReviewMethod.Handoff).FolderName;
         return ScreenTickets.Names.Select((ticket, index) => Template with
         {
             Ticket = ticket,
             Setup = setup,
             IsPassed = index < passed,
+            WorkflowFollowed = index < passed,
             Reason = index < passed ? FailReason.None : FailReason.HiddenTestsFailed,
             Usage = [new RoleUsage(Role.Writer, writer.Name, used)],
         });
     }
 
-    internal static IEnumerable<RunResult> RunsWithSkills(Wrapper wrapper, int followed, int passed = 4)
-    {
-        StageCall call = Call(wrapper) with { Method = ReviewMethod.Handoff };
-        string setup = call.CreateSetup(Oss, wrapper).FolderName;
-        return Runs(wrapper, passed).Select((run, index) => run with
-        {
-            Setup = setup,
-            WorkflowFollowed = index < followed,
-        });
-    }
+    internal static IEnumerable<RunResult> RunsWithSkills(Wrapper wrapper, int followed, int passed = 4) =>
+        Runs(wrapper, passed).Select((run, index) => run with { WorkflowFollowed = index < followed });
 
     internal static StageReportResult Write(StageCall call, IReadOnlyList<RunResult> results)
     {

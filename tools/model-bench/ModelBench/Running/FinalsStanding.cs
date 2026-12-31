@@ -11,8 +11,7 @@ public sealed record FinalsStanding(
     IReadOnlyList<Wrapper> Finalists,
     IReadOnlyList<RunResult> Runs)
 {
-    public static readonly IReadOnlyList<ReviewMethod> Methods =
-        [ReviewMethod.WithoutSkills, ReviewMethod.Handoff, ReviewMethod.Continuous];
+    public static readonly IReadOnlyList<ReviewMethod> Methods = [ReviewMethod.Handoff, ReviewMethod.Continuous];
 
     private static readonly int[] EveryRepeat = [1, 2, 3];
 
@@ -20,27 +19,27 @@ public sealed record FinalsStanding(
 
     public IReadOnlySet<Wrapper> WithoutSubagents { get; init; } = TwoBest.WithoutSubagents;
 
-    public IReadOnlyList<SkippedHalf> Skipped { get; init; } = [];
+    public IReadOnlyList<ModelChoice> Skipped { get; init; } = [];
+
+    public IReadOnlyList<FinalsPair> FellBack { get; init; } = [];
+
+    public IReadOnlyList<FinalsPair> ScreenFellBack { get; init; } = [];
 
     public IReadOnlyList<RunScore> Scores { get; init; } = [];
 
     public IReadOnlyDictionary<ModelChoice, int> ContextSizes { get; init; } = new Dictionary<ModelChoice, int>();
 
-    public bool HasEveryRun => Finalists.All(wrapper => Models.All(model => Methods.All(method =>
-        Select(wrapper, model, method).Count == CountWanted(wrapper, model, method))));
+    public bool HasEveryRun =>
+        Finalists.All(wrapper => Models.All(model => Methods.All(method => HasAll(wrapper, model, method))))
+        && FellBack.All(pair => HasAll(pair.Wrapper, pair.Model, ReviewMethod.WithoutSkills));
 
     public bool HasSubagents(Wrapper wrapper) =>
         SubagentSupport.For(wrapper) is Built && !WithoutSubagents.Contains(wrapper);
 
-    public bool IsSkipped(ModelChoice model, ReviewMethod method)
-    {
-        ReviewMethod half = method == ReviewMethod.Continuous ? ReviewMethod.Handoff : method;
-        return Skipped.Contains(new SkippedHalf(model, half));
-    }
-
     public IReadOnlyList<int> ListRepeats(Wrapper wrapper, ModelChoice model, ReviewMethod method) =>
-        (method, IsSkipped(model, method)) switch
+        (method, Skipped.Contains(model)) switch
         {
+            (ReviewMethod.WithoutSkills, _) => ListRepeatsWithoutSkills(new FinalsPair(wrapper, model)),
             (ReviewMethod.Continuous, false) when HasSubagents(wrapper) => EveryRepeat,
             (ReviewMethod.Continuous, _) => [],
             (_, true) => ScreenRepeat,
@@ -56,6 +55,22 @@ public sealed record FinalsStanding(
         IReadOnlyList<int> repeats = ListRepeats(wrapper, model, method);
         return [.. Runs.Where(run => run.Setup == setup && repeats.Contains(run.Repeat))];
     }
+
+    private bool HasAll(Wrapper wrapper, ModelChoice model, ReviewMethod method) =>
+        Select(wrapper, model, method).Count == CountWanted(wrapper, model, method);
+
+    private int[] ListRepeatsWithoutSkills(FinalsPair pair) =>
+        (pair.CanRunWithoutSkills, FellBack.Contains(pair), ScreenFellBack.Contains(pair)) switch
+        {
+            (false, _, _) => [],
+            (_, true, _) => EveryRepeat,
+            (_, _, true) => ScreenRepeat,
+            _ => [],
+        };
 }
 
-public sealed record SkippedHalf(ModelChoice Model, ReviewMethod ScreenMethod);
+public sealed record FinalsPair(Wrapper Wrapper, ModelChoice Model)
+{
+    public bool CanRunWithoutSkills =>
+        StageCall.CreateSetup(Model, Wrapper, ReviewMethod.WithoutSkills).RefuseUnbuilt().Length == 0;
+}

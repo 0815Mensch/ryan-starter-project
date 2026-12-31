@@ -10,14 +10,13 @@ The runner gives one ticket to a model, in a `claude` session without your setti
 
 Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. From the repository root:
 
-    dotnet run --project tools/model-bench/ModelBench -- haiku@low --ticket <name> --repeats 1
+    dotnet run --project tools/model-bench/ModelBench -- haiku@low+skills --ticket <name> --repeats 1
 
 | Part | Meaning | If left out |
 |---|---|---|
-| `<setup>...` | One or more of `writer[@level][/reviewer[@level]][+skills[-continuous]]`, such as `haiku@low/opus@high` or `haiku@low+skills`. A name that is not Claude's is [a local model](#local-models), such as `gpt-oss:20b@think`. `+skills` [adds the project's skills](#with-skills), with its reviews by handoff; `+skills-continuous` lets one session do all of the work, and is refused with a reviewer | Refused; a missing level means `low`, for a local model `nothink` |
-| `--wrappers <list>`, `--models <list>` | Runs [the first stage](#the-first-stage), with no setup. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken | Runs the setups |
-| `--wrappers-skills <list>`, `--models <list>` | Runs [the second stage](#the-second-stage), with no setup. Takes the same other options as the first stage | Runs the setups |
-| `--finals <list>`, `--models <list>` | Runs [the finals](#the-finals), with no setup. Takes the same other options as the first stage. One of `--wrappers`, `--wrappers-skills` and `--finals` a call | Runs the setups |
+| `<setup>...` | One or more of `writer[@level][/reviewer[@level]]+skills[-continuous]`, such as `haiku@low+skills` or `haiku@low/opus@high+skills`. A name that is not Claude's is [a local model](#local-models), such as `gpt-oss:20b@think+skills`. `+skills` [adds the project's skills](#with-skills), with its reviews by handoff; `+skills-continuous` lets one session do all of the work, and is refused with a reviewer. A setup without `+skills` is refused: such runs are made only as [a fallback](#runs-without-skills) | Refused; a missing level means `low`, for a local model `nothink` |
+| `--wrappers-skills <list>`, `--models <list>` | Runs [the screen](#the-screen), with no setup. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken | Runs the setups |
+| `--finals <list>`, `--models <list>` | Runs [the finals](#the-finals), with no setup. Takes the same other options as the screen. One of `--wrappers-skills` and `--finals` a call | Runs the setups |
 | `--ticket <name>` | A folder of `tools/model-bench/tickets/`; give it once for each ticket. Each setup runs each of them, outside the ladder | The setups climb [the ladder](#the-ladder) |
 | `--repeats <n>` | Runs of each setup on a named ticket | 3; another number is refused without `--ticket` |
 | `--max-turns <n>` | Turns of a session. [With skills](#with-skills) a whole run has 6 times as many | 200 |
@@ -37,20 +36,35 @@ A stored run is not run again while nothing it depends on has changed: the ticke
 
 ## The start check
 
-Before the first session of a call that runs a model (setups, both stages, `--reference` and `--review-test`), the runner checks, for free, what would else show only after a paid session:
+Before the first session of a call that runs a model (setups, the screen, the finals, `--reference` and `--review-test`), the runner checks, for free, what would else show only after a paid session:
 
 1. A trivial .NET project without packages builds in the call's build place.
-2. For each mode the call's Claude sessions have (without skills, with skills, with skills as one continuous session), the installed Claude Code runs one trial session against a small server inside the runner, so no model is asked and no login is needed. That server answers with one call of `dotnet restore` in the Bash tool. The session passes if it ends as completed, the guard log holds the call and the call succeeds.
+2. For each mode the call's Claude sessions may have (without skills, also where only [a fallback](#runs-without-skills) may need it; with skills; with skills as one continuous session), the installed Claude Code runs one trial session against a small server inside the runner, so no model is asked and no login is needed. That server answers with one call of `dotnet restore` in the Bash tool. The session passes if it ends as completed, the guard log holds the call and the call succeeds.
 
 If one of them fails, the runner stops with `Stopped: The start check: ...` and starts no session. It checks once per call, also when every run is already stored. `--judge`, `--regrade`, `--self-test`, `--report`, `--check-launch` and `--rehearse` make no check. A local model has no trial session.
 
 ## The ladder
 
-    dotnet run --project tools/model-bench/ModelBench -- haiku@low sonnet@low
+    dotnet run --project tools/model-bench/ModelBench -- haiku@low+skills sonnet@low+skills
 
 Without `--ticket`, each setup climbs on its own: the tiers 1 to 5 in order, each with its 3 tickets that have a `reference.diff`, 3 runs of each. A tier passes with at least 8 of its 9 runs. All 9 are made, and the setup stops after the first tier that does not pass. A stored run that is still current counts and is not run again.
 
 The runner prints the passed runs of each tier and, at the end, the highest tier the setup passed (0 for none). A tier that does not have 3 such tickets halts the setup's climb with a message; the other setups still climb. A run that stores nothing ends the whole call.
+
+## Runs without skills
+
+The benchmark measures how this project works, so every run has [the skills](#with-skills). A run without them is made only for a setup that fails nearly everything with them: fewer than 1 in 5 of its runs there passed, all of them stored. The report shows both, never added up.
+
+| Where | Due when | What then runs without skills |
+|---|---|---|
+| [The ladder](#the-ladder) | Fewer than 1 in 5 of the climb's runs passed | The ladder, in the same call. Runs on named tickets have no fallback |
+| [The screen](#the-screen) | None of a wrapper's and model's 4 runs passed | The 4 screen tickets, once, in the same call |
+| [The finals](#the-finals) | A finalist and model pass fewer than 1 in 5 of their runs by handoff, or by continuous worker | The screen tickets, 3 times, in the same call |
+| [The review test](#the-review-test) | A model's reviews name at most 4 of 24 planted defects, all judged | Every case 3 times, in the next call |
+
+Without skills a setup keeps its separate reviewer. A setup without one runs as one writer session and a fresh self-review session of the same model, so that it too has a fresh review.
+
+A setup that cannot run without skills is not run so. Today that is every local writer outside Claude Code, with a separate reviewer or with self-review: its session cannot be resumed for a fix. So on the screen and in the finals only the Claude Code wrapper has a fallback. The call says it, and the report names each such setup under "Not run without skills".
 
 ## Test the tickets
 
@@ -98,7 +112,7 @@ The limits of a session hold for each review, and for the writer and all its fix
 
 ## With skills
 
-With `+skills`, as in `haiku@low+skills`, the model works with this repository's instructions, skills and hooks, as a session in this project does. Without it, it gets only the prompt and the ticket.
+With `+skills`, as in `haiku@low+skills`, the model works with this repository's instructions, skills and hooks, as a session in this project does. Without it, in [a fallback](#runs-without-skills), it gets only the prompt and the ticket.
 
 - [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md` without the master session's start line and first-session section, the skills with their agent files and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
 - The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It follows the full workflow, with spec, plan and every review. Left out is only what cannot exist here: pull request, CI, tracker, merge and answers. A writer under the shell list (a Claude model without `--builds bwrap`) is also told what to do instead of a command its shell refuses.
@@ -134,7 +148,7 @@ With `--builds bwrap` the shell of a Claude model may run anything, and commits 
 
 ## Local models
 
-    dotnet run --project tools/model-bench/ModelBench -- gpt-oss:20b@nothink --ticket <name>
+    dotnet run --project tools/model-bench/ModelBench -- gpt-oss:20b@nothink+skills --ticket <name>
 
 Any model name that is not one of Claude's is a model that Ollama serves, as writer, as reviewer or as both. Its level is `nothink` (usual) or `think`. Set up [the sandbox](#builds-in-the-sandbox), start Ollama and pull the model first. The context size is the one Ollama runs it with.
 
@@ -146,7 +160,7 @@ The wrapper is the tool that runs the model. `~<wrapper>` after the setup names 
 
 | Wrapper | Tool |
 |---|---|
-| `claude` | Claude Code, used if none is named and no winner is recorded: of [the finals](#the-finals) without skills for a setup without `+skills`, with skills for one with it |
+| `claude` | Claude Code, used if none is named and [the finals](#the-finals) have recorded no winner |
 | `opencode` | OpenCode |
 | `codex` | Codex CLI |
 | `pi` | Pi |
@@ -178,7 +192,7 @@ These parts do the work:
 | [GooseLaunch](ModelBench/Sessions/Wrappers/GooseLaunch.cs) | How Goose is started inside: the Responses API, the context size, only its developer tools. Two skills that come with Goose stay in its instructions |
 | [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID, its context size and Ollama's version from Ollama at `127.0.0.1:11434` |
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, counts requests and tokens, and notes a line per request. It serves the Messages and Responses APIs, not the chat API |
-| [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run. A stage [tries the run again](#the-first-stage), then skips it and goes on |
+| [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run. The screen and the finals [try the run again](#the-screen), then skip it and go on |
 
 Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. It changes none of the sampling fields `temperature`, `top_p` and `top_k`. As a second barrier, turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs. The proxy also refuses a request with an `Origin` header, which only a web page sends.
 
@@ -204,52 +218,44 @@ A setup passes if its run was stored, the model gave output, and neither the wra
 
 A session has 5 turns and 3 minutes; with skills a whole run, all its sessions together, has 30 turns and 12 minutes. A build or test run has 10 minutes. `--max-turns`, `--session-minutes`, `--build-minutes` and `--ticket` change these for one call. The benchmark's own limits stay. Every call runs everything afresh and keeps its results in `bench-results/rehearsal/`, which the report and the stages do not read. A stored run of a failed setup has its transcripts and `requests.log` there. A stopped run keeps its files under `unfinished/` in its run folder there: the transcripts, `stopped.jsonl` (the last one) and `change.diff`.
 
-## The first stage
-
-    dotnet run --project tools/model-bench/ModelBench -- --wrappers claude --models gpt-oss:20b,qwen3:8b
-
-It compares the wrappers on local models: each named wrapper runs each named model once on each of the screen tickets `2-1-opening-hours`, `3-1-tool-condition`, `3-3-loan-limit` and `4-1-reservation-queue`, without skills or reviewer and with thinking off. Commas separate the names of a list. A Claude model is refused, and no model is picked by default.
-
-It then shows a report and saves it as `first-stage.md` in the results folder. Per wrapper and model it gives the passed runs, those without a current result, the failures per reason, the turns (requests to the model server) and the tokens. Per wrapper it lists under "First requests" each different combination of API, tools and sampling fields that its runs' [first requests](#what-a-run-records) had. It says so if differing versions of Ollama were counted together. At the end, "What the tickets test" gives for each screen ticket the abilities it tests and how likely such a request is in real work.
-
-It names no winner and no order: this is the screen without skills, which [the finals](#the-finals) read.
-
-A stop, one of the ends that [store nothing](#how-a-run-ends), does not end the stage. The runner tries the same run again after 5 minutes, at most 3 times, each try with its checks as always, then skips it and goes on. A usage limit is waited out as always and counts as no try. A run thrown out for [a hole in the guard](#paths-outside-its-folder) is tried again in the same way. The report lists every run that stored nothing with its last reason at the end, and the exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again. Ladder calls and calls with named setups stop at once.
-
-## The second stage
+## The screen
 
     dotnet run --project tools/model-bench/ModelBench -- --wrappers-skills claude,opencode,codex,pi,goose,qwen --models gpt-oss:20b,qwen3:8b
 
-It compares the named wrappers [with skills](#with-skills), by handoff: each runs each named model once on each screen ticket, without a reviewer and with thinking off. Models are named and refused as in the first stage. It is also refused while skills are not built for one of the wrappers. **Skills are built for every wrapper today:** `claude`, `opencode`, `goose`, `codex`, `pi` and `qwen`.
+It compares the wrappers on local models [with skills](#with-skills), by handoff: each named wrapper runs each named model once on each of the screen tickets `2-1-opening-hours`, `3-1-tool-condition`, `3-3-loan-limit` and `4-1-reservation-queue`, without a reviewer and with thinking off. Commas separate the names of a list. A Claude model is refused, and no model is picked by default. It is also refused while skills are not built for one of the wrappers. **Skills are built for every wrapper today:** `claude`, `opencode`, `goose`, `codex`, `pi` and `qwen`.
 
-The report is saved as `second-stage.md`. It gives what the first stage's report gives, with the passed runs that [followed the workflow](#with-skills) and those that did not in columns of their own, and the reviews per run. No session has subagents: the requests and tokens of the reviewers' sessions count to the run. It names no winner. A run that stores nothing is handled as in the first stage.
+It then shows a report and saves it as `screen.md` in the results folder. Per wrapper and model it gives the passed runs that [followed the workflow](#with-skills) and those that did not, the runs without a current result, the failures per reason, the turns (requests to the model server), the tokens and the reviews per run. The runs of [a fallback](#runs-without-skills) stand apart, under "Without skills", and count in no order. No session has subagents: the requests and tokens of the reviewers' sessions count to the run. Per wrapper it lists under "First requests" each different combination of API, tools and sampling fields that its runs' [first requests](#what-a-run-records) had. It says so if differing versions of Ollama were counted together. At the end, "What the tickets test" gives for each screen ticket the abilities it tests and how likely such a request is in real work. It names no winner.
+
+A stop, one of the ends that [store nothing](#how-a-run-ends), does not end the screen. The runner tries the same run again after 5 minutes, at most 3 times, each try with its checks as always, then skips it and goes on. A usage limit is waited out as always and counts as no try. A run thrown out for [a hole in the guard](#paths-outside-its-folder) is tried again in the same way. The report lists every run that stored nothing with its last reason at the end, and the exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again. Ladder calls and calls with named setups stop at once.
 
 ## The finals
 
     dotnet run --project tools/model-bench/ModelBench -- --finals claude,opencode,codex,pi,goose,qwen --models gpt-oss:20b,qwen3:8b
 
-The two stages above are the screen, and its runs are the first of the 3 runs of the finals. Name at least two wrappers. While a screen run of a named wrapper, model and ticket, without or with skills, is missing or no longer current, no finalist is named, the call says which, and nothing runs.
+The runs of [the screen](#the-screen) are the first of the 3 runs of the finals. Name at least two wrappers. While a screen run of a named wrapper, model and ticket is missing or no longer current, no finalist is named, the call says which, and nothing runs.
 
-- **Order:** the wrappers with the most counted runs first, over both halves, all named models and tickets. A run counts if it passed, and with skills only if it also followed the workflow. In a tie Claude Code loses, as the others are free and open source, and among those the fewest input and output tokens of counted runs win.
+- **Order:** the wrappers with the most counted runs first, over all named models and tickets. A run counts if it passed and followed the workflow. In a tie Claude Code loses, as the others are free and open source, and among those the fewest input and output tokens of counted runs win.
 - **Finalists:** the first two of that order with a counted run, and a third if it has one and at most 1 fewer than the second.
 - **Subagents:** a finalist other than Claude Code needs its subagents built, or the record that it has none ([TwoBest](ModelBench/Running/TwoBest.cs)). Until then the call names the finalists and makes no run. **Today subagents are built for `claude` only, and no wrapper is recorded as without.**
-- **Runs:** per finalist, model and ticket, runs 2 and 3 without skills and by handoff, and runs 1 to 3 [by continuous worker](#with-skills) where the wrapper has subagents. A model is skipped without skills, or with them, if no finalist passed a screen run there. A call again makes only the runs that are missing or outdated. A run that stores nothing is handled as in [the first stage](#the-first-stage).
+- **Runs:** per finalist, model and ticket, runs 2 and 3 by handoff, and runs 1 to 3 [by continuous worker](#with-skills) where the wrapper has subagents. A model is skipped if no finalist passed a screen run with it. A call again makes only the runs that are missing or outdated. A run that stores nothing is handled as in [the screen](#the-screen).
 
-The report is saved as `finals.md`. It shows what each ticket tests (as in the first stage), the screen order, what was skipped, the figures of each finalist and model without skills, by handoff and by continuous worker, and the mean blind score of the passed runs, once [`--judge`](#score-the-changes) has scored them.
+The report is saved as `finals.md`. It shows what each ticket tests (as in the screen), the screen order, what was skipped, the figures of each finalist and model by handoff and by continuous worker, apart from them those [without skills](#runs-without-skills) where such runs were made, and the mean blind score of the passed runs, once [`--judge`](#score-the-changes) has scored them.
 
-- **Winners:** one without skills (`winner.txt`) and one with them (`winner-skills.txt`, from the handoff runs), by the order above over the finalists' runs of that half. A local model that names no wrapper uses them. A half names a winner only if every finalist has all 3 current runs for every model and ticket not skipped, and a run counts. Otherwise the file stays as it was.
+- **Winner:** recorded in `winner-skills.txt`, by the order above over the finalists' handoff runs. A setup with a local model that names no wrapper uses it, and so does [the review test](#the-review-test). A winner is named only if every finalist has all its current handoff runs for every model and ticket, and a run counts. Otherwise the file stays as it was.
 - **Handoff against continuous:** per model and context size, over the finalists with subagents, handoff is as good if its share of passed runs is at most 1 in 12 lower (2 of 24 runs) and its mean blind score at most 0.5 lower. While a passed run is not scored or a method has no run, nothing is concluded: run `--judge`, then `--finals` again.
 
 ## The review test
 
     dotnet run --project tools/model-bench/ModelBench -- --review-test haiku,sonnet
 
-Each model of the list reviews each [review case](#test-the-tickets) of every ticket that has them, 3 times without skills and 3 times with them: 72 reviews with four such tickets. A review is a fresh session in a folder of its own. It sees neither the hidden tests nor what was planted. Nobody fixes anything, and no writer is asked. A Claude model may build and test.
+Each model of the list reviews each [review case](#test-the-tickets) of every ticket that has them, 3 times with skills: 36 reviews with four such tickets. A review is a fresh session in a folder of its own. It sees neither the hidden tests nor what was planted. Nobody fixes anything, and no writer is asked. A Claude model may build and test.
 
-- Without skills the session is that of [a reviewer](#with-a-reviewer): it gets review.md, the ticket, the measured result of the check and the change, which is not committed.
+A model that [fails nearly everything](#runs-without-skills) also reviews every case 3 times without skills: its 36 reviews with skills name at most 4 of the 24 planted defects. That is known only once [`--judge`](#match-the-findings) has judged their findings, and a call that made a new review runs none without skills. So run the review test, `--judge`, and the review test again. The call says which of the two a model waits for.
+
 - With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the ticket, `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
 - With skills the folder is a [with-skills copy](#with-skills) with its own `origin`, and the session has the instructions, skills and subagents of the project. One commit on `main` adds the spec file, the next is the case's change, and `origin` has both. It gets them by a fetch, not a push, so no hook runs and nothing is built.
-- A local model reviews without skills in the wrapper that `winner.txt` names, with them in that of `winner-skills.txt` ([the finals](#the-finals) write both), and in Claude Code while there is none.
+- Without skills the session is that of [a reviewer](#with-a-reviewer): it gets review.md, the ticket, the measured result of the check and the change, which is not committed.
+- A local model reviews, with and without skills, in the wrapper that `winner-skills.txt` names ([the finals](#the-finals) write it), and in Claude Code while there is none.
 - One call checks identical files once: every repeat and model gets that result, and changed files are checked again. So a flaky check is not run again for the same files, and only the first of those reviews has the check in its stored wall time. A check stopped at its time limit is run again.
 - A review that reaches a limit or ends with an unreadable reply is stored as it is: it finds nothing and is not repeated.
 - At a usage limit the runner waits and repeats the review. A failed login, a lost sandbox and the other ends that [store nothing](#how-a-run-ends) stop the call.
@@ -264,13 +270,13 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 | The writer ends by itself, and the reviews are over | Graded, then stored as passed or as failed: `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
 | A local model causes an error of the server, such as a malformed tool call, or its wrapper fails after the server answered | Stored as failed with `ModelError` or `WrapperError`, not graded |
-| A call with a path outside its folder [got through](#paths-outside-its-folder) | Nothing is stored and the runner stops. A stage [tries the run again](#the-first-stage), then skips it and goes on |
+| A call with a path outside its folder [got through](#paths-outside-its-folder) | Nothing is stored and the runner stops. The screen and the finals [try the run again](#the-screen), then skip it and go on |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
-| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone or unable to load the model, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason. A stage [tries the run again](#the-first-stage), then skips it and goes on |
+| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone or unable to load the model, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason. The screen and the finals [try the run again](#the-screen), then skip it and go on |
 
 The exit code is 0 when every run has a stored result, 1 after a stop or a halted ladder and 2 for a wrong call.
 
-After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. A stage [tries the run again](#the-first-stage). Builds start no shared build server, except those in [the sandbox](#builds-in-the-sandbox): there the projects of one build share a compiler, which is gone with the sandbox.
+After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. The screen and the finals [try the run again](#the-screen). Builds start no shared build server, except those in [the sandbox](#builds-in-the-sandbox): there the projects of one build share a compiler, which is gone with the sandbox.
 
 A few programs are not found. On Linux: one whose parent has ended and whose environment is empty, overwritten or unreadable, one that keeps replacing itself, or one that belongs to another user. On Windows: one started in the first instant of a run, or through a Windows service.
 
@@ -343,7 +349,7 @@ Set it up once:
         sbx policy init deny-all
         sbx policy allow network localhost:11500
 
-   The preset is global: it holds for every sandbox on your computer, not only the benchmark's. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`. A stage [tries the run again](#the-first-stage), then skips it and goes on.
+   The preset is global: it holds for every sandbox on your computer, not only the benchmark's. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`. The screen and the finals [try the run again](#the-screen), then skip it and go on.
 4. Prepare the template from the repository root. It takes the files of the last commit, and some minutes:
 
         dotnet run tools/model-bench/template/prepare.cs -- <image@sha256:...> <SHA-512 of the .NET SDK>
@@ -496,7 +502,7 @@ After a new Fable model, run `--judge` again before `--report`: the report shows
 
 It prints two tables of the stored results and saves them as `report.md` in the results folder. Below them it lists, run by run, the [stopped calls](#paths-outside-its-folder) of current runs, reference runs and reviews, and every hole in the guard that is still kept. Runs of a ticket that has changed or is gone are left out and named.
 
-Every report, this one and those of the stages and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
+Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
 A row stands for one setup, tier, build place and `Key`. The key is short for all that a run depends on beside its ticket, so runs that differ there are never added up.
 
@@ -520,7 +526,7 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 
 The second table has a line per role and model: the mean tokens of a run of the row, and Claude Code's cost at API prices. The cost is `none` for a local model, and marked `too low` if a run of the row was cut off in that role. With skills a last line, `whole run`, adds up all roles and models: a review's tokens count to the reviewer in a handoff and to the writer otherwise, so only this line compares the two methods.
 
-With stored reviews the report has three more tables. Their rows stand for one setup, build place and `Key`, so reviews without and with skills, two wrappers and two build places are never added up. A model with reviews of only one of without and with skills is named with the part not run. Reviews of a case that has changed or is gone are left out and named.
+With stored reviews the report has three more tables. Their rows stand for one setup, build place and `Key`, so reviews without and with skills, two wrappers and two build places are never added up. A model with no review with skills is named as not run. Reviews of a case that has changed or is gone are left out and named.
 
 | Column | Meaning |
 |---|---|

@@ -49,14 +49,14 @@ public sealed class StageReportTests
         {
             Assert.False(report.HasEveryRun);
             Assert.Contains(
-                "| codex | gpt-oss:20b@nothink | 3 of 4 | 1 |",
+                "| codex | gpt-oss:20b@nothink | 3 of 4 | 0 | 1 |",
                 report.Markdown,
                 StringComparison.Ordinal);
         });
     }
 
     [Fact]
-    public void Assert_the_stage_report_names_the_screen_tickets()
+    public void Assert_the_screen_report_names_the_screen_tickets()
     {
         StageReportResult report = Write(Call(Wrapper.OpenCode), []);
 
@@ -66,12 +66,10 @@ public sealed class StageReportTests
             StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(ReviewMethod.WithoutSkills)]
-    [InlineData(ReviewMethod.Handoff)]
-    public void Assert_the_stage_report_says_what_each_screen_ticket_tests(ReviewMethod method)
+    [Fact]
+    public void Assert_the_screen_report_says_what_each_screen_ticket_tests()
     {
-        StageReportResult report = Write(Call(Wrapper.OpenCode) with { Method = method }, []);
+        StageReportResult report = Write(Call(Wrapper.OpenCode), []);
 
         Assert.EndsWith(TicketNotes.List() + "\n", report.Markdown, StringComparison.Ordinal);
     }
@@ -110,9 +108,9 @@ public sealed class StageReportTests
     }
 
     [Fact]
-    public void Assert_the_second_stage_shows_the_unfollowed_passed_runs_apart_and_the_reviews()
+    public void Assert_the_screen_shows_the_unfollowed_passed_runs_apart_and_the_reviews()
     {
-        StageCall call = Call(Wrapper.OpenCode) with { Method = ReviewMethod.Handoff };
+        StageCall call = Call(Wrapper.OpenCode);
         RunResult[] runs = [.. RunsWithSkills(Wrapper.OpenCode, followed: 1, passed: 3)];
         runs[0] = runs[0] with { ReviewKinds = ["spec", "code"] };
 
@@ -146,11 +144,12 @@ public sealed class StageReportTests
             [.. Runs(Wrapper.Pi, passed: 3, tokens: 1000), .. Runs(Wrapper.Pi, passed: 0, model: Qwen)]);
 
         Assert.Contains(
-            "| pi | gpt-oss:20b@nothink | 3 of 4 | 0 | HiddenTestsFailed 1 | 20 | 4,000 | 28 | 36 | 1.0 |",
+            "| pi | gpt-oss:20b@nothink | 3 of 4 | 0 | 0 | HiddenTestsFailed 1 | 20 | 4,000 | 28 | 36 "
+                + "| 0, 0, 0, 0 | 1.0 |",
             report.Markdown,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| pi | qwen3:8b@nothink | 0 of 4 | 0 | HiddenTestsFailed 4 | 20 | 400 | 28 | 36 | 1.0 |",
+            "| pi | qwen3:8b@nothink | 0 of 4 | 0 | 0 | HiddenTestsFailed 4 | 20 | 400 | 28 | 36 | 0, 0, 0, 0 | 1.0 |",
             report.Markdown,
             StringComparison.Ordinal);
     }

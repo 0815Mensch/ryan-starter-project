@@ -15,8 +15,12 @@ public sealed class Ladder(RepeatedRuns runs, IReadOnlyList<Ticket> tickets, Tex
 
     private const int PassesNeeded = 8;
 
+    public static bool FailsNearlyEverything(IReadOnlyList<RunResult> tierOneRuns) =>
+        Fallback.IsDue([.. tierOneRuns.Where(run => run.Repeat <= RunsPerTicket)], RunsPerTier);
+
     public async Task<LadderResult> RunAsync(Setup setup)
     {
+        int passedInAll = 0;
         foreach (int tier in Enumerable.Range(1, TopTier))
         {
             Ticket[] ready =
@@ -33,14 +37,15 @@ public sealed class Ladder(RepeatedRuns runs, IReadOnlyList<Ticket> tickets, Tex
             }
 
             int passed = results.Count(result => result.IsPassed);
+            passedInAll += passed;
             await output.WriteLineAsync($"{setup.FolderName}, tier {tier}: {passed} of {RunsPerTier} runs passed.");
             if (passed < PassesNeeded)
             {
-                return new Climbed(tier - 1);
+                return new Climbed(tier - 1, Passed: passedInAll, Runs: tier * RunsPerTier);
             }
         }
 
-        return new Climbed(TopTier);
+        return new Climbed(TopTier, Passed: passedInAll, Runs: TopTier * RunsPerTier);
     }
 
     private async Task<IReadOnlyList<RunResult>> RunTierAsync(Setup setup, IReadOnlyList<Ticket> ready)
@@ -62,7 +67,7 @@ public sealed class Ladder(RepeatedRuns runs, IReadOnlyList<Ticket> tickets, Tex
 
 public abstract record LadderResult(string Summary);
 
-public sealed record Climbed(int HighestPassedTier)
+public sealed record Climbed(int HighestPassedTier, int Passed, int Runs)
     : LadderResult($"Highest tier passed: {HighestPassedTier}.");
 
 public sealed record Halted(int Tier, string Why) : LadderResult($"Halted at tier {Tier}: {Why}.");

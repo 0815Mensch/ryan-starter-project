@@ -35,7 +35,7 @@ internal sealed class MockFinals : IDisposable
 
     public RepositoryFiles Files => _repository.Files;
 
-    private string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
+    public string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
 
     private ResultStore Store => new ResultStore(ResultsFolder);
 
@@ -55,22 +55,17 @@ internal sealed class MockFinals : IDisposable
         }
     }
 
-    public async Task ScreenAsync(IReadOnlyList<Wrapper> wrappers)
+    public async Task ScreenFollowedAsync(IReadOnlyList<Wrapper> wrappers)
     {
-        await RunFirstStageAsync(wrappers);
-        await RunSecondStageAsync(wrappers);
+        await ScreenAsync(wrappers);
+        Change(_ => true, run => run with { WorkflowFollowed = true });
     }
 
-    public Task RunFirstStageAsync(IReadOnlyList<Wrapper> wrappers)
+    public Task ScreenAsync(IReadOnlyList<Wrapper> wrappers)
     {
         (TicketRun run, RepeatedRuns repeated) = CreateRuns();
-        return new FirstStage(repeated, run, _repository.Files, ResultsFolder).RunAsync(wrappers, _models);
-    }
-
-    public Task RunSecondStageAsync(IReadOnlyList<Wrapper> wrappers)
-    {
-        (TicketRun run, RepeatedRuns repeated) = CreateRuns();
-        return new SecondStage(repeated, run, _repository.Files, ResultsFolder).RunAsync(wrappers, _models);
+        return new StageRuns(repeated, run, _repository.Files, ResultsFolder)
+            .RunAsync(new StageCall(wrappers, _models));
     }
 
     public Task<FinalsResult> RunAsync(IReadOnlyList<Wrapper> wrappers, params Wrapper[] withoutSubagents)
@@ -99,6 +94,8 @@ internal sealed class MockFinals : IDisposable
         return new Judge(_repository.Files, judge, _ => Task.FromResult(MockJudgeSessions.ModelId), options)
             .RunAsync();
     }
+
+    public void Fail(Func<RunResult, bool> which) => Change(which, run => run with { IsPassed = false });
 
     public void BreakSessions() => _areBroken = true;
 

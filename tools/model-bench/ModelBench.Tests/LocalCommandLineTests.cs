@@ -12,7 +12,7 @@ namespace ModelBench.Tests;
 [UnsupportedOSPlatform("windows")]
 public sealed class LocalCommandLineTests : IAsyncLifetime
 {
-    private static readonly string MockClaude =
+    private static string FormatClaude(LaunchMode mode) =>
         $$"""
         #!/bin/bash
         cat > /dev/null
@@ -21,9 +21,14 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
         printf 'POST /v1/messages HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n' >&3
         printf 'Content-Length: %s\r\n\r\n%s' "${#body}" "$body" >&3
         cat <&3 > /dev/null
-        echo '{{MockLaunch.FormatInit(MockLaunch.ExpectInSandbox(LaunchMode.WithoutSkills))}}'
+        case "$*" in
+        *--disable-slash-commands*) echo '{{FormatInit(LaunchMode.WithoutSkills)}}' ;;
+        *) echo '{{FormatInit(mode)}}' ;;
+        esac
         echo '{"type":"result","terminal_reason":"completed","is_error":false,"result":"Mended."}'
         """;
+
+    private static string FormatInit(LaunchMode mode) => MockLaunch.FormatInit(MockLaunch.ExpectInSandbox(mode));
 
     private readonly MockRepository _repository = MockRepository.Create("\n");
 
@@ -43,8 +48,11 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
         _sbx = new MockSbx();
         _sbx.Allow(network: $"\"localhost:{SandboxNetwork.ModelProxyPort}\"", http: "");
         MockWriterPrompt.Write(_repository.Files);
+        MockReviewPrompt.Write(_repository.Files);
+        MockSkills.Write(_repository.Files);
+        MockSkills.WriteStory(_repository.ReadTicket());
         MockTemplate.Write(_repository.Files);
-        WriteProgram("claude", MockClaude);
+        WriteProgram("claude", FormatClaude(LaunchMode.WithoutSkills));
         WriteProgram("dotnet", "#!/bin/sh\n");
     }
 
@@ -64,17 +72,18 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
     public async Task Assert_a_local_setup_runs_in_the_sandbox_from_the_command_line()
     {
         await using MockModelServer server = await MockModelServer.StartAsync();
+        WriteProgram("claude", FormatClaude(LaunchMode.Handoff));
         MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
 
         ExitCode exitCode = await CreateCommandLine(claude, server.Address).RunAsync(
-            [MockModelServer.Model, "--ticket", MockRepository.TicketName, "--repeats", "1"],
+            [$"{MockModelServer.Model}+skills", "--ticket", MockRepository.TicketName, "--repeats", "1"],
             _repository.Files.ProjectFolder);
 
         Assert.True(exitCode == ExitCode.Done, _output.ToString());
         Assert.Empty(claude.Requests);
         RunResult result = Assert.Single(
             new ResultStore(Path.Combine(_repository.Files.Root, ResultStore.FolderName)).ReadAll());
-        Assert.Equal("gpt-oss=20b@nothink", result.Setup);
+        Assert.Equal("gpt-oss=20b@nothink+skills", result.Setup);
         Assert.Equal(BuildPlace.Sandbox, result.Place);
         Assert.Equal(1, result.ServerRequests);
         Assert.Equal([new WrapperVersion(Role.Writer, MockTemplate.ClaudeVersion)], result.Versions);
@@ -87,7 +96,7 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
         MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
 
         ExitCode exitCode = await CreateCommandLine(claude, server.Address).RunAsync(
-            ["unknown:7b", "--ticket", MockRepository.TicketName],
+            ["unknown:7b+skills", "--ticket", MockRepository.TicketName],
             _repository.Files.ProjectFolder);
 
         Assert.Equal(ExitCode.Stopped, exitCode);
@@ -96,44 +105,44 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Assert_the_first_stage_runs_from_the_command_line()
+    public async Task Assert_the_screen_runs_from_the_command_line()
     {
         await using MockModelServer server = await MockModelServer.StartAsync();
+        WriteProgram("claude", FormatClaude(LaunchMode.Handoff));
         MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
         foreach (string ticket in ScreenTickets.Names)
         {
-            _repository.AddTicket(ticket);
+            MockSkills.AddSkilledTicket(_repository, ticket);
         }
 
         ExitCode exitCode = await CreateCommandLine(claude, server.Address).RunAsync(
-            ["--wrappers", "claude", "--models", MockModelServer.Model],
+            ["--wrappers-skills", "claude", "--models", MockModelServer.Model],
             _repository.Files.ProjectFolder);
 
         Assert.True(exitCode == ExitCode.Done, _output.ToString());
         Assert.Contains("| claude | gpt-oss:20b@nothink |", _output.ToString(), StringComparison.Ordinal);
         string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName);
-        Assert.Equal(ScreenTickets.Names.Count, new ResultStore(results).ReadAll().Count);
+        Assert.Equal(2 * ScreenTickets.Names.Count, new ResultStore(results).ReadAll().Count);
         Assert.True(File.Exists(Path.Combine(results, StageReport.FileName)));
     }
 
     [Fact]
-    public async Task Assert_a_first_stage_that_lacks_a_run_exits_as_stopped()
+    public async Task Assert_a_screen_that_lacks_a_run_exits_as_stopped()
     {
         await using MockModelServer server = await MockModelServer.StartAsync();
         MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
-        File.Delete(Path.Combine(_programs.Path, "claude"));
         WriteProgram("claude", "#!/bin/sh\nexit 1\n");
         foreach (string ticket in ScreenTickets.Names)
         {
-            _repository.AddTicket(ticket);
+            MockSkills.AddSkilledTicket(_repository, ticket);
         }
 
         ExitCode exitCode = await CreateCommandLine(claude, server.Address).RunAsync(
-            ["--wrappers", "claude", "--models", MockModelServer.Model],
+            ["--wrappers-skills", "claude", "--models", MockModelServer.Model],
             _repository.Files.ProjectFolder);
 
         Assert.Equal(ExitCode.Stopped, exitCode);
-        Assert.Contains("# First stage", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("# Screen", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -208,6 +217,7 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
     private void WriteProgram(string name, string text)
     {
         string file = Path.Combine(_programs.Path, name);
+        File.Delete(file);
         TestFile.Write(file, text);
         File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserExecute);
     }

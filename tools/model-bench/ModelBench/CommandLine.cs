@@ -34,7 +34,6 @@ public sealed partial class CommandLine(
     private static readonly string Usage =
         $"""
         modelbench <setup>... [--ticket <name>]... [options]
-        modelbench --wrappers <list> --models <list> [options]
         modelbench --wrappers-skills <list> --models <list> [options]
         modelbench --finals <list> --models <list> [options]
         modelbench {ReviewCall.Option} <list> [options]
@@ -45,14 +44,15 @@ public sealed partial class CommandLine(
         modelbench {RegradeFlag} [options]
         modelbench {LaunchCheck.Option}
         modelbench {RehearsalCall.Option} [<model>] [--list] [options]
-          <setup>                writer[@level][/reviewer[@level]][+skills[-continuous]][~wrapper], such as
-                                 haiku@low, haiku@low/opus@high+skills or gpt-oss:20b
-          --wrappers, --models   the screen without skills: each wrapper runs each local model once on each
-                                 ticket of the screen
-          --wrappers-skills      the screen with skills, reviews by handoff: the same runs
-          --finals <list>        the finalists of these wrappers run 3 times each, and the winners are recorded
+          <setup>                writer[@level][/reviewer[@level]]+skills[-continuous][~wrapper], such as
+                                 haiku@low+skills or gpt-oss:20b+skills~pi; without +skills a setup
+                                 is refused, since runs without skills are only the fallback
+          --wrappers-skills, --models   the screen, with skills and reviews by handoff: each wrapper runs
+                                 each local model once on each ticket of the screen
+          --finals <list>        the finalists of these wrappers run 3 times each, and the winner is recorded
           {SelfTestFlag}            test the tickets themselves, all or those named
           {ReviewCall.Option} <list>   the review test: each model, such as haiku,gpt-oss:20b, reviews every case
+                                 with skills, and without them only if it fails nearly everything
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
                                  without a session
@@ -97,6 +97,7 @@ public sealed partial class CommandLine(
         SkillsLaunches skillsLaunches)
     {
         RunCommand command = ParseArguments(arguments.CommandArguments, files);
+        ThrowIfWithoutSkills(command);
         StageRecords records = new StageRecords(command.ResultsFolder);
         Setup[] setups = records.CompleteSetups(
             [.. arguments.ListSetups(), .. command.Setups],
@@ -197,30 +198,6 @@ public sealed partial class CommandLine(
             : throw new FormatException(
                 $"--report, {JudgeFlag}, {ReferenceFlag}, {RegradeFlag} and {SelfTestFlag} cannot be used together.");
 
-    private static RunCommand CheckSetups(RunCommand command)
-    {
-        string refusal = (command.Task, command.Setups.Count) switch
-        {
-            (BenchTask.Runs, 0) => "Name at least one setup.",
-            (BenchTask.Runs, _) when command.TicketNames.Count == 0 && command.Repeats != UsualRepeats =>
-                $"--repeats needs --ticket: the tiers are climbed with {UsualRepeats} runs of each ticket.",
-            (BenchTask.SelfTest, > 0) => $"{SelfTestFlag} takes no setup.",
-            (BenchTask.Report, > 0) => "--report takes no setup: it reads the stored results.",
-            (BenchTask.Regrade, > 0) => $"{RegradeFlag} takes no setup: it grades the stored results.",
-            (BenchTask.Regrade, _) when command.Builds != BuildPlace.Sandbox =>
-                $"{RegradeFlag} grades in the sandbox: leave --builds out.",
-            (BenchTask.Regrade, _) when command.TicketNames.Count > 0 =>
-                $"{RegradeFlag} takes no --ticket: it grades every current local result.",
-            (BenchTask.Reference, > 0) => $"{ReferenceFlag} takes no setup: its sessions are fixed.",
-            (BenchTask.Reference, _) => Reference.SolvingSetup.RefuseUnbuilt(),
-            (BenchTask.Judge, > 0) => $"{JudgeFlag} takes no setup: it scores the stored results.",
-            (BenchTask.Judge, _) when command.TicketNames.Count > 0 =>
-                $"{JudgeFlag} takes no --ticket: it scores every current passing change.",
-            _ => "",
-        };
-        return refusal.Length == 0 ? command : throw new FormatException(refusal);
-    }
-
     private static IReadOnlyList<Ticket> SelectTickets(RunCommand command, RepositoryFiles files) =>
         command.TicketNames.Count == 0
             ? Ticket.ReadAll(files.BenchFolder)
@@ -283,7 +260,10 @@ public sealed partial class CommandLine(
         Ticket[] named = Ticket.Find(command.TicketNames, files.BenchFolder);
         RunOptions options = CreateOptions(command, files);
         using LocalModels models = new LocalModels(ModelServer);
-        await ThrowIfStartFailsAsync(command, files, options, StartCheckRequest.ListTrialSkills(command.Setups));
+        IEnumerable<SkillSet> trialSkills = named.Length > 0
+            ? StartCheckRequest.ListTrialSkills(command.Setups)
+            : StartCheckRequest.ListLadderTrialSkills(command.Setups);
+        await ThrowIfStartFailsAsync(command, files, options, trialSkills);
         ISessionRunner runner = CreateRunner(command.Setups.Any(setup => setup.HasLocalRole), models, files);
         TicketRun run = new TicketRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
         RepeatedRuns repeated = new RepeatedRuns(run, options, Time, output);

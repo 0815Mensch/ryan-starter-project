@@ -15,23 +15,13 @@ public sealed class StageCommand(
 {
     public Task<ExitCode> RunAsync(StageArguments stage) => stage switch
     {
-        NamedStage first => RunFirstAsync(first.Call),
-        SkillsStage second => RunSecondAsync(second.Call),
+        ScreenStage screen => RunScreenAsync(screen.Call),
         FinalsStage finals => RunFinalsAsync(finals.Call),
         _ => throw new UnreachableException(),
     };
 
-    private async Task<ExitCode> RunFirstAsync(StageCall call)
-    {
-        FirstStage firstStage = new FirstStage(runs, run, files, resultsFolder);
-        return await ShowAsync(await firstStage.RunAsync(call.Wrappers, call.Models));
-    }
-
-    private async Task<ExitCode> RunSecondAsync(StageCall call)
-    {
-        SecondStage secondStage = new SecondStage(runs, run, files, resultsFolder);
-        return await ShowAsync(await secondStage.RunAsync(call.Wrappers, call.Models));
-    }
+    private async Task<ExitCode> RunScreenAsync(StageCall call) =>
+        await ShowAsync(await new StageRuns(runs, run, files, resultsFolder).RunAsync(call));
 
     private async Task<ExitCode> RunFinalsAsync(StageCall call)
     {

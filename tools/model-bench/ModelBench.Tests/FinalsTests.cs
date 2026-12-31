@@ -19,27 +19,40 @@ public sealed class FinalsTests(FinalsFixture stored) : IClassFixture<FinalsFixt
     [Fact]
     public async Task Assert_the_finals_make_no_run_while_a_screen_result_is_missing_or_outdated()
     {
-        await _finals.RunFirstStageAsync(Wrappers);
         FinalsRefused missing = Assert.IsType<FinalsRefused>(await _finals.RunAsync(Wrappers));
-        await _finals.RunSecondStageAsync(Wrappers);
+        await _finals.ScreenFollowedAsync(Wrappers);
         _finals.Change(
-            run => run.Is(Wrapper.OpenCode, ReviewMethod.WithoutSkills) && run.Ticket == ScreenTickets.Names[0],
+            run => run.Is(Wrapper.OpenCode, ReviewMethod.Handoff) && run.Ticket == ScreenTickets.Names[0],
             run => run with { Key = run.Key with { Shared = "old" } });
         int screened = _finals.Sessions;
 
         FinalsRefused outdated = Assert.IsType<FinalsRefused>(await _finals.RunAsync(Wrappers));
 
         Assert.Contains("gpt-oss=20b@nothink+skills on 2-1-opening-hours", missing.Why, StringComparison.Ordinal);
-        Assert.DoesNotContain("gpt-oss=20b@nothink on 2-1-opening-hours", missing.Why, StringComparison.Ordinal);
-        Assert.Contains("gpt-oss=20b@nothink~opencode on 2-1-opening-hours", outdated.Why, StringComparison.Ordinal);
+        Assert.Contains("--wrappers-skills", missing.Why, StringComparison.Ordinal);
+        Assert.Contains(
+            "gpt-oss=20b@nothink+skills~opencode on 2-1-opening-hours",
+            outdated.Why,
+            StringComparison.Ordinal);
         Assert.Equal(screened, _finals.Sessions);
+    }
+
+    [Fact]
+    public async Task Assert_the_finals_need_only_the_screen_with_skills()
+    {
+        stored.CopyScreenTo(_finals);
+
+        FinalsDone done = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
+
+        Assert.True(done.HasEveryRun);
+        Assert.All(_finals.ReadRuns(), run => Assert.True(Setup.FromFolderName(run.Setup).UsesSkills));
     }
 
     [Fact]
     public async Task Assert_a_later_run_does_not_stand_in_for_a_missing_screen_run()
     {
         stored.CopyFinalsTo(_finals);
-        _finals.DeleteRun(Wrapper.ClaudeCode, ReviewMethod.WithoutSkills, repeat: 1);
+        _finals.DeleteRun(Wrapper.ClaudeCode, ReviewMethod.Handoff, repeat: 1);
         int before = _finals.Sessions;
 
         Assert.IsType<FinalsRefused>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
@@ -50,7 +63,7 @@ public sealed class FinalsTests(FinalsFixture stored) : IClassFixture<FinalsFixt
     [Fact]
     public async Task Assert_the_finals_refuse_fewer_than_two_wrappers()
     {
-        await _finals.ScreenAsync([Wrapper.ClaudeCode]);
+        await _finals.ScreenFollowedAsync([Wrapper.ClaudeCode]);
         int screened = _finals.Sessions;
 
         FinalsRefused refused = Assert.IsType<FinalsRefused>(await _finals.RunAsync([Wrapper.ClaudeCode]));
@@ -91,7 +104,7 @@ public sealed class FinalsTests(FinalsFixture stored) : IClassFixture<FinalsFixt
         stored.CopyScreenTo(_finals);
         FinalsDone first = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
         _finals.Change(
-            run => run.Is(Wrapper.OpenCode, ReviewMethod.WithoutSkills) && run.Repeat > 1,
+            run => run.Is(Wrapper.OpenCode, ReviewMethod.Handoff) && run.Repeat > 1,
             run => run with { IsPassed = false });
 
         FinalsDone again = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
@@ -168,16 +181,15 @@ public sealed class FinalsTests(FinalsFixture stored) : IClassFixture<FinalsFixt
     }
 
     [Fact]
-    public async Task Assert_a_finalist_gets_2_more_runs_of_both_halves_and_3_continuous_runs()
+    public async Task Assert_a_finalist_gets_2_more_handoff_runs_and_3_continuous_runs()
     {
-        stored.CopyFinalsTo(_finals);
+        stored.CopyScreenTo(_finals);
 
         FinalsDone done = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
 
         Assert.True(done.HasEveryRun);
         Assert.All(ScreenTickets.Names, ticket =>
         {
-            Assert.Equal([1, 2, 3], _finals.ListRepeats(Wrapper.ClaudeCode, ReviewMethod.WithoutSkills, ticket));
             Assert.Equal([1, 2, 3], _finals.ListRepeats(Wrapper.ClaudeCode, ReviewMethod.Handoff, ticket));
             Assert.Equal([1, 2, 3], _finals.ListRepeats(Wrapper.ClaudeCode, ReviewMethod.Continuous, ticket));
         });
@@ -222,10 +234,10 @@ public sealed class FinalsTests(FinalsFixture stored) : IClassFixture<FinalsFixt
     }
 
     [Fact]
-    public async Task Assert_a_model_and_half_without_a_passed_screen_run_is_skipped_and_named()
+    public async Task Assert_a_model_no_finalist_passed_on_the_screen_is_skipped_and_named()
     {
         using MockFinals finals = new MockFinals([OneModel[0], ModelChoice.Parse("qwen3:8b")]);
-        await finals.ScreenAsync(Wrappers);
+        await finals.ScreenFollowedAsync(Wrappers);
         finals.Change(
             run => run.Setup.StartsWith("qwen3=8b@nothink+skills", StringComparison.Ordinal),
             run => run with { IsPassed = false });
@@ -234,71 +246,42 @@ public sealed class FinalsTests(FinalsFixture stored) : IClassFixture<FinalsFixt
 
         Assert.True(done.HasEveryRun);
         Assert.Contains(
-            "- qwen3:8b@nothink with skills: no finalist passed a screen run.",
+            "- qwen3:8b@nothink: no finalist passed a screen run.",
             done.Markdown,
             StringComparison.Ordinal);
-        Assert.DoesNotContain("qwen3:8b@nothink without skills: no finalist", done.Markdown, StringComparison.Ordinal);
-        string[] withSkills =
-        [
-            .. finals.ReadRuns()
-                .Where(run => run.Setup.StartsWith("qwen3=8b@nothink+skills", StringComparison.Ordinal))
-                .Where(run => run.Repeat > 1 || run.Setup.Contains("continuous", StringComparison.Ordinal))
-                .Select(run => run.Setup),
-        ];
-        Assert.Empty(withSkills);
+        Assert.DoesNotContain(
+            finals.ReadRuns(),
+            run => run.Setup.StartsWith("qwen3=8b@nothink+skills", StringComparison.Ordinal)
+                && (run.Repeat > 1 || run.Setup.Contains("continuous", StringComparison.Ordinal)));
     }
 
     [Fact]
-    public async Task Assert_the_finals_name_the_winners_without_and_with_skills_apart()
-    {
-        stored.CopyFinalsTo(_finals);
-        _finals.Follow(Wrapper.ClaudeCode, ReviewMethod.Handoff);
-        _finals.Change(
-            run => run.Is(Wrapper.ClaudeCode, ReviewMethod.WithoutSkills) && run.Repeat == 3,
-            run => run with { IsPassed = false });
-
-        FinalsDone done = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
-
-        Assert.Equal("opencode\n", _finals.ReadRecord(StageRecords.WinnerFile));
-        Assert.Equal("claude\n", _finals.ReadRecord(StageRecords.SkillsWinnerFile));
-        Assert.Contains("Winner without skills: opencode", done.Markdown, StringComparison.Ordinal);
-        Assert.Contains("Winner with skills: claude", done.Markdown, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Assert_the_winner_with_skills_is_taken_from_the_handoff_runs()
+    public async Task Assert_the_finals_record_one_winner_from_the_handoff_runs()
     {
         stored.CopyFinalsTo(_finals);
         _finals.Follow(Wrapper.OpenCode, ReviewMethod.Handoff);
         _finals.Follow(Wrapper.ClaudeCode, ReviewMethod.Continuous);
 
-        await _finals.RunAsync(Wrappers, Wrapper.OpenCode);
+        FinalsDone done = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
 
-        Assert.Equal("opencode\n", _finals.ReadRecord(StageRecords.SkillsWinnerFile));
+        Assert.Equal("opencode\n", _finals.ReadRecord(StageRecords.WinnerFile));
+        Assert.False(File.Exists(Path.Combine(_finals.ResultsFolder, "winner.txt")));
+        Assert.Contains("Winner: opencode", done.Markdown, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Assert_a_half_with_a_missing_run_or_no_passed_run_keeps_its_record()
+    public async Task Assert_a_missing_handoff_run_keeps_the_recorded_winner()
     {
         stored.CopyFinalsTo(_finals);
-        _finals.Change(
-            run => run.Is(Wrapper.OpenCode, ReviewMethod.WithoutSkills)
-                || run.Is(Wrapper.ClaudeCode, ReviewMethod.WithoutSkills),
-            run => run with { IsPassed = false });
-        _finals.Follow(Wrapper.OpenCode, ReviewMethod.Handoff);
-        _finals.Follow(Wrapper.ClaudeCode, ReviewMethod.Handoff);
-        _finals.WriteRecord(StageRecords.WinnerFile, "pi\n");
-        _finals.WriteRecord(StageRecords.SkillsWinnerFile, "goose\n");
+        _finals.WriteRecord(StageRecords.WinnerFile, "goose\n");
         _finals.DeleteRun(Wrapper.ClaudeCode, ReviewMethod.Handoff, repeat: 2);
         _finals.BreakSessions();
 
         FinalsDone done = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
 
         Assert.False(done.HasEveryRun);
-        Assert.Equal("pi\n", _finals.ReadRecord(StageRecords.WinnerFile));
-        Assert.Equal("goose\n", _finals.ReadRecord(StageRecords.SkillsWinnerFile));
-        Assert.Contains("Winner without skills: none", done.Markdown, StringComparison.Ordinal);
-        Assert.Contains("Winner with skills: none", done.Markdown, StringComparison.Ordinal);
+        Assert.Equal("goose\n", _finals.ReadRecord(StageRecords.WinnerFile));
+        Assert.Contains("Winner: none", done.Markdown, StringComparison.Ordinal);
     }
 
     private static string ReadScreenOrder(FinalsDone done) =>

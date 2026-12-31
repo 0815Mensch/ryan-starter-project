@@ -22,7 +22,8 @@ public sealed partial class ReviewTestTests
             return Task.FromResult<BuildRun>(new Ran(finished));
         });
         List<string> results = [];
-        MockSessions sessions = Watching(request => results.Add(ReadCheckResult(request)));
+        MockSessions sessions = Watching(request => results.Add(ReadCheckResult(
+            File.ReadAllText(Path.Combine(request.TempFolder, "check.txt")))));
 
         await RunAsync(sessions, host, Haiku, "sonnet");
 
@@ -47,18 +48,15 @@ public sealed partial class ReviewTestTests
         RunKey ofTheSetup = await keys.CreateAsync(_ticket, setup, host.Place, SandboxRules.Of(host));
 
         await RunAsync(Reviewing(MockReviewedRun.FindsNothing), host, Haiku);
+        await RunAsync(Reviewing(MockReviewedRun.FindsNothing), host, Haiku);
 
         ReviewResult[] without = [.. Store.ReadAll().Where(review => !IsWithSkills(review))];
-        Assert.Equal(ReviewsOfASetup, without.Length);
+        Assert.Equal(ReviewsOfAModel, without.Length);
         Assert.All(without, stored => Assert.Equal(
             RunKey.ForCase(ofTheSetup, ReviewCases.Of(_ticket).Single(found => found.Name == stored.Case)),
             stored.Key));
     }
 
-    private static string ReadCheckResult(SessionRequest request)
-    {
-        string file = Path.Combine(request.TempFolder, "check.txt");
-        string given = request.Skills == SkillSet.None ? request.Prompt : File.ReadAllText(file);
-        return Regex.Match(given, @"build \d+\.", RegexOptions.None, Regex.InfiniteMatchTimeout).Value;
-    }
+    private static string ReadCheckResult(string given) =>
+        Regex.Match(given, @"build \d+\.", RegexOptions.None, Regex.InfiniteMatchTimeout).Value;
 }

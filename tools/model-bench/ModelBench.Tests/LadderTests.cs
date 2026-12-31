@@ -5,7 +5,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class LadderTests : IDisposable
+public sealed partial class LadderTests : IDisposable
 {
     private static readonly Setup Haiku = Setup.Parse("haiku@low");
 
@@ -44,7 +44,7 @@ public sealed class LadderTests : IDisposable
 
         LadderResult result = await ClimbAsync(MockFailing());
 
-        Assert.Equal(new Climbed(HighestPassedTier: 5), result);
+        Assert.Equal(new Climbed(HighestPassedTier: 5, Passed: 45, Runs: 45), result);
         string[] inOrder =
         [
             "1-1-late-fee", "1-2-search", "1-3-return",
@@ -72,9 +72,9 @@ public sealed class LadderTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0, 0, 9)]
-    [InlineData(9, 1, 18)]
-    public async Task Assert_7_of_9_stops_after_the_tier(int firstFailed, int highestPassed, int runs)
+    [InlineData(0, 0, 7, 9)]
+    [InlineData(9, 1, 16, 18)]
+    public async Task Assert_7_of_9_stops_after_the_tier(int firstFailed, int highestPassed, int passed, int runs)
     {
         AddTickets("1-1-late-fee", "1-2-search", "1-3-return", "2-2-closed-days", "2-3-grace");
         AddTickets("3-1-condition", "3-2-discount", "3-3-loan-limit");
@@ -82,7 +82,7 @@ public sealed class LadderTests : IDisposable
 
         LadderResult result = await ClimbAsync(sessions);
 
-        Assert.Equal(new Climbed(highestPassed), result);
+        Assert.Equal(new Climbed(highestPassed, passed, runs), result);
         Assert.Equal(runs, sessions.Requests.Count);
     }
 

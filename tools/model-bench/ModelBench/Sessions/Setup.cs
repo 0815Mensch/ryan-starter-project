@@ -20,7 +20,7 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
 
     public WrapperChoice Wrapper { get; init; } = new NotNamed();
 
-    public Wrapper LocalWrapper => Wrapper is Named named ? named.Value : Winners.NoneRecorded.WithoutSkills;
+    public Wrapper LocalWrapper => Wrapper is Named named ? named.Value : Wrappers.Wrapper.ClaudeCode;
 
     public bool UsesSkills => Method != ReviewMethod.WithoutSkills;
 
@@ -32,7 +32,7 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
         $"{Writer}{Reviewer.FolderPart}{MethodParts[Method]}{WrapperPart}".Replace(':', '=');
 
     public static Setup FromFolderName(string folderName) =>
-        Parse(folderName.Replace(',', '/').Replace('=', ':')).Resolve(Winners.NoneRecorded);
+        Parse(folderName.Replace(',', '/').Replace('=', ':')).Resolve(Wrappers.Wrapper.ClaudeCode);
 
     public static Setup Parse(string text)
     {
@@ -55,12 +55,9 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
                 $"Not a setup: \"{text}\". A wrapper is only for a local model: Claude models run in Claude Code.");
     }
 
-    public Setup Resolve(Winners recorded) => (Wrapper, HasLocalRole) switch
+    public Setup Resolve(Wrapper recorded) => (Wrapper, HasLocalRole) switch
     {
-        (NotNamed, true) => this with
-        {
-            Wrapper = new Named(UsesSkills ? recorded.WithSkills : recorded.WithoutSkills),
-        },
+        (NotNamed, true) => this with { Wrapper = new Named(recorded) },
         _ => this,
     };
 
@@ -75,6 +72,12 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
     };
 
     public CopyKind NeededCopy => UsesSkills ? CopyKind.WithSkills : CopyKind.WithoutSkills;
+
+    public Setup WithoutSkills() => this with
+    {
+        Method = ReviewMethod.WithoutSkills,
+        Reviewer = Reviewer is NoReviewer ? new WithReviewer(Writer) : Reviewer,
+    };
 
     public string RefuseUnbuilt() => RefuseUnbuilt(SkillsLaunches.Usual);
 

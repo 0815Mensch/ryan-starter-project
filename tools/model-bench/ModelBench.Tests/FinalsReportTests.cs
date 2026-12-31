@@ -13,12 +13,11 @@ public sealed class FinalsReportTests
     private static readonly ModelChoice Qwen = ModelChoice.Parse("qwen3:8b");
 
     [Fact]
-    public void Assert_the_two_methods_of_a_finalist_stand_side_by_side()
+    public void Assert_the_finals_report_puts_handoff_and_continuous_side_by_side()
     {
         FinalsStanding standing = Standing(
             [Oss],
             [
-                .. Ran(Oss, ReviewMethod.WithoutSkills, passed: 12),
                 .. Ran(Oss, ReviewMethod.Handoff, passed: 11),
                 .. Ran(Oss, ReviewMethod.Continuous, passed: 10),
             ]);
@@ -26,10 +25,10 @@ public sealed class FinalsReportTests
         string report = FinalsReport.Write(standing).Markdown;
 
         Assert.Contains("## claude with gpt-oss:20b@nothink", report, StringComparison.Ordinal);
-        Assert.Contains("| Figure | Without skills | Handoff | Continuous |", report, StringComparison.Ordinal);
-        Assert.Contains("| Passed | 12 of 12 | 11 of 12 | 10 of 12 |", report, StringComparison.Ordinal);
-        Assert.Contains("| Passed, not followed | - | 0 | 0 |", report, StringComparison.Ordinal);
-        Assert.Contains("| Turns | 60 | 60 | 60 |", report, StringComparison.Ordinal);
+        Assert.Contains("| Figure | Handoff | Continuous |", report, StringComparison.Ordinal);
+        Assert.Contains("| Passed | 11 of 12 | 10 of 12 |", report, StringComparison.Ordinal);
+        Assert.Contains("| Passed, not followed | 0 | 0 |", report, StringComparison.Ordinal);
+        Assert.Contains("| Turns | 60 | 60 |", report, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -102,6 +101,22 @@ public sealed class FinalsReportTests
         string report = FinalsReport.Write(standing with { Scores = [.. standing.Scores.Skip(1)] }).Markdown;
 
         Assert.Contains("no conclusion, because a passed run is not scored", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_finals_without_a_counted_run_name_no_winner()
+    {
+        FinalsStanding standing = Standing(
+            [Oss],
+            [
+                .. Ran(Oss, ReviewMethod.Handoff, passed: 0),
+                .. Ran(Oss, ReviewMethod.Continuous, passed: 12),
+            ]);
+
+        FinalsReportResult report = FinalsReport.Write(standing);
+
+        Assert.IsType<NoWinner>(report.Winner);
+        Assert.Contains("Winner: none, because no run counted.", report.Markdown, StringComparison.Ordinal);
     }
 
     private static FinalsStanding Standing(IReadOnlyList<ModelChoice> models, IReadOnlyList<RunResult> runs) =>
