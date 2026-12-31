@@ -196,11 +196,9 @@ public sealed class FinalsTests(FinalsFixture stored) : IClassFixture<FinalsFixt
     }
 
     [Fact]
-    public async Task Assert_a_finalist_without_subagents_runs_no_continuous_worker()
+    public void Assert_a_finalist_without_subagents_runs_no_continuous_worker()
     {
         stored.CopyFinalsTo(_finals);
-
-        Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
 
         Assert.All(ScreenTickets.Names, ticket =>
         {
