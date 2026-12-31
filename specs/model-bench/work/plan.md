@@ -2577,7 +2577,7 @@ Assert_the_report_shows_false_alarms_and_valid_findings_apart()
 - Test: `StageReportTests.cs`, `FinalsReportTests.cs`, `TicketNotesTests.cs`
 
 **Interfaces:**
-- Produces: `enum Likelihood { Common, Occasional, Rare }`; `sealed record ScreenTicket(string Name, Likelihood Likelihood, string Abilities)` with `string? Caveat { get; init; }`; `ScreenTickets.All : IReadOnlyList<ScreenTicket>`; `ScreenTickets.Names` is taken from `All`, so each name is written once; `static string TicketNotes.List()`, the block of criterion 48. The finals report puts it after its first paragraph; the stage report puts it after the results table and its notes as its last block, so that the table does not read as part of it.
+- Produces: `enum Likelihood { Common, Occasional, Rare }`; `sealed record ScreenTicket(string Name, Likelihood Likelihood, string Abilities)` with `string? Caveat { get; init; }`; `ScreenTickets.All : IReadOnlyList<ScreenTicket>`; `ScreenTickets.Names` is taken from `All`, so each name is written once; `static string TicketNotes.List()`, the block of criterion 58. The finals report puts it after its first paragraph; the stage report puts it after the results table and its notes as its last block, so that the table does not read as part of it.
 - The block: the heading, the lines, the likelihoods, the ability texts and the caveat are those of criterion 58, word for word.
 
 - [ ] **Step 1: Failing tests**
