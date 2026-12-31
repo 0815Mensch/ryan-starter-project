@@ -41,7 +41,7 @@ Each stage ends with something that runs. A stage's tasks are in the [plan](work
 
 | Stage | Adds | Then possible | Needs the PC |
 |---|---|---|---|
-| 1 | Project, runner for Claude models without skills, 4 tickets, report | Passes and tokens on 4 tickets (choice A) | No |
+| 1 | Project, runner for Claude models without skills, 4 tickets, report | Passes and tokens on 4 tickets (choice A; since SFGR-620 it waits for their approved specs) | No |
 | 2 | Reviewer, with skills, Fable reference, blind scores, ladder, the other 11 tickets | All 15 tickets and every setup, for Claude models (with skills the workflow's reviews are waived there; the continuous worker and the handoff come in stage 3) | No |
 | 3 | Sandbox, local models, six wrappers, the spec test and the approved specs, a one-ticket trial, then the screen round (first and second stage) and the finals | Local models; the spec test; all six wrappers screened without and with skills, the best compared with 3 runs, and the two review methods | Yes |
 | 4 | Review test, without and with skills | How well each model reviews | For local models |

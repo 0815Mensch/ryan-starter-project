@@ -207,7 +207,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Fresh Fable sessions at high effort then review it as kind `spec`, with the ticket as what it builds on, until one finds nothing Critical or Important, at most 4 rounds; the writer fixes in between.
 - A last reply of `BLOCKED`, no spec file, round 4 still not clean or a hole in the guard (criterion 12) stores nothing.
 - The file is stored as written, without its `work/` folder and Design or Slices part; a person checks it against criterion 48 before approving.
-- Its runs stay under `bench-results/spec-references/`. A later call for a ticket that still has no `spec.md` starts anew.
+- Its runs stay under `bench-results/spec-references/`, and the report names their refused calls and holes (criterion 15). A later call for a ticket that still has no `spec.md` starts anew.
 
 **50.**
 
@@ -667,7 +667,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - **Trial sessions**, when a writer or reviewer of the call is a Claude model: one for each mode that the call's Claude sessions use.
   - For setups (`--spec-test` too) these are the modes of the setups with a Claude role; `--reference` and `--reference-spec` are continuous; `--review-test` is without skills and continuous (its reviewer has the full skills).
   - Each is a writer's session of that mode on the start of the call's first named ticket, else of the first ticket, prepared as every session is: the same copy (with skills or without), the same arguments, the real guard, the place's own preparation (in the sandbox and in bubblewrap the build of that start).
-  - The trial session of `--reference-spec` or `--spec-test` has no approved spec, as their runs have none, so it starts on a ticket that has none yet.
+  - The trial copy of `--reference-spec` or `--spec-test` holds no approved spec, whether or not the ticket has one, as their runs' copies hold none.
   - The model is `haiku` at `low`, but Claude Code talks to a mock model that the runner serves on the loopback, with an empty settings folder and no login.
   - The mock asks for one `Bash` call, `dotnet restore`, and after its result answers `ok`.
   - Its limits are a run's, with 5 turns and 5 minutes for the usual ones.

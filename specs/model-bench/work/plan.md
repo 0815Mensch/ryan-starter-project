@@ -19,7 +19,7 @@
 - A project is never named `Task`; names: `ModelBench`, `ModelBench.Tests`, `Toolshed`, `Toolshed.Tests`.
 - Money is whole cents (`int`), token counts `long`, cost `decimal`, days `DateOnly`.
 - Every new `.md` file is linked from `docs/wiki/model-bench.md` in the same PR (`WikiTests`). Task 1 creates that page, linked from `docs/README.md` and back.
-- **No benchmark run before the owner allows it.** The owner chose A on 27 Dec 2026 (SFGR-261): the first run is Task 23R, after stage 1 is merged. Tests use mock sessions. Real `claude` calls are allowed only for the probes named in a step and for `--reference-spec` and `--reference` on a ticket.
+- **No benchmark run before the owner allows it.** The owner chose A on 27 Dec 2026 (SFGR-261): the first run is Task 23R, after stage 1 is merged (since 31 Dec 2026 also after what Task 23R names). Tests use mock sessions. Real `claude` calls are allowed only for the probes named in a step and for `--reference-spec` and `--reference` on a ticket.
 - Limits, all changeable: 200 turns and 60 minutes a session, 10 minutes a build or test run.
 - A tier passes with at least 8 of its 9 runs (3 tickets, 3 repeats).
 - The check command for every task is `sh .githooks/check`; all runner tests run with `dotnet test --project tools/model-bench/ModelBench.Tests`.
@@ -33,7 +33,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 
 | Stage | Tasks, in order | Ends with | Needs |
 |---|---|---|---|
-| 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
+| 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026; it now also waits for what Task 23R names) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 54, 55, 56, 58, then 59 to 63, 63A, 64 to 67, 68 (the user approves the specs), 69, then 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | The review test runs; their tasks (24A, 24B, 50) are done in stage 3 | The review test, without and with skills | The PC for local models |
@@ -2096,7 +2096,7 @@ In each code task: write the failing tests, see them fail, implement, run `sh .g
 ### Task 59: Writing runs get the approved spec (criteria 3, 11, 48)
 
 **Files:**
-- Modify: `Copies/{Ticket,Workspace}.cs`, `Running/{RunKey,TicketRun}.cs`, `Authoring/Reference.cs`, `CommandLine.cs`, `../README.md`
+- Modify: `Copies/{Ticket,Workspace}.cs`, `Running/{RunKey,TicketRun,StartCheck}.cs`, `Authoring/Reference.cs`, `CommandLine.cs`, `../README.md`
 - Test: `WorkspaceTests.cs`, `RunKeyTests.cs`, `CommandLineTests.cs`, `Mocks/MockRepository.cs`
 
 **Interfaces:**
@@ -2285,10 +2285,10 @@ Assert_the_specs_of_a_ticket_without_an_approved_spec_are_left_and_named()
 
 **Files:**
 - Create: `Judging/SpecReport.cs`; test `SpecReportTests.cs`
-- Modify: `Judging/{Report,ReportInputs}.cs`, `../README.md`
+- Modify: `Judging/{Report,ReportInputs,ReportCalls}.cs`, `../README.md`
 
 **Interfaces:**
-- Consumes: the stored `SpecResult`s and `SpecScore`s.
+- Consumes: the stored `SpecResult`s and `SpecScore`s, and the holes and refused calls under `spec-references/`.
 - Produces: `SpecReport.Write(ReportInputs inputs) : string`, added after the writing test's tables.
 
 - [ ] Tests:
@@ -2297,6 +2297,7 @@ Assert_the_specs_of_a_ticket_without_an_approved_spec_are_left_and_named()
 Assert_the_spec_part_shows_runs_specs_mean_score_and_tokens()
 Assert_a_run_without_a_spec_is_not_in_the_mean()
 Assert_refused_calls_and_holes_of_the_spec_test_are_named()
+Assert_refused_calls_and_holes_of_reference_specs_are_named()
 Assert_the_spec_test_changes_no_figure_of_the_writing_test()
 ```
 
