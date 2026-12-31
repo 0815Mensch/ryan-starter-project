@@ -2684,7 +2684,7 @@ Assert_one_setup_without_skills_refuses_the_whole_call()                     // 
 - Create: `Running/StageCall.cs`, `ModelBench.Tests/ScreenTests.cs` (what still holds of the two deleted classes)
 - Modify: `Running/{StageRuns,StageArguments,StageRecords,Finals,FinalsStanding}.cs`, `StageCommand.cs`, `CommandLine.cs`, `Judging/{StageReport,FinalsReport,FinalsWinner}.cs`, `Sessions/Setup.cs`, `Sessions/Wrappers/Wrapper.cs`, `Running/ReviewTest.cs`
 - Test: `ScreenTests.cs`, `FinalsTests.cs`, `FinalsReportTests.cs`, `StageReportTests.cs`, `Mocks/MockFinals.cs`
-- Existing tests: `LocalCommandLineTests` (first stage by command line), `SetupTests`, `WrapperSetupTests` (`Winners`), `CampaignTests` (`NamedStage`, `FirstStage`), `JudgeReportTests` (`StageRecords.WinnerFile`), `SlowestClassesFirst` (names `FirstStageTests`), `ReviewTestTests` and `ReviewTestTests.Chain` (winner files)
+- Existing tests: `StageReportFixtures` (`CreateSetup`), `StartCheckCallTests` (its `--wrappers` case), `LocalCommandLineTests` (first stage by command line), `SetupTests`, `WrapperSetupTests` (`Winners`), `CampaignTests` (`NamedStage`, `FirstStage`), `JudgeReportTests` (`StageRecords.WinnerFile`), `SlowestClassesFirst` (names `FirstStageTests`), `ReviewTestTests` and `ReviewTestTests.Chain` (winner files)
 
 **Interfaces:**
 - Produces:
