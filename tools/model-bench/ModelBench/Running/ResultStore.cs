@@ -13,6 +13,8 @@ public sealed class ResultStore(string resultsFolder)
 
     public const string CheckLogFile = "check.log";
 
+    public const string SpecFile = "spec.md";
+
     private const string WorkFoldersSuffix = ".work-folders";
 
     private static readonly Dictionary<BuildPlace, string> PlaceFolders = new Dictionary<BuildPlace, string>
@@ -22,7 +24,17 @@ public sealed class ResultStore(string resultsFolder)
         [BuildPlace.Bubblewrap] = "runs-bwrap",
     };
 
+    private static readonly Dictionary<BuildPlace, string> SpecPlaceFolders = new Dictionary<BuildPlace, string>
+    {
+        [BuildPlace.Local] = "spec-runs-local",
+        [BuildPlace.Sandbox] = "spec-runs",
+        [BuildPlace.Bubblewrap] = "spec-runs-bwrap",
+    };
+
     public static bool TryRead(string folder, [NotNullWhen(true)] out RunResult? result) =>
+        JsonFile.TryRead(Path.Combine(folder, ResultFiles.ResultFile), out result);
+
+    public static bool TryReadSpec(string folder, [NotNullWhen(true)] out SpecResult? result) =>
         JsonFile.TryRead(Path.Combine(folder, ResultFiles.ResultFile), out result);
 
     public static void RecordWorkFolder(string runFolder, string workFolder)
@@ -46,7 +58,10 @@ public sealed class ResultStore(string resultsFolder)
     }
 
     public string RunFolder(string ticket, Setup setup, int repeat, BuildPlace place) =>
-        LocateRun(ticket, setup.FolderName, repeat, place);
+        LocateRun(PlaceFolders[place], ticket, setup.FolderName, repeat);
+
+    public string SpecRunFolder(string ticket, Setup setup, int repeat, BuildPlace place) =>
+        LocateRun(SpecPlaceFolders[place], ticket, setup.FolderName, repeat);
 
     public string NameRun(string runFolder) => Path.GetRelativePath(resultsFolder, runFolder).Replace('\\', '/');
 
@@ -59,16 +74,20 @@ public sealed class ResultStore(string resultsFolder)
 
     public HoleStore Holes => new HoleStore(resultsFolder);
 
-    public string CreateEmptyRunFolder(string ticket, Setup setup, int repeat, BuildPlace place)
-    {
-        string folder = RunFolder(ticket, setup, repeat, place);
-        Directory.CreateDirectory(folder);
-        TemporaryFolder.Empty(folder);
-        return folder;
-    }
+    public string CreateEmptyRunFolder(string ticket, Setup setup, int repeat, BuildPlace place) =>
+        CreateEmpty(RunFolder(ticket, setup, repeat, place));
+
+    public string CreateEmptySpecRunFolder(string ticket, Setup setup, int repeat, BuildPlace place) =>
+        CreateEmpty(SpecRunFolder(ticket, setup, repeat, place));
 
     public void Save(RunResult result) =>
         JsonFile.Write(Path.Combine(LocateRun(result), ResultFiles.ResultFile), result);
+
+    public void Save(SpecResult result) => JsonFile.Write(
+        Path.Combine(
+            LocateRun(SpecPlaceFolders[result.Place], result.Ticket, result.Setup, result.Repeat),
+            ResultFiles.ResultFile),
+        result);
 
     public string ReadChange(RunResult result) => File.ReadAllText(Path.Combine(LocateRun(result), ChangeFile));
 
@@ -77,13 +96,20 @@ public sealed class ResultStore(string resultsFolder)
         .. PlaceFolders.Values.SelectMany(place => ResultFiles.ReadPlace<RunResult>(resultsFolder, place, TryRead)),
     ];
 
-    private string LocateRun(RunResult result) =>
-        LocateRun(result.Ticket, result.Setup, result.Repeat, result.Place);
+    private static string CreateEmpty(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        TemporaryFolder.Empty(folder);
+        return folder;
+    }
 
-    private string LocateRun(string ticket, string setup, int repeat, BuildPlace place) =>
+    private string LocateRun(RunResult result) =>
+        LocateRun(PlaceFolders[result.Place], result.Ticket, result.Setup, result.Repeat);
+
+    private string LocateRun(string placeFolder, string ticket, string setup, int repeat) =>
         Path.Combine(
             resultsFolder,
-            PlaceFolders[place],
+            placeFolder,
             ticket,
             setup,
             repeat.ToString(CultureInfo.InvariantCulture));

@@ -156,7 +156,7 @@ With `--builds bwrap` the shell of a Claude model may run anything, and commits 
 
 Any model name that is not one of Claude's is a model that Ollama serves, as writer, as reviewer or as both. Its level is `nothink` (usual) or `think`. Set up [the sandbox](#builds-in-the-sandbox), start Ollama and pull the model first.
 
-The context size is the one Ollama runs the model with: you set it on the server, and it may differ between models. It must be at least 64000 tokens, so Ollama's 64k setting passes. Before its first session, a call with a local model loads each of its local models, and where one has less it stops with nothing run or stored and names it. Set a larger size in the Ollama app's settings or with `OLLAMA_CONTEXT_LENGTH`.
+The context size is the one Ollama runs the model with: you set it on the server, and it may differ between models. It must be at least 64000 tokens, so Ollama's 64k setting passes. Before its first session, a call with a local model loads each of its local models, and where one has less it stops with nothing run or stored and names it. The check loads each local model under the name it is run with, so the copy with its size built in (see [Models in testing](#models-in-testing)) is the one that is checked.
 
 Each session of a local model runs in a new sandbox, and so does each fix after a review. The sandbox shares only [the work folder](#the-folder-a-model-works-in) and reaches only the runner's proxy, at port 11500. Inside, nothing is refused: there is no shell list, no guard and no path check. A Claude model in the same setup still runs on this computer, but the build place must be the sandbox: `--builds local` and `bwrap` are refused.
 
@@ -205,6 +205,20 @@ Ollama reads field names whatever their case, and runs some tools itself, such a
 
 Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Without skills Claude Code keeps the turn cap itself; with skills, and for every other wrapper, the proxy does. A prompt and an answer that together reach the context size count as the context limit.
 
+### Models in testing
+
+| Model | Maximum context | Measured context, 100% on the test PC's graphics card |
+|---|---|---|
+| `gpt-oss:20b` | 128K | 131072 (its maximum) |
+| `gemma4:12b` | 256K | 262144 |
+| `qwen3.5:9b` | 256K | 262144 |
+| `mimo-v2.6:9b` | 256K | 262144 |
+| `ornith-1.5:9b` | 256K | 262144 |
+| `bonsai-2:27b` | 256K | 131072 (at 262144 20% ran on the CPU) |
+| `ministral-3:14b` | 256K | 65536 (at 131072 21% ran on the CPU) |
+
+The maximum contexts are those of the ollama.com library pages on 31 Dec 2026. The measured contexts were taken on 1 Jan 2027 on the test PC (an AMD card) with `ollama ps` showing 100% GPU. After pulling each local model, make a copy with its size built in: a Modelfile with `FROM <model>` and `PARAMETER num_ctx <size>`, made with `ollama create <model>-<size in K>k -f Modelfile` (for example `ministral-3:14b-64k`), and the runs use that name as their model in `--models` (see the Context bullet under [GPU and KV cache settings](#gpu-and-kv-cache-settings)). The size is the largest one that stays fully on the card, because the part of a model on the CPU is much slower. All local benchmark runs use the K/V cache `q8_0`: set the user variable `OLLAMA_KV_CACHE_TYPE=q8_0`, then restart Ollama. It needs flash attention (on by default there) and halves the cache's memory against the default `f16`, per Ollama's FAQ, usually with no noticeable loss of quality.
+
 ### The mock server
 
 To try a session without Ollama, a mock server answers as Ollama does, from a script:
@@ -217,8 +231,8 @@ The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `
 
 Set these where Ollama runs.
 
-- **Context:** set it in the Ollama app's context slider, or with `OLLAMA_CONTEXT_LENGTH`. Check it with `ollama ps` while the model is loaded, in the CONTEXT and PROCESSOR columns. For each model, use the largest context that stays at 100% GPU, starting at the model's highest and going down. A run needs at least 64k; a model that is not at 100% GPU even at 64k still runs at 64k, partly on the processor. Why: a small context cuts off the work, and the processor is much slower.
-- **KV cache:** set `OLLAMA_KV_CACHE_TYPE` to `f16` (the default), `q8_0` or `q4_0`. It is one setting for all models, and it needs Flash Attention, which Ollama turns on where it is supported. The benchmark uses `f16`, for full quality. Use `q8_0` only if it lets a model reach a larger context at 100% GPU; then use it for all local runs, so the comparison stays fair.
+- **Context:** for benchmark runs, set it per model with the model's copy that has the size built in (see [Models in testing](#models-in-testing)): the copy's `num_ctx` overrides the Ollama app's context slider and `OLLAMA_CONTEXT_LENGTH`, which apply only to ordinary Ollama use. Check it with `ollama ps` while the model is loaded, in the CONTEXT and PROCESSOR columns. For each model, use the largest context that stays at 100% GPU, starting at the model's highest and going down. A run needs at least 64k; a model that is not at 100% GPU even at 64k still runs at 64k, partly on the processor. Why: a small context cuts off the work, and the processor is much slower.
+- **KV cache:** set `OLLAMA_KV_CACHE_TYPE` to `f16` (the default), `q8_0` or `q4_0`. It is one setting for all models, and it needs Flash Attention, which Ollama turns on where it is supported. All local benchmark runs use `q8_0` (see the note under the table in [Models in testing](#models-in-testing)), so the comparison stays fair.
 - **Windows:** to set a variable, quit Ollama from the taskbar, edit the environment variables for your account, then start Ollama again.
 
 ## The rehearsal
@@ -533,7 +547,18 @@ It prints tables of the stored results and saves them as `report.md` in the resu
 
 Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
-A row stands for one setup, tier, build place and `Key`. The key is short for all that a run depends on beside its ticket, so runs that differ there are never added up.
+Above those tables stands the leaderboard of the writing test, one row per setup with skills, build place and `Key`. It counts repeats 1 to 3 of the tiers the setup's [ladder](#the-ladder) reaches: tier 1 up to the first tier not passed. A run of a higher tier or a further repeat adds nothing. Setups are ordered by the most counted runs (passed and followed the workflow), then by the fewest tokens over the counted runs (input, output, cache write and cache read of all roles), then by name.
+
+| Column | Meaning |
+|---|---|
+| Rank | `-` while a run of the tiers reached is missing. Those rows stand below the ranked ones; runs of the screen and the finals alone leave a setup there |
+| Counted runs | Counted runs of the runs made |
+| Highest tier passed | 0 for none |
+| Tokens per counted run | The mean over the counted runs. `-` without one |
+
+Where a [fallback](#runs-without-skills) ran, a second table under it has the runs without skills: ordered by name, without a rank, its counted runs the passed ones. The leaderboard names no winner and changes no grade, ladder or recorded winner. The reports of the screen and the finals have none.
+
+In the tables per setup and tier a row stands for one setup, tier, build place and `Key`. The key is short for all that a run depends on beside its ticket, so runs that differ there are never added up.
 
 | Column | Meaning |
 |---|---|

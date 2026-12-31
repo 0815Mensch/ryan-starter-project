@@ -31,7 +31,7 @@ internal static class LocalRunNotes
         return
         [
             "## Local models",
-            FormatTable([LoadHeaders, [.. LoadHeaders.Select(_ => "---")], .. lines]),
+            FormatTable(LoadHeaders, lines),
             SayRefused(used),
         ];
     }

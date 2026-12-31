@@ -115,7 +115,7 @@ public static class StageReport
             .. FormatFigures(row),
             ListVersions(row.Runs),
         ]);
-        string table = FormatTable([headers, [.. headers.Select(_ => "---")], .. cells]);
+        string table = FormatTable(headers, cells);
         return ["## Without skills", FallbackIntro, table];
     }
 
@@ -124,13 +124,7 @@ public static class StageReport
         string[] headers = ListHeaders();
         IEnumerable<string[]> notRun =
             Enum.GetValues<Wrapper>().Except(call.Wrappers).Select(wrapper => FormatNotRun(wrapper, headers));
-        return FormatTable(
-        [
-            headers,
-            [.. headers.Select(_ => "---")],
-            .. rows.Select(FormatCells),
-            .. notRun,
-        ]);
+        return FormatTable(headers, [.. rows.Select(FormatCells), .. notRun]);
     }
 
     private static string[] ListHeaders() =>

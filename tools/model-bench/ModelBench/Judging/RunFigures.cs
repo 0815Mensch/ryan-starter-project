@@ -43,8 +43,12 @@ internal static class RunFigures
             .Select(used => $"Different versions of {WrapperNames.NameOf(used.Wrapper)} were counted together: "
                 + $"{Join(used.Versions)}.");
 
-    public static string FormatTable(IEnumerable<IReadOnlyList<string>> rows) =>
-        string.Join('\n', rows.Select(cells => $"| {string.Join(" | ", cells)} |"));
+    public static string FormatTable(IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows)
+    {
+        string[] separator = [.. headers.Select(_ => "---")];
+        IReadOnlyList<string>[] table = [headers, separator, .. rows];
+        return string.Join('\n', table.Select(cells => $"| {string.Join(" | ", cells)} |"));
+    }
 
     public static string Join(IEnumerable<string> names)
     {
