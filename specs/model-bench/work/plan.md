@@ -2344,10 +2344,11 @@ Assert_the_approved_specs_mean_score_stands_under_the_leaderboard()
 
 ### Task 68: The reference specs (criterion 48; data, the user approves)
 
-**Files:** Create `tools/model-bench/tickets/<name>/spec.md` for all 15; modify `docs/wiki/model-bench.md` (a link to each), and the `ticket.md` of a ticket the ticket rule changes. Needs Task 65.
+**Files:** Create `tools/model-bench/tickets/<name>/spec.md` for all 15; modify `docs/wiki/model-bench.md` (a link to each), and the `ticket.md` of a ticket the ticket rule changes; test `SpecCriteriaTests.cs`. Needs Task 65.
 
 - [ ] `-- --reference-spec`. A person checks each against criterion 48: no design, no name that neither the ticket nor the project has, no cause in tier 5, nothing a hidden test contradicts.
 - [ ] For each change the user wants, apply the ticket rule (criterion 48): could a good writer have got the changed spec from the ticket alone? No: change `ticket.md`, have a fresh reviewer confirm it (criterion 1), delete that `spec.md` and make it again with `-- --reference-spec --ticket <name>`. Yes: edit the spec alone.
+- [ ] In `Assert_the_criteria_of_every_approved_spec_are_read`, assert that the approved specs were found (`Assert.NotEmpty(approved)`).
 - [ ] One pull request with the 15 specs. **The user approves them by merging it**; a change the user wants is made in it first. Commit `<KEY> Model benchmark: the approved specs`.
 
 ### Task 69: All references new from the approved specs (criteria 13, 27, 53)

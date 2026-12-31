@@ -18,6 +18,8 @@ public sealed record Ticket(string Name, int Tier, string Folder)
 
     public string ReferenceDiff => Path.Combine(Folder, "reference.diff");
 
+    public static string LocateSpecInCopy(string ticketName) => $"specs/{ticketName}/spec.md";
+
     public static void ThrowIfSpecMissing(IEnumerable<Ticket> tickets)
     {
         string[] missing = [.. tickets.Where(ticket => !File.Exists(ticket.SpecFile)).Select(ticket => ticket.Name)];
