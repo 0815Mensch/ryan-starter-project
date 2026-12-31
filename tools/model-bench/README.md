@@ -198,6 +198,20 @@ Ollama reads field names whatever their case, and runs some tools itself, such a
 
 Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Without skills Claude Code keeps the turn cap itself; with skills, and for every other wrapper, the proxy does. A prompt and an answer that together reach the context size count as the context limit.
 
+### Models in testing
+
+| Model | Maximum context | Context seen to load 100% on the test PC's graphics card |
+|---|---|---|
+| `gpt-oss:20b` | 128K | 65536 (100% GPU, 12 GB) |
+| `gemma4:12b` | 256K | not measured |
+| `gemma4:26b` | 256K | not measured |
+| `qwen3:8b` | 40K | not measured |
+| `qwen3.5:9b` | 256K | not measured |
+| `devstral-small-2` (24b) | 384K | not measured |
+| `glm-4.7-flash` | 198K | not measured |
+
+The maximum contexts are those of the ollama.com library pages on 31 Dec 2026. In the trial of 25 Dec 2026 `devstral-small-2`, `glm-4.7-flash` and `gemma4:26b` were much slower and no better than the smaller ones.
+
 ### The mock server
 
 To try a session without Ollama, a mock server answers as Ollama does, from a script:
