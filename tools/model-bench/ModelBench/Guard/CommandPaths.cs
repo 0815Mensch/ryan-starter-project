@@ -6,13 +6,16 @@ public static partial class CommandPaths
 {
     private const string PartPattern =
         """
-        (?<end>[;|&()`\r\n])
+        (?<continuation>\\\n)
+        |(?<end>[;|&()`\r\n])
         |(?<text><<<)
         |(?<redirect>\d?(?:>>?|<)&?)
         |(?<comment>\#[^\r\n]*)
         |(?<word>(?:
-            \\(?<part>[\s;|&<>()"'`])
-            |"(?<part>(?:[^"\\]|\\.)*)"
+            \\\n
+            |(?<part>\\\\)
+            |\\(?<part>[\s;|&<>()"'`])
+            |"(?<part>(?>(?:[^"\\]|\\.)*))(?:\\\n(?<part>(?>(?:[^"\\]|\\.)*)))*"
             |'(?<part>[^']*)'
             |(?<part>[^\s;|&<>()"'`])
         )+)
@@ -20,7 +23,14 @@ public static partial class CommandPaths
 
     private const string HereDocumentPattern =
         """
-        (?<!<)<<-?[ \t]*(?<quote>["']?)(?<mark>\w+)\k<quote>(?<rest>[^\n]*)\n
+        (?<!<)<<-?[ \t]*(?<quote>["']?)(?<mark>\w+)\k<quote>(?<rest>(?>(?:
+            "(?>(?:\\.|[^"\\\n])*)"
+            |'[^'\n]*'
+            |(?<=[\s;|&()<>])\#[^\n]*
+            |\\[^\n]\#?
+            |\\\n
+            |[^\n]
+        )*))\n
         (.*?\n)??
         [ \t]*(\k<mark>[ \t]*(\n|\z)|\z)
         """;
@@ -59,6 +69,7 @@ public static partial class CommandPaths
 
     private static ExpectedArgument PassSign(Match sign, ExpectedArgument expected) => sign switch
     {
+        _ when sign.Groups["continuation"].Success => expected,
         _ when sign.Groups["text"].Success => expected.ExpectRedirectTarget(Argument.Text),
         _ when sign.Groups["redirect"].Success => expected.ExpectRedirectTarget(Argument.Path),
         _ => ExpectedArgument.FirstOfCommand,
