@@ -208,6 +208,7 @@ Into every request the proxy writes the setup's model and its thinking: `nothink
 | `mimo-v2.6:9b` | 256K | not measured |
 | `ornith-1.5:9b` | 256K | not measured |
 | `bonsai-2:27b` | 256K | not measured |
+| `ministral-3:14b` | 256K | not measured |
 
 The maximum contexts are those of the ollama.com library pages on 31 Dec 2026.
 
