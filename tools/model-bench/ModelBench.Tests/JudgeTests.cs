@@ -4,7 +4,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class JudgeTests : IDisposable
+public sealed partial class JudgeTests : IDisposable
 {
     private static readonly string Rough = MockScoring.CreateDiffWorth(2, "rough");
 

@@ -5,6 +5,7 @@ namespace ModelBench.Judging;
 public sealed record Score(
     string Ticket,
     string TicketHash,
+    string SpecHash,
     string DiffHash,
     string ReferenceHash,
     string RubricHash,

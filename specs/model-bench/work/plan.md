@@ -2163,8 +2163,8 @@ Assert_no_spec_file_and_no_spec_review_are_asked_for()
 ### Task 62: The judge of code gets the approved spec (criterion 14)
 
 **Files:**
-- Modify: `../judge.md`, `Judging/{ScoringBasis,ScoringGroup,Judge,ScoreStore}.cs`
-- Test: `JudgeTests.cs`
+- Modify: `../judge.md`, `Judging/{ScoringBasis,ScoringGroup,Judge,Score}.cs`
+- Test: `JudgeTests.cs`, `JudgeTests.Spec.cs`, `JudgeReportTests.cs`
 
 **Interfaces:**
 - Consumes: `Ticket.SpecFile`.
