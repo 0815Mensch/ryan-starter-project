@@ -22,10 +22,13 @@ internal sealed record SeenReview(SessionRequest Request)
 
     public required IReadOnlyList<string> Specs { get; init; }
 
-    public string CheckResult => Files
-        .Prepend(Request.Prompt)
-        .Select(text => Regex.Match(text, @"build \d+\.", RegexOptions.None, Regex.InfiniteMatchTimeout).Value)
-        .First(result => result.Length > 0);
+    public string CheckResult => Regex.Match(
+        Files.Single(file => file.StartsWith(
+            Path.Combine(Request.TempFolder, "check.txt") + "\n",
+            StringComparison.Ordinal)),
+        @"build \d+\.",
+        RegexOptions.None,
+        Regex.InfiniteMatchTimeout).Value;
 
     public static SeenReview Capture(SessionRequest request)
     {

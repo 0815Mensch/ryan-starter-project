@@ -13,18 +13,6 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
     private static readonly int ReviewsOfACall = Models * ReviewsOfAModel;
 
     [Fact]
-    public void Assert_each_model_reviews_each_case_3_times_with_skills_only()
-    {
-        SeenCall first = shared.WithSkills;
-
-        Assert.Equal(ReviewsOfACall, Assert.IsType<ReviewTestResult.Done>(first.Result).Results.Count);
-        Assert.Equal(ReviewsOfACall, first.Seen.Count);
-        Assert.All(first.Seen, seen => Assert.Equal(SkillSet.Full, seen.Request.Skills));
-        Assert.All(first.Seen, seen => Assert.Equal(Role.Reviewer, seen.Request.Role));
-        Assert.Equal(ReviewsOfACall, shared.Reviews.Store.ReadAll().Count(IsWithSkills));
-    }
-
-    [Fact]
     public void Assert_the_reviewer_sees_neither_hidden_tests_nor_the_defect_line()
     {
         string[] texts = [.. shared.Seen.SelectMany(seen => seen.Files.Prepend(seen.Request.Prompt))];
@@ -83,6 +71,7 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
     {
         Ticket ticket = shared.Reviews.Ticket;
 
+        Assert.Equal(ReviewsOfACall, shared.WithSkills.Seen.Count);
         Assert.All(shared.WithSkills.Seen, seen =>
         {
             Assert.Equal([MockRepository.CodeFile], seen.FilesOfCommits[0]);
@@ -94,6 +83,9 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
     [Fact]
     public void Assert_a_review_with_skills_finds_the_change_as_one_commit_on_main_and_in_origin()
     {
+        Assert.Equal(
+            (ReviewsOfACall, ReviewsOfACall),
+            (shared.WithSkills.Seen.Count, shared.WithoutSkills.Seen.Count));
         Assert.All(
             shared.WithoutSkills.Seen,
             seen => Assert.Equal((1, true), (seen.FilesOfCommits.Length, seen.HasUncommittedChange)));

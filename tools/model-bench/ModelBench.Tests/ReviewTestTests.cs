@@ -1,3 +1,4 @@
+using ModelBench.Copies;
 using ModelBench.Guard;
 using ModelBench.Running;
 using ModelBench.Sessions;
@@ -16,6 +17,21 @@ public sealed partial class ReviewTestTests : IDisposable
     private readonly MockReviewTest _reviews = new MockReviewTest();
 
     public void Dispose() => _reviews.Dispose();
+
+    [Fact]
+    public async Task Assert_each_model_reviews_each_case_3_times_with_skills_only()
+    {
+        AddThreeMoreTickets();
+        MockSessions sessions = Reviewing(MockReviewedRun.FindsNothing);
+
+        ReviewTestResult result = await _reviews.RunAsync(sessions, Haiku, "sonnet");
+
+        Assert.Equal(2 * ReviewsOverFourTickets, Assert.IsType<ReviewTestResult.Done>(result).Results.Count);
+        Assert.Equal(2 * ReviewsOverFourTickets, sessions.Requests.Count);
+        Assert.All(sessions.Requests, call => Assert.Equal(SkillSet.Full, call.Skills));
+        Assert.All(sessions.Requests, call => Assert.Equal(Role.Reviewer, call.Role));
+        Assert.Equal(2 * ReviewsOverFourTickets, _reviews.Store.ReadAll().Count);
+    }
 
     [Fact]
     public async Task Assert_reviews_of_the_two_build_places_lie_in_two_folders()
