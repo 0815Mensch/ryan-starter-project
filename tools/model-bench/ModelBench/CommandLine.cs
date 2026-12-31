@@ -29,6 +29,8 @@ public sealed partial class CommandLine(
 
     private const string ReferenceFlag = "--reference";
 
+    private const string SpecTestFlag = "--spec-test";
+
     private static readonly Limits UsualLimits = new Limits(Turns: 200, SessionMinutes: 60, BuildMinutes: 10);
 
     private static readonly string Usage =
@@ -41,6 +43,7 @@ public sealed partial class CommandLine(
         modelbench {JudgeFlag} [options]
         modelbench {SelfTestFlag} [--ticket <name>]... [options]
         modelbench {ReferenceFlag} [--ticket <name>]... [options]
+        modelbench {SpecTestFlag} <setup>... [--ticket <name>]... [--repeats <n>] [options]
         modelbench {RegradeFlag} [options]
         modelbench {LaunchCheck.Option}
         modelbench {RehearsalCall.Option} [<model>] [--list] [options]
@@ -54,6 +57,8 @@ public sealed partial class CommandLine(
           {ReviewCall.Option} <list>   the review test: each model, such as haiku,gpt-oss:20b, reviews every case
                                  with skills, and without them only if it fails nearly everything
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
+          {SpecTestFlag}            the spec test: each setup, with +skills or +skills-continuous, writes a spec of each
+                                 ticket, all or those named; no code is built or graded
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
                                  without a session
           {RehearsalCall.Option} [<model>]   one short run of each wrapper and skill mode, to find faults early;
@@ -61,7 +66,7 @@ public sealed partial class CommandLine(
           {LaunchCheck.Option}         print the hashes of what Claude Code sends first, to compare computers
           --ticket <name>        a folder of tools/model-bench/tickets, once for each ticket; without it
                                  the setups climb the ticket tiers
-          --repeats <n>          runs of each setup on a named ticket, usually {UsualRepeats}
+          --repeats <n>          runs of each setup on each ticket it is given, usually {UsualRepeats}
           --max-turns <n>        turns of a session, usually {UsualLimits.Turns}
           --session-minutes <n>  time of a session, usually {UsualLimits.SessionMinutes}
           --build-minutes <n>    time of a build or test run, usually {UsualLimits.BuildMinutes}
@@ -132,6 +137,7 @@ public sealed partial class CommandLine(
                 RegradeFlag => WithTask(command, BenchTask.Regrade),
                 JudgeFlag => WithTask(command, BenchTask.Judge),
                 ReferenceFlag => WithTask(command, BenchTask.Reference),
+                SpecTestFlag => WithTask(command, BenchTask.SpecTest),
                 _ when argument.StartsWith("--", StringComparison.Ordinal) =>
                     ValueOptions.Apply(command, argument, left),
                 _ => command with { Setups = [.. command.Setups, Setup.Parse(argument)] },
@@ -181,6 +187,7 @@ public sealed partial class CommandLine(
             BenchTask.SelfTest => await RunSelfTestsAsync(command, files),
             BenchTask.Regrade => await RegradeAsync(command, files),
             BenchTask.Reference => await CreateReferencesAsync(command, files),
+            BenchTask.SpecTest => await RunSpecTestAsync(command, files),
             BenchTask.Judge => await new JudgeRun(files, sessions, resolveModelAsync, output).RunAsync(command),
             _ => await RunSetupsAsync(command, files, stage),
         };
@@ -196,7 +203,8 @@ public sealed partial class CommandLine(
         command.Task is BenchTask.Runs || command.Task == task
             ? command with { Task = task }
             : throw new FormatException(
-                $"--report, {JudgeFlag}, {ReferenceFlag}, {RegradeFlag} and {SelfTestFlag} cannot be used together.");
+                $"--report, {JudgeFlag}, {ReferenceFlag}, {RegradeFlag}, {SelfTestFlag} and {SpecTestFlag} "
+                + "cannot be used together.");
 
     private static IReadOnlyList<Ticket> SelectTickets(RunCommand command, RepositoryFiles files) =>
         command.TicketNames.Count == 0

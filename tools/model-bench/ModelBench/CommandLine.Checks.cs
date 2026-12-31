@@ -11,7 +11,7 @@ public sealed partial class CommandLine
     private static void ThrowIfWithoutSkills(RunCommand command)
     {
         string[] unskilled = [.. command.Setups.Where(setup => !setup.UsesSkills).Select(setup => setup.FolderName)];
-        if (command.Task == BenchTask.Runs && unskilled.Length > 0)
+        if (command.Task is BenchTask.Runs or BenchTask.SpecTest && unskilled.Length > 0)
         {
             throw new FormatException(
                 "A setup without +skills is refused: runs without skills are made only as the fallback of a setup "
@@ -32,7 +32,7 @@ public sealed partial class CommandLine
     {
         string refusal = (command.Task, command.Setups.Count) switch
         {
-            (BenchTask.Runs, 0) => "Name at least one setup.",
+            (BenchTask.Runs or BenchTask.SpecTest, 0) => "Name at least one setup.",
             (BenchTask.Runs, _) when command.TicketNames.Count == 0 && command.Repeats != UsualRepeats =>
                 $"--repeats needs --ticket: the tiers are climbed with {UsualRepeats} runs of each ticket.",
             (BenchTask.SelfTest, > 0) => $"{SelfTestFlag} takes no setup.",
