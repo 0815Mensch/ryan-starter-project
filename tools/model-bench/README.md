@@ -516,7 +516,7 @@ After a new Fable model, run `--judge` again before `--report`: the report shows
 
 No defect was planted in the clean case, so `--judge` then asks of its findings whether they are valid: the problem is there, and it is Critical or Important by the severity words the review was given. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, the files it touches, what the review judged by and the Critical and Important findings, numbered.
 
-- What a review judged by is [review.md](review.md) without skills. With skills it is `review-pass`, the files it names for a `combined` review and the files those name as binding, as they are in the repository.
+- What a review judged by is [review.md](review.md) without skills. With skills it is `review-pass`, the files it names for a `combined` review and the files those name as binding. Each review result stores these texts as `JudgedBy` when it is saved, so later changes to the files do not change what it is judged by.
 - A finding is checked once: again only if the finding, the case, what the review judged by or the judge's model changes.
 - Answers, limits and failures are handled as for [the matching](#match-the-findings).
 

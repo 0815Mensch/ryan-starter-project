@@ -257,6 +257,7 @@ public sealed class ReviewTest
             FirstRequest = record.Totals.FirstRequest,
             LaunchSurfaces = record.Totals.LaunchSurfaces,
             Flags = record.Flags,
+            JudgedBy = ReviewRules.Read(_bench.Files, planned.Setup),
         };
         _store.Save(result);
         return new Kept(result);

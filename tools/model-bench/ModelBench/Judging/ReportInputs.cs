@@ -43,7 +43,7 @@ public sealed record ReportInputs(
             CurrentCases.Read(files, reviews))
         {
             ReferenceRuns = referenceRuns,
-            Checks = CleanChecks.Read(files, resultsFolder),
+            Checks = CleanChecks.Read(resultsFolder),
             Holes =
             [
                 .. new ResultStore(resultsFolder).Holes.ReadAll(),

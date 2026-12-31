@@ -76,6 +76,8 @@ public sealed record ReviewResult(
     public IReadOnlyList<RoleSurface> LaunchSurfaces { get; init; } = [];
 
     public IReadOnlyList<string> Flags { get; init; } = [];
+
+    public string JudgedBy { get; init; } = "";
 }
 
 public sealed record ReviewSlot(string Ticket, string Case, string Setup, int Repeat);

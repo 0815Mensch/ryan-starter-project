@@ -34,6 +34,18 @@ public sealed partial class ReviewTestTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_review_with_skills_stores_the_rule_texts_it_is_judged_by()
+    {
+        await _reviews.RunAsync(Reviewing(MockReviewedRun.FindsNothing), Haiku);
+
+        Assert.All(
+            _reviews.Store.ReadAll(),
+            stored => Assert.All(
+                MockSkills.ReviewRuleFiles,
+                file => Assert.Contains($"Rules of {file}.", stored.JudgedBy, StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public async Task Assert_reviews_of_the_two_build_places_lie_in_two_folders()
     {
         string[] call = ["--review-test", Haiku, "--builds", "local"];

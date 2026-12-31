@@ -24,7 +24,6 @@ public sealed partial class CleanFindingChecks(
     {
         IReadOnlyList<ReviewResult> reviews = new ReviewStore(options.ResultsFolder).ReadAll();
         CurrentCases cases = CurrentCases.Read(files, reviews);
-        ReviewRules rules = new ReviewRules(files);
         Ticket[] tickets = [.. Ticket.ReadAll(files.BenchFolder)];
         List<YesNoBatch> batches = [];
         foreach (ReviewResult review in reviews)
@@ -39,7 +38,7 @@ public sealed partial class CleanFindingChecks(
             {
                 Ticket ticket = tickets.Single(found => found.Name == review.Ticket);
                 CleanCase reviewed = new CleanCase(ticket, current);
-                batches.Add(new CleanBatch(files, _checks, reviewed, rules.TextOf(review.Setup), findings));
+                batches.Add(new CleanBatch(files, _checks, reviewed, review.JudgedBy, findings));
             }
         }
 
@@ -210,36 +209,6 @@ internal sealed partial class YesNoJudge(
     private static partial Regex AnswerLine();
 }
 
-public sealed class ReviewRules(RepositoryFiles files)
-{
-    private const string BenchPrompt = "review.md";
-
-    private static readonly string[] SkillFiles =
-    [
-        ".claude/skills/review-pass/SKILL.md",
-        ".claude/skills/review-pass/kinds.md",
-        ".claude/skills/coding-guidelines/SKILL.md",
-        ".claude/skills/coding-guidelines/clean-csharp.md",
-        ".claude/skills/coding-guidelines/clean-shell.md",
-        ".claude/skills/coding-guidelines/clean-python.md",
-        ".claude/skills/writing-code-well/SKILL.md",
-        ".claude/skills/spec-driven-development/SKILL.md",
-        ".claude/skills/reviewing-work/SKILL.md",
-    ];
-
-    private readonly Lazy<string> _withoutSkills = new Lazy<string>(() => files.ReadPrompt(BenchPrompt));
-
-    private readonly Lazy<string> _withSkills = new Lazy<string>(() => string.Join(
-        "\n\n",
-        SkillFiles.Select(file => TagFile(file, File.ReadAllText(Path.Combine(files.Root, file))))));
-
-    public string TextOf(string setup) =>
-        Setup.FromFolderName(setup).UsesSkills ? _withSkills.Value : _withoutSkills.Value;
-
-    public static string TagFile(string path, string text) =>
-        $"<file path=\"{path}\">\n{text.ReplaceLineEndings("\n").TrimEnd()}\n</file>";
-}
-
 public sealed record FindingCheck(
     string Finding,
     string CaseKey,
@@ -272,19 +241,19 @@ public sealed class CheckStore(string resultsFolder)
         $"{finding}\n{caseKey}\n{rulesHash}";
 }
 
-public sealed class CleanChecks(IReadOnlyList<FindingCheck> stored, Func<string, string> readRules)
+public sealed class CleanChecks(IReadOnlyList<FindingCheck> stored)
 {
-    public static CleanChecks None { get; } = new CleanChecks([], _ => "");
+    public static CleanChecks None { get; } = new CleanChecks([]);
 
-    public static CleanChecks Read(RepositoryFiles files, string resultsFolder) =>
-        new CleanChecks(new CheckStore(resultsFolder).ReadAll(), new ReviewRules(files).TextOf);
+    public static CleanChecks Read(string resultsFolder) =>
+        new CleanChecks(new CheckStore(resultsFolder).ReadAll());
 
     public FindingValidity Find(ReviewResult review, string finding)
     {
         FindingCheck? check = stored.FirstOrDefault(found =>
             found.Finding == finding
             && found.CaseKey == review.Key.Ticket
-            && found.RulesHash == CodeChange.HashText(readRules(review.Setup)));
+            && found.RulesHash == CodeChange.HashText(review.JudgedBy));
         return check switch
         {
             null => FindingValidity.Unchecked,

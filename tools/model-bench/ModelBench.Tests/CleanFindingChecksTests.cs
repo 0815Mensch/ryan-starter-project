@@ -86,7 +86,7 @@ public sealed class CleanFindingChecksTests : IDisposable
         Save(caseName: Clean, findings: Finding);
         await CheckAsync();
         int newCase = _sessions.Requests.Count;
-        WriteBenchFile("review.md", "Other severity words.");
+        Save(Create(caseName: Clean, findings: Finding) with { JudgedBy = "Other severity words." });
         await CheckAsync();
         int newRules = _sessions.Requests.Count;
         _judgeModel = "claude-fable-6";
@@ -101,11 +101,23 @@ public sealed class CleanFindingChecksTests : IDisposable
     {
         ReviewResult review = Save(caseName: Clean, findings: Finding);
         await CheckAsync();
+        JudgedReview judged = Judge(review with { JudgedBy = "Other severity words." });
+
+        Assert.True(judged.IsUnjudged);
+    }
+
+    [Fact]
+    public async Task Assert_a_review_is_judged_by_the_texts_stored_with_it_after_the_rules_changed()
+    {
+        ReviewResult review = Save(caseName: Clean, findings: Finding);
         WriteBenchFile("review.md", "Other severity words.");
+        await CheckAsync();
+        await CheckAsync();
 
         JudgedReview judged = Judge(review);
 
-        Assert.True(judged.IsUnjudged);
+        Assert.Contains(BenchPromptMark, Assert.Single(_sessions.Requests).Prompt, StringComparison.Ordinal);
+        Assert.False(judged.IsUnjudged);
     }
 
     [Fact]
@@ -123,7 +135,7 @@ public sealed class CleanFindingChecksTests : IDisposable
     [Fact]
     public void Assert_every_rule_file_of_a_review_with_skills_is_in_the_repository()
     {
-        string rules = new ReviewRules(Real).TextOf("haiku@low+skills");
+        string rules = ReviewRules.Read(Real, Setup.FromFolderName("haiku@low+skills"));
 
         Assert.All(
             MockSkills.ReviewRuleFiles,
@@ -200,7 +212,8 @@ public sealed class CleanFindingChecksTests : IDisposable
     [Fact]
     public async Task Assert_the_judge_of_a_review_with_skills_gets_the_skills_that_review_judged_by()
     {
-        Save(Create(caseName: Clean, findings: Finding) with { Setup = "haiku@low+skills" });
+        string rules = ReviewRules.Read(_repository.Files, Setup.FromFolderName("haiku@low+skills"));
+        Save(Create(caseName: Clean, findings: Finding) with { Setup = "haiku@low+skills", JudgedBy = rules });
 
         await CheckAsync();
 
@@ -322,10 +335,13 @@ public sealed class CleanFindingChecksTests : IDisposable
     }
 
     private ReviewResult Create(string caseName, string findings) =>
-        MockReviewResults.Create(_repository.Files, _ticket, caseName, findings);
+        MockReviewResults.Create(_repository.Files, _ticket, caseName, findings) with
+        {
+            JudgedBy = ReviewRules.Read(_repository.Files, Setup.FromFolderName("haiku@low")),
+        };
 
     private JudgedReview Judge(ReviewResult review) =>
-        JudgedReview.Of(review, new Planted.None(), [], CleanChecks.Read(_repository.Files, ResultsFolder));
+        JudgedReview.Of(review, new Planted.None(), [], CleanChecks.Read(ResultsFolder));
 
     private Task<MatchResult> CheckAsync() =>
         new CleanFindingChecks(
