@@ -2340,7 +2340,7 @@ Assert_the_approved_specs_mean_score_stands_under_the_leaderboard()
 **Files:** Create `tools/model-bench/tickets/<name>/spec.md` for all 15; modify `docs/wiki/model-bench.md` (a link to each), and the `ticket.md` of a ticket the ticket rule changes. Needs Task 65.
 
 - [ ] `-- --reference-spec`. A person checks each against criterion 48: no design, no name that neither the ticket nor the project has, no cause in tier 5, nothing a hidden test contradicts.
-- [ ] For each change the user wants, apply the ticket rule (criterion 48): could a good writer have got the changed spec from the ticket alone? No: change `ticket.md`, have a fresh reviewer confirm it (criterion 1), delete that `spec.md` and make it again with `-- --reference-spec <name>`. Yes: edit the spec alone.
+- [ ] For each change the user wants, apply the ticket rule (criterion 48): could a good writer have got the changed spec from the ticket alone? No: change `ticket.md`, have a fresh reviewer confirm it (criterion 1), delete that `spec.md` and make it again with `-- --reference-spec --ticket <name>`. Yes: edit the spec alone.
 - [ ] One pull request with the 15 specs. **The user approves them by merging it**; a change the user wants is made in it first. Commit `<KEY> Model benchmark: the approved specs`.
 
 ### Task 69: All references new from the approved specs (criteria 13, 27, 53)
@@ -2349,7 +2349,7 @@ Assert_the_approved_specs_mean_score_stands_under_the_leaderboard()
 
 - [ ] Delete all 15 `reference.diff`, then `-- --reference`. Do not read, keep or compare the old ones.
 - [ ] Make the 8 planted diffs new on the new references; a fresh reviewer confirms them (criterion 27).
-- [ ] `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`. Where a hidden test fails on a new reference because of its spec, correct the spec (and the ticket, where the ticket rule of Task 68 asks for it), have the user approve it, and make the reference again.
+- [ ] `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`. Where a hidden test fails on a new reference because of its spec, change the spec as the ticket rule of Task 68 says, have the user approve it, and make the reference again.
 - [ ] Commit `<KEY> Model benchmark: references from the approved specs`.
 
 Tasks 70 to 75 build the spec review test. They need Tasks 64, 65 and 68, change nothing that a run's key takes, and are done before the stage 4 runs; the trial does not wait for them.
