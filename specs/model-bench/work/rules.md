@@ -453,6 +453,9 @@ The runner then adds its own: the temporary folder, the git settings, the switch
     - clean cases answered with "Not clean" (of 12),
     - failed or unreadable reviews and tokens as in criterion 15;
 - reviews not yet judged are shown as such.
+- The table of these figures is a leaderboard, one without skills and one with, one row per model, level, wrapper and place:
+  - ordered by most planted found, then fewest clean cases "Not clean", then fewest findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
+  - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made, and finds nothing.
 - The user picks the reviewer of a chain from these figures.
 
 **34.**
@@ -496,8 +499,20 @@ The runner then adds its own: the temporary folder, the git settings, the switch
   - findings that name no planted defect,
   - clean specs answered with "Not clean" (of 12),
   - failed or unreadable reviews and tokens as in criterion 15.
-- Rows are ordered by most planted found, then fewest clean specs "Not clean", then fewest findings naming no planted defect, then fewest tokens. A row with a review missing or not yet judged stands below without a rank.
+- Rows are ordered by most planted found, then fewest clean specs "Not clean", then fewest findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
 - No figure of it is added to the review test's. The user picks the spec reviewer of a chain from it.
+
+
+### Writing leaderboard
+**57.**
+
+- Given the report (`--report`), then above the writing test's tables per setup and tier stand two leaderboards, one of the setups without skills and one of those with; one without a run is left out.
+- One row per setup and place, and per key as in the tables: runs that differ are never added up (criterion 11).
+- Its runs are those of the tiers the setup's ladder reaches: tier 1 up to the first tier not passed, else tier 5 (criterion 5). A run of a named ticket on a higher tier adds nothing.
+- Rows are ordered by most counted runs (without skills the passed runs, with skills those that passed and followed the workflow, criterion 41), then by fewest tokens over the counted runs alone (input, output, cache write and cache read of every role added up), then by name.
+- A setup whose ladder is not finished, so that a run of those tiers is missing, stands below the ranked ones without a rank. Runs of the screen and the finals alone leave a setup there.
+- A row shows the rank, setup, place, counted runs of runs made, the highest tier passed and the tokens per counted run.
+- It names no winner and changes no grade, ladder, recorded winner, screen order or finals. The reports of `--wrappers`, `--wrappers-skills` and `--finals` have no such leaderboard.
 
 ### Writer with skills
 **35.**

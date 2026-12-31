@@ -36,7 +36,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026; it now also waits for what Task 23R names) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 54, 55, 56, 58, then 59 to 63, 63A, 64 to 67, 67A, 68 (the user approves the specs), 69, then 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
-| 4 | The review test and spec review test runs; their tasks are done in stage 3 (24A, 24B, 50; 70 to 75 after Task 68) | The review test, without and with skills, and the spec review test | The PC for local models |
+| 4 | The review test and spec review test runs; their tasks are done in stage 3 (24A, 24B, 50; 70 to 75 after Task 68; 76 after Task 74); 77 is done before Task 36 | The review test, without and with skills, and the spec review test | The PC for local models |
 | Last | 36, in two parts that may run side by side: C (cloud, all-Claude setups, `--builds bwrap`) and P (PC, setups with a local model) | The full run and Fable's comparison | P: the PC. C: a cloud session |
 
 Stage 3 hardly waits for stage 2: Task 0a needs nothing, Task 3A needs stage 1 and what Task 0a noted, Tasks 9 and 9A need Task 8 as well (a reviewer's own thinking switch; `Takeover` and `InstructionFiles`), and the skills part of 9A and Tasks 39 to 43 need Task 10. Nothing of stage 1 or 2 waits for the second stage. Tasks 40 and 41 change what Task 10 built.
@@ -66,7 +66,7 @@ They move into the spec at finalize where they define behavior.
 - The owner's decisions from the design review (30 Dec 2026) are in the spec, "Decided by the owner"; the tasks they add or change are listed before Task 40.
 - The first run (Task 23R) is `haiku@low` and `sonnet@low`; the owner may name others.
 - The user decided (31 Dec 2026, SFGR-620): the spec test is separate from the writing test (spec, "Writing and spec are tested apart"; Tasks 59 to 69). It replaces the spec score of SFGR-619, which was never merged.
-- The user decided (31 Dec 2026, SFGR-620), after reviewing that change: the spec judge is blind, the spec test runs only with skills and has its own leaderboard, and spec review is a test of its own with its own leaderboard (spec, "Decided by the owner"; Tasks 63 to 67A and 70 to 75).
+- The user decided (31 Dec 2026, SFGR-620), after reviewing that change: the spec judge is blind, the spec test runs only with skills and has its own leaderboard, and spec review is a test of its own with its own leaderboard (spec, "Decided by the owner"; Tasks 63 to 67A and 70 to 75). The code review test and the writing test get ordered leaderboards too (Tasks 76 and 77).
 
 ## Review Focus
 
@@ -1496,12 +1496,13 @@ A later task that gives a wrapper a skill mode (42, 49) adds its setup to the li
 - [ ] Part P only: try the points of the Windows table that no earlier run covered (Ctrl+C mid run, the outside-path flag).
 - [ ] Both parts share one Claude login, so their use adds up: note the 5-hour and weekly use (`/usage`) once for both, with nothing else using the account.
 - [ ] The owner names the setups. Each climbs the ladder from tier 1, lowest level first; a setup is run with skills, and with a reviewer, as the owner picks from the results so far and from the review test (`-- --review-test <models>`). A setup goes to Part C if all its models are Claude, otherwise to Part P.
-- [ ] Tasks 40 to 50 and 59 to 69 are done first. A setup with skills uses the handoff unless it names `+skills-continuous`; a Claude model with skills is run once with each.
+- [ ] Tasks 40 to 50, 59 to 69, 76 and 77 are done first. A setup with skills uses the handoff unless it names `+skills-continuous`; a Claude model with skills is run once with each.
 - [ ] The owner names the setups of the spec test too. Each part runs `-- --spec-test <setups>` for its own, before its `--judge`.
 - [ ] Each part, in the session or computer that ran it: `-- --judge`, then `-- --report`. The judge is Fable at high on both sides; a cloud batch is graded in the session that ran it, and its results are gone with that container (README, "In a cloud session"), so the report is taken there before it ends.
 - [ ] Each part: note its use again and add one line to the README with what the part used of the limits; commit `<KEY> Model benchmark: full run` once, for both parts' notes. No result files are committed.
 - [ ] What must be the same on both sides, or the parts are not compared: the commit and tag (each report prints it); the Claude Code version (each `result.json`) and the launch hash of criterion 43 (run once per machine against the mock server); the key hashes of the tickets and the skills hashes in each report (criterion 44); the judge model; the limits (`--max-turns`, `--session-minutes`, `--build-minutes`) and the repeats. A difference is named in the reports and that side's part is redone before it is compared.
 - [ ] How the two parts reach one comparison, with what the runner already does: each part makes its own `report.md`. The runner has no step that joins the two results folders, and no raw result file is committed or pasted. The comparison takes the two `report.md` texts as text. Rows stay apart by build place (Part C's Claude runs are in `runs-bwrap`; Part P's local-model runs in the sandbox are in `runs`) and by key, so the parts are never added up in a row; the comparison puts them side by side.
+- [ ] Each report has its own leaderboards. For each leaderboard both parts have, the comparison puts their rows into one order by that leaderboard's rule, each row naming its part.
 - [ ] The comparison of the results: Fable writes it from the two reports, and a fresh Fable session reviews it.
 
 # Added 30 Dec 2026: the full workflow and every wrapper with skills
@@ -2349,6 +2350,7 @@ Assert_the_approved_specs_mean_score_stands_under_the_leaderboard()
 - [ ] Commit `<KEY> Model benchmark: references from the approved specs`.
 
 Tasks 70 to 75 build the spec review test. They need Tasks 64, 65 and 68, change nothing that a run's key takes, and are done before the stage 4 runs; the trial does not wait for them.
+Tasks 76 and 77 build the leaderboards of the code review test and the writing test. They change nothing a run's key takes either; 76 needs Task 74, and both are done before Task 36.
 
 ### Task 70: The spec review cases (criterion 54)
 
@@ -2459,6 +2461,49 @@ Assert_spec_reviews_change_no_figure_of_the_review_test()
 - [ ] Plant one error in a copy of the approved spec per case, with its line. A fresh reviewer confirms the 8 cases and the 4 clean specs (criterion 54).
 - [ ] `-- --self-test`. Expected: the spec cases `Ready`.
 - [ ] Commit `<KEY> Model benchmark: planted specs`.
+
+### Task 76: The leaderboards of the review test (criterion 29)
+
+**Files:**
+- Create: `Judging/ReviewRanking.cs`; test `ReviewRankingTests.cs`
+- Modify: `Judging/{Report,SpecReviewReport}.cs`, `../README.md`
+
+**Interfaces:**
+- Consumes: `ReviewFigures`, the report's review rows.
+- Produces: `ReviewRanking`, the one order of both review tests' leaderboards; the review test's table becomes two leaderboards, without and with skills.
+
+- [ ] Tests:
+
+```csharp
+Assert_the_review_leaderboard_is_ordered_by_found_then_clean_then_extra_findings_then_tokens()
+Assert_reviews_without_and_with_skills_stand_in_two_leaderboards()
+Assert_a_reviewer_with_a_review_missing_or_unjudged_gets_no_rank()
+Assert_both_review_tests_are_ordered_alike()
+```
+
+- [ ] Commit `<KEY> Model benchmark: the review leaderboards`.
+
+### Task 77: The writing leaderboard (criterion 57)
+
+**Files:**
+- Create: `Judging/WritingLeaderboard.cs`; test `WritingLeaderboardTests.cs`
+- Modify: `Judging/Report.cs`, `../README.md`
+
+**Interfaces:**
+- Consumes: the report's current runs, the workflow flag of criterion 41, the ladder's tiers and pass rule.
+- Produces: `WritingLeaderboard.Write(...) : string`, the first block of the writing part.
+
+- [ ] Tests:
+
+```csharp
+Assert_setups_are_ordered_by_counted_runs_then_tokens_over_those_runs()
+Assert_a_passed_run_that_did_not_follow_is_not_counted_with_skills()
+Assert_a_run_above_the_tier_where_the_ladder_stops_adds_nothing()
+Assert_a_setup_with_an_unfinished_ladder_gets_no_rank()
+Assert_setups_without_and_with_skills_stand_in_two_leaderboards()
+```
+
+- [ ] Commit `<KEY> Model benchmark: the writing leaderboard`.
 
 ## After the last task
 
