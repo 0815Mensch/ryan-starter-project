@@ -85,6 +85,8 @@ internal sealed class MockFinals : IDisposable
             .RunAsync();
     }
 
+    public void Fail(Func<RunResult, bool> which) => Change(which, run => run with { IsPassed = false });
+
     public void BreakSessions() => _areBroken = true;
 
     public void LoseModelServerAfterOneSession()

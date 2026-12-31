@@ -15,6 +15,8 @@ public static class FinalsReport
 
     private static readonly string[] Headers = ["Figure", "Handoff", "Continuous"];
 
+    private static readonly string[] FallbackHeaders = ["Figure", "Without skills"];
+
     public static FinalsReportResult Write(FinalsStanding standing)
     {
         Winner winner = FinalsWinner.Choose(standing);
@@ -81,11 +83,35 @@ public static class FinalsReport
         _ => throw new UnreachableException(),
     };
 
-    private static IEnumerable<string> SayFigures(FinalsStanding standing, Wrapper wrapper, ModelChoice model)
+    private static IEnumerable<string> SayFigures(FinalsStanding standing, Wrapper wrapper, ModelChoice model) =>
+    [
+        $"## {WrapperNames.NameOf(wrapper)} with {model}",
+        WriteTable(standing, wrapper, model, FinalsStanding.Methods, Headers),
+        .. SayWithoutSkills(standing, wrapper, model),
+    ];
+
+    private static IEnumerable<string> SayWithoutSkills(
+        FinalsStanding standing,
+        Wrapper wrapper,
+        ModelChoice model) =>
+        standing.ListRepeats(wrapper, model, ReviewMethod.WithoutSkills).Count == 0
+            ? []
+            :
+            [
+                "Without skills, apart from the figures above:",
+                WriteTable(standing, wrapper, model, [ReviewMethod.WithoutSkills], FallbackHeaders),
+            ];
+
+    private static string WriteTable(
+        FinalsStanding standing,
+        Wrapper wrapper,
+        ModelChoice model,
+        IReadOnlyList<ReviewMethod> methods,
+        string[] headers)
     {
         MethodColumn[] columns =
         [
-            .. FinalsStanding.Methods.Select(method => new MethodColumn(
+            .. methods.Select(method => new MethodColumn(
                 method,
                 standing.Select(wrapper, model, method),
                 standing.CountWanted(wrapper, model, method),
@@ -93,11 +119,7 @@ public static class FinalsReport
         ];
         IEnumerable<IReadOnlyList<string>> rows = ListFigures()
             .Select(figure => (IReadOnlyList<string>)[figure.Name, .. columns.Select(figure.Format)]);
-        return
-        [
-            $"## {WrapperNames.NameOf(wrapper)} with {model}",
-            FormatTable([Headers, [.. Headers.Select(_ => "---")], .. rows]),
-        ];
+        return FormatTable([headers, [.. headers.Select(_ => "---")], .. rows]);
     }
 
     private static Figure[] ListFigures() =>

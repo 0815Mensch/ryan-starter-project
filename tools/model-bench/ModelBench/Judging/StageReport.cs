@@ -11,16 +11,23 @@ public static class StageReport
 
     private const string WrapperHeader = "Wrapper";
 
+    private const string FallbackIntro =
+        "Each of these failed nearly everything with skills. These runs count in no order.";
+
     public static StageReportResult Write(
         IReadOnlyList<RunResult> results,
         StageCall call,
         IReadOnlyDictionary<StageRun, RunKey> currentKeys)
     {
-        StageRow[] rows = ListRows(results.Where(result => IsCurrent(result, currentKeys)), call);
+        RunResult[] current = [.. results.Where(result => IsCurrent(result, currentKeys))];
+        StageRow[] rows = ListRows(current, call, ReviewMethod.Handoff);
+        StageRow[] withoutSkills =
+            [.. ListRows(current, call, ReviewMethod.WithoutSkills).Where(row => IsFallenBack(row, rows))];
+        StageRow[] every = [.. rows, .. withoutSkills];
         WrapperRuns[] wrappers =
         [
             .. call.Wrappers.Select(wrapper =>
-                new WrapperRuns(wrapper, [.. rows.Where(row => row.Wrapper == wrapper).SelectMany(row => row.Runs)])),
+                new WrapperRuns(wrapper, [.. every.Where(row => row.Wrapper == wrapper).SelectMany(row => row.Runs)])),
         ];
         string[] blocks =
         [
@@ -28,6 +35,7 @@ public static class StageReport
             "One run of each wrapper and model on each of these tickets, with skills, without reviewer and with "
                 + $"thinking off: {string.Join(", ", ScreenTickets.Names)}.",
             WriteTable(rows, call),
+            .. SayWithoutSkills(withoutSkills),
             "Turns are requests to the model server, and tokens are counted there, alike for every wrapper.",
             "Reviews are by handoff: no session has subagents, and the requests and tokens of the reviewers' "
                 + "sessions count to the run.",
@@ -38,7 +46,7 @@ public static class StageReport
         ];
         return new StageReportResult(
             string.Join("\n\n", blocks) + "\n",
-            HasEveryRun: Array.TrueForAll(rows, row => row.Runs.Count == ScreenTickets.Names.Count));
+            HasEveryRun: Array.TrueForAll(every, row => row.Runs.Count == ScreenTickets.Names.Count));
     }
 
     public static IReadOnlyList<WrapperRuns> Order(IEnumerable<WrapperRuns> wrappers) =>
@@ -50,12 +58,12 @@ public static class StageReport
             .ThenBy(runs => runs.Wrapper),
     ];
 
-    private static bool IsCurrent(RunResult result, IReadOnlyDictionary<StageRun, RunKey> currentKeys) =>
+    public static bool IsCurrent(RunResult result, IReadOnlyDictionary<StageRun, RunKey> currentKeys) =>
         result is { Repeat: 1, Place: BuildPlace.Sandbox }
         && currentKeys.TryGetValue(new StageRun(Setup: result.Setup, Ticket: result.Ticket), out RunKey? key)
         && key == result.Key;
 
-    private static StageRow[] ListRows(IEnumerable<RunResult> current, StageCall call)
+    private static StageRow[] ListRows(IReadOnlyList<RunResult> current, StageCall call, ReviewMethod method)
     {
         Dictionary<StageRun, RunResult> byRun =
             current.ToDictionary(result => new StageRun(Setup: result.Setup, Ticket: result.Ticket));
@@ -63,12 +71,44 @@ public static class StageReport
         [
             .. call.Wrappers.SelectMany(wrapper => call.Models.Select(model =>
             {
-                string setup = StageCall.CreateSetup(model, wrapper, ReviewMethod.Handoff).FolderName;
+                string setup = StageCall.CreateSetup(model, wrapper, method).FolderName;
                 IEnumerable<StageRun> wanted =
                     ScreenTickets.Names.Select(ticket => new StageRun(Setup: setup, Ticket: ticket));
                 return new StageRow(wrapper, model, [.. wanted.Where(byRun.ContainsKey).Select(run => byRun[run])]);
             })),
         ];
+    }
+
+    private static bool IsFallenBack(StageRow row, StageRow[] skilled) =>
+        Array.Exists(skilled, other => other.Wrapper == row.Wrapper
+            && other.Model == row.Model
+            && Fallback.IsDue(other.Runs, ScreenTickets.Names.Count));
+
+    private static IEnumerable<string> SayWithoutSkills(StageRow[] rows)
+    {
+        if (rows.Length == 0)
+        {
+            return [];
+        }
+
+        string[] headers =
+        [
+            WrapperHeader,
+            "Model",
+            "Passed",
+            .. ListFigureHeaders(),
+            "Wrapper versions",
+        ];
+        IEnumerable<string[]> cells = rows.Select(row => (string[])
+        [
+            WrapperNames.NameOf(row.Wrapper),
+            row.Model.ToString(),
+            $"{Format(row.Runs.Count(run => run.IsPassed))} of {Format(ScreenTickets.Names.Count)}",
+            .. FormatFigures(row),
+            ListVersions(row.Runs),
+        ]);
+        string table = FormatTable([headers, [.. headers.Select(_ => "---")], .. cells]);
+        return ["## Without skills", FallbackIntro, table];
     }
 
     private static string WriteTable(StageRow[] rows, StageCall call)
@@ -91,15 +131,13 @@ public static class StageReport
         "Model",
         "Passed and followed",
         "Passed, not followed",
-        "No current result",
-        "Failures",
-        "Turns",
-        "Input tokens",
-        "Output tokens",
-        "Cache read tokens",
+        .. ListFigureHeaders(),
         "Reviews",
         "Wrapper versions",
     ];
+
+    private static string[] ListFigureHeaders() =>
+        ["No current result", "Failures", "Turns", "Input tokens", "Output tokens", "Cache read tokens"];
 
     private static string[] FormatNotRun(Wrapper wrapper, string[] headers)
     {
@@ -109,22 +147,27 @@ public static class StageReport
         return cells;
     }
 
-    private static string[] FormatCells(StageRow row)
+    private static string[] FormatCells(StageRow row) =>
+    [
+        WrapperNames.NameOf(row.Wrapper),
+        row.Model.ToString(),
+        .. FormatPassed(row),
+        .. FormatFigures(row),
+        ListReviews(row.Runs),
+        ListVersions(row.Runs),
+    ];
+
+    private static string[] FormatFigures(StageRow row)
     {
         TokenCount tokens = SumTokens(row.Runs);
         return
         [
-            WrapperNames.NameOf(row.Wrapper),
-            row.Model.ToString(),
-            .. FormatPassed(row),
             Format(ScreenTickets.Names.Count - row.Runs.Count),
             ListFailures(row.Runs),
             CountTurns(row.Runs),
             FormatTokens(tokens.Input),
             FormatTokens(tokens.Output),
             FormatTokens(tokens.CacheRead),
-            ListReviews(row.Runs),
-            ListVersions(row.Runs),
         ];
     }
 

@@ -21,12 +21,17 @@ public sealed record FinalsStanding(
 
     public IReadOnlyList<ModelChoice> Skipped { get; init; } = [];
 
+    public IReadOnlyList<FinalsPair> FellBack { get; init; } = [];
+
+    public IReadOnlyList<FinalsPair> ScreenFellBack { get; init; } = [];
+
     public IReadOnlyList<RunScore> Scores { get; init; } = [];
 
     public IReadOnlyDictionary<ModelChoice, int> ContextSizes { get; init; } = new Dictionary<ModelChoice, int>();
 
-    public bool HasEveryRun => Finalists.All(wrapper => Models.All(model => Methods.All(method =>
-        Select(wrapper, model, method).Count == CountWanted(wrapper, model, method))));
+    public bool HasEveryRun =>
+        Finalists.All(wrapper => Models.All(model => Methods.All(method => HasAll(wrapper, model, method))))
+        && FellBack.All(pair => HasAll(pair.Wrapper, pair.Model, ReviewMethod.WithoutSkills));
 
     public bool HasSubagents(Wrapper wrapper) =>
         SubagentSupport.For(wrapper) is Built && !WithoutSubagents.Contains(wrapper);
@@ -34,6 +39,7 @@ public sealed record FinalsStanding(
     public IReadOnlyList<int> ListRepeats(Wrapper wrapper, ModelChoice model, ReviewMethod method) =>
         (method, Skipped.Contains(model)) switch
         {
+            (ReviewMethod.WithoutSkills, _) => ListRepeatsWithoutSkills(new FinalsPair(wrapper, model)),
             (ReviewMethod.Continuous, false) when HasSubagents(wrapper) => EveryRepeat,
             (ReviewMethod.Continuous, _) => [],
             (_, true) => ScreenRepeat,
@@ -49,4 +55,17 @@ public sealed record FinalsStanding(
         IReadOnlyList<int> repeats = ListRepeats(wrapper, model, method);
         return [.. Runs.Where(run => run.Setup == setup && repeats.Contains(run.Repeat))];
     }
+
+    private bool HasAll(Wrapper wrapper, ModelChoice model, ReviewMethod method) =>
+        Select(wrapper, model, method).Count == CountWanted(wrapper, model, method);
+
+    private int[] ListRepeatsWithoutSkills(FinalsPair pair) =>
+        (FellBack.Contains(pair), ScreenFellBack.Contains(pair)) switch
+        {
+            (true, _) => EveryRepeat,
+            (_, true) => ScreenRepeat,
+            _ => [],
+        };
 }
+
+public sealed record FinalsPair(Wrapper Wrapper, ModelChoice Model);

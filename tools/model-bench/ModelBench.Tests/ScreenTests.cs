@@ -217,7 +217,10 @@ public sealed partial class ScreenTests : IDisposable
         return StageReport.Write(results, call, currentKeys);
     }
 
-    private Task<StageReportResult> RunStageAsync(MockSessions sessions)
+    private Task<StageReportResult> RunStageAsync(MockSessions sessions) =>
+        RunStageAsync(sessions, new StageCall(Wrappers, Models));
+
+    private Task<StageReportResult> RunStageAsync(MockSessions sessions, StageCall call)
     {
         (TicketRun run, RepeatedRuns repeated) = MockStageRuns.Create(
             _repository.Files,
@@ -225,8 +228,7 @@ public sealed partial class ScreenTests : IDisposable
             new MockTime(DateTimeOffset.UnixEpoch),
             _output,
             MockSessions.LoadModelAsync);
-        return new StageRuns(repeated, run, _repository.Files, ResultsFolder)
-            .RunAsync(new StageCall(Wrappers, Models));
+        return new StageRuns(repeated, run, _repository.Files, ResultsFolder).RunAsync(call);
     }
 
     private string RunFolderOfPlanned(int planned)

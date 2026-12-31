@@ -102,11 +102,34 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
         }
 
         CampaignState campaign = CampaignState.Read(files, CampaignState.HashTickets(files, tickets));
-        FinalsStanding sized = standing with { ContextSizes = await LoadContextSizesAsync(standing.Models) };
-        ScheduledRun[] planned = [.. ListPlanned(sized, tickets)];
+        FinalsStanding sized = standing with
+        {
+            ContextSizes = await LoadContextSizesAsync(standing.Models),
+            ScreenFellBack =
+            [
+                .. ScreenFallback.ListDue(
+                    new StageCall(standing.Finalists, standing.Models),
+                    standing.Runs,
+                    tickets),
+            ],
+        };
+        FinalsRuns ran = await RunWithFallbackAsync(sized, tickets);
+        string appendix = campaign.Describe() + PlannedRuns.DescribeStoredNothing(ran.Failed);
+        return await ReportAsync(Complete(ran.Standing, campaign, ran.Keys), appendix);
+    }
+
+    private async Task<FinalsRuns> RunWithFallbackAsync(FinalsStanding standing, Ticket[] tickets)
+    {
+        ScheduledRun[] planned = [.. ListPlanned(standing, tickets)];
         Dictionary<StageRun, RunKey> keys = await _plannedRuns.CreateKeysAsync(planned);
-        string end = await _plannedRuns.RunAndDescribeStoredNothingAsync(planned);
-        return await ReportAsync(Complete(sized, campaign, keys), campaign.Describe() + end);
+        IReadOnlyList<string> failed = await _plannedRuns.RunAsync(planned);
+        FinalsStanding withSkills = standing with { Runs = ReadCurrent(keys) };
+        FinalsStanding fellBack = withSkills with { FellBack = FinalsFallback.ListDue(withSkills) };
+        ScheduledRun[] fallback = [.. FinalsFallback.ListRuns(fellBack, tickets)];
+        Dictionary<StageRun, RunKey> fallbackKeys = await _plannedRuns.CreateKeysAsync(
+            [.. fallback, .. ScreenFallback.ListRuns(fellBack.ScreenFellBack, tickets)]);
+        IReadOnlyList<string> failedFallback = await _plannedRuns.RunAsync(fallback);
+        return new FinalsRuns(fellBack, keys.Concat(fallbackKeys).ToDictionary(), [.. failed, .. failedFallback]);
     }
 
     private static bool IsDue(FinalsStanding standing, Wrapper wrapper) =>
@@ -167,6 +190,11 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
 
         return new FinalsDone(markdown, standing.HasEveryRun);
     }
+
+    private sealed record FinalsRuns(
+        FinalsStanding Standing,
+        Dictionary<StageRun, RunKey> Keys,
+        IReadOnlyList<string> Failed);
 }
 
 public abstract record FinalsResult

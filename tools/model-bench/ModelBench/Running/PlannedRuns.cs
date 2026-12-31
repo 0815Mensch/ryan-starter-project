@@ -31,7 +31,7 @@ public sealed class PlannedRuns(RepeatedRuns runs, TicketRun run, RepositoryFile
         return keys;
     }
 
-    public async Task<string> RunAndDescribeStoredNothingAsync(IReadOnlyList<ScheduledRun> planned)
+    public async Task<IReadOnlyList<string>> RunAsync(IReadOnlyList<ScheduledRun> planned)
     {
         List<string> failed = [];
         foreach (ScheduledRun next in planned)
@@ -44,10 +44,10 @@ public sealed class PlannedRuns(RepeatedRuns runs, TicketRun run, RepositoryFile
             }
         }
 
-        return DescribeEnd(failed);
+        return failed;
     }
 
-    private static string DescribeEnd(List<string> failed)
+    public static string DescribeStoredNothing(IReadOnlyList<string> failed)
     {
         if (failed.Count == 0)
         {
