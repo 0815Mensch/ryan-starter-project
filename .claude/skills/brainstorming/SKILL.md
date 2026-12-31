@@ -31,4 +31,4 @@ In a dispatched session, write the questions and the design in full in your own 
 - With no way to reach the user, stop and say what is open.
 
 ## Then
-Go on with spec-driven-development: the agreed design goes into its spec (Description, Scope, Design), with the approaches and why one won under Design, and in a PR comment, since finalize cuts Design. No extra design file for one feature; a design covering more than one goes in `docs/designs`, as the wiki says.
+Go on with spec-driven-development: what was agreed goes into its spec (Description, Scope, Acceptance criteria). How it is built goes into the plan's Design (writing-plans, "Design and slices"). The approaches and why one won go there too, and in a PR comment, since finalize deletes the plan. No extra design file for one feature; a design covering more than one goes in `docs/designs`, as the wiki says.

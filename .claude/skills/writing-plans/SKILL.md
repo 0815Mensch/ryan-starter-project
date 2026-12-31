@@ -7,7 +7,18 @@ description: Use when writing the implementation plan for a spec in this repo, b
 
 Adapted from the `writing-plans` skill of superpowers 7.1.0, commit 522986d (MIT License, Copyright (c) 2025 Jesse Vincent, full text in [LICENSE-superpowers](LICENSE-superpowers)).
 
-**Save the plan to** `specs/<feature>/work/plan.md`; it is deleted at finalize. A small change's plan is the `## Plan` section of spec.md: see "Short plan" below. One task is one slice of the spec, and each plan produces working, testable software on its own. Apply DRY, YAGNI, TDD and frequent commits. If the spec covers several independent subsystems, suggest one spec per feature in the last line.
+**Save the plan to** `specs/<feature>/work/plan.md`; it is deleted at finalize. A small change's plan is the `## Plan` section of spec.md: see "Short plan" below. One task is one slice, and each plan produces working, testable software on its own. Apply DRY, YAGNI, TDD and frequent commits. If the spec covers several independent subsystems, suggest one spec per feature in the last line.
+
+## Design and slices
+
+The spec holds neither: the implementer writes both in the plan, full or short.
+
+**Design,** in plain words and with no code bodies, only the parts that apply:
+- Interfaces: the names other code calls, with their inputs and outputs.
+- Data flow: where the data comes from and where it goes, in a few lines.
+- Performance: only where the change could be slow or heavy.
+
+**Slices:** size them, and report a spec that needs several PRs, as handling-tickets, "Structure", says. Every criterion is covered by a slice, and each slice names the criteria it covers in a `tests:` part.
 
 ## Plan Document Header
 
@@ -34,6 +45,10 @@ naming and copy rules, platform requirements — one line each, with exact
 values copied verbatim from the spec. Every task's requirements implicitly
 include this section.]
 
+## Design
+
+[The parts that apply, see "Design and slices".]
+
 ## Review Focus
 
 [The five input classes or failure modes the spec implies that no task's tests exercise and most likely to bite a user, one line each, naming the input and the behavior a reasonable person expects, most likely first. Silence in the spec is no permission to break the program.]
@@ -46,6 +61,8 @@ include this section.]
 
 ````markdown
 ### Task N: [Component Name]
+
+**Slice:** [what this slice changes] - tests: [criteria covered]
 
 **Files:**
 - Create: `src/Project/OrderTotal.cs`
@@ -130,10 +147,12 @@ The plan is reviewed (spec-driven-development phase 4) and then implemented (pha
 
 For a small change (spec-driven-development, "Size and slices"), written in phase 1 with the spec. It is the `## Plan` section of spec.md, with no header, Global Constraints, Review Focus or Interfaces block:
 
+- **Design:** the parts that apply ("Design and slices").
+- **Slices:** a numbered list: `1. <what this slice changes> - tests: <criteria covered>`.
 - **Files:** each file to create or change, with the existing tests that cover it.
 - **Steps:** a checkbox list, in order, one action each: the failing test first (its name and assertions), then the code, then the run and its expected result.
 
-Name a function or type only where a step cannot be done without it. Keep to the decisions the implementer cannot make alone.
+Outside Design, name a function or type only where a step cannot be done without it. Keep to the decisions the implementer cannot make alone.
 
 **Who reads how much.**
 

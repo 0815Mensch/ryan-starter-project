@@ -21,7 +21,7 @@ A change under about 200 changed lines, tests not counted, is a small change (th
 - Larger changes and slices get separate reviews.
 
 ## Scale to the task, never skip
-A one-line bug fix gets a three-line spec (Description, one acceptance criterion that reproduces the bug, one slice) and a plan of one short task inside that same document, and still gets every phase.
+A one-line bug fix gets a few-line spec (Description, one acceptance criterion that reproduces the bug) and a plan of one short slice inside that same document, and still gets every phase.
 
 ## Design documents
 A design document without code gets phase 2 only.
@@ -39,20 +39,11 @@ This first spec is what you build from. Debugging probes and trial changes that 
 <in scope / out of scope / assumptions>
 ## Acceptance criteria
 - [ ] 1. Given <state>, when <action>, then <observable result>.
-## Design
-<the parts that apply, see below>
-## Slices
-1. <what this slice changes> - tests: <criteria covered>
 ```
 
-Size slices, and report a spec that needs several PRs, as handling-tickets, "Structure", says.
+The spec holds nothing else: design and slices are the implementer's, in the plan (writing-plans, "Design and slices").
 
-Under Design, in plain words and with no code bodies, write only the parts that apply:
-- Interfaces: the names other code calls, with their inputs and outputs.
-- Data flow: where the data comes from and where it goes, in a few lines.
-- Performance: only where the change could be slow or heavy.
-
-Every criterion is testable and covered by a slice. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default. A default for a question the user must decide goes under Scope in its own list of open decisions, each with the default picked; any other default is listed under Scope as an assumption.
+Every criterion is testable, and a slice of the plan covers it. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default. A default for a question the user must decide goes under Scope in its own list of open decisions, each with the default picked; any other default is listed under Scope as an assumption.
 
 A spec for a bug fix or a changed behaviour also has 1 to 3 acceptance criteria that say what still works as before, each tied to an existing or new test. A spec for something wholly new needs none.
 

@@ -15,6 +15,7 @@ Look for:
 - hidden assumptions
 - performance and security problems
 - parts nobody asked for
+- with a `## Plan` section (a small change): also check it as kind plan says
 
 ## Kind: plan
 
@@ -22,7 +23,8 @@ Read the plan against the spec. Look for:
 - a criterion no step or test covers
 - steps the spec does not ask for
 - wrong file names, names or claims about the existing code: check them
-- wrong order, or a slice that cannot be tested alone
+- wrong order, or a slice that cannot be tested alone or names no criteria
+- a design that would not work, or has performance or security problems
 - a needlessly complex way
 
 ## Kind: code
@@ -31,7 +33,7 @@ Also read .claude/skills/coding-guidelines/SKILL.md and apply it.
 
 Acceptance criteria:
 - Go through every criterion in the spec, one by one.
-  - If the spec is not finalized yet (an earlier slice; work/ present, boxes open, as spec-driven phase 8 says), go through only the criteria that slice's `tests:` part names in spec.md, instead of every criterion.
+  - If the spec is not finalized yet (an earlier slice; work/ present, boxes open, as spec-driven phase 8 says), go through only the criteria that slice's `tests:` part names in the plan (`work/plan.md`, or `## Plan` of spec.md), instead of every criterion.
   - List each as fulfilled or not, with the evidence: the test you ran, its output, or file:line.
   - "The author says so" is not evidence.
 - Not fulfilled, or no passing test: Critical. Exception: one that only
