@@ -32,6 +32,7 @@ leaves_slow_tests_to_ci() {
 }
 left_to_ci=
 if leaves_slow_tests_to_ci; then
+  # Split on purpose: one word per slow test.
   for slow_test in $slow_tests; do
     case " $skipped_tests " in
       *" $slow_test "*) ;;

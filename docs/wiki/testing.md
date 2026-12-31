@@ -4,7 +4,7 @@
 
 Run the .NET tests with `dotnet test` and the Python tests with
 `uv run --directory tools/local-bridge --locked python -m unittest`. CI and the pre-push hook run
-[the same check](../../.githooks/check), which runs both.
+[the same check](../../.githooks/check), which runs both, except as below.
 
 The check skips the tests of a tool or hook when no file they read differs from `origin/main`, and names what it skipped. [`.githooks/select-tests.sh`](../../.githooks/select-tests.sh) lists the files each of them reads: add a new one there when a test starts to read it. It skips nothing on `main`, without `origin/main`, or when it cannot tell what differs. `CHECK_ALL_TESTS=yes sh .githooks/check` runs every test. CI runs every test, except that a pull request into `main` which changes no file the model benchmark's tests read skips those tests. It also runs every Monday on `main` and when started by hand; GitHub turns the schedule off after 60 days without activity.
 

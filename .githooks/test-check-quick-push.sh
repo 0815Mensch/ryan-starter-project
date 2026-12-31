@@ -1,5 +1,4 @@
 #!/bin/sh
-# test-check.sh reads this file: the names not set here are set there or in test-check-selection.sh.
 # shellcheck disable=SC2154
 
 : "${tmp:?test-check.sh reads this file, so run that one}"
@@ -8,7 +7,6 @@ export HOOK_LOG="$tmp/quick-hooks.log"
 os_of_computer=${OS-}
 export OS=not-windows
 
-# In capitals: the rename of a copied project must not reach these names.
 starter_url=https://github.com/0815Mensch/ryan-starter-project
 slow_tests='test-check.sh local-bridge model-bench jira pr-status check-open-prs wait-job tool-folders'
 fast_hook_tests=$(printf '%s ' \
@@ -46,7 +44,9 @@ expect_whole_check() {
   expect_test_run "$whole_case" "$plain_test_run"
 }
 
-for url in "$starter_url" "$starter_url.git/" \
+for url in \
+  "$starter_url" \
+  "$starter_url.git/" \
   https://user:token@github.com/0815mensch/RYAN-STARTER-PROJECT.git \
   ssh://git@github.com/0815MENSCH/ryan-starter-project.git \
   git@github.com:0815Mensch/ryan-starter-project; do

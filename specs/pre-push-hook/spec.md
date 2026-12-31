@@ -136,7 +136,7 @@ Jira, PR status, open-PR check and wait-job tools, and the tool folder tests.
   by hand only when the head commit gets no CI run, as with `[skip ci]`.
 - [x] 52. The skills say, for the starter only, that no pull request is merged, by a session or on a session's advice,
   before CI is green on its head commit, also with `[skip ci]`.
-- [ ] 53. Given a push of 48 with every test due, on 4 processors, then its check takes under 1 minute.
+- [x] 53. Given a push of 48 with every test due, on 4 processors, then its check takes under 1 minute.
 
 ### Shellcheck
 
