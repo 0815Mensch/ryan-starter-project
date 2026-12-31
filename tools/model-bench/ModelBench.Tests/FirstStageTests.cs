@@ -73,7 +73,7 @@ public sealed class FirstStageTests : IDisposable
         Assert.All(new ResultStore(ResultsFolder).ReadAll(), result => Assert.Equal(1, result.Repeat));
         Assert.DoesNotContain("Winner", report.Markdown, StringComparison.Ordinal);
         Assert.DoesNotContain("Two best", report.Markdown, StringComparison.Ordinal);
-        Assert.False(File.Exists(Path.Combine(ResultsFolder, StageRecords.WinnerFile)));
+        Assert.False(File.Exists(Path.Combine(ResultsFolder, StageRecords.SkillsWinnerFile)));
         Assert.True(File.Exists(Path.Combine(ResultsFolder, StageReport.FileName)));
     }
 
@@ -219,14 +219,14 @@ public sealed class FirstStageTests : IDisposable
     [Fact]
     public void Assert_a_setup_without_a_wrapper_uses_the_recorded_one_else_claude_code()
     {
-        string[] arguments = ["gpt-oss:20b", "--results", ResultsFolder];
+        string[] arguments = ["gpt-oss:20b+skills", "--results", ResultsFolder];
         Setup unrecorded = Assert.Single(CommandLine.Parse(arguments, _repository.Files).Setups);
-        TestFile.Write(Path.Combine(ResultsFolder, StageRecords.WinnerFile), "opencode\n");
+        TestFile.Write(Path.Combine(ResultsFolder, StageRecords.SkillsWinnerFile), "opencode\n");
 
         Winners recorded = new StageRecords(ResultsFolder).ReadWinners();
 
         Assert.Equal(Wrapper.ClaudeCode, unrecorded.LocalWrapper);
-        Assert.Equal(Wrapper.OpenCode, Setup.Parse("gpt-oss:20b").Resolve(recorded).LocalWrapper);
+        Assert.Equal(Wrapper.OpenCode, Setup.Parse("gpt-oss:20b+skills").Resolve(recorded).LocalWrapper);
         Setup recordedSetup = Assert.Single(CommandLine.Parse(arguments, _repository.Files).Setups);
         Assert.Equal(Wrapper.OpenCode, recordedSetup.LocalWrapper);
     }
@@ -234,11 +234,11 @@ public sealed class FirstStageTests : IDisposable
     [Fact]
     public void Assert_a_damaged_winner_file_stops_a_run_that_needs_it_and_names_the_file()
     {
-        string winnerFile = Path.Combine(ResultsFolder, StageRecords.WinnerFile);
+        string winnerFile = Path.Combine(ResultsFolder, StageRecords.SkillsWinnerFile);
         TestFile.Write(winnerFile, "not-a-wrapper\n");
 
         FormatException refused = Assert.Throws<FormatException>(() =>
-            CommandLine.Parse(["gpt-oss:20b", "--results", ResultsFolder], _repository.Files));
+            CommandLine.Parse(["gpt-oss:20b+skills", "--results", ResultsFolder], _repository.Files));
 
         Assert.Contains(winnerFile, refused.Message, StringComparison.Ordinal);
         Assert.Contains("Delete the file", refused.Message, StringComparison.Ordinal);
@@ -247,9 +247,11 @@ public sealed class FirstStageTests : IDisposable
     [Fact]
     public void Assert_a_damaged_winner_file_does_not_stop_a_claude_setup_that_needs_no_winner()
     {
-        TestFile.Write(Path.Combine(ResultsFolder, StageRecords.WinnerFile), "not-a-wrapper\n");
+        TestFile.Write(Path.Combine(ResultsFolder, StageRecords.SkillsWinnerFile), "not-a-wrapper\n");
 
-        Setup setup = Assert.Single(CommandLine.Parse(["haiku", "--results", ResultsFolder], _repository.Files).Setups);
+        string[] arguments = ["haiku+skills", "--results", ResultsFolder];
+
+        Setup setup = Assert.Single(CommandLine.Parse(arguments, _repository.Files).Setups);
 
         Assert.Equal(Wrapper.ClaudeCode, setup.LocalWrapper);
     }

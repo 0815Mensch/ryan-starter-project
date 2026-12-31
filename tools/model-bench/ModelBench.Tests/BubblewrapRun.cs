@@ -30,7 +30,7 @@ public sealed class BubblewrapRun : IDisposable
 
     public string RunFolder =>
         new ResultStore(Path.Combine(_repository.Files.Root, ResultStore.FolderName))
-            .RunFolder(MockRepository.TicketName, Setup.Parse("haiku@low"), repeat: 1, BuildPlace.Bubblewrap);
+            .RunFolder(MockRepository.TicketName, Setup.Parse("haiku@low+skills"), repeat: 1, BuildPlace.Bubblewrap);
 
     public string EscapedFile => Path.Combine(_repository.Files.Root, "escaped.txt");
 
@@ -57,6 +57,8 @@ public sealed class BubblewrapRun : IDisposable
     public async Task WriteProjectAsync()
     {
         MockWriterPrompt.Write(_repository.Files);
+        MockSkills.Write(_repository.Files);
+        MockSkills.WriteStory(_repository.ReadTicket());
         await MockProject.WriteAsync(_repository.Files, _repository.ReadTicket());
     }
 
@@ -68,7 +70,7 @@ public sealed class BubblewrapRun : IDisposable
                 StartCheck = new MockStartCheck(),
             };
         return commandLine.RunAsync(
-            ["haiku", "--ticket", MockRepository.TicketName, "--builds", "bwrap", "--repeats", "1"],
+            ["haiku+skills", "--ticket", MockRepository.TicketName, "--builds", "bwrap", "--repeats", "1"],
             _repository.Files.ProjectFolder);
     }
 

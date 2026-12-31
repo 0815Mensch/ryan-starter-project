@@ -61,6 +61,12 @@ internal static class MockSkills
              {Criteria}
              """);
 
+    public static void AddSkilledTicket(MockRepository repository, string name)
+    {
+        repository.AddTicket(name);
+        WriteStory(Ticket.ReadAll(repository.Files.BenchFolder).Single(ticket => ticket.Name == name));
+    }
+
     private static void CopyReal(RepositoryFiles files, string name) =>
         TestFile.Write(Path.Combine(files.Root, name), File.ReadAllText(Path.Combine(Real.Root, name)));
 }

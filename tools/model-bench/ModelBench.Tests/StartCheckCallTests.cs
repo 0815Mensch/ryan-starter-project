@@ -21,6 +21,7 @@ public sealed class StartCheckCallTests : IDisposable
         MockSkills.Write(_repository.Files);
         MockWriterPrompt.Write(_repository.Files);
         MockTemplate.Write(_repository.Files);
+        MockSkills.WriteStory(_repository.ReadTicket());
     }
 
     public void Dispose()
@@ -30,7 +31,7 @@ public sealed class StartCheckCallTests : IDisposable
     }
 
     [Theory]
-    [InlineData("haiku", "--builds", "local")]
+    [InlineData("haiku+skills", "--builds", "local")]
     [InlineData("--reference", "--builds", "local")]
     [InlineData("--review-test", "haiku", "--builds", "local")]
     [InlineData("--wrappers", "claude", "--models", "gpt-oss:20b")]
@@ -50,15 +51,15 @@ public sealed class StartCheckCallTests : IDisposable
     public async Task Assert_the_start_check_gets_the_modes_of_the_Claude_setups()
     {
         StartCheckRequest request = await ReadRequestOfStoppedCallAsync(
-            "haiku", "haiku+skills", "gpt-oss:20b");
+            "haiku+skills", "haiku+skills-continuous", "gpt-oss:20b+skills");
 
-        Assert.Equal([SkillSet.None, SkillSet.WithoutSubagents], request.TrialSkills);
+        Assert.Equal([SkillSet.WithoutSubagents, SkillSet.Full], request.TrialSkills);
     }
 
     [Fact]
     public async Task Assert_local_setups_get_no_trial_session()
     {
-        StartCheckRequest request = await ReadRequestOfStoppedCallAsync("gpt-oss:20b");
+        StartCheckRequest request = await ReadRequestOfStoppedCallAsync("gpt-oss:20b+skills");
 
         Assert.Empty(request.TrialSkills);
     }
@@ -66,9 +67,9 @@ public sealed class StartCheckCallTests : IDisposable
     [Fact]
     public async Task Assert_a_Claude_reviewer_of_a_local_writer_gets_a_trial_session()
     {
-        StartCheckRequest request = await ReadRequestOfStoppedCallAsync("gpt-oss:20b/haiku");
+        StartCheckRequest request = await ReadRequestOfStoppedCallAsync("gpt-oss:20b/haiku+skills");
 
-        Assert.Equal([SkillSet.None], request.TrialSkills);
+        Assert.Equal([SkillSet.WithoutSubagents], request.TrialSkills);
     }
 
     [Fact]
@@ -98,11 +99,11 @@ public sealed class StartCheckCallTests : IDisposable
     [Fact]
     public async Task Assert_the_start_check_gets_the_first_named_ticket_else_the_first()
     {
-        _repository.AddTicket(SecondTicket);
+        MockSkills.AddSkilledTicket(_repository, SecondTicket);
 
-        StartCheckRequest first = await ReadRequestOfStoppedCallAsync("haiku", "--builds", "local");
+        StartCheckRequest first = await ReadRequestOfStoppedCallAsync("haiku+skills", "--builds", "local");
         StartCheckRequest named = await ReadRequestOfStoppedCallAsync(
-            "haiku", "--builds", "local", "--ticket", MockRepository.TicketName);
+            "haiku+skills", "--builds", "local", "--ticket", MockRepository.TicketName);
 
         Assert.Equal(SecondTicket, first.Ticket.Name);
         Assert.Equal(MockRepository.TicketName, named.Ticket.Name);
@@ -111,7 +112,8 @@ public sealed class StartCheckCallTests : IDisposable
     [Fact]
     public async Task Assert_a_call_with_every_run_stored_is_checked_once()
     {
-        string[] arguments = ["haiku", "--builds", "local", "--ticket", MockRepository.TicketName, "--repeats", "1"];
+        string[] arguments =
+            ["haiku+skills", "--builds", "local", "--ticket", MockRepository.TicketName, "--repeats", "1"];
         await CallAsync(new MockStartCheck(), arguments);
         int sessionsOfTheFirstCall = _sessions.Requests.Count;
         MockStartCheck check = new MockStartCheck();
