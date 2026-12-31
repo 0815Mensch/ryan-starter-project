@@ -557,7 +557,7 @@ With stored reviews the report has three more tables. Their rows stand for one s
 | Not clean, valid finding | Reviews of the clean case that end with `Verdict: Not clean` with at least one valid finding, of the same reviews |
 | Failed, Failures | Reviews that reached a limit, failed or have an unreadable reply, and their number per reason |
 | Wrapper versions, Ollama versions | As for the runs |
-| Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet. On a planted case such a finding counts neither as found nor as unmatched. On the clean case it counts as unmatched, and its review is no false alarm while it has no valid finding |
+| Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet. On a planted case such a finding counts neither as found nor as unmatched. On the clean case it counts as unmatched, and its review is not counted as a false alarm until every finding is checked and none is valid |
 
 The third table has the mean tokens of a review by role and model, as the second table of the runs does.
 

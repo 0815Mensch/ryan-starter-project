@@ -12,4 +12,15 @@ internal static class MockDiff
         .. to.Select(line => "+" + line),
         " " + lineAfter,
     ];
+
+    public static string AddLink(string name, string target) => string.Join(
+        '\n',
+        $"diff --git a/{name} b/{name}",
+        "new file mode 120000",
+        "--- /dev/null",
+        $"+++ b/{name}",
+        "@@ -0,0 +1 @@",
+        $"+{target}",
+        "\\ No newline at end of file",
+        "");
 }

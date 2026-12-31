@@ -99,11 +99,23 @@ public sealed partial class CleanFindingChecks(
         private static IEnumerable<string> ListChangedFiles(string change, string root) => ChangedFile()
             .Matches(change)
             .Select(match => match.Groups["path"].Value)
-            .Where(path => File.Exists(Path.Combine(root, path)))
+            .Where(path => IsFileNoLink(Path.Combine(root, path)))
             .Select(path => ReviewRules.TagFile(path, File.ReadAllText(Path.Combine(root, path))));
+
+        private static bool IsFileNoLink(string file) =>
+            File.Exists(file) && !FileSystemEntries.IsLink(File.GetAttributes(file));
 
         private static string Tag(string name, string text) => $"<{name}>\n{text.TrimEnd()}\n</{name}>";
     }
+}
+
+internal abstract record YesNoBatch(IReadOnlyList<string> Findings)
+{
+    public abstract bool IsJudged(string finding, string judgeModel);
+
+    public abstract string WriteMaterial();
+
+    public abstract void Save(string finding, bool isYes, Judgement judgement);
 }
 
 internal sealed partial class YesNoJudge(

@@ -97,6 +97,59 @@ public sealed class CleanFindingChecksTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_check_by_other_rules_does_not_count()
+    {
+        ReviewResult review = Save(caseName: Clean, findings: Finding);
+        await CheckAsync();
+        WriteBenchFile("review.md", "Other severity words.");
+
+        JudgedReview judged = Judge(review);
+
+        Assert.True(judged.IsUnjudged);
+    }
+
+    [Fact]
+    public async Task Assert_a_check_of_another_case_does_not_count()
+    {
+        Save(caseName: Clean, findings: Finding);
+        await CheckAsync();
+        TestFile.Write(path: _ticket.SpecFile, text: "Another spec.");
+
+        JudgedReview judged = Judge(Create(caseName: Clean, findings: Finding));
+
+        Assert.True(judged.IsUnjudged);
+    }
+
+    [Fact]
+    public void Assert_every_rule_file_of_a_review_with_skills_is_in_the_repository()
+    {
+        string rules = new ReviewRules(Real).TextOf("haiku@low+skills");
+
+        Assert.All(
+            MockSkills.ReviewRuleFiles,
+            file => Assert.Contains($"<file path=\"{file}\">", rules, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Assert_the_judge_of_a_finding_does_not_get_what_a_link_of_the_change_points_at()
+    {
+        const string secret = "a text no session may read";
+        string outside = Path.Combine(_repository.Files.Root, "outside.txt");
+        TestFile.Write(path: outside, text: secret);
+        await File.AppendAllTextAsync(
+            _ticket.ReferenceDiff,
+            MockDiff.AddLink(name: "src/Toolshed/link.txt", target: outside),
+            TestContext.Current.CancellationToken);
+        Save(caseName: Clean, findings: Finding);
+
+        await CheckAsync();
+
+        string prompt = Assert.Single(_sessions.Requests).Prompt;
+        Assert.Contains("link.txt", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_the_judge_of_a_finding_on_a_change_has_no_tools_and_gets_what_the_review_had()
     {
         Save(caseName: Clean, findings: Finding);

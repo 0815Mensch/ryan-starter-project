@@ -67,15 +67,6 @@ public sealed partial class FindingMatches(
     }
 }
 
-internal abstract record YesNoBatch(IReadOnlyList<string> Findings)
-{
-    public abstract bool IsJudged(string finding, string judgeModel);
-
-    public abstract string WriteMaterial();
-
-    public abstract void Save(string finding, bool isYes, Judgement judgement);
-}
-
 public abstract record MatchResult(int Findings);
 
 public sealed record Matched(int Findings, int UnreadableReviews) : MatchResult(Findings);
