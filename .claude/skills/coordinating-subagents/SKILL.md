@@ -187,12 +187,12 @@ Very short, only what they must know or do: result, what was not verified, any d
 
 - Link every PR, session, page and ticket.
 - Push back when something speaks against a request; invent no objections.
-- List only steps they can take now, each with a test for them, commands one at a time, never "do what the PR says".
+- List only steps they can take now (a merge waiting for CI, "On report", counts), each with how they test it, commands one at a time, never "do what the PR says".
 - A list of PRs states each PR's open Minor findings.
 
 ## After each round
 
 If a rule here cost tokens or missed a problem, propose the edit to the user in one line.
 
-- A speed-up cuts what is done twice, not safeguards: a cut that gives one up is put to the user. It names the times before and after.
+- A speed-up cuts what is done twice, not safeguards: a cut that gives one up is put to the user. A proposed speed-up names the times before and after.
 - Skills are not tuned to make one model behave.
