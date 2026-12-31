@@ -14,6 +14,8 @@ public sealed class SessionTotals
 
     private readonly List<SessionTime> _times = [];
 
+    private readonly List<LocalLoad> _loads = [];
+
     private readonly Dictionary<Role, LaunchSurface> _surfaces = [];
 
     public int Turns { get; private set; }
@@ -25,6 +27,8 @@ public sealed class SessionTotals
     public IReadOnlyList<string> OllamaVersions => [.. _ollamaVersions.Order(StringComparer.Ordinal)];
 
     public IReadOnlyList<SessionTime> Times => [.. _times];
+
+    public IReadOnlyList<LocalLoad> LocalLoads => [.. _loads];
 
     public IReadOnlyList<RoleSurface> LaunchSurfaces =>
         [.. _surfaces.Select(entry => new RoleSurface(entry.Key, entry.Value))];
@@ -65,6 +69,8 @@ public sealed class SessionTotals
     }
 
     public void AddTime(SessionTime time) => _times.Add(time);
+
+    public void AddLoad(LocalLoad load) => _loads.Add(load);
 
     public void AddSeenByProxy(ProxyRecord seen)
     {
@@ -160,3 +166,11 @@ public sealed record RoleUsage(Role Role, string Model, TokenCount Tokens);
 public sealed record WrapperVersion(Role Role, string Version);
 
 public sealed record SessionTime(Role Role, TimeSpan Wall);
+
+public sealed record LocalLoad(
+    Role Role,
+    string Model,
+    int ContextSize,
+    long LargestPromptTokens,
+    ModelShare? Share,
+    bool IsPromptRefused);

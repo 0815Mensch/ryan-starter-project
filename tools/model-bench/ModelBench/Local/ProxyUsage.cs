@@ -19,6 +19,8 @@ public sealed record ProxyUsage(
         HasServerError: false);
 
     public bool HasAnswered { get; init; }
+
+    public bool IsPromptRefused { get; init; }
 }
 
 public enum ProxyStop

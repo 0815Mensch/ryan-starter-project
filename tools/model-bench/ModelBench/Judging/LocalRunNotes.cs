@@ -1,11 +1,40 @@
+using ModelBench.Copies;
 using ModelBench.Local;
+using ModelBench.Running;
+using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
+using static ModelBench.Judging.RunFigures;
 
 namespace ModelBench.Judging;
 
 internal static class LocalRunNotes
 {
     private const string NotSent = "not sent";
+
+    private static readonly string[] LoadHeaders =
+    [
+        "Setup", "Role", "Model", "Context size", "Largest prompt", "On graphics card", "On processor",
+    ];
+
+    public static IEnumerable<string> ListLoads(IEnumerable<RunResult> runs)
+    {
+        UsedLoad[] used = [.. runs.SelectMany(run => run.LocalLoads.Select(load => new UsedLoad(run, load)))];
+        if (used.Length == 0)
+        {
+            return [];
+        }
+
+        IEnumerable<string[]> lines = used
+            .GroupBy(one => (one.Run.Setup, one.Load.Role, one.Load.Model))
+            .OrderBy(group => group.Key)
+            .Select(group => FormatLoads(group.Key, [.. group.Select(one => one.Load)]));
+        return
+        [
+            "## Local models",
+            FormatTable([LoadHeaders, [.. LoadHeaders.Select(_ => "---")], .. lines]),
+            SayRefused(used),
+        ];
+    }
 
     public static IEnumerable<string> SayDifferingOllamaVersions(IReadOnlyList<WrapperRuns> wrappers)
     {
@@ -27,6 +56,42 @@ internal static class LocalRunNotes
         "## First requests",
         string.Join('\n', wrappers.OrderBy(runs => runs.Wrapper).SelectMany(ListOfWrapper)),
     ];
+
+    private static string[] FormatLoads((string Setup, Role Role, string Model) key, LocalLoad[] loads)
+    {
+        long largest = loads.Max(load => load.LargestPromptTokens);
+        return
+        [
+            key.Setup,
+            key.Role.ToString().ToLowerInvariant(),
+            key.Model,
+            JoinDistinct(loads.Select(load => FormatTokens(load.ContextSize))),
+            largest > 0 ? FormatTokens(largest) : NoValue,
+            JoinDistinct(loads.Select(load => FormatPercent(load.Share, percent => percent))),
+            JoinDistinct(loads.Select(load => FormatPercent(load.Share, percent => 100 - percent))),
+        ];
+    }
+
+    private static string FormatPercent(ModelShare? share, Func<long, long> pickPart) =>
+        share is null ? NoValue : $"{pickPart(share.GraphicsBytes * 100 / share.Bytes)}%";
+
+    private static string JoinDistinct(IEnumerable<string> values) =>
+        Join(values.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+
+    private static string SayRefused(UsedLoad[] used)
+    {
+        string[] lines =
+        [
+            .. used
+                .Where(one => one.Load.IsPromptRefused)
+                .Select(one => $"- {one.Run.Setup}, {one.Run.Ticket}, run {Format(one.Run.Repeat)}")
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal),
+        ];
+        return lines.Length == 0
+            ? "No prompt was refused as too long."
+            : $"Runs with a prompt refused as too long:\n{string.Join('\n', lines)}";
+    }
 
     private static IEnumerable<string> ListOfWrapper(WrapperRuns runs)
     {
@@ -52,4 +117,6 @@ internal static class LocalRunNotes
     }
 
     private static string Show(string value) => value.Length == 0 ? NotSent : value;
+
+    private sealed record UsedLoad(RunResult Run, LocalLoad Load);
 }

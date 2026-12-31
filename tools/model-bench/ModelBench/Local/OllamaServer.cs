@@ -28,6 +28,9 @@ public sealed class OllamaServer(HttpClient client)
         long contextSize = loaded.ReadInteger("context_length");
         return contextSize > 0
             ? new LoadedModel($"{model}@{loaded.ReadText("digest")}", checked((int)contextSize))
+            {
+                Share = ReadShare(loaded),
+            }
             : throw Refuse(model, "it names no context size for the loaded model");
     }
 
@@ -64,6 +67,11 @@ public sealed class OllamaServer(HttpClient client)
         }
     }
 
+    private static ModelShare? ReadShare(JsonElement loaded) =>
+        loaded.TryGetProperty("size_vram", out _) && loaded.ReadInteger("size") is long bytes and > 0
+            ? new ModelShare(bytes, loaded.ReadInteger("size_vram"))
+            : null;
+
     private JsonElement FindRunning(JsonElement running, string model)
     {
         string name = model.Contains(':', StringComparison.Ordinal) ? model : $"{model}:latest";
@@ -76,4 +84,9 @@ public sealed class OllamaServer(HttpClient client)
             $"The model server at {client.BaseAddress} cannot be used for {model}: {reason}");
 }
 
-public sealed record LoadedModel(string ExactId, int ContextSize);
+public sealed record LoadedModel(string ExactId, int ContextSize)
+{
+    public ModelShare? Share { get; init; }
+}
+
+public sealed record ModelShare(long Bytes, long GraphicsBytes);

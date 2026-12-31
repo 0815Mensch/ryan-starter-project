@@ -471,6 +471,8 @@ A run and a review store the wall time of the whole (`WallTime`) and of each ses
 - `FirstRequest`: the API, the tool names and `temperature`, `top_p` and `top_k` (empty if not sent) of the first request the proxy passed on.
 - `requests.log`: a line per request the proxy got, refused ones too, with these fields split by tabs: path, prompt tokens, output tokens, milliseconds, status. Tokens are `-` where Ollama gave no answer, and the status is 499 if the session left before one. A request still open when the session ends is cut off and logged the same way. A path is cut after 200 characters, and after 10,000 requests of a session a last line only counts the rest.
 
+A run also stores, for each session of a local model, its largest prompt, context size, the model's share on the graphics card and whether a prompt was refused as too long (`LocalLoads`).
+
 ## Score the changes
 
     dotnet run --project tools/model-bench/ModelBench -- --judge
@@ -500,7 +502,7 @@ After a new Fable model, run `--judge` again before `--report`: the report shows
 
     dotnet run --project tools/model-bench/ModelBench -- --report
 
-It prints two tables of the stored results and saves them as `report.md` in the results folder. Below them it lists, run by run, the [stopped calls](#paths-outside-its-folder) of current runs, reference runs and reviews, and every hole in the guard that is still kept. Runs of a ticket that has changed or is gone are left out and named.
+It prints tables of the stored results and saves them as `report.md` in the results folder. Below them it lists, run by run, the [stopped calls](#paths-outside-its-folder) of current runs, reference runs and reviews, and every hole in the guard that is still kept. Runs of a ticket that has changed or is gone are left out and named.
 
 Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
@@ -521,10 +523,13 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 | Review method | With skills `handoff` or `continuous`. `none` without skills |
 | Reviews | With skills, how many reviews each run had, by ticket and repeat: the number of its `ReviewKinds`. `none` without skills |
 | Score | The mean [score](#score-the-changes) of the row's passing runs that have one, with their number if not all have one. `none` without a score |
+| Minutes per run | The mean wall time of the row's runs. Information only |
 | Reference score | The mean score of the reference for the same runs: compare the two |
 | Judge | The model that gave the scores |
 
 The second table has a line per role and model: the mean tokens of a run of the row, and Claude Code's cost at API prices. The cost is `none` for a local model, and marked `too low` if a run of the row was cut off in that role. With skills a last line, `whole run`, adds up all roles and models: a review's tokens count to the reviewer in a handoff and to the writer otherwise, so only this line compares the two methods.
+
+With runs of local models a part "Local models" shows per setup, role and model the context size, the largest prompt, and how much of the model was on the graphics card and on the processor, and names the runs with a prompt refused as too long.
 
 With stored reviews the report has three more tables. Their rows stand for one setup, build place and `Key`, so reviews without and with skills, two wrappers and two build places are never added up. A model with no review with skills is named as not run. Reviews of a case that has changed or is gone are left out and named.
 
