@@ -724,7 +724,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - A session with skills gets the same: any shell command, none refused, so a run fails for no command or path that would not fail a run without skills.
 - Inside, it can write the copy with its `.git`, the work folder's `origin` and its temporary folder.
 - Nothing written inside can become a setting, hook or script that Claude Code, git or the runner runs outside: `.claude`, `.githooks`, the root's `tools/` and the settings and hooks of both repositories cannot be written (Task 51 settles how, and what else falls under this).
-- A `--review-test` call makes all its 72 reviews per model there, a `--spec-review-test` call all its 36.
+- A `--review-test` call makes all its reviews there (36 per model, and the 36 of a fallback, criterion 62), a `--spec-review-test` call all its 36.
 - Without skills Claude Code loads no settings of the copy.
 
 - **Files** (without skills).
@@ -802,7 +802,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - The approved spec is no part of a ticket's start as the tickets' own tests and the spec test see it; the runner adds it to the start commit of writing runs (criteria 3 and 48).
 - Grading copy = the same start without its test classes (project file, lock file and shared helpers stay) + the model's `src/` + `hidden/`, so that a rightly changed test or signature fails nothing.
 - The base project has members, loans, fees, a tool catalogue, simple reservations held in memory and file storage. Bugs are planted by `start.diff`; feature tickets extend what is there.
-- Setup = `writer[@level]`, optional `reviewer[@level]`, `skills` yes or no, with skills the review method (`handoff`, also when none is named, or `continuous`), and the wrapper of its local roles (if none is named, the recorded winner (criterion 40), else `claude`; Claude roles always use Claude Code).
+- Setup = `writer[@level]`, optional `reviewer[@level]`, the skills with their review method (`handoff`, also when none is named, or `continuous`; a call of setups refuses one without them, criterion 60), and the wrapper of its local roles (if none is named, the recorded winner (criterion 40), else `claude`; Claude roles always use Claude Code).
   - A level is an effort (`low` to `max`), or for a model that only switches thinking `think` or `nothink`.
   - A missing level means `low` or `nothink`.
 - Sandbox: Docker Sandboxes (`sbx`), one new sandbox for each local session and each build or test, removed afterwards, from a template the user prepares once with the runner's script (temporary allow rules, removed again).
