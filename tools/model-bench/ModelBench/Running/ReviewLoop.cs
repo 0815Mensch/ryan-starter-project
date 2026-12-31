@@ -8,6 +8,8 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
 {
     public const int UsualMaxReviews = 5;
 
+    public const int ReferenceMaxReviews = 4;
+
     private readonly Grader _grader = new Grader(files, options.BuildHost);
 
     public async Task<ReviewOutcome> RunAsync(ReviewInputs inputs)

@@ -106,7 +106,7 @@ public sealed class TicketRun
             planned.Ticket,
             planned.Setup with { Reviewer = reviewer },
             writer,
-            ReviewLoop.UsualMaxReviews,
+            _options.MaxReviews,
             record)
         {
             FirstReply = reply,
@@ -230,6 +230,8 @@ public sealed class TicketRun
 public sealed record RunOptions(ResultStore Store, Limits Limits, IBuildHost BuildHost)
 {
     public ReviewerChoice ReviewerAfterSkills { get; init; } = new NoReviewer();
+
+    public int MaxReviews { get; init; } = ReviewLoop.UsualMaxReviews;
 }
 
 public sealed record Limits(int Turns, int SessionMinutes, int BuildMinutes)
