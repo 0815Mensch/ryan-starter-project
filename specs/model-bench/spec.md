@@ -103,12 +103,6 @@ The acceptance criteria are in these files, with the decisions and assumptions t
 | [Sandbox and builds](sandbox.md) | 22 to 26, 30, 36 |
 | [Records and the campaign](campaign.md) | 42 to 46, 63 to 65 |
 
-### Context size of local models
-Numbers 66 to 68 follow criterion 65 (SFGR-662).
-- [ ] 66. Given a call that would start a session of a local model (setups, the screen round, the finals, the review test, the spec review test, the spec test, the rehearsal), then before its first session of any model the runner loads each local model of the call, and where one is loaded with fewer than 64000 tokens of context it stops with nothing run or stored. The message names each such model, its loaded size, the minimum and how to set a larger size in Ollama.
-- [ ] 67. Given every local model of a call is loaded with 64000 tokens or more, then the call runs as before, also where part of a model is on the processor.
-- [ ] 68. Given a call with Claude models only, then it needs no model server and runs as before.
-
 ## Design
 
 ```
