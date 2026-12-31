@@ -5,14 +5,6 @@ namespace ModelBench.Judging;
 
 public static class WritingLeaderboard
 {
-    private const int TopTier = 5;
-
-    private const int RunsPerTicket = 3;
-
-    private const int RunsPerTier = 9;
-
-    private const int PassesNeeded = 8;
-
     private const string RankHeader = "Rank";
 
     private static readonly string[] Headers =
@@ -34,20 +26,21 @@ public static class WritingLeaderboard
 
     private static Row Climb(RowKey key, IReadOnlyList<RunResult> runs)
     {
-        ILookup<int, RunResult> byTier = runs.Where(run => run.Repeat <= RunsPerTicket).ToLookup(run => run.Tier);
+        ILookup<int, RunResult> byTier =
+            runs.Where(run => run.Repeat <= Ladder.RunsPerTicket).ToLookup(run => run.Tier);
         List<RunResult> reached = [];
-        foreach (int tier in Enumerable.Range(1, TopTier))
+        foreach (int tier in Enumerable.Range(1, Ladder.TopTier))
         {
             RunResult[] made = [.. byTier[tier]];
             reached.AddRange(made);
-            bool isComplete = made.Length >= RunsPerTier;
-            if (!isComplete || made.Count(run => run.IsPassed) < PassesNeeded)
+            bool isComplete = made.Length >= Ladder.RunsPerTier;
+            if (!isComplete || !Ladder.IsTierPassed(made))
             {
                 return new Row(key, reached, HighestTierPassed: tier - 1, IsFinished: isComplete);
             }
         }
 
-        return new Row(key, reached, HighestTierPassed: TopTier, IsFinished: true);
+        return new Row(key, reached, HighestTierPassed: Ladder.TopTier, IsFinished: true);
     }
 
     private static string[][] Rank(IEnumerable<Row> rows)

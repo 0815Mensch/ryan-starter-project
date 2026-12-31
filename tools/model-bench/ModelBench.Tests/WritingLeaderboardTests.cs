@@ -14,8 +14,6 @@ public sealed class WritingLeaderboardTests
 
     private const string Opus = "opus@low+skills";
 
-    private const int RunsPerTier = 9;
-
     [Fact]
     public void Assert_setups_are_ordered_by_counted_runs_then_tokens_over_those_runs()
     {
@@ -169,7 +167,7 @@ public sealed class WritingLeaderboardTests
     }
 
     private static IEnumerable<RunResult> Tier(int tier, string setup, int passed) =>
-        Enumerable.Range(0, RunsPerTier).Select(index => new RunResult(
+        Enumerable.Range(0, Ladder.RunsPerTier).Select(index => new RunResult(
             Ticket: $"{tier}-{1 + (index / 3)}-ticket",
             Tier: tier,
             Setup: setup,
