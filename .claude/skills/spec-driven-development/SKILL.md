@@ -49,6 +49,12 @@ One slice is one PR is one story; if it needs several PRs, say so in the last li
 
 Every criterion is testable and covered by a slice. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default and list it under Scope as an assumption.
 
+A good criterion, in plain words:
+- One behaviour per criterion. Split one that joins two with "and".
+- An edge case gets its own criterion only when getting it wrong would matter to the user or the data.
+- No implementation detail: no class, file, method or library names. Say what the user sees or what the system returns.
+- Open decisions for the user go under Scope in their own list, apart from the assumptions, each with the default picked.
+
 ## 2. Review spec
 Spec review with reviewing-work, until a clean pass. Apply the findings to the spec (for a small change, its plan too: see "Size and slices").
 
