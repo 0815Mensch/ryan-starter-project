@@ -70,8 +70,8 @@ public sealed class SandboxChecksTests : IDisposable
     [Fact]
     public async Task Assert_a_port_that_cannot_be_opened_stops_with_the_reason()
     {
-        Assert.SkipWhen(Environment.IsPrivilegedProcess, "An administrator can open every port.");
         const int refusedPort = 1;
+        Assert.SkipWhen(MayOpenPort(refusedPort), $"This process may open port {refusedPort}, so nothing is refused.");
         _sbx.Allow(network: $"\"localhost:{refusedPort}\"", http: "");
 
         InvalidOperationException refused = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -251,6 +251,20 @@ public sealed class SandboxChecksTests : IDisposable
             return true;
         }
         catch (SocketException exception) when (exception.SocketErrorCode == SocketError.AddressAlreadyInUse)
+        {
+            return false;
+        }
+    }
+
+    private static bool MayOpenPort(int port)
+    {
+        using TcpListener listener = new TcpListener(IPAddress.Loopback, port);
+        try
+        {
+            listener.Start();
+            return true;
+        }
+        catch (SocketException exception) when (exception.SocketErrorCode == SocketError.AccessDenied)
         {
             return false;
         }
