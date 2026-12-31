@@ -1,6 +1,6 @@
 # Model benchmark: the exact rules
 
-The [spec](../spec.md) says each criterion in one or two sentences.
+The [spec](../spec.md) and the area files it lists say each criterion in one or two sentences.
 
 - This file holds, under the same number, the exact lists, flags and edge cases that the reviews of the spec added.
 - An implementer reads both.

@@ -8,7 +8,7 @@
 
 **Tech Stack:** .NET 10, xunit.v3 4.0.4, System.Text.Json, ASP.NET Core (framework reference, local proxy only), git, Claude Code CLI, Ollama, Docker Sandboxes (`sbx`), and inside the sandbox template Claude Code, OpenCode 1.19.6, Codex CLI 0.180.0, Pi 1.12.0, Qwen Code 0.32.0 (needs Node 22 or newer) and Goose 1.64.0 (not repo packages).
 
-**Spec:** [../spec.md](../spec.md), with the exact rules of each criterion in [rules.md](rules.md). Read both and [lessons.md](lessons.md) with this plan.
+**Spec:** [../spec.md](../spec.md) and the area files it lists, with the exact rules of each criterion in [rules.md](rules.md). Read both and [lessons.md](lessons.md) with this plan.
 
 ## Global Constraints
 
@@ -63,10 +63,10 @@ They move into the spec at finalize where they define behavior.
 - The owner decided (30 Dec 2026): all six wrappers are screened (1 run per screen ticket, with skills by handoff, since SFGR-642 without skills only as the fallback); the top two, and a close third, go to the finals: 3 runs by handoff, and 3 as a continuous worker where they have subagents (`--wrappers-skills`, `--finals`, Tasks 40 to 44 and 82 to 86). Comparing wrappers with a separate reviewer stays out.
 - The record is `bench-results/winner-skills.txt`, written by the finals; the reports are `screen.md` and `finals.md`.
 - A wrapper found unable to give subagents (Task 49) is added to `TwoBest.WithoutSubagents`, in code; the finals then run no continuous worker for it.
-- The owner's decisions from the design review (30 Dec 2026) are in the spec, "Decided by the owner"; the tasks they add or change are listed before Task 40.
+- The owner's decisions from the design review (30 Dec 2026) are in [campaign.md](../campaign.md), "Decided by the owner"; the tasks they add or change are listed before Task 40.
 - The first run (Task 23R) is `haiku@low+skills` and `sonnet@low+skills`; the owner may name others.
 - The user decided (31 Dec 2026, SFGR-620): the spec test is separate from the writing test (spec, "Writing and spec are tested apart"; Tasks 59 to 69). It replaces the spec score of SFGR-619, which was never merged.
-- The user decided (31 Dec 2026, SFGR-620), after reviewing that change: the spec judge is blind, the spec test runs only with skills and has its own leaderboard, and spec review is a test of its own with its own leaderboard (spec, "Decided by the owner"; Tasks 63 to 67A and 70 to 75). The code review test and the writing test get ordered leaderboards too (Tasks 76 and 77).
+- The user decided (31 Dec 2026, SFGR-620), after reviewing that change: the spec judge is blind, the spec test runs only with skills and has its own leaderboard, and spec review is a test of its own with its own leaderboard (the spec and its area files, "Decided by the owner"; Tasks 63 to 67A and 70 to 75). The code review test and the writing test get ordered leaderboards too (Tasks 76 and 77).
 
 ## Review Focus
 
@@ -1529,7 +1529,7 @@ A design review of the same day added and changed tasks:
 | 44 | Changed | Both halves and both models, the flag, minutes and PC hours |
 | 24B | Changed | Its reviews with skills run in bubblewrap too (Task 51) |
 
-Tasks 40 to 44 build the owner's decisions of 30 Dec 2026 (spec, "Decided by the owner"; rules.md, criteria 31 to 40). They start after the pull requests of Tasks 23A and 39 are merged, and are done before Task 36. A task number above 39 does not come after Task 36. Tasks 45 to 50 are the design review's (criteria 41 to 44); 49 runs between the screen and the finals. Tasks 51 and 52 are the owner's two later decisions of the same day.
+Tasks 40 to 44 build the owner's decisions of 30 Dec 2026 (the spec and its area files, "Decided by the owner"; rules.md, criteria 31 to 40). They start after the pull requests of Tasks 23A and 39 are merged, and are done before Task 36. A task number above 39 does not come after Task 36. Tasks 45 to 50 are the design review's (criteria 41 to 44); 49 runs between the screen and the finals. Tasks 51 and 52 are the owner's two later decisions of the same day.
 
 ### Task 40: With skills, the full workflow (criteria 10, 13, 15, 35)
 
