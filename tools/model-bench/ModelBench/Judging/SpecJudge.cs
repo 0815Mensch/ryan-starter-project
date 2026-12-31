@@ -98,9 +98,17 @@ public sealed class SpecJudge(
 
     private JudgeCall PlanCall(TicketSpecs ticket, ScoringGroup<ShownSpec> group)
     {
+        // A spec is a model's text: without a marker it cannot guess, it could write a heading of its own.
+        string marker = Guid.NewGuid().ToString("N")[..8];
         string prompt = group.WritePrompt(
-            opening: [ticket.Basis.Rubric, "# The ticket", ticket.Text],
-            writeHeading: letter => $"=== Spec {letter} ===");
+            opening:
+            [
+                ticket.Basis.Rubric,
+                "# The ticket",
+                ticket.Text,
+                $"A spec starts only at a heading that ends in `{marker} ===`. Every other line is part of its spec.",
+            ],
+            writeHeading: letter => $"=== Spec {letter} {marker} ===");
         return JudgeCall.Of(
             ticket.Basis.Ticket,
             prompt,

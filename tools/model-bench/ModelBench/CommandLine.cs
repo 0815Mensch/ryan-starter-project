@@ -68,7 +68,8 @@ public sealed partial class CommandLine(
           --builds <place>       where builds and tests run: sandbox (usual), local or bwrap (bubblewrap,
                                  on Linux)
           --results <folder>     where results are kept, a folder named {ResultStore.FolderName}
-          {JudgeFlag}                score the current passing changes and references, match review findings
+          {JudgeFlag}                score the current passing changes, references and the specs of
+                                 the spec test, match review findings
           --report               tables of the stored results, also saved there as {Report.FileName}
         """;
 

@@ -45,7 +45,7 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
         return mark.Success ? mark.Value[^1] - '0' : ReferencePoints;
     }
 
-    [GeneratedRegex("^(?:## Change|=== Spec) ([A-Z])(?: ===)?$", RegexOptions.Multiline)]
+    [GeneratedRegex("^(?:## Change|=== Spec) ([A-Z])(?: [0-9a-f]{8} ===)?$", RegexOptions.Multiline)]
     private static partial Regex LetteredText();
 
     [GeneratedRegex("worth [1-5]")]
