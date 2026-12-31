@@ -41,6 +41,7 @@ public sealed class ContextSizeTests : IDisposable
     [InlineData($"{Local}+skills")]
     [InlineData($"{Local}+skills", "--ticket", MockRepository.TicketName)]
     [InlineData($"haiku/{Local}+skills")]
+    [InlineData("--spec-test", $"{Local}+skills-continuous")]
     [InlineData("--wrappers-skills", "claude", "--models", Local)]
     [InlineData("--finals", "claude", "--models", Local)]
     [InlineData("--review-test", $"haiku,{Local}")]

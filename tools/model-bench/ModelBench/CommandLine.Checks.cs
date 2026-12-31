@@ -11,7 +11,7 @@ public sealed partial class CommandLine
     private static void ThrowIfWithoutSkills(RunCommand command)
     {
         string[] unskilled = [.. command.Setups.Where(setup => !setup.UsesSkills).Select(setup => setup.FolderName)];
-        if (command.Task == BenchTask.Runs && unskilled.Length > 0)
+        if (command.Task is BenchTask.Runs or BenchTask.SpecTest && unskilled.Length > 0)
         {
             throw new FormatException(
                 "A setup without +skills is refused: runs without skills are made only as the fallback of a setup "
@@ -32,7 +32,7 @@ public sealed partial class CommandLine
     {
         string refusal = (command.Task, command.Setups.Count) switch
         {
-            (BenchTask.Runs, 0) => "Name at least one setup.",
+            (BenchTask.Runs or BenchTask.SpecTest, 0) => "Name at least one setup.",
             (BenchTask.Runs, _) when command.TicketNames.Count == 0 && command.Repeats != UsualRepeats =>
                 $"--repeats needs --ticket: the tiers are climbed with {UsualRepeats} runs of each ticket.",
             (BenchTask.SelfTest, > 0) => $"{SelfTestFlag} takes no setup.",
@@ -44,6 +44,7 @@ public sealed partial class CommandLine
                 $"{RegradeFlag} takes no --ticket: it grades every current local result.",
             (BenchTask.Reference, > 0) => $"{ReferenceFlag} takes no setup: its sessions are fixed.",
             (BenchTask.Reference, _) => Reference.SolvingSetup.RefuseUnbuilt(),
+            (BenchTask.SpecTest, _) => SpecRun.RefuseUnbuilt(command.Setups),
             (BenchTask.Judge, > 0) => $"{JudgeFlag} takes no setup: it scores the stored results.",
             (BenchTask.Judge, _) when command.TicketNames.Count > 0 =>
                 $"{JudgeFlag} takes no --ticket: it scores every current passing change.",
