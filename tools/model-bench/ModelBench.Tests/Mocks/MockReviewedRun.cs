@@ -127,6 +127,17 @@ internal sealed class MockReviewedRun : IDisposable
         return MockSessions.Finish(string.Join('\n', events.Select(entry => JsonSerializer.Serialize(entry))));
     }
 
+    public static object[] CreateSubagentCall(string id, string prompt, string answer)
+    {
+        object call = new { type = "tool_use", id, name = "Agent", input = new { prompt } };
+        object result = new { type = "tool_result", tool_use_id = id, content = answer };
+        return
+        [
+            new { type = "assistant", message = new { content = new[] { call } } },
+            new { type = "user", message = new { content = new[] { result } } },
+        ];
+    }
+
     private ProcessOutcome Answer(SessionRequest request)
     {
         if (request.Role == Role.Reviewer)
@@ -161,15 +172,4 @@ internal sealed class MockReviewedRun : IDisposable
 
     private static object CreateAnswer(string model, string id) =>
         new { type = "assistant", message = new { id, model } };
-
-    private static object[] CreateSubagentCall(string id, string prompt, string answer)
-    {
-        object call = new { type = "tool_use", id, name = "Agent", input = new { prompt } };
-        object result = new { type = "tool_result", tool_use_id = id, content = answer };
-        return
-        [
-            new { type = "assistant", message = new { content = new[] { call } } },
-            new { type = "user", message = new { content = new[] { result } } },
-        ];
-    }
 }
