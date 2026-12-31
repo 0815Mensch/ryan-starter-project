@@ -336,8 +336,9 @@ public sealed partial class ReportTests
 
         string report = Write(Passed, skilled);
 
-        Assert.Equal(["haiku@low", "haiku@low+skills"], ReportColumns.Read(report, "Setup"));
-        Assert.Equal(["1 of 1", "1 of 1"], ReportColumns.Read(report, "Passed"));
+        string tables = report[report.IndexOf("## Runs", StringComparison.Ordinal)..];
+        Assert.Equal(["haiku@low", "haiku@low+skills"], ReportColumns.Read(tables, "Setup"));
+        Assert.Equal(["1 of 1", "1 of 1"], ReportColumns.Read(tables, "Passed"));
     }
 
     [Fact]

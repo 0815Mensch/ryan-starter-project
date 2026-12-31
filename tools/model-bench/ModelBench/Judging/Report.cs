@@ -91,6 +91,7 @@ public static class Report
         [
             "# Model benchmark report",
             .. SayLeftOut(isCurrent[false]),
+            WritingLeaderboard.Write([.. isCurrent[true]]),
             .. rows.Length == 0 && reviews.Length > 0 ? [] : WriteTables(rows),
             .. LocalRunNotes.ListLoads(isCurrent[true]),
             .. reviews,
@@ -98,7 +99,7 @@ public static class Report
             .. ReportCalls.Refused(inputs, isCurrent[true]),
             .. ReportCalls.Holes(inputs.Holes),
         ];
-        return string.Join("\n\n", blocks) + "\n";
+        return string.Join("\n\n", blocks.Where(block => block.Length > 0)) + "\n";
     }
 
     private static IEnumerable<string> SayLeftOut(IEnumerable<RunResult> outdated) =>
@@ -226,7 +227,7 @@ public static class Report
         new Column<T>("Key", line => ShortKey(key(line).Shared)),
     ];
 
-    private static string ShortKey(string shared) => string.Concat(shared.Take(ShownKeyLength));
+    internal static string ShortKey(string shared) => string.Concat(shared.Take(ShownKeyLength));
 
     private static string FormatScore(Row row)
     {
@@ -283,7 +284,7 @@ public static class Report
         return joined.Length == 0 ? NoneNamed : joined;
     }
 
-    private static string Name<T>(T value)
+    internal static string Name<T>(T value)
         where T : struct, Enum => value.ToString().ToLowerInvariant();
 
     private static string Format(int number) => number.ToString(CultureInfo.InvariantCulture);
