@@ -52,7 +52,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         RoleSession writer = await sessions.OpenAsync(
             RoleStart.OfWriter(inputs.Ticket, inputs.Setup, inputs.Writer.Workspace),
             inputs.Record);
-        string brief = WriterBrief.Write(files, inputs.Ticket, inputs.Setup);
+        string brief = WriterBrief.Write(files, inputs.Ticket, inputs.Setup, options.BuildHost.Place);
         return await writer.AskAsync(HandoffPrompts.WriteNext(brief, kind, findings));
     }
 
