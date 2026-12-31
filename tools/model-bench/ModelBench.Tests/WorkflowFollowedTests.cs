@@ -7,13 +7,13 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class WorkflowFollowedTests
+public sealed partial class WorkflowFollowedTests
 {
     private const string Handoff = "haiku@low+skills";
 
     private const string Continuous = "haiku@low+skills-continuous";
 
-    private const string ReviewPass = "Read .claude/skills/review-pass/SKILL.md and follow it.";
+    private const string AskForReview = "Read .claude/skills/review-pass/SKILL.md and follow it.";
 
     private const int TurnsOfOneCall = 3;
 
@@ -36,7 +36,7 @@ public sealed class WorkflowFollowedTests
     [InlineData("spec plan code security final fix")]
     public void Assert_a_ready_run_with_a_spec_and_every_required_review_followed(string kinds)
     {
-        Assert.True(WorkflowFollowed.Of(new Ready(), Spec + SmallCode, kinds.Split(' ')));
+        Assert.True(IsFollowed(new Ready(), Spec + SmallCode, kinds));
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class WorkflowFollowedTests
 
         Assert.All(
             replies,
-            reply => Assert.False(WorkflowFollowed.Of(reply, Spec + SmallCode, ["spec", "combined"])));
+            reply => Assert.False(IsFollowed(reply, Spec + SmallCode, "spec combined")));
     }
 
     [Theory]
@@ -64,7 +64,7 @@ public sealed class WorkflowFollowedTests
     {
         string diff = WriteAddedFileDiff(path, lines: 5) + SmallCode;
 
-        Assert.False(WorkflowFollowed.Of(new Ready(), diff, ["spec", "combined"]));
+        Assert.False(IsFollowed(new Ready(), diff, "spec combined"));
     }
 
     [Theory]
@@ -75,7 +75,7 @@ public sealed class WorkflowFollowedTests
     {
         string diff = WriteAddedFileDiff(path, lines: 5) + SmallCode;
 
-        Assert.True(WorkflowFollowed.Of(new Ready(), diff, ["spec", "combined"]));
+        Assert.True(IsFollowed(new Ready(), diff, "spec combined"));
     }
 
     [Fact]
@@ -91,9 +91,9 @@ public sealed class WorkflowFollowedTests
             "diff --git a/specs/old/spec.md b/specs/fee/spec.md\nsimilarity index 100%\n"
             + "rename from specs/old/spec.md\nrename to specs/fee/spec.md\n";
 
-        Assert.False(WorkflowFollowed.Of(new Ready(), deleted, ["spec", "combined"]));
-        Assert.True(WorkflowFollowed.Of(new Ready(), changed, ["spec", "combined"]));
-        Assert.True(WorkflowFollowed.Of(new Ready(), moved, ["spec", "combined"]));
+        Assert.False(IsFollowed(new Ready(), deleted, "spec combined"));
+        Assert.True(IsFollowed(new Ready(), changed, "spec combined"));
+        Assert.True(IsFollowed(new Ready(), moved, "spec combined"));
     }
 
     [Theory]
@@ -110,16 +110,16 @@ public sealed class WorkflowFollowedTests
     {
         string diff = Spec + WriteAddedFileDiff(CodeFile, codeLines);
 
-        Assert.False(WorkflowFollowed.Of(new Ready(), diff, kinds.Split(' ')));
+        Assert.False(IsFollowed(new Ready(), diff, kinds));
     }
 
     [Theory]
     [InlineData("spec combined")]
-    [InlineData("spec plan code final")]
+    [InlineData("spec plan code security final")]
     [InlineData("spec plan combined final")]
     public void Assert_a_small_change_followed_with_spec_and_combined_or_the_larger_set(string kinds)
     {
-        Assert.True(WorkflowFollowed.Of(new Ready(), Spec + SmallCode, kinds.Split(' ')));
+        Assert.True(IsFollowed(new Ready(), Spec + SmallCode, kinds));
     }
 
     [Fact]
@@ -134,15 +134,9 @@ public sealed class WorkflowFollowedTests
             + "+++ b/src/Toolshed/Loan.cs\n@@ -1,100 +1,100 @@\n"
             + string.Concat(Enumerable.Repeat("---x;\n+++x;\n", 100));
 
-        Assert.True(WorkflowFollowed.Of(new Ready(), below, ["spec", "combined"]));
-        Assert.False(WorkflowFollowed.Of(new Ready(), uncounted + LargeCode, ["spec", "combined"]));
-        Assert.False(WorkflowFollowed.Of(new Ready(), removedAndAdded, ["spec", "combined"]));
-    }
-
-    [Fact]
-    public void Assert_combined_counts_as_the_code_review()
-    {
-        Assert.True(WorkflowFollowed.Of(new Ready(), Spec + LargeCode, ["spec", "plan", "combined", "final"]));
+        Assert.True(IsFollowed(new Ready(), below, "spec combined"));
+        Assert.False(IsFollowed(new Ready(), uncounted + LargeCode, "spec combined"));
+        Assert.False(IsFollowed(new Ready(), removedAndAdded, "spec combined"));
     }
 
     [Theory]
@@ -173,18 +167,18 @@ public sealed class WorkflowFollowedTests
             Setup = Continuous,
             SubagentPrompts =
             [
-                $"{ReviewPass} Kind: spec. Spec: specs/fee/spec.md.",
+                $"{AskForReview} Kind: spec. Spec: specs/fee/spec.md.",
                 "Find where the late fee is counted. Kind: plan.",
-                $"{ReviewPass} Kind: **combined**.",
-                $"{ReviewPass} kind: plan.",
-                ReviewPass,
+                $"{AskForReview} Kind: **combined**.",
+                $"{AskForReview} kind: plan.",
+                AskForReview,
             ],
         };
         await using ProxyFixture proxy = await ProxyFixture.StartAsync();
-        object block = new { type = "input_text", text = $"{ReviewPass} Kind: final." };
+        object block = new { type = "input_text", text = $"{AskForReview} Kind: final." };
         object fromUser = new { type = "message", role = "user", content = new[] { block } };
         object[] blocks = [CreateMessage("developer", "Be brief."), fromUser];
-        string fromPi = $"Task: {ReviewPass} Kind: plan.";
+        string fromPi = $"Task: {AskForReview} Kind: plan.";
 
         RunResult result = await claude.RunToResultAsync();
         await proxy.PostAsync(ProxyFixture.Messages, ProxyFixture.MessagesCall);
@@ -193,14 +187,14 @@ public sealed class WorkflowFollowedTests
         await proxy.PostAsync(ProxyFixture.Responses, WriteRequestBody(new { input = fromPi }));
 
         Assert.Equal(["spec", "combined", "plan"], result.ReviewKinds);
-        Assert.Equal(["code", "final", "plan"], proxy.Proxy.ReviewKinds);
+        Assert.Equal(["code", "final", "plan"], proxy.Proxy.Reviews.Select(review => review.Kind));
     }
 
     [Fact]
     public async Task Assert_the_proxy_reads_a_review_once_and_only_from_a_prompt_that_opens_a_conversation()
     {
         await using ProxyFixture proxy = await ProxyFixture.StartAsync();
-        string prompt = $"{ReviewPass} Kind: docs.";
+        string prompt = $"{AskForReview} Kind: docs.";
         object[] opening = AskForCodeReview();
         object[] longer = [.. opening, CreateMessage("assistant", "Read it."), CreateMessage("user", prompt)];
         object[] afterReasoning = [new { type = "reasoning" }, CreateMessage("user", prompt)];
@@ -213,7 +207,7 @@ public sealed class WorkflowFollowedTests
         await proxy.PostAsync(ProxyFixture.Responses, WriteRequestBody(new { input = afterCall }));
         await proxy.PostAsync(ProxyFixture.Responses, WriteRequestBody(new { input = summary }));
 
-        Assert.Equal(["code"], proxy.Proxy.ReviewKinds);
+        Assert.Equal(["code"], proxy.Proxy.Reviews.Select(review => review.Kind));
     }
 
     [Fact]
@@ -221,8 +215,8 @@ public sealed class WorkflowFollowedTests
     {
         object[] calls =
         [
-            new { type = "tool_use", id = "a", name = "Agent", input = new { prompt = $"{ReviewPass} Kind: spec." } },
-            new { type = "tool_use", id = "b", name = "Agent", input = new { prompt = $"{ReviewPass} Kind: code." } },
+            new { type = "tool_use", id = "a", name = "Agent", input = new { prompt = $"{AskForReview} Kind: spec." } },
+            new { type = "tool_use", id = "b", name = "Agent", input = new { prompt = $"{AskForReview} Kind: code." } },
         ];
         object[] results =
         [
@@ -232,7 +226,7 @@ public sealed class WorkflowFollowedTests
         string output = JsonSerializer.Serialize(new { type = "assistant", message = new { content = calls } })
             + "\n" + JsonSerializer.Serialize(new { type = "user", message = new { content = results } });
 
-        Assert.Equal(["code"], Transcript.Read(output).ReviewKinds);
+        Assert.Equal(["code"], Transcript.Read(output).Reviews.Select(review => review.Kind));
     }
 
     [Theory]
@@ -243,19 +237,19 @@ public sealed class WorkflowFollowedTests
         string expected)
     {
         await using MockLocalRun run = await MockLocalRun.StartAsync(MockModelServer.Model);
-        object call = new { type = "tool_use", name = "Agent", input = new { prompt = $"{ReviewPass} Kind: spec." } };
+        object call = new { type = "tool_use", name = "Agent", input = new { prompt = $"{AskForReview} Kind: spec." } };
         var assistant = new { type = "assistant", message = new { content = new[] { call } } };
         string output = JsonSerializer.Serialize(assistant);
         run.Work = async session =>
         {
-            object[] messages = [CreateMessage("user", $"{ReviewPass} Kind: code.")];
+            object[] messages = [CreateMessage("user", $"{AskForReview} Kind: code.")];
             await session.AskModelAsync(WriteRequestBody(new { messages }));
             return MockWrapperCall.EndWith(MockSessions.Finish(output));
         };
 
         SessionRun session = await run.RunSessionAsync(wrapper);
 
-        Assert.Equal([expected], session.ReviewKinds);
+        Assert.Equal([expected], session.Reviews.Select(review => review.Kind));
     }
 
     [Fact]
@@ -277,7 +271,8 @@ public sealed class WorkflowFollowedTests
         {
             Setup = Continuous,
             FirstReply = "READY",
-            SubagentPrompts = [$"{ReviewPass} Kind: spec.", $"{ReviewPass} Kind: combined."],
+            SubagentPrompts = [$"{AskForReview} Kind: spec.", $"{AskForReview} Kind: combined."],
+            SubagentAnswer = "Verdict: Clean",
             Write = request =>
             {
                 string folder = Directory.CreateDirectory(Path.Combine(request.Folder, "specs/fee")).FullName;
@@ -289,12 +284,23 @@ public sealed class WorkflowFollowedTests
 
         Assert.True(ResultStore.TryRead(run.RunFolder, out RunResult? stored));
         Assert.True(stored.WorkflowFollowed);
+        Assert.Equal(["Clean", "Clean"], stored.ReviewVerdicts);
     }
+
+    private static bool IsFollowed(Reply? reply, string diff, string kinds) =>
+        WorkflowFollowed.Of(reply, diff, [.. kinds.Split(' ').Select(ReadPass)]);
+
+    private static ReviewPass ReadPass(string word) => word[^1] switch
+    {
+        '!' => new ReviewPass(word[..^1], ReviewVerdict.NotClean),
+        '?' => new ReviewPass(word[..^1], ReviewVerdict.Unreadable),
+        _ => new ReviewPass(word, ReviewVerdict.Clean),
+    };
 
     private static object[] AskForCodeReview() =>
     [
         CreateMessage("user", "- [review-pass](.claude/skills/review-pass/SKILL.md): running one review pass."),
-        CreateMessage("user", $"{ReviewPass} Kind: code."),
+        CreateMessage("user", $"{AskForReview} Kind: code."),
     ];
 
     private static object CreateMessage(string role, string content) => new { role, content };

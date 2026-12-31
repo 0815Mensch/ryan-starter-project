@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ModelBench.Sandbox;
+using ModelBench.Running;
 using ModelBench.Sessions;
 
 namespace ModelBench.Local;
@@ -49,7 +50,7 @@ public sealed class ModelProxy : IAsyncDisposable
 
     public IReadOnlyList<string> RequestLines => _log.Lines;
 
-    public IReadOnlyList<string> ReviewKinds => _tally.ReviewKinds;
+    public IReadOnlyList<ReviewPass> Reviews => _tally.Reviews;
 
     public static Task<ModelProxy> StartAsync(Uri server, ModelChoice model, int contextSize, RequestCap cap) =>
         StartAsync(new ProxySettings(server, model, contextSize, cap), SandboxNetwork.ModelProxyPort);
@@ -148,7 +149,7 @@ public sealed class ModelProxy : IAsyncDisposable
     private async Task PassOnAsync(HttpContext context, ModelApi api, JsonObject call)
     {
         _log.SeePassedOn(api, call);
-        _tally.SeeConversation(call);
+        string review = _tally.SeeConversationAndFindReviewPrompt(call);
         Uri target = new Uri(_settings.Server, context.Request.Path.Value + context.Request.QueryString.Value);
         using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, target);
         request.Content = new StringContent(call.ToJsonString(), Encoding.UTF8, MediaTypeNames.Application.Json);
@@ -158,7 +159,7 @@ public sealed class ModelProxy : IAsyncDisposable
                 request,
                 HttpCompletionOption.ResponseHeadersRead,
                 context.RequestAborted);
-            await RelayAsync(context, api, answer);
+            await RelayAsync(context, api, answer, review);
         }
         catch (HttpRequestException)
         {
@@ -167,7 +168,11 @@ public sealed class ModelProxy : IAsyncDisposable
         }
     }
 
-    private async Task RelayAsync(HttpContext context, ModelApi api, HttpResponseMessage answer)
+    private async Task RelayAsync(
+        HttpContext context,
+        ModelApi api,
+        HttpResponseMessage answer,
+        string review)
     {
         context.Response.StatusCode = (int)answer.StatusCode;
         context.Response.ContentType = answer.Content.Headers.ContentType?.ToString();
@@ -187,6 +192,7 @@ public sealed class ModelProxy : IAsyncDisposable
         {
             ModelAnswer read = AnswerReader.Read(api, answer, Encoding.UTF8.GetString(seen.ToArray()));
             _tally.Add(read with { IsWhole = isWhole, HasError = read.HasError || isCutOff });
+            _tally.SeeAnswer(review, read.Text);
             if (answer.IsSuccessStatusCode)
             {
                 context.Features.Set(read);

@@ -62,7 +62,10 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         SessionOutcome review = await ReviewAsync(inputs, handover);
         if (inputs.Record.ReviewerSessions > reviewersBefore)
         {
-            inputs.Record.AddAskedReview(ReplyLine.NameOf(handover.Asked.Kind));
+            ReviewVerdict verdict = review is Completed { Text: string text }
+                ? ReviewVerdicts.FindLast(text)
+                : ReviewVerdict.Unreadable;
+            inputs.Record.AddAskedReview(new ReviewPass(ReplyLine.NameOf(handover.Asked.Kind), verdict));
         }
 
         return review;
