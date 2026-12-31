@@ -139,6 +139,27 @@ public sealed partial class ReviewTestTests
                 JudgeSession: "judge-session",
                 IsMatch: index < named));
         }
+
+        CheckCleanFindings();
+    }
+
+    private void CheckCleanFindings()
+    {
+        CheckStore checks = new CheckStore(_reviews.ResultsFolder);
+        ReviewRules rules = new ReviewRules(_reviews.Repository.Files);
+        foreach (ReviewResult review in _reviews.Store.ReadAll().Where(review => review.Case == "clean"))
+        {
+            foreach (string finding in JudgedReview.ListFindings(review))
+            {
+                checks.Save(new FindingCheck(
+                    Finding: finding,
+                    CaseKey: review.Key.Ticket,
+                    RulesHash: CodeChange.HashText(rules.TextOf(review.Setup)),
+                    JudgeModel: "judge",
+                    JudgeSession: "judge-session",
+                    IsValid: false));
+            }
+        }
     }
 
     private async Task<ReviewTestResult> RunWithFallbackAsync(MockSessions sessions, string reviewer)

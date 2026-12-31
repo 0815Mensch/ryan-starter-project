@@ -10,7 +10,8 @@ public sealed class ReviewFallback(RepositoryFiles files, string resultsFolder)
         JudgedReviews judged = JudgedReviews.Of(
             withSkills,
             CurrentCases.Read(files, withSkills),
-            new MatchStore(resultsFolder).ReadAll());
+            new MatchStore(resultsFolder).ReadAll(),
+            CleanChecks.Read(files, resultsFolder));
         if (judged.Current.Any(review => review.IsUnjudged))
         {
             return ReviewStanding.AwaitsJudge;
