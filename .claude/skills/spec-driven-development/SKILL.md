@@ -14,7 +14,7 @@ REQUIRED: reviewing-work defines every review: who does it, the prompt, the loop
 **Files:** spec at `specs/<feature>/spec.md`. Temporary material (implementation plan, findings, task lists) in `specs/<feature>/work/`.
 
 ## Size and slices
-A change under about 200 changed lines, tests not counted, is a small change: its spec and plan are one short document, the plan a `## Plan` section of spec.md (writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4.
+A change under about 200 changed lines, tests not counted, is a small change (the limit decides the reviews, it is no size to aim for): its spec and plan are one short document, the plan a `## Plan` section of spec.md (writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4.
 
 - Then phases 6, 7 and 9 are one `combined` pass after phase 8.
 - An earlier slice of a multi-slice spec gets phases 6 and 7 as one `combined` pass on its own diff under the same size, with no phase 8 or 9.
@@ -42,10 +42,10 @@ This first spec is what you build from. Debugging probes and trial changes that 
 ## Design
 <interfaces, data flow, performance considerations>
 ## Slices
-1. <smallest reviewable change, about 10 lines> - tests: <criteria covered>
+1. <what this slice changes> - tests: <criteria covered>
 ```
 
-One slice is one PR is one story; if it needs several PRs, say so in the last line (handling-tickets, "Structure").
+Size slices, and report a spec that needs several PRs, as handling-tickets, "Structure", says.
 
 Every criterion is testable and covered by a slice. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default and list it under Scope as an assumption.
 
