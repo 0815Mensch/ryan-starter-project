@@ -452,8 +452,8 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given `--judge`, then Fable at high effort says for every Critical or Important finding of a stored review whether it names that case's planted defect, once, until the finding, the defect's line or the judge model changes.
 - It also says for every Critical or Important finding of a stored review of a clean case whether it is valid: the problem is there, and it is Critical or Important by the severity words that review was given. A wrong one, or one worth at most Minor, is not. Minor findings are not judged.
-  - The judge has no tools. It gets the ticket, the approved spec, the case's change with the files it touches, the measured check result, what that review judged by, and the finding.
-  - What a review judged by: without skills the bench review prompt; with skills `review-pass` and the files it names for that kind of review, as the case's copy has them.
+  - The judge has no tools. It gets the ticket, the approved spec, the case's change with the files it touches, the fact that the case passes the project's check (criterion 27), what that review judged by, and the finding.
+  - What a review judged by: without skills the bench review prompt; with skills `review-pass`, the files it names for that kind of review and the files those name as binding, as the case's copy has them.
   - Once, until the finding, the case, what the review judged by or the judge model changes. A review with such a finding still unchecked is not yet judged.
 - Given the report,
   - then it shows per model, level and wrapper, and for without skills and with skills apart (wrappers are never added up, and neither are the two):
