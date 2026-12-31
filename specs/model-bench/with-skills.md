@@ -1,0 +1,44 @@
+# model-bench: Writer with skills
+
+Part of the [model-bench spec](spec.md): the writer and the reviews with skills, and when the workflow was followed.
+
+## Decided by the owner
+
+- Reviews are done by two methods, which are compared: handoff (the runner ends the writer's session and starts a reviewer session, then a fresh fixer session, and so on; an override of the skills tells the writer to stop and ask for the review; no subagents needed) and continuous worker (the same session, with review subagents), the latter for wrappers with subagents. Claude is run the same way (30 Dec 2026).
+- Where there is no separate reviewer, the same model reviews in a fresh session (30 Dec 2026).
+- If handoff is as good as the continuous worker, whether a wrapper has subagents no longer matters. The report still shows the two best with and without that condition. As good means not clearly worse: handoff passes at most 2 fewer of 24 runs and its mean blind score is at most 0.5 lower, so a clearly better handoff is as good too; concluded per model class and context size, not once (30 Dec 2026).
+- "Workflow followed" asks a small change for one combined review, and a larger one for plan, code with security, and final reviews (the spec review it asked for too left the writing test with SFGR-620), each finished: clean, or at the limit of 5 passes (criterion 41, SFGR-618).
+- One ticket is tried before the screen, by handoff and with both local models, to see that a local model follows the override. Where one does not, the override also goes into the skill and the wrapper is tried once more; then it goes on, and its runs count as not followed (30 Dec 2026).
+- With skills the writer is a sub-session (SFGR-425, 27 Dec 2026): its prompt is the worker brief of `coordinating-subagents`, filled from the ticket, and its last reply, `READY` or `BLOCKED`, is stored with the run. Nobody answers a `BLOCKED`. Grading stays by the hidden tests. The reviewers of a fallback run without skills keep the bench review prompt.
+- With skills a writer may not edit what the approved spec asks for (31 Dec 2026, SFGR-620): a run whose spec file lost one of its criteria, or changed a criterion's number or words, did not follow the workflow. A ticked box does not count. Finalize may still rewrite the rest of the file.
+
+## Assumptions, for the owner to change
+
+- With skills, the turn and time caps hold for a whole run, all its sessions and subagents together, for every model: 6 times the turn cap and 4 times the session time, the same for both review methods.
+- A wrapper with subagents runs both review methods, the continuous worker in the finals only; one without runs the handoff only. A Claude model in Claude Code runs both. A setup with a separate reviewer uses the handoff.
+- In a handoff no session has subagents. In a continuous run the review subagents run on the writer's model, for a Claude model too.
+- A handoff review uses the repository's review prompt (`review-pass`), as a review subagent does. The review test uses it with skills, as kind `combined`, with the approved spec as the spec file `specs/<KEY>/spec.md`, committed before the case's change.
+- "As good" counts passed runs, followed or not. Each named model is a model class of its own. Where the compared runs of a method are not 24, the same share holds: 1 in 12.
+- The ticket's folder name is its key, `<KEY>`, in the brief's commit line (`3-3-loan-limit: ...`).
+- With skills, the brief names the approved spec and tells the writer to write none.
+- With skills, the brief's lines that name a coordinating session, a tracker, a merge, a pull request or CI say that none is here. The reviews are the workflow's (criteria 37 and 38).
+
+## Acceptance criteria
+Short here. The exact lists, flags and edge cases of each criterion are in [work/rules.md](work/rules.md) under the same number; they return to this spec when it is finalized.
+
+### Writer with skills
+- [ ] 35. Given a writer's session with skills (the first, or a fresh one after a handoff review), then its prompt is the worker brief of `coordinating-subagents` (its Prompt template), each line filled from the ticket as [rules.md](work/rules.md) says, it follows the full workflow of the copy's skills from the approved spec on (plan, code, every review; it writes no spec), leaving out only pull request, CI, tracker and answers to questions, and its last reply is one line, `READY` or `BLOCKED <what it needs>` (in a handoff also `REVIEW`, criterion 37), stored with the run. The runner never answers a `BLOCKED`: the run ends there, and it is graded by the hidden tests like any other run. Where the one-ticket trial needed the override in the `reviewing-work` skill for a wrapper, every later handoff run of that wrapper, with every model, has it in its copy, and it is part of their key. No session reviews its own work: a review is another session or a subagent. Without skills nothing changes, and reviewers keep the bench review prompt and its verdict. Only a session under the shell list of criterion 12 (a Claude model without `--builds bwrap`) gets the brief's note that its shell may refuse commands and what to do instead; every other writer's brief lacks the note and is otherwise the same.
+- [ ] 37. (The number follows criterion 36.) Given a setup with skills and the handoff, then the writer starts no reviewer. Where the workflow asks for a review, its session ends with one line, `REVIEW` with the kind, the spec and the range. The runner starts a fresh reviewer session (the setup's reviewer, else the same model) with the review prompt of `reviewing-work`, and after it a fresh writer session that gets the brief and the findings and goes on, until `READY`, `BLOCKED` or a cap.
+- [ ] 38. Given a setup with skills and a continuous worker, then one writer session does the whole work, and its reviews are subagents of it on its own model. It is refused for a wrapper without subagents and for a setup with a separate reviewer.
+- [ ] 41. Given a finished run with skills, then the runner records whether it followed the workflow. It did when all of these hold:
+  - its last reply is `READY`, or `BLOCKED` at the review limit (below);
+  - it had the reviews of its size (asked for in a handoff, started as subagents in a continuous run), each finished;
+  - its `specs/<KEY>/spec.md` still has every criterion of the approved spec, with its number and words; a ticked box does not count.
+
+  How the reviews count:
+
+  - **Sizes.** A small change, under 200 changed lines, not counting tests and `.md` files, needs `combined`; a larger one needs `plan`, a code review and `final`, and a small change that had these counts too (30 Dec 2026). The code review is `code` with `security`, as `reviewing-work` asks for a change that is not `combined`; where there is no `code` pass, a larger change needs two `combined` reviews, one for each of two slices or more.
+  - **Finished.** A review is finished when it ended clean or reached the limit of 5 passes, its first pass, its `fix` passes and, for `code`, the `security` review counted together. A finding fixed word for word without a `fix` pass leaves its review not clean, as the runner cannot tell it from another fix. For a wrapper read at the proxy, two reviews with the same prompt count as one.
+  - **At the limit.** A run whose last review is not clean at its fifth pass and that ends `BLOCKED` there followed the workflow if the reviews of its size up to that one are there and finished: a fifth pass that is not clean never makes a run not followed (SFGR-618).
+
+  Rankings with skills count runs that passed and followed; reports show passed but not followed in a column of its own. The one-ticket trial uses the same flag.

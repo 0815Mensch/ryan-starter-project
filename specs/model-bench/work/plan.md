@@ -8,7 +8,7 @@
 
 **Tech Stack:** .NET 10, xunit.v3 4.0.4, System.Text.Json, ASP.NET Core (framework reference, local proxy only), git, Claude Code CLI, Ollama, Docker Sandboxes (`sbx`), and inside the sandbox template Claude Code, OpenCode 1.19.6, Codex CLI 0.180.0, Pi 1.12.0, Qwen Code 0.32.0 (needs Node 22 or newer) and Goose 1.64.0 (not repo packages).
 
-**Spec:** [../spec.md](../spec.md), with the exact rules of each criterion in [rules.md](rules.md). Read both and [lessons.md](lessons.md) with this plan.
+**Spec:** [../spec.md](../spec.md) and the area files it lists, with the exact rules of each criterion in [rules.md](rules.md). Read both and [lessons.md](lessons.md) with this plan.
 
 ## Global Constraints
 
@@ -63,10 +63,10 @@ They move into the spec at finalize where they define behavior.
 - The owner decided (30 Dec 2026): all six wrappers are screened (1 run per screen ticket, with skills by handoff, since SFGR-642 without skills only as the fallback); the top two, and a close third, go to the finals: 3 runs by handoff, and 3 as a continuous worker where they have subagents (`--wrappers-skills`, `--finals`, Tasks 40 to 44 and 82 to 86). Comparing wrappers with a separate reviewer stays out.
 - The record is `bench-results/winner-skills.txt`, written by the finals; the reports are `screen.md` and `finals.md`.
 - A wrapper found unable to give subagents (Task 49) is added to `TwoBest.WithoutSubagents`, in code; the finals then run no continuous worker for it.
-- The owner's decisions from the design review (30 Dec 2026) are in the spec, "Decided by the owner"; the tasks they add or change are listed before Task 40.
+- The owner's decisions from the design review (30 Dec 2026) are in [campaign.md](../campaign.md), "Decided by the owner"; the tasks they add or change are listed before Task 40.
 - The first run (Task 23R) is `haiku@low+skills` and `sonnet@low+skills`; the owner may name others.
 - The user decided (31 Dec 2026, SFGR-620): the spec test is separate from the writing test (spec, "Writing and spec are tested apart"; Tasks 59 to 69). It replaces the spec score of SFGR-619, which was never merged.
-- The user decided (31 Dec 2026, SFGR-620), after reviewing that change: the spec judge is blind, the spec test runs only with skills and has its own leaderboard, and spec review is a test of its own with its own leaderboard (spec, "Decided by the owner"; Tasks 63 to 67A and 70 to 75). The code review test and the writing test get ordered leaderboards too (Tasks 76 and 77).
+- The user decided (31 Dec 2026, SFGR-620), after reviewing that change: the spec judge is blind, the spec test runs only with skills and has its own leaderboard, and spec review is a test of its own with its own leaderboard (the spec and its area files, "Decided by the owner"; Tasks 63 to 67A and 70 to 75). The code review test and the writing test get ordered leaderboards too (Tasks 76 and 77).
 
 ## Review Focus
 
@@ -1529,7 +1529,7 @@ A design review of the same day added and changed tasks:
 | 44 | Changed | Both halves and both models, the flag, minutes and PC hours |
 | 24B | Changed | Its reviews with skills run in bubblewrap too (Task 51) |
 
-Tasks 40 to 44 build the owner's decisions of 30 Dec 2026 (spec, "Decided by the owner"; rules.md, criteria 31 to 40). They start after the pull requests of Tasks 23A and 39 are merged, and are done before Task 36. A task number above 39 does not come after Task 36. Tasks 45 to 50 are the design review's (criteria 41 to 44); 49 runs between the screen and the finals. Tasks 51 and 52 are the owner's two later decisions of the same day.
+Tasks 40 to 44 build the owner's decisions of 30 Dec 2026 (the spec and its area files, "Decided by the owner"; rules.md, criteria 31 to 40). They start after the pull requests of Tasks 23A and 39 are merged, and are done before Task 36. A task number above 39 does not come after Task 36. Tasks 45 to 50 are the design review's (criteria 41 to 44); 49 runs between the screen and the finals. Tasks 51 and 52 are the owner's two later decisions of the same day.
 
 ### Task 40: With skills, the full workflow (criteria 10, 13, 15, 35)
 
@@ -2163,8 +2163,8 @@ Assert_no_spec_file_and_no_spec_review_are_asked_for()
 ### Task 62: The judge of code gets the approved spec (criterion 14)
 
 **Files:**
-- Modify: `../judge.md`, `Judging/{ScoringBasis,ScoringGroup,Judge,ScoreStore}.cs`
-- Test: `JudgeTests.cs`
+- Modify: `../judge.md`, `Judging/{ScoringBasis,ScoringGroup,Judge,Score}.cs`
+- Test: `JudgeTests.cs`, `JudgeTests.Spec.cs`, `JudgeReportTests.cs`
 
 **Interfaces:**
 - Consumes: `Ticket.SpecFile`.
@@ -2344,10 +2344,11 @@ Assert_the_approved_specs_mean_score_stands_under_the_leaderboard()
 
 ### Task 68: The reference specs (criterion 48; data, the user approves)
 
-**Files:** Create `tools/model-bench/tickets/<name>/spec.md` for all 15; modify `docs/wiki/model-bench.md` (a link to each), and the `ticket.md` of a ticket the ticket rule changes. Needs Task 65.
+**Files:** Create `tools/model-bench/tickets/<name>/spec.md` for all 15; modify `docs/wiki/model-bench.md` (a link to each), and the `ticket.md` of a ticket the ticket rule changes; test `SpecCriteriaTests.cs`. Needs Task 65.
 
 - [ ] `-- --reference-spec`. A person checks each against criterion 48: no design, no name that neither the ticket nor the project has, no cause in tier 5, nothing a hidden test contradicts.
 - [ ] For each change the user wants, apply the ticket rule (criterion 48): could a good writer have got the changed spec from the ticket alone? No: change `ticket.md`, have a fresh reviewer confirm it (criterion 1), delete that `spec.md` and make it again with `-- --reference-spec --ticket <name>`. Yes: edit the spec alone.
+- [ ] In `Assert_the_criteria_of_every_approved_spec_are_read`, assert that the approved specs were found (`Assert.NotEmpty(approved)`).
 - [ ] One pull request with the 15 specs. **The user approves them by merging it**; a change the user wants is made in it first. Commit `<KEY> Model benchmark: the approved specs`.
 
 ### Task 69: All references new from the approved specs (criteria 13, 27, 53)
@@ -2381,6 +2382,8 @@ Assert_the_self_test_refuses_a_diff_that_does_not_apply_or_a_line_of_two()
 ```
 
 - [ ] Commit `<KEY> Model benchmark: spec review cases`.
+
+As built (SFGR-667): started before Tasks 64, 65 and 68, with fixtures (`Mocks/MockPlantedSpecs.cs`) for the approved specs. `SpecReviewCases` also has `HasPlanted` and `IsComplete`, as `ReviewCases` has. Both read their files through `PlantedFiles` in `Copies/ReviewCases.cs`, so that file changed too. The self-test checks the spec cases of a ticket with any `spec-planted` file, and refuses a diff that leaves the approved spec as it is. It does not yet ask them of the four review tickets: they have none before Task 75, and Task 69 expects those tickets `Ready`. Task 75 adds that.
 
 ### Task 71: One review of a spec (criterion 55)
 
@@ -2468,11 +2471,12 @@ Assert_spec_reviews_change_no_figure_of_the_review_test()
 
 - [ ] Commit `<KEY> Model benchmark: the spec review leaderboard`.
 
-### Task 75: The planted specs (criterion 54; data)
+### Task 75: The planted specs (criterion 54)
 
-**Files:** Create `tools/model-bench/tickets/<name>/spec-planted-<n>.diff` and `.md` of the four review tickets. Needs Tasks 68 and 70.
+**Files:** Create `tools/model-bench/tickets/<name>/spec-planted-<n>.diff` and `.md` of the four review tickets; modify `Authoring/SelfTest.cs`, `SelfTestTests.cs`. Needs Tasks 68 and 70.
 
 - [ ] Plant one error in a copy of the approved spec per case, with its line. A fresh reviewer confirms the 8 cases and the 4 clean specs (criterion 54).
+- [ ] The self-test asks the spec cases of the four review tickets, as it asks their review cases (`Authoring/SelfTest.cs`, `SelfTestTests.cs`).
 - [ ] `-- --self-test`. Expected: the spec cases `Ready`.
 - [ ] Commit `<KEY> Model benchmark: planted specs`.
 
@@ -2866,3 +2870,40 @@ Assert_the_report_shows_the_minutes_per_run()
 - [ ] **Step 3:** implement; the same run and the existing tests above pass.
 - [ ] **Step 4:** README, "The report": one line on the two additions.
 - [ ] **Step 5:** commit `SFGR-645: The report shows how full each local run's context got`.
+
+## SFGR-662: context size of local models
+
+Small change, one PR. Paths are below `tools/model-bench/`.
+
+**Design:**
+- `ContextSize` (new, `ModelBench/Local`): the minimum, and `ThrowIfTooSmallAsync(models)`, which loads each local model with `OllamaServer.LoadAsync` and throws one `InvalidOperationException` naming all that are too small. `RunAsync` already prints it as `Stopped: ...`.
+- `CommandLine` calls it before the start check in the calls of setups and stages (their local roles) and the review test, and in the rehearsal before its first run. A later call that starts local sessions does the same.
+
+**Slices:**
+1. The runner refuses a too small context (Task 88) - tests: 66, 67, 68
+
+Task 88 comes before Tasks 63A and 72, which add their calls to its test.
+
+### Task 88: Refuse a too small context (criteria 66 to 68)
+
+The spec test and the spec review test have no command yet: this task does not prove criterion 66 for them, Tasks 63A and 72 do.
+
+**Files:**
+- Create: `ModelBench/Local/ContextSize.cs`
+- Modify: `ModelBench/CommandLine.cs`, `ModelBench/CommandLine.Rehearsal.cs`, `README.md`
+- Test: `ContextSizeTests.cs` (new), `Mocks/MockModelServer.cs` (the loaded size becomes settable)
+- Existing tests: `OllamaServerTests`, `StartCheckCallTests`, `RehearsalTests`
+
+- [ ] **Step 1: Failing tests**
+
+```csharp
+Assert_a_call_stops_before_any_session_when_a_local_model_has_a_small_context() // theory: setup, local reviewer of a Claude writer, screen, review test,
+                                                                                 // rehearsal; names model, size, 64000 and how to set a larger size
+Assert_a_call_runs_with_a_context_of_the_minimum()                              // 64000, part on the processor
+Assert_a_call_of_claude_models_asks_no_model_server()
+```
+
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*ContextSizeTests'`: the new tests fail.
+- [ ] **Step 3:** implement; the same run and the existing tests above pass.
+- [ ] **Step 4:** README, "Local models": the minimum and how to set the size in Ollama.
+- [ ] **Step 5:** commit `SFGR-662: Model benchmark: a run needs a large enough context`.

@@ -12,6 +12,7 @@ public sealed class SlowestClassesFirst : ITestCollectionOrderer
         typeof(ReviewTestTests),
         typeof(SharedReviewTestTests),
         typeof(FinalsTests),
+        typeof(FinalsFallbackTests),
         typeof(BubblewrapRunTests),
         typeof(GraderTests),
         typeof(ScreenTests),
