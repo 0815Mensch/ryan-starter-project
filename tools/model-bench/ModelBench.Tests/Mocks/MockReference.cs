@@ -34,6 +34,8 @@ internal sealed class MockReference : IDisposable
 
     public string Review { get; init; } = MockReviewedRun.FindsNothing;
 
+    public Queue<string> EarlierReviews { get; init; } = new Queue<string>();
+
     public string ExtraFile { get; init; } = "";
 
     public string FixReply { get; init; } = "Done.";
@@ -130,10 +132,12 @@ internal sealed class MockReference : IDisposable
             MockReviewedRun.Finish(
                 session: request.Role == Role.Writer ? MockReviewedRun.WriterSession : "review",
                 model: request.ExactModel,
-                reply: request.Role == Role.Writer ? ReplyOfWriter(request) : Review));
+                reply: request.Role == Role.Writer ? ReplyOfWriter(request) : ReplyOfReviewer()));
     }
 
     private string ReplyOfWriter(SessionRequest request) => request.ResumeId.Length > 0 ? FixReply : Reply;
+
+    private string ReplyOfReviewer() => EarlierReviews.TryDequeue(out string? review) ? review : Review;
 
     private void Write(string copy)
     {

@@ -39,6 +39,6 @@ Findings:
 
 Verdict: Clean
 
-The last line is `Verdict: Not clean` instead if any finding is Critical or Important.
+The last line is `Verdict: Not clean` instead if any finding is Critical or Important. After `Verdict: Clean` the writer still fixes the Minor findings, and no review follows that fix.
 
 The ticket, the check and the change:

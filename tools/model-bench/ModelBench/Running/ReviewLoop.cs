@@ -24,24 +24,46 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
             }
 
             last = new Reviewed(last.Rounds + 1, ReviewVerdicts.Read(findings)) { Reply = last.Reply };
-            if (last.Verdict != ReviewVerdict.NotClean || last.Rounds == inputs.MaxReviews)
+            AfterReview next = ChooseAfter(inputs, last, findings);
+            if (next == AfterReview.Stop)
             {
                 return last;
             }
 
-            SessionOutcome fix = await inputs.Writer.AskAsync(
-                WriterBrief.WriteFix(files, inputs.Setup, findings));
-            last = last with { Reply = inputs.Setup.UsesSkills ? ReplyLine.ReadFrom(fix, inputs.Setup.Method) : null };
-            if (fix is not Completed)
+            ReviewOutcome fixedUp = await FixAsync(inputs, last, findings);
+            if (fixedUp is not Reviewed done || next == AfterReview.FixAndStop || done.Reply is Blocked)
             {
-                return new Ended(last.Rounds, last.Verdict, fix) { Reply = last.Reply };
+                return fixedUp;
             }
 
-            if (last.Reply is Blocked)
-            {
-                return last;
-            }
+            last = done;
         }
+    }
+
+    private static AfterReview ChooseAfter(ReviewInputs inputs, Reviewed last, string findings)
+    {
+        if (inputs.IsReviewOnly)
+        {
+            return AfterReview.Stop;
+        }
+
+        return last.Verdict switch
+        {
+            ReviewVerdict.NotClean when last.Rounds < inputs.MaxReviews => AfterReview.FixAndReview,
+            ReviewVerdict.Clean when ReviewFindings.Read(findings).Any(found => found.Severity == Severity.Minor)
+                => AfterReview.FixAndStop,
+            _ => AfterReview.Stop,
+        };
+    }
+
+    private async Task<ReviewOutcome> FixAsync(ReviewInputs inputs, Reviewed last, string findings)
+    {
+        SessionOutcome fix = await inputs.Writer.AskAsync(
+            WriterBrief.WriteFix(files, inputs.Setup, last.Verdict, findings));
+        Reply? reply = inputs.Setup.UsesSkills ? ReplyLine.ReadFrom(fix, inputs.Setup.Method) : null;
+        return fix is Completed
+            ? last with { Reply = reply }
+            : new Ended(last.Rounds, last.Verdict, fix) { Reply = reply };
     }
 
     private async Task<SessionOutcome> ReviewAsync(ReviewInputs inputs)
@@ -67,6 +89,8 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
 public sealed record ReviewInputs(Ticket Ticket, Setup Setup, RoleSession Writer, int MaxReviews, RunRecord Record)
 {
     public Reply? FirstReply { get; init; }
+
+    public bool IsReviewOnly { get; init; }
 }
 
 public abstract record ReviewOutcome(int Rounds, ReviewVerdict Verdict)
@@ -80,3 +104,10 @@ public sealed record Reviewed(int Rounds, ReviewVerdict Verdict) : ReviewOutcome
 }
 
 public sealed record Ended(int Rounds, ReviewVerdict Verdict, SessionOutcome Why) : ReviewOutcome(Rounds, Verdict);
+
+internal enum AfterReview
+{
+    Stop,
+    FixAndReview,
+    FixAndStop,
+}

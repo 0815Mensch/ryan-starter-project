@@ -77,7 +77,7 @@ Fable at high effort solves the ticket [with skills](#with-skills) as a continuo
 
 1. The solver never replied `BLOCKED`.
 2. The work passes both grades, and [no call got through](#paths-outside-its-folder) to a path outside its folder.
-3. A review, at the latest the fourth, ends with `Verdict: Clean`.
+3. A review, at the latest the fourth, ends with `Verdict: Clean`. The solver then fixes its Minor findings, and no review follows.
 4. The stored change alone, on a fresh start, passes both grades too.
 
 Else the old `reference.diff` is deleted, the runner says that a person has to look, and the exit code is 1. A usage limit is waited out, [as for a run](#how-a-run-ends), and the ticket is solved again. A stop leaves the old one. After a `BLOCKED` reply there is no further review. Transcripts and the whole change are kept under `bench-results/references/`, apart from the runs. Test the new reference with [the self-test](#test-the-tickets) and read it.
@@ -92,7 +92,7 @@ With a setup such as `haiku@low/opus@high`, the work is reviewed before it is gr
 2. A new session of the reviewer gets [review.md](review.md), the ticket, the result of the check and the change. It works in a folder of its own, with a duplicate of the copy without its links, and a guard of its own. What it changes there is thrown away.
 3. If its last line is `Verdict: Not clean`, the writer's session goes on with the review and fixes the Critical and Important findings. Then it starts again at 1.
 
-It ends with `Verdict: Clean`, with a last line that is neither of the two (`Unreadable`), or with the fifth review: the writer fixes at most 4 times. Then the work is graded as always. The verdict does not decide whether the run passes.
+It ends with `Verdict: Clean`, with a last line that is neither of the two (`Unreadable`), or with the fifth review: the writer fixes at most 4 times after `Not clean`. A `Clean` review with Minor findings, also the fifth, goes to the writer's session once to fix them, and no review follows. Then the work is graded as always. The verdict does not decide whether the run passes.
 
 The limits of a session hold for each review, and for the writer and all its fixes together. A reviewer that reaches a limit fails the run as the writer would, and a [hole in the guard](#paths-outside-its-folder) it gets through throws the run out too. A fix that runs out of the writer's time before its first answer counts as the time cap. A setup that names the same model twice is a self-review, in a fresh session too.
 
@@ -102,7 +102,7 @@ With `+skills`, as in `haiku@low+skills`, the model works with this repository's
 
 - [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md` without the master session's start line and first-session section, the skills with their agent files and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
 - The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It follows the full workflow, with spec, plan and every review. Left out is only what cannot exist here: pull request, CI, tracker, merge and answers. A writer under the shell list (a Claude model without `--builds bwrap`) is also told what to do instead of a command its shell refuses.
-- Its reviews are the workflow's own, inside the work. The bench review does not follow.
+- Its reviews are the workflow's own, inside the work. The bench review does not follow. In a handoff and a continuous run, `reviewing-work` says what happens to the Minor findings of a clean review, and the runner adds nothing.
 - The writer's last line is `READY` or `BLOCKED <what it needs>`, in a handoff also `REVIEW <kind>; <spec path>; <range>`. The runner stores the last one of the run and answers no `BLOCKED`. The work is graded as always.
 - [Its shell may run more](#what-its-shell-may-run).
 - The limits hold for the whole run, all its sessions and subagents together: 6 times `--max-turns` and 4 times `--session-minutes`. Every request to the model counts as a turn. At the first request past the cap the runner stops the session. In [the review test](#the-review-test) this holds for each review with skills.

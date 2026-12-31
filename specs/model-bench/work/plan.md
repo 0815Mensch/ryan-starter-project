@@ -2576,7 +2576,7 @@ Assert_the_report_shows_false_alarms_and_valid_findings_apart()
 
 **Files:**
 - Modify: `Running/{ReviewLoop,ReviewPrompts,WriterBrief,ReviewTest}.cs`, `ModelBench.csproj` (embeds `Running/ReviewFindings.cs`, so a run's key covers how Minor findings are found), `../review.md`, `../README.md`
-- Test: `ReviewLoopTests.cs`, `HandoffLoopTests.cs`, `ReferenceTests.cs`, `RunKeyTests.cs`
+- Test: `MinorFindingsTests.cs`, `ReviewTestTests.MinorFindings.cs`, `RunKeyTests.cs`, `Mocks/{MockReviewedRun,MockReference}.cs`
 
 **Interfaces:**
 - Consumes: `ReviewFindings.Read`, `ReviewVerdicts.Read`.
@@ -2585,12 +2585,15 @@ Assert_the_report_shows_false_alarms_and_valid_findings_apart()
 - [ ] Tests:
 
 ```csharp
-Assert_a_clean_review_with_minor_findings_gets_one_fix_and_no_review()   // also at the last allowed review
-Assert_a_clean_first_review_ends_the_loop()                              // as before: no findings, no fix
-Assert_the_review_test_asks_nobody_to_fix_minor_findings()
-Assert_a_reference_gets_the_minor_findings_of_the_fourth_review()
+Assert_minor_findings_of_a_clean_review_go_back_once_and_no_review_follows()
+Assert_minor_findings_also_go_back_after_the_last_allowed_review()
+Assert_the_minor_fix_has_only_what_is_left_of_the_writers_limits()
+Assert_minor_findings_without_a_readable_verdict_get_no_fix()
 Assert_the_next_writer_gets_the_minor_findings_and_no_review_follows()   // handoff
+Assert_a_reference_gets_the_minor_findings_of_the_fourth_review()
+Assert_the_review_test_asks_nobody_to_fix_minor_findings()
 Assert_a_changed_source_of_the_review_gives_a_new_key_only_with_a_reviewer("ReviewFindings.cs")
+Assert_a_clean_first_review_ends_the_loop()                              // exists (ReviewLoopTests): no findings, no fix
 ```
 
 - [ ] Commit `SFGR-644: A clean review's Minor findings go back to the writer`.

@@ -15,6 +15,9 @@ internal sealed class MockReviewedRun : IDisposable
 
     public const string FindsNothing = "Findings:\n- none\n\nVerdict: Clean";
 
+    public const string FindsSomethingSmall =
+        "Findings:\n- Minor: src/Toolshed/Fee.cs:4: The name is unclear.\n\nVerdict: Clean";
+
     public const int TurnsOfACall = 3;
 
     public const int TokensOfACall = 10;
