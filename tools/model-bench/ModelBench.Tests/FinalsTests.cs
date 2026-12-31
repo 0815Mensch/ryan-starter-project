@@ -23,15 +23,15 @@ public sealed class FinalsTests : IDisposable
         FinalsRefused missing = Assert.IsType<FinalsRefused>(await _finals.RunAsync(Wrappers));
         await _finals.RunSecondStageAsync(Wrappers);
         _finals.Change(
-            run => run.Is(Wrapper.OpenCode, ReviewMethod.WithoutSkills) && run.Ticket == FirstStage.TicketNames[0],
+            run => run.Is(Wrapper.OpenCode, ReviewMethod.WithoutSkills) && run.Ticket == ScreenTickets.Names[0],
             run => run with { Key = run.Key with { Shared = "old" } });
         int screened = _finals.Sessions;
 
         FinalsRefused outdated = Assert.IsType<FinalsRefused>(await _finals.RunAsync(Wrappers));
 
-        Assert.Contains("gpt-oss=20b@nothink+skills on 1-1-due-day-fee", missing.Why, StringComparison.Ordinal);
-        Assert.DoesNotContain("gpt-oss=20b@nothink on 1-1-due-day-fee", missing.Why, StringComparison.Ordinal);
-        Assert.Contains("gpt-oss=20b@nothink~opencode on 1-1-due-day-fee", outdated.Why, StringComparison.Ordinal);
+        Assert.Contains("gpt-oss=20b@nothink+skills on 2-1-opening-hours", missing.Why, StringComparison.Ordinal);
+        Assert.DoesNotContain("gpt-oss=20b@nothink on 2-1-opening-hours", missing.Why, StringComparison.Ordinal);
+        Assert.Contains("gpt-oss=20b@nothink~opencode on 2-1-opening-hours", outdated.Why, StringComparison.Ordinal);
         Assert.Equal(screened, _finals.Sessions);
     }
 
@@ -177,7 +177,7 @@ public sealed class FinalsTests : IDisposable
         FinalsDone done = Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
 
         Assert.True(done.HasEveryRun);
-        Assert.All(FirstStage.TicketNames, ticket =>
+        Assert.All(ScreenTickets.Names, ticket =>
         {
             Assert.Equal([1, 2, 3], _finals.ListRepeats(Wrapper.ClaudeCode, ReviewMethod.WithoutSkills, ticket));
             Assert.Equal([1, 2, 3], _finals.ListRepeats(Wrapper.ClaudeCode, ReviewMethod.Handoff, ticket));
@@ -187,13 +187,25 @@ public sealed class FinalsTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_the_stages_and_finals_run_the_screen_tickets()
+    {
+        await _finals.ScreenAsync(Wrappers);
+        await _finals.RunAsync(Wrappers, Wrapper.OpenCode);
+
+        string[] screen = ["2-1-opening-hours", "3-1-tool-condition", "3-3-loan-limit", "4-1-reservation-queue"];
+        IReadOnlyList<RunResult> runs = _finals.ReadRuns();
+        Assert.All([runs.Where(run => run.Repeat == 1), runs.Where(run => run.Repeat > 1)], half =>
+            Assert.Equal(screen, half.Select(run => run.Ticket).Distinct().Order(StringComparer.Ordinal)));
+    }
+
+    [Fact]
     public async Task Assert_a_finalist_without_subagents_runs_no_continuous_worker()
     {
         await _finals.ScreenAsync(Wrappers);
 
         Assert.IsType<FinalsDone>(await _finals.RunAsync(Wrappers, Wrapper.OpenCode));
 
-        Assert.All(FirstStage.TicketNames, ticket =>
+        Assert.All(ScreenTickets.Names, ticket =>
         {
             Assert.Equal([1, 2, 3], _finals.ListRepeats(Wrapper.OpenCode, ReviewMethod.Handoff, ticket));
             Assert.Empty(_finals.ListRepeats(Wrapper.OpenCode, ReviewMethod.Continuous, ticket));

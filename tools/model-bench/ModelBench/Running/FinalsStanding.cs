@@ -48,7 +48,7 @@ public sealed record FinalsStanding(
         };
 
     public int CountWanted(Wrapper wrapper, ModelChoice model, ReviewMethod method) =>
-        ListRepeats(wrapper, model, method).Count * FirstStage.TicketNames.Count;
+        ListRepeats(wrapper, model, method).Count * ScreenTickets.Names.Count;
 
     public IReadOnlyList<RunResult> Select(Wrapper wrapper, ModelChoice model, ReviewMethod method)
     {

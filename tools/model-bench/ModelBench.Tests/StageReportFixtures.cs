@@ -46,7 +46,7 @@ internal static class StageReportFixtures
         ModelChoice writer = model ?? Oss;
         TokenCount used = TokenCount.Zero with { Input = tokens, Output = 7, CacheRead = 9 };
         string setup = Call(wrapper).CreateSetup(writer, wrapper).FolderName;
-        return FirstStage.TicketNames.Select((ticket, index) => Template with
+        return ScreenTickets.Names.Select((ticket, index) => Template with
         {
             Ticket = ticket,
             Setup = setup,

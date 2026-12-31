@@ -112,7 +112,7 @@ public sealed class FinalsReportTests
         string setup = StageCall.CreateSetup(model, Wrapper.ClaudeCode, method).FolderName;
         int[] repeats = [1, 2, 3];
         return repeats
-            .SelectMany(repeat => FirstStage.TicketNames.Select(ticket => (ticket, repeat)))
+            .SelectMany(repeat => ScreenTickets.Names.Select(ticket => (ticket, repeat)))
             .Select((run, index) => Template with
             {
                 Ticket = run.ticket,
