@@ -92,6 +92,7 @@ public sealed partial class WorkflowFollowedTests
         object[] said =
         [
             new { type = "tool_use", name = "SubagentHandback", input = new { message = "Verdict: Not clean" } },
+            new { type = "tool_use", name = "Write", input = new { content = "Verdict: Clean" } },
         ];
         object[] text = [new { type = "text", text = "Findings: none.\nVerdict: Clean\nagentId: 1" }];
         object[] results =

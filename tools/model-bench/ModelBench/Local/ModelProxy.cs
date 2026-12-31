@@ -149,7 +149,7 @@ public sealed class ModelProxy : IAsyncDisposable
     private async Task PassOnAsync(HttpContext context, ModelApi api, JsonObject call)
     {
         _log.SeePassedOn(api, call);
-        string review = _tally.SeeConversationAndFindReview(call);
+        string review = _tally.SeeConversationAndFindReviewPrompt(call);
         Uri target = new Uri(_settings.Server, context.Request.Path.Value + context.Request.QueryString.Value);
         using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, target);
         request.Content = new StringContent(call.ToJsonString(), Encoding.UTF8, MediaTypeNames.Application.Json);

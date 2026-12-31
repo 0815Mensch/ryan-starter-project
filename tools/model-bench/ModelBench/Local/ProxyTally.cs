@@ -38,7 +38,7 @@ internal sealed class ProxyTally(int contextSize)
         }
     }
 
-    public string SeeConversationAndFindReview(JsonObject call)
+    public string SeeConversationAndFindReviewPrompt(JsonObject call)
     {
         string review = "";
         foreach (string prompt in ReadOpeningTexts(call["messages"] ?? call["input"]).Where(ReviewPrompt.OpensAReview))
