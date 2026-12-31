@@ -182,10 +182,14 @@ Numbers 39 and 40 follow criterion 38.
   - its last reply is `READY`, or `BLOCKED` at the review limit (below);
   - its change holds a spec file under `specs/`;
   - it had the reviews of its size (asked for in a handoff, started as subagents in a continuous run), each finished.
+
+  How the reviews count:
+
   - **Sizes.** A small change, under 200 changed lines, not counting tests and `.md` files, needs `spec` and `combined`; a larger one needs `spec`, `plan`, a code review and `final`, and a small change that had these counts too (30 Dec 2026). The code review is `code` with `security`, as `reviewing-work` asks for a change that is not `combined`; where there is no `code` pass, a larger change needs two `combined` reviews, one for each of two slices or more.
   - **Finished.** A review is finished when it ended clean or reached the limit of 5 passes, its first pass, its `fix` passes and, for `code`, the `security` review counted together. A finding fixed word for word without a `fix` pass leaves its review not clean, as the runner cannot tell it from another fix. For a wrapper read at the proxy, two reviews with the same prompt count as one.
   - **At the limit.** A run whose last review is not clean at its fifth pass and that ends `BLOCKED` there followed the workflow if the reviews of its size up to that one are there and finished: a fifth pass that is not clean never makes a run not followed (SFGR-618).
-  - Rankings with skills count runs that passed and followed; reports show passed but not followed in a column of its own. The one-ticket trial uses the same flag.
+
+  Rankings with skills count runs that passed and followed; reports show passed but not followed in a column of its own. The one-ticket trial uses the same flag.
 
 ### Records and the campaign
 - [ ] 42. Given a run, then its sessions and the run store their wall time; a local run also stores Ollama's version, and the proxy writes one line per request: path, prompt tokens, output tokens, milliseconds, status (at most 10,000 lines per session, then a count of the rest; a path is cut at 200 characters). Reports name differing Ollama versions.
