@@ -26,7 +26,6 @@ public static partial class WorkflowFollowed
         List<Review> made = JoinPasses(reviews);
         Review? stoppedAt = reply is Blocked && made is [.., { IsStopped: true } last] ? last : null;
         return (reply is Ready || stoppedAt is not null)
-            && Array.Exists(files, file => file.IsSpec)
             && HasReviews(made, countedLines >= LargerChangeLines, stoppedAt);
     }
 
@@ -62,8 +61,7 @@ public static partial class WorkflowFollowed
     {
         Stage last = stoppedAt is null ? Stage.Final : StageOf(stoppedAt);
         bool hasSmallSet = !isLarger && (last < Stage.Code || HasFinished(reviews, ReviewKind.Combined));
-        return HasFinished(reviews, ReviewKind.Spec)
-            && (hasSmallSet || HasLargerSet(reviews, last, stoppedAt));
+        return hasSmallSet || HasLargerSet(reviews, last, stoppedAt);
     }
 
     private static bool HasLargerSet(List<Review> reviews, Stage last, Review? stoppedAt) =>
@@ -107,7 +105,6 @@ public static partial class WorkflowFollowed
         Match path = moved.Success ? moved : UnmovedFile().Match(section);
         return new ChangedFile(
             path.Groups["path"].Value,
-            IsDeleted: Array.Exists(lines, line => line.StartsWith("deleted file mode ", StringComparison.Ordinal)),
             ChangedLines: lines
                 .SkipWhile(line => !line.StartsWith("@@", StringComparison.Ordinal))
                 .Count(line => line is ['+' or '-', ..]));
@@ -147,10 +144,8 @@ public static partial class WorkflowFollowed
         }
     }
 
-    private sealed record ChangedFile(string Path, bool IsDeleted, int ChangedLines)
+    private sealed record ChangedFile(string Path, int ChangedLines)
     {
-        public bool IsSpec => !IsDeleted && IsMarkdown && Path.StartsWith("specs/", StringComparison.Ordinal);
-
         public bool CountsForSize => !IsMarkdown && !Path.StartsWith("tests/", StringComparison.Ordinal);
 
         private bool IsMarkdown => Path.EndsWith(".md", StringComparison.Ordinal);
