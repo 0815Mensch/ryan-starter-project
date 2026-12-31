@@ -52,5 +52,13 @@ unguarded_steps=$(awk -v guard="$skip_guard" '
   END { if (!steps) print "no step follows the decision" }
 ' "$ci_file")
 [ -z "$unguarded_steps" ] || fail "CI: a skipping part still runs: $unguarded_steps"
+while IFS= read -r wiring_line; do
+  grep -qxF -- "$wiring_line" "$ci_file" || fail "CI: the decision to skip lacks: $wiring_line"
+done <<'EOF'
+          fetch-depth: 2
+          CHECK_BENCH_PR_HEAD: ${{ github.base_ref == 'main' && github.event.pull_request.head.sha || '' }}
+          skipped=$(sh .githooks/select-tests.sh)
+          echo "skipped=$skipped" | tee -a "$GITHUB_OUTPUT"
+EOF
 
 unset HOOK_LOG

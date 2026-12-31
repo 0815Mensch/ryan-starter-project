@@ -34,9 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The next step compares the two parents of the checked out commit.
           fetch-depth: 2
-      # On a pull request into main that changes nothing the benchmark tests read, their two parts stop here.
       - id: bench
         if: matrix.part != 'rest'
         env:

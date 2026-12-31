@@ -91,7 +91,6 @@ expect_due_for() {
   write_file "$file"
   expect_due "$file differs" "$@"
 }
-# As GitHub checks out a pull request: its head merged into its base.
 check_out_pull_request() {
   base=${1:-origin/main}
   git add --all
@@ -173,7 +172,6 @@ write_file tools/shared/GitHub.cs
 # shellcheck disable=SC2086
 expect_due 'the README with a shared tool file' model-bench $starter_tool_tests
 
-# Split on purpose: one word per file.
 for file in $read_by_every_test; do
   return_to_main_files
   write_file "$file"
@@ -236,10 +234,8 @@ for mark in assume-unchanged skip-worktree; do
   git update-index "--no-$mark" README.md
 done
 
-# CI sets both.
 CHECK_ALL_TESTS=yes
 export CHECK_ALL_TESTS
-# Split on purpose: one word per file.
 for file in $read_by_every_test \
   tools/model-bench/ModelBench/Program.cs \
   tools/shared/GitHub.cs \

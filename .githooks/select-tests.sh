@@ -135,7 +135,6 @@ is_any_changed() {
   return 1
 }
 
-# CHECK_BENCH_PR_HEAD lets CI skip the benchmark tests alone, although it sets CHECK_ALL_TESTS.
 if [ -n "${CHECK_BENCH_PR_HEAD-}" ]; then
   list_files=list_pull_request_files skippable_tests=model-bench
 else
