@@ -142,7 +142,10 @@ public sealed class ReviewTest
             planned.Setup,
             HoldCopy(copy, record),
             MaxReviews: 1,
-            record);
+            record)
+        {
+            IsReviewOnly = true,
+        };
         return await _loop.RunAsync(inputs);
     }
 

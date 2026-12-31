@@ -11,6 +11,14 @@ public static partial class ReviewFindings
             match.Groups["text"].Value.Trim())),
     ];
 
+    public static bool HasMinor(string text) =>
+        Read(NoMinorPattern().Replace(text, "")).Any(found => found.Severity == Severity.Minor);
+
+    [GeneratedRegex(
+        @"\bminor([ \t]+findings)?[*_]*:[\s*_(-]*none\W*$",
+        RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.ExplicitCapture)]
+    private static partial Regex NoMinorPattern();
+
     [GeneratedRegex(
         @"^[ \t*_-]*(findings[*_]*:[*_]*[ \t]*)?(\d+[.)][ \t*_]*)?"
         + @"(?<severity>critical|important|minor)\b[*_]*:?[*_]*[ \t]*(?<text>[^\s*].*)$",

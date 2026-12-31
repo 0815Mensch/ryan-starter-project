@@ -64,9 +64,9 @@ public static partial class WriterBrief
                 match => Fill(match.Groups["name"].Value, ticket, setup, place))
             : $"{files.ReadPrompt("writer.md")}\n\n{ticket.Text}";
 
-    public static string WriteFix(RepositoryFiles files, Setup setup, string findings)
+    public static string WriteFix(RepositoryFiles files, Setup setup, ReviewVerdict verdict, string findings)
     {
-        string fix = ReviewPrompts.WriteFix(findings);
+        string fix = ReviewPrompts.WriteFix(verdict, findings);
         return setup.UsesSkills ? $"{fix}\n\n{ReadReplyLine(files, setup)}" : fix;
     }
 

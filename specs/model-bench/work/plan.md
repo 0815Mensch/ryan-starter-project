@@ -34,7 +34,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 | Stage | Tasks, in order | Ends with | Needs |
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026; it now also waits for what Task 23R names) | Any computer with Claude Code signed in |
-| 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
+| 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 and 81 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 54, 55, 56, 58, then 59 to 63, 63A, 64 to 67, 67A, 78, 68 (the user approves the specs), 69, then 80, 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | The review test and spec review test runs; their tasks are done in stage 3 (24A, 24B, 50; 70 to 75 after Task 68; 79 after Task 73 and before Task 74; 76 after Task 74); 77 is done before Task 36 | The review test, without and with skills, and the spec review test | The PC for local models |
 | Last | 36, in two parts that may run side by side: C (cloud, all-Claude setups, `--builds bwrap`) and P (PC, setups with a local model) | The full run and Fable's comparison | P: the PC. C: a cloud session |
@@ -2240,6 +2240,8 @@ Assert_a_reviewer_of_a_writing_run_gets_no_ticket_line()
 Assert_a_spec_run_records_whether_its_spec_review_finished()
 ```
 
+Criterion 59 needs nothing more for the spec test: every review of a handoff goes to the next writer session. The spec test and `--reference-spec` (Task 65) are not built yet.
+
 - [ ] Commit `<KEY> Model benchmark: spec test by handoff`.
 
 ### Task 65: Fable writes a reference spec (criterion 49)
@@ -2257,6 +2259,7 @@ Assert_a_spec_run_records_whether_its_spec_review_finished()
 ```csharp
 Assert_a_clean_spec_is_stored_in_the_ticket_folder()
 Assert_fable_fixes_and_a_fresh_session_reviews_again()
+Assert_minor_findings_of_the_clean_review_go_back_once_before_the_spec_is_stored()  // criterion 59
 Assert_4_reviews_not_clean_a_blocked_reply_or_no_file_store_nothing()
 Assert_an_existing_spec_is_never_overwritten()
 Assert_the_writer_and_its_reviewers_get_the_limits_of_a_reference_spec()
@@ -2592,6 +2595,34 @@ Assert_the_block_is_that_of_criterion_58()                     // TicketNotes.Li
 - [ ] **Step 3: Implement**, run the tests to green.
 - [ ] **Step 4:** README: the first stage's and the finals' report paragraphs say that the report lists what each ticket tests.
 - [ ] **Step 5:** commit `SFGR-630: The screen and finals reports say what each ticket tests`.
+
+### Task 81: A clean review's Minor findings go back to the writer (criterion 59)
+
+**Files:**
+- Modify: `Running/{ReviewLoop,ReviewPrompts,WriterBrief,ReviewTest}.cs`, `ModelBench.csproj` (embeds `Running/ReviewFindings.cs`, so a run's key covers how Minor findings are found), `../review.md`, `../README.md`
+- Test: `MinorFindingsTests.cs`, `ReviewTestTests.MinorFindings.cs`, `RunKeyTests.cs`, `Mocks/{MockReviewedRun,MockReference}.cs`
+
+**Interfaces:**
+- Consumes: `ReviewFindings.Read`, `ReviewVerdicts.Read`.
+- Produces: `ReviewInputs.IsReviewOnly`, set by the review test, which asks nobody to fix.
+
+- [ ] Tests:
+
+```csharp
+Assert_minor_findings_of_a_clean_review_go_back_once_and_no_review_follows()
+Assert_minor_findings_also_go_back_after_the_last_allowed_review()
+Assert_the_minor_fix_has_only_what_is_left_of_the_writers_limits()
+Assert_minor_findings_without_a_readable_verdict_get_no_fix()
+Assert_a_minor_line_that_says_none_starts_no_session(line)
+Assert_a_minor_finding_that_starts_with_none_is_fixed()
+Assert_the_next_writer_gets_the_minor_findings_and_no_review_follows()   // handoff
+Assert_a_reference_gets_the_minor_findings_of_the_fourth_review()
+Assert_the_review_test_asks_nobody_to_fix_minor_findings()
+Assert_a_changed_source_of_the_review_gives_a_new_key_only_with_a_reviewer("ReviewFindings.cs")
+Assert_a_clean_first_review_ends_the_loop()                              // exists (ReviewLoopTests): no findings, no fix
+```
+
+- [ ] Commit `SFGR-644: A clean review's Minor findings go back to the writer`.
 
 ## After the last task
 

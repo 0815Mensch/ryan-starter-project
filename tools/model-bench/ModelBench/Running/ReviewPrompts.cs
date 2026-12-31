@@ -23,16 +23,21 @@ public static class ReviewPrompts
         </change>
         """;
 
-    public static string WriteFix(string findings) =>
-        $"""
-        Someone reviewed your work. The review:
+    public static string WriteFix(ReviewVerdict verdict, string findings)
+    {
+        string asked = verdict == ReviewVerdict.Clean
+            ? "Fix the Minor findings. No further review follows."
+            : "Fix the Critical and Important findings.";
+        return $"""
+            Someone reviewed your work. The review:
 
-        <review>
-        {MakePathsRelative(findings).TrimEnd()}
-        </review>
+            <review>
+            {MakePathsRelative(findings).TrimEnd()}
+            </review>
 
-        Fix the Critical and Important findings. How to work and how to end is still as the first message says.
-        """;
+            {asked} How to work and how to end is still as the first message says.
+            """;
+    }
 
     public static string MakePathsRelative(string text) =>
         Regex.Replace(
