@@ -45,6 +45,7 @@ Never work around a refusal.
 - A session sends the coordinating session no messages (AGENTS.md, "Dispatched sessions"): its last turn ends with one line, as "Prompt" below says.
 - The coordinating session answers only when an answer is needed, and collects follow-ups into one message.
 - The coordinating session checks on its sessions, not on their transcripts.
+  - Routine check, first: one line per open PR, `gh api 'repos/{owner}/{repo}/pulls?state=open' --jq '.[] | "#\(.number) \(.head.sha[0:7]) \(.updated_at)"'`. Read `get_session` only for a PR that has not moved since the last check, is missing from the list, or is overdue.
   - How: `list_sessions` with `children` true, paged with `after_id` until `has_more` is false (it lists only sessions this session created).
   - How a session's last turn ended: `list_events` with `kinds` `["result"]` and `limit` 100, which holds its line.
   - `status_bucket` from `get_session` says working, blocked, review_ready, completed or failed.
@@ -67,12 +68,12 @@ Read [daily-check.md](daily-check.md) once a day, for the comments on open pull 
 
 Cost is calls times context.
 
-- Read a session's state and context size with `get_session`; use `list_events` only when `get_session` does not give what is needed.
+- Routine checks start from the one-line-per-PR `gh` read ("Messages and reports"); read a session's state and context size with `get_session` only when that read does not settle it, and use `list_events` only when `get_session` does not give what is needed.
 - Load a skill from one repository only, not every copy of it.
 - One session per story; the next story gets a fresh one.
 - A session's context is compacted automatically when it fills: no session hands over to a fresh one.
 - Never load whole session lists or transcripts when one field is needed.
-- To change an artifact page, do not read all of it again: publish from its source kept as a file, with the version of your last publish as `base_version`, or read only the part (`read_artifact` with `offset` and `limit`) and use `edit_version`, then change the kept file too.
+- To change a large page or file already read, do not read it whole again: get its current version, then edit by unique text. For a file, read only the part needed. For an artifact page, publish from its source kept as a file, with the version of your last publish as `base_version`, or read only the part (`read_artifact` with `offset` and `limit`) and use `edit_version`, then change the kept file too.
 - Leave diffs to the reviewers: the coordinating session reads one only where "Merging" requires it, once per checked commit.
 
 ## Lead developer
