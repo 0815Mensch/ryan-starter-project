@@ -41,6 +41,7 @@ public sealed class ContextSizeTests : IDisposable
     [InlineData($"{Local}+skills")]
     [InlineData($"{Local}+skills", "--ticket", MockRepository.TicketName)]
     [InlineData($"haiku/{Local}+skills")]
+    [InlineData("--spec-test", $"{Local}+skills-continuous")]
     [InlineData("--wrappers-skills", "claude", "--models", Local)]
     [InlineData("--finals", "claude", "--models", Local)]
     [InlineData("--review-test", $"haiku,{Local}")]
@@ -55,7 +56,7 @@ public sealed class ContextSizeTests : IDisposable
         Assert.Equal(ExitCode.Stopped, exitCode);
         Assert.Contains($"{Local} (63999 tokens)", Output, StringComparison.Ordinal);
         Assert.Contains("64000", Output, StringComparison.Ordinal);
-        Assert.Contains("the Ollama app's settings or with OLLAMA_CONTEXT_LENGTH", Output, StringComparison.Ordinal);
+        Assert.Contains("a copy of the model with a larger context built in", Output, StringComparison.Ordinal);
         Assert.Empty(_startCheck.Requests);
         Assert.Empty(_sessions.Requests);
         string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName);

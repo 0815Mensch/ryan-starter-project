@@ -8,7 +8,7 @@ The runner gives one ticket to a model, in a `claude` session without your setti
 
 ## Run it
 
-Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. A run, `--reference` and `--review-test` need the ticket's approved spec, `spec.md` in its folder: the copy holds it as `specs/<name>/spec.md`, the prompts hold or name it, and a call that lacks one stops before any session and names the tickets. From the repository root:
+Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. A run, `--reference` and `--review-test` need the ticket's approved spec, `spec.md` in its folder: the copy holds it as `specs/<name>/spec.md`, the prompts hold or name it, and a call that lacks one stops before any session and names the tickets. [The spec test](#the-spec-test) needs none. From the repository root:
 
     dotnet run --project tools/model-bench/ModelBench -- haiku@low+skills --ticket <name> --repeats 1
 
@@ -18,30 +18,39 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--wrappers-skills <list>`, `--models <list>` | Runs [the screen](#the-screen), with no setup. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken | Runs the setups |
 | `--finals <list>`, `--models <list>` | Runs [the finals](#the-finals), with no setup. Takes the same other options as the screen. One of `--wrappers-skills` and `--finals` a call | Runs the setups |
 | `--ticket <name>` | A folder of `tools/model-bench/tickets/`; give it once for each ticket. Each setup runs each of them, outside the ladder | The setups climb [the ladder](#the-ladder) |
-| `--repeats <n>` | Runs of each setup on a named ticket | 3; another number is refused without `--ticket` |
+| `--repeats <n>` | Runs of each setup on a named ticket, or of [the spec test](#the-spec-test) | 3; another number is refused without `--ticket`, except for the spec test |
 | `--max-turns <n>` | Turns of a session. [With skills](#with-skills) a whole run has 6 times as many | 200 |
 | `--session-minutes <n>` | Time of a session. With skills a whole run has 4 times as much | 60 |
 | `--build-minutes <n>` | Time of each of the two builds that grade a run, and of the check before a review | 10 |
 | `--builds <place>` | Where those builds run: `sandbox`, [in Docker Sandboxes](#builds-in-the-sandbox), `bwrap`, [in bubblewrap](#builds-in-bubblewrap), or `local`, on this computer | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
-| `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge`, `--reference` or `--self-test` | Runs the setups |
-| `--judge` | [Scores the current passing changes and their references](#score-the-changes). Then [judges which review findings name the planted defect](#match-the-findings) and [checks the findings on the clean case](#check-the-findings-on-the-clean-case). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference` or `--self-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
+| `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge`, `--reference`, `--self-test` or `--spec-test` | Runs the setups |
+| `--judge` | [Scores the current passing changes and their references](#score-the-changes). Then [judges which review findings name the planted defect](#match-the-findings) and [checks the findings on the clean case](#check-the-findings-on-the-clean-case). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference`, `--self-test` or `--spec-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
 | `--rehearse [<model>]` | Runs [the rehearsal](#the-rehearsal): one short run of each wrapper setup. Of the other options only `--list`, `--ticket`, `--max-turns`, `--session-minutes` and `--build-minutes` are taken, and no setup | Runs the setups |
 | `--review-test <list>` | Runs [the review test](#the-review-test) with each model of the comma-separated list, such as `haiku,gpt-oss:20b`. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken, and no setup | Runs the setups |
+| `--spec-test` | Runs [the spec test](#the-spec-test) with the setups, on all or the named tickets | Runs the setups |
 | `--reference` | [Writes the reference solutions](#write-a-reference) of all or the named tickets. Refused with a setup or another of these tasks | Runs the setups |
 | `--check-launch` | [Prints the hashes of what Claude Code sends first](#how-claude-code-starts), to compare computers. Takes no other option and no setup | Runs the setups |
-| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
+| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test`, `--regrade` or `--spec-test`; of the other options only `--results` matters | Runs the setups |
 
 A stored run is not run again while nothing it depends on has changed: the ticket, its approved spec and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews, for a local continuous worker also how its wrapper gets subagents. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## The start check
 
-Before the first session of a call that runs a model (setups, the screen, the finals, `--reference` and `--review-test`), the runner checks, for free, what would else show only after a paid session:
+Before the first session of a call that runs a model (setups, the screen, the finals, `--spec-test`, `--reference` and `--review-test`), the runner checks, for free, what would else show only after a paid session:
 
 1. A trivial .NET project without packages builds in the call's build place.
 2. For each mode the call's Claude sessions may have (without skills, also where only [a fallback](#runs-without-skills) may need it; with skills; with skills as one continuous session), the installed Claude Code runs one trial session against a small server inside the runner, so no model is asked and no login is needed. That server answers with one call of `dotnet restore` in the Bash tool. The session passes if it ends as completed, the guard log holds the call and the call succeeds.
 
 If one of them fails, the runner stops with `Stopped: The start check: ...` and starts no session. It checks once per call, also when every run is already stored. `--judge`, `--regrade`, `--self-test`, `--report`, `--check-launch` and `--rehearse` make no check. A local model has no trial session.
+
+## The spec test
+
+    dotnet run --project tools/model-bench/ModelBench -- --spec-test haiku@low+skills-continuous
+
+Each setup writes a spec of each ticket, or of those named with `--ticket`, 3 times or as `--repeats` says. The session gets [spec-writer.md](spec-writer.md) and works in a copy of the ticket's start that holds the ticket, and no approved spec, hidden test or reference. No code is built or graded, and `--judge` and `--report` leave these specs alone. So far only `+skills-continuous` setups work: another one is refused before anything runs.
+
+A stored spec is not made again while nothing it depends on has changed, as [a run](#run-it) is not; the approved spec is not one of those things. A failed run, such as one that wrote no spec, is stored and the call goes on; a run that stores nothing, after a stop or a hole in the guard, ends the call.
 
 ## The ladder
 
@@ -155,7 +164,7 @@ With `--builds bwrap` the shell of a Claude model may run anything, and commits 
 
 Any model name that is not one of Claude's is a model that Ollama serves, as writer, as reviewer or as both. Its level is `nothink` (usual) or `think`. Set up [the sandbox](#builds-in-the-sandbox), start Ollama and pull the model first.
 
-The context size is the one Ollama runs the model with: you set it on the server, and it may differ between models. It must be at least 64000 tokens, so Ollama's 64k setting passes. Before its first session, a call with a local model loads each of its local models, and where one has less it stops with nothing run or stored and names it. Set a larger size in the Ollama app's settings or with `OLLAMA_CONTEXT_LENGTH`.
+The context size is the one Ollama runs the model with: you set it on the server, and it may differ between models. It must be at least 64000 tokens, so Ollama's 64k setting passes. Before its first session, a call with a local model loads each of its local models, and where one has less it stops with nothing run or stored and names it. The check loads each local model under the name it is run with, so the copy with its size built in (see [Models in testing](#models-in-testing)) is the one that is checked.
 
 Each session of a local model runs in a new sandbox, and so does each fix after a review. The sandbox shares only [the work folder](#the-folder-a-model-works-in) and reaches only the runner's proxy, at port 11500. Inside, nothing is refused: there is no shell list, no guard and no path check. A Claude model in the same setup still runs on this computer, but the build place must be the sandbox: `--builds local` and `bwrap` are refused.
 
@@ -204,6 +213,20 @@ Ollama reads field names whatever their case, and runs some tools itself, such a
 
 Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Without skills Claude Code keeps the turn cap itself; with skills, and for every other wrapper, the proxy does. A prompt and an answer that together reach the context size count as the context limit.
 
+### Models in testing
+
+| Model | Maximum context | Measured context, 100% on the test PC's graphics card |
+|---|---|---|
+| `gpt-oss:20b` | 128K | 131072 (its maximum) |
+| `gemma4:12b` | 256K | 262144 |
+| `qwen3.5:9b` | 256K | 262144 |
+| `mimo-v2.6:9b` | 256K | 262144 |
+| `ornith-1.5:9b` | 256K | 262144 |
+| `bonsai-2:27b` | 256K | 131072 (at 262144 20% ran on the CPU) |
+| `ministral-3:14b` | 256K | 65536 (at 131072 21% ran on the CPU) |
+
+The maximum contexts are those of the ollama.com library pages on 31 Dec 2026. The measured contexts were taken on 1 Jan 2027 on the test PC (an AMD card) with `ollama ps` showing 100% GPU. After pulling each local model, make a copy with its size built in: a Modelfile with `FROM <model>` and `PARAMETER num_ctx <size>`, made with `ollama create <model>-<size in K>k -f Modelfile` (for example `ministral-3:14b-64k`), and the runs use that name as their model in `--models` (see the Context bullet under [GPU and KV cache settings](#gpu-and-kv-cache-settings)). The size is the largest one that stays fully on the card, because the part of a model on the CPU is much slower. All local benchmark runs use the K/V cache `q8_0`: set the user variable `OLLAMA_KV_CACHE_TYPE=q8_0`, then restart Ollama. It needs flash attention (on by default there) and halves the cache's memory against the default `f16`, per Ollama's FAQ, usually with no noticeable loss of quality.
+
 ### The mock server
 
 To try a session without Ollama, a mock server answers as Ollama does, from a script:
@@ -216,8 +239,8 @@ The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `
 
 Set these where Ollama runs.
 
-- **Context:** set it in the Ollama app's context slider, or with `OLLAMA_CONTEXT_LENGTH`. Check it with `ollama ps` while the model is loaded, in the CONTEXT and PROCESSOR columns. For each model, use the largest context that stays at 100% GPU, starting at the model's highest and going down. A run needs at least 64k; a model that is not at 100% GPU even at 64k still runs at 64k, partly on the processor. Why: a small context cuts off the work, and the processor is much slower.
-- **KV cache:** set `OLLAMA_KV_CACHE_TYPE` to `f16` (the default), `q8_0` or `q4_0`. It is one setting for all models, and it needs Flash Attention, which Ollama turns on where it is supported. The benchmark uses `f16`, for full quality. Use `q8_0` only if it lets a model reach a larger context at 100% GPU; then use it for all local runs, so the comparison stays fair.
+- **Context:** for benchmark runs, set it per model with the model's copy that has the size built in (see [Models in testing](#models-in-testing)): the copy's `num_ctx` overrides the Ollama app's context slider and `OLLAMA_CONTEXT_LENGTH`, which apply only to ordinary Ollama use. Check it with `ollama ps` while the model is loaded, in the CONTEXT and PROCESSOR columns. For each model, use the largest context that stays at 100% GPU, starting at the model's highest and going down. A run needs at least 64k; a model that is not at 100% GPU even at 64k still runs at 64k, partly on the processor. Why: a small context cuts off the work, and the processor is much slower.
+- **KV cache:** set `OLLAMA_KV_CACHE_TYPE` to `f16` (the default), `q8_0` or `q4_0`. It is one setting for all models, and it needs Flash Attention, which Ollama turns on where it is supported. All local benchmark runs use `q8_0` (see the note under the table in [Models in testing](#models-in-testing)), so the comparison stays fair.
 - **Windows:** to set a variable, quit Ollama from the taskbar, edit the environment variables for your account, then start Ollama again.
 
 ## The rehearsal
@@ -276,6 +299,8 @@ A model that [fails nearly everything](#runs-without-skills) also reviews every 
 - A stored review is not run again while the case's diffs, the ticket and what [a run depends on](#run-it) are unchanged.
 - With `--builds bwrap` a local model is refused. The reviews are kept apart from those of the other build places.
 - With `--builds local` a local model is refused too.
+
+No command reviews a [spec case](#test-the-tickets) yet. One such review is built: a fresh reviewer gets the ticket's start with the skills and its `origin`, and one commit on it with the ticket as `specs/<ticket>/ticket.md` and the case's spec as `specs/<ticket>/spec.md`. Its prompt is that of a handoff review of kind `spec`, followed by the line that names the ticket and `The spec leaves out Design, Slices and Plan on purpose.` Nothing of the case is built and no check runs for it. With builds in the sandbox or in bubblewrap, the ticket's start is built once before the first session, as for every run. Its results have folders of their own, `bench-results/spec-reviews/` (`spec-reviews-local/`, `spec-reviews-bwrap/`).
 
 ## How a run ends
 
@@ -466,6 +491,8 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 | `unfinished/` | What a run without a result keeps: `change.diff` as it stood before each grade or when the session ended, the transcripts and `requests.log`, `stopped.jsonl` (the last transcript) when a session ended broken, at a usage limit or with a hole in the guard, and `keep-error.txt` if the change could not be read. A run without a result is not counted. A stored result removes the folder, and so does the next attempt of the same run |
 
 `scores/<ticket>/<hash of the change>.json` holds a [score](#score-the-changes), and `scores/findings/<hash>.json` [whether a finding names a planted defect](#match-the-findings) and `scores/clean-findings/<hash>.json` [whether a finding on the clean case is valid](#check-the-findings-on-the-clean-case).
+
+A run of [the spec test](#the-spec-test) lies in `spec-runs/<ticket>/<setup>/<repeat>/`, or in `spec-runs-local/` or `spec-runs-bwrap/`, by the build place: `spec.md` is the spec it wrote, beside `result.json` and the transcript. `--regrade` leaves them alone.
 
 A review lies in `reviews/<ticket>/<case>/<setup>/<repeat>/`, or in `reviews-local/` or `reviews-bwrap/`: `result.json` holds the verdict, the reply with the findings, the reason of a failure, tokens, requests, versions and [what a run records](#what-a-run-records), and `transcript-1.jsonl` stands beside it, for a local model with `requests.log`. The setup is the model, its level, `+skills` and the wrapper, unless that is Claude Code. `--regrade` leaves reviews alone.
 
