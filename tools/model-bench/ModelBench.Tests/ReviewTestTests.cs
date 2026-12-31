@@ -53,7 +53,6 @@ public sealed partial class ReviewTestTests : IDisposable
 
         await _reviews.RunAsync(Watching(_ => File.WriteAllText(path, "Changed during a review.")), Haiku);
 
-        // Only the first review started before the first change.
         Assert.Single(
             _reviews.Store.ReadAll(),
             stored => stored.JudgedBy.Contains($"Rules of {file}.", StringComparison.Ordinal));
