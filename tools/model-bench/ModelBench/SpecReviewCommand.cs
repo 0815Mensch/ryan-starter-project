@@ -52,7 +52,14 @@ public sealed partial class CommandLine
         RunCommand command = ParseArguments(call.Options, files);
         call.ThrowIfNotPossibleIn(command.Builds);
         RunOptions options = CreateOptions(command, files);
-        Ticket.ThrowIfSpecMissing(Ticket.ReadAll(files.BenchFolder).Where(SpecReviewCases.HasPlanted));
+        List<Ticket> tickets = [.. Ticket.ReadAll(files.BenchFolder).Where(SpecReviewCases.HasPlanted)];
+        if (tickets.Count == 0)
+        {
+            await output.WriteLineAsync("No ticket has spec cases, so no spec is reviewed.");
+            return ExitCode.Done;
+        }
+
+        Ticket.ThrowIfSpecMissing(tickets);
         using LocalModels models = new LocalModels(ModelServer);
         await ThrowIfContextTooSmallAsync(call.Reviewers, models);
         IEnumerable<SkillSet> trialSkills = StartCheckRequest.ListSpecReviewTrialSkills(call.Reviewers);

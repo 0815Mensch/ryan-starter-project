@@ -296,7 +296,7 @@ A model that [fails nearly everything](#runs-without-skills) also reviews every 
 
     dotnet run --project tools/model-bench/ModelBench -- --spec-review-test haiku,sonnet
 
-Each model of the list reviews each spec case of every ticket that has them, 3 times with skills: 36 reviews with four such tickets. A ticket's spec cases are its approved spec (`clean`) and that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied (`planted-1`, `planted-2`), as [the self-test](#test-the-tickets) checks them. A ticket without `spec-planted` files is left out.
+Each model of the list reviews each spec case of every ticket that has them, 3 times with skills: 36 reviews with four such tickets. A ticket's spec cases are its approved spec (`clean`) and that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied (`planted-1`, `planted-2`), as [the self-test](#test-the-tickets) checks them. A ticket without `spec-planted` files is left out. While no ticket has them, the call says so and stops before the start check.
 
 - A review is a fresh session in a copy with the ticket's start, the skills and its `origin`, and one commit on it with the ticket as `specs/<ticket>/ticket.md` and the case's spec as `specs/<ticket>/spec.md`.
 - Its prompt is that of a [handoff](#with-skills) review of kind `spec`, followed by the line that names the ticket and `The spec leaves out Design, Slices and Plan on purpose.` Nobody fixes anything.

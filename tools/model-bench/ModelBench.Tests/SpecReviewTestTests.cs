@@ -88,18 +88,100 @@ public sealed class SpecReviewTestTests : IDisposable
     {
         MockStartCheck check = new MockStartCheck { Failure = "The start check failed." };
         MockSessions sessions = Reviewing();
-        using StringWriter output = new StringWriter();
-        CommandLine commandLine =
-            new CommandLine(sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), output)
-            {
-                StartCheck = check,
-            };
 
-        ExitCode exit = await commandLine.RunAsync(
+        ExitCode exit = await CreateCommandLine(sessions, check, TextWriter.Null).RunAsync(
             ["--spec-review-test", Haiku, "--builds", "local"], _reviews.Files.Root);
 
         Assert.Equal(ExitCode.Stopped, exit);
         Assert.Equal([SkillSet.Full], Assert.Single(check.Requests).TrialSkills);
+        Assert.Empty(sessions.Requests);
+    }
+
+    [Fact]
+    public async Task Assert_a_changed_spec_case_is_reviewed_again()
+    {
+        await RunAsync(Reviewing(), Haiku);
+        string planted = Path.Combine(_reviews.Ticket.Folder, "spec-planted-1.diff");
+        string diff = await File.ReadAllTextAsync(planted, TestContext.Current.CancellationToken);
+        TestFile.Write(planted, diff.Replace("planted 1", "planted anew", StringComparison.Ordinal));
+        MockSessions again = Reviewing();
+
+        await RunAsync(again, Haiku);
+
+        Assert.Equal(RepeatsOfAReview, again.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Assert_a_ticket_with_spec_cases_and_no_spec_stops_before_any_session()
+    {
+        File.Delete(Path.Combine(_reviews.Ticket.Folder, "spec.md"));
+        MockStartCheck check = new MockStartCheck();
+        MockSessions sessions = Reviewing();
+        using StringWriter output = new StringWriter();
+
+        ExitCode exit = await CreateCommandLine(sessions, check, output).RunAsync(
+            ["--spec-review-test", Haiku, "--builds", "local"], _reviews.Files.Root);
+
+        Assert.Equal(ExitCode.Stopped, exit);
+        Assert.Contains(_reviews.Ticket.Name, output.ToString(), StringComparison.Ordinal);
+        Assert.Empty(check.Requests);
+        Assert.Empty(sessions.Requests);
+    }
+
+    [Fact]
+    public async Task Assert_no_ticket_with_spec_cases_is_said_before_the_start_check()
+    {
+        foreach (string planted in Directory.GetFiles(_reviews.Ticket.Folder, "spec-planted-*"))
+        {
+            File.Delete(planted);
+        }
+
+        MockStartCheck check = new MockStartCheck();
+        using StringWriter output = new StringWriter();
+
+        ExitCode exit = await CreateCommandLine(Reviewing(), check, output).RunAsync(
+            ["--spec-review-test", Haiku, "--builds", "local"], _reviews.Files.Root);
+
+        Assert.Equal(ExitCode.Done, exit);
+        Assert.Contains("No ticket has spec cases", output.ToString(), StringComparison.Ordinal);
+        Assert.Empty(check.Requests);
+    }
+
+    [Fact]
+    public async Task Assert_a_local_model_with_a_small_context_stops_the_spec_review_test()
+    {
+        MockTemplate.Write(_reviews.Files);
+        await using MockModelServer server = await MockModelServer.ListenAsync(
+            new MockStart(Answers: [], Port: 0, Tell: _ => { }) { LoadedContextSize = 4096 });
+        MockStartCheck check = new MockStartCheck();
+        MockSessions sessions = Reviewing();
+        using StringWriter output = new StringWriter();
+        CommandLine commandLine =
+            new CommandLine(sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), output)
+            {
+                ModelServer = server.Address,
+                StartCheck = check,
+            };
+
+        ExitCode exit = await commandLine.RunAsync(["--spec-review-test", LocalModel], _reviews.Files.Root);
+
+        Assert.Equal(ExitCode.Stopped, exit);
+        Assert.Contains($"{LocalModel} (4096 tokens)", output.ToString(), StringComparison.Ordinal);
+        Assert.Empty(check.Requests);
+        Assert.Empty(sessions.Requests);
+    }
+
+    [Theory]
+    [InlineData("local")]
+    [InlineData("bwrap")]
+    public async Task Assert_a_local_model_is_refused_in_a_spec_review_test_outside_the_sandbox(string builds)
+    {
+        MockSessions sessions = Reviewing();
+
+        ExitCode exit = await _reviews.CallAsync(sessions, "--spec-review-test", LocalModel, "--builds", builds);
+
+        Assert.Equal(ExitCode.WrongCall, exit);
+        Assert.Contains($"Not possible with --builds {builds}", _reviews.Output, StringComparison.Ordinal);
         Assert.Empty(sessions.Requests);
     }
 
@@ -150,6 +232,12 @@ public sealed class SpecReviewTestTests : IDisposable
     }
 
     private static MockSessions Reviewing() => new MockSessions(_ => Reply(MockReviewedRun.FindsNothing));
+
+    private static CommandLine CreateCommandLine(MockSessions sessions, IStartCheck check, TextWriter output) =>
+        new CommandLine(sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), output)
+        {
+            StartCheck = check,
+        };
 
     private Task<ReviewTestResult> RunAsync(MockSessions sessions, string model)
     {
