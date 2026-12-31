@@ -47,7 +47,7 @@ This first spec is what you build from. Debugging probes and trial changes that 
 
 Size slices, and report a spec that needs several PRs, as handling-tickets, "Structure", says.
 
-Under Design, write in plain words, with no code bodies, only the parts that apply; a part that does not apply is left out:
+Under Design, in plain words and with no code bodies, write only the parts that apply:
 - Interfaces: the names other code calls, with their inputs and outputs.
 - Data flow: where the data comes from and where it goes, in a few lines.
 - Performance: only where the change could be slow or heavy.
