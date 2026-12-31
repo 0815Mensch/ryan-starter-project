@@ -48,7 +48,7 @@ Code:
   happen are covered, each fixed bug has a regression test or the PR says
   why not, changed app screens have a visual test, no test proves nothing
 - a changed approved picture is shown in the PR for the user to approve
-- a spec criterion added, changed or removed without approval (`Approval:` is "none"): Important, except the exemptions in spec-driven-development, "The user's approval"
+- a spec criterion added, changed or removed against the range's base without approval (`Approval:` is "none"): Important, except the exemptions in spec-driven-development, "The user's approval"
 - clear structure, no needless abstraction or duplication. Important, each:
   - an `if` that a lookup table, enum, pattern match or early return would remove
   - something built twice that a helper should build once, such as URLs, paths or test data
