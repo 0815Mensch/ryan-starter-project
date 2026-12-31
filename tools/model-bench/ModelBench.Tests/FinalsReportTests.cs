@@ -148,7 +148,8 @@ public sealed class FinalsReportTests
 
     private static RunScore Scored(RunResult run)
     {
-        Score score = new Score(run.Ticket, "ticket", "diff", "reference", "rubric", "judge", "session", FullScore);
+        Score score =
+            new Score(run.Ticket, "ticket", "spec", "diff", "reference", "rubric", "judge", "session", FullScore);
         return new RunScore(Run: run, Change: score, Reference: score);
     }
 }
