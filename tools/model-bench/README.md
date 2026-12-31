@@ -231,7 +231,7 @@ The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `
 Set these where Ollama runs.
 
 - **Context:** set it in the Ollama app's context slider, or with `OLLAMA_CONTEXT_LENGTH`. Check it with `ollama ps` while the model is loaded, in the CONTEXT and PROCESSOR columns. For each model, use the largest context that stays at 100% GPU, starting at the model's highest and going down. A run needs at least 64k; a model that is not at 100% GPU even at 64k still runs at 64k, partly on the processor. Why: a small context cuts off the work, and the processor is much slower.
-- **KV cache:** set `OLLAMA_KV_CACHE_TYPE` to `f16` (the default), `q8_0` or `q4_0`. It is one setting for all models, and it needs Flash Attention, which Ollama turns on where it is supported. The benchmark uses `f16`, for full quality. Use `q8_0` only if it lets a model reach a larger context at 100% GPU; then use it for all local runs, so the comparison stays fair.
+- **KV cache:** set `OLLAMA_KV_CACHE_TYPE` to `f16` (the default), `q8_0` or `q4_0`. It is one setting for all models, and it needs Flash Attention, which Ollama turns on where it is supported. All local benchmark runs use `q8_0` (see the note under the table in [Models in testing](#models-in-testing)), so the comparison stays fair.
 - **Windows:** to set a variable, quit Ollama from the taskbar, edit the environment variables for your account, then start Ollama again.
 
 ## The rehearsal
