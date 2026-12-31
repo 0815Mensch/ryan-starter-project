@@ -487,10 +487,10 @@ A run also stores, for each session of a local model, its largest prompt, contex
 
 A judge scores each passing change from 1 to 5 against a solution it would accept unchanged, by the rubric of [judge.md](judge.md). The judge is `fable@high` with no tools. Its sessions count against your limits.
 
-It sees judge.md, the ticket and at most 4 changes under the letters A to D: the ticket's reference and up to 3 others, in a random order. It is not told which one is the reference, and it sees no setup. Of each change it sees only the files under `src/` and `tests/`, so the specs a run with skills wrote cannot give it away.
+It sees judge.md, the ticket, after it the ticket's approved spec (`spec.md`), and at most 4 changes under the letters A to D: the ticket's reference and up to 3 others, in a random order. It is not told which one is the reference, and it sees no setup. Of each change it sees only the files under `src/` and `tests/`, so the specs a run with skills wrote cannot give it away.
 
-- Scored are the passing runs of the ticket as it is now, from every build place. A ticket without a `reference.diff` is left out and named.
-- Equal changes share one score. A score is kept in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the reference and judge.md, and the judge's model and session. It is made again only if one of the first four or the model changes.
+- Scored are the passing runs of the ticket as it is now, from every build place. A ticket without a `reference.diff` or a `spec.md` is left out and named.
+- Equal changes share one score. A score is kept in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the approved spec, the reference and judge.md, and the judge's model and session. It is made again only if one of the first five or the model changes.
 - The reference is in every group and gets its score from its first one.
 - An answer that does not score every letter exactly once stores nothing for that group. The command goes on and ends with a failure.
 - A usage limit or a failed session stops the command, which does not wait. Give it again later: what is scored stays.
