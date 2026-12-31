@@ -76,8 +76,11 @@ This tests the tickets themselves and runs no model. It takes no setup. It tests
 2. Its hidden tests fail on that start. `Assertion` means they build and a test fails. `MissingMember` means they do not build, and every compile error says that something is not there.
 3. On a copy with `reference.diff` applied, hidden tests and check pass 5 times in a row.
 4. For each of the review tickets `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`, and any other with a `planted-1.diff`, its review cases hold.
+5. For each ticket with a `spec-planted-<n>.diff` or `.md`, its spec cases hold.
 
 The review cases are three fixed changes a reviewer gets: `clean` is `reference.diff`, and `planted-1` and `planted-2` are `reference.diff` with `planted-1.diff` or `planted-2.diff` applied on it. Each planted change breaks one thing the ticket asks for, and its `planted-<n>.md` says what, in one line that no reviewer sees. The cases hold if both planted changes and their lines are there, each planted case applies and passes the check, and at least one hidden test fails on it. `clean` needs no run of its own: point 3 has tested the reference. [The review test](#the-review-test) uses them.
+
+The spec cases are three fixed specs of a ticket for the spec review test: `clean` is the approved spec `spec.md`, and `planted-1` and `planted-2` are that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied. A diff names the spec as `specs/<ticket>/spec.md`. Each plants one error: a requirement of the ticket missing or contradicted, a criterion that cannot be tested, or behaviour out of scope. Its `spec-planted-<n>.md` says which, in one line that no reviewer sees. The cases hold if `spec.md`, both diffs and both lines are there, and each diff applies to `spec.md` and changes it. So a changed approved spec whose diff no longer fits is noticed. Nothing is built for them. A ticket without any such file has no spec cases and can still be `Ready`.
 
 Else it is `Not ready`, with the first reason found. The output of the two builds of the start is printed, and that of a failed run on the reference or a case. The exit code is 0 when every ticket tested is ready, 1 if one is not or after a stop, and 2 for a wrong call.
 
@@ -529,7 +532,18 @@ It prints tables of the stored results and saves them as `report.md` in the resu
 
 Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
-A row stands for one setup, tier, build place and `Key`. The key is short for all that a run depends on beside its ticket, so runs that differ there are never added up.
+Above those tables stands the leaderboard of the writing test, one row per setup with skills, build place and `Key`. It counts repeats 1 to 3 of the tiers the setup's [ladder](#the-ladder) reaches: tier 1 up to the first tier not passed. A run of a higher tier or a further repeat adds nothing. Setups are ordered by the most counted runs (passed and followed the workflow), then by the fewest tokens over the counted runs (input, output, cache write and cache read of all roles), then by name.
+
+| Column | Meaning |
+|---|---|
+| Rank | `-` while a run of the tiers reached is missing. Those rows stand below the ranked ones; runs of the screen and the finals alone leave a setup there |
+| Counted runs | Counted runs of the runs made |
+| Highest tier passed | 0 for none |
+| Tokens per counted run | The mean over the counted runs. `-` without one |
+
+Where a [fallback](#runs-without-skills) ran, a second table under it has the runs without skills: ordered by name, without a rank, its counted runs the passed ones. The leaderboard names no winner and changes no grade, ladder or recorded winner. The reports of the screen and the finals have none.
+
+In the tables per setup and tier a row stands for one setup, tier, build place and `Key`. The key is short for all that a run depends on beside its ticket, so runs that differ there are never added up.
 
 | Column | Meaning |
 |---|---|

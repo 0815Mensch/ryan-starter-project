@@ -5,15 +5,18 @@ namespace ModelBench.Running;
 
 public sealed class Ladder(RepeatedRuns runs, IReadOnlyList<Ticket> tickets, TextWriter output)
 {
-    private const int TopTier = 5;
+    public const int TopTier = 5;
 
     private const int TicketsPerTier = 3;
 
-    private const int RunsPerTicket = 3;
+    public const int RunsPerTicket = 3;
 
-    private const int RunsPerTier = TicketsPerTier * RunsPerTicket;
+    public const int RunsPerTier = TicketsPerTier * RunsPerTicket;
 
     private const int PassesNeeded = 8;
+
+    public static bool IsTierPassed(IReadOnlyList<RunResult> tierRuns) =>
+        tierRuns.Count(run => run.IsPassed) >= PassesNeeded;
 
     public static bool FailsNearlyEverything(IReadOnlyList<RunResult> tierOneRuns) =>
         Fallback.IsDue([.. tierOneRuns.Where(run => run.Repeat <= RunsPerTicket)], RunsPerTier);
@@ -39,7 +42,7 @@ public sealed class Ladder(RepeatedRuns runs, IReadOnlyList<Ticket> tickets, Tex
             int passed = results.Count(result => result.IsPassed);
             passedInAll += passed;
             await output.WriteLineAsync($"{setup.FolderName}, tier {tier}: {passed} of {RunsPerTier} runs passed.");
-            if (passed < PassesNeeded)
+            if (!IsTierPassed(results))
             {
                 return new Climbed(tier - 1, Passed: passedInAll, Runs: tier * RunsPerTier);
             }

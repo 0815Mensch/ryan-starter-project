@@ -256,8 +256,87 @@ public sealed class SelfTestTests : IDisposable
         AssertNotReady("case planted-2 does not apply", result);
     }
 
+    [Fact]
+    public async Task Assert_a_ticket_with_good_planted_specs_is_ready()
+    {
+        SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(AddPlantedSpecs());
+
+        Assert.Equal(new ModelBench.Authoring.Ready(FailedBy.Assertion), result);
+    }
+
+    [Theory]
+    [InlineData("spec-planted-2.diff", "not a diff\n", "spec case planted-2 does not apply")]
+    [InlineData("spec-planted-2.md", "One thing.\nAnother thing.\n", "one line")]
+    public async Task Assert_the_self_test_refuses_a_diff_that_does_not_apply_or_a_line_of_two(
+        string file,
+        string text,
+        string reason)
+    {
+        Ticket ticket = AddPlantedSpecs();
+        TestFile.Write(Path.Combine(ticket.Folder, file), text);
+
+        SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
+
+        AssertNotReady(reason, result);
+    }
+
+    [Fact]
+    public async Task Assert_the_self_test_notices_a_changed_approved_spec()
+    {
+        Ticket ticket = AddPlantedSpecs();
+        TestFile.Write(ticket.SpecFile, "# Approved spec of another fee\n");
+
+        SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
+
+        AssertNotReady("spec case planted-1 does not apply", result);
+    }
+
+    [Theory]
+    [InlineData("spec-planted-1.diff")]
+    [InlineData("spec-planted-1.md")]
+    [InlineData("spec-planted-2.diff")]
+    [InlineData("spec-planted-2.md")]
+    public async Task Assert_the_self_test_rejects_planted_specs_with_a_file_missing(string missing)
+    {
+        Ticket ticket = AddPlantedSpecs();
+        File.Delete(Path.Combine(ticket.Folder, missing));
+
+        SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
+
+        AssertNotReady("spec-planted-1 and spec-planted-2", result);
+    }
+
+    [Fact]
+    public async Task Assert_the_self_test_rejects_a_spec_diff_that_leaves_the_spec_as_it_is()
+    {
+        Ticket ticket = AddPlantedSpecs();
+        File.Copy(ticket.ReferenceDiff, Path.Combine(ticket.Folder, "spec-planted-2.diff"), overwrite: true);
+
+        SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
+
+        AssertNotReady("spec case planted-2 leaves the approved spec as it is", result);
+    }
+
+    [Fact]
+    public async Task Assert_the_self_test_rejects_planted_specs_without_an_approved_spec()
+    {
+        Ticket ticket = AddPlantedSpecs();
+        File.Delete(ticket.SpecFile);
+
+        SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
+
+        AssertNotReady("approved spec", result);
+    }
+
     private static void AssertNotReady(string reason, SelfTestResult result) =>
         Assert.Contains(reason, Assert.IsType<NotReady>(result).Why, StringComparison.Ordinal);
+
+    private Ticket AddPlantedSpecs()
+    {
+        Ticket ticket = _repository.ReadTicket();
+        MockPlantedSpecs.Write(ticket);
+        return ticket;
+    }
 
     private SelfTest CreateSelfTest(MockTicketBuilds builds) =>
         new SelfTest(_repository.Files, builds.Host, GraderFixture.Generous, _log);
