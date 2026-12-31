@@ -181,7 +181,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
   - `--wrappers-skills`: one run on each screen ticket, without reviewer.
   - `--finals`: 3 runs on each screen ticket, once for a finalist and model whose handoff runs or continuous runs fail nearly everything; the screen's run without skills counts as the first while it is current. The 3 handoff runs, the screen run among them, are judged together, and so are the 3 continuous runs.
 - A run without skills that is still current is not made again (criterion 11).
-- A setup that is refused without skills (today a separate reviewer for a local writer outside Claude Code, whose session cannot be resumed for a fix) gets no run without them; the call and the report say which and why. Resume is built for the recorded winner's wrapper only (Task 37).
+- A setup that is refused without skills (today a separate reviewer for a local writer outside Claude Code, whose session cannot be resumed for a fix) gets no run without them; the call and the report say which and why. Resume is built for the recorded winner's wrapper only (Task 37, which then reads `winner-skills.txt`).
 - The report of the call shows both, never added up. Runs without skills count in no screen order, finalist choice or winner; the writing leaderboard without skills (criterion 57) holds them.
 
 
