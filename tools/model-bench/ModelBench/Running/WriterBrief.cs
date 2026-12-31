@@ -69,6 +69,8 @@ public static partial class WriterBrief
 
     public static string NameTicketFile(Ticket ticket) => $"specs/{ticket.Name}/ticket.md";
 
+    public static string NameSpecFile(Ticket ticket) => $"specs/{ticket.Name}/{ResultStore.SpecFile}";
+
     public static string WriteFix(RepositoryFiles files, Setup setup, ReviewVerdict verdict, string findings)
     {
         string fix = ReviewPrompts.WriteFix(verdict, findings);
@@ -81,7 +83,6 @@ public static partial class WriterBrief
     private static string FillIn(string template, Ticket ticket, Setup setup, BuildPlace place) =>
         Placeholder().Replace(template, match => Fill(match.Groups["name"].Value, ticket, setup, place));
 
-    // By handoff the runner writes a reviewer's prompt, so only a continuous writer is asked for the line.
     private static string AskForTheTicketLine(Ticket ticket, ReviewMethod method) =>
         method == ReviewMethod.Continuous
             ? " Each spec reviewer's prompt also has the line "

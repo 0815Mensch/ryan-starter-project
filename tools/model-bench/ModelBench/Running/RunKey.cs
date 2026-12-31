@@ -16,7 +16,6 @@ public sealed record RunKey(string Ticket, string Shared)
 {
     private static readonly string[] TicketInputs = ["ticket.md", "spec.md", "start.diff", "hidden"];
 
-    // A spec test's session is not given the approved spec or the hidden tests, so they outdate none of its runs.
     private static readonly string[] SpecTestTicketInputs = ["ticket.md", "start.diff"];
 
     public static RunKey Of(RunInputs inputs)

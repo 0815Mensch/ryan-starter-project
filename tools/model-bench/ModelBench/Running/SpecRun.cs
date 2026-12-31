@@ -58,7 +58,6 @@ public sealed class SpecRun
         };
     }
 
-    // The ticket goes into the start commit, so the copy still has one commit, at `origin` too.
     private Workspace CreateCopy(Ticket ticket, TemporaryFolder folder)
     {
         Workspace copy = Workspace.Create(_files, ticket, folder, CopyKind.WithSkills);
@@ -69,7 +68,6 @@ public sealed class SpecRun
         Git.Run(copy.Root, copy.GitEnvironment, "add", "--force", name);
         Git.Run(copy.Root, Git.WithFixedDate(copy.GitEnvironment), "commit", "--quiet", "--amend", "--no-edit");
 
-        // The copy's pre-push hook checks a session's work. This pushes the start to the throwaway origin.
         Git.Run(copy.Root, copy.GitEnvironment, "push", "--quiet", "--force", "--no-verify", "origin", "HEAD");
         Git.Run(copy.Root, copy.GitEnvironment, "reflog", "expire", "--expire=now", "--all");
         return copy;
@@ -77,10 +75,9 @@ public sealed class SpecRun
 
     private static string ReadSpec(Workspace copy, Ticket ticket)
     {
-        string name = $"specs/{ticket.Name}/{ResultStore.SpecFile}";
+        string name = WriterBrief.NameSpecFile(ticket);
         string path = Path.Combine(copy.Root, name);
 
-        // A link that the session made could lead to any file of this computer.
         bool isFile = copy.ListModelFiles().Contains(name, StringComparer.Ordinal)
             && !FileSystemEntries.IsLink(File.GetAttributes(path));
         return isFile ? File.ReadAllText(path) : "";
@@ -90,19 +87,8 @@ public sealed class SpecRun
     {
         bool hasSpec = !string.IsNullOrWhiteSpace(spec);
         FailReason missing = hasSpec ? FailReason.None : FailReason.NoSpec;
-        SpecResult result = new SpecResult(
-            Ticket: planned.Ticket.Name,
-            Tier: planned.Ticket.Tier,
-            Setup: planned.Setup.FolderName,
-            Repeat: planned.Repeat,
-            Key: planned.Key,
-            Reason: written is ModelFailed failed ? failed.Reason : missing,
-            Reply: ReplyLine.ReadFrom(written, planned.Setup.Method),
-            Usage: record.Totals.Usage,
-            Place: _options.BuildHost.Place)
-        {
-            Flags = record.Flags,
-        };
+        FailReason reason = written is ModelFailed failed ? failed.Reason : missing;
+        SpecResult result = CreateResult(planned, record, written, reason);
         string folder = _options.Store.CreateEmptySpecRunFolder(
             planned.Ticket.Name,
             planned.Setup,
@@ -117,6 +103,30 @@ public sealed class SpecRun
         _options.Store.Save(result);
         return new SpecStored(result);
     }
+
+    private SpecResult CreateResult(PlannedRun planned, RunRecord record, SessionOutcome written, FailReason reason) =>
+        new SpecResult(
+            Ticket: planned.Ticket.Name,
+            Tier: planned.Ticket.Tier,
+            Setup: planned.Setup.FolderName,
+            Repeat: planned.Repeat,
+            Key: planned.Key,
+            Reason: reason,
+            Reply: ReplyLine.ReadFrom(written, planned.Setup.Method),
+            Usage: record.Totals.Usage,
+            Place: _options.BuildHost.Place)
+        {
+            Flags = record.Flags,
+            WallTime = record.Elapsed,
+            SessionTimes = record.Totals.Times,
+            Versions = record.Totals.Versions,
+            OllamaVersions = record.Totals.OllamaVersions,
+            FirstRequest = record.Totals.FirstRequest,
+            LocalLoads = record.Totals.LocalLoads,
+            LaunchSurfaces = record.Totals.LaunchSurfaces,
+            Turns = record.Totals.Turns,
+            ServerRequests = record.Totals.ServerRequests,
+        };
 
     private static async Task<TicketRunOutcome> KeepAsync(RunRecord record, TicketRunOutcome outcome)
     {
