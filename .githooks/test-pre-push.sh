@@ -101,7 +101,7 @@ cp "$here/pre-push" "$here/install" "$here/passed-check.sh" .githooks/
 cat >.githooks/check <<'MOCK'
 set -e
 record=$(sh .githooks/passed-check.sh start)
-echo >>"$CHECK_LOG"
+echo "${CHECK_PUSH_URL-unset}" >>"$CHECK_LOG"
 test ! -e broken
 sh .githooks/passed-check.sh record "$record"
 MOCK
@@ -310,6 +310,25 @@ expect_run 'main moved with code' docs-main-moved:refs/heads/docs-main-code
 
 git checkout -qf good
 check refuse 'one bad ref of two' good:refs/heads/g2 bad:refs/heads/b2
+
+expect_url_given() {
+  name=$1 wanted_url=$2
+  given_url=$(cat "$CHECK_LOG")
+  [ "$given_url" = "$wanted_url" ] || report_failure "$name: want the URL '$wanted_url', got '$given_url'"
+}
+branch url-of-a-branch
+commit u.txt u u
+expect_run 'a branch' url-of-a-branch
+expect_url_given 'a branch' "$(git remote get-url --push origin)"
+branch url-of-a-tag
+commit v.txt v v
+git tag tagged
+expect_run 'a tag' tagged
+expect_url_given 'a tag' ''
+branch url-of-main
+commit w.txt w w
+expect_run 'a push to main' url-of-main:main
+expect_url_given 'a push to main' ''
 
 branch offline
 commit e.txt e e

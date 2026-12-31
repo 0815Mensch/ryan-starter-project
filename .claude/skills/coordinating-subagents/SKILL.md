@@ -177,7 +177,7 @@ A session's PR: archive the session at once, as it is idle ("Pull requests and b
 A subagent's work:
 
 1. Compare `git status --short` and `git diff --stat` with `Edit only`; revert anything outside it.
-2. Push its branch (the session that started it does this); the push is its full check (writing-code-well, "The full check"). Output to a file, read only the failing lines; do not take the worker's result.
+2. Push its branch (the session that started it does this); the push runs its check (writing-code-well, "The full check"). Output to a file, read only the failing lines; do not take the worker's result.
 3. At the same time, one fresh reviewer (reviewing-work) gets `Done when`, the git range and the push output file.
 4. Comment commit and result on the story. Statuses: see handling-tickets.
 
