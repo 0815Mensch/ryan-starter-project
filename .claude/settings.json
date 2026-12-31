@@ -16,6 +16,18 @@
     "plugin-authoring": "name-only",
     "session-start-hook": "name-only"
   },
+  "permissions": {
+    "deny": [
+      "mcp__claude-code-remote__request_credential",
+      "mcp__claude-code-remote__add_repo",
+      "mcp__claude-code-remote__register_repo_root",
+      "mcp__claude-code-remote__resolve_project_session",
+      "mcp__claude-code-remote__set_session_tags",
+      "mcp__apps",
+      "mcp__ccd_session",
+      "mcp__ccd_view"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       { "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.githooks/install\"; [ \"$CLAUDE_CODE_REMOTE\" != true ] || [ ! -f \"$f\" ] || (cd \"$CLAUDE_PROJECT_DIR\" && sh \"$f\")" }] }

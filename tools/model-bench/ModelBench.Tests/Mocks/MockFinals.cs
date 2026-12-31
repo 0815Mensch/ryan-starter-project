@@ -45,6 +45,16 @@ internal sealed class MockFinals : IDisposable
         _output.Dispose();
     }
 
+    public void CopyResultsOf(MockFinals other)
+    {
+        foreach (string file in Directory.GetFiles(other.ResultsFolder, "*", Workspace.EveryEntry))
+        {
+            string copy = Path.Combine(ResultsFolder, Path.GetRelativePath(other.ResultsFolder, file));
+            Directory.CreateDirectory(Path.Combine(copy, ".."));
+            File.Copy(file, copy);
+        }
+    }
+
     public async Task ScreenFollowedAsync(IReadOnlyList<Wrapper> wrappers)
     {
         await ScreenAsync(wrappers);

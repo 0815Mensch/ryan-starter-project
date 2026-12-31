@@ -76,8 +76,10 @@ run() {
   run_as_is "$1"
 }
 run_as_is() {
+  mock_name=$1
+  shift
   : >"$DOTNET_LOG"
-  MOCK=$1 sh .githooks/check >"$tmp/out" 2>&1
+  MOCK=$mock_name sh .githooks/check "$@" >"$tmp/out" 2>&1
   got=$?
 }
 fail() { echo "FAIL $1"; cat "$tmp/out"; failed=1; }
@@ -336,6 +338,9 @@ expect_not_recorded 'an interrupted check'
 
 # shellcheck source=/dev/null
 . "$here/test-check-selection.sh"
+
+# shellcheck source=/dev/null
+. "$here/test-check-parts.sh"
 
 # shellcheck source=/dev/null
 . "$here/test-check-side-by-side.sh"

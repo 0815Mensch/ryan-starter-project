@@ -90,6 +90,7 @@ starter_tool_tests='jira pr-status check-open-prs wait-job tool-folders'
 {
   expect_due_for .githooks/pre-push $hook_tests local-bridge check-open-prs
   expect_due_for .githooks/install $hook_tests check-open-prs
+  expect_due_for .github/workflows/ci.yml test-check.sh
   expect_due_for .claude/hooks/test-block-merge.sh test-block-merge.sh
   expect_due_for .claude/settings.json test-block-merge.sh
   expect_due_for .claude/hooks/block-merge.sh test-block-merge.sh local-bridge

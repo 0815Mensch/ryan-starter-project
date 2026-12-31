@@ -10,6 +10,7 @@ public sealed class SlowestClassesFirst : ITestCollectionOrderer
     private static readonly Type[] Slowest =
     [
         typeof(ReviewTestTests),
+        typeof(FinalsTests),
         typeof(BubblewrapRunTests),
         typeof(GraderTests),
         typeof(ScreenTests),

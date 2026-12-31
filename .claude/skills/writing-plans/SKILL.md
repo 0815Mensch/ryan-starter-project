@@ -7,7 +7,7 @@ description: Use when writing the implementation plan for a spec in this repo, b
 
 Adapted from the `writing-plans` skill of superpowers 7.1.0, commit 522986d (MIT License, Copyright (c) 2025 Jesse Vincent, full text in [LICENSE-superpowers](LICENSE-superpowers)).
 
-**Save the plan to** `specs/<feature>/work/plan.md`; it is deleted at finalize. A small change's plan is the `## Plan` section of spec.md: see "Short plan" below. One task is one slice, and each plan produces working, testable software on its own. Apply DRY, YAGNI, TDD and frequent commits. If the spec covers several independent subsystems, suggest one spec per feature in the last line.
+**Save the plan to** `specs/<feature>/work/plan.md` (deleted at finalize); a small change: "Short plan". One task is one slice, and each plan produces working, testable software on its own. Apply DRY, YAGNI, TDD and frequent commits. If the spec covers several independent subsystems, suggest one spec per feature in the last line.
 
 ## Design and slices
 
@@ -15,7 +15,7 @@ The spec holds neither: the implementer writes both in the plan, full or short.
 
 **Design,** in plain words and with no code bodies, only the parts that apply:
 - Interfaces: the names other code calls, with their inputs and outputs.
-- Data flow: where the data comes from and where it goes, in a few lines.
+- Data flow: where the data comes from and goes, in a few lines.
 - Performance: only where the change could be slow or heavy.
 - After brainstorming: the approaches and why one won.
 
@@ -23,7 +23,7 @@ The spec holds neither: the implementer writes both in the plan, full or short.
 
 ## Plan Document Header
 
-**Every plan MUST start with this header** (a small change's short plan does not, see "Short plan"):
+**Every plan MUST start with this header** (a short plan does not):
 
 ```markdown
 # [Feature Name] Implementation Plan
@@ -36,15 +36,11 @@ The spec holds neither: the implementer writes both in the plan, full or short.
 
 **Tech Stack:** [Key technologies/libraries]
 
-**Spec:** [path to the spec/design doc this plan implements — the plan
-argues from the spec, so the spec travels with it; executors read both]
+**Spec:** [path to the spec/design doc this plan implements; the plan argues from it, so executors read both]
 
 ## Global Constraints
 
-[The spec's project-wide requirements — version floors, dependency limits,
-naming and copy rules, platform requirements — one line each, with exact
-values copied verbatim from the spec. Every task's requirements implicitly
-include this section.]
+[The spec's project-wide requirements (version floors, dependency limits, naming and copy rules, platform requirements), one line each, with exact values copied verbatim from the spec. Every task's requirements implicitly include this section.]
 
 ## Design
 
@@ -72,10 +68,8 @@ include this section.]
 - Existing tests: `tests/Project.Tests/OrderTests.cs` (found by searching for the touched code), or "none found"
 
 **Interfaces:**
-- Consumes: [what this task uses from earlier tasks — exact signatures]
-- Produces: [what later tasks rely on — exact type and method names, parameter
-  and return types. This block is how a task's implementer learns the names and types
-  neighboring tasks use ("After the plan").]
+- Consumes: [what this task uses from earlier tasks: exact signatures]
+- Produces: [what later tasks rely on: exact type and method names, parameter and return types; a task's implementer learns neighbors' names and types only here]
 
 - [ ] **Step 1: Write the failing test**
 
@@ -87,62 +81,28 @@ public void Assert_two_items_are_added_up()
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
-
-Run: `dotnet test --project tests/Project.Tests --filter-class '*OrderTotalTests'`
-Expected: the build fails, `OrderTotal` does not exist
-
+- [ ] **Step 2: Run it, expect failure**: `dotnet test --project tests/Project.Tests --filter-class '*OrderTotalTests'`; the build fails, `OrderTotal` does not exist
 - [ ] **Step 3: Implement `static int OrderTotal.AddUpCents(IReadOnlyList<int> itemCents)` in `src/Project/OrderTotal.cs`**
-
-One line on the approach when the signature and the test leave a choice
-(which library call, which data structure); a code block only for an
-algorithm they do not determine.
-
-- [ ] **Step 4: Run test to verify it passes**
-
-Run: `dotnet test --project tests/Project.Tests --filter-class '*OrderTotalTests'`
-Expected: PASS
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add src/Project/OrderTotal.cs tests/Project.Tests/OrderTotalTests.cs
-git commit -m "<KEY>: The order total includes tax"
-```
+- [ ] **Step 4: Run it again, expect PASS**
+- [ ] **Step 5: Commit** `git add <the files>; git commit -m "<KEY>: The order total includes tax"`
 ````
 
-Fold setup, configuration and documentation steps into the task whose deliverable needs them. Split only where a reviewer could reject one task while approving its neighbor, and end each task with an independently testable deliverable. In existing code, follow its patterns: a split of an unwieldy file may go in the plan, but do not restructure files unilaterally.
+Fold setup, configuration and documentation steps into the task whose deliverable needs them. Split only where a reviewer could reject one task while approving its neighbor; each task ends with an independently testable deliverable. In existing code, follow its patterns: a split of an unwieldy file may go in the plan, but do not restructure files unilaterally.
 
 ## What a Step Contains
 
-Each step is one action with a checkable result.
-A step is done when the implementer can write exactly one reasonable thing
-from it. That is the whole requirement: unambiguous, not complete. Each kind
-of step carries what makes it unambiguous and nothing more:
+Each step is one action with a checkable result, done when the implementer can write exactly one reasonable thing from it: unambiguous, not complete, and nothing more than that needs:
 
-- **A test step:** the test's name and its assertions, as code, with the
-  spec's exact values in them.
-- **A code step:** the exact signature (name, parameters, return type), the
-  file it lives in, and the specific values the spec pins. The implementer
-  writes the body. A body appears only for an algorithm the signature and
-  tests do not determine, or for exact copy the spec fixes.
-- **A verification step:** the command to run and the output that means it
-  passed.
-- **A reference to another task:** that task's Interfaces block says what
-  to use; the plan does not repeat that task's code.
+- **Test step:** the test's name and assertions, as code, with the spec's exact values.
+- **Code step:** the exact signature (name, parameters, return type), its file and the values the spec pins. The implementer writes the body: add one line on the approach when signature and test leave a choice (library call, data structure), and a code block only for an algorithm they do not determine or exact copy the spec fixes.
+- **Verification step:** the command and the output that means it passed.
+- **Reference to another task:** its Interfaces block says what to use; do not repeat its code.
 
-A plan is the set of decisions the implementer cannot make alone. A plan whose
-code blocks hold the program has written the code instead. Lines that decide
-nothing ("TBD", "handle edge cases", "add appropriate validation", "write tests
-for the above", a type or function no task defines) are the opposite failure:
-fix them before the plan review.
-
-Before the plan review, check that every spec requirement has a task, and that
-every name and signature matches across tasks.
+A plan is the decisions the implementer cannot make alone; code blocks that hold the program are code, not a plan. Lines that decide nothing ("TBD", "handle edge cases", "add appropriate validation", "write tests for the above", a type or function no task defines) are the opposite failure: fix them before the plan review. Also check then that every spec requirement has a task and every name and signature matches across tasks.
 
 ## After the plan
 
-The plan is reviewed (spec-driven-development phase 4) and then implemented (phases 5 to 9). Start no execution skill and do not ask which one to use. A short plan is reviewed with its spec (spec-driven-development, "Size and slices").
+The plan is reviewed (spec-driven-development phase 4; a short plan with its spec) and then implemented (phases 5 to 9). Start no execution skill and do not ask which one to use.
 
 ## Short plan
 
