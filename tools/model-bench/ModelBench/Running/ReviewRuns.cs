@@ -5,13 +5,13 @@ using ModelBench.Sessions.Wrappers;
 
 namespace ModelBench.Running;
 
-internal sealed class ReviewRuns(ReviewBench bench, ReviewsKind kind)
+internal sealed class ReviewRuns(ReviewBench bench, ReviewRunSteps steps)
 {
     private const int Repeats = 3;
 
     private readonly ReviewBench _bench = bench;
 
-    private readonly ReviewsKind _kind = kind;
+    private readonly ReviewRunSteps _steps = steps;
 
     private readonly RunKeys _keys = new RunKeys(bench.Files, bench.LoadModelAsync, bench.Options.Limits);
 
@@ -48,7 +48,7 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewsKind kind)
 
     private IEnumerable<PlannedReview> Plan(Setup setup) =>
         from ticket in Ticket.ReadAll(_bench.Files.BenchFolder)
-        from reviewCase in _kind.CasesOf(ticket)
+        from reviewCase in _steps.CasesOf(ticket)
         from repeat in Enumerable.Range(1, Repeats)
         select new PlannedReview(ticket, reviewCase, setup, repeat);
 
@@ -61,8 +61,8 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewsKind kind)
             planned.Setup,
             Place,
             SandboxRules.Of(_bench.Options.BuildHost));
-        RunKey key = _kind.CreateKey(setupKey, planned);
-        string folder = _kind.Store.Folder(planned.Slot, Place);
+        RunKey key = _steps.CreateKey(setupKey, planned);
+        string folder = _steps.Store.Folder(planned.Slot, Place);
         if (ReviewStore.TryRead(folder, out ReviewResult? finished) && finished.Key == key)
         {
             await _bench.Output.WriteLineAsync("  Not run again, nothing it depends on has changed.");
@@ -83,10 +83,10 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewsKind kind)
 
     private async Task<ReviewStep> ReviewEmptiedAsync(PlannedReview planned, RunKey key)
     {
-        string folder = _kind.Store.Folder(planned.Slot, Place);
+        string folder = _steps.Store.Folder(planned.Slot, Place);
         ResultStore.EmptyRun(folder);
         using RunRecord record = new RunRecord(folder);
-        ReviewOutcome outcome = await _kind.ReviewAsync(planned, record);
+        ReviewOutcome outcome = await _steps.ReviewAsync(planned, record);
         return outcome switch
         {
             Reviewed reviewed =>
@@ -94,7 +94,7 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewsKind kind)
                     planned,
                     key,
                     record,
-                    new Answer(reviewed.Verdict, _kind.Reviewer.Reply, FailReason.None)),
+                    new Answer(reviewed.Verdict, _steps.Reviewer.Reply, FailReason.None)),
             Ended { Why: ModelFailed failed } =>
                 await StoreAsync(planned, key, record, new Answer(ReviewVerdict.None, Text: "", failed.Reason)),
             Ended { Why: UsageLimited limited } =>
@@ -109,7 +109,7 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewsKind kind)
 
     private async Task<ReviewStep> StoreAsync(PlannedReview planned, RunKey key, RunRecord record, Answer answer)
     {
-        await record.SaveTranscriptsAsync(_kind.Store.Folder(planned.Slot, Place));
+        await record.SaveTranscriptsAsync(_steps.Store.Folder(planned.Slot, Place));
         ReviewResult result = new ReviewResult(
             Ticket: planned.Ticket.Name,
             Case: planned.Case.Name,
@@ -124,7 +124,7 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewsKind kind)
             Versions: record.Totals.Versions,
             Place: Place)
         {
-            IsOfSpec = _kind.IsOfSpec,
+            IsOfSpec = _steps.IsOfSpec,
             WallTime = record.Elapsed,
             SessionTimes = record.Totals.Times,
             OllamaVersions = record.Totals.OllamaVersions,
@@ -132,7 +132,7 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewsKind kind)
             LaunchSurfaces = record.Totals.LaunchSurfaces,
             Flags = record.Flags,
         };
-        _kind.Store.Save(result);
+        _steps.Store.Save(result);
         return new Kept(result);
     }
 
@@ -163,7 +163,7 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewsKind kind)
     private sealed record Halted(string Reason) : ReviewStep(Reason);
 }
 
-internal sealed record ReviewsKind(
+internal sealed record ReviewRunSteps(
     ReplyKeepingSessions Reviewer,
     ReviewStore Store,
     bool IsOfSpec,

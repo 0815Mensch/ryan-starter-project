@@ -38,7 +38,7 @@ public sealed class ReviewTest
         RoleSessions sessions = new RoleSessions(_reviewer, bench.LoadModelAsync, options);
         _loop = new ReviewLoop(bench.Files, sessions, options);
         _chain = new ChainReview(bench.Files, sessions, options);
-        _runs = new ReviewRuns(bench, new ReviewsKind(
+        _runs = new ReviewRuns(bench, new ReviewRunSteps(
             Reviewer: _reviewer,
             Store: new ReviewStore(bench.ResultsFolder),
             IsOfSpec: false,

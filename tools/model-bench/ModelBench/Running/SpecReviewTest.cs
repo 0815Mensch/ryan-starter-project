@@ -12,7 +12,7 @@ public sealed class SpecReviewTest
         ReplyKeepingSessions reviewer = new ReplyKeepingSessions(bench.Sessions);
         SpecReview review =
             new SpecReview(bench.Files, new RoleSessions(reviewer, bench.LoadModelAsync, bench.Options));
-        _runs = new ReviewRuns(bench, new ReviewsKind(
+        _runs = new ReviewRuns(bench, new ReviewRunSteps(
             Reviewer: reviewer,
             Store: ReviewStore.OfSpecReviews(bench.ResultsFolder),
             IsOfSpec: true,
