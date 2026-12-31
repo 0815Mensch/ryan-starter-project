@@ -13,11 +13,7 @@ internal sealed class MockReviewTest : IDisposable
 
     public const int RepeatsOfAReview = 3;
 
-    public const int SkillSets = 2;
-
-    public const int ReviewsOfASetup = Cases * RepeatsOfAReview;
-
-    public const int ReviewsOfAModel = SkillSets * ReviewsOfASetup;
+    public const int ReviewsOfAModel = Cases * RepeatsOfAReview;
 
     public static readonly Limits ReviewLimits = new Limits(Turns: 20, SessionMinutes: 5, BuildMinutes: 1);
 

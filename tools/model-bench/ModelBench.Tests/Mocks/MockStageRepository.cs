@@ -10,6 +10,7 @@ internal static class MockStageRepository
     {
         MockRepository repository = MockRepository.Create("\n");
         MockWriterPrompt.Write(repository.Files);
+        MockReviewPrompt.Write(repository.Files);
         MockSkills.Write(repository.Files);
         foreach (string ticket in ScreenTickets.Names.Union(ReviewTickets.Names, StringComparer.Ordinal))
         {

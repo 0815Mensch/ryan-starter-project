@@ -5,14 +5,18 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class CommandLineTests : IDisposable
+public sealed partial class CommandLineTests : IDisposable
 {
     private readonly MockRepository _repository = MockRepository.Create("\n");
 
     private readonly StringWriter _output = new StringWriter();
 
-    public CommandLineTests() =>
+    public CommandLineTests()
+    {
+        MockSkills.Write(_repository.Files);
         MockWriterPrompt.Write(_repository.Files);
+        MockSkills.WriteStory(_repository.ReadTicket());
+    }
 
     private ResultStore Store => new ResultStore(Path.Combine(_repository.Files.Root, ResultStore.FolderName));
 
@@ -25,9 +29,9 @@ public sealed class CommandLineTests : IDisposable
     [Fact]
     public void Assert_missing_options_get_the_usual_limits()
     {
-        RunCommand command = CommandLine.Parse(["haiku"], _repository.Files);
+        RunCommand command = CommandLine.Parse(["haiku+skills"], _repository.Files);
 
-        Assert.Equal([Setup.Parse("haiku@low")], command.Setups);
+        Assert.Equal([Setup.Parse("haiku@low+skills")], command.Setups);
         Assert.Equal(3, command.Repeats);
         Assert.Equal(new Limits(Turns: 200, SessionMinutes: 60, BuildMinutes: 10), command.Limits);
         Assert.Equal(BuildPlace.Sandbox, command.Builds);
@@ -41,7 +45,7 @@ public sealed class CommandLineTests : IDisposable
 
         RunCommand command = CommandLine.Parse(
             [
-                "haiku",
+                "haiku+skills",
                 "--ticket", MockRepository.TicketName,
                 "--ticket", "9-9-second",
                 "--repeats", "2",
@@ -50,11 +54,11 @@ public sealed class CommandLineTests : IDisposable
                 "--build-minutes", "5",
                 "--builds", "local",
                 "--results", results + Path.DirectorySeparatorChar,
-                "sonnet@high",
+                "sonnet@high+skills",
             ],
             _repository.Files);
 
-        Assert.Equal([Setup.Parse("haiku@low"), Setup.Parse("sonnet@high")], command.Setups);
+        Assert.Equal([Setup.Parse("haiku@low+skills"), Setup.Parse("sonnet@high+skills")], command.Setups);
         Assert.Equal([MockRepository.TicketName, "9-9-second"], command.TicketNames);
         Assert.Equal(2, command.Repeats);
         Assert.Equal(new Limits(Turns: 30, SessionMinutes: 4, BuildMinutes: 5), command.Limits);
@@ -80,8 +84,7 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("10001", "haiku", "--session-minutes", "10001")]
     [InlineData("bench-results", "haiku", "--results", "my-results")]
     [InlineData("local, sandbox, bwrap", "haiku", "--builds", "cloud")]
-    [InlineData("a local model", "haiku/gpt-oss:20b", "--builds", "local")]
-    [InlineData("a local model", "gpt-oss:20b", "--builds", "local")]
+    [InlineData("a local model", "haiku/gpt-oss:20b+skills", "--builds", "local")]
     [InlineData("a local model", "gpt-oss:20b+skills", "--builds", "local")]
     [InlineData("a setup with a separate reviewer", "haiku/opus+skills-continuous")]
     [InlineData("takes no setup", "haiku", "--report")]
@@ -97,7 +100,7 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("grades in the sandbox", "--regrade", "--builds", "local")]
     [InlineData("grades in the sandbox", "--builds", "bwrap", "--regrade")]
     [InlineData("takes no --ticket", "--regrade", "--ticket", MockRepository.TicketName)]
-    [InlineData("--repeats needs --ticket", "haiku", "--repeats", "2")]
+    [InlineData("--repeats needs --ticket", "haiku+skills", "--repeats", "2")]
     [InlineData("takes no setup", "--reference", "haiku")]
     [InlineData("cannot be used together", "--reference", "--self-test")]
     public void Assert_a_wrong_call_is_refused_with_the_reason(string reason, params string[] arguments)
@@ -112,7 +115,7 @@ public sealed class CommandLineTests : IDisposable
     public void Assert_builds_in_bubblewrap_can_be_asked_for() =>
         Assert.Equal(
             BuildPlace.Bubblewrap,
-            CommandLine.Parse(["--builds", "bwrap", "haiku"], _repository.Files).Builds);
+            CommandLine.Parse(["--builds", "bwrap", "haiku+skills"], _repository.Files).Builds);
 
     [Fact]
     public async Task Assert_bubblewrap_is_refused_outside_Linux()
@@ -122,7 +125,7 @@ public sealed class CommandLineTests : IDisposable
 
         ExitCode exitCode = await RunAsync(
             sessions,
-            "haiku",
+            "haiku+skills",
             "--ticket",
             MockRepository.TicketName,
             "--builds",
@@ -138,7 +141,7 @@ public sealed class CommandLineTests : IDisposable
     {
         ExitCode exitCode = await RunAsync(
             "session.jsonl",
-            "haiku",
+            "haiku+skills",
             "--ticket",
             MockRepository.TicketName,
             "--builds",
@@ -153,13 +156,13 @@ public sealed class CommandLineTests : IDisposable
     [Fact]
     public async Task Assert_the_report_of_a_run_is_printed_and_saved()
     {
-        await RunAsync("session.jsonl", "haiku", "--ticket", MockRepository.TicketName, "--builds", "local");
+        await RunAsync("session.jsonl", "haiku+skills", "--ticket", MockRepository.TicketName, "--builds", "local");
 
         ExitCode exitCode = await RunAsync("session.jsonl", "--report");
 
         Assert.Equal(ExitCode.Done, exitCode);
         string saved = await ReadReportAsync(Path.Combine(_repository.Files.Root, ResultStore.FolderName));
-        Assert.Contains("| haiku@low |", saved, StringComparison.Ordinal);
+        Assert.Contains("| haiku@low+skills |", saved, StringComparison.Ordinal);
         Assert.EndsWith(saved, _output.ToString(), StringComparison.Ordinal);
     }
 
@@ -197,7 +200,7 @@ public sealed class CommandLineTests : IDisposable
 
         ExitCode exitCode = await RunAsync(
             sessions,
-            "haiku",
+            "haiku+skills",
             "--ticket",
             MockRepository.TicketName,
             "--builds",
@@ -217,7 +220,7 @@ public sealed class CommandLineTests : IDisposable
 
         ExitCode exitCode = await RunAsync(
             sessions,
-            ["haiku", "--ticket", MockRepository.TicketName, .. buildsOption]);
+            ["haiku+skills", "--ticket", MockRepository.TicketName, .. buildsOption]);
 
         Assert.Equal(ExitCode.Stopped, exitCode);
         Assert.Empty(sessions.Requests);
@@ -242,7 +245,7 @@ public sealed class CommandLineTests : IDisposable
     [Fact]
     public async Task Assert_an_unknown_ticket_names_the_known_ones()
     {
-        ExitCode exitCode = await RunAsync("session.jsonl", "haiku", "--ticket", "9-9-unknown");
+        ExitCode exitCode = await RunAsync("session.jsonl", "haiku+skills", "--ticket", "9-9-unknown");
 
         Assert.Equal(ExitCode.WrongCall, exitCode);
         Assert.Contains(MockRepository.TicketName, _output.ToString(), StringComparison.Ordinal);
@@ -266,11 +269,11 @@ public sealed class CommandLineTests : IDisposable
     [Fact]
     public async Task Assert_a_named_ticket_runs_outside_the_ladder()
     {
-        _repository.AddTicket("1-1-second");
+        MockSkills.AddSkilledTicket(_repository, "1-1-second");
 
         ExitCode exitCode = await RunAsync(
             "session.jsonl",
-            "haiku",
+            "haiku+skills",
             "--ticket",
             MockRepository.TicketName,
             "--ticket",
@@ -290,15 +293,15 @@ public sealed class CommandLineTests : IDisposable
     public async Task Assert_every_setup_climbs_in_a_call_without_a_ticket()
     {
         string[] tierOne = ["1-1-late-fee", "1-2-search", "1-3-return"];
-        Array.ForEach(tierOne, _repository.AddTicket);
+        Array.ForEach(tierOne, ticket => MockSkills.AddSkilledTicket(_repository, ticket));
         MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("turn-cap.jsonl"));
 
-        ExitCode exitCode = await RunAsync(sessions, "haiku", "sonnet", "--builds", "local");
+        ExitCode exitCode = await RunAsync(sessions, "haiku+skills", "sonnet+skills", "--builds", "local");
 
         Assert.Equal(ExitCode.Done, exitCode);
-        Assert.Equal(18, sessions.Requests.Count);
-        Assert.Contains("haiku@low: Highest tier passed: 0.", _output.ToString(), StringComparison.Ordinal);
-        Assert.Contains("sonnet@low: Highest tier passed: 0.", _output.ToString(), StringComparison.Ordinal);
+        Assert.Equal(36, sessions.Requests.Count);
+        Assert.Contains("haiku@low+skills: Highest tier passed: 0.", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("sonnet@low+skills: Highest tier passed: 0.", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -306,12 +309,12 @@ public sealed class CommandLineTests : IDisposable
     {
         MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
 
-        ExitCode exitCode = await RunAsync(sessions, "haiku", "sonnet", "--builds", "local");
+        ExitCode exitCode = await RunAsync(sessions, "haiku+skills", "sonnet+skills", "--builds", "local");
 
         Assert.Equal(ExitCode.Stopped, exitCode);
         Assert.Empty(sessions.Requests);
-        Assert.Contains("haiku@low: Halted at tier 1", _output.ToString(), StringComparison.Ordinal);
-        Assert.Contains("sonnet@low: Halted at tier 1", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("haiku@low+skills: Halted at tier 1", _output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("sonnet@low+skills: Halted at tier 1", _output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -341,7 +344,7 @@ public sealed class CommandLineTests : IDisposable
         using TemporaryFolder elsewhere = TemporaryFolder.Create("test-elsewhere");
         CommandLine commandLine = CreateCommandLine(new MockSessions(_ => MockSessions.Finish("")));
 
-        Assert.Equal(ExitCode.Stopped, await commandLine.RunAsync(["haiku"], elsewhere.Path));
+        Assert.Equal(ExitCode.Stopped, await commandLine.RunAsync(["haiku+skills"], elsewhere.Path));
     }
 
     private static Task<string> ReadReportAsync(string resultsFolder) =>

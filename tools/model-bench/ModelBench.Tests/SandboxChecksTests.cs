@@ -70,8 +70,10 @@ public sealed class SandboxChecksTests : IDisposable
     [Fact]
     public async Task Assert_a_port_that_cannot_be_opened_stops_with_the_reason()
     {
-        Assert.SkipWhen(Environment.IsPrivilegedProcess, "An administrator can open every port.");
         const int refusedPort = 1;
+        Assert.SkipWhen(
+            CanListen(refusedPort, SocketError.AccessDenied),
+            $"This process may open port {refusedPort}, so nothing is refused.");
         _sbx.Allow(network: $"\"localhost:{refusedPort}\"", http: "");
 
         InvalidOperationException refused = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -240,17 +242,19 @@ public sealed class SandboxChecksTests : IDisposable
 
     // A program that another test is starting holds a copy of the closed listener for a moment.
     private void AssertNobodyListens() =>
-        Assert.True(SpinWait.SpinUntil(CanOpenPort, TimeToFreeThePort), $"Port {_sbx.Port} is still taken.");
+        Assert.True(
+            SpinWait.SpinUntil(() => CanListen(_sbx.Port, SocketError.AddressAlreadyInUse), TimeToFreeThePort),
+            $"Port {_sbx.Port} is still taken.");
 
-    private bool CanOpenPort()
+    private static bool CanListen(int port, SocketError refusal)
     {
-        using TcpListener listener = new TcpListener(IPAddress.Loopback, _sbx.Port);
+        using TcpListener listener = new TcpListener(IPAddress.Loopback, port);
         try
         {
             listener.Start();
             return true;
         }
-        catch (SocketException exception) when (exception.SocketErrorCode == SocketError.AddressAlreadyInUse)
+        catch (SocketException exception) when (exception.SocketErrorCode == refusal)
         {
             return false;
         }

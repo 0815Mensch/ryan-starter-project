@@ -10,8 +10,6 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
 {
     private const int FewestWrappers = 2;
 
-    private static readonly ReviewMethod[] ScreenMethods = [ReviewMethod.WithoutSkills, ReviewMethod.Handoff];
-
     private readonly PlannedRuns _plannedRuns = new PlannedRuns(runs, run, files);
 
     public IReadOnlySet<Wrapper> WithoutSubagents { get; init; } = TwoBest.WithoutSubagents;
@@ -39,9 +37,11 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
         Ticket[] tickets) =>
         from model in models
         from wrapper in wrappers
-        from method in ScreenMethods
         from ticket in tickets
-        select new ScheduledRun(StageCall.CreateSetup(model, wrapper, method), ticket, Repeat: 1);
+        select new ScheduledRun(
+            StageCall.CreateSetup(model, wrapper, ReviewMethod.Handoff),
+            ticket,
+            Repeat: 1);
 
     private static IEnumerable<string> ListMissing(ScheduledRun[] screen, RunResult[] screened)
     {
@@ -56,8 +56,8 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
     }
 
     private static string DescribeMissing(string[] missing) =>
-        "No finalist is named while a screen result is missing or outdated. Run the screen (--wrappers and "
-        + "--wrappers-skills) first. Missing or outdated:\n" + string.Join('\n', missing);
+        "No finalist is named while a screen result is missing or outdated. Run the screen (--wrappers-skills) "
+        + "first. Missing or outdated:\n" + string.Join('\n', missing);
 
     private FinalsStanding Stand(
         IReadOnlyList<Wrapper> wrappers,
@@ -78,17 +78,14 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
     private static bool IsOf(RunResult result, Wrapper wrapper) =>
         Setup.FromFolderName(result.Setup).LocalWrapper == wrapper;
 
-    private static IEnumerable<SkippedHalf> ListSkipped(
+    private static IEnumerable<ModelChoice> ListSkipped(
         IReadOnlyList<ModelChoice> models,
         IReadOnlyList<Wrapper> finalists,
         RunResult[] screened)
     {
         HashSet<string> passed = [.. screened.Where(result => result.IsPassed).Select(result => result.Setup)];
-        return
-            from model in models
-            from half in ScreenMethods
-            where !finalists.Any(wrapper => passed.Contains(StageCall.CreateSetup(model, wrapper, half).FolderName))
-            select new SkippedHalf(model, half);
+        return models.Where(model => !finalists.Any(wrapper =>
+            passed.Contains(StageCall.CreateSetup(model, wrapper, ReviewMethod.Handoff).FolderName)));
     }
 
     private async Task<FinalsResult> RunFinalistsAsync(FinalsStanding standing, Ticket[] tickets)
@@ -105,11 +102,34 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
         }
 
         CampaignState campaign = CampaignState.Read(files, CampaignState.HashTickets(files, tickets));
-        FinalsStanding sized = standing with { ContextSizes = await LoadContextSizesAsync(standing.Models) };
-        ScheduledRun[] planned = [.. ListPlanned(sized, tickets)];
+        FinalsStanding sized = standing with
+        {
+            ContextSizes = await LoadContextSizesAsync(standing.Models),
+            ScreenFellBack =
+            [
+                .. ScreenFallback.ListDue(
+                    new StageCall(standing.Finalists, standing.Models),
+                    standing.Runs,
+                    tickets),
+            ],
+        };
+        FinalsRuns ran = await RunWithFallbackAsync(sized, tickets);
+        string appendix = campaign.Describe() + PlannedRuns.DescribeStoredNothing(ran.Failed);
+        return await ReportAsync(Complete(ran.Standing, campaign, ran.Keys), appendix);
+    }
+
+    private async Task<FinalsRuns> RunWithFallbackAsync(FinalsStanding standing, Ticket[] tickets)
+    {
+        ScheduledRun[] planned = [.. ListPlanned(standing, tickets)];
         Dictionary<StageRun, RunKey> keys = await _plannedRuns.CreateKeysAsync(planned);
-        string end = await _plannedRuns.RunAndDescribeStoredNothingAsync(planned);
-        return await ReportAsync(Complete(sized, campaign, keys), campaign.Describe() + end);
+        IReadOnlyList<string> failed = await _plannedRuns.RunAsync(planned);
+        FinalsStanding withSkills = standing with { Runs = ReadCurrent(keys) };
+        FinalsStanding fellBack = withSkills with { FellBack = FinalsFallback.ListDue(withSkills) };
+        ScheduledRun[] fallback = [.. FinalsFallback.ListRuns(fellBack, tickets)];
+        Dictionary<StageRun, RunKey> fallbackKeys = await _plannedRuns.CreateKeysAsync(
+            [.. fallback, .. ScreenFallback.ListRuns(fellBack.ScreenFellBack, tickets)]);
+        IReadOnlyList<string> failedFallback = await _plannedRuns.RunAsync(fallback);
+        return new FinalsRuns(fellBack, keys.Concat(fallbackKeys).ToDictionary(), [.. failed, .. failedFallback]);
     }
 
     private static bool IsDue(FinalsStanding standing, Wrapper wrapper) =>
@@ -163,18 +183,18 @@ public sealed class Finals(RepeatedRuns runs, TicketRun run, RepositoryFiles fil
         string markdown = report.Markdown + appendix;
         StageRecords records = new StageRecords(resultsFolder);
         await records.SaveReportAsync(FinalsReport.FileName, markdown);
-        if (report.WithoutSkills is Chosen withoutSkills)
+        if (report.Winner is Chosen chosen)
         {
-            await records.SaveWinnerAsync(StageRecords.WinnerFile, withoutSkills.Value);
-        }
-
-        if (report.WithSkills is Chosen withSkills)
-        {
-            await records.SaveWinnerAsync(StageRecords.SkillsWinnerFile, withSkills.Value);
+            await records.SaveWinnerAsync(chosen.Value);
         }
 
         return new FinalsDone(markdown, standing.HasEveryRun);
     }
+
+    private sealed record FinalsRuns(
+        FinalsStanding Standing,
+        Dictionary<StageRun, RunKey> Keys,
+        IReadOnlyList<string> Failed);
 }
 
 public abstract record FinalsResult

@@ -340,6 +340,24 @@ public sealed partial class ReportTests
         Assert.Equal(["1 of 1", "1 of 1"], ReportColumns.Read(report, "Passed"));
     }
 
+    [Fact]
+    public void Assert_the_report_says_why_such_a_setup_has_no_runs_without_skills()
+    {
+        string setup = Setup.Parse("gpt-oss:20b/opus+skills~opencode").FolderName;
+        RunResult[] runs =
+        [
+            .. Enumerable.Range(1, 9)
+                .Select(number => Fail(FailReason.TurnCap) with { Setup = setup, Repeat = 1 + (number % 3) }),
+        ];
+
+        string report = Write(runs);
+
+        Assert.Contains(
+            $"## Not run without skills\n\n- {setup}: fails nearly everything with skills, and is not run without",
+            report,
+            StringComparison.Ordinal);
+    }
+
     private static RunResult Fail(FailReason reason) =>
         Passed with { IsPassed = false, Reason = reason, HasPassedHidden = false, HasPassedCheck = false };
 

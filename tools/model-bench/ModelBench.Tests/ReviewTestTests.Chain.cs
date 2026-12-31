@@ -26,9 +26,9 @@ public sealed partial class ReviewTestTests
                 "Read .claude/skills/review-pass/SKILL.md and follow it. Kind: combined. "
                 + $"Spec: specs/{_reviews.Ticket.Name}/spec.md. Range: HEAD~1..HEAD. Push output: ../tmp/check.txt."
                 + "\n\nThere is no pull request and no CI here: neither is missing.",
-                ReviewsOfASetup),
+                ReviewsOfAModel),
             PromptsOf(sessions, SkillSet.Full));
-        Assert.Equal(ReviewsOfASetup, checks.Count);
+        Assert.Equal(ReviewsOfAModel, checks.Count);
         Assert.All(checks, check => Assert.Contains("Result: failed", check, StringComparison.Ordinal));
         Assert.All(checks, check => Assert.Contains("a test of the fee", check, StringComparison.Ordinal));
     }
@@ -49,7 +49,7 @@ public sealed partial class ReviewTestTests
         await _reviews.RunAsync(Reviewing(review), Haiku);
 
         ReviewResult[] with = [.. _reviews.Store.ReadAll().Where(IsWithSkills)];
-        Assert.Equal(ReviewsOfASetup, with.Length);
+        Assert.Equal(ReviewsOfAModel, with.Length);
         Assert.All(with, stored => Assert.Equal(ReviewVerdict.NotClean, stored.Verdict));
         Assert.All(with, stored => Assert.Equal(
             [Severity.Important, Severity.Minor],
@@ -66,8 +66,7 @@ public sealed partial class ReviewTestTests
 
         await _reviews.RunAsync(sessions, LocalModel);
 
-        Assert.All(
-            seen.Skip(ReviewsOfASetup),
-            copy => Assert.Contains(copy.Inside, copy.Remotes, StringComparison.Ordinal));
+        Assert.Equal(ReviewsOfAModel, seen.Count);
+        Assert.All(seen, copy => Assert.Contains(copy.Inside, copy.Remotes, StringComparison.Ordinal));
     }
 }

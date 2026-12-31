@@ -27,7 +27,7 @@ The [spec](../spec.md) says each criterion in one or two sentences.
 - The copy lies in a work folder outside any repository, with a temporary folder for the session beside it.
 - With skills the work folder also holds the copy's one remote, `origin`, a bare repository with that commit.
 - No ticket folder, hidden test, reference solution or history.
-- A writing run's copy, with and without skills, also holds the ticket's approved spec as `specs/<KEY>/spec.md` in that commit, `<KEY>` the ticket's folder name (criterion 48). A spec test's copy and a `--reference-spec` copy never hold it; they hold the ticket as `specs/<KEY>/ticket.md` (criterion 50).
+- A writing run's copy also holds the ticket's approved spec as `specs/<KEY>/spec.md` in that commit, `<KEY>` the ticket's folder name (criterion 48). A spec test's copy and a `--reference-spec` copy never hold it; they hold the ticket as `specs/<KEY>/ticket.md` (criterion 50).
 
 **4.**
 
@@ -74,7 +74,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 **7.**
 
-- Given a reviewer in a setup without skills, then a fresh session gets the bench review prompt, the ticket, the approved spec, the diff and the check result the runner measured, works in its own work folder with a duplicate of the copy (instruction files as in the start), and the writer fixes Critical or Important findings at most 4 times.
+- Given a reviewer in a fallback run without skills (criterion 61), then a fresh session gets the bench review prompt, the ticket, the approved spec, the diff and the check result the runner measured, works in its own work folder with a duplicate of the copy (instruction files as in the start), and the writer fixes Critical or Important findings at most 4 times.
 - A review without a readable verdict ends the rounds and is recorded as unreadable.
 - With skills, criteria 37 and 38 hold instead: the reviews are the workflow's own, inside the writer's work, and none follows its last reply.
 
@@ -102,7 +102,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Given a usage limit, then the runner waits and repeats the run.
 - Given a failed login or connection, or a session or sandbox that cannot start, or a sandbox or the runner's proxy that stops or is lost during a session, build or test, then it stops with the reason.
 - Neither is stored as a result.
-- In a stage command (`--wrappers`, `--wrappers-skills`, `--finals`) such a stop ends the run, not the call: the runner tries the same run again after 5 minutes, at most 3 times, each try with its checks as always, then skips it, stores nothing for it and goes on.
+- In a stage command (`--wrappers-skills`, `--finals`) such a stop ends the run, not the call: the runner tries the same run again after 5 minutes, at most 3 times, each try with its checks as always, then skips it, stores nothing for it and goes on.
 - The call's output and report list every skipped run with its last reason, and the call exits with 1.
 - A later call makes only what is missing.
 - A usage limit is waited out as before and counts as no try.
@@ -162,6 +162,27 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - With `--builds bwrap` a shell command is held to none of this (criterion 36): what it can write is what criterion 36 names, and grading takes the rule files from the start (criterion 6).
 - The file tools are held to it as always.
 - When a local model wrote code in the copy, the list only reads (files, and `git status`, `diff`, `log` and `show`), nothing can be written outside the temporary folder and no git hook is installed: a Claude reviewer only reads the work and gets the check result the runner measured.
+
+
+### With skills first
+**60.**
+
+- (The number follows criterion 59.) Given a call of setups, ladder or named tickets, with a setup that lacks `+skills` or `+skills-continuous`, then it is refused before any session, and the message says that runs without skills are made only as the fallback of criterion 61.
+- `--spec-test` refuses such a setup already (criterion 50); `--reference` runs with skills.
+
+**61.**
+
+- (The number follows criterion 60.) A setup fails nearly everything when fewer than 1 in 5 of its runs with skills passed (criterion 6; followed the workflow or not): none of 4 screen runs, at most 1 of the 9 runs of one tier, at most 2 of 12 runs of the finals.
+- The runs counted are those the ladder, screen or finals of this call plans for it, current and stored, those of earlier calls included, and no other stored run.
+- A call with named tickets has no fallback, so the one-ticket trial has none.
+- It is judged once all of those runs are stored. While one is missing (a stop, a run that stored nothing), there is no fallback yet; a later call makes it.
+- The same call then runs the setup without skills: the same writer, level and wrapper, and the same separate reviewer where it names one. A setup without one runs as one writer session and a fresh self-review session of the same model (criterion 7).
+  - The ladder: from tier 1, by its own stop rule.
+  - `--wrappers-skills`: one run on each screen ticket, with self-review.
+  - `--finals`: 3 runs on each screen ticket, once for a finalist and model whose handoff runs or continuous runs fail nearly everything; the screen's run without skills counts as the first while it is current. The 3 handoff runs, the screen run among them, are judged together, and so are the 3 continuous runs.
+- A run without skills that is still current is not made again (criterion 11).
+- A setup that is refused without skills (today a reviewer, self-review included, for a local writer outside Claude Code, whose session cannot be resumed for a fix) gets no run without them; the call and the report say which and why. Resume is built for the recorded winner's wrapper only (Task 37, which then reads `winner-skills.txt`).
+- The report of the call shows both, never added up. Runs without skills count in no order, finalist choice or winner; the writing test's report shows them apart (criterion 57).
 
 
 ### Reference, judging, report
@@ -285,15 +306,8 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - The 8 planted diffs of the review cases are made new on the new references, and a fresh reviewer confirms them as criterion 27 says.
 - The self-test passes for all 15 tickets and 12 review cases, before the one-ticket trial.
 
-### Screen round, first stage: the wrappers without skills
-**17.**
-
-- Given `--wrappers` with a list of wrappers (`claude`, `opencode`, `codex`, `pi`, `qwen`, `goose`) and local models,
-  - then each wrapper runs each model once on each screen ticket (`2-1-opening-hours`, `3-1-tool-condition`, `3-3-loan-limit`, `4-1-reservation-queue`: one of tier 2, two of tier 3, one of tier 4),
-  - without skills and without reviewer,
-  - with the same writer prompt, thinking off, context size, limits, sandbox and grading, and against the same model server.
-- A Claude model is refused.
-- The models are always named: there is no default, since no local model is picked before it is benchmarked, and a call without one is refused.
+### Screen round
+Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **18.**
 
@@ -315,7 +329,8 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 **20.**
 
-- Given a `--wrappers` call has made its runs, then its report shows per named wrapper and model the passed runs of the four screen tickets, failures per reason, turns and tokens, and the other candidates as not run.
+- Given a `--wrappers-skills` call has made its runs, then its report shows per named wrapper and model the passed runs of the four screen tickets, failures per reason, turns and tokens, and the other candidates as not run.
+- The runs without skills of criterion 61 are shown with the same figures, apart, and only for the wrappers and models that had them.
 - Turns and tokens are counted alike for every wrapper, from the requests to the model server and its answers.
 - It counts only the wrappers and models named in that call, not other runs, and of each ticket only the screen run (repeat 1), also after the finals.
 - It also lists, per named wrapper, the API, the tool names and the sampling fields (`temperature`, `top_p`, `top_k`, each a value or not sent) of the first request of its runs, each different combination once.
@@ -324,26 +339,28 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 **21.**
 
-- Given the screen round, which is the `--wrappers` and the `--wrappers-skills` runs, then the wrappers of a `--finals` call are ordered: most counted runs first, over both halves, all named models and screen tickets (a counted run is a passed run without skills, and with skills a passed run that followed the workflow, criterion 41);
+- Given the screen round, which is the `--wrappers-skills` runs, then the wrappers of a `--finals` call are ordered: most counted runs first, over all named models and screen tickets (a counted run is a run with skills that passed and followed the workflow, criterion 41);
 - in a tie a free, open-source wrapper (OpenCode, Codex CLI, Pi, Qwen Code, Goose) comes before Claude Code, and among those the one with the fewest input and output tokens over its counted runs alone comes first: the tokens of the other runs break no tie.
 - Claude Code is the only candidate that is not open source.
+- Runs without skills (criterion 61) count in no order.
 - The finalists are the first two in that order that have a counted run, and the third too if it has a counted run and at most 1 counted run fewer than the second.
 - No fourth is one, also when it ties the third.
 - With one wrapper with a counted run it is the only finalist, with none there is none.
 - Subagents are no condition.
 - Only screen runs (repeat 1) count, so the runs of the finals never change the finalists.
-- Neither screen report names or records a winner.
+- The screen report names and records no winner.
 
 
-### Screen round, second stage: the wrappers with skills
 **31.**
 
 - Given `--wrappers-skills` with a list of wrappers and a list of local models,
   - then each named wrapper runs each model once on each screen ticket with skills and without a separate reviewer, by handoff (criterion 37),
-  - with thinking off and the same context size, sandbox, grading and model server as the first stage, and the caps of criterion 10 for skills.
+  - with the same writer brief, thinking off, context size, limits (the caps of criterion 10 for skills), sandbox and grading, and against the same model server.
+- The screen tickets are `2-1-opening-hours`, `3-1-tool-condition`, `3-3-loan-limit`, `4-1-reservation-queue`: one of tier 2, two of tier 3, one of tier 4.
+- It is the whole screen: there is no call that screens without skills, and `--wrappers` is no option any more.
 - The continuous worker is not screened: it runs in the finals (criterion 39).
 - It is refused for a Claude model, without a model, without a wrapper, and while with skills is not built for one of the named wrappers (Task 42).
-- The models are the owner's to name; the report counts only the wrappers and models of the call.
+- The models are always named: there is no default, since no local model is picked before it is benchmarked. The report counts only the wrappers and models of the call.
 
 **32.**
 
@@ -370,13 +387,12 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - (Numbers 39 and 40 follow criterion 38.) Given `--finals` with a list of wrappers and a list of local models, those the screen round ran,
   - then the runner orders the wrappers and names the finalists (criterion 21)
     - and, for each finalist, model and screen ticket, makes:
-      - runs 2 and 3 without skills,
-      - runs 2 and 3 with skills by handoff (run 1 of each is the screen run, not made again)
+      - runs 2 and 3 with skills by handoff (run 1 is the screen run, not made again)
       - and, where the finalist has subagents, 3 runs with skills as a continuous worker (criterion 38).
-- It skips a model and half (without skills, or with skills, the continuous worker included) in which no finalist has a passed screen run: it makes none of those runs, and its output and report name each one skipped and why.
+- It skips a model for which no finalist has a passed screen run with skills: it makes no run of it, with or without skills, and its output and report name each one skipped and why. The report still shows its screen runs.
 - Everything else is as in the screen round.
-- While a named wrapper lacks a current screen result of either half for a named model and ticket, it makes no run, names no finalist and says which is missing.
-- It is refused as criterion 17 refuses, with fewer than two wrappers, and while with skills is not built for one of them.
+- While a named wrapper lacks a current screen result with skills for a named model and ticket, it makes no run, names no finalist and says which is missing.
+- It is refused as criterion 31 refuses, with fewer than two wrappers, and while with skills is not built for one of them.
 - With no finalist it makes no run and says why.
 - While a finalist other than Claude Code has neither subagents built nor the record that it is without (Task 49), it makes no run either: it names the finalists and which of them Task 49 is still due for.
 
@@ -384,10 +400,10 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given a `--finals` call has made its runs, then its report shows the order of criterion 21 over all named wrappers;
 - the finalists and, beside them, the first two of that order that have a counted run and can have subagents ("With skills in another wrapper"; not tried for a wrapper that is no finalist, which the report says), for comparison (nothing runs on them and nothing records them);
-- and per finalist and model, over all 3 runs, the figures criterion 20 lists for the runs without skills and those criterion 33 lists for each review method, the two methods side by side.
-- It names and records two winners, apart, each by the order of criterion 21 over the finalists' runs of one half: without skills over the 3 runs without skills, with skills over the 3 handoff runs.
-- The runs of the continuous worker are shown and count for no winner.
-- A half names a winner only if every finalist has all 3 current runs of it for every named model and ticket that was not skipped (criterion 39) and one run counts; otherwise its record stays as it was.
+- and per finalist and model, over all 3 runs, the figures criteria 20 and 33 list for each review method, the two methods side by side, and apart from them the runs without skills of those that had them (criterion 61).
+- It names and records one winner, by the order of criterion 21 over the finalists' 3 handoff runs.
+- The runs of the continuous worker and the runs without skills are shown and count for no winner.
+- It names a winner only if every finalist has all 3 current handoff runs for every named model and ticket that was not skipped (criterion 39) and one run counts; otherwise the record stays as it was.
 - Per method it shows the mean blind score (criterion 14) of its passed runs beside the passed runs.
 - It then concludes separately for each model class (each named model) and context size, never once over all:
   - over the finalists with subagents, handoff was as good as the continuous worker if it is not clearly worse:
@@ -395,8 +411,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
     - and its mean blind score is at most 0.5 lower.
 - A handoff that is better, by however much, is as good.
 - While a passed run of either method is not scored (`--judge`, then `--finals` again, which makes no run twice), or a method has no run, it says so and concludes nothing for that class.
-- A later setup without skills, with a local model, that names no wrapper uses the recorded winner without skills, one with skills the recorded winner with skills, or Claude Code while there is none.
-- The two winners may differ; a setup's wrapper is stored with its runs (criterion 11).
+- A later setup with a local model that names no wrapper, with skills or without, uses the recorded winner, or Claude Code while there is none. The record is one file, `winner-skills.txt`; no winner without skills is recorded or read any more.
 
 
 ### Sandbox
@@ -454,11 +469,11 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 **28.**
 
-- Given `--review-test` with a list of `model[@level]`, then each reviews each of the 12 cases 3 times without skills, each time in a fresh session that gets what a reviewer gets in a run (criterion 7: bench review prompt, ticket, approved spec, diff, measured check result, its own work folder), and nobody fixes anything.
-- The same call makes the reviews with skills (criterion 34).
+- Given `--review-test` with a list of `model[@level]`, then each reviews each of the 12 cases 3 times with skills (criterion 34), and nobody fixes anything.
+- Reviews without skills are made only for a model that fails nearly everything (criterion 62): each a fresh session that gets what a reviewer gets in a run (criterion 7: bench review prompt, ticket, approved spec, diff, measured check result, its own work folder).
 - A reviewer has the tools and shell list it has after a writer of the same kind (a Claude reviewer may build and test), so the figures do not show a Claude reviewer of a local model's work, which only reads.
 - Criteria 8 to 11 hold, a changed case or approved spec counting like a changed ticket; so do criteria 22 to 24 for a local model.
-- Without skills, a local model runs in the wrapper of the recorded winner without skills (criterion 40), or else Claude Code.
+- A local model runs, with skills or without, in the wrapper of the recorded winner (criterion 40), or else Claude Code.
 - A review that fails or has no readable verdict is stored as such and finds nothing.
 
 **29.**
@@ -469,20 +484,20 @@ The runner then adds its own: the temporary folder, the git settings, the switch
   - What a review judged by: without skills the bench review prompt; with skills `review-pass`, the files it names for that kind of review and the files those name as binding, as the case's copy has them.
   - Once, until the finding, the case, what the review judged by or the judge model changes. A review with such a finding still unchecked is not yet judged.
 - Given the report,
-  - then it shows per model, level and wrapper, and for without skills and with skills apart (wrappers are never added up, and neither are the two):
+  - then it shows per model, level and wrapper (wrappers are never added up) these figures of the reviews with skills, and apart from them, only where reviews without skills were made (criterion 62), the same figures of those:
     - planted defects found (of 24, and of 3 for each of the 8 planted cases),
     - findings that name no planted defect,
     - clean cases answered with "Not clean" (of 12), in two figures: those with at least one valid finding, and the false alarms with none (an answer with no Critical or Important finding is one),
     - failed or unreadable reviews and tokens as in criterion 15;
 - reviews not yet judged are shown as such.
-- The table of these figures is a leaderboard, one without skills and one with, one row per model, level, wrapper and place:
-  - ordered by the highest score, which is planted found minus clean cases rejected (a false alarm or a failed review), then fewest clean cases rejected, then fewest failed reviews, then fewest findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
+- The table of the figures with skills is the one leaderboard, one row per model, level, wrapper and place; the table without skills has no rank and no order:
+  - the leaderboard is ordered by the highest score, which is planted found minus clean cases rejected (a false alarm or a failed review), then fewest clean cases rejected, then fewest failed reviews, then fewest findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
   - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made, and finds nothing. On a clean case the order counts it as rejected, like a false alarm, and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
 - The user picks the code reviewer of a chain from these figures.
 
 **34.**
 
-- (The number follows criterion 33.) Given `--review-test`, then each model also reviews each of the 12 cases 3 times with skills: 72 reviews per model, 36 without skills and 36 with.
+- (The number follows criterion 33.) Given `--review-test`, then each model reviews each of the 12 cases 3 times with skills: 36 reviews per model.
 - A review with skills is a fresh session that gets the reviewer prompt a with-skills chain gives (criterion 37), not the bench review prompt: kind `combined`, `Spec:` `specs/<KEY>/spec.md`, which holds the approved spec, `Range:` the case's commit, `Push output:` the file with the measured check result, and the sentence that there is no pull request and no CI.
 - It works in its own work folder with the with-skills copy and its `origin` (criterion 3), with the instructions, skills and subagents of criterion 4, or of criterion 32 for a local model, and the with-skills shell list (criterion 12).
 - Its findings and verdict are read from the answer form of `review-pass`.
@@ -491,8 +506,15 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Without skills the change is uncommitted.
 - A subagent's tokens count to its review.
 - Everything else is as criterion 28 says, criterion 10's caps with skills included.
-- With skills, a local model runs in the wrapper of the recorded winner with skills (criterion 40), or else Claude Code.
-- The report never adds up reviews without and with skills (criterion 29), and names a part that has no review yet as not run.
+- A local model runs in the wrapper of the recorded winner (criterion 40), or else Claude Code.
+- The report never adds up reviews without and with skills (criterion 29), and names the reviews with skills as not run while there is none.
+
+**62.**
+
+- (The number follows criterion 61.) A model and level fails nearly everything when its 36 current reviews with skills are all made and judged (criterion 29) and at most 4 of the 24 reviews of planted cases name the planted defect (fewer than 1 in 5). A failed or unreadable review names none.
+- The next `--review-test` call that lists it then also makes its 36 reviews without skills (criterion 28), in the same wrapper.
+- A call whose reviews with skills are not all judged says which models wait for `--judge`, then `--review-test` again, which makes no review twice.
+- The figures without skills (criterion 29) are of these models only.
 
 
 ### Spec review test
@@ -510,7 +532,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - One fixed line follows: `The spec leaves out Design, Slices and Plan on purpose.` So their absence is no finding.
 - Its copy is the ticket's start with the with-skills copy and its `origin`, and one commit on it that adds the ticket as `specs/<KEY>/ticket.md` and the case's spec as `specs/<KEY>/spec.md`. Nothing is built and no check runs for the review.
 - Instructions, skills, subagents, shell list and caps are those of a review with skills (criterion 34); findings and verdict are read from the answer form of `review-pass`.
-- Criteria 8 to 11 hold, a changed case or approved spec counting like a changed ticket; so do criteria 22 to 24 for a local model, which runs in the wrapper of the recorded winner with skills (criterion 40), or else Claude Code.
+- Criteria 8 to 11 hold, a changed case or approved spec counting like a changed ticket; so do criteria 22 to 24 for a local model, which runs in the wrapper of the recorded winner (criterion 40), or else Claude Code.
 - A review that fails or has no readable verdict is stored as such and finds nothing. Reviews are kept per place under `bench-results/spec-reviews/` (or `spec-reviews-local/`, `spec-reviews-bwrap/`).
 
 **56.**
@@ -529,13 +551,13 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 ### Writing leaderboard
 **57.**
 
-- Given the report (`--report`), then above the writing test's tables per setup and tier stand two leaderboards, one of the setups without skills and one of those with; one without a run is left out.
+- Given the report (`--report`), then above the writing test's tables per setup and tier stands one leaderboard, of the setups with skills. Under it, only where a fallback ran (criterion 61), stands a table of the runs without skills: the same columns without a rank, its counted runs the passed runs, its rows by name. Either is left out while it has no run.
 - One row per setup and place, and per key as in the tables: runs that differ are never added up (criterion 11).
 - Its runs are repeats 1 to 3 of the tiers the setup's ladder reaches: tier 1 up to the first tier not passed, else tier 5 (criterion 5). A run of a named ticket on a higher tier, or a further repeat, adds nothing.
-- Rows are ordered by most counted runs (without skills the passed runs, with skills those that passed and followed the workflow, criterion 41), then by fewest tokens over the counted runs alone (input, output, cache write and cache read of every role added up), then by name.
+- The leaderboard's rows are ordered by most counted runs (passed and followed the workflow, criterion 41), then by fewest tokens over the counted runs alone (input, output, cache write and cache read of every role added up), then by name.
 - A setup whose ladder is not finished, so that a run of those tiers is missing, stands below the ranked ones without a rank. Runs of the screen and the finals alone leave a setup there.
 - A row shows the rank, setup, place, counted runs of runs made, the highest tier passed and the tokens per counted run.
-- It names no winner and changes no grade, ladder, recorded winner, screen order or finals. The reports of `--wrappers`, `--wrappers-skills` and `--finals` have no such leaderboard.
+- It names no winner and changes no grade, ladder, recorded winner, screen order or finals. The reports of `--wrappers-skills` and `--finals` have no such leaderboard.
 
 ### Writer with skills
 **35.**
@@ -702,7 +724,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - A session with skills gets the same: any shell command, none refused, so a run fails for no command or path that would not fail a run without skills.
 - Inside, it can write the copy with its `.git`, the work folder's `origin` and its temporary folder.
 - Nothing written inside can become a setting, hook or script that Claude Code, git or the runner runs outside: `.claude`, `.githooks`, the root's `tools/` and the settings and hooks of both repositories cannot be written (Task 51 settles how, and what else falls under this).
-- A `--review-test` call makes all its 72 reviews per model there, a `--spec-review-test` call all its 36.
+- A `--review-test` call makes all its reviews there (36 per model, and the 36 of a fallback, criterion 62), a `--spec-review-test` call all its 36.
 - Without skills Claude Code loads no settings of the copy.
 
 - **Files** (without skills).
@@ -765,7 +787,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
   - As every copy, it is refused below a repository or build rules, before anything is built, with that refusal's own message.
   - It passes only if it ends with exit code 0.
 - **Trial sessions**, when a writer or reviewer of the call is a Claude model: one for each mode that the call's Claude sessions use.
-  - For setups (`--spec-test` too) these are the modes of the setups with a Claude role; `--reference` and `--reference-spec` are continuous; `--review-test` is without skills and continuous (its reviewer has the full skills); `--spec-review-test` is continuous, for the same reason.
+  - For setups (`--spec-test` too) these are the modes of the setups with a Claude role, and for a ladder call also without skills, since it may fall back (criterion 61); `--reference` and `--reference-spec` are continuous; `--review-test` is continuous (its reviewer has the full skills), and also without skills, since it may fall back (criterion 62); `--spec-review-test` is continuous, for the same reason.
   - Each is a writer's session of that mode on the start of the call's first named ticket, else of the first ticket, prepared as every session is: the same copy (with skills or without), the same arguments, the real guard, the place's own preparation (in the sandbox and in bubblewrap the build of that start).
   - The trial copy of `--reference-spec` or `--spec-test` holds no approved spec, whether or not the ticket has one, as their runs' copies hold none; that of `--spec-review-test` holds no case.
   - The model is `haiku` at `low`, but Claude Code talks to a mock model that the runner serves on the loopback, with an empty settings folder and no login.
@@ -780,7 +802,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - The approved spec is no part of a ticket's start as the tickets' own tests and the spec test see it; the runner adds it to the start commit of writing runs (criteria 3 and 48).
 - Grading copy = the same start without its test classes (project file, lock file and shared helpers stay) + the model's `src/` + `hidden/`, so that a rightly changed test or signature fails nothing.
 - The base project has members, loans, fees, a tool catalogue, simple reservations held in memory and file storage. Bugs are planted by `start.diff`; feature tickets extend what is there.
-- Setup = `writer[@level]`, optional `reviewer[@level]`, `skills` yes or no, with skills the review method (`handoff`, also when none is named, or `continuous`), and the wrapper of its local roles (if none is named, the recorded winner without skills or with skills (criterion 40), else `claude`; Claude roles always use Claude Code).
+- Setup = `writer[@level]`, optional `reviewer[@level]`, the skills with their review method (`handoff`, also when none is named, or `continuous`; a call of setups refuses one without them, criterion 60), and the wrapper of its local roles (if none is named, the recorded winner (criterion 40), else `claude`; Claude roles always use Claude Code).
   - A level is an effort (`low` to `max`), or for a model that only switches thinking `think` or `nothink`.
   - A missing level means `low` or `nothink`.
 - Sandbox: Docker Sandboxes (`sbx`), one new sandbox for each local session and each build or test, removed afterwards, from a template the user prepares once with the runner's script (temporary allow rules, removed again).

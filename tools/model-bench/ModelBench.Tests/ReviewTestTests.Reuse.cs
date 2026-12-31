@@ -22,9 +22,10 @@ public sealed partial class ReviewTestTests
         RunKey ofTheSetup = await keys.CreateAsync(_reviews.Ticket, setup, host.Place, SandboxRules.Of(host));
 
         await _reviews.RunAsync(Reviewing(MockReviewedRun.FindsNothing), host, Haiku);
+        await _reviews.RunAsync(Reviewing(MockReviewedRun.FindsNothing), host, Haiku);
 
         ReviewResult[] without = [.. _reviews.Store.ReadAll().Where(review => !IsWithSkills(review))];
-        Assert.Equal(ReviewsOfASetup, without.Length);
+        Assert.Equal(ReviewsOfAModel, without.Length);
         Assert.All(without, stored => Assert.Equal(
             RunKey.ForCase(ofTheSetup, ReviewCases.Of(_reviews.Ticket).Single(found => found.Name == stored.Case)),
             stored.Key));

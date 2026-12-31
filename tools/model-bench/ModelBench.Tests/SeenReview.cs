@@ -8,8 +8,6 @@ namespace ModelBench.Tests;
 
 internal sealed record SeenReview(SessionRequest Request)
 {
-    public bool HasSkills => Request.Skills == SkillSet.Full;
-
     public required bool CanBuild { get; init; }
 
     public required bool HasSkillCopy { get; init; }

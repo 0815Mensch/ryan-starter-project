@@ -1,0 +1,43 @@
+using ModelBench.Authoring;
+using ModelBench.Running;
+
+namespace ModelBench;
+
+public sealed partial class CommandLine
+{
+    private static void ThrowIfWithoutSkills(RunCommand command)
+    {
+        string[] unskilled = [.. command.Setups.Where(setup => !setup.UsesSkills).Select(setup => setup.FolderName)];
+        if (command.Task == BenchTask.Runs && unskilled.Length > 0)
+        {
+            throw new FormatException(
+                "A setup without +skills is refused: runs without skills are made only as the fallback of a setup "
+                + "that fails nearly everything with skills. Add +skills or +skills-continuous to: "
+                + string.Join(", ", unskilled));
+        }
+    }
+
+    private static RunCommand CheckSetups(RunCommand command)
+    {
+        string refusal = (command.Task, command.Setups.Count) switch
+        {
+            (BenchTask.Runs, 0) => "Name at least one setup.",
+            (BenchTask.Runs, _) when command.TicketNames.Count == 0 && command.Repeats != UsualRepeats =>
+                $"--repeats needs --ticket: the tiers are climbed with {UsualRepeats} runs of each ticket.",
+            (BenchTask.SelfTest, > 0) => $"{SelfTestFlag} takes no setup.",
+            (BenchTask.Report, > 0) => "--report takes no setup: it reads the stored results.",
+            (BenchTask.Regrade, > 0) => $"{RegradeFlag} takes no setup: it grades the stored results.",
+            (BenchTask.Regrade, _) when command.Builds != BuildPlace.Sandbox =>
+                $"{RegradeFlag} grades in the sandbox: leave --builds out.",
+            (BenchTask.Regrade, _) when command.TicketNames.Count > 0 =>
+                $"{RegradeFlag} takes no --ticket: it grades every current local result.",
+            (BenchTask.Reference, > 0) => $"{ReferenceFlag} takes no setup: its sessions are fixed.",
+            (BenchTask.Reference, _) => Reference.SolvingSetup.RefuseUnbuilt(),
+            (BenchTask.Judge, > 0) => $"{JudgeFlag} takes no setup: it scores the stored results.",
+            (BenchTask.Judge, _) when command.TicketNames.Count > 0 =>
+                $"{JudgeFlag} takes no --ticket: it scores every current passing change.",
+            _ => "",
+        };
+        return refusal.Length == 0 ? command : throw new FormatException(refusal);
+    }
+}

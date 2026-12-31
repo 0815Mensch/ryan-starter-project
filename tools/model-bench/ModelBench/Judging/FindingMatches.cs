@@ -263,19 +263,12 @@ public sealed record JudgedReviews(IReadOnlyList<JudgedReview> Current, IReadOnl
         return new JudgedReviews(current, outdated);
     }
 
-    public static IEnumerable<string> SayNotRun(IEnumerable<JudgedReview> reviews)
-    {
-        ILookup<string, bool> parts = reviews
-            .Select(judged => Setup.FromFolderName(judged.Review.Setup))
-            .ToLookup(setup => setup.Writer.ToString(), setup => setup.UsesSkills, StringComparer.Ordinal);
-        foreach (IGrouping<string, bool> model in parts.OrderBy(model => model.Key, StringComparer.Ordinal))
-        {
-            if (model.Distinct().Count() == 1)
-            {
-                yield return $"Reviews {(model.First() ? "without" : "with")} skills not run: {model.Key}";
-            }
-        }
-    }
+    public static IEnumerable<string> SayNotRun(IEnumerable<JudgedReview> reviews) => reviews
+        .Select(judged => Setup.FromFolderName(judged.Review.Setup))
+        .GroupBy(setup => setup.Writer.ToString(), StringComparer.Ordinal)
+        .Where(model => !model.Any(setup => setup.UsesSkills))
+        .OrderBy(model => model.Key, StringComparer.Ordinal)
+        .Select(model => $"Reviews with skills not run: {model.Key}");
 }
 
 public sealed record ReviewFigures(IReadOnlyList<JudgedReview> Reviews)

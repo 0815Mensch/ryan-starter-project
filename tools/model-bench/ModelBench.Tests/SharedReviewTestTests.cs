@@ -8,22 +8,20 @@ namespace ModelBench.Tests;
 
 public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixture<SharedReviewTest>
 {
-    private const int SetsOfCheckedFiles = Cases * SkillSets;
-
     private static readonly int Models = SharedReviewTest.Reviewers.Length;
 
-    private static readonly int AllReviews = Models * ReviewsOfAModel;
-
-    private static readonly int ReviewsPerSkillSet = Models * ReviewsOfASetup;
+    private static readonly int ReviewsOfACall = Models * ReviewsOfAModel;
 
     [Fact]
-    public void Assert_each_model_reviews_each_case_3_times_without_and_3_times_with_skills_and_no_writer_call()
+    public void Assert_each_model_reviews_each_case_3_times_with_skills_only()
     {
-        Assert.Equal(AllReviews, Assert.IsType<ReviewTestResult.Done>(shared.Result).Results.Count);
-        Assert.Equal(AllReviews, shared.Seen.Count);
-        Assert.Equal(ReviewsPerSkillSet, shared.SeenWithSkills.Count());
-        Assert.All(shared.Seen, seen => Assert.Equal(Role.Reviewer, seen.Request.Role));
-        Assert.Equal(AllReviews, shared.Reviews.Store.ReadAll().Count);
+        SeenCall first = shared.WithSkills;
+
+        Assert.Equal(ReviewsOfACall, Assert.IsType<ReviewTestResult.Done>(first.Result).Results.Count);
+        Assert.Equal(ReviewsOfACall, first.Seen.Count);
+        Assert.All(first.Seen, seen => Assert.Equal(SkillSet.Full, seen.Request.Skills));
+        Assert.All(first.Seen, seen => Assert.Equal(Role.Reviewer, seen.Request.Role));
+        Assert.Equal(ReviewsOfACall, shared.Reviews.Store.ReadAll().Count(IsWithSkills));
     }
 
     [Fact]
@@ -37,39 +35,45 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
     }
 
     [Fact]
-    public void Assert_a_claude_reviewer_may_build_and_test() =>
-        Assert.Equal(Enumerable.Repeat(element: true, AllReviews), shared.Seen.Select(seen => seen.CanBuild));
+    public void Assert_a_claude_reviewer_may_build_and_test() => Assert.Equal(
+        Enumerable.Repeat(element: true, ReviewsOfACall),
+        shared.WithSkills.Seen.Select(seen => seen.CanBuild));
 
     [Fact]
     public void Assert_committing_a_case_pushes_nothing_and_starts_no_build()
     {
         Assert.False(shared.HasPushed);
-        Assert.Equal(SetsOfCheckedFiles, shared.Builds);
+        Assert.Equal(Cases, shared.WithSkills.Builds);
     }
 
     [Fact]
     public void Assert_identical_files_are_checked_once_for_all_repeats_and_models()
     {
-        string[] results = [.. shared.Seen.Select(seen => seen.CheckResult)];
+        string[] results = [.. shared.WithSkills.Seen.Select(seen => seen.CheckResult)];
 
-        Assert.Equal(SetsOfCheckedFiles, shared.Builds);
-        Assert.Equal(AllReviews, results.Length);
-        Assert.Equal(SetsOfCheckedFiles, results.Distinct().Count());
+        Assert.Equal(Cases, shared.WithSkills.Builds);
+        Assert.Equal(ReviewsOfACall, results.Length);
+        Assert.Equal(Cases, results.Distinct().Count());
         Assert.All(
             results.GroupBy(result => result),
             sameResult => Assert.Equal(Models * RepeatsOfAReview, sameResult.Count()));
     }
 
     [Fact]
-    public void Assert_a_review_with_skills_gets_the_with_skills_copy_and_its_origin() =>
-        Assert.Equal(shared.Seen.Select(seen => seen.HasSkills), shared.Seen.Select(seen => seen.HasSkillCopy));
+    public void Assert_a_review_with_skills_gets_the_with_skills_copy_and_its_origin()
+    {
+        Assert.Equal(2 * ReviewsOfACall, shared.Seen.Count());
+        Assert.Equal(
+            shared.Seen.Select(seen => seen.Request.Skills == SkillSet.Full),
+            shared.Seen.Select(seen => seen.HasSkillCopy));
+    }
 
     [Fact]
     public void Assert_a_review_without_skills_still_gets_the_bench_prompt()
     {
-        string[] prompts = [.. shared.SeenWithoutSkills.Select(seen => seen.Request.Prompt)];
+        string[] prompts = [.. shared.WithoutSkills.Seen.Select(seen => seen.Request.Prompt)];
 
-        Assert.Equal(ReviewsPerSkillSet, prompts.Length);
+        Assert.Equal(ReviewsOfACall, prompts.Length);
         Assert.All(prompts, prompt => Assert.StartsWith(MockReviewPrompt.Text, prompt, StringComparison.Ordinal));
         Assert.All(prompts, prompt => Assert.Contains("<change>", prompt, StringComparison.Ordinal));
     }
@@ -79,7 +83,7 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
     {
         Ticket ticket = shared.Reviews.Ticket;
 
-        Assert.All(shared.SeenWithSkills, seen =>
+        Assert.All(shared.WithSkills.Seen, seen =>
         {
             Assert.Equal([MockRepository.CodeFile], seen.FilesOfCommits[0]);
             Assert.Equal([$"specs/{ticket.Name}/spec.md"], seen.FilesOfCommits[1]);
@@ -91,10 +95,10 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
     public void Assert_a_review_with_skills_finds_the_change_as_one_commit_on_main_and_in_origin()
     {
         Assert.All(
-            shared.SeenWithoutSkills,
+            shared.WithoutSkills.Seen,
             seen => Assert.Equal((1, true), (seen.FilesOfCommits.Length, seen.HasUncommittedChange)));
         Assert.All(
-            shared.SeenWithSkills,
+            shared.WithSkills.Seen,
             seen => Assert.Equal(
                 (3, 3, false),
                 (seen.FilesOfCommits.Length, seen.CommitsInOrigin, seen.HasUncommittedChange)));
@@ -106,7 +110,7 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
         MockReviewTest reviews = shared.Reviews;
         ModelChoice model = ModelChoice.Parse(Haiku);
         Setup setup = new Setup(model, new WithReviewer(model), ReviewMethod.Handoff)
-            .Resolve(new StageRecords(reviews.ResultsFolder).ReadWinners());
+            .Resolve(new StageRecords(reviews.ResultsFolder).ReadWinner());
         ReviewResult stored = reviews.Store.ReadAll()
             .First(review => review.Setup == (setup with { Reviewer = new NoReviewer() }).FolderName);
         RunKeys keys = new RunKeys(reviews.Files, MockSessions.LoadModelAsync, ReviewLimits);

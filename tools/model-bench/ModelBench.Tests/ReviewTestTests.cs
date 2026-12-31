@@ -31,33 +31,31 @@ public sealed partial class ReviewTestTests : IDisposable
 
         Assert.True(File.Exists(Locate(place: "reviews-local", setup: "haiku@low+skills", file: "result.json")));
         Assert.True(File.Exists(Locate(place: "reviews", setup: "haiku@low+skills", file: "result.json")));
-        Assert.True(File.Exists(Locate(place: "reviews", setup: "haiku@low", file: "transcript-1.jsonl")));
+        Assert.True(File.Exists(Locate(place: "reviews", setup: "haiku@low+skills", file: "transcript-1.jsonl")));
         Assert.Equal(2 * ReviewsOfAModel, _reviews.Store.ReadAll().Count);
     }
 
     [Fact]
-    public async Task Assert_a_local_model_reviews_each_half_in_its_winners_wrapper_else_claude_code()
+    public async Task Assert_a_local_model_reviews_in_the_winners_wrapper_else_claude_code()
     {
         MockSessions unrecorded = Reviewing(MockReviewedRun.FindsNothing);
-        MockSessions recorded = Reviewing(MockReviewedRun.FindsNothing);
-        MockSessions recordedWithSkills = Reviewing(MockReviewedRun.FindsNothing);
-
         await _reviews.RunAsync(unrecorded, LocalModel);
-        RecordWinner(StageRecords.WinnerFile, Wrapper.Pi);
-        await _reviews.RunAsync(recorded, LocalModel);
-        RecordWinner(StageRecords.SkillsWinnerFile, Wrapper.OpenCode);
-        await _reviews.RunAsync(recordedWithSkills, LocalModel);
+        RecordWinner(Wrapper.Pi);
+        MockSessions recorded = Reviewing(MockReviewedRun.FindsNothing);
 
-        Assert.Equal(ReviewsOfAModel, unrecorded.Requests.Count);
+        await _reviews.RunAsync(recorded, LocalModel);
+
         Assert.All(unrecorded.Requests, call => Assert.Equal(Wrapper.ClaudeCode, call.Wrapper));
-        AssertReviewedIn(recorded, SkillSet.None, Wrapper.Pi);
-        AssertReviewedIn(recordedWithSkills, SkillSet.Full, Wrapper.OpenCode);
+        Assert.Equal(ReviewsOfAModel, recorded.Requests.Count);
+        Assert.All(recorded.Requests, call => Assert.Equal(Wrapper.Pi, call.Wrapper));
     }
 
     [Fact]
     public async Task Assert_a_failed_or_unreadable_review_is_stored_and_not_repeated()
     {
-        MockSessions sessions = new MockSessions(request => request.Skills == SkillSet.None
+        const int failures = 4;
+        int calls = 0;
+        MockSessions sessions = new MockSessions(_ => ++calls <= failures
             ? MockSessions.ReadFixture("turn-cap.jsonl")
             : Reply("I could not tell."));
         await _reviews.RunAsync(sessions, Haiku);
@@ -65,10 +63,13 @@ public sealed partial class ReviewTestTests : IDisposable
 
         ReviewTestResult again = await _reviews.RunAsync(second, Haiku);
 
-        Assert.Empty(second.Requests);
-        IReadOnlyList<ReviewResult> stored = Assert.IsType<ReviewTestResult.Done>(again).Results;
-        Assert.Equal(ReviewsOfASetup, stored.Count(review => review.Reason == FailReason.TurnCap));
-        Assert.Equal(ReviewsOfASetup, stored.Count(review => review.Verdict == ReviewVerdict.Unreadable));
+        Assert.DoesNotContain(second.Requests, call => call.Skills == SkillSet.Full);
+        ReviewResult[] stored =
+            [.. Assert.IsType<ReviewTestResult.Done>(again).Results.Where(IsWithSkills)];
+        Assert.Equal(failures, stored.Count(review => review.Reason == FailReason.TurnCap));
+        Assert.Equal(
+            ReviewsOfAModel - failures,
+            stored.Count(review => review.Verdict == ReviewVerdict.Unreadable));
     }
 
     [Fact]
@@ -135,15 +136,15 @@ public sealed partial class ReviewTestTests : IDisposable
 
         await _reviews.RunAsync(newPrompt, Haiku);
 
-        Assert.Empty(newLine.Requests);
-        Assert.Equal(2 * 3, newCase.Requests.Count);
+        Assert.DoesNotContain(newLine.Requests, call => call.Skills == SkillSet.Full);
+        Assert.Equal(RepeatsOfAReview, newCase.Requests.Count);
         Assert.Equal(ReviewsOfAModel, newPrompt.Requests.Count);
     }
 
     [Fact]
     public async Task Assert_an_unfinished_review_folder_is_emptied_first()
     {
-        string stray = Locate(place: "reviews-local", setup: "haiku@low", file: "stray.txt");
+        string stray = Locate(place: "reviews-local", setup: "haiku@low+skills", file: "stray.txt");
         TestFile.Write(path: stray, text: "left over");
 
         await _reviews.RunAsync(Reviewing(MockReviewedRun.FindsNothing), Haiku);
@@ -152,21 +153,22 @@ public sealed partial class ReviewTestTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_reviews_with_bwrap_cover_every_ticket_and_are_kept_apart()
+    public async Task Assert_two_calls_with_bwrap_review_every_ticket_and_are_kept_apart()
     {
-        _reviews.Repository.AddTicket("1-2-second");
-        _reviews.Repository.AddPlantedChanges("1-2-second");
+        AddTicketWithPlantedChanges("1-2-second");
         MockSessions sessions = Reviewing(MockReviewedRun.FindsNothing);
+        await _reviews.RunAsync(sessions, Bubblewrap(), Haiku);
 
         ReviewTestResult result = await _reviews.RunAsync(sessions, Bubblewrap(), Haiku);
 
-        Assert.Equal(2 * ReviewsOfAModel, Assert.IsType<ReviewTestResult.Done>(result).Results.Count);
-        Assert.Equal(2 * ReviewsOfASetup, PromptsOf(sessions, SkillSet.Full).Count());
+        Assert.Equal(4 * ReviewsOfAModel, Assert.IsType<ReviewTestResult.Done>(result).Results.Count);
+        Assert.Equal(2 * ReviewsOfAModel, PromptsOf(sessions, SkillSet.None).Count());
+        Assert.Equal(2 * ReviewsOfAModel, PromptsOf(sessions, SkillSet.Full).Count());
         Assert.StartsWith(
             new ShellWrapper(["sandbox"]).PromptNote,
             PromptsOf(sessions, SkillSet.None).First(),
             StringComparison.Ordinal);
-        Assert.True(File.Exists(Locate(place: "reviews-bwrap", setup: "haiku@low", file: "result.json")));
+        Assert.True(File.Exists(Locate(place: "reviews-bwrap", setup: "haiku@low+skills", file: "result.json")));
         Assert.False(Directory.Exists(Path.Combine(_reviews.ResultsFolder, "reviews")));
         Assert.All(_reviews.Store.ReadAll(), stored => Assert.Equal(BuildPlace.Bubblewrap, stored.Place));
     }
@@ -176,6 +178,10 @@ public sealed partial class ReviewTestTests : IDisposable
 
     [Fact]
     public Task Assert_builds_on_the_computer_are_refused_with_a_local_reviewer() => AssertRefusedAsync("local");
+
+    private void RecordWinner(Wrapper wrapper) => TestFile.Write(
+        path: Path.Combine(_reviews.ResultsFolder, StageRecords.WinnerFile),
+        text: WrapperNames.NameOf(wrapper) + "\n");
 
     private static MockSessions Reviewing(string review) => new MockSessions(_ => Reply(review));
 
@@ -191,16 +197,6 @@ public sealed partial class ReviewTestTests : IDisposable
 
     private static IEnumerable<string> PromptsOf(MockSessions sessions, SkillSet skills) =>
         sessions.Requests.Where(call => call.Skills == skills).Select(call => call.Prompt);
-
-    private void RecordWinner(string winnerFile, Wrapper wrapper) => TestFile.Write(
-        path: Path.Combine(_reviews.ResultsFolder, winnerFile),
-        text: WrapperNames.NameOf(wrapper) + "\n");
-
-    private static void AssertReviewedIn(MockSessions sessions, SkillSet skills, Wrapper wrapper)
-    {
-        Assert.Equal(ReviewsOfASetup, sessions.Requests.Count);
-        Assert.All(sessions.Requests, call => Assert.Equal((skills, wrapper), (call.Skills, call.Wrapper)));
-    }
 
     private async Task AssertRefusedAsync(string builds)
     {

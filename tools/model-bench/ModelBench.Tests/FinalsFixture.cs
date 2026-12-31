@@ -17,7 +17,7 @@ public sealed class FinalsFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await _screened.ScreenAsync(Wrappers);
+        await _screened.ScreenFollowedAsync(Wrappers);
         _finished.CopyResultsOf(_screened);
         FinalsDone done = Assert.IsType<FinalsDone>(await _finished.RunAsync(Wrappers, Wrapper.OpenCode));
         Assert.True(done.HasEveryRun);

@@ -1,4 +1,5 @@
 using ModelBench.Copies;
+using ModelBench.Judging;
 using ModelBench.Sessions;
 
 namespace ModelBench.Running;
@@ -25,8 +26,7 @@ public sealed class SetupRuns(RepeatedRuns runs, TextWriter output)
         bool isEveryClimbDone = true;
         foreach (Setup setup in setups)
         {
-            LadderResult result = await ladder.RunAsync(setup);
-            await output.WriteLineAsync($"{setup.FolderName}: {result.Summary}");
+            LadderResult result = await ClimbWithFallbackAsync(ladder, setup);
             if (result is Interrupted)
             {
                 return false;
@@ -36,5 +36,26 @@ public sealed class SetupRuns(RepeatedRuns runs, TextWriter output)
         }
 
         return isEveryClimbDone;
+    }
+
+    private async Task<LadderResult> ClimbWithFallbackAsync(Ladder ladder, Setup setup)
+    {
+        LadderResult result = await ClimbOneAsync(ladder, setup);
+        if (result is not Climbed climbed || !setup.UsesSkills || !Fallback.IsDue(climbed.Passed, climbed.Runs))
+        {
+            return result;
+        }
+
+        Setup unskilled = setup.WithoutSkills();
+        string refusal = unskilled.RefuseUnbuilt();
+        await output.WriteLineAsync(FallbackNotes.Say(setup, refusal));
+        return refusal.Length == 0 ? await ClimbOneAsync(ladder, unskilled) : result;
+    }
+
+    private async Task<LadderResult> ClimbOneAsync(Ladder ladder, Setup setup)
+    {
+        LadderResult result = await ladder.RunAsync(setup);
+        await output.WriteLineAsync($"{setup.FolderName}: {result.Summary}");
+        return result;
     }
 }

@@ -9,52 +9,53 @@ public sealed class SharedReviewTest : IAsyncLifetime
 {
     private const string PushMarker = "pushed";
 
-    private readonly MockReviewTest _reviews = new MockReviewTest();
+    private SeenCall? _first;
 
-    private readonly List<SeenReview> _seen = [];
+    private SeenCall? _second;
 
     internal static readonly string[] Reviewers = [MockReviewTest.Haiku, "sonnet"];
 
-    internal MockReviewTest Reviews => _reviews;
+    internal MockReviewTest Reviews { get; } = new MockReviewTest();
 
-    internal IReadOnlyList<SeenReview> Seen => _seen;
+    internal SeenCall WithSkills => _first!;
 
-    internal IEnumerable<SeenReview> SeenWithSkills => _seen.Where(seen => seen.HasSkills);
+    internal SeenCall WithoutSkills => _second!;
 
-    internal IEnumerable<SeenReview> SeenWithoutSkills => _seen.Where(seen => !seen.HasSkills);
+    internal IEnumerable<SeenReview> Seen => WithSkills.Seen.Concat(WithoutSkills.Seen);
 
-    public int Builds { get; private set; }
-
-    public bool HasPushed => File.Exists(Path.Combine(_reviews.Files.Root, PushMarker));
-
-    internal ReviewTestResult? Result { get; private set; }
+    public bool HasPushed => File.Exists(Path.Combine(Reviews.Files.Root, PushMarker));
 
     public async ValueTask InitializeAsync()
     {
         WritePushHook();
-        MockBuildHost host = new MockBuildHost(_ => Task.FromResult<BuildRun>(Build()));
-        MockSessions sessions = MockReviewTest.Watching(request => _seen.Add(SeenReview.Capture(request)));
-
-        Result = await _reviews.RunAsync(sessions, host, Reviewers);
+        _first = await CallAsync();
+        _second = await CallAsync();
     }
 
     public ValueTask DisposeAsync()
     {
-        _reviews.Dispose();
+        Reviews.Dispose();
         return ValueTask.CompletedTask;
+    }
+
+    private async Task<SeenCall> CallAsync()
+    {
+        int builds = 0;
+        MockBuildHost host = new MockBuildHost(_ => Task.FromResult<BuildRun>(
+            new Ran(new Finished(ExitCode: 0, Output: $"build {++builds}.", Errors: ""))));
+        List<SeenReview> seen = [];
+        MockSessions sessions = MockReviewTest.Watching(request => seen.Add(SeenReview.Capture(request)));
+        ReviewTestResult result = await Reviews.RunAsync(sessions, host, Reviewers);
+        return new SeenCall(result, seen, builds);
     }
 
     private void WritePushHook()
     {
-        string marker = Path.Combine(_reviews.Files.Root, PushMarker).Replace('\\', '/');
+        string marker = Path.Combine(Reviews.Files.Root, PushMarker).Replace('\\', '/');
         TestFile.Write(
-            path: Path.Combine(_reviews.Files.Root, ".githooks/pre-push"),
+            path: Path.Combine(Reviews.Files.Root, ".githooks/pre-push"),
             text: $"#!/bin/sh\necho 'pre-push: refused, $*' >&2\necho ran > '{marker}'\n");
     }
-
-    private Ran Build()
-    {
-        Builds++;
-        return new Ran(new Finished(ExitCode: 0, Output: $"build {Builds}.", Errors: ""));
-    }
 }
+
+internal sealed record SeenCall(ReviewTestResult Result, IReadOnlyList<SeenReview> Seen, int Builds);

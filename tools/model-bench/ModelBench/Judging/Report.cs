@@ -92,6 +92,7 @@ public static class Report
             .. SayLeftOut(isCurrent[false]),
             .. rows.Length == 0 && reviews.Length > 0 ? [] : WriteTables(rows),
             .. reviews,
+            .. FallbackNotes.ListRefused(inputs),
             .. ReportCalls.Refused(inputs, isCurrent[true]),
             .. ReportCalls.Holes(inputs.Holes),
         ];

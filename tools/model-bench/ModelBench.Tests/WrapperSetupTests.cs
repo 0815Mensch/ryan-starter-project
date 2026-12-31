@@ -40,17 +40,13 @@ public sealed class WrapperSetupTests
     }
 
     [Fact]
-    public void Assert_a_setup_that_names_no_wrapper_uses_the_winner_of_its_stage()
+    public void Assert_a_setup_that_names_no_wrapper_uses_the_recorded_winner()
     {
-        Winners winners = new Winners(WithoutSkills: Wrapper.Pi, WithSkills: Wrapper.Goose);
-
-        Assert.Equal(new Named(Wrapper.Pi), Setup.Parse("gpt-oss:20b").Resolve(winners).Wrapper);
-        Assert.Equal(new Named(Wrapper.Goose), Setup.Parse("gpt-oss:20b+skills").Resolve(winners).Wrapper);
-        Assert.Equal(new Named(Wrapper.Codex), Setup.Parse("gpt-oss:20b~codex").Resolve(winners).Wrapper);
-        Assert.Equal(Setup.Parse("haiku/opus"), Setup.Parse("haiku/opus").Resolve(winners));
-        Assert.Equal(
-            Setup.Parse("gpt-oss:20b~claude"),
-            Setup.Parse("gpt-oss:20b").Resolve(Winners.NoneRecorded));
+        Assert.Equal(new Named(Wrapper.Pi), Setup.Parse("gpt-oss:20b").Resolve(Wrapper.Pi).Wrapper);
+        Assert.Equal(new Named(Wrapper.Pi), Setup.Parse("gpt-oss:20b+skills").Resolve(Wrapper.Pi).Wrapper);
+        Assert.Equal(new Named(Wrapper.Codex), Setup.Parse("gpt-oss:20b~codex").Resolve(Wrapper.Pi).Wrapper);
+        Assert.Equal(Setup.Parse("haiku/opus"), Setup.Parse("haiku/opus").Resolve(Wrapper.Pi));
+        Assert.Equal(Setup.Parse("gpt-oss:20b~claude"), Setup.Parse("gpt-oss:20b").Resolve(Wrapper.ClaudeCode));
     }
 
     [Fact]

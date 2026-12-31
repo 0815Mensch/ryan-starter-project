@@ -5,15 +5,13 @@ namespace ModelBench.Running;
 
 public abstract record StageArguments(IReadOnlyList<string> CommandArguments)
 {
-    private const string WrappersOption = "--wrappers";
-
-    private const string SkillsOption = "--wrappers-skills";
+    private const string ScreenOption = "--wrappers-skills";
 
     private const string FinalsOption = "--finals";
 
     private const string ModelsOption = "--models";
 
-    private static readonly string[] StageOptions = [WrappersOption, SkillsOption, FinalsOption];
+    private static readonly string[] StageOptions = [ScreenOption, FinalsOption];
 
     private static readonly string[] AllowedOptions = [.. StageOptions, ModelsOption, .. SharedOptions.All];
 
@@ -38,16 +36,13 @@ public abstract record StageArguments(IReadOnlyList<string> CommandArguments)
         Wrapper[] wrappers = [.. SplitList(options[stage]).Select(WrapperNames.Parse).Distinct()];
         if (wrappers.Length == 0)
         {
-            throw new FormatException($"{ModelsOption} needs {WrappersOption}, {SkillsOption} or {FinalsOption}.");
+            throw new FormatException($"{ModelsOption} needs {ScreenOption} or {FinalsOption}.");
         }
 
         StageCall call = new StageCall(wrappers, models);
-        return stage switch
-        {
-            SkillsOption => new SkillsStage(call with { Method = ReviewMethod.Handoff }, PassOn(options)),
-            FinalsOption => new FinalsStage(call, PassOn(options)),
-            _ => new NamedStage(call, PassOn(options)),
-        };
+        return stage == FinalsOption
+            ? new FinalsStage(call, PassOn(options))
+            : new ScreenStage(call, PassOn(options));
     }
 
     private static ModelChoice[] ReadModels(ILookup<string, string> options)
@@ -108,13 +103,7 @@ public sealed record NoStage(IReadOnlyList<string> CommandArguments) : StageArgu
     public override IEnumerable<Setup> ListSetups() => [];
 }
 
-public sealed record NamedStage(StageCall Call, IReadOnlyList<string> CommandArguments)
-    : StageArguments(CommandArguments)
-{
-    public override IEnumerable<Setup> ListSetups() => Call.ListSetups();
-}
-
-public sealed record SkillsStage(StageCall Call, IReadOnlyList<string> CommandArguments)
+public sealed record ScreenStage(StageCall Call, IReadOnlyList<string> CommandArguments)
     : StageArguments(CommandArguments)
 {
     public override IEnumerable<Setup> ListSetups() => Call.ListSetups();
@@ -123,8 +112,7 @@ public sealed record SkillsStage(StageCall Call, IReadOnlyList<string> CommandAr
 public sealed record FinalsStage(StageCall Call, IReadOnlyList<string> CommandArguments)
     : StageArguments(CommandArguments)
 {
-    public override IEnumerable<Setup> ListSetups() =>
-        Call.ListSetups().Concat((Call with { Method = ReviewMethod.Handoff }).ListSetups());
+    public override IEnumerable<Setup> ListSetups() => Call.ListSetups();
 }
 
 public static class SharedOptions
