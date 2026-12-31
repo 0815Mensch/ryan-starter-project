@@ -41,7 +41,7 @@ This first spec is what you build from. Debugging probes and trial changes that 
 - [ ] 1. Given <state>, when <action>, then <observable result>.
 ```
 
-The spec holds nothing else: design and slices are the implementer's, in the plan (writing-plans, "Design and slices").
+Apart from a small change's `## Plan`, the spec holds nothing else: design and slices are the implementer's, in the plan (writing-plans, "Design and slices").
 
 Every criterion is testable, and a slice of the plan covers it. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default. A default for a question the user must decide goes under Scope in its own list of open decisions, each with the default picked; any other default is listed under Scope as an assumption.
 

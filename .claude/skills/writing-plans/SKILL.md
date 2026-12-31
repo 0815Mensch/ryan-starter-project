@@ -17,6 +17,7 @@ The spec holds neither: the implementer writes both in the plan, full or short.
 - Interfaces: the names other code calls, with their inputs and outputs.
 - Data flow: where the data comes from and where it goes, in a few lines.
 - Performance: only where the change could be slow or heavy.
+- After brainstorming: the approaches and why one won.
 
 **Slices:** size them, and report a spec that needs several PRs, as handling-tickets, "Structure", says. Every criterion is covered by a slice, and each slice names the criteria it covers in a `tests:` part.
 
