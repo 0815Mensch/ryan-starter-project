@@ -165,6 +165,7 @@ Open decisions (SFGR-662), each with the default picked, for the user to approve
 - The runner only checks the context size and does not set it: it stays a setting of the server, the same for all models. Setting it from the runner would take a copy of each model in Ollama with a size of its own, under another name and exact ID.
 - A model partly on the processor at 64000 tokens or more runs (criterion 67): that costs time, not quality, and only quality counts. The report shows the share (criterion 64).
 - The rehearsal is checked too, so that a too small context does not look like a broken wrapper.
+- The context size check doubles from 4096 and tries 64000 besides (criteria 69 and 70), so it can miss a size between two steps; finer steps would take more loads.
 
 ## Acceptance criteria
 Short here. The exact lists, flags and edge cases of each criterion are in [work/rules.md](work/rules.md) under the same number; they return to this spec when it is finalized.
@@ -284,9 +285,9 @@ Numbers 66 to 71 follow criterion 65 (SFGR-662).
 - [ ] 66. Given a call that would start a session of a local model (setups, the screen round, the finals, the review test, the spec review test, the spec test, the rehearsal), then before its first session of any model the runner loads each local model of the call, and where one is loaded with fewer than 64000 tokens of context it stops with nothing run or stored. The message names each such model, its loaded size, the minimum and how to set a larger size in Ollama.
 - [ ] 67. Given every local model of a call is loaded with 64000 tokens or more, then the call runs as before, also where part of a model is on the processor.
 - [ ] 68. Given a call with Claude models only, then it needs no model server and runs as before.
-- [ ] 69. Given the context size check with a local model, then it loads the model with 4096 tokens and then with twice as many each time, and shows per size how much of the model was on the graphics card. It ends after the first size at which part of the model is on the processor or the model cannot be loaded, or for which the server loads it with fewer tokens than asked. It starts no session, stores no result and changes no setting of the model server.
-- [ ] 70. Given that check has ended, then it names the largest context size at which the whole model was on the graphics card and says if that is below the minimum of criterion 66. Where not even 4096 tokens fit so, it says that no size fits.
-- [ ] 71. Given a model server that cannot be reached, cannot load the model with 4096 tokens or does not say how much of the model is on the graphics card, then the check stops with that reason and names no size.
+- [ ] 69. Given the context size check with a local model, then it loads the model with growing context sizes, 4096 tokens first and then twice as many each time, with 64000 among them, and shows per size how much of the model was on the graphics card. It ends after the first size at which part of the model is on the processor or the server answers that it cannot load the model, or for which it loads it with fewer tokens than asked. It starts no session, stores no result and changes no setting of the model server.
+- [ ] 70. Given that check has ended, then it names the largest of the tried context sizes at which the whole model was on the graphics card and says if that is below the minimum of criterion 66. Where not even 4096 tokens fit so, it says that no size fits.
+- [ ] 71. Given a model server that cannot be reached at any size, cannot load the model with 4096 tokens or does not say how much of the model is on the graphics card, then the check stops with that reason and names no size.
 
 ## Design
 

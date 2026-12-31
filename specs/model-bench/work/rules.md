@@ -878,10 +878,12 @@ Claude Code needs nothing more: Task 10's arguments inside the sandbox, with `CL
 - A size that changes during a call is not checked again: the run key holds the size (criterion 11).
 
 **69. and 70.**
-- The sizes are 4096, 8192, 16384 and so on, up to 1048576 at most.
+- The sizes are 4096, 8192, 16384, 32768, 64000, 65536, 131072 and so on doubled, up to 1048576 at most.
 - Wholly on the graphics card means Ollama's `size_vram` is at least `size` (`/api/ps`), read after the load.
 - Where the server loads the model with fewer tokens than asked, the row and the result carry the loaded number.
 - What else is on the graphics card at that moment counts: the answer is for this computer as it is.
 - The last load leaves the model loaded with the check's size. The next request without a size gets the server's setting again.
 
-**71.** A load that fails with a size above 4096 is no error: it ends the check, and the largest size before it counts.
+**71.**
+- A size above 4096 that the server answers with an error is no failure of the check: it ends it, and the largest size before it counts.
+- A lost connection or no answer in time is no such error: it stops the check at any size, with no size named.

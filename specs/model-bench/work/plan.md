@@ -2207,6 +2207,7 @@ Assert_a_spec_run_with_a_hole_in_the_guard_stores_nothing()
 
 **Files:**
 - Create: `SpecTestCommand.cs`; test `SpecTestCommandTests.cs`
+- Modify: `ContextSizeTests.cs` (the call joins its theory: the context size is checked, criterion 66)
 - Modify: `CommandLine.cs` (already over 300 lines: only the call of `SpecTestCommand`), `RunCommand.cs`, `Running/StartCheck.cs`, `../README.md`
 
 **Interfaces:**
@@ -2408,6 +2409,7 @@ Assert_a_changed_case_gives_a_new_key()
 
 **Files:**
 - Create: `Running/SpecReviewTest.cs`, `SpecReviewCommand.cs`; test `SpecReviewTestTests.cs`
+- Modify: `ContextSizeTests.cs` (the call joins its theory: the context size is checked, criterion 66)
 - Modify: `CommandLine.cs` (only the call), `Running/StartCheck.cs`, `../README.md`
 
 **Interfaces:**
@@ -2841,13 +2843,15 @@ Small change, two PRs. Paths are below `tools/model-bench/`.
 - `ContextSize` (new, `ModelBench/Local`): the minimum, and `ThrowIfTooSmallAsync(models)`, which loads each local model with `OllamaServer.LoadAsync` and throws one `InvalidOperationException` naming all that are too small. `RunAsync` already prints it as `Stopped: ...`.
 - `CommandLine` calls it before the start check in the calls of setups and stages (their local roles) and the review test, and in the rehearsal before its first run. A later call that starts local sessions does the same.
 - `ContextSizeCheck` (new, `ModelBench/Local`): the command `--context-size <model>`, a command of the runner rather than a script of its own, as the runner is C#. `OllamaServer.LoadAsync` takes an optional size, sent as `options.num_ctx`.
-- The share on the graphics card is `LoadedModel.Share`, which Task 87 (SFGR-645) adds: Task 89 builds on it.
+- The share on the graphics card is `LoadedModel.Share`, which Task 87 (SFGR-645, pull request 274) adds: Task 89 starts only after that is merged.
 
 **Slices:**
 1. The runner refuses a too small context (Task 88) - tests: 66, 67, 68
 2. The context size check (Task 89) - tests: 69, 70, 71
 
 ### Task 88: Refuse a too small context (criteria 66 to 68)
+
+The spec test and the spec review test have no command yet: this task does not prove criterion 66 for them, Tasks 63A and 72 do.
 
 **Files:**
 - Create: `ModelBench/Local/ContextSize.cs`
@@ -2858,7 +2862,8 @@ Small change, two PRs. Paths are below `tools/model-bench/`.
 - [ ] **Step 1: Failing tests**
 
 ```csharp
-Assert_a_call_stops_before_any_session_when_a_local_model_has_a_small_context() // theory: setup, screen, review test, rehearsal; names model, size, 64000
+Assert_a_call_stops_before_any_session_when_a_local_model_has_a_small_context() // theory: setup, local reviewer of a Claude writer, screen, review test,
+                                                                                 // rehearsal; names model, size, 64000 and how to set a larger size
 Assert_a_call_runs_with_a_context_of_the_minimum()                              // 64000, part on the processor
 Assert_a_call_of_claude_models_asks_no_model_server()
 ```
@@ -2879,12 +2884,12 @@ Assert_a_call_of_claude_models_asks_no_model_server()
 - [ ] **Step 1: Failing tests**
 
 ```csharp
-Assert_the_check_names_the_largest_size_wholly_on_the_graphics_card() // theory: partly on the processor, cannot load, fewer tokens than asked
+Assert_the_check_names_the_largest_size_wholly_on_the_graphics_card() // theory: partly on the processor, cannot load, fewer tokens than asked; 64000 is tried
 Assert_the_check_says_when_no_size_fits()
-Assert_the_check_stops_and_names_no_size()                             // theory: no server, no load at 4096, no share
+Assert_the_check_stops_and_names_no_size()                             // theory: no server, a server lost at a later size, no load at 4096, no share
 ```
 
 - [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*ContextSizeCheckTests'`: fail.
 - [ ] **Step 3:** implement; the same run and `*OllamaServerTests` pass.
-- [ ] **Step 4:** README, "Local models": the command and what it prints.
+- [ ] **Step 4:** README, "Local models": the command and what it prints. The message of Task 88 names the command (test in `ContextSizeTests`).
 - [ ] **Step 5:** commit `SFGR-662: Model benchmark: find the largest context that fits the graphics card`.
