@@ -83,10 +83,12 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
     [Fact]
     public void Assert_a_review_without_skills_finds_the_approved_spec_in_its_copy()
     {
+        string name = shared.Reviews.Ticket.Name;
+
         Assert.Equal(ReviewsOfACall, shared.WithoutSkills.Seen.Count);
-        Assert.All(
-            shared.WithoutSkills.Seen,
-            seen => Assert.Equal([MockRepository.SpecText + "\n"], seen.Specs));
+        Assert.All(shared.WithoutSkills.Seen, seen => Assert.Contains(
+            Path.Combine(seen.Request.Folder, "specs", name, "spec.md") + "\n" + MockRepository.SpecText + "\n",
+            seen.Files));
     }
 
     [Fact]
