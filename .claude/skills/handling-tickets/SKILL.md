@@ -12,7 +12,7 @@ The tracker is GitHub Issues unless `AGENTS.md` names another one.
 - Epic = feature. Label = the repo of the ticket, on epics too.
 - Every story has an epic as its parent. A story without one is a very rare exception, such as a testing-order ticket.
 - One slice is one PR is one story. What needs several PRs is an epic with several small stories: say so in the last line, and the coordinating session makes the tickets.
-- A story is one small change: under about 200 changed lines, tests not counted.
+- A story is one small change: under about 100 changed lines, tests not counted. That is a guide, not a cap: a change that cannot be split sensibly may be larger, and its PR says why. Never squeeze code, move lines or split unnaturally to get under it.
 - A story that turns out larger is split before the work goes on.
 - Every pull request has a story, also a skill, docs or CI one; one without gets one.
 - The ticket exists before work or a pull request starts, and its key is in the PR title.
