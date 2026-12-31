@@ -204,7 +204,9 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 **49.**
 
 - Given `--reference-spec`, then Fable at high effort writes the spec of each ticket that has no `spec.md`, all or those named, as a continuous worker with the brief of criterion 50 and, added to it, the limits of a reference spec.
-- The limits are one fixed paragraph, which overrides the skills' spec format: write only Description, Scope and Acceptance criteria, with no Design, Slices or Plan; name no file, class or method that neither the ticket nor the project already has; for a tier 5 ticket name no cause of the bug. Every `spec` review of a reference spec gets the same paragraph, so no reviewer asks for what it leaves out.
+- The limits are a paragraph of fixed text, which overrides the skills' spec format: write only Description, Scope and Acceptance criteria, with no Design, Slices or Plan; name no file, class or method that neither the ticket nor the project already has.
+- For a tier 5 ticket the runner, which knows the tier, adds to that paragraph: `Name no cause of the bug: the ticket gives only the symptom.` A ticket of another tier gets no such sentence.
+- Every `spec` review of a reference spec gets the same paragraph, so no reviewer asks for what it leaves out: a handoff reviewer's prompt has it, and the brief tells a continuous worker to give its review subagents it.
 - Fresh Fable sessions at high effort then review it as kind `spec`, with the ticket as what it builds on, until one finds nothing Critical or Important, at most 4 rounds; the writer fixes in between.
 - A last reply of `BLOCKED`, no spec file, round 4 still not clean or a hole in the guard (criterion 12) stores nothing.
 - The file is stored as written, without its `work/` folder and any `## Design`, `## Slices` or `## Plan` part; a person checks it against criterion 48 before approving.
