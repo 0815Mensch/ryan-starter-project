@@ -27,9 +27,14 @@ expect_pass 'the bench builds'
 bench_build_classes=$(print_test_classes)
 [ -n "$bench_build_classes" ] || fail 'the bench builds: want only some classes'
 
+run_part bench-graders
+expect_pass 'the bench graders'
+bench_grader_classes=$(print_test_classes)
+[ -n "$bench_grader_classes" ] || fail 'the bench graders: want only some classes'
+
 run_part bench
 expect_pass 'the bench'
-[ "$(print_test_classes)" = "ModelBench.* Toolshed.* --filter-not-class $bench_build_classes" ] ||
+[ "$(print_test_classes)" = "ModelBench.* Toolshed.* --filter-not-class $bench_build_classes $bench_grader_classes" ] ||
   fail 'the bench: want every other class of the model benchmark'
 [ ! -s "$HOOK_LOG" ] || fail 'the bench: hook tests ran'
 [ ! -f "$UV_MARK" ] || fail 'the bench: Python tests ran'
