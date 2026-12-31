@@ -3,6 +3,7 @@ using System.Globalization;
 using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Sessions.Wrappers;
+using ModelBench.Running;
 
 namespace ModelBench.Sessions;
 
@@ -179,7 +180,7 @@ public record SessionRun(ProcessOutcome Process, Transcript Transcript)
 {
     public virtual int Turns => Transcript.Turns;
 
-    public virtual IReadOnlyList<string> ReviewKinds => Transcript.ReviewKinds;
+    public virtual IReadOnlyList<ReviewPass> Reviews => Transcript.Reviews;
 
     public string LaunchDifference { get; init; } = "";
 

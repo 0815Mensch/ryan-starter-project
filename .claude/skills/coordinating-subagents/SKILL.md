@@ -21,9 +21,17 @@ Never work around a refusal.
 
 - A PR is stacked on another one only if it cannot build or make sense on main alone. Otherwise it goes straight onto main. Check this again whenever the stack changes, and move a PR that no longer needs the stack onto main.
 - PRs are squash-merged, by the user unless "Merging" says otherwise. After a lower PR is merged: merge main into the next branch, retarget it, and check that it shows only its own files. Never force-push.
-- Only while CI is skipped (`[skip ci]`): before a PR is reported ready or listed for the user, and again after any merge in that repo, merge current main into it locally and run the repo's check. GitHub's "mergeable" only means no text conflict. Run `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)`, which merges main into each open ready PR and checks it, and prints per PR its number, head commit, check result and whether its review and proof comments name that commit, with the last lines of each failure. `-- <numbers>` (after the options) checks only those; a number that is no open ready PR, or an argument that is no number, exits with 1. `--update` also merges main, placed before the numbers, and pushes each passing one, so its review and proof comments then name the old head.
+- Only while CI is skipped (`[skip ci]`): before a PR is reported ready or listed for the user, and again after any merge in that repo, merge current main into it locally and run the repo's check.
+  - GitHub's "mergeable" only means no text conflict.
+  - Run `(cd tools/check-open-prs && dotnet run CheckOpenPrs.cs)`, which merges main into each open ready PR and checks it, and prints per PR its number, head commit, check result and whether its review and proof comments name that commit, with the last lines of each failure.
+  - `-- <numbers>` (after the options) checks only those; a number that is no open ready PR, or an argument that is no number, exits with 1.
+  - `--update` also merges main, placed before the numbers, and pushes each passing one, so its review and proof comments then name the old head.
 - Delete branches that are not needed anymore; GitHub can do it on merge.
-- The coordinating session archives a session as soon as it is idle: its last turn ended with READY ("Messages and reports"). A session whose last turn ended with BLOCKED is not idle: it waits for an answer. DECIDED is idle once the coordinating session has recorded the decision. It does not wait for the PR to merge and does not ask first. An archived session gets no more work: later comments go to a fresh session ("Comments on open pull requests").
+- The coordinating session archives a session as soon as it is idle: its last turn ended with READY ("Messages and reports").
+  - A session whose last turn ended with BLOCKED is not idle: it waits for an answer.
+  - DECIDED is idle once the coordinating session has recorded the decision.
+  - It does not wait for the PR to merge and does not ask first.
+  - An archived session gets no more work: later comments go to a fresh session ("Comments on open pull requests").
 - Once all of a ticket's PRs are merged, move it to Second Human Test and assign the second tester (handling-tickets).
 
 ### Dispatching
@@ -36,7 +44,13 @@ Never work around a refusal.
 
 - A session sends the coordinating session no messages (AGENTS.md, "Dispatched sessions"): its last turn ends with one line, as "Prompt" below says.
 - The coordinating session answers only when an answer is needed, and collects follow-ups into one message.
-- The coordinating session checks on its sessions, not on their transcripts. How: `list_sessions` with `children` true, paged with `after_id` until `has_more` is false (it lists only sessions this session created). How a session's last turn ended: `list_events` with `kinds` `["result"]` and `limit` 100, which holds its line. `status_bucket` from `get_session` says working, blocked, review_ready, completed or failed. How often: before each dispatch, at the daily check, and, while any session runs, a `send_later` check about every 5 minutes while the user is working with the session and every 30 minutes otherwise, overnight too, so that an idle session is archived soon after it ends. A session whose `status_bucket` is `blocked` or `failed` gets an answer or a fresh session at once, and so does a session that is not running and whose last result holds no line.
+- The coordinating session checks on its sessions, not on their transcripts.
+  - How: `list_sessions` with `children` true, paged with `after_id` until `has_more` is false (it lists only sessions this session created).
+  - How a session's last turn ended: `list_events` with `kinds` `["result"]` and `limit` 100, which holds its line.
+  - `status_bucket` from `get_session` says working, blocked, review_ready, completed or failed.
+  - How often: before each dispatch, at the daily check, and, while any session runs, a `send_later` check about every 5 minutes while the user is working with the session and every 30 minutes otherwise, overnight too, so that an idle session is archived soon after it ends.
+  - A session whose `status_bucket` is `blocked` or `failed` gets an answer or a fresh session at once, and so does a session that is not running and whose last result holds no line.
+  - `BLOCKED approve spec <link>` gets no answer of the coordinating session's own: pass the link to the user, and send only their answer back by `send_message`.
 
 ### Comments on open pull requests
 
@@ -71,7 +85,10 @@ The user reviews only the spec files. The code is the coordinating session's res
 
 ## Merging
 
-The user merges, except for two kinds of PR that the coordinating session, and only it, may merge: skills only and tests only. Read [merging.md](merging.md) before you merge any PR, decide its "Merge:" line, or change such a PR or ask for a change to it after it was reported ready, and after a wrong merge: it has the exact limits, the checks and the commands. In any doubt: do not merge, ask the user.
+The user merges, except for two kinds of PR that the coordinating session, and only it, may merge: skills only and tests only.
+
+- Read [merging.md](merging.md) before you merge any PR, decide its "Merge:" line, or change such a PR or ask for a change to it after it was reported ready, and after a wrong merge: it has the exact limits, the checks and the commands.
+- In any doubt: do not merge, ask the user.
 
 ## Who does it
 
@@ -84,7 +101,7 @@ The user merges, except for two kinds of PR that the coordinating session, and o
 | Tracker updates and lookups, any number | Master itself (handling-tickets) |
 | Any review | Fresh subagent (reviewing-work) |
 
-- Stories sharing a file go to one worker, in sequence.
+- One session per story, also when stories share a file; run them side by side, and merge main into a branch that then conflicts.
 - Every agent that writes gets a worktree.
 - Follow-ups on the same story go to the same agent via SendMessage, with only the failing output.
 
@@ -134,6 +151,8 @@ For a change of only text, `Done when` holds the exact new text and its place, s
 
 For a slice worker, name its task under `Read` (writing-plans, "After the plan").
 
+For a spec the user has approved, say "approved" after it under `Read`.
+
 The session gets model, effort, repo and branch through `create_session`. It schedules no `send_later` check: later comments are read at the daily check.
 
 A subagent: drop `PR`, `Before READY` and the last line. Its `Leave to master` adds the push, which the session that started it makes (writing-code-well, "The full check"); it replies with branch, commit, files and open issues.
@@ -142,7 +161,11 @@ Research: drop `Edit only`, `Check`, `Commit`, `Reviews`, `PR`, `Before READY` a
 
 ## On report
 
-A session's PR: archive the session at once, as it is idle ("Pull requests and branches"). Then check CI, its review table comments (not for an exact-text change, reviewing-work) and its Proof of testing comment for the last commit (reviewing-work, "Before calling a PR ready"), compare the table the review comments add up to and the description with `Done when`, without reading the diff; if something is missing or unclear, send a fresh reviewer. Do not run its reviews again.
+A session's PR: archive the session at once, as it is idle ("Pull requests and branches").
+
+- Then check CI, its review table comments (not for an exact-text change, reviewing-work) and its Proof of testing comment for the last commit (reviewing-work, "Before calling a PR ready"), compare the table the review comments add up to and the description with `Done when`, without reading the diff;
+- if something is missing or unclear, send a fresh reviewer.
+- Do not run its reviews again.
 
 A subagent's work:
 

@@ -72,7 +72,8 @@ public sealed class TicketRun
         Workspace workspace = Workspace.Create(_files, ticket, record.CreateFolder("run"), setup.NeededCopy);
         SkillCopy.PointAtOriginFor(setup.Writer, workspace);
         RoleSession writer = await _sessions.OpenAsync(RoleStart.OfWriter(ticket, setup, workspace), record);
-        SessionOutcome written = await writer.AskAsync(WriterBrief.Write(_files, ticket, setup));
+        string brief = WriterBrief.Write(_files, ticket, setup, _options.BuildHost.Place);
+        SessionOutcome written = await writer.AskAsync(brief);
         ReviewOutcome reviewed = await ReviewAsync(planned, writer, written, record);
         return reviewed switch
         {
@@ -106,7 +107,7 @@ public sealed class TicketRun
             planned.Ticket,
             planned.Setup with { Reviewer = reviewer },
             writer,
-            ReviewLoop.UsualMaxReviews,
+            _options.MaxReviews,
             record)
         {
             FirstReply = reply,
@@ -182,12 +183,13 @@ public sealed class TicketRun
 
     private static RunResult RecordWorkflow(RunResult result, Setup setup, RunRecord record, Work work)
     {
-        IReadOnlyList<string> reviews = setup.Method == ReviewMethod.Handoff
+        IReadOnlyList<ReviewPass> reviews = setup.Method == ReviewMethod.Handoff
             ? record.AskedReviews
             : record.WriterReviews;
         return result with
         {
-            ReviewKinds = reviews,
+            ReviewKinds = [.. reviews.Select(review => review.Kind)],
+            ReviewVerdicts = [.. reviews.Select(review => review.Verdict.ToString())],
             WorkflowFollowed = WorkflowFollowed.Of(result.Reply, work.Diff, reviews),
         };
     }
@@ -230,6 +232,8 @@ public sealed class TicketRun
 public sealed record RunOptions(ResultStore Store, Limits Limits, IBuildHost BuildHost)
 {
     public ReviewerChoice ReviewerAfterSkills { get; init; } = new NoReviewer();
+
+    public int MaxReviews { get; init; } = ReviewLoop.UsualMaxReviews;
 }
 
 public sealed record Limits(int Turns, int SessionMinutes, int BuildMinutes)

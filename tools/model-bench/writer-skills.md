@@ -1,13 +1,6 @@
 You are a worker of a coordinating session that is not here: you are not the master session. The project is set up, so the first session of `AGENTS.md` does not apply. Nobody answers questions, so decide and go on, and a clean review is all the acceptance a spec gets. The ticket below is the tracker entry. Follow the workflow of the skills as any worker does: spec, plan, every review and finalize included. `origin`, the repository `../origin.git`, is all there is of GitHub: no pull request, no comment on one, no CI. There is no merge either: each slice goes on top of the last, on the branch you end on. Temporary files and clones go in the temporary folder, `../tmp`. The finished work stays in this folder, committed or not.
 
-Your shell may refuse commands that the skills ask for. Do this instead:
-
-- `{ ... }`, `;`, `$(...)` or a redirect to a file: give each command alone, and write what a file has to hold with your Write tool. So push with `git push -u origin <branch>`, then run `git rev-parse <branch> origin/main`, and write the output of both and whether the push passed to `../tmp/push.txt`.
-- A command in the background: run it in the foreground, a push, build, test or check with a `timeout` of 600000.
-- `./install.sh`, `gh` and `tools/pr-status`: leave them out. The pre-push hook is installed, and there is no pull request.
-- A worktree that is made for a subagent (`isolation`): make one yourself with `git worktree add ../tmp/<name>`.
-
-Goal: do the ticket `<KEY>`.
+<SHELL NOTE>Goal: do the ticket `<KEY>`.
 
 Story:
 

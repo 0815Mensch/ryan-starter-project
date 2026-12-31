@@ -1,4 +1,5 @@
 using ModelBench.Local;
+using ModelBench.Running;
 using ModelBench.Sandbox;
 using ModelBench.Sessions.Wrappers.Skills;
 
@@ -25,8 +26,8 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
         {
             Seen = new ProxyRecord(proxy.FirstRequest, proxy.RequestLines, ollamaVersion),
             StartedReviews = request.Wrapper == Wrapper.ClaudeCode
-                ? Transcript.Read(run.Process.Output).ReviewKinds
-                : proxy.ReviewKinds,
+                ? Transcript.Read(run.Process.Output).Reviews
+                : proxy.Reviews,
         };
     }
 
@@ -134,9 +135,9 @@ public sealed record LocalRun(
 
     public override int Turns => Usage.Requests;
 
-    public IReadOnlyList<string> StartedReviews { get; init; } = [];
+    public IReadOnlyList<ReviewPass> StartedReviews { get; init; } = [];
 
-    public override IReadOnlyList<string> ReviewKinds => StartedReviews;
+    public override IReadOnlyList<ReviewPass> Reviews => StartedReviews;
 
     protected override SessionOutcome OwnOutcome => End;
 }

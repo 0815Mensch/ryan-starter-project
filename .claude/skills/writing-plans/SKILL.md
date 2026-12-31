@@ -134,4 +134,9 @@ For a small change (spec-driven-development, "Size and slices"), written in phas
 
 Name a function or type only where a step cannot be done without it. Keep to the decisions the implementer cannot make alone.
 
-**Who reads how much.** The review of the whole plan reads all of it. Any other plan reviewer, such as a `fix` pass after that review, and the worker of one slice get only the header (all before the first task) and their tasks: for a reviewer, every task the change or a finding touches. A finding about the plan as a whole, such as its order or a missing task, needs the whole plan, with no task named. Whoever starts them names the tasks: in the reviewer's prompt as reviewing-work says ("One pass"), in the worker's under `Read`.
+**Who reads how much.**
+
+- The review of the whole plan reads all of it.
+- Any other plan reviewer, such as a `fix` pass after that review, and the worker of one slice get only the header (all before the first task) and their tasks: for a reviewer, every task the change or a finding touches.
+- A finding about the plan as a whole, such as its order or a missing task, needs the whole plan, with no task named.
+- Whoever starts them names the tasks: in the reviewer's prompt as reviewing-work says ("One pass"), in the worker's under `Read`.

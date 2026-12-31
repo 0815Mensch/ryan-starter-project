@@ -16,11 +16,19 @@ public static partial class ReviewVerdicts
         };
     }
 
+    public static ReviewVerdict FindLast(string text) =>
+        text.Split('\n')
+            .Reverse()
+            .Select(Read)
+            .FirstOrDefault(verdict => verdict != ReviewVerdict.Unreadable, ReviewVerdict.Unreadable);
+
     [GeneratedRegex(
         @"\A[\s#*_`-]*verdict[*_`]*:[\s*_`]*(?<not>not[\s*_`]+)?clean[\s*_`.]*\z",
         RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     private static partial Regex VerdictPattern();
 }
+
+public sealed record ReviewPass(string Kind, ReviewVerdict Verdict);
 
 public enum ReviewVerdict
 {

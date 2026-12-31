@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using ModelBench.Sessions;
 
@@ -18,6 +19,8 @@ internal sealed class AnswerReader
         "exceeds the context length",
         "exceeds the available context",
     ];
+
+    private readonly StringBuilder _text = new StringBuilder();
 
     private long _input;
 
@@ -48,7 +51,10 @@ internal sealed class AnswerReader
             Output: reader._output,
             CacheRead: api == ModelApi.Responses ? cached : reader._cacheRead,
             IsTooLong: isRefusedAsTooLong || reader._isWindowFull,
-            HasError: !isRefusedAsTooLong && (isRefused || reader._error is not null));
+            HasError: !isRefusedAsTooLong && (isRefused || reader._error is not null))
+        {
+            Text = reader._text.ToString(),
+        };
     }
 
     private static IEnumerable<string> Split(string? mediaType, string body) =>
@@ -67,10 +73,29 @@ internal sealed class AnswerReader
             _isWindowFull |= json.ReadText("stop_reason") == WindowFull
                 || json.Find("delta").ReadText("stop_reason") == WindowFull;
             _error ??= FindError(json) ?? FindError(json.Find("response"));
+            ReadText(json);
         }
         catch (JsonException)
         {
             // The end mark of a stream and an event that was cut off say nothing.
+        }
+    }
+
+    private void ReadText(JsonElement json)
+    {
+        JsonElement delta = json.Find("delta");
+        _text.Append((json.ReadText("type"), delta.ReadText("type")) switch
+        {
+            ("response.output_text.delta", _) => json.ReadText("delta"),
+            (_, "text_delta") => delta.ReadText("text"),
+            ("content_block_start", _) => "\n",
+            _ => "",
+        });
+
+        IEnumerable<JsonElement> items = json.ReadList("output").SelectMany(item => item.ReadList("content"));
+        foreach (JsonElement block in json.ReadList("content").Concat(items))
+        {
+            _text.Append(block.ReadText("text")).Append('\n');
         }
     }
 

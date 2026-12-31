@@ -38,9 +38,14 @@ The full check is `sh .githooks/check`, run once per commit by the pre-push hook
 - The Proof of testing quotes that push: row `sh .githooks/check` (pre-push, `origin/main` merged in, its SHA from `git rev-parse origin/main` after the push), result `passed, push exit 0`, saved output in its logs (reviewing-work, comment-layouts).
 - The check skips the tests of a tool or hook when no file they read differs from `origin/main`, and names them (`Skipped, same as origin/main: ...`). That run is the passing result: do not run it again with everything. `CHECK_ALL_TESTS=yes sh .githooks/check` runs every test, for when someone asks for that; CI does it every time and weekly.
 - Only where the hook did not run it (no pre-push hook, or it skipped the commit for lack of `global.json`): run it once yourself, with `tools/wait-job` where the repo has it, else with its output in a file. Quote that result.
-- A push that says `already passed the check` or `running only the docs tests` ran nothing new: do not run the check again. Both lines are the passing result: quote them in the Proof of testing, with the run that passed where its output is at hand. The docs-tests line names `sh .githooks/check-docs.sh`; all other files passed the whole check before. A run by hand counts for a later push only with `origin/main` merged in, everything committed and no untracked file; ignored files do not matter.
+- A push that says `already passed the check` or `running only the docs tests` ran nothing new: do not run the check again.
+  - Both lines are the passing result: quote them in the Proof of testing, with the run that passed where its output is at hand.
+  - The docs-tests line names `sh .githooks/check-docs.sh`; all other files passed the whole check before.
+  - A run by hand counts for a later push only with `origin/main` merged in, everything committed and no untracked file; ignored files do not matter.
 - `origin/main` moving on is no reason to merge it; the hook merges it in. Merge only on a conflict, when the change needs something new from it, after a lower stacked PR is merged (spec-driven-development, "Implement slices"), or while CI is skipped (`[skip ci]`) and main has moved, before READY: then merge it in locally and run the check.
-- For a code, final or combined review, and a `fix` pass after one, start the push in the background and the reviewer at the same time, and change nothing until both end. The reviewer reads the result last, in the saved push output or the Proof of testing for that commit. None found is an Important finding, not a reason to run the check.
+- For a code, final or combined review, and a `fix` pass after one, start the push in the background and the reviewer at the same time, and change nothing until both end.
+  - The reviewer reads the result last, in the saved push output or the Proof of testing for that commit.
+  - None found is an Important finding, not a reason to run the check.
 - A passing result is not run again for the same commit and `origin/main`, not by a reviewer, not by the master. A changed commit gets its own push.
 
 ## Accessibility

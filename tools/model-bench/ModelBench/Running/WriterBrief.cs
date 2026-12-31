@@ -10,6 +10,18 @@ public static partial class WriterBrief
 
     public const string NothingMissing = "There is no pull request and no CI here: neither is missing.";
 
+    private const string ShellNote =
+        "Your shell may refuse commands that the skills ask for. Do this instead:\n\n"
+        + "- `{ ... }`, `;`, `$(...)` or a redirect to a file: give each command alone, and write what a file has "
+        + "to hold with your Write tool. So push with `git push -u origin <branch>`, then run `git rev-parse "
+        + "<branch> origin/main`, and write the output of both and whether the push passed to `../tmp/push.txt`.\n"
+        + "- A command in the background: run it in the foreground, a push, build, test or check with a `timeout` "
+        + "of 600000.\n"
+        + "- `./install.sh`, `gh` and `tools/pr-status`: leave them out. The pre-push hook is installed, and there "
+        + "is no pull request.\n"
+        + "- A worktree that is made for a subagent (`isolation`): make one yourself with `git worktree add "
+        + "../tmp/<name>`.\n\n";
+
     private static readonly string KindNames =
         string.Join(", ", Enum.GetValues<ReviewKind>().Select(kind => $"`{ReplyLine.NameOf(kind)}`"));
 
@@ -45,11 +57,11 @@ public static partial class WriterBrief
         [ReviewMethod.Continuous] = "`READY`, or `BLOCKED <what you need>`",
     };
 
-    public static string Write(RepositoryFiles files, Ticket ticket, Setup setup) =>
+    public static string Write(RepositoryFiles files, Ticket ticket, Setup setup, BuildPlace place) =>
         setup.UsesSkills
             ? Placeholder().Replace(
                 files.ReadPrompt(FileName),
-                match => Fill(match.Groups["name"].Value, ticket, setup))
+                match => Fill(match.Groups["name"].Value, ticket, setup, place))
             : $"{files.ReadPrompt("writer.md")}\n\n{ticket.Text}";
 
     public static string WriteFix(RepositoryFiles files, Setup setup, string findings)
@@ -61,14 +73,19 @@ public static partial class WriterBrief
     private static string ReadReplyLine(RepositoryFiles files, Setup setup) =>
         Placeholder().Replace(files.ReadPrompt(FileName).Split('\n')[^1], Replies[setup.Method]);
 
-    private static string Fill(string name, Ticket ticket, Setup setup) => name switch
-    {
-        "KEY" => ticket.Name,
-        "MODEL AND LEVEL" => $"{setup.ModelOf(Role.Reviewer).Name}, {setup.ModelOf(Role.Reviewer).Level}",
-        "WHO REVIEWS" => Reviews[setup.Method],
-        "REPLY" => Replies[setup.Method],
-        _ => ReadSection(ticket, Sections[name]),
-    };
+    private static string Fill(string name, Ticket ticket, Setup setup, BuildPlace place) =>
+        name switch
+        {
+            "SHELL NOTE" => IsUnderShellList(setup, place) ? ShellNote : "",
+            "KEY" => ticket.Name,
+            "MODEL AND LEVEL" => $"{setup.ModelOf(Role.Reviewer).Name}, {setup.ModelOf(Role.Reviewer).Level}",
+            "WHO REVIEWS" => Reviews[setup.Method],
+            "REPLY" => Replies[setup.Method],
+            _ => ReadSection(ticket, Sections[name]),
+        };
+
+    private static bool IsUnderShellList(Setup setup, BuildPlace place) =>
+        !setup.Writer.IsLocal && place != BuildPlace.Bubblewrap;
 
     private static string ReadSection(Ticket ticket, string heading)
     {
@@ -83,6 +100,7 @@ public static partial class WriterBrief
             : throw new InvalidOperationException($"The ticket {ticket.Name} has no text under \"{heading}\".");
     }
 
-    [GeneratedRegex("<(?<name>KEY|MODEL AND LEVEL|WHO REVIEWS|REPLY|STORY|IN SCOPE|OUT OF SCOPE|ACCEPTANCE CRITERIA)>")]
+    [GeneratedRegex(
+        "<(?<name>SHELL NOTE|KEY|MODEL AND LEVEL|WHO REVIEWS|REPLY|STORY|IN SCOPE|OUT OF SCOPE|ACCEPTANCE CRITERIA)>")]
     private static partial Regex Placeholder();
 }
