@@ -96,6 +96,16 @@ public sealed class FinalsReportTests
         Assert.Contains("no conclusion, because a passed run is not scored", report, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Assert_the_finals_report_has_the_size_note()
+    {
+        FinalsStanding standing = Standing([Oss], [.. Ran(Oss, ReviewMethod.Handoff, passed: 12)]);
+
+        string report = FinalsReport.Write(standing).Markdown;
+
+        Assert.Contains(Assert.Single(TicketSizeNote.For(ScreenTickets.Names)), report, StringComparison.Ordinal);
+    }
+
     private static FinalsStanding Standing(IReadOnlyList<ModelChoice> models, IReadOnlyList<RunResult> runs) =>
         new FinalsStanding(
             models,

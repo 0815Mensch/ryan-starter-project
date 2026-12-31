@@ -67,6 +67,30 @@ public sealed class StageReportTests
     }
 
     [Fact]
+    public void Assert_the_screen_report_has_the_size_note()
+    {
+        StageReportResult report = Write(Call(Wrapper.OpenCode), []);
+
+        Assert.Contains(
+            Assert.Single(TicketSizeNote.For(ScreenTickets.Names)),
+            report.Markdown,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_the_second_stage_report_has_the_size_note()
+    {
+        StageCall call = Call(Wrapper.OpenCode) with { Method = ReviewMethod.Handoff };
+
+        StageReportResult report = Write(call, [.. RunsWithSkills(Wrapper.OpenCode, followed: 1, passed: 3)]);
+
+        Assert.Contains(
+            Assert.Single(TicketSizeNote.For(ScreenTickets.Names)),
+            report.Markdown,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Assert_runs_outside_the_call_are_not_counted()
     {
         RunResult[] claude = [.. Runs(Wrapper.ClaudeCode, passed: 4)];

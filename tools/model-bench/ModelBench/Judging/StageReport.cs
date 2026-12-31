@@ -48,6 +48,7 @@ public static class StageReport
             wording.Title,
             $"{wording.Setups} and with thinking off: {string.Join(", ", ScreenTickets.Names)}.",
             WriteTable(rows, call),
+            .. TicketSizeNote.For(ScreenTickets.Names),
             "Turns are requests to the model server, and tokens are counted there, alike for every wrapper.",
             .. wording.Notes,
             .. SayDifferingVersions(wrappers),
