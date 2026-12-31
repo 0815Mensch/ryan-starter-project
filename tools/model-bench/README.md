@@ -202,7 +202,7 @@ Into every request the proxy writes the setup's model and its thinking: `nothink
 
 | Model | Maximum context | Context seen to load 100% on the test PC's graphics card |
 |---|---|---|
-| `gpt-oss:20b` | 128K | 65536 (100% GPU, 12 GB) |
+| `gpt-oss:20b` | 128K | 131072 (its maximum; 100% GPU, 13 GB) |
 | `gemma4:12b` | 256K | not measured |
 | `gemma4:26b` | 256K | not measured |
 | `qwen3:8b` | 40K | not measured |
