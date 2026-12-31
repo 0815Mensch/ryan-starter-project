@@ -204,13 +204,10 @@ Into every request the proxy writes the setup's model and its thinking: `nothink
 |---|---|---|
 | `gpt-oss:20b` | 128K | 131072 (its maximum; 100% GPU, 13 GB) |
 | `gemma4:12b` | 256K | not measured |
-| `gemma4:26b` | 256K | not measured |
-| `qwen3:8b` | 40K | not measured |
 | `qwen3.5:9b` | 256K | not measured |
-| `devstral-small-2` (24b) | 384K | not measured |
-| `glm-4.7-flash` | 198K | not measured |
+| `mimo-v2.6:9b` | 256K | not measured |
 
-The maximum contexts are those of the ollama.com library pages on 31 Dec 2026. In the trial of 25 Dec 2026 `devstral-small-2`, `glm-4.7-flash` and `gemma4:26b` were much slower and no better than the smaller ones.
+The maximum contexts are those of the ollama.com library pages on 31 Dec 2026.
 
 ### The mock server
 
