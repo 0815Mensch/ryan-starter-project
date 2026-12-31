@@ -102,7 +102,6 @@ public sealed partial class CleanFindingChecks(
             .Where(path => IsFileNoLink(root, path))
             .Select(path => ReviewRules.TagFile(path, File.ReadAllText(Path.Combine(root, path))));
 
-        // A link as any part of the path leads out of the copy.
         private static bool IsFileNoLink(string root, string path)
         {
             string[] parts = path.Split('/');
