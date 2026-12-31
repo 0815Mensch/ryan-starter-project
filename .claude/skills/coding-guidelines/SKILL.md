@@ -5,11 +5,7 @@ description: "Use when writing, changing or reviewing code in any language, or d
 
 # Coding guidelines
 
-**C#:** before writing or reviewing C#, also read [clean-csharp.md](clean-csharp.md). It is just as binding.
-
-**Shell:** before writing or reviewing a shell script or a hook, also read [clean-shell.md](clean-shell.md). It is just as binding.
-
-**Python:** before writing or reviewing Python, also read [clean-python.md](clean-python.md). It is just as binding.
+Before writing or reviewing C#, a shell script or hook, or Python, also read that language's file, just as binding: [clean-csharp.md](clean-csharp.md), [clean-shell.md](clean-shell.md), [clean-python.md](clean-python.md).
 
 - **Comments:** the default is delete, for `///` and XML summaries too.
   - A comment stays only if deleting it would likely cause a wrong future change (a change a test would catch does not count), or if it marks a key that an outside program hardcodes.
@@ -27,6 +23,7 @@ description: "Use when writing, changing or reviewing code in any language, or d
 - **Braces:** always, also around a one-line body (build).
 - **Magic numbers:** as few as possible. A number or text with a meaning gets a name, in one place that all code uses.
 - **Few conditionals:** prefer guard clauses, lookup tables, polymorphism and pattern matching; make invalid states unrepresentable.
+- **Needless complexity:** no `if` that a lookup table, enum, pattern match or early return would remove; nothing built twice that a helper should build once (URLs, paths, test data); no fixed set of texts without an enum, no magic number without a constant.
 - **Performance:** as little overhead as possible: it should run well on a weak PC next to other programs. No needless work: events rather than polling, no redraw without a change. Choose data structures and complexity up front; avoid needless allocation, copying and repeated work; back hot-path claims with a benchmark.
 - **Small PRs:** one concern per PR, sized as handling-tickets, "Structure", says. The user prefers eight PRs of 10 lines over one of 80. Tests ship in the same PR as the code.
 - **Tests:** new behavior, bug fixes and edge cases have useful tests, written first where a test can reach the code: writing-code-well, "While writing" and "Useful tests".
