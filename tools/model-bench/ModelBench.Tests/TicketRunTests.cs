@@ -197,7 +197,9 @@ public sealed class TicketRunTests : IDisposable
         await RunAsync(sessions);
 
         SessionRequest request = Assert.Single(sessions.Requests);
-        Assert.Equal($"{MockWriterPrompt.Text}\n\n{MockRepository.TicketTitle}\n", request.Prompt);
+        Assert.Equal(
+            $"{MockWriterPrompt.Text}\n\n{MockRepository.TicketTitle}\n\n{MockRepository.SpecText}\n",
+            request.Prompt);
         Assert.Equal(MockSessions.ExactModel, request.ExactModel);
         Assert.Equal(20, request.TurnsLeft);
         Assert.Equal(TimeSpan.FromMinutes(5), request.TimeLeft);

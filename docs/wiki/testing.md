@@ -4,9 +4,11 @@
 
 Run the .NET tests with `dotnet test` and the Python tests with
 `uv run --directory tools/local-bridge --locked python -m unittest`. CI and the pre-push hook run
-[the same check](../../.githooks/check), which runs both.
+[the same check](../../.githooks/check), which runs both, except as below.
 
 The check skips the tests of a tool or hook when no file they read differs from `origin/main`, and names what it skipped. [`.githooks/select-tests.sh`](../../.githooks/select-tests.sh) lists the files each of them reads: add a new one there when a test starts to read it. It skips nothing on `main`, without `origin/main`, or when it cannot tell what differs. `CHECK_ALL_TESTS=yes sh .githooks/check` runs every test. CI runs every test, except that a pull request into `main` which changes no file the model benchmark's tests read skips those tests. It also runs every Monday on `main` and when started by hand; GitHub turns the schedule off after 60 days without activity.
+
+In `0815Mensch/ryan-starter-project` only, the push of a branch other than `main` leaves the slow tests to CI, so that nobody waits for the same tests twice: those of the check, of `tools/local-bridge`, of the model benchmark and of the tools. It names those it would have run (`Left to CI: ...`), and such a push is not recorded as a pass. CI runs them on the pull request, so merge only once it is green. Shellcheck, restore, build, the other .NET tests and, when their files differ, the tests of the hook, the merge guard and the selection still run at the push. A push to `main`, from Windows or to any other repository, also from a project copied from the starter, runs the whole check, and so does `sh .githooks/check` by hand. A hook installed before this existed runs the whole check until `sh .githooks/install` is run again.
 
 CI runs the check in parts beside each other, three of them for the ModelBench tests: the lists at the top of [the check](../../.githooks/check) say which classes run in which, and [`BenchPartsTests`](../../tools/model-bench/ModelBench.Tests/BenchPartsTests.cs) fails when a class runs in no part or in two.
 

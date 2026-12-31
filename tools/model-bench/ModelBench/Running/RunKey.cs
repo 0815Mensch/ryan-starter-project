@@ -14,7 +14,7 @@ namespace ModelBench.Running;
 
 public sealed record RunKey(string Ticket, string Shared)
 {
-    private static readonly string[] TicketInputs = ["ticket.md", "start.diff", "hidden"];
+    private static readonly string[] TicketInputs = ["ticket.md", "spec.md", "start.diff", "hidden"];
 
     public static RunKey Of(RunInputs inputs)
     {

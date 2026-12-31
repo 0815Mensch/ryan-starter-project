@@ -63,14 +63,14 @@ Look for: missing input validation, unsafe file paths, injection, unsafe deseria
 ## Kind: final
 
 The spec is finalized. Trust no box: prove every criterion yourself.
-- A criterion covered by a test in the full check is proven by that check's passing result for the commit (writing-code-well, "The full check"; none found is Important) and the test at file:line. Otherwise run the documented steps from a clean clone.
+- A criterion covered by a test in the full check is proven by that check's passing result for the commit (writing-code-well, "The full check"; none found is Important) and the test at file:line. In `0815Mensch/ryan-starter-project` only, a test the push left to CI is proven by CI green on the commit, or else by running its class; CI that has not run yet is no finding. Otherwise run the documented steps from a clean clone.
 - An open box is Critical, unless only the user can check it.
 - A ticked box without evidence is Critical.
 - Behavior a user would notice and no criterion covers is Important.
 - The spec has only Description and Acceptance criteria, and specs/<feature>/work/ is gone.
 - A person can read it quickly: plain words, clear order, no longer than needed.
 - No criterion is weaker or means something else than before the rewrite: compare with the earlier commit. A criterion added, changed or removed without approval: Important, as in code.
-- If CI was skipped, as with `[skip ci]`, say so: the user merges then.
+- If CI was skipped, as with `[skip ci]`, say so: the user merges then, in `0815Mensch/ryan-starter-project` only after a green CI run on the head commit.
 
 Before "Findings", add a table with one row per criterion:
 number | proven, not proven or waiting for the user | evidence

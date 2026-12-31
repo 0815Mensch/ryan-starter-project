@@ -2,6 +2,10 @@
 set -euf
 trap 'exit 1' INT TERM
 part=${1:-all}
+push_url=${CHECK_PUSH_URL-}
+unset CHECK_PUSH_URL
+starter_url='^(https://([^/@]*@)?github\.com/|ssh://git@github\.com/|git@github\.com:)0815mensch/ryan-starter-project(\.git)?/?$'
+slow_tests='test-check.sh local-bridge model-bench jira pr-status check-open-prs wait-job tool-folders'
 bench_classes='ModelBench.* Toolshed.*'
 bench_build_classes='
   ModelBench.Tests.Bubblewrap*
@@ -22,6 +26,25 @@ command -v uv >/dev/null || {
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 skipped_tests=$(sh .githooks/select-tests.sh)
 [ -z "$skipped_tests" ] || echo "Skipped, same as origin/main: $skipped_tests"
+leaves_slow_tests_to_ci() {
+  [ "$part" = all ] && [ -z "${CHECK_ALL_TESTS-}" ] && [ "${OS-}" != Windows_NT ] || return 1
+  printf '%s\n' "$push_url" | grep -qiE "$starter_url"
+}
+left_to_ci=
+if leaves_slow_tests_to_ci; then
+  # Split on purpose: one word per slow test.
+  for slow_test in $slow_tests; do
+    case " $skipped_tests " in
+      *" $slow_test "*) ;;
+      *) left_to_ci="$left_to_ci${left_to_ci:+ }$slow_test" ;;
+    esac
+  done
+fi
+if [ -n "$left_to_ci" ]; then
+  echo "Left to CI: $left_to_ci"
+  skipped_tests="$skipped_tests${skipped_tests:+ }$left_to_ci"
+  started_record=
+fi
 [ "$part" != rest ] || skipped_tests="$skipped_tests${skipped_tests:+ }model-bench"
 is_due() {
   asked_test=$1

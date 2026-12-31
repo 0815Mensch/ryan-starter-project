@@ -8,7 +8,9 @@ public sealed class InstallScriptTests : IDisposable
 
     private const string Uv = "uv";
 
-    private const string SystemPipx = "pipx=/usr/bin/pipx";
+    private const string PipxProgram = "pipx";
+
+    private const string SystemPrograms = "system_programs=/usr/local/bin:/usr/bin";
 
     private const string AptCalls = "apt-calls";
 
@@ -33,7 +35,10 @@ public sealed class InstallScriptTests : IDisposable
     private const string AptGet = $$"""
         #!/bin/sh
         echo "$*" >> "${0%/*}/{{AptCalls}}"
-        case " $* " in *" dotnet-sdk-10.0 "*) echo '{{SdkLine}}' > "${0%/*}/{{SdkList}}" ;; esac
+        case " $* " in
+          *" dotnet-sdk-10.0 "*) echo '{{SdkLine}}' > "${0%/*}/{{SdkList}}" ;;
+          *" pipx "*) mv "${0%/*}/pipx.installed" "${0%/*}/pipx" ;;
+        esac
 
         """;
 
@@ -59,8 +64,13 @@ public sealed class InstallScriptTests : IDisposable
 
     private readonly string _programs;
 
-    public InstallScriptTests() =>
+    private readonly string _userPrograms;
+
+    public InstallScriptTests()
+    {
         _programs = Directory.CreateDirectory(Path.Combine(_checkout, "programs")).FullName;
+        _userPrograms = Directory.CreateDirectory(Path.Combine(_checkout, "user-programs")).FullName;
+    }
 
     public void Dispose() => Directory.Delete(_checkout, recursive: true);
 
@@ -93,11 +103,37 @@ public sealed class InstallScriptTests : IDisposable
     [Fact]
     public void Assert_a_missing_uv_alone_is_installed_without_apt_get()
     {
+        AddUsersOwnPipx();
+
         ProgramRun run = Install(Uv);
 
         Assert.True(run.ExitCode == 0, run.Errors);
         Assert.StartsWith("install uv==", Assert.Single(ReadCalls(PipxCalls)), StringComparison.Ordinal);
         Assert.Empty(ReadCalls(AptCalls));
+    }
+
+    [Fact]
+    public void Assert_a_missing_pipx_is_installed_and_then_installs_uv()
+    {
+        AddUsersOwnPipx();
+
+        ProgramRun run = Install(Uv, PipxProgram);
+
+        Assert.True(run.ExitCode == 0, run.Errors);
+        Assert.EndsWith(" ca-certificates pipx", ReadCalls(AptCalls)[^1], StringComparison.Ordinal);
+        Assert.StartsWith("install uv==", Assert.Single(ReadCalls(PipxCalls)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_a_pipx_still_missing_after_its_install_is_reported()
+    {
+        string folderInItsPlace = Path.Combine(_programs, PipxProgram);
+        Directory.CreateDirectory(folderInItsPlace);
+
+        ProgramRun run = Install(Uv, PipxProgram);
+
+        Assert.NotEqual(0, run.ExitCode);
+        Assert.Contains("install.sh: no pipx in ", run.Errors, StringComparison.Ordinal);
     }
 
     private ProgramRun Install(params string[] missing)
@@ -116,24 +152,26 @@ public sealed class InstallScriptTests : IDisposable
         AddProgram("dotnet", Dotnet);
         AddProgram("apt-get", AptGet);
         AddProgram("sudo", Sudo);
-        AddProgram("pipx", Pipx);
+        AddProgram(missing.Contains(PipxProgram) ? "pipx.installed" : PipxProgram, Pipx);
         AddProgram("uv.installed", FailingTool);
         File.WriteAllText(Path.Combine(_programs, SdkList), missing.Contains(Sdk) ? "" : SdkLine + "\n");
-        ProcessStartInfo start = new ProcessStartInfo("bash", [CopyScript()]);
-        start.Environment["PATH"] = _programs;
+        ProcessStartInfo start = new ProcessStartInfo("bash", [CopyScriptWithMockPrograms()]);
+        start.Environment["PATH"] = $"{_userPrograms}:{_programs}";
         return ProgramRun.Start(start);
     }
 
-    // The script names the system's pipx by its full path, which a test must never run.
-    private string CopyScript()
+    private string CopyScriptWithMockPrograms()
     {
         string script = File.ReadAllText(Path.Combine(Repository.FindRoot(), "install.sh"));
-        Assert.Contains(SystemPipx, script, StringComparison.Ordinal);
+        Assert.Contains(SystemPrograms, script, StringComparison.Ordinal);
         string copy = Path.Combine(_checkout, "install.sh");
-        string mockPipx = $"pipx='{Path.Combine(_programs, "pipx")}'";
-        File.WriteAllText(copy, script.Replace(SystemPipx, mockPipx, StringComparison.Ordinal));
+        string mockPrograms = $"system_programs='{_programs}'";
+        File.WriteAllText(copy, script.Replace(SystemPrograms, mockPrograms, StringComparison.Ordinal));
         return copy;
     }
+
+    private void AddUsersOwnPipx() =>
+        ExecutableScript.Create(Path.Combine(_userPrograms, PipxProgram), FailingTool);
 
     private void LinkRealProgram(string name)
     {

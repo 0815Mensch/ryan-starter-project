@@ -204,7 +204,12 @@ public sealed class ReviewTest
 
     private Workspace CreateCopy(PlannedReview planned, TemporaryFolder folder)
     {
-        Workspace copy = Workspace.Create(_bench.Files, planned.Ticket, folder, planned.Setup.NeededCopy);
+        Workspace copy = Workspace.Create(
+            _bench.Files,
+            planned.Ticket,
+            folder,
+            planned.Setup.NeededCopy,
+            StartSpec.Approved);
         planned.Case.ApplyTo(copy);
 
         return copy;

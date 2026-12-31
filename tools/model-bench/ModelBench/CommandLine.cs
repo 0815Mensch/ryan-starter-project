@@ -240,6 +240,7 @@ public sealed partial class CommandLine(
         RunOptions runOptions = CreateOptions(command, files) with { Store = store };
         SolverSessions solvers = new SolverSessions(sessions, resolveModelAsync, TimeProvider.System);
         Reference reference = new Reference(files, solvers, runOptions, output);
+        Ticket.ThrowIfSpecMissing(SelectTickets(command, files));
         await ThrowIfStartFailsAsync(command, files, runOptions, [Reference.SolvingSetup.WriterSkills]);
         bool isDone = await reference.CreateOrDeleteAllAsync(SelectTickets(command, files));
         return isDone ? ExitCode.Done : ExitCode.Stopped;
@@ -259,6 +260,7 @@ public sealed partial class CommandLine(
     {
         Ticket[] named = Ticket.Find(command.TicketNames, files.BenchFolder);
         RunOptions options = CreateOptions(command, files);
+        Ticket.ThrowIfSpecMissing(StartCheckRequest.ListRunTickets(files, named, stage));
         using LocalModels models = new LocalModels(ModelServer);
         await ThrowIfContextTooSmallAsync(ListModels(command.Setups), models);
         IEnumerable<SkillSet> trialSkills = named.Length > 0
@@ -300,6 +302,7 @@ public sealed partial class CommandLine(
         RunCommand command = ParseArguments(call.Options, files);
         call.ThrowIfNotPossibleIn(command.Builds);
         RunOptions options = CreateOptions(command, files);
+        Ticket.ThrowIfSpecMissing(Ticket.ReadAll(files.BenchFolder).Where(ReviewCases.HasPlanted));
         using LocalModels models = new LocalModels(ModelServer);
         await ThrowIfContextTooSmallAsync(call.Reviewers, models);
         IEnumerable<SkillSet> trialSkills = StartCheckRequest.ListTrialSkills(call.Reviewers);

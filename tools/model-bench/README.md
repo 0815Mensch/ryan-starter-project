@@ -8,7 +8,7 @@ The runner gives one ticket to a model, in a `claude` session without your setti
 
 ## Run it
 
-Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. From the repository root:
+Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. A run, `--reference` and `--review-test` need the ticket's approved spec, `spec.md` in its folder: the copy holds it as `specs/<name>/spec.md`, the prompts hold or name it, and a call that lacks one stops before any session and names the tickets. From the repository root:
 
     dotnet run --project tools/model-bench/ModelBench -- haiku@low+skills --ticket <name> --repeats 1
 
@@ -32,7 +32,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--check-launch` | [Prints the hashes of what Claude Code sends first](#how-claude-code-starts), to compare computers. Takes no other option and no setup | Runs the setups |
 | `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
 
-A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews, for a local continuous worker also how its wrapper gets subagents. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
+A stored run is not run again while nothing it depends on has changed: the ticket, its approved spec and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews, for a local continuous worker also how its wrapper gets subagents. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## The start check
 
@@ -103,7 +103,7 @@ The solving run is kept with its reviews. While nothing it depends on has change
 With a setup such as `haiku@low/opus@high`, the work is reviewed before it is graded:
 
 1. The runner runs the project's check on the work.
-2. A new session of the reviewer gets [review.md](review.md), the ticket, the result of the check and the change. It works in a folder of its own, with a duplicate of the copy without its links, and a guard of its own. What it changes there is thrown away.
+2. A new session of the reviewer gets [review.md](review.md), the ticket, the approved spec, the result of the check and the change. It works in a folder of its own, with a duplicate of the copy without its links, and a guard of its own. What it changes there is thrown away.
 3. If its last line is `Verdict: Not clean`, the writer's session goes on with the review and fixes the Critical and Important findings. Then it starts again at 1.
 
 It ends with `Verdict: Clean`, with a last line that is neither of the two (`Unreadable`), or with the fifth review: the writer fixes at most 4 times after `Not clean`. A `Clean` review with Minor findings, also the fifth, goes to the writer's session once to fix them, and no review follows. Then the work is graded as always. The verdict does not decide whether the run passes.
@@ -112,10 +112,10 @@ The limits of a session hold for each review, and for the writer and all its fix
 
 ## With skills
 
-With `+skills`, as in `haiku@low+skills`, the model works with this repository's instructions, skills and hooks, as a session in this project does. Without it, in [a fallback](#runs-without-skills), it gets only the prompt and the ticket.
+With `+skills`, as in `haiku@low+skills`, the model works with this repository's instructions, skills and hooks, as a session in this project does. Without it, in [a fallback](#runs-without-skills), it gets only the prompt, the ticket and the approved spec.
 
 - [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md` without the master session's start line and first-session section, the skills with their agent files and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
-- The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It follows the full workflow, with spec, plan and every review. Left out is only what cannot exist here: pull request, CI, tracker, merge and answers. A writer under the shell list (a Claude model without `--builds bwrap`) is also told what to do instead of a command its shell refuses.
+- The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It follows the full workflow from the approved spec on, with plan and every review; it writes no spec and leaves what the spec asks for as it is. Left out is only what cannot exist here: pull request, CI, tracker, merge and answers. A writer under the shell list (a Claude model without `--builds bwrap`) is also told what to do instead of a command its shell refuses.
 - Its reviews are the workflow's own, inside the work. The bench review does not follow. In a handoff and a continuous run, `reviewing-work` says what happens to the Minor findings of a clean review, and the runner adds nothing.
 - The writer's last line is `READY` or `BLOCKED <what it needs>`, in a handoff also `REVIEW <kind>; <spec path>; <range>`. The runner stores the last one of the run and answers no `BLOCKED`. The work is graded as always.
 - [Its shell may run more](#what-its-shell-may-run).
@@ -255,9 +255,9 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 
 A model that [fails nearly everything](#runs-without-skills) also reviews every case 3 times without skills: its 36 reviews with skills name at most 4 of the 24 planted defects. That is known only once [`--judge`](#match-the-findings) has judged their findings, and a call that made a new review runs none without skills. So run the review test, `--judge`, and the review test again. The call says which of the two a model waits for.
 
-- With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the ticket, `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
+- With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the approved spec, `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
 - With skills the folder is a [with-skills copy](#with-skills) with its own `origin`, and the session has the instructions, skills and subagents of the project. One commit on `main` adds the spec file, the next is the case's change, and `origin` has both. It gets them by a fetch, not a push, so no hook runs and nothing is built.
-- Without skills the session is that of [a reviewer](#with-a-reviewer): it gets review.md, the ticket, the measured result of the check and the change, which is not committed.
+- Without skills the session is that of [a reviewer](#with-a-reviewer): it gets review.md, the ticket, the approved spec, the measured result of the check and the change, which is not committed.
 - A local model reviews, with and without skills, in the wrapper that `winner-skills.txt` names ([the finals](#the-finals) write it), and in Claude Code while there is none.
 - One call checks identical files once: every repeat and model gets that result, and changed files are checked again. So a flaky check is not run again for the same files, and only the first of those reviews has the check in its stored wall time. A check stopped at its time limit is run again.
 - A review that reaches a limit or ends with an unreadable reply is stored as it is: it finds nothing and is not repeated.
@@ -464,7 +464,7 @@ For a local role the tokens are those Ollama reported, at no cost. Its turns are
 
 Tokens of a session that was cut off are counted from the messages it sent. They are too low then, and `IsCostComplete` is `false`.
 
-[writer.md](writer.md) is the prompt the writer gets. The ticket follows it. With skills it is [writer-skills.md](writer-skills.md), filled from the ticket.
+[writer.md](writer.md) is the prompt the writer gets. The ticket and the approved spec follow it. With skills it is [writer-skills.md](writer-skills.md), filled from the ticket.
 
 ### What a run records
 

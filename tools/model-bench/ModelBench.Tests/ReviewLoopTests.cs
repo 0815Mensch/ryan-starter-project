@@ -106,6 +106,19 @@ public sealed class ReviewLoopTests
     }
 
     [Fact]
+    public async Task Assert_the_bench_review_prompt_holds_the_spec()
+    {
+        using MockReviewedRun run = new MockReviewedRun(MockReviewedRun.FindsNothing);
+
+        await run.RunToResultAsync();
+
+        Assert.Contains(
+            $"</ticket>\n\n<spec>\n{MockRepository.SpecText}\n</spec>\n\n<check",
+            Assert.Single(run.ReviewerCalls).Prompt,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_the_reviewer_works_in_its_own_work_folder()
     {
         string found = "";
