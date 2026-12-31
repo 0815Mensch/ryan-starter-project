@@ -38,7 +38,8 @@ list_inputs() {
   reading_test=$1
   starter_tool_inputs='tools/shared/* tests/Starter.Tests/*'
   case $reading_test in
-    test-check.sh | test-select-tests.sh | test-pre-push.sh) printf '%s\n' '.githooks/*' ;;
+    test-check.sh) printf '%s\n' '.githooks/* .github/workflows/ci.yml' ;;
+    test-select-tests.sh | test-pre-push.sh) printf '%s\n' '.githooks/*' ;;
     test-block-merge.sh) printf '%s\n' '.claude/hooks/* .claude/settings.json' ;;
     local-bridge)
       printf '%s\n' \
