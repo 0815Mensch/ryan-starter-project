@@ -26,6 +26,18 @@ public sealed partial class CommandLineTests
     }
 
     [Fact]
+    public async Task Assert_a_ladder_call_needs_no_spec_of_a_ticket_without_a_reference_solution()
+    {
+        _repository.AddTicketWithoutReference("1-1-second");
+        File.Delete(Ticket.Find(["1-1-second"], _repository.Files.BenchFolder)[0].SpecFile);
+        MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+
+        await RunAsync(sessions, "haiku+skills", "--builds", "local");
+
+        Assert.Contains("tickets with a reference.diff", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_the_session_of_a_writing_run_finds_the_approved_spec()
     {
         List<bool> found = [];
