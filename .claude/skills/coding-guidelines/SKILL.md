@@ -28,7 +28,7 @@ description: "Use when writing, changing or reviewing code in any language, or d
 - **Magic numbers:** as few as possible. A number or text with a meaning gets a name, in one place that all code uses.
 - **Few conditionals:** prefer guard clauses, lookup tables, polymorphism and pattern matching; make invalid states unrepresentable.
 - **Performance:** as little overhead as possible: it should run well on a weak PC next to other programs. No needless work: events rather than polling, no redraw without a change. Choose data structures and complexity up front; avoid needless allocation, copying and repeated work; back hot-path claims with a benchmark.
-- **Small PRs:** one concern per PR, as small as reasonable. The user prefers eight PRs of 10 lines over one of 80. Tests ship in the same PR as the code.
+- **Small PRs:** one concern per PR, sized as handling-tickets, "Structure", says. The user prefers eight PRs of 10 lines over one of 80. Tests ship in the same PR as the code.
 - **Tests:** new behavior, bug fixes and edge cases have useful tests, written first where a test can reach the code: writing-code-well, "While writing" and "Useful tests".
   - Keep tests fast, deterministic and independent.
   - A test name is a sentence with underscores that says what is checked, starting with `Assert_`: `Assert_the_file_is_logged`, not `The_file_is_logged`.
