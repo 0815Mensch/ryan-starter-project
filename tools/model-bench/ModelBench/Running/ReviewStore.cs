@@ -15,10 +15,22 @@ public sealed class ReviewStore(string resultsFolder)
         [BuildPlace.Bubblewrap] = "reviews-bwrap",
     };
 
+    private static readonly Dictionary<BuildPlace, string> SpecPlaceFolders = new Dictionary<BuildPlace, string>
+    {
+        [BuildPlace.Local] = "spec-reviews-local",
+        [BuildPlace.Sandbox] = "spec-reviews",
+        [BuildPlace.Bubblewrap] = "spec-reviews-bwrap",
+    };
+
+    private Dictionary<BuildPlace, string> Folders { get; init; } = PlaceFolders;
+
+    public static ReviewStore OfSpecReviews(string resultsFolder) =>
+        new ReviewStore(resultsFolder) { Folders = SpecPlaceFolders };
+
     public string Folder(ReviewSlot slot, BuildPlace place) =>
         Path.Combine(
             resultsFolder,
-            PlaceFolders[place],
+            Folders[place],
             slot.Ticket,
             slot.Case,
             slot.Setup,
@@ -47,7 +59,7 @@ public sealed class ReviewStore(string resultsFolder)
 
     public IReadOnlyList<ReviewResult> ReadAll() =>
     [
-        .. PlaceFolders.Values.SelectMany(place => ResultFiles.ReadPlace<ReviewResult>(resultsFolder, place, TryRead)),
+        .. Folders.Values.SelectMany(place => ResultFiles.ReadPlace<ReviewResult>(resultsFolder, place, TryRead)),
     ];
 }
 
