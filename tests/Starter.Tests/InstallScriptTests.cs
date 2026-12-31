@@ -18,8 +18,7 @@ public sealed class InstallScriptTests : IDisposable
 
     private const string SdkLine = "10.0.100 [/sdk]";
 
-    // Fails, so that the script's git calls find no repository.
-    private const string PresentTool = """
+    private const string FailingTool = """
         #!/bin/sh
         exit 1
 
@@ -111,14 +110,14 @@ public sealed class InstallScriptTests : IDisposable
 
         foreach (string name in CommandsOnAFullMachine.Except(missing))
         {
-            AddProgram(name, PresentTool);
+            AddProgram(name, FailingTool);
         }
 
         AddProgram("dotnet", Dotnet);
         AddProgram("apt-get", AptGet);
         AddProgram("sudo", Sudo);
         AddProgram("pipx", Pipx);
-        AddProgram("uv.installed", PresentTool);
+        AddProgram("uv.installed", FailingTool);
         File.WriteAllText(Path.Combine(_programs, SdkList), missing.Contains(Sdk) ? "" : SdkLine + "\n");
         ProcessStartInfo start = new ProcessStartInfo("bash", [CopyScript()]);
         start.Environment["PATH"] = _programs;
@@ -131,8 +130,8 @@ public sealed class InstallScriptTests : IDisposable
         string script = File.ReadAllText(Path.Combine(Repository.FindRoot(), "install.sh"));
         Assert.Contains(SystemPipx, script, StringComparison.Ordinal);
         string copy = Path.Combine(_checkout, "install.sh");
-        string fake = $"pipx='{Path.Combine(_programs, "pipx")}'";
-        File.WriteAllText(copy, script.Replace(SystemPipx, fake, StringComparison.Ordinal));
+        string mockPipx = $"pipx='{Path.Combine(_programs, "pipx")}'";
+        File.WriteAllText(copy, script.Replace(SystemPipx, mockPipx, StringComparison.Ordinal));
         return copy;
     }
 

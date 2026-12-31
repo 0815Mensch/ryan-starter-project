@@ -36,7 +36,6 @@ install_uv() {
 }
 
 packages=()
-# What the check needs and a minimal Ubuntu lacks; xz unpacks its shellcheck.
 command -v git >/dev/null || packages+=(git)
 command -v curl >/dev/null || packages+=(curl)
 command -v xz >/dev/null || packages+=(xz-utils)
