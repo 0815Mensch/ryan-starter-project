@@ -49,7 +49,7 @@ Every criterion is testable and covered by a slice. Its box stays `[ ]` until fi
 Spec review with reviewing-work, until a clean pass. Apply the findings to the spec (for a small change, its plan too: see "Size and slices").
 
 ## 3. Write the implementation plan
-The first step of implementation. A small change: see "Size and slices". REQUIRED SUB-SKILL: writing-plans, the skill in this repo, not a plugin's skill of that name. Load it and write the plan in its full format, for a small change too.
+The first step of implementation. A small change: its short plan is written in phase 1 (see "Size and slices"). REQUIRED SUB-SKILL: writing-plans, the skill in this repo, not a plugin's skill of that name. Load it and write the plan in its full format, for a larger change.
 
 ## 4. Review the plan
 Plan review with reviewing-work, until a clean pass. Write no code before it. A small change: see "Size and slices".
