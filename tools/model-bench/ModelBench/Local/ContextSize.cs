@@ -24,8 +24,8 @@ public static class ContextSize
         {
             throw new InvalidOperationException(
                 $"A local model needs a context size of at least {Minimum} tokens, and is loaded with less: "
-                + $"{string.Join(", ", tooSmall)}. Set a larger context length in the Ollama app's settings or with "
-                + "OLLAMA_CONTEXT_LENGTH.");
+                + $"{string.Join(", ", tooSmall)}. Make a copy of the model with a larger context built in "
+                + "(PARAMETER num_ctx, see the README section Models in testing) and run that name.");
         }
     }
 }
