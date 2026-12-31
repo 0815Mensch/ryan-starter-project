@@ -2832,3 +2832,35 @@ Assert_a_report_with_no_fallback_names_no_reviews_without_skills_as_not_run()
 
 Finalize the spec (`spec-driven-development` phase 8): the assumptions above become criteria with tests, `specs/model-bench/work/` is deleted, then security and final review.
 
+## SFGR-645: what a local run used
+
+### Task 87: Context, graphics card and time of a run (criteria 63 to 65)
+
+Small change, one PR. Paths are below `tools/model-bench/`.
+
+**Design:**
+- `OllamaServer.LoadAsync` also reads `size` and `size_vram` into `LoadedModel` (`Bytes`, `GraphicsBytes`; 0 when not named).
+- `LocalSessions` calls it before each session and hands the result, with the session's context size, on the `LocalRun`.
+- `ModelAnswer` and `ProxyUsage` get `IsPromptRefused`, apart from `IsTooLong`, which also covers a full window.
+- `RunResult.LocalLoads`: one `LocalLoad(Role, Model, ContextSize, LargestPromptTokens, ModelBytes, GraphicsBytes, IsPromptRefused)` per local session, collected by `SessionTotals`.
+- The report: `LocalRunNotes.ListLoads` writes the part "Local models" after the run tables; the run table gets "Minutes per run" after "Score".
+
+**Files:**
+- Modify: `ModelBench/Local/{OllamaServer,ModelAnswer,AnswerReader,ProxyUsage,ProxyTally}.cs`, `ModelBench/Sessions/{SessionTotals.cs,Wrappers/LocalSessions.cs}`, `ModelBench/Running/{RunRecord,RunResult,TicketRun}.cs`, `ModelBench/Judging/{LocalRunNotes,Report}.cs`, `README.md`
+- Test: `OllamaServerTests.cs`, `Mocks/MockModelServer.cs`, `LocalLoadTests.cs` (new), `ReportTests.cs`
+- Existing tests: `ModelProxyUsageTests`, `RunRecordsTests`, `LocalSessionsTests`, `ReportTests`
+
+- [ ] **Step 1: Failing tests**
+
+```csharp
+Assert_a_loaded_model_is_named_with_its_digest_and_context_size()      // also its bytes and graphics bytes
+Assert_a_local_run_stores_its_largest_prompt_context_size_and_graphics_share()
+Assert_a_refused_prompt_is_recorded_and_a_full_window_is_not()         // theory over both answers
+Assert_the_report_shows_what_each_local_setup_used()                   // largest prompt, two shares, refused run named
+Assert_the_report_shows_the_minutes_per_run()
+```
+
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*OllamaServerTests' --filter-class '*LocalLoadTests' --filter-class '*ReportTests'`: the new tests fail.
+- [ ] **Step 3:** implement; the same run and the existing tests above pass.
+- [ ] **Step 4:** README, "The report": one line on the two additions.
+- [ ] **Step 5:** commit `SFGR-645: The report shows how full each local run's context got`.
