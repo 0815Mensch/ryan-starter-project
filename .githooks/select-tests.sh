@@ -50,7 +50,7 @@ list_inputs() {
         .claude/hooks/block-merge.sh \
         src/Starter.Core/Greeting.cs
       ;;
-    model-bench) printf '%s\n' 'tools/model-bench/* tools/shared/*' ;;
+    model-bench) printf '%s\n' 'tools/model-bench/* tools/shared/* .github/workflows/ci.yml' ;;
     jira) printf '%s\n' "tools/jira/* $starter_tool_inputs" ;;
     pr-status) printf '%s\n' "tools/pr-status/* $starter_tool_inputs" ;;
     check-open-prs) printf '%s\n' "tools/check-open-prs/* .githooks/* $starter_tool_inputs" ;;

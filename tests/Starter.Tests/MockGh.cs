@@ -59,12 +59,7 @@ internal sealed class MockGh
     public void CreateFolderAndWriteScript()
     {
         Directory.CreateDirectory(_folder);
-        string path = Path.Combine(_folder, ProgramName);
-        File.WriteAllText(path, Script.ReplaceLineEndings("\n"));
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-        }
+        ExecutableScript.Create(Path.Combine(_folder, ProgramName), Script);
     }
 
     public void Answer(string apiPath, string json) => File.WriteAllText(BuildAnswerPath(apiPath), json);
