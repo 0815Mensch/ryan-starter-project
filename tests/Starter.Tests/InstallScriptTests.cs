@@ -144,15 +144,8 @@ public sealed class InstallScriptTests : IDisposable
         File.CreateSymbolicLink(Path.Combine(_programs, name), real);
     }
 
-    private void AddProgram(string name, string script)
-    {
-        string path = Path.Combine(_programs, name);
-        File.WriteAllText(path, script.ReplaceLineEndings("\n"));
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-        }
-    }
+    private void AddProgram(string name, string script) =>
+        ExecutableScript.Create(Path.Combine(_programs, name), script);
 
     private string[] ReadCalls(string file)
     {
