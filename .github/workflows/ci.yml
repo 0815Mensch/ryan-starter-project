@@ -25,6 +25,10 @@ jobs:
     # This image brings a .NET 10 SDK; setup-dotnet would download one in every run.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [rest, bench, bench-builds]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: |
@@ -32,14 +36,16 @@ jobs:
           findmnt --types tmpfs /tmp
       # This image lets no ordinary user make a user namespace, and without one the tests of bubblewrap
       # skip.
-      - run: |
+      - if: matrix.part != 'rest'
+        run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --unshare-all --unshare-user --ro-bind / / true
       - run: ./install.sh
-      - run: sh .githooks/check
+      - run: sh .githooks/check ${{ matrix.part }}
       # The check prints nothing when it passes: only this log shows that the tests of bubblewrap ran.
-      - run: >
+      - if: matrix.part == 'bench-builds'
+        run: >
           dotnet test --project tools/model-bench/ModelBench.Tests -c Release --no-build
           --no-progress --no-ansi --output Detailed --filter-class '*Bubblewrap*'

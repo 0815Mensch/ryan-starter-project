@@ -1,6 +1,18 @@
 #!/bin/sh
-set -eu
+set -euf
 trap 'exit 1' INT TERM
+# CI runs these three parts beside each other: together they run every test of the whole check.
+part=${1:-all}
+bench_build_classes='
+  ModelBench.Tests.Bubblewrap*
+  ModelBench.Tests.Grader*
+  ModelBench.Tests.SandboxCompilerTests
+  ModelBench.Tests.SelfTestBuildTests
+'
+case $part in
+  all | rest | bench | bench-builds) ;;
+  *) echo "check: unknown part '$part': want rest, bench, bench-builds or nothing" >&2; exit 1 ;;
+esac
 started_record=$(sh .githooks/passed-check.sh start)
 command -v dotnet >/dev/null || { echo 'No dotnet: run ./install.sh' >&2; exit 1; }
 command -v uv >/dev/null || {
@@ -10,8 +22,12 @@ command -v uv >/dev/null || {
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 skipped_tests=$(sh .githooks/select-tests.sh)
 [ -z "$skipped_tests" ] || echo "Skipped, same as origin/main: $skipped_tests"
+[ "$part" != rest ] || skipped_tests="$skipped_tests${skipped_tests:+ }model-bench"
 is_due() {
   asked_test=$1
+  case $part in
+    bench | bench-builds) return 1 ;;
+  esac
   case " $skipped_tests " in
     *" $asked_test "*) return 1 ;;
   esac
@@ -74,8 +90,17 @@ for skipped_test in $skipped_tests; do
 done
 # Exit code 8: a test project has no test left.
 [ $# = 0 ] || set -- --filter-not-class "$@" --ignore-exit-code 8
+# Split on purpose: one word per class.
+# shellcheck disable=SC2086
+case $part in
+  bench)
+    set -- --filter-class 'ModelBench.*' 'Toolshed.*' --filter-not-class $bench_build_classes --ignore-exit-code 8
+    ;;
+  bench-builds) set -- --filter-class $bench_build_classes --ignore-exit-code 8 ;;
+esac
 dotnet_failed=0
 (run_quietly dotnet test -c Release --no-build --no-progress --no-ansi "$@") || dotnet_failed=1
 [ -z "$python_tests" ] || wait "$python_tests"
 [ "$dotnet_failed" = 0 ] || exit 1
+[ "$part" = all ] || exit 0
 sh .githooks/passed-check.sh record "$started_record"
