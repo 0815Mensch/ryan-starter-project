@@ -41,14 +41,14 @@ The rules of this project are skills, one folder each in `.claude/skills`. Your 
 - [coordinating-subagents](.claude/skills/coordinating-subagents/SKILL.md): acting as, or asked to start as, the coordinating (master) session.
 - [debugging](.claude/skills/debugging/SKILL.md) (this one, not a plugin's): anything fails or behaves unexpectedly, before a fix.
 - [handling-pr-feedback](.claude/skills/handling-pr-feedback/SKILL.md): answering review comments or watching a pull request.
-- [handling-tickets](.claude/skills/handling-tickets/SKILL.md): creating, updating or moving an issue.
+- [handling-tickets](.claude/skills/handling-tickets/SKILL.md): creating, splitting, describing, updating or moving an issue.
 - [project-setup](.claude/skills/project-setup/SKILL.md): a project copied from the starter, its first session, setup steps (see First session above).
 - [review-pass](.claude/skills/review-pass/SKILL.md): running one review pass, as reviewing-work says.
 - [reviewing-work](.claude/skills/reviewing-work/SKILL.md): anything needs a review, or before calling a pull request ready.
-- [spec-driven-development](.claude/skills/spec-driven-development/SKILL.md): building, changing or fixing code, urgent requests too.
+- [spec-driven-development](.claude/skills/spec-driven-development/SKILL.md): building, changing, fixing or refactoring code, urgent requests too.
 - [writing-code-well](.claude/skills/writing-code-well/SKILL.md): before and while writing code.
 - [writing-plans](.claude/skills/writing-plans/SKILL.md): writing the implementation plan for a spec, before code.
-- [writing-pr-descriptions](.claude/skills/writing-pr-descriptions/SKILL.md): opening or updating a pull request, or writing test steps.
+- [writing-pr-descriptions](.claude/skills/writing-pr-descriptions/SKILL.md): opening or updating a pull request, writing a commit message, or writing test steps.
 
 ## Local model (only where its tools exist)
 

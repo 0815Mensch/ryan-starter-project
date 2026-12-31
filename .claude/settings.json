@@ -1,4 +1,21 @@
 {
+  "skillOverrides": {
+    "brainstorming": "name-only",
+    "coding-guidelines": "name-only",
+    "coordinating-subagents": "name-only",
+    "debugging": "name-only",
+    "handling-pr-feedback": "name-only",
+    "handling-tickets": "name-only",
+    "project-setup": "name-only",
+    "review-pass": "name-only",
+    "reviewing-work": "name-only",
+    "spec-driven-development": "name-only",
+    "writing-code-well": "name-only",
+    "writing-plans": "name-only",
+    "writing-pr-descriptions": "name-only",
+    "plugin-authoring": "name-only",
+    "session-start-hook": "name-only"
+  },
   "hooks": {
     "SessionStart": [
       { "hooks": [{ "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.githooks/install\"; [ \"$CLAUDE_CODE_REMOTE\" != true ] || [ ! -f \"$f\" ] || (cd \"$CLAUDE_PROJECT_DIR\" && sh \"$f\")" }] }
