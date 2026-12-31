@@ -66,6 +66,16 @@ public sealed class StageReportTests
             StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(ReviewMethod.WithoutSkills)]
+    [InlineData(ReviewMethod.Handoff)]
+    public void Assert_the_stage_report_says_what_each_screen_ticket_tests(ReviewMethod method)
+    {
+        StageReportResult report = Write(Call(Wrapper.OpenCode) with { Method = method }, []);
+
+        Assert.EndsWith(TicketNotes.List() + "\n", report.Markdown, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Assert_runs_outside_the_call_are_not_counted()
     {

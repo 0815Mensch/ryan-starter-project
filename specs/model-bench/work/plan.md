@@ -34,8 +34,8 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 | Stage | Tasks, in order | Ends with | Needs |
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026; it now also waits for what Task 23R names) | Any computer with Claude Code signed in |
-| 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 and 80 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
-| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 54, 55, 56, 58, then 59 to 63, 63A, 64 to 67, 67A, 78, 68 (the user approves the specs), 69, then 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
+| 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 and 81 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
+| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 54, 55, 56, 58, then 59 to 63, 63A, 64 to 67, 67A, 78, 68 (the user approves the specs), 69, then 80, 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | The review test and spec review test runs; their tasks are done in stage 3 (24A, 24B, 50; 70 to 75 after Task 68; 79 after Task 73 and before Task 74; 76 after Task 74); 77 is done before Task 36 | The review test, without and with skills, and the spec review test | The PC for local models |
 | Last | 36, in two parts that may run side by side: C (cloud, all-Claude setups, `--builds bwrap`) and P (PC, setups with a local model) | The full run and Fable's comparison | P: the PC. C: a cloud session |
 
@@ -2240,7 +2240,7 @@ Assert_a_reviewer_of_a_writing_run_gets_no_ticket_line()
 Assert_a_spec_run_records_whether_its_spec_review_finished()
 ```
 
-Criterion 58 needs nothing more for the spec test: every review of a handoff goes to the next writer session. The spec test and `--reference-spec` (Task 65) are not built yet.
+Criterion 59 needs nothing more for the spec test: every review of a handoff goes to the next writer session. The spec test and `--reference-spec` (Task 65) are not built yet.
 
 - [ ] Commit `<KEY> Model benchmark: spec test by handoff`.
 
@@ -2259,7 +2259,7 @@ Criterion 58 needs nothing more for the spec test: every review of a handoff goe
 ```csharp
 Assert_a_clean_spec_is_stored_in_the_ticket_folder()
 Assert_fable_fixes_and_a_fresh_session_reviews_again()
-Assert_minor_findings_of_the_clean_review_go_back_once_before_the_spec_is_stored()  // criterion 58
+Assert_minor_findings_of_the_clean_review_go_back_once_before_the_spec_is_stored()  // criterion 59
 Assert_4_reviews_not_clean_a_blocked_reply_or_no_file_store_nothing()
 Assert_an_existing_spec_is_never_overwritten()
 Assert_the_writer_and_its_reviewers_get_the_limits_of_a_reference_spec()
@@ -2572,7 +2572,31 @@ Assert_the_report_shows_false_alarms_and_valid_findings_apart()
 
 - [ ] Commit `<KEY> Model benchmark: check findings on clean cases`.
 
-### Task 80: A clean review's Minor findings go back to the writer (criterion 58)
+### Task 80: The screen and finals reports say what their tickets test (criterion 58)
+
+**Files:**
+- Create: `Running/ScreenTickets.cs` (`ScreenTickets` moves there from `Running/FirstStage.cs`), `Judging/TicketNotes.cs`
+- Modify: `Running/FirstStage.cs`, `Judging/{StageReport,FinalsReport}.cs`, `README.md`
+- Test: `StageReportTests.cs`, `FinalsReportTests.cs`, `TicketNotesTests.cs`
+
+**Interfaces:**
+- Produces: `enum Likelihood { Common, Occasional, Rare }`; `sealed record ScreenTicket(string Name, Likelihood Likelihood, string Abilities)` with `string? Caveat { get; init; }`; `ScreenTickets.All : IReadOnlyList<ScreenTicket>`; `ScreenTickets.Names` is taken from `All`, so each name is written once; `static string TicketNotes.List()`, the block of criterion 58. The finals report puts it after its first paragraph; the stage report puts it after the results table and its notes as its last block, so that the table does not read as part of it.
+- The block: the heading, the lines, the likelihoods, the ability texts and the caveat are those of criterion 58, word for word.
+
+- [ ] **Step 1: Failing tests**
+
+```csharp
+Assert_the_stage_report_says_what_each_screen_ticket_tests()   // theory over both stages: one line per name of the table, with its likelihood; the caveat on 4-1's line and on no other
+Assert_the_finals_report_says_what_each_screen_ticket_tests()  // the report holds TicketNotes.List()
+Assert_the_block_is_that_of_criterion_58()                     // TicketNotes.List() equals the heading and the four lines, word for word
+```
+
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*ReportTests' --filter-class '*TicketNotesTests'`: the new tests fail.
+- [ ] **Step 3: Implement**, run the tests to green.
+- [ ] **Step 4:** README: the first stage's and the finals' report paragraphs say that the report lists what each ticket tests.
+- [ ] **Step 5:** commit `SFGR-630: The screen and finals reports say what each ticket tests`.
+
+### Task 81: A clean review's Minor findings go back to the writer (criterion 59)
 
 **Files:**
 - Modify: `Running/{ReviewLoop,ReviewPrompts,WriterBrief,ReviewTest}.cs`, `ModelBench.csproj` (embeds `Running/ReviewFindings.cs`, so a run's key covers how Minor findings are found), `../review.md`, `../README.md`

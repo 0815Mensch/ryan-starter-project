@@ -78,7 +78,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - A review without a readable verdict ends the rounds and is recorded as unreadable.
 - With skills, criteria 37 and 38 hold instead: the reviews are the workflow's own, inside the writer's work, and none follows its last reply.
 
-**58.**
+**59.**
 
 - With a reviewer and in `--reference`, the runner's review loop resumes the writer's session with the review and asks for the Minor findings, also after the last allowed review (the fifth, in `--reference` the fourth). The review's verdict stays `Clean`.
 - A fix that reaches a cap or time limit fails the run, as any other fix does.
