@@ -259,7 +259,10 @@ public sealed partial class CommandLine(
         Ticket[] named = Ticket.Find(command.TicketNames, files.BenchFolder);
         RunOptions options = CreateOptions(command, files);
         using LocalModels models = new LocalModels(ModelServer);
-        await ThrowIfStartFailsAsync(command, files, options, StartCheckRequest.ListTrialSkills(command.Setups));
+        IEnumerable<SkillSet> trialSkills = named.Length > 0
+            ? StartCheckRequest.ListTrialSkills(command.Setups)
+            : StartCheckRequest.ListLadderTrialSkills(command.Setups);
+        await ThrowIfStartFailsAsync(command, files, options, trialSkills);
         ISessionRunner runner = CreateRunner(command.Setups.Any(setup => setup.HasLocalRole), models, files);
         TicketRun run = new TicketRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
         RepeatedRuns repeated = new RepeatedRuns(run, options, Time, output);

@@ -299,7 +299,7 @@ public sealed partial class CommandLineTests : IDisposable
         ExitCode exitCode = await RunAsync(sessions, "haiku+skills", "sonnet+skills", "--builds", "local");
 
         Assert.Equal(ExitCode.Done, exitCode);
-        Assert.Equal(18, sessions.Requests.Count);
+        Assert.Equal(36, sessions.Requests.Count);
         Assert.Contains("haiku@low+skills: Highest tier passed: 0.", _output.ToString(), StringComparison.Ordinal);
         Assert.Contains("sonnet@low+skills: Highest tier passed: 0.", _output.ToString(), StringComparison.Ordinal);
     }

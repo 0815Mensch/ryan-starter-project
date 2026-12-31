@@ -21,9 +21,14 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
         printf 'POST /v1/messages HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n' >&3
         printf 'Content-Length: %s\r\n\r\n%s' "${#body}" "$body" >&3
         cat <&3 > /dev/null
-        echo '{{MockLaunch.FormatInit(MockLaunch.ExpectInSandbox(mode))}}'
+        case "$*" in
+        *--disable-slash-commands*) echo '{{FormatInit(LaunchMode.WithoutSkills)}}' ;;
+        *) echo '{{FormatInit(mode)}}' ;;
+        esac
         echo '{"type":"result","terminal_reason":"completed","is_error":false,"result":"Mended."}'
         """;
+
+    private static string FormatInit(LaunchMode mode) => MockLaunch.FormatInit(MockLaunch.ExpectInSandbox(mode));
 
     private readonly MockRepository _repository = MockRepository.Create("\n");
 
@@ -116,7 +121,7 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
         Assert.True(exitCode == ExitCode.Done, _output.ToString());
         Assert.Contains("| claude | gpt-oss:20b@nothink |", _output.ToString(), StringComparison.Ordinal);
         string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName);
-        Assert.Equal(ScreenTickets.Names.Count, new ResultStore(results).ReadAll().Count);
+        Assert.Equal(2 * ScreenTickets.Names.Count, new ResultStore(results).ReadAll().Count);
         Assert.True(File.Exists(Path.Combine(results, StageReport.FileName)));
     }
 

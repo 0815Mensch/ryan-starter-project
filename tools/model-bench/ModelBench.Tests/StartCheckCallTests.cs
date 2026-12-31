@@ -48,12 +48,20 @@ public sealed class StartCheckCallTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_the_start_check_gets_the_modes_of_the_Claude_setups()
+    public async Task Assert_a_named_ticket_call_is_not_tried_without_skills()
     {
         StartCheckRequest request = await ReadRequestOfStoppedCallAsync(
-            "haiku+skills", "haiku+skills-continuous", "gpt-oss:20b+skills");
+            "haiku+skills", "haiku+skills-continuous", "gpt-oss:20b+skills", "--ticket", _repository.ReadTicket().Name);
 
         Assert.Equal([SkillSet.WithoutSubagents, SkillSet.Full], request.TrialSkills);
+    }
+
+    [Fact]
+    public async Task Assert_a_ladder_call_with_a_claude_model_is_tried_without_skills_too()
+    {
+        StartCheckRequest request = await ReadRequestOfStoppedCallAsync("haiku+skills", "haiku+skills-continuous");
+
+        Assert.Equal([SkillSet.WithoutSubagents, SkillSet.Full, SkillSet.None], request.TrialSkills);
     }
 
     [Fact]
@@ -69,7 +77,7 @@ public sealed class StartCheckCallTests : IDisposable
     {
         StartCheckRequest request = await ReadRequestOfStoppedCallAsync("gpt-oss:20b/haiku+skills");
 
-        Assert.Equal([SkillSet.WithoutSubagents], request.TrialSkills);
+        Assert.Equal([SkillSet.WithoutSubagents, SkillSet.None], request.TrialSkills);
     }
 
     [Fact]
