@@ -8,6 +8,8 @@ public static partial class WriterBrief
 {
     public const string FileName = "writer-skills.md";
 
+    public const string SpecFileName = "spec-writer.md";
+
     public const string NothingMissing = "There is no pull request and no CI here: neither is missing.";
 
     private const string ShellNote =
@@ -59,10 +61,13 @@ public static partial class WriterBrief
 
     public static string Write(RepositoryFiles files, Ticket ticket, Setup setup, BuildPlace place) =>
         setup.UsesSkills
-            ? Placeholder().Replace(
-                files.ReadPrompt(FileName),
-                match => Fill(match.Groups["name"].Value, ticket, setup, place))
+            ? FillIn(files.ReadPrompt(FileName), ticket, setup, place)
             : $"{files.ReadPrompt("writer.md")}\n\n{ticket.Text.TrimEnd()}\n\n{ticket.SpecText}";
+
+    public static string WriteSpec(RepositoryFiles files, Ticket ticket, Setup setup, BuildPlace place) =>
+        FillIn(files.ReadPrompt(SpecFileName), ticket, setup, place);
+
+    public static string NameTicketFile(Ticket ticket) => $"specs/{ticket.Name}/ticket.md";
 
     public static string WriteFix(RepositoryFiles files, Setup setup, ReviewVerdict verdict, string findings)
     {
@@ -73,6 +78,16 @@ public static partial class WriterBrief
     private static string ReadReplyLine(RepositoryFiles files, Setup setup) =>
         Placeholder().Replace(files.ReadPrompt(FileName).Split('\n')[^1], Replies[setup.Method]);
 
+    private static string FillIn(string template, Ticket ticket, Setup setup, BuildPlace place) =>
+        Placeholder().Replace(template, match => Fill(match.Groups["name"].Value, ticket, setup, place));
+
+    // By handoff the runner writes a reviewer's prompt, so only a continuous writer is asked for the line.
+    private static string AskForTheTicketLine(Ticket ticket, ReviewMethod method) =>
+        method == ReviewMethod.Continuous
+            ? " Each spec reviewer's prompt also has the line "
+              + $"`The spec was written from the ticket in {NameTicketFile(ticket)}.`"
+            : "";
+
     private static string Fill(string name, Ticket ticket, Setup setup, BuildPlace place) =>
         name switch
         {
@@ -81,6 +96,7 @@ public static partial class WriterBrief
             "MODEL AND LEVEL" => $"{setup.ModelOf(Role.Reviewer).Name}, {setup.ModelOf(Role.Reviewer).Level}",
             "WHO REVIEWS" => Reviews[setup.Method],
             "REPLY" => Replies[setup.Method],
+            "TICKET LINE" => AskForTheTicketLine(ticket, setup.Method),
             _ => ReadSection(ticket, Sections[name]),
         };
 
@@ -101,6 +117,7 @@ public static partial class WriterBrief
     }
 
     [GeneratedRegex(
-        "<(?<name>SHELL NOTE|KEY|MODEL AND LEVEL|WHO REVIEWS|REPLY|STORY|IN SCOPE|OUT OF SCOPE|ACCEPTANCE CRITERIA)>")]
+        "<(?<name>SHELL NOTE|KEY|MODEL AND LEVEL|WHO REVIEWS|TICKET LINE|REPLY|STORY|IN SCOPE|OUT OF SCOPE"
+        + "|ACCEPTANCE CRITERIA)>")]
     private static partial Regex Placeholder();
 }

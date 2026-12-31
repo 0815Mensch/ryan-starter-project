@@ -108,4 +108,5 @@ public enum FailReason
     OutsidePath,
     ModelError,
     WrapperError,
+    NoSpec,
 }

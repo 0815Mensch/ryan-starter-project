@@ -16,19 +16,25 @@ public sealed record RunKey(string Ticket, string Shared)
 {
     private static readonly string[] TicketInputs = ["ticket.md", "spec.md", "start.diff", "hidden"];
 
+    // A spec test's session is not given the approved spec or the hidden tests, so they outdate none of its runs.
+    private static readonly string[] SpecTestTicketInputs = ["ticket.md", "start.diff"];
+
     public static RunKey Of(RunInputs inputs)
     {
         SharedContent shared = ListSharedContent(inputs);
 
         // Only a sandbox key holds more, so the keys of results built elsewhere stay as they were stored.
         return new RunKey(
-            Ticket: HashTicket(inputs.Files, inputs.Ticket),
+            Ticket: inputs.IsSpecTest
+                ? Hash(ListTicketContent(inputs.Files, inputs.Ticket, SpecTestTicketInputs))
+                : HashTicket(inputs.Files, inputs.Ticket),
             Shared: inputs.Place == BuildPlace.Sandbox
                 ? Hash(new SandboxContent(shared, inputs.Sandbox))
                 : Hash(shared));
     }
 
-    public static string HashTicket(RepositoryFiles files, Ticket ticket) => Hash(ListTicketContent(files, ticket));
+    public static string HashTicket(RepositoryFiles files, Ticket ticket) =>
+        Hash(ListTicketContent(files, ticket, TicketInputs));
 
     public static string HashSkills(RepositoryFiles files) =>
         Hash(SkillCopy.Paths.SelectMany(path => ReadRootFiles(files.Root, path)).ToList());
@@ -45,7 +51,7 @@ public sealed record RunKey(string Ticket, string Shared)
     private static string Hash<T>(T content) =>
         Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(content)));
 
-    private static List<KeyFile> ListTicketContent(RepositoryFiles files, Ticket ticket)
+    private static List<KeyFile> ListTicketContent(RepositoryFiles files, Ticket ticket, string[] inputs)
     {
         using TemporaryFolder workFolder = TemporaryFolder.Create("key");
         Workspace workspace = Workspace.Create(files, ticket, workFolder);
@@ -54,7 +60,7 @@ public sealed record RunKey(string Ticket, string Shared)
         return
         [
             .. project.SelectMany(file => ReadFiles(workspace.Root, file)),
-            .. TicketInputs.SelectMany(path => ReadFiles(ticket.Folder, path)),
+            .. inputs.SelectMany(path => ReadFiles(ticket.Folder, path)),
         ];
     }
 
@@ -62,7 +68,7 @@ public sealed record RunKey(string Ticket, string Shared)
     {
         bool hasReviewer = inputs.IsReviewed;
         bool usesSkills = inputs.Setup.UsesSkills;
-        string writerPrompt = usesSkills ? WriterBrief.FileName : "writer.md";
+        string writerPrompt = NameWriterPrompt(inputs);
         string[] prompts = hasReviewer ? [writerPrompt, "review.md"] : [writerPrompt];
         IEnumerable<string> skillInputs = usesSkills ? SkillCopy.Paths : [];
         IEnumerable<string> rootInputs =
@@ -84,6 +90,14 @@ public sealed record RunKey(string Ticket, string Shared)
             Method = inputs.Setup.Method,
         };
     }
+
+    private static string NameWriterPrompt(RunInputs inputs) =>
+        (inputs.IsSpecTest, inputs.Setup.UsesSkills) switch
+        {
+            (true, _) => WriterBrief.SpecFileName,
+            (_, true) => WriterBrief.FileName,
+            _ => "writer.md",
+        };
 
     private static IEnumerable<KeyFile> ReadRootFiles(string root, string path)
     {
@@ -146,6 +160,8 @@ public sealed record RunInputs(
     public SandboxRules Sandbox { get; init; } = SandboxRules.NotUsed;
 
     public ReviewerChoice ReviewerAfterSkills { get; init; } = new NoReviewer();
+
+    public bool IsSpecTest { get; init; }
 
     public bool IsReviewed => Setup.Reviewer is WithReviewer || ReviewerAfterSkills is WithReviewer;
 }
