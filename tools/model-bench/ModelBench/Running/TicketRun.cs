@@ -80,7 +80,7 @@ public sealed class TicketRun
         {
             Reviewed => await StoreAsync(planned, record, reviewed, await GradeAsync(ticket, writer, record)),
             Ended { Why: ModelFailed failed } =>
-                await StoreAsync(planned, record, reviewed, DescribeUngraded(writer, failed)),
+                await StoreAsync(planned, record, reviewed, DescribeUngraded(ticket, writer, failed)),
             Ended { Why: UsageLimited limited } => await KeepAsync(record, writer, new Waiting(limited.ResetsAt)),
             Ended { Why: GuardHole hole } =>
                 await KeepAsync(record, writer, await KeepHoleAsync(runFolder, record, hole)),
@@ -130,16 +130,24 @@ public sealed class TicketRun
         return new Work(
             diff,
             grade with { HasTouchedRules = grade.HasTouchedRules || work.HasTouchedRules },
-            grade.FailReason);
+            grade.FailReason,
+            ReadSpec(ticket, work.Copy));
     }
 
-    private static Work DescribeUngraded(RoleSession writer, ModelFailed failed)
+    private static Work DescribeUngraded(Ticket ticket, RoleSession writer, ModelFailed failed)
     {
         TakenOver work = writer.HandOver();
         return new Work(
             work.Copy.DiffFromStart(),
             Grade.NotGraded with { HasTouchedRules = work.HasTouchedRules },
-            failed.Reason);
+            failed.Reason,
+            ReadSpec(ticket, work.Copy));
+    }
+
+    private static SpecVersions ReadSpec(Ticket ticket, Workspace copy)
+    {
+        string written = Path.Combine(copy.Root, "specs", ticket.Name, "spec.md");
+        return new SpecVersions(ticket.SpecText, File.Exists(written) ? File.ReadAllText(written) : null);
     }
 
     private async Task<Stored> StoreAsync(PlannedRun planned, RunRecord record, ReviewOutcome reviewed, Work work)
@@ -191,7 +199,7 @@ public sealed class TicketRun
         {
             ReviewKinds = [.. reviews.Select(review => review.Kind)],
             ReviewVerdicts = [.. reviews.Select(review => review.Verdict.ToString())],
-            WorkflowFollowed = WorkflowFollowed.Of(result.Reply, work.Diff, reviews),
+            WorkflowFollowed = WorkflowFollowed.Of(result.Reply, work.Diff, reviews, work.Spec),
         };
     }
 
@@ -228,7 +236,7 @@ public sealed class TicketRun
 
     private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat, RunKey Key);
 
-    private sealed record Work(string Diff, Grade Grade, FailReason Reason);
+    private sealed record Work(string Diff, Grade Grade, FailReason Reason, SpecVersions Spec);
 }
 
 public sealed record RunOptions(ResultStore Store, Limits Limits, IBuildHost BuildHost)

@@ -44,6 +44,16 @@ public sealed class SkilledBriefTests
         Assert.Contains($"every acceptance criterion of {spec}", ReadLine("Done when"), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("haiku+skills")]
+    [InlineData("haiku+skills-continuous")]
+    [InlineData("gpt-oss:20b+skills")]
+    public void Assert_the_brief_says_to_keep_every_criterions_number_and_words(string setup) =>
+        Assert.Contains(
+            "change nothing in what it asks for, and keep every criterion's number and words, at finalize too",
+            Write(setup),
+            StringComparison.Ordinal);
+
     [Fact]
     public void Assert_the_brief_leaves_out_only_what_cannot_exist_here()
     {
