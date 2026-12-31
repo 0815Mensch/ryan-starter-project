@@ -11,7 +11,7 @@ public sealed class PlannedRuns(RepeatedRuns runs, TicketRun run, RepositoryFile
         IReadOnlyList<Ticket> tickets = Ticket.ReadAll(files.BenchFolder);
         return
         [
-            .. FirstStage.TicketNames.Select(name => tickets.FirstOrDefault(ticket => ticket.Name == name)
+            .. ScreenTickets.Names.Select(name => tickets.FirstOrDefault(ticket => ticket.Name == name)
                 ?? throw new InvalidOperationException($"A stage needs the ticket {name}.")),
         ];
     }

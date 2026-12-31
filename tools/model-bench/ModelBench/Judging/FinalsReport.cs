@@ -26,7 +26,7 @@ public static class FinalsReport
             "# Finals",
             "Each finalist runs each model on each of these tickets 3 times without skills, 3 times with skills by "
                 + "handoff and, where it has subagents, 3 times with skills by continuous worker. The screen run is "
-                + $"the first of the 3. Thinking is off: {string.Join(", ", FirstStage.TicketNames)}.",
+                + $"the first of the 3. Thinking is off: {string.Join(", ", ScreenTickets.Names)}.",
             .. SayOrder(standing),
             .. SaySkipped(standing),
             DescribeWinner("Winner without skills", withoutSkills) + "\n"

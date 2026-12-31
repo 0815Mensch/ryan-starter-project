@@ -7,12 +7,15 @@ namespace ModelBench.Running;
 
 public sealed class FirstStage(RepeatedRuns runs, TicketRun run, RepositoryFiles files, string resultsFolder)
 {
-    public static readonly IReadOnlyList<string> TicketNames =
-        ["1-1-due-day-fee", "1-2-search-capitals", "1-3-returned-tool", "3-3-loan-limit"];
-
     public Task<StageReportResult> RunAsync(IReadOnlyList<Wrapper> wrappers, IReadOnlyList<ModelChoice> models) =>
         new StageRuns(runs, run, files, resultsFolder)
             .RunAsync(new StageCall(wrappers, models), StageReport.FileName);
+}
+
+public static class ScreenTickets
+{
+    public static readonly IReadOnlyList<string> Names =
+        ["2-1-opening-hours", "3-1-tool-condition", "3-3-loan-limit", "4-1-reservation-queue"];
 }
 
 public sealed record StageCall(IReadOnlyList<Wrapper> Wrappers, IReadOnlyList<ModelChoice> Models)

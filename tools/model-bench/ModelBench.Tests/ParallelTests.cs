@@ -17,6 +17,8 @@ public sealed class ParallelTests
 
         Assert.Equal([ProcessEnvironment.Name], runningAlone);
         Assert.NotEmpty(building);
-        Assert.All(building, type => Assert.Empty(type.GetCustomAttributes().OfType<ICollectionAttribute>()));
+        Assert.All(
+            building.Append(typeof(SelfTestBuildTests)),
+            type => Assert.Empty(type.GetCustomAttributes().OfType<ICollectionAttribute>()));
     }
 }
