@@ -38,7 +38,7 @@ public sealed class ReviewStore(string resultsFolder)
 
     public static string Name(ReviewResult result) => string.Join(
         '/',
-        PlaceFolders[result.Place],
+        (result.IsOfSpec ? SpecPlaceFolders : PlaceFolders)[result.Place],
         result.Ticket,
         result.Case,
         result.Setup,
@@ -51,7 +51,9 @@ public sealed class ReviewStore(string resultsFolder)
             Case: result.Case,
             Setup: result.Setup,
             Repeat: result.Repeat);
-        JsonFile.Write(Path.Combine(Folder(slot, result.Place), ResultFiles.ResultFile), result);
+        JsonFile.Write(
+            Path.Combine(Folder(slot, result.Place), ResultFiles.ResultFile),
+            result with { IsOfSpec = Folders == SpecPlaceFolders });
     }
 
     public static bool TryRead(string folder, [NotNullWhen(true)] out ReviewResult? result) =>
@@ -77,6 +79,8 @@ public sealed record ReviewResult(
     IReadOnlyList<WrapperVersion> Versions,
     BuildPlace Place)
 {
+    public bool IsOfSpec { get; init; }
+
     public TimeSpan WallTime { get; init; }
 
     public IReadOnlyList<SessionTime> SessionTimes { get; init; } = [];

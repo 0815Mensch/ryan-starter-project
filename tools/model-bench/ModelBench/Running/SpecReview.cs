@@ -52,7 +52,6 @@ public sealed class SpecReview(RepositoryFiles files, RoleSessions sessions)
         // One message for every case, so that the history does not tell them apart.
         SkillCopy.Commit(copy, message: "The spec to review");
 
-        // The project's check runs in the hook, and a spec review has no check.
         Git.Run(copy.Root, copy.GitEnvironment, "push", "--quiet", "--no-verify", "origin", "HEAD");
     }
 }

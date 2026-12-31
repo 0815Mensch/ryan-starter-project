@@ -165,7 +165,8 @@ public sealed class SpecReviewTests : IDisposable
         string file = Path.Combine(
             _reviews.ResultsFolder, folder, _reviews.Ticket.Name, Planted, "haiku@low+skills", "1", "result.json");
         Assert.True(File.Exists(file));
-        Assert.Single(specs.ReadAll());
+        string name = ReviewStore.Name(Assert.Single(specs.ReadAll()));
+        Assert.StartsWith($"{folder}/", name, StringComparison.Ordinal);
         Assert.Empty(_reviews.Store.ReadAll());
     }
 
