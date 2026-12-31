@@ -69,7 +69,8 @@ public sealed class TicketRun
         PlannedRun planned = new PlannedRun(ticket, setup, repeat, await CreateKeyAsync(ticket, setup));
         string runFolder = _options.Store.RunFolder(ticket.Name, setup, repeat, _options.BuildHost.Place);
         using RunRecord record = new RunRecord(runFolder);
-        Workspace workspace = Workspace.Create(_files, ticket, record.CreateFolder("run"), setup.NeededCopy);
+        TemporaryFolder folder = record.CreateFolder("run");
+        Workspace workspace = Workspace.Create(_files, ticket, folder, setup.NeededCopy, StartSpec.Approved);
         SkillCopy.PointAtOriginFor(setup.Writer, workspace);
         RoleSession writer = await _sessions.OpenAsync(RoleStart.OfWriter(ticket, setup, workspace), record);
         string brief = WriterBrief.Write(_files, ticket, setup, _options.BuildHost.Place);
