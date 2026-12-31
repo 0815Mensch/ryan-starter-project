@@ -7,7 +7,6 @@ using ModelBench.Tests.Mocks;
 namespace ModelBench.Tests;
 
 [UnsupportedOSPlatform("windows")]
-[Collection(UsualProxyPort.Name)]
 public sealed class DockerSandboxTests : IDisposable
 {
     private const string TemplateName = "modelbench:oak";
@@ -171,6 +170,7 @@ public sealed class DockerSandboxTests : IDisposable
     [Fact]
     public async Task Assert_the_sandbox_of_the_template_removes_every_instruction_file_of_the_list()
     {
+        using UsualProxyPort port = await UsualProxyPort.TakeAsync();
         using MockRepository repository = MockRepository.Create("\n");
         MockTemplate.Write(repository.Files);
         _sbx.Allow(network: $"\"localhost:{SandboxNetwork.ModelProxyPort}\"", http: "");

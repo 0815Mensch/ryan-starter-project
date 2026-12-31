@@ -771,7 +771,7 @@ With `--builds bwrap` (criterion 36) the reviewer's session has a `PrepareRunAsy
 ```csharp
 Assert_a_clean_first_review_ends_the_loop()         // 1 writer call, 1 reviewer call
 Assert_each_review_is_a_new_session_and_each_fix_resumes_the_writer()
-Assert_the_writer_fixes_at_most_3_times()           // never clean: 4 reviews, 3 fixes
+Assert_the_writer_fixes_at_most_4_times()           // never clean: 5 reviews, 4 fixes
 Assert_the_reviewer_gets_prompt_ticket_diff_and_measured_check_result()
 Assert_the_reviewer_works_in_its_own_work_folder()      // duplicate of the copy; the writer's folder is outside its scope
 Assert_an_unreadable_verdict_ends_the_loop_and_is_recorded()
