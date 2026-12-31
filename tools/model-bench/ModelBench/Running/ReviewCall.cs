@@ -1,3 +1,4 @@
+using ModelBench.Copies;
 using ModelBench.Sessions;
 
 namespace ModelBench.Running;
@@ -6,21 +7,22 @@ public sealed record ReviewCall(IReadOnlyList<ModelChoice> Reviewers, IReadOnlyL
 {
     public const string Option = "--review-test";
 
-    public static ReviewCall Read(IReadOnlyList<string> arguments)
+    public static ReviewCall Read(IReadOnlyList<string> arguments, ReviewTestKind kind)
     {
         List<ModelChoice> reviewers = [];
         List<string> options = [];
         Queue<string> left = new Queue<string>(arguments);
         while (left.TryDequeue(out string? name))
         {
-            if (name != Option && !SharedOptions.All.Contains(name))
+            if (name != kind.Option && !SharedOptions.All.Contains(name))
             {
                 throw new FormatException(
-                    $"{Option} takes no {name}: it reviews every case of every ticket with each model named.");
+                    $"{kind.Option} takes no {name}: "
+                    + $"it reviews every {kind.Case} of every ticket with each model named.");
             }
 
             string value = ReadValue(name, left);
-            if (name == Option)
+            if (name == kind.Option)
             {
                 reviewers.AddRange(value.Split(',').Select(ModelChoice.Parse));
             }
@@ -46,4 +48,21 @@ public sealed record ReviewCall(IReadOnlyList<ModelChoice> Reviewers, IReadOnlyL
             throw new FormatException(refusal);
         }
     }
+}
+
+public sealed record ReviewTestKind(
+    string Option,
+    string Case,
+    Func<Ticket, bool> HasCases,
+    Func<IReadOnlyList<ModelChoice>, IEnumerable<SkillSet>> ListTrialSkills,
+    Func<ReviewBench, IReadOnlyList<ModelChoice>, Task<ReviewTestResult>> RunAsync)
+{
+    public static ReviewTestKind OfChanges { get; } = new ReviewTestKind(
+        Option: ReviewCall.Option,
+        Case: "case",
+        HasCases: ReviewCases.HasPlanted,
+        ListTrialSkills: StartCheckRequest.ListTrialSkills,
+        RunAsync: (bench, reviewers) => new ReviewTest(bench).RunAsync(reviewers));
+
+    public string NoneToReview { get; init; } = "";
 }
