@@ -19,11 +19,13 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
             request.ContextSize,
             launch.LimitRequests(request));
         string ollamaVersion = await services.Server.VersionAsync();
+        LoadedModel loaded = await services.Server.LoadAsync(request.Model.Name);
         await using ModelProxy proxy = await ModelProxy.StartAsync(settings, services.ProxyPort);
         LocalRun run = await RunBehindAsync(proxy, request, launch, command);
         await proxy.StopAtOnceAsync();
         return run with
         {
+            Loaded = loaded with { ContextSize = request.ContextSize },
             Seen = new ProxyRecord(proxy.FirstRequest, proxy.RequestLines, ollamaVersion),
             StartedReviews = request.Wrapper == Wrapper.ClaudeCode
                 ? Transcript.Read(run.Process.Output).Reviews
@@ -131,6 +133,8 @@ public sealed record LocalRun(
     string Model)
     : SessionRun(Process, Transcript)
 {
+    public LoadedModel Loaded { get; init; } = new LoadedModel(ExactId: "", ContextSize: 0);
+
     public ProxyRecord Seen { get; init; } = new ProxyRecord(First: null, RequestLines: [], OllamaVersion: "");
 
     public override int Turns => Usage.Requests;

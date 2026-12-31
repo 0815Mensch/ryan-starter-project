@@ -17,6 +17,10 @@ public sealed class MockModelServer : IAsyncDisposable
 
     public const int ContextSize = 64_000;
 
+    public const long Bytes = 1000;
+
+    public const long GraphicsBytes = 480;
+
     public const string Version = "0.12.3";
 
     public const string LastText = "The shelf is mended.";
@@ -98,7 +102,8 @@ public sealed class MockModelServer : IAsyncDisposable
     private static Task ListRunningAsync(HttpContext context) =>
         context.Response.WriteAsync($$"""
             {"models":[
-              {"name":"{{Model}}","digest":"{{Digest}}","context_length":{{ContextSize}}},
+              {"name":"{{Model}}","digest":"{{Digest}}","context_length":{{ContextSize}},
+               "size":{{Bytes}},"size_vram":{{GraphicsBytes}}},
               {"name":"toolshed:latest","digest":"{{Digest}}","context_length":{{ContextSize}}}
             ]}
             """);

@@ -97,6 +97,7 @@ internal sealed class ProxyTally(int contextSize)
                 CacheRead = _usage.CacheRead + answer.CacheRead,
                 LargestPromptTokens = Math.Max(_usage.LargestPromptTokens, answer.PromptTokens),
                 HasServerError = _usage.HasServerError || answer.HasError,
+                IsPromptRefused = _usage.IsPromptRefused || answer.IsPromptRefused,
                 HasAnswered = _usage.HasAnswered || (answer.IsWhole && !answer.HasError && !answer.IsTooLong),
             };
             CountErrorsInARow(answer);

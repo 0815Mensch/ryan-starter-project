@@ -221,6 +221,7 @@ public sealed class TicketRun
             SessionTimes = record.Totals.Times,
             OllamaVersions = record.Totals.OllamaVersions,
             FirstRequest = record.Totals.FirstRequest,
+            LocalLoads = record.Totals.LocalLoads,
             LaunchSurfaces = record.Totals.LaunchSurfaces,
         };
 
