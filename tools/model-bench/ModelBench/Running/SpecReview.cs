@@ -24,15 +24,15 @@ public sealed class SpecReview(RepositoryFiles files, RoleSessions sessions)
         Workspace copy = Workspace.Create(files, ticket, record.CreateFolder("review"), setup.NeededCopy);
         CommitCase(copy, ticket, reviewCase);
         ReviewerTask task = new ReviewerTask(ticket, setup, copy, WritePrompt(ticket.Name));
-        return await ChainReview.AskFreshReviewerAsync(sessions, record, task);
+        return await FreshReviewer.AskAsync(sessions, record, task);
     }
 
     private static string LocateTicket(string ticketName) => $"specs/{ticketName}/ticket.md";
 
     private static void CommitCase(Workspace copy, Ticket ticket, ReviewCase reviewCase)
     {
-        ChainReview.WriteInCopy(copy, LocateTicket(ticket.Name), ticket.Text.ReplaceLineEndings("\n"));
-        ChainReview.WriteInCopy(copy, Ticket.LocateSpecInCopy(ticket.Name), ticket.SpecText);
+        FreshReviewer.WriteInCopy(copy, LocateTicket(ticket.Name), ticket.Text.ReplaceLineEndings("\n"));
+        FreshReviewer.WriteInCopy(copy, Ticket.LocateSpecInCopy(ticket.Name), ticket.SpecText);
         reviewCase.ApplyTo(copy);
 
         // One message for every case, so that the history does not tell them apart.

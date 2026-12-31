@@ -22,38 +22,12 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
         CommitCase(copy, ticket, reviewCase);
         await WriteCheckAsync(ticket, copy);
         ReviewerTask task = new ReviewerTask(ticket, setup, copy, WritePrompt(ticket.Name));
-        return await AskFreshReviewerAsync(sessions, record, task);
-    }
-
-    public static async Task<ReviewOutcome> AskFreshReviewerAsync(
-        RoleSessions sessions,
-        RunRecord record,
-        ReviewerTask task)
-    {
-        SkillCopy.PointAtOriginFor(task.Setup.ModelOf(Role.Reviewer), task.Copy);
-        RoleStart start = new RoleStart(
-            task.Ticket,
-            Role.Reviewer,
-            task.Setup,
-            task.Copy,
-            CanBuild: !task.Setup.Writer.IsLocal);
-        RoleSession reviewer = await sessions.OpenAsync(start, record);
-        SessionOutcome review = await reviewer.AskAsync(task.Prompt);
-        return review is Completed { Text: string text }
-            ? new Reviewed(Rounds: 1, ReviewVerdicts.Read(text))
-            : new Ended(Rounds: 0, ReviewVerdict.None, review);
-    }
-
-    public static void WriteInCopy(Workspace copy, string path, string text)
-    {
-        string file = Path.Combine(copy.Root, path);
-        Directory.CreateDirectory(Path.Combine(file, ".."));
-        File.WriteAllText(file, text);
+        return await FreshReviewer.AskAsync(sessions, record, task);
     }
 
     private static void CommitCase(Workspace copy, Ticket ticket, ReviewCase reviewCase)
     {
-        WriteInCopy(copy, Ticket.LocateSpecInCopy(ticket.Name), ticket.SpecText);
+        FreshReviewer.WriteInCopy(copy, Ticket.LocateSpecInCopy(ticket.Name), ticket.SpecText);
         SkillCopy.Commit(copy, message: "The approved spec");
         reviewCase.ApplyTo(copy);
 
@@ -83,5 +57,3 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
             HandoffPrompts.WriteCheckResult(check));
     }
 }
-
-public sealed record ReviewerTask(Ticket Ticket, Setup Setup, Workspace Copy, string Prompt);
