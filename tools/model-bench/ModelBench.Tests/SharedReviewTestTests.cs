@@ -12,18 +12,18 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
 
     private static readonly int Models = SharedReviewTest.Reviewers.Length;
 
-    private static readonly int Reviews = Models * ReviewsOfAModel;
+    private static readonly int AllReviews = Models * ReviewsOfAModel;
 
     private static readonly int ReviewsPerSkillSet = Models * ReviewsOfASetup;
 
     [Fact]
     public void Assert_each_model_reviews_each_case_3_times_without_and_3_times_with_skills_and_no_writer_call()
     {
-        Assert.Equal(Reviews, Assert.IsType<ReviewTestResult.Done>(shared.Result).Results.Count);
-        Assert.Equal(Reviews, shared.Seen.Count);
+        Assert.Equal(AllReviews, Assert.IsType<ReviewTestResult.Done>(shared.Result).Results.Count);
+        Assert.Equal(AllReviews, shared.Seen.Count);
         Assert.Equal(ReviewsPerSkillSet, shared.SeenWithSkills.Count());
         Assert.All(shared.Seen, seen => Assert.Equal(Role.Reviewer, seen.Request.Role));
-        Assert.Equal(Reviews, shared.Reviews.Store.ReadAll().Count);
+        Assert.Equal(AllReviews, shared.Reviews.Store.ReadAll().Count);
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
 
     [Fact]
     public void Assert_a_claude_reviewer_may_build_and_test() =>
-        Assert.Equal(Enumerable.Repeat(element: true, Reviews), shared.Seen.Select(seen => seen.CanBuild));
+        Assert.Equal(Enumerable.Repeat(element: true, AllReviews), shared.Seen.Select(seen => seen.CanBuild));
 
     [Fact]
     public void Assert_committing_a_case_pushes_nothing_and_starts_no_build()
@@ -53,7 +53,7 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
         string[] results = [.. shared.Seen.Select(seen => seen.CheckResult)];
 
         Assert.Equal(SetsOfCheckedFiles, shared.Builds);
-        Assert.Equal(Reviews, results.Length);
+        Assert.Equal(AllReviews, results.Length);
         Assert.Equal(SetsOfCheckedFiles, results.Distinct().Count());
         Assert.All(
             results.GroupBy(result => result),

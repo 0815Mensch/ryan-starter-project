@@ -33,7 +33,7 @@ public sealed class SharedReviewTest : IAsyncLifetime
     {
         WritePushHook();
         MockBuildHost host = new MockBuildHost(_ => Task.FromResult<BuildRun>(Build()));
-        MockSessions sessions = MockReviewTest.Watching(request => _seen.Add(SeenReview.In(request)));
+        MockSessions sessions = MockReviewTest.Watching(request => _seen.Add(SeenReview.Capture(request)));
 
         Result = await _reviews.RunAsync(sessions, host, Reviewers);
     }

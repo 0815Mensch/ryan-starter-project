@@ -43,15 +43,15 @@ public sealed partial class ReviewTestTests : IDisposable
         MockSessions recordedWithSkills = Reviewing(MockReviewedRun.FindsNothing);
 
         await _reviews.RunAsync(unrecorded, LocalModel);
-        RecordPiAsWinner(StageRecords.WinnerFile);
+        RecordWinner(StageRecords.WinnerFile, Wrapper.Pi);
         await _reviews.RunAsync(recorded, LocalModel);
-        RecordPiAsWinner(StageRecords.SkillsWinnerFile);
+        RecordWinner(StageRecords.SkillsWinnerFile, Wrapper.OpenCode);
         await _reviews.RunAsync(recordedWithSkills, LocalModel);
 
         Assert.Equal(ReviewsOfAModel, unrecorded.Requests.Count);
         Assert.All(unrecorded.Requests, call => Assert.Equal(Wrapper.ClaudeCode, call.Wrapper));
-        AssertReviewedInPi(recorded, SkillSet.None);
-        AssertReviewedInPi(recordedWithSkills, SkillSet.Full);
+        AssertReviewedIn(recorded, SkillSet.None, Wrapper.Pi);
+        AssertReviewedIn(recordedWithSkills, SkillSet.Full, Wrapper.OpenCode);
     }
 
     [Fact]
@@ -192,14 +192,14 @@ public sealed partial class ReviewTestTests : IDisposable
     private static IEnumerable<string> PromptsOf(MockSessions sessions, SkillSet skills) =>
         sessions.Requests.Where(call => call.Skills == skills).Select(call => call.Prompt);
 
-    private void RecordPiAsWinner(string winnerFile) => TestFile.Write(
+    private void RecordWinner(string winnerFile, Wrapper wrapper) => TestFile.Write(
         path: Path.Combine(_reviews.ResultsFolder, winnerFile),
-        text: WrapperNames.NameOf(Wrapper.Pi) + "\n");
+        text: WrapperNames.NameOf(wrapper) + "\n");
 
-    private static void AssertReviewedInPi(MockSessions sessions, SkillSet skills)
+    private static void AssertReviewedIn(MockSessions sessions, SkillSet skills, Wrapper wrapper)
     {
         Assert.Equal(ReviewsOfASetup, sessions.Requests.Count);
-        Assert.All(sessions.Requests, call => Assert.Equal((skills, Wrapper.Pi), (call.Skills, call.Wrapper)));
+        Assert.All(sessions.Requests, call => Assert.Equal((skills, wrapper), (call.Skills, call.Wrapper)));
     }
 
     private async Task AssertRefusedAsync(string builds)

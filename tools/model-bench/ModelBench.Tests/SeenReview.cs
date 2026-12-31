@@ -29,7 +29,7 @@ internal sealed record SeenReview(SessionRequest Request)
         .Select(text => Regex.Match(text, @"build \d+\.", RegexOptions.None, Regex.InfiniteMatchTimeout).Value)
         .First(result => result.Length > 0);
 
-    public static SeenReview In(SessionRequest request)
+    public static SeenReview Capture(SessionRequest request)
     {
         bool hasOrigin = Directory.Exists(SkillCopy.LocateOrigin(request.WorkFolder));
         return new SeenReview(request)
