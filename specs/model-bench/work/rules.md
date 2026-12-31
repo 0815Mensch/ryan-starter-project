@@ -176,12 +176,12 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - The runs counted are those the ladder, screen or finals of this call plans for it, current and stored, those of earlier calls included, and no other stored run.
 - A call with named tickets has no fallback, so the one-ticket trial has none.
 - It is judged once all of those runs are stored. While one is missing (a stop, a run that stored nothing), there is no fallback yet; a later call makes it.
-- The same call then runs the setup without skills: the same writer, level and wrapper, and the same separate reviewer where it names one. A setup without one falls back to one session with no review, not to a self-review.
+- The same call then runs the setup without skills: the same writer, level and wrapper, and the same separate reviewer where it names one. A setup without one runs as one writer session and a fresh self-review session of the same model (criterion 7).
   - The ladder: from tier 1, by its own stop rule.
-  - `--wrappers-skills`: one run on each screen ticket, without reviewer.
+  - `--wrappers-skills`: one run on each screen ticket, with self-review.
   - `--finals`: 3 runs on each screen ticket, once for a finalist and model whose handoff runs or continuous runs fail nearly everything; the screen's run without skills counts as the first while it is current. The 3 handoff runs, the screen run among them, are judged together, and so are the 3 continuous runs.
 - A run without skills that is still current is not made again (criterion 11).
-- A setup that is refused without skills (today a separate reviewer for a local writer outside Claude Code, whose session cannot be resumed for a fix) gets no run without them; the call and the report say which and why. Resume is built for the recorded winner's wrapper only (Task 37, which then reads `winner-skills.txt`).
+- A setup that is refused without skills (today a reviewer, self-review included, for a local writer outside Claude Code, whose session cannot be resumed for a fix) gets no run without them; the call and the report say which and why. Resume is built for the recorded winner's wrapper only (Task 37, which then reads `winner-skills.txt`).
 - The report of the call shows both, never added up. Runs without skills count in no order, finalist choice or winner; the writing test's report shows them apart (criterion 57).
 
 

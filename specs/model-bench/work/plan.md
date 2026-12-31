@@ -1293,7 +1293,7 @@ On the PC, with the same server: `-- --finals claude,opencode,codex,pi,qwen,goos
 
 ### Task 37: Resume for the winners (criterion 7)
 
-Once for the wrapper that `winner-skills.txt` names, if it is not Claude Code; else drop this task. No session with skills is resumed, so only a fallback run with a reviewer needs it (criterion 61).
+Once for the wrapper that `winner-skills.txt` names, if it is not Claude Code; else drop this task. No session with skills is resumed, so only fallback runs need it, and every one of them has a reviewer (criterion 61). Until then a local writer outside Claude Code has no fallback run.
 
 **Files:** Modify the winner's `Sessions/Wrappers/<Name>Launch.cs` (and its `Skills/<Name>SkillsLaunch.cs`) and their tests; lift the refusal of a reviewer for it.
 
@@ -2635,7 +2635,7 @@ One pull request, Tasks 82 to 86 in this order; `<KEY>` is SFGR-642. Where an ea
 ### Design
 
 - **One threshold.** `Running/Fallback.cs` is the only place that knows "fails nearly everything". Its callers ask it only once all runs or reviews of the group are there.
-- **The fallback setup** is the setup with skills, resolved, `with { Method = ReviewMethod.WithoutSkills }`: same writer, level, wrapper and reviewer.
+- **The fallback setup** is the setup with skills, resolved, `with { Method = ReviewMethod.WithoutSkills }`: same writer, level, wrapper and reviewer. A setup without a separate reviewer takes its writer as the reviewer, a fresh self-review session.
 - **Screen and finals** first make their runs with skills, then the fallback runs of the groups that are due, then write one report. A run is reused while current, so a second call makes nothing twice.
 - **Ladder:** a climb that ends due climbs again from tier 1 with the fallback setup.
 - **Review test:** first all reviews with skills, then the fallback reviews of the models that are due.
