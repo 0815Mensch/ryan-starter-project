@@ -44,7 +44,7 @@ Code:
 - does what the spec says, and nothing the spec does not cover
 - edge cases and errors are handled
 - tests are useful as writing-code-well defines it: edges that can really happen are covered, each fixed bug has a regression test or the PR says why not, changed app screens have a visual test, no test proves nothing
-- a changed approved picture is shown in the PR for the user to approve
+- a changed approved picture is shown in "Files changed" for the user to approve
 - a spec criterion added, changed or removed against the range's base without approval (`Approval:` is "none"): Important, except the exemptions in spec-driven-development, "The user's approval"
 - clear structure, no needless abstraction or duplication. Important, each:
   - a break of coding-guidelines, "Needless complexity"

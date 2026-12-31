@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ModelBench.Copies;
+using ModelBench.Judging;
 using ModelBench.Local;
 using ModelBench.Sessions;
 
@@ -13,6 +14,8 @@ public sealed class SpecRun
 
     private readonly RoleSessions _sessions;
 
+    private readonly HandoffLoop _handoffLoop;
+
     private readonly RunKeys _keys;
 
     public SpecRun(
@@ -24,18 +27,8 @@ public sealed class SpecRun
         _files = files;
         _options = options;
         _sessions = new RoleSessions(sessions, loadModelAsync, options);
+        _handoffLoop = new HandoffLoop(files, _sessions, options) { IsSpecTest = true };
         _keys = new RunKeys(files, loadModelAsync, options.Limits) { IsSpecTest = true };
-    }
-
-    public static string RefuseUnbuilt(IEnumerable<Setup> setups)
-    {
-        string[] unbuilt =
-        [
-            .. setups.Where(setup => setup.Method != ReviewMethod.Continuous).Select(setup => setup.FolderName),
-        ];
-        return unbuilt.Length == 0
-            ? ""
-            : $"A spec test runs only continuous workers with skills yet, not {string.Join(", ", unbuilt)}.";
     }
 
     public Task<RunKey> CreateKeyAsync(Ticket ticket, Setup setup) =>
@@ -43,10 +36,9 @@ public sealed class SpecRun
 
     public async Task<TicketRunOutcome> RunAsync(Ticket ticket, Setup setup, int repeat)
     {
-        string refusal = RefuseUnbuilt([setup]);
-        if (refusal.Length > 0)
+        if (!setup.UsesSkills)
         {
-            throw new InvalidOperationException(refusal);
+            throw new InvalidOperationException($"A spec test takes only setups with skills, not {setup.FolderName}.");
         }
 
         PlannedRun planned = new PlannedRun(ticket, setup, repeat, await CreateKeyAsync(ticket, setup));
@@ -58,14 +50,35 @@ public sealed class SpecRun
         SkillCopy.PointAtOriginFor(setup.Writer, workspace);
         RoleSession writer = await _sessions.OpenAsync(RoleStart.OfWriter(ticket, setup, workspace), record);
         SessionOutcome written = await writer.AskAsync(WriterBrief.WriteSpec(_files, ticket, setup, place));
-        return written switch
+        ReviewOutcome reviewed = await ReviewAsync(planned, writer, written, record);
+        return reviewed switch
         {
-            Completed or ModelFailed => await StoreAsync(planned, record, written, ReadSpec(workspace, ticket)),
-            UsageLimited limited => await KeepAsync(record, writer, new Waiting(limited.ResetsAt)),
-            GuardHole hole =>
+            Reviewed or Ended { Why: ModelFailed } =>
+                await StoreAsync(planned, record, reviewed, ReadSpec(workspace, ticket)),
+            Ended { Why: UsageLimited limited } => await KeepAsync(record, writer, new Waiting(limited.ResetsAt)),
+            Ended { Why: GuardHole hole } =>
                 await KeepAsync(record, writer, await record.KeepHoleAsync(_options.Store.Holes, hole)),
-            Broken broken => await KeepAsync(record, writer, new Stopped(broken.Reason)),
+            Ended { Why: Broken broken } => await KeepAsync(record, writer, new Stopped(broken.Reason)),
             _ => throw new UnreachableException(),
+        };
+    }
+
+    private async Task<ReviewOutcome> ReviewAsync(
+        PlannedRun planned,
+        RoleSession writer,
+        SessionOutcome written,
+        RunRecord record)
+    {
+        Reply reply = ReplyLine.ReadFrom(written, planned.Setup.Method);
+        return (written, planned.Setup.Method) switch
+        {
+            (not Completed, _) => new Ended(Rounds: 0, ReviewVerdict.None, written) { Reply = reply },
+            (_, ReviewMethod.Handoff) => await _handoffLoop.RunAsync(
+                new ReviewInputs(planned.Ticket, planned.Setup, writer, _options.MaxReviews, record)
+                {
+                    FirstReply = reply,
+                }),
+            _ => Reviewed.None with { Reply = reply },
         };
     }
 
@@ -79,12 +92,14 @@ public sealed class SpecRun
         return isFile ? File.ReadAllText(path) : "";
     }
 
-    private async Task<SpecStored> StoreAsync(PlannedRun planned, RunRecord record, SessionOutcome written, string spec)
+    private async Task<SpecStored> StoreAsync(
+        PlannedRun planned,
+        RunRecord record,
+        ReviewOutcome reviewed,
+        string spec)
     {
         bool hasSpec = !string.IsNullOrWhiteSpace(spec);
-        FailReason missing = hasSpec ? FailReason.None : FailReason.NoSpec;
-        FailReason reason = written is ModelFailed failed ? failed.Reason : missing;
-        SpecResult result = CreateResult(planned, record, written, reason);
+        SpecResult result = CreateResult(planned, record, reviewed, hasSpec);
         string folder = _options.Store.CreateEmptySpecRunFolder(
             planned.Ticket.Name,
             planned.Setup,
@@ -100,19 +115,24 @@ public sealed class SpecRun
         return new SpecStored(result);
     }
 
-    private SpecResult CreateResult(PlannedRun planned, RunRecord record, SessionOutcome written, FailReason reason) =>
-        new SpecResult(
+    private SpecResult CreateResult(PlannedRun planned, RunRecord record, ReviewOutcome reviewed, bool hasSpec)
+    {
+        IReadOnlyList<ReviewPass> reviews = record.ReadReviews(planned.Setup.Method);
+        FailReason missing = hasSpec ? FailReason.None : FailReason.NoSpec;
+        return new SpecResult(
             Ticket: planned.Ticket.Name,
             Tier: planned.Ticket.Tier,
             Setup: planned.Setup.FolderName,
             Repeat: planned.Repeat,
             Key: planned.Key,
-            Reason: reason,
-            Reply: ReplyLine.ReadFrom(written, planned.Setup.Method),
+            Reason: reviewed is Ended { Why: ModelFailed failed } ? failed.Reason : missing,
+            Reply: reviewed.Reply,
             Usage: record.Totals.Usage,
             Place: _options.BuildHost.Place)
         {
             Flags = record.Flags,
+            ReviewKinds = [.. reviews.Select(review => review.Kind)],
+            HasFinishedSpecReview = WorkflowFollowed.HasFinishedSpecReview(reviews),
             WallTime = record.Elapsed,
             SessionTimes = record.Totals.Times,
             Versions = record.Totals.Versions,
@@ -123,6 +143,7 @@ public sealed class SpecRun
             Turns = record.Totals.Turns,
             ServerRequests = record.Totals.ServerRequests,
         };
+    }
 
     private static async Task<TicketRunOutcome> KeepAsync(
         RunRecord record,

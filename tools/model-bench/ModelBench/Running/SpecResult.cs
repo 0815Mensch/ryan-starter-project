@@ -16,6 +16,10 @@ public sealed record SpecResult(
 {
     public IReadOnlyList<string> Flags { get; init; } = [];
 
+    public IReadOnlyList<string> ReviewKinds { get; init; } = [];
+
+    public bool HasFinishedSpecReview { get; init; }
+
     public TimeSpan WallTime { get; init; }
 
     public IReadOnlyList<SessionTime> SessionTimes { get; init; } = [];

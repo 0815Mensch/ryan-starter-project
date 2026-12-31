@@ -57,7 +57,7 @@ public sealed partial class CommandLine(
           {ReviewCall.Option} <list>   the review test: each model, such as haiku,gpt-oss:20b, reviews every case
                                  with skills, and without them only if it fails nearly everything
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
-          {SpecTestFlag}            the spec test: each setup, with +skills-continuous, writes a spec of each
+          {SpecTestFlag}            the spec test: each setup, with +skills or +skills-continuous, writes a spec of each
                                  ticket, all or those named; no code is built or graded
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
                                  without a session

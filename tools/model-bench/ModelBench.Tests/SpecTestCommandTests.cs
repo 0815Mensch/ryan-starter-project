@@ -73,12 +73,20 @@ public sealed class SpecTestCommandTests : IDisposable
     }
 
     [Theory]
-    [InlineData("only continuous workers with skills yet, not haiku@low+skills.", Setup, "haiku+skills")]
     [InlineData("Name at least one setup.")]
     [InlineData("cannot be used together", Setup, "--report")]
     public async Task Assert_a_call_the_spec_test_cannot_make_is_refused(string refusal, params string[] arguments)
     {
         await AssertRefusedAsync(refusal, arguments);
+    }
+
+    [Fact]
+    public async Task Assert_a_handoff_setup_runs_the_spec_test()
+    {
+        ExitCode exitCode = await CallAsync(["haiku@low+skills", "--ticket", SecondTicket, "--repeats", "1"]);
+
+        Assert.Equal(ExitCode.Done, exitCode);
+        Assert.Equal([$"spec-runs-local/{SecondTicket}/haiku@low+skills/1/spec.md"], ListStoredSpecs());
     }
 
     [Fact]

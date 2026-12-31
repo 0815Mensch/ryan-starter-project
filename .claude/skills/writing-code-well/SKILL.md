@@ -71,7 +71,7 @@ A test is useful if it fails for a mistake someone could really make and that wo
 - Think through the edges: empty, first, last, exactly at a limit, twice, wrong order, interrupted halfway, broken or newer file, large values, rounding.
 - Code that deletes files has near-miss tests: files that almost match must survive.
 - Every fixed bug gets a regression test that fails without the fix. If it can only be seen by hand, say so in the PR instead of faking a test.
-- Screens get visual regression tests where the UI framework can render headless: compared with an approved picture in the repo. A changed picture is shown in the PR and approved by the user.
+- Screens get visual regression tests where the UI framework can render headless: compared with an approved picture in the repo. A changed picture is shown in "Files changed" for the user to approve.
 
 ## Test layers
 

@@ -35,8 +35,7 @@ public sealed partial class SpecRunTests : IDisposable
 
     private ResultStore Store => new ResultStore(Path.Combine(_repository.Files.Root, ResultStore.FolderName));
 
-    private string RunFolder =>
-        Store.SpecRunFolder(Ticket.Name, Setup.Parse(Continuous), repeat: 1, BuildPlace.Local);
+    private string RunFolder => FolderOf(Continuous);
 
     private string SpecBeside => Path.Combine(RunFolder, ResultStore.SpecFile);
 
@@ -227,8 +226,8 @@ public sealed partial class SpecRunTests : IDisposable
 
     [Theory]
     [InlineData("haiku@low")]
-    [InlineData("haiku@low+skills")]
-    public async Task Assert_a_setup_that_is_no_continuous_worker_starts_no_spec_session(string setup)
+    [InlineData("haiku@low/sonnet@high")]
+    public async Task Assert_a_setup_without_skills_starts_no_spec_session(string setup)
     {
         await Assert.ThrowsAsync<InvalidOperationException>(() => RunAsync(setup));
 
