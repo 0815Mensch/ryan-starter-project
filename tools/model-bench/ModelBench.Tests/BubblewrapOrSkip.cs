@@ -4,8 +4,7 @@ namespace ModelBench.Tests;
 
 internal static class BubblewrapOrSkip
 {
-    // The CI workflow sets it.
-    private const string NeededVariable = "BUBBLEWRAP_NEEDED";
+    public const string NeededVariable = "BUBBLEWRAP_NEEDED";
 
     public static async Task StartAsync()
     {
@@ -19,10 +18,27 @@ internal static class BubblewrapOrSkip
 
         ProcessOutcome outcome = await ProcessRunner.RunAsync(smallest);
 
-        bool hasStarted = outcome is Finished { ExitCode: 0 };
-        bool isNeeded = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(NeededVariable));
         string reason = $"Bubblewrap cannot start on this computer: {outcome.Errors.Trim()}";
-        Assert.True(hasStarted || !isNeeded, reason);
-        Assert.SkipUnless(hasStarted, reason);
+        BubblewrapTest decision = Decide(
+            hasStarted: outcome is Finished { ExitCode: 0 },
+            needed: Environment.GetEnvironmentVariable(NeededVariable));
+
+        Assert.False(decision == BubblewrapTest.Fail, reason);
+        Assert.SkipWhen(decision == BubblewrapTest.Skip, reason);
     }
+
+    public static BubblewrapTest Decide(bool hasStarted, string? needed) =>
+        (hasStarted, string.IsNullOrEmpty(needed)) switch
+        {
+            (true, _) => BubblewrapTest.Run,
+            (false, true) => BubblewrapTest.Skip,
+            (false, false) => BubblewrapTest.Fail,
+        };
+}
+
+internal enum BubblewrapTest
+{
+    Run,
+    Skip,
+    Fail,
 }

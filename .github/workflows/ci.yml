@@ -36,7 +36,6 @@ jobs:
       - run: |
           sudo mount --types tmpfs --options mode=1777,nosuid,nodev tmpfs /tmp
           findmnt --types tmpfs /tmp
-      # This image lets no ordinary user make a user namespace, which bubblewrap needs.
       - if: matrix.part == 'bench-builds'
         run: |
           sudo apt-get update

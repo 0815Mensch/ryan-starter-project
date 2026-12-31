@@ -573,4 +573,4 @@ This starts Claude Code once as a Claude setup without skills does, but with an 
 
     dotnet test --project tools/model-bench/ModelBench.Tests
 
-They run no model and no code a model wrote. The tests of the grading, of the self-test and of bubblewrap build small projects, which takes about three minutes. Those that need bubblewrap are skipped where it cannot start.
+They run no model and no code a model wrote. The tests of the grading, of the self-test and of bubblewrap build small projects, which takes about three minutes. Those that need bubblewrap are skipped where it cannot start, or fail there if `BUBBLEWRAP_NEEDED` is set, as in CI.
