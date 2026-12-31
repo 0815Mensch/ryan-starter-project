@@ -196,6 +196,9 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 **48.**
 
 - The approved spec is `tools/model-bench/tickets/<name>/spec.md`, LF line ends. It is approved when it is on `main`: the user approves it by merging the pull request that adds it, and may have it changed there first.
+- The ticket rule, for every change the user wants: could a good writer have got the changed spec from the ticket alone?
+  - No, it needs something the ticket neither says nor implies (a preference, a scope call): the ticket is changed, confirmed again as criterion 1 says, and Fable makes that reference spec again from it.
+  - Yes, Fable only wrote it badly: only the spec is edited.
 - Its criteria are numbered checkbox lines, as the skills' spec format writes them.
 - It says what must be true: Description, Scope and Acceptance criteria with their edge cases. No Design or Slices, no file, class or method name that neither the ticket nor the project already has, and for a tier 5 ticket no cause of the bug.
 - It asks for nothing that the hidden tests contradict and for nothing outside the ticket.
