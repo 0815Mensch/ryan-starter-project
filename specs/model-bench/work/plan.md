@@ -19,7 +19,7 @@
 - A project is never named `Task`; names: `ModelBench`, `ModelBench.Tests`, `Toolshed`, `Toolshed.Tests`.
 - Money is whole cents (`int`), token counts `long`, cost `decimal`, days `DateOnly`.
 - Every new `.md` file is linked from `docs/wiki/model-bench.md` in the same PR (`WikiTests`). Task 1 creates that page, linked from `docs/README.md` and back.
-- **No benchmark run before the owner allows it.** The owner chose A on 27 Dec 2026 (SFGR-261): the first run is Task 23R, after stage 1 is merged. Tests use mock sessions. Real `claude` calls are allowed only for the probes named in a step and for `--reference` on a ticket.
+- **No benchmark run before the owner allows it.** The owner chose A on 27 Dec 2026 (SFGR-261): the first run is Task 23R, after stage 1 is merged. Tests use mock sessions. Real `claude` calls are allowed only for the probes named in a step and for `--reference-spec` and `--reference` on a ticket.
 - Limits, all changeable: 200 turns and 60 minutes a session, 10 minutes a build or test run.
 - A tier passes with at least 8 of its 9 runs (3 tickets, 3 repeats).
 - The check command for every task is `sh .githooks/check`; all runner tests run with `dotnet test --project tools/model-bench/ModelBench.Tests`.
@@ -35,7 +35,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 |---|---|---|---|
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
-| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 44, 54, 55, 56, 58, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
+| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 54, 55, 56, 58, then 59 to 63, 63A, 64 to 67, 68 (the user approves the specs), 69, then 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | The review test runs; their tasks (24A, 24B, 50) are done in stage 3 | The review test, without and with skills | The PC for local models |
 | Last | 36, in two parts that may run side by side: C (cloud, all-Claude setups, `--builds bwrap`) and P (PC, setups with a local model) | The full run and Fable's comparison | P: the PC. C: a cloud session |
 
@@ -65,6 +65,7 @@ They move into the spec at finalize where they define behavior.
 - A wrapper found unable to give subagents (Task 49) is added to `TwoBest.WithoutSubagents`, in code; the finals then run no continuous worker for it.
 - The owner's decisions from the design review (30 Dec 2026) are in the spec, "Decided by the owner"; the tasks they add or change are listed before Task 40.
 - The first run (Task 23R) is `haiku@low` and `sonnet@low`; the owner may name others.
+- The user decided (31 Dec 2026, SFGR-620): the spec test is separate from the writing test (spec, "Writing and spec are tested apart"; Tasks 59 to 69). It replaces the spec score of SFGR-619, which was never merged.
 
 ## Review Focus
 
@@ -1494,7 +1495,8 @@ A later task that gives a wrapper a skill mode (42, 49) adds its setup to the li
 - [ ] Part P only: try the points of the Windows table that no earlier run covered (Ctrl+C mid run, the outside-path flag).
 - [ ] Both parts share one Claude login, so their use adds up: note the 5-hour and weekly use (`/usage`) once for both, with nothing else using the account.
 - [ ] The owner names the setups. Each climbs the ladder from tier 1, lowest level first; a setup is run with skills, and with a reviewer, as the owner picks from the results so far and from the review test (`-- --review-test <models>`). A setup goes to Part C if all its models are Claude, otherwise to Part P.
-- [ ] Tasks 40 to 50 are done first. A setup with skills uses the handoff unless it names `+skills-continuous`; a Claude model with skills is run once with each.
+- [ ] Tasks 40 to 50 and 59 to 69 are done first. A setup with skills uses the handoff unless it names `+skills-continuous`; a Claude model with skills is run once with each.
+- [ ] The owner names the setups of the spec test too. Each part runs `-- --spec-test <setups>` for its own, before its `--judge`.
 - [ ] Each part, in the session or computer that ran it: `-- --judge`, then `-- --report`. The judge is Fable at high on both sides; a cloud batch is graded in the session that ran it, and its results are gone with that container (README, "In a cloud session"), so the report is taken there before it ends.
 - [ ] Each part: note its use again and add one line to the README with what the part used of the limits; commit `<KEY> Model benchmark: full run` once, for both parts' notes. No result files are committed.
 - [ ] What must be the same on both sides, or the parts are not compared: the commit and tag (each report prints it); the Claude Code version (each `result.json`) and the launch hash of criterion 43 (run once per machine against the mock server); the key hashes of the tickets and the skills hashes in each report (criterion 44); the judge model; the limits (`--max-turns`, `--session-minutes`, `--build-minutes`) and the repeats. A difference is named in the reports and that side's part is redone before it is compared.
@@ -1658,7 +1660,7 @@ Assert_a_call_again_adds_only_the_missing_runs()
 
 **Changed by the design review:** both halves, both models, the flag of criterion 41, one more try and then on, minutes per run and PC hours.
 
-Needs Tasks 41, 42, 43, 45 to 48 and 52. From a worktree at a tagged commit (criterion 44). Before the screen runs and Task 36.
+Needs Tasks 41, 42, 43, 45 to 48, 52 and 59 to 69. From a worktree at a tagged commit (criterion 44). Before the screen runs and Task 36.
 
 - [ ] With each of the two local models the owner names, run `3-3-loan-limit` once per wrapper without skills (`<model>~<wrapper>`) and once by handoff (`<model>+skills~<wrapper>`): 24 runs.
 - [ ] Read each transcript and the flag of each handoff run. Note per run the sessions, turns, tokens and minutes, and whether the caps were enough.
@@ -2084,6 +2086,231 @@ Assert_each_pass_of_a_run_has_its_verdict()                       // Transcript 
 - [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*WorkflowFollowedTests'`: fails.
 - [ ] **Step 3: Implement**, run the tests to green.
 - [ ] **Step 4:** `sh .githooks/check`; commit `SFGR-618: Workflow followed needs the security review and finished reviews`.
+
+# Added 31 Dec 2026: the spec test apart from the writing test (SFGR-620)
+
+The order (spec, "Writing and spec are tested apart"): the change of the spec, approved by the user; the code, Tasks 59 to 67; the reference specs, Task 68, approved by the user; the new references, Task 69. All before Task 44. Each code task is one small story of about 100 changed lines, tests not counted, as a guide. Real tickets have no `spec.md` until Task 68, so the tests use mock tickets and no writing run is made in between.
+
+In each code task: write the failing tests, see them fail, implement, run `sh .githooks/check`, commit.
+
+### Task 59: Writing runs get the approved spec (criteria 3, 11, 48)
+
+**Files:**
+- Modify: `Copies/{Ticket,Workspace}.cs`, `Running/{RunKey,TicketRun}.cs`, `Authoring/Reference.cs`, `CommandLine.cs`, `../README.md`
+- Test: `WorkspaceTests.cs`, `RunKeyTests.cs`, `CommandLineTests.cs`, `Mocks/MockRepository.cs`
+
+**Interfaces:**
+- Produces: `Ticket.SpecFile : string`; `StartSpec` = `None` (usual) | `Approved`, given to `Workspace.Create`; writing runs, their reviews and `--reference` ask for `Approved`, and their start commit holds `specs/<name>/spec.md`. A call that needs a missing spec stops before any session and names the tickets. The key of a writing run holds the spec.
+
+- [ ] Tests:
+
+```csharp
+Assert_a_writing_copy_holds_the_approved_spec_with_and_without_skills()
+Assert_a_copy_that_asks_for_no_spec_holds_none()
+Assert_a_call_for_a_ticket_without_a_spec_stops_and_names_it()
+Assert_a_changed_spec_outdates_a_writing_run()
+```
+
+- [ ] Commit `<KEY> Model benchmark: writing runs get the approved spec`.
+
+### Task 60: The prompts name the approved spec (criteria 7, 28, 34, 35)
+
+**Files:**
+- Modify: `../writer.md`, `../writer-skills.md`, `../review.md`, `Running/{WriterBrief,ReviewPrompts,ChainReview}.cs`
+- Test: `WriterBriefTests.cs`, `SkilledBriefTests.cs`, `ReviewLoopTests.cs`, `ReviewTestTests.Chain.cs`
+
+**Interfaces:**
+- Consumes: `Ticket.SpecFile`.
+- Produces: the prompt without skills is `writer.md`, the ticket, the spec; `writer-skills.md` as rules.md criterion 35 says; the bench review prompt has a `<spec>` block; the chain review's spec file holds the approved spec, not the ticket.
+
+- [ ] Tests:
+
+```csharp
+Assert_the_prompt_without_skills_holds_the_ticket_and_then_the_spec()
+Assert_the_brief_names_the_approved_spec_and_asks_for_none()
+Assert_the_bench_review_prompt_holds_the_spec()
+Assert_the_review_test_with_skills_commits_the_approved_spec()
+```
+
+- [ ] Commit `<KEY> Model benchmark: prompts name the approved spec`.
+
+### Task 61: Workflow followed asks no spec review (criterion 41)
+
+**Files:**
+- Modify: `Judging/WorkflowFollowed.cs`, `../README.md`
+- Test: `WorkflowFollowedTests.cs`, `WorkflowFollowedTests.Reviews.cs`
+
+**Interfaces:**
+- Produces: `WorkflowFollowed.Of` as before, without the spec file and the `spec` review.
+
+- [ ] Tests:
+
+```csharp
+Assert_a_small_change_followed_with_one_combined_review()
+Assert_a_larger_change_followed_with_plan_code_security_and_final()
+Assert_no_spec_file_and_no_spec_review_are_asked_for()
+```
+
+- [ ] Commit `<KEY> Model benchmark: workflow followed without a spec review`.
+
+### Task 62: The judge of code gets the approved spec (criterion 14)
+
+**Files:**
+- Modify: `../judge.md`, `Judging/{ScoringBasis,ScoringGroup,Judge,ScoreStore}.cs`
+- Test: `JudgeTests.cs`
+
+**Interfaces:**
+- Consumes: `Ticket.SpecFile`.
+- Produces: `ScoringBasis.Spec : string`; `Score.SpecHash`; a score covers a change only with the same spec hash.
+
+- [ ] Tests:
+
+```csharp
+Assert_the_judge_gets_the_spec_after_the_ticket()
+Assert_a_changed_spec_scores_a_change_again()
+```
+
+- [ ] Commit `<KEY> Model benchmark: the judge gets the approved spec`.
+
+### Task 63: One run of the spec test without skills (criterion 50)
+
+**Files:**
+- Create: `../spec-writer.md`, `Running/SpecRun.cs`, `Running/SpecResult.cs`; test `SpecRunTests.cs`
+- Modify: `Running/{ResultStore,RunKey}.cs`, `docs/wiki/model-bench.md`
+
+**Interfaces:**
+- Consumes: `Workspace.Create` with `StartSpec.None`, `RoleSessions`, `Limits`.
+- Produces: `SpecRun.RunAsync(ticket, setup, repeat)`; `SpecResult` (ticket, tier, setup, repeat, key, reason, reply, usage, place) under `spec-runs*/`, with `spec.md` beside it; `FailReason.NoSpec`.
+
+- [ ] Tests:
+
+```csharp
+Assert_a_spec_test_stores_the_spec_the_session_wrote()
+Assert_a_session_without_a_spec_file_is_stored_as_failed()
+Assert_the_spec_writers_copy_and_prompt_hold_no_approved_spec()
+Assert_a_new_approved_spec_outdates_no_spec_run()
+```
+
+- [ ] Commit `<KEY> Model benchmark: one run of the spec test`.
+
+### Task 63A: The `--spec-test` command (criteria 47, 50)
+
+**Files:**
+- Create: `SpecTestCommand.cs`; test `SpecTestCommandTests.cs`
+- Modify: `CommandLine.cs` (already over 300 lines: only the call of `SpecTestCommand`), `RunCommand.cs`, `../README.md`
+
+**Interfaces:**
+- Consumes: `SpecRun.RunAsync`, `StartCheck`.
+- Produces: `--spec-test <setup>... [--ticket <name>]... [--repeats <n>]`, after the start check.
+
+- [ ] Tests:
+
+```csharp
+Assert_each_setup_runs_every_ticket_or_the_named_ones_3_times()
+Assert_a_reviewer_without_skills_is_refused()
+Assert_a_current_spec_run_is_not_made_again()
+Assert_the_start_check_comes_before_the_first_session()
+```
+
+- [ ] Commit `<KEY> Model benchmark: the spec test command`.
+
+### Task 64: The spec test with skills (criterion 50)
+
+**Files:**
+- Create: `../spec-writer-skills.md`
+- Modify: `Running/{SpecRun,SpecResult,WriterBrief,HandoffLoop}.cs`, `Judging/WorkflowFollowed.cs`, `../README.md`
+- Test: `SpecRunTests.cs`, `SkilledBriefTests.cs`
+
+**Interfaces:**
+- Consumes: `HandoffLoop.RunAsync`, `ReviewPass`.
+- Produces: the spec brief; `SpecResult.ReviewKinds`, `SpecResult.HasFinishedSpecReview`.
+
+- [ ] Tests:
+
+```csharp
+Assert_the_spec_brief_asks_for_a_spec_and_no_code()
+Assert_a_spec_run_with_skills_works_by_handoff_and_continuous()
+Assert_a_spec_run_records_whether_its_spec_review_finished()
+```
+
+- [ ] Commit `<KEY> Model benchmark: spec test with skills`.
+
+### Task 65: Fable writes a reference spec (criterion 49)
+
+**Files:**
+- Create: `Authoring/ReferenceSpec.cs`; test `ReferenceSpecTests.cs`
+- Modify: `CommandLine.cs`, `RunCommand.cs`, `../README.md`
+
+**Interfaces:**
+- Consumes: `SpecRun` with `fable@high+skills-continuous`, the `review-pass` prompt of kind `spec`, `ReviewLoop.ReferenceMaxReviews`.
+- Produces: `--reference-spec [--ticket <name>]...`, which writes `Ticket.SpecFile`.
+
+- [ ] Tests:
+
+```csharp
+Assert_a_clean_spec_is_stored_in_the_ticket_folder()
+Assert_fable_fixes_and_a_fresh_session_reviews_again()
+Assert_4_reviews_not_clean_a_blocked_reply_or_no_file_store_nothing()
+Assert_an_existing_spec_is_never_overwritten()
+```
+
+- [ ] Commit `<KEY> Model benchmark: Fable writes a reference spec`.
+
+### Task 66: The judge scores the specs (criterion 51)
+
+**Files:**
+- Create: `../judge-spec.md`, `Judging/SpecJudge.cs`; test `SpecJudgeTests.cs`
+- Modify: `Judging/{JudgeCommand,ScoringGroup,ScoreStore}.cs`, `../README.md`
+
+**Interfaces:**
+- Consumes: `SpecResult`, `JudgeSession`, `ScoringGroup` (split into groups without the reference), `Ticket.SpecFile`.
+- Produces: `SpecScore` (spec hash, ticket hash, approved spec hash, rubric hash, judge session and model) under `scores/`; `--judge` runs it after the code scores.
+
+- [ ] Tests:
+
+```csharp
+Assert_the_judge_gets_the_approved_spec_named_as_such_and_the_others_by_letter()
+Assert_a_spec_is_scored_once_and_again_when_the_approved_spec_changes()
+Assert_the_specs_of_a_ticket_without_an_approved_spec_are_left_and_named()
+```
+
+- [ ] Commit `<KEY> Model benchmark: the judge scores specs`.
+
+### Task 67: The spec test in the report (criterion 52)
+
+**Files:**
+- Create: `Judging/SpecReport.cs`; test `SpecReportTests.cs`
+- Modify: `Judging/{Report,ReportInputs}.cs`, `../README.md`
+
+**Interfaces:**
+- Consumes: the stored `SpecResult`s and `SpecScore`s.
+- Produces: `SpecReport.Write(ReportInputs inputs) : string`, added after the writing test's tables.
+
+- [ ] Tests:
+
+```csharp
+Assert_the_spec_part_shows_runs_specs_mean_score_and_tokens()
+Assert_a_run_without_a_spec_is_not_in_the_mean()
+Assert_the_spec_test_changes_no_figure_of_the_writing_test()
+```
+
+- [ ] Commit `<KEY> Model benchmark: the spec test in the report`.
+
+### Task 68: The reference specs (criterion 48; data, the user approves)
+
+**Files:** Create `tools/model-bench/tickets/<name>/spec.md` for all 15; modify `docs/wiki/model-bench.md` (a link to each). Needs Task 65.
+
+- [ ] `-- --reference-spec`. A person checks each against criterion 48: no design, no name the ticket does not give, no cause in tier 5, nothing a hidden test contradicts.
+- [ ] One pull request with the 15 specs. **The user approves them by merging it**; a change the user wants is made in it first. Commit `<KEY> Model benchmark: the approved specs`.
+
+### Task 69: All references new from the approved specs (criteria 13, 27, 53)
+
+**Files:** `tools/model-bench/tickets/<name>/reference.diff` for all 15, `planted-<n>.diff` and `.md` of the four review tickets. Needs Task 68 merged.
+
+- [ ] Delete all 15 `reference.diff`, then `-- --reference`. Do not read, keep or compare the old ones.
+- [ ] Make the 8 planted diffs new on the new references; a fresh reviewer confirms them (criterion 27).
+- [ ] `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`. Where a hidden test fails on a new reference because of its spec, correct the spec, have the user approve it, and make the reference again.
+- [ ] Commit `<KEY> Model benchmark: references from the approved specs`.
 
 ## After the last task
 

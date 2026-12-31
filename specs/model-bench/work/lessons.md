@@ -96,3 +96,7 @@ Fixes for step 3 are committed on `model-bench-3-grading` but their re-review wa
 - A prompt that is too long is worded differently by each API of Ollama. The proxy knows several phrases (`AnswerReader`).
 - Probed with Claude Code 2.1.358 against the mock server: with `CLAUDE_CODE_MAX_CONTEXT_TOKENS=64000`, an answer that reports 60000 input tokens makes it compact before the next step. Without the variable it goes on.
 - Ollama matches the names of a JSON request whatever their case, the last one winning, and runs a `web_search` tool itself on `ollama.com`. So the proxy rebuilds a request from the exact names it knows, and passes on only tools the wrapper runs. A new field or kind of tool a wrapper needs has to be added there.
+
+## The spec test apart from the writing test (31 Dec 2026, SFGR-620)
+- Decided by the user: writing runs, with and without skills, get the same approved spec per ticket; the spec test runs on its own, from the same tickets, judged against a Fable reference spec that the user approves; all 15 code references are made new from those specs, and none of the earlier ones is kept or compared.
+- It replaces the spec score of SFGR-619 (starter pull request 230), which is not merged.

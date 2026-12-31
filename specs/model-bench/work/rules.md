@@ -27,6 +27,7 @@ The [spec](../spec.md) says each criterion in one or two sentences.
 - The copy lies in a work folder outside any repository, with a temporary folder for the session beside it.
 - With skills the work folder also holds the copy's one remote, `origin`, a bare repository with that commit.
 - No ticket folder, hidden test, reference solution or history.
+- A writing run's copy, with and without skills, also holds the ticket's approved spec as `specs/<KEY>/spec.md` in that commit, `<KEY>` the ticket's folder name (criterion 48). A spec test's copy and a `--reference-spec` copy never hold it.
 
 **4.**
 
@@ -73,7 +74,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 **7.**
 
-- Given a reviewer in a setup without skills, then a fresh session gets the bench review prompt, the ticket, the diff and the check result the runner measured, works in its own work folder with a duplicate of the copy (instruction files as in the start), and the writer fixes Critical or Important findings at most 4 times.
+- Given a reviewer in a setup without skills, then a fresh session gets the bench review prompt, the ticket, the approved spec, the diff and the check result the runner measured, works in its own work folder with a duplicate of the copy (instruction files as in the start), and the writer fixes Critical or Important findings at most 4 times.
 - A review without a readable verdict ends the rounds and is recorded as unreadable.
 - With skills, criteria 37 and 38 hold instead: the reviews are the workflow's own, inside the writer's work, and none follows its last reply.
 
@@ -105,7 +106,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given a finished run, then it is not run again,
   - unless
-    - the ticket, its start, hidden tests, build rules, skills, writer or review prompt, limits, context size or exact model ID have changed,
+    - the ticket, its approved spec (writing runs only; a spec test's run never sees it), its start, hidden tests (writing runs only), build rules, skills, writer or review prompt, limits, context size or exact model ID have changed,
     - or the shell list or grading rules,
     - for a local role the runner's proxy rules and the wrapper's start arguments and settings,
     - or with skills `CLAUDE.md`, `AGENTS.md`, `.claude`, `.githooks`, the `tools/` scripts or the exact ID behind a model name that the skills give subagents
@@ -153,7 +154,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 ### Reference, judging, report
 **13.**
 
-- Given `--reference`, then Fable at high effort solves the ticket with skills and without the hidden tests, and fresh Fable sessions at high effort review it until one finds nothing Critical or Important, at most 4 rounds.
+- Given `--reference`, then Fable at high effort solves the ticket with its approved spec, with skills and without the hidden tests, and fresh Fable sessions at high effort review it until one finds nothing Critical or Important, at most 4 rounds.
 - If round 4 still does, or the hidden tests or the project's check fail, no reference is stored and the ticket is not used until a person has looked.
 - Its solving session takes the brief of criterion 35 as a continuous worker (criterion 38), its own reviews in subagents on Fable; the review rounds above follow its reply.
 - A last reply of `BLOCKED` stores no reference either.
@@ -162,13 +163,16 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - The key of the solving run covers `review.md` and the review rules, as the key of a run with a reviewer does; the keys of benchmark runs stay as they were.
 - A rejection from the stored reply, result or review verdict stays: a new solution takes deleting its run folder under `bench-results/references/`.
 - The grade of the change alone is measured anew each time.
+- The approved spec is in the key of the solving run, so no solving run made without it, or with an older one, is read again (criterion 53).
+- Where the new reference fails a hidden test because the approved spec asks for something the test contradicts, the spec is corrected and approved again; the hidden test is not bent to it.
 
 **14.**
 
 - Given `--judge`, then Fable at high effort scores passing diffs in groups of at most 4 that always include the reference, under random letters, by the rubric below.
 - It is not told which one is the reference.
+- Its prompt holds the ticket and, after it, the approved spec, so that what the spec decided is not scored as unasked.
 - It sees only the changes under `src/` and `tests/`, so that specs and notes do not show the setup.
-- Each score is stored with its judge session, judge model, diff, ticket, reference and rubric, and is scored again only when one of these changed.
+- Each score is stored with its judge session, judge model, diff, ticket, approved spec, reference and rubric, and is scored again only when one of these changed.
 
 **15.**
 
@@ -187,6 +191,54 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 **16.** Given resumed sessions, then their running totals are counted once, and turns are summed over all calls.
 
+
+### Approved specs and the spec test
+**48.**
+
+- The approved spec is `tools/model-bench/tickets/<name>/spec.md`, LF line ends. It is approved when it is on `main`: the user approves it by merging the pull request that adds it, and may have it changed there first.
+- It says what must be true: Description, Scope and Acceptance criteria with their edge cases. No Design or Slices, no file, class or method name that neither the ticket nor the project's code gives a user of it, and for a tier 5 ticket no cause of the bug.
+- It asks for nothing that the hidden tests contradict and for nothing outside the ticket.
+- A call that needs it for a ticket that has none stops before any session and names the tickets. `--reference-spec`, `--spec-test`, `--self-test`, `--report` and `--regrade` need none; `--judge` leaves the specs of a ticket without one unscored and says so.
+- A run without skills gets it in its prompt, after the ticket, and as the file of criterion 3; a run with skills gets it as that file, which the brief names (criterion 35).
+
+**49.**
+
+- Given `--reference-spec`, then Fable at high effort writes the spec of each ticket that has no `spec.md`, all or those named, as a continuous worker with the brief of criterion 50.
+- Fresh Fable sessions at high effort then review it as kind `spec`, with the ticket as what it builds on, until one finds nothing Critical or Important, at most 4 rounds; the writer fixes in between.
+- A last reply of `BLOCKED`, no spec file, round 4 still not clean or a hole in the guard (criterion 12) stores nothing.
+- The file is stored as written, without its `work/` folder and Design or Slices part; a person checks it against criterion 48 before approving.
+- Its runs stay under `bench-results/spec-references/`. A later call for a ticket that still has no `spec.md` starts anew.
+
+**50.**
+
+- Given `--spec-test` with setups, then each writes a spec from each named ticket (`--ticket`), else from all tickets, `--repeats` usually 3. There is no ladder.
+- A setup is `writer[@level]` without skills, or `writer[@level][/reviewer[@level]]+skills[-continuous]`, with a wrapper for a local model. A reviewer without skills is refused.
+- The copy is the ticket's start as criterion 3 says, without the approved spec, hidden tests and reference.
+- Without skills the prompt is `tools/model-bench/spec-writer.md` and the ticket: write the spec to `specs/<KEY>/spec.md` with Description, Scope and Acceptance criteria, change no code, and end with at most 6 lines.
+- With skills the prompt is `tools/model-bench/spec-writer-skills.md`: the brief of criterion 35, with these differences. Goal: write the spec of the ticket, and no plan or code. Edit only `specs/`. Done when `specs/<KEY>/spec.md` is there and its spec review is finished. Its Reviews line and its reply are those of criterion 35; the handoff is criterion 37's loop.
+- The result of a run is the file `specs/<KEY>/spec.md` as the session leaves it, committed or not. None, or an empty one, is a failed run, reason `NoSpec`. The limits, waits, stops and stored transcripts are those of a writing run (criteria 9, 10, 16).
+- With skills the run also stores whether a review of kind `spec` ran and finished (as criterion 41 says it).
+- Its runs are under `bench-results/spec-runs/` (or `spec-runs-local/`, `spec-runs-bwrap/`), and the key is that of criterion 11 with the spec writer prompts, without hidden tests, approved spec or reference.
+
+**51.**
+
+- Given `--judge`, then after the code scores Fable at high effort scores the current specs of the spec test, per ticket in groups of at most 3, under random letters.
+- Its prompt is `tools/model-bench/judge-spec.md` (the rubric of the spec), the ticket, the approved spec under its own heading, named as approved, and the specs.
+- A wording or order other than the approved spec's is no error. Where a spec adds what the approved one leaves open, that is no error unless it is out of scope or contradicts the approved one.
+- The answer is one line per letter, as for code. A score is stored with its judge session, judge model, spec, ticket, approved spec and rubric, under `bench-results/scores/`.
+
+**52.**
+
+- Given the report, then a part headed as the spec test's shows per setup and tier: runs made, runs with a spec, failures per reason, the mean score with how many of the specs are scored (`4.5 (8 of 9 scored)`), with skills the runs whose spec review was not finished, the review method and number of reviews, and tokens per role and model as criterion 15.
+- A run without a spec has no score and is not in the mean.
+- It names no winner, decides no tier and adds nothing to the writing test's tables.
+
+**53.**
+
+- Before the new references are made, all 15 `reference.diff` files are deleted, so that a ticket whose new reference is not accepted has none.
+- `--reference` then makes all 15 from the approved specs. No stored solving run is read again, since the approved spec is in its key.
+- The 8 planted diffs of the review cases are made new on the new references, and a fresh reviewer confirms them as criterion 27 says.
+- The self-test passes for all 15 tickets and 12 review cases, before the one-ticket trial.
 
 ### Screen round, first stage: the wrappers without skills
 **17.**
@@ -349,6 +401,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 **27.**
 
 - Given the review cases, then each of the four review tickets (`1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool`, `3-3-loan-limit`; not the screen tickets) has three fixed changes to its start: the reference (clean) and the reference with one of two planted defects, each described in one line.
+- Each case is judged against the ticket and its approved spec.
 - Every case passes the project's check; a clean one passes the hidden tests and a planted one fails at least one of them, and the self-test verifies this.
 - So only defects that a test can show are measured.
 - A planted defect changes the reference's tests only as far as the check needs, and leaves a plausible passing test for every ticket criterion the reference tests, for example with weaker inputs.
@@ -356,7 +409,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 **28.**
 
-- Given `--review-test` with a list of `model[@level]`, then each reviews each of the 12 cases 3 times without skills, each time in a fresh session that gets what a reviewer gets in a run (criterion 7: bench review prompt, ticket, diff, measured check result, its own work folder), and nobody fixes anything.
+- Given `--review-test` with a list of `model[@level]`, then each reviews each of the 12 cases 3 times without skills, each time in a fresh session that gets what a reviewer gets in a run (criterion 7: bench review prompt, ticket, approved spec, diff, measured check result, its own work folder), and nobody fixes anything.
 - The same call makes the reviews with skills (criterion 34).
 - A reviewer has the tools and shell list it has after a writer of the same kind (a Claude reviewer may build and test), so the figures do not show a Claude reviewer of a local model's work, which only reads.
 - Criteria 8 to 11 hold, a changed case counting like a changed ticket; so do criteria 22 to 24 for a local model.
@@ -378,7 +431,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 **34.**
 
 - (The number follows criterion 33.) Given `--review-test`, then each model also reviews each of the 12 cases 3 times with skills: 72 reviews per model, 36 without skills and 36 with.
-- A review with skills is a fresh session that gets the reviewer prompt a with-skills chain gives (criterion 37), not the bench review prompt: kind `combined`, `Spec:` `specs/<KEY>/spec.md`, which holds the ticket, `Range:` the case's commit, `Push output:` the file with the measured check result, and the sentence that there is no pull request and no CI.
+- A review with skills is a fresh session that gets the reviewer prompt a with-skills chain gives (criterion 37), not the bench review prompt: kind `combined`, `Spec:` `specs/<KEY>/spec.md`, which holds the approved spec, `Range:` the case's commit, `Push output:` the file with the measured check result, and the sentence that there is no pull request and no CI.
 - It works in its own work folder with the with-skills copy and its `origin` (criterion 3), with the instructions, skills and subagents of criterion 4, or of criterion 32 for a local model, and the with-skills shell list (criterion 12).
 - Its findings and verdict are read from the answer form of `review-pass`.
 - There the case's change is one commit on `main`, after a commit that adds the spec file, so the spec is not in the range, which `origin` has too, as a writer with skills leaves its work;
@@ -394,9 +447,10 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 **35.**
 
 - Given a writer's session with skills (a local writer in any wrapper too; the first session, or a fresh one after a handoff review), then its prompt is `tools/model-bench/writer-skills.md`: the Prompt template of `coordinating-subagents`, each line filled from the ticket as this table says.
-- Its first paragraph is fixed text: nobody answers questions, so decide and go on, and a clean review is all the acceptance a spec gets;
+- Its first paragraph is fixed text: nobody answers questions, so decide and go on;
   - the ticket is the tracker entry;
-  - follow the skills' workflow as any worker does, spec, plan, reviews and finalize included;
+  - the spec at `specs/<KEY>/spec.md` is approved: write no spec, ask for no spec review, and change nothing in what it asks for;
+  - follow the skills' workflow as any worker does from that spec on, plan, code, reviews and finalize included;
   - `origin` in the copy is all there is of GitHub, so there is no pull request and no comment on one, and no CI;
   - there is no merge either, so each slice goes on top of the last, on the branch the session ends on;
   - temporary clones go in the temporary folder;
@@ -411,9 +465,9 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 | Line | Filled with |
 |---|---|
 | Goal | the ticket's folder name as `<KEY>`, then its Story, then its In scope and Out of scope lists, verbatim |
-| Read | `AGENTS.md`, `CLAUDE.md`, the copy's `.claude/skills` that the work needs; the copy's `src/` and `tests/` |
+| Read | `specs/<KEY>/spec.md`, the approved spec; `AGENTS.md`, `CLAUDE.md`, the copy's `.claude/skills` that the work needs; the copy's `src/` and `tests/` |
 | Edit only | the copy's `src/`, `tests/` and `specs/` |
-| Done when | the ticket's Acceptance criteria, verbatim; `sh .githooks/check` passes; the skills' workflow is done; no pull request, so no comment on one |
+| Done when | the ticket's Acceptance criteria, verbatim, and those of the approved spec; `sh .githooks/check` passes; the skills' workflow is done; no pull request, so no comment on one |
 | Stop and report if | the design is ambiguous or another file must change: then the reply is `BLOCKED` |
 | Leave to master | nothing: there is no tracker and no merge |
 | Check | the full check passes at the push to `origin`, as `writing-code-well`'s "The full check" says; there is no CI |
@@ -468,10 +522,9 @@ This repeats until the writer's reply is no `REVIEW` or a cap of criterion 10 is
 **41.** Given a finished run with skills, in any wrapper or Claude Code, then the runner computes and stores "workflow followed", yes only if all of these hold:
 
 - the writer's last reply is `READY`, or the run stopped at the review limit (below);
-- the run's change adds or changes a `.md` file under `specs/`;
 - it had the reviews of its size, each finished.
-  - A small change, under 200 changed lines (added and removed lines of the run's change, not counting files under `tests/` and `.md` files), needs a review of kind `spec` and one of kind `combined`.
-  - A larger change needs `spec`, `plan`, a code review and `final`; a small change that had these counts too.
+  - A small change, under 200 changed lines (added and removed lines of the run's change, not counting files under `tests/` and `.md` files), needs a review of kind `combined`. The spec is given approved, so no `spec` review is asked for.
+  - A larger change needs `plan`, a code review and `final`; a small change that had these counts too.
   - The code review is `code` and `security`, as `reviewing-work` asks for a change that is not `combined`. A small change needs no `security` where it had a `combined` review.
   - Where there is no `code` pass, a larger change needs two `combined` reviews: it was built in slices, each reviewed as `combined`. One `combined` review alone does not do for a larger change.
   - In a handoff a kind counts when a `REVIEW` line asked for it and a reviewer session ran; in a continuous run when a review subagent with that kind in its prompt was started.
@@ -480,7 +533,7 @@ This repeats until the writer's reply is no `REVIEW` or a cap of criterion 10 is
   - Of each needed kind the last review counts. For two `combined` reviews the last two count, and both must be finished.
   - A review is finished when it ended clean or had 5 passes or more. Ended clean: no pass of it is left "Not clean", that is, its last `fix` pass and every pass after it are clean, or, without a `fix` pass, each of its passes is.
   - A pass is clean when its verdict line says so. A pass without a readable verdict is not clean.
-- **The limit.** A run whose last reply is `BLOCKED` and whose last review had 5 passes or more and is not clean stopped at the limit, as `reviewing-work` asks. It needs only those reviews of its size that come up to that one, in the order `spec`, `plan`, `combined` or the code review, `final`; a small change needs no `plan`, and a run stopped at its first `combined` review needs no second. So a fifth pass that is not clean never makes a run not followed (SFGR-618).
+- **The limit.** A run whose last reply is `BLOCKED` and whose last review had 5 passes or more and is not clean stopped at the limit, as `reviewing-work` asks. It needs only those reviews of its size that come up to that one, in the order `plan`, `combined` or the code review, `final`; a small change needs no `plan`, and a run stopped at its first `combined` review needs no second. So a fifth pass that is not clean never makes a run not followed (SFGR-618).
 - **Not seen.** A fix applied word for word needs no `fix` pass (`reviewing-work`), but the runner cannot tell it from another fix: a review left "Not clean" that way is not finished.
 
 It changes no grade: passed stays criterion 6, and the ladder counts passed. A ranking with skills (criteria 21 and 40) counts only runs that passed and followed; every report with skills shows passed but not followed in a column of its own. The one-ticket trial judges its handoff runs by this flag.
@@ -602,7 +655,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 ### Before the first session
 **47.**
 
-- Given a call of named setups or the ladder, of a stage command, `--reference` or `--review-test`, then the runner makes the start check once, after it has read the call and before the call's first session, also when every run of the call turns out to be stored.
+- Given a call of named setups or the ladder, of a stage command, `--reference`, `--reference-spec`, `--spec-test` or `--review-test`, then the runner makes the start check once, after it has read the call and before the call's first session, also when every run of the call turns out to be stored.
 - `--judge` (no build, no tools), `--regrade`, `--self-test`, `--report`, `--check-launch` and `--rehearse` (local models only, nothing paid) make none.
 
 - **Trial build.**
@@ -610,7 +663,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
   - As every copy, it is refused below a repository or build rules, before anything is built, with that refusal's own message.
   - It passes only if it ends with exit code 0.
 - **Trial sessions**, when a writer or reviewer of the call is a Claude model: one for each mode that the call's Claude sessions use.
-  - For setups these are the modes of the setups with a Claude role; `--reference` is continuous; `--review-test` is without skills and continuous (its reviewer has the full skills).
+  - For setups (`--spec-test` too) these are the modes of the setups with a Claude role; `--reference` and `--reference-spec` are continuous; `--review-test` is without skills and continuous (its reviewer has the full skills).
   - Each is a writer's session of that mode on the start of the call's first named ticket, else of the first ticket, prepared as every session is: the same copy (with skills or without), the same arguments, the real guard, the place's own preparation (in the sandbox and in bubblewrap the build of that start).
   - The model is `haiku` at `low`, but Claude Code talks to a mock model that the runner serves on the loopback, with an empty settings folder and no login.
   - The mock asks for one `Bash` call, `dotnet restore`, and after its result answers `ok`.
@@ -621,6 +674,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 ## Design
 
 - Start of a ticket = `project/` + the repository's `Directory.Build.props`, `.editorconfig`, `.gitignore`, `.gitattributes`, `CodeMetricsConfig.txt`, `SonarLint.xml`, `global.json` + `start.diff`. One copy of the build rules, so the benchmark follows the starter. The check script is the project's own `project/.githooks/check`: the starter's restore, lock file check, build and tests, without the tests of the starter's own hooks, which no copy holds.
+- The approved spec is no part of a ticket's start as the tickets' own tests and the spec test see it; the runner adds it to the start commit of writing runs (criteria 3 and 48).
 - Grading copy = the same start without its test classes (project file, lock file and shared helpers stay) + the model's `src/` + `hidden/`, so that a rightly changed test or signature fails nothing.
 - The base project has members, loans, fees, a tool catalogue, simple reservations held in memory and file storage. Bugs are planted by `start.diff`; feature tickets extend what is there.
 - Setup = `writer[@level]`, optional `reviewer[@level]`, `skills` yes or no, with skills the review method (`handoff`, also when none is named, or `continuous`), and the wrapper of its local roles (if none is named, the recorded winner without skills or with skills (criterion 40), else `claude`; Claude roles always use Claude Code).
@@ -648,10 +702,10 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
   - There is no coordinating session either.
   - Without skills, the prompt asks for a last reply of at most 6 lines.
   - With skills, the brief of criterion 35 replaces this part: its reviews are the workflow's, by handoff or review subagents (criteria 37 and 38), and its last reply is as criterion 35 says.
-- Bench review prompt (`review.md`): the code review of `review-pass` with the ticket as the spec, no clone, edits or CI.
+- Bench review prompt (`review.md`): the code review of `review-pass` with the ticket and the approved spec, no clone, edits or CI.
   - It names no skill file and states the few rules it needs itself (among them: a test double is called a mock, a test value has a name, a constructor does no side work), so it needs no skills.
   - The review test with skills uses the chain's reviewer prompt instead (criterion 34).
-- Results (the result folder, which no session may use): `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `bench-results/runs-local/...` for builds on the computer and `bench-results/runs-bwrap/...` for builds in bubblewrap (criteria 30 and 36; folder names made safe for Windows) with `result.json`, transcripts, `change.diff`, `check.log`, the review test's in `bench-results/reviews/<ticket>/<case>/<setup>/<repeat>/` (or `reviews-local/...`, `reviews-bwrap/...`), and the scores and matched findings in `bench-results/scores/`.
+- Results (the result folder, which no session may use): `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `bench-results/runs-local/...` for builds on the computer and `bench-results/runs-bwrap/...` for builds in bubblewrap (criteria 30 and 36; folder names made safe for Windows) with `result.json`, transcripts, `change.diff`, `check.log`, the review test's in `bench-results/reviews/<ticket>/<case>/<setup>/<repeat>/` (or `reviews-local/...`, `reviews-bwrap/...`), the spec test's in `bench-results/spec-runs/<ticket>/<setup>/<repeat>/` (or `spec-runs-local/...`, `spec-runs-bwrap/...`) with `spec.md`, and the scores and matched findings in `bench-results/scores/`.
   - The report is built from these and the ticket folders.
   - `bench-results/` is in `.gitignore`.
 
@@ -685,4 +739,6 @@ Claude Code needs nothing more: Task 10's arguments inside the sandbox, with `CL
 - Which wrapper of the finalists can give subagents is known only after Task 49. A wrapper that is no finalist is never tried.
 - A wrapper that fails the compaction probe is left out as one that fails another point of Task 0b.
 - In "as good" (criterion 40) one of a finalist's three handoff runs is the screen run that helped pick the finalist, while all three continuous runs are new. This favours the handoff a little against a margin of 2.
+- The approved spec takes the reading of the ticket out of the writing test, so models may pass more and lie closer together.
+- A judge of specs that knows the approved one may favour specs that are like it. Its rubric says wording and order are no error.
 - A handoff loses what a session had only in its head; that is what the comparison measures. Its caps are those of a continuous run, so more sessions buy no more room.
