@@ -1,3 +1,4 @@
+using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
@@ -36,6 +37,22 @@ public sealed partial class ScreenTests
 
         Assert.Equal(ExitCode.WrongCall, exitCode);
         Assert.Contains(refusal, _output.ToString(), StringComparison.Ordinal);
+        Assert.Empty(_sessions.Requests);
+    }
+
+    [Theory]
+    [InlineData("--wrappers-skills")]
+    [InlineData("--finals")]
+    public async Task Assert_a_stage_call_for_a_screen_ticket_without_a_spec_stops_and_names_it(string stage)
+    {
+        MockTemplate.Write(_repository.Files);
+        string name = ScreenTickets.Names[0];
+        File.Delete(Ticket.ReadAll(_repository.Files.BenchFolder).Single(ticket => ticket.Name == name).SpecFile);
+
+        ExitCode exitCode = await CallAsync(stage, "claude", "--models", "gpt-oss:20b");
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.Contains($"approved spec (spec.md) for: {name}", _output.ToString(), StringComparison.Ordinal);
         Assert.Empty(_sessions.Requests);
     }
 

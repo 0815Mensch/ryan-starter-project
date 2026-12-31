@@ -152,7 +152,6 @@ public sealed record StartCheckRequest(
     RunOptions Options,
     IReadOnlyList<SkillSet> TrialSkills)
 {
-    // Every ticket the call may run: the named ones, else those of its stage or of the ladder.
     public static IEnumerable<Ticket> ListRunTickets(
         RepositoryFiles files,
         IReadOnlyList<Ticket> named,

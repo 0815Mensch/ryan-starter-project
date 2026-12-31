@@ -31,6 +31,17 @@ public sealed partial class WorkspaceTests
     }
 
     [Fact]
+    public void Assert_a_ticket_without_a_spec_still_gets_a_start_to_compare_with()
+    {
+        Ticket ticket = _repository.ReadTicket();
+        File.Delete(ticket.SpecFile);
+
+        Workspace compared = Workspace.CreateToCompare(_repository.Files, ticket, _work, CopyKind.WithoutSkills);
+
+        Assert.False(Path.Exists(Path.Combine(compared.Root, "specs")));
+    }
+
+    [Fact]
     public void Assert_a_change_of_the_spec_applies_to_the_start_it_is_compared_with()
     {
         Ticket ticket = _repository.ReadTicket();

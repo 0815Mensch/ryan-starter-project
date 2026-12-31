@@ -67,7 +67,6 @@ public sealed class Workspace
         TemporaryFolder workFolder,
         CopyKind comparedWith)
     {
-        // A stored change may change the spec, so this start holds it wherever the ticket has one.
         StartSpec spec = File.Exists(ticket.SpecFile) ? StartSpec.Approved : StartSpec.None;
         return Create(new StartContent(files, ticket, ToCompareWith(comparedWith), spec), workFolder);
     }
