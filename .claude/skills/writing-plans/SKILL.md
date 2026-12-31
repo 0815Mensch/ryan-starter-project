@@ -7,7 +7,7 @@ description: Use when writing the implementation plan for a spec in this repo, b
 
 Adapted from the `writing-plans` skill of superpowers 7.1.0, commit 522986d (MIT License, Copyright (c) 2025 Jesse Vincent, full text in [LICENSE-superpowers](LICENSE-superpowers)).
 
-**Save the plan to** `specs/<feature>/work/plan.md`; it is deleted at finalize. A small change: see "Short plan" below. One task is one slice of the spec, and each plan produces working, testable software on its own. Apply DRY, YAGNI, TDD and frequent commits. If the spec covers several independent subsystems, suggest one spec per feature in the last line.
+**Save the plan to** `specs/<feature>/work/plan.md`; it is deleted at finalize. A small change's plan is the `## Plan` section of spec.md: see "Short plan" below. One task is one slice of the spec, and each plan produces working, testable software on its own. Apply DRY, YAGNI, TDD and frequent commits. If the spec covers several independent subsystems, suggest one spec per feature in the last line.
 
 ## Plan Document Header
 
