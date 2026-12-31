@@ -19,6 +19,8 @@ concurrency:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   CHECK_ALL_TESTS: yes
+  # Without it the tests of bubblewrap skip where bubblewrap cannot start, and the check stays green.
+  BUBBLEWRAP_NEEDED: yes
 
 jobs:
   part:
@@ -34,8 +36,6 @@ jobs:
       - run: |
           sudo mount --types tmpfs --options mode=1777,nosuid,nodev tmpfs /tmp
           findmnt --types tmpfs /tmp
-      # This image lets no ordinary user make a user namespace, and without one the tests of bubblewrap
-      # skip.
       - if: matrix.part == 'bench-builds'
         run: |
           sudo apt-get update
@@ -44,11 +44,6 @@ jobs:
           bwrap --unshare-all --unshare-user --ro-bind / / true
       - run: ./install.sh
       - run: sh .githooks/check ${{ matrix.part }}
-      # The check prints nothing when it passes: only this log shows that the tests of bubblewrap ran.
-      - if: matrix.part == 'bench-builds'
-        run: >
-          dotnet test --project tools/model-bench/ModelBench.Tests -c Release --no-build
-          --no-progress --no-ansi --output Detailed --filter-class '*Bubblewrap*'
 
   # Projects require the check `build` on main. A skipped job counts as passed, so this one always runs.
   build:
