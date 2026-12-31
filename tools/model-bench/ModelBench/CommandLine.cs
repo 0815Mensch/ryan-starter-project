@@ -151,9 +151,9 @@ public sealed partial class CommandLine(
                 return await RehearseAsync(RehearsalCall.Read(arguments), files);
             }
 
-            if (arguments.Contains(ReviewCall.Option))
+            if (IsReviewTestCall(arguments))
             {
-                return await RunReviewTestAsync(ReviewCall.Read(arguments), files);
+                return await RunEitherReviewTestAsync(arguments, files);
             }
 
             return arguments is [LaunchCheck.Option]
