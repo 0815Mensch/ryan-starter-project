@@ -62,7 +62,7 @@ The description's rest stays short, with nothing added beyond the template.
   - Otherwise, or if unsure, "user".
   - Once reported ready, such a PR is frozen apart from merging main and retargeting: later changes go into a new one, and if it gets any other commit, also for a review thread, the line becomes "user".
 - **Review:** one line with the result. The table stays in its comment.
-- **Edit:** `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<file>`, and `-f title=<title>` for the title.
+- **Edit:** `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<file>`, and `-f title=<title>` for the title. Only `-F` reads the file; with `-f`, `body=@<file>` sends the text "@<file>" as it stands, so the description becomes a file path.
 
 ## How to test
 

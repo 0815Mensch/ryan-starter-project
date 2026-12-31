@@ -10,8 +10,8 @@ Reviews are done by fresh subagents, never by the author. Only the user can waiv
 ## How reviews are used
 
 1. Run one pass.
-2. No Critical or Important finding: the review is clean. Fix or leave the Minor ones, and stop.
-3. A Critical or Important finding: fix it, and the Minor ones worth fixing, in one commit, then run another pass, of kind `fix`, unless the fix is applied word for word as proposed (see The loop). Go back to 2.
+2. No Critical or Important finding: the review is clean. Fix the open Minor ones, in one commit, and stop.
+3. A Critical or Important finding: fix it and the open Minor ones, in one commit, then run another pass, of kind `fix`, unless the fix is applied word for word as proposed (see The loop). Go back to 2.
 
 At most 5 passes for one review, the first and its `fix` passes counted together. That is a limit, not a goal: never run a pass only to reach a number. Later commits, such as from PR feedback, get a pass of their own ("The loop").
 
@@ -21,7 +21,7 @@ A large change (not kind `combined`) gets its code pass and its security pass at
 
 | Kind | When | The reviewer gets |
 |---|---|---|
-| Spec | A spec or design document is written | The document and the documents it builds on |
+| Spec | A spec or design document is written | The document, the documents it builds on, and the ticket (no ticket: the request) |
 | Plan | The implementation plan is written, before any code | Spec, plan |
 | Code | The change is implemented, or one slice of a multi-slice spec | Spec, git range, coding-guidelines |
 | Security | At the same time as the code review, never after it (large changes; see "How reviews are used") | Spec, git range |
@@ -38,6 +38,7 @@ Two more kinds: `combined` (spec-driven-development, "Size and slices") and `fix
    - If the type is not loaded, start a `general-purpose` one the same way (not a fork), and add to the review line in the PR that it ran without the tool block.
    - The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `docs`, and a `fix` pass after it, write `Criteria: <the brief's Done when, word for word>` instead of `Spec:`.
    - For kind `fix`, add `Findings: <the findings>`.
+   - For kind `spec`, and a `fix` pass after it, add `Ticket: <file>`. The file is outside the checkout and holds, word for word, the ticket and what the user decided after it; with no ticket, or none you can read, it holds instead the request as the user or your brief put it, and the later decisions.
    - For a plan pass on only some tasks (writing-plans, "After the plan"), add `Task: <N>, <M>`.
    - For kinds code, final and combined, and a `fix` pass after one of them, add `Push output: <file of the push's output>`; that push starts at the same time (writing-code-well, "The full check").
    - Do not add your own conclusions or say what you expect.
@@ -69,9 +70,10 @@ A change of kind Docs gets one `docs` pass in place of code, security and final:
 - **Before the first code, security, final or combined pass** the author has done the checklist in writing-code-well.
 - **The `fix` pass** gets the diff of the fix and, after it, the findings. It checks that they are solved, that nothing else broke, and the criteria the fix touches. No full round again. A fix applied word for word as the review proposed it gets no `fix` pass; any other fix gets one.
 - **Later commits,** also from PR feedback, but not a fix of only Minor findings: a `fix` pass on only the new diff, with what the commits had to solve as its findings. Collect feedback commits and review them together.
+- **A commit that fixes only Minor findings** gets no pass, unless part of it changes behaviour beyond its finding or becomes a redesign: that part gets a `fix` pass; at the limit, no pass runs and the PR names that part as not reviewed.
 - **A merge of main that had no conflict** gets no pass: the merge commit as git made it. A change made by hand in it, or after it, gets one.
 - **At the limit,** with the fifth pass not clean: stop and end with `BLOCKED` and what is still open. The coordinating session decides: fix, split, simplify or accept. Without one, ask the user.
-- A fix adds no new behavior. A criterion that describes behavior already needed is fine. If a finding asks for more than that, it is an idea for later.
+- A fix adds no new behavior, except as the Minor-fix bullet above allows. A criterion that describes behavior already needed is fine. If a finding asks for more than that, it is an idea for later.
 
 ## Who waits for CI
 

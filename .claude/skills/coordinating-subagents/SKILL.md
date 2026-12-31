@@ -38,7 +38,7 @@ Never work around a refusal.
 
 - Work goes to sessions and subagents (small edits: see "Who does it"), at most 5 at a time, each with a model and effort ("Model and effort"). The coordinating session runs on the cheapest model that coordinates well.
 - Work that ends in a PR goes to a session, which owns it including its review until its READY line, not to the coordinating session or its own subagents.
-- Work that does not depend on other work runs in parallel.
+- Work that does not edit the same section or lines as other work runs in parallel; see the conflict rules below the table.
 
 ### Messages and reports
 
@@ -101,7 +101,10 @@ The user merges, except for two kinds of PR that the coordinating session, and o
 | Tracker updates and lookups, any number | Master itself (handling-tickets) |
 | Any review | Fresh subagent (reviewing-work) |
 
-- One session per story, also when stories share a file; run them side by side, and merge main into a branch that then conflicts.
+- One session per story.
+- Stories known to edit the same section or lines run one after another.
+- All other stories run side by side, also those that share a file in different places.
+- A branch that still conflicts gets main merged into it.
 - Every agent that writes gets a worktree.
 - Follow-ups on the same story go to the same agent via SendMessage, with only the failing output.
 
@@ -133,7 +136,7 @@ Send the block as written: fill every `<>` except those in its last line, which 
 
 ```
 Goal: <one sentence> (<story key>)
-Read: <paths and sections; the spec, if there is one>; `.claude/skills/writing-code-well/SKILL.md` ("The full check") and `.claude/skills/reviewing-work/SKILL.md`
+Read: <paths and sections; the spec, if there is one>; of `.claude/skills/writing-code-well/SKILL.md` only "The full check" (the whole file before you write code); `.claude/skills/reviewing-work/SKILL.md` before your first review or commit, whichever comes first
 Edit only: <paths>
 Done when: <yes/no criteria, written out in full>
 Check: the full check passes at its push, as writing-code-well's "The full check" says; never run it or a whole test project by hand, only the test classes you touch (subagent: the session that started it pushes)

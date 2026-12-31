@@ -28,7 +28,7 @@ Filled example:
 ```markdown
 **Review** on `1a2b3c4`
 
-Verdict: **Clean**, 1 open finding (Minor).
+Verdict: **Clean**, 0 open.
 
 **Findings**
 
@@ -36,7 +36,7 @@ Verdict: **Clean**, 1 open finding (Minor).
 |---|---|---|---|---|
 | 1 | Important | `Billing/Invoice.cs:42` | Tax added twice on zero-rate lines | fixed |
 | 2 | Important | `Tests/InvoiceTests.cs:20` | Test loops over sample rates with no reason | fixed |
-| 3 | Minor | `Billing/Invoice.cs:58` | Name of helper unclear | open |
+| 3 | Minor | `Billing/Invoice.cs:58` | Name of helper unclear | fixed |
 
 **Branches and loops**
 
@@ -54,7 +54,7 @@ Verdict: **Clean**, 1 open finding (Minor).
 | 2 | proven | `Zero_rate_has_no_tax` passes |
 | 3 | waiting for you | Real bank export not available here |
 
-**Passes:** code, then fix; 3 findings, 2 fixed, 1 open.
+**Passes:** code, then fix; 3 findings, 3 fixed.
 
 **Not checked**
 - Printed layout: no printer here.

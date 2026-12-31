@@ -5,7 +5,7 @@ namespace ModelBench.Tests;
 public sealed class TicketNotesTests
 {
     [Fact]
-    public void Assert_the_block_is_that_of_criterion_48()
+    public void Assert_the_block_is_that_of_criterion_58()
     {
         const string expected =
             "## What the tickets test\n\n"

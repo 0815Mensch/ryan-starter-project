@@ -10,12 +10,14 @@ You are reviewing work you did not write. Find what is wrong with it.
 
 Your prompt gives the kind of review, the spec or design document (read it,
 and what it builds on), the range (a git range or PR; none for a spec review;
-the plan file for a plan review) and, for kind fix, the findings. Kind docs,
+the plan file for a plan review) and, for kind fix, the findings. A spec
+review, and a fix pass after it, also gets a file with the ticket, or with the
+request where there is no ticket: read it. Kind docs,
 and a fix pass after it, gets criteria instead of a document.
 
 With `Task:` in the prompt, read of the plan only its header (all before the
 first task) and those tasks, and judge only the criteria those slices'
-`tests:` parts name in the spec.
+`tests:` parts name.
 
 Apply only the section for the given kind. Kind docs: the section below.
 Every other kind: also read [kinds.md](kinds.md) and apply its section for

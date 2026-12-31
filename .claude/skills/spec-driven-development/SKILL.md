@@ -14,14 +14,14 @@ REQUIRED: reviewing-work defines every review: who does it, the prompt, the loop
 **Files:** spec at `specs/<feature>/spec.md`. Temporary material (implementation plan, findings, task lists) in `specs/<feature>/work/`.
 
 ## Size and slices
-A change under about 200 changed lines, tests not counted, is a small change (the limit decides the reviews, it is no size to aim for): its spec and plan are one short document, the plan a `## Plan` section of spec.md (writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4.
+A change under about 200 changed lines, tests not counted, is a small change (the limit decides the reviews, it is no size to aim for): its spec and plan are one short document, the plan a `## Plan` section of spec.md (the short format of writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4.
 
 - Then phases 6, 7 and 9 are one `combined` pass after phase 8.
 - An earlier slice of a multi-slice spec gets phases 6 and 7 as one `combined` pass on its own diff under the same size, with no phase 8 or 9.
 - Larger changes and slices get separate reviews.
 
 ## Scale to the task, never skip
-A one-line bug fix gets a three-line spec (Description, one acceptance criterion that reproduces the bug, one slice) and a plan of one short task inside that same document, and still gets every phase.
+A one-line bug fix gets a few-line spec (Description, one acceptance criterion that reproduces the bug) and a plan of one short slice inside that same document, and still gets every phase.
 
 ## Design documents
 A design document without code gets phase 2 only.
@@ -39,32 +39,39 @@ This first spec is what you build from. Debugging probes and trial changes that 
 <in scope / out of scope / assumptions>
 ## Acceptance criteria
 - [ ] 1. Given <state>, when <action>, then <observable result>.
-## Design
-<interfaces, data flow, performance considerations>
-## Slices
-1. <what this slice changes> - tests: <criteria covered>
 ```
 
-Size slices, and report a spec that needs several PRs, as handling-tickets, "Structure", says.
+Apart from a small change's `## Plan`, the spec holds nothing else: design and slices are the implementer's, in the plan (writing-plans, "Design and slices").
 
-Every criterion is testable and covered by a slice. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default and list it under Scope as an assumption.
+Every criterion is testable, and a slice of the plan covers it. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default. A default for a question the user must decide goes under Scope in its own list of open decisions, each with the default picked; any other default is listed under Scope as an assumption.
+
+A spec for a bug fix or a changed behaviour also has 1 to 3 acceptance criteria that say what still works as before, each tied to an existing or new test. A spec for something wholly new needs none.
+
+A good criterion, in plain words:
+- One behaviour per criterion. Split one that joins two with "and".
+- An edge case gets its own criterion only when getting it wrong would matter to the user or the data.
+- No implementation detail: no class, file, method or library names. Say what the user sees or what the system returns.
 
 ## 2. Review spec
 Spec review with reviewing-work, until a clean pass. Apply the findings to the spec (for a small change, its plan too: see "Size and slices").
 
+Before the approval ask, search the other `specs/*/spec.md` by the words of each new or changed behaviour (grep, not whole files) for criteria about the same behaviour. A contradiction is settled before approval: change the new or not yet approved spec, or the user decides.
+
 **The user's approval:** a spec that adds or changes behaviour is approved by the user before any code; a later change to its behaviour is approved again.
 - None is needed for a fix back to behaviour a spec already states, an exact-text change (reviewing-work, "Docs changes") or a spec given to you as approved.
-- After the clean pass, ask with a link to `spec.md`. A dispatched session pushes it and ends with `BLOCKED approve spec <link to the pushed spec.md>`.
+- After the clean pass, ask with a link to `spec.md` and what changed against the last approved spec, in plain words: criteria added; criteria changed, each with its old and new wording; criteria removed; then the open decisions, each with its default. A new spec lists only its criteria as added. Write "none" for an empty part.
+- A dispatched session pushes it and ends with one line: `BLOCKED approve spec <link to the pushed spec.md>; added: <...>; changed: <criterion: old> -> <new>, one per criterion; removed: <...>; open decisions: <each, with its default>`.
 - Work that does not depend on it goes on; a dispatched session does that work before it ends.
 
 ## 3. Write the implementation plan
-The first step of implementation. A small change: see "Size and slices". REQUIRED SUB-SKILL: writing-plans, the skill in this repo, not a plugin's skill of that name. Load it and write the plan in its full format, for a small change too.
+The first step of implementation. A small change: its short plan is written in phase 1 (see "Size and slices"). REQUIRED SUB-SKILL: writing-plans, the skill in this repo, not a plugin's skill of that name. Load it and write the plan in its full format, for a larger change.
 
 ## 4. Review the plan
 Plan review with reviewing-work, until a clean pass. Write no code before it. A small change: see "Size and slices".
 
 ## 5. Implement slices
 - Test first, smallest diff. After each slice run its tests, not all.
+- Run the slice's existing tests listed in its plan task ("Existing tests"), too; if it says "none found", say so.
 - If the directory is a git repo whose baseline is committed, put each slice on its own branch, one commit each.
   - Stack a branch only if it cannot build or make sense on main alone; otherwise it goes straight onto main.
   - Check this again whenever the stack changes, and move a PR that no longer needs the stack onto main.
