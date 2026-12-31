@@ -58,10 +58,9 @@ public sealed partial class WorkflowFollowedTests
     [Fact]
     public void Assert_no_spec_file_and_no_spec_review_are_asked_for()
     {
-        string spec = WriteAddedFileDiff("specs/fee/spec.md", lines: 5);
-
-        Assert.True(IsFollowed(new Ready(), spec + SmallCode, "combined"));
-        Assert.True(IsFollowed(new Ready(), spec + LargeCode, "plan code security final"));
+        Assert.True(IsFollowed(new Ready(), SmallCode, "combined"));
+        Assert.True(IsFollowed(new Ready(), LargeCode, "plan code security final"));
+        Assert.True(IsFollowed(new Ready(), Spec + SmallCode, "combined"));
     }
 
     [Theory]
