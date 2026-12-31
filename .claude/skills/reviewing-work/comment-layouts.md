@@ -88,8 +88,9 @@ In this order:
 2. Verdict: **proven**, **partly** or **not proven**, with a few words
 3. Table: **What was run** and **Result** (literal result). For a branch behind main, the full check's push row is that row: it names the `origin/main` SHA (writing-code-well, "The full check"). Where the hook did not run the check for that push, such a branch gets one row with the result with main merged in locally, naming that main commit
 4. **CI**: one line with the state of CI on this commit when the comment is posted: a run, `[skip ci]`, or not waited for (reviewing-work, "Who waits for CI"). It is not a criterion of the proof
-5. **Not tested**: one bullet per step, each with who must do it (writing-pr-descriptions, "How to test", for steps a person runs)
-6. `<details>` with the logs, and screenshots or GIFs wherever applicable ([pictures.md](../writing-pr-descriptions/pictures.md))
+5. **Subagents**: for each subagent this session started, its work, model and total tokens as the Agent tool's result shows them; `not shown` where that result shows no figure. Nothing is estimated, and no subagent or extra call is made only for these figures. `none` if it started none
+6. **Not tested**: one bullet per step, each with who must do it (writing-pr-descriptions, "How to test", for steps a person runs)
+7. `<details>` with the logs, and screenshots or GIFs wherever applicable ([pictures.md](../writing-pr-descriptions/pictures.md))
 
 Rules behind it:
 
@@ -109,6 +110,8 @@ Verdict: **partly**. Everything that can run here passed.
 | Broke `Invoice.Total` once | `Total_adds_tax` failed, then passed after restore |
 
 **CI**: not waited for
+
+**Subagents**: none
 
 **Not tested**
 - Printing on the office printer: you
