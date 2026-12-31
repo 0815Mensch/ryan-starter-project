@@ -17,10 +17,13 @@ internal static class ReportCalls
         IEnumerable<RunCalls> references = inputs.ReferenceRuns
             .Where(inputs.IsCurrent)
             .Select(run => new RunCalls($"{Reference.StoreFolder}/{ResultStore.Name(run)}", run.Flags));
+        IEnumerable<RunCalls> specReferences = inputs.SpecReferenceRuns
+            .Select(run => new RunCalls($"{ReferenceSpec.StoreFolder}/{ResultStore.Name(run)}", run.Flags));
         IEnumerable<RunCalls> reviews = inputs.Reviews
             .Where(review => inputs.CurrentCaseKeys.TryFind(review, out _))
             .Select(review => new RunCalls(ReviewStore.Name(review), review.Flags));
-        return List(RefusedHeading, runs.Concat(references).Concat(reviews).Where(run => run.Calls.Count > 0));
+        IEnumerable<RunCalls> all = runs.Concat(references).Concat(specReferences).Concat(reviews);
+        return List(RefusedHeading, all.Where(run => run.Calls.Count > 0));
     }
 
     public static string[] Holes(IReadOnlyList<RunCalls> holes) => List(HolesHeading, holes);

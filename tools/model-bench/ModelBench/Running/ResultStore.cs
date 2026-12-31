@@ -72,6 +72,13 @@ public sealed class ResultStore(string resultsFolder)
         result.Setup,
         result.Repeat.ToString(CultureInfo.InvariantCulture));
 
+    public static string Name(SpecResult result) => string.Join(
+        '/',
+        SpecPlaceFolders[result.Place],
+        result.Ticket,
+        result.Setup,
+        result.Repeat.ToString(CultureInfo.InvariantCulture));
+
     public HoleStore Holes => new HoleStore(resultsFolder);
 
     public string CreateEmptyRunFolder(string ticket, Setup setup, int repeat, BuildPlace place) =>
@@ -94,6 +101,12 @@ public sealed class ResultStore(string resultsFolder)
     public IReadOnlyList<RunResult> ReadAll() =>
     [
         .. PlaceFolders.Values.SelectMany(place => ResultFiles.ReadPlace<RunResult>(resultsFolder, place, TryRead)),
+    ];
+
+    public IReadOnlyList<SpecResult> ReadAllSpecs() =>
+    [
+        .. SpecPlaceFolders.Values.SelectMany(place =>
+            ResultFiles.ReadPlace<SpecResult>(resultsFolder, place, TryReadSpec)),
     ];
 
     private static string CreateEmpty(string folder)
