@@ -200,17 +200,17 @@ Into every request the proxy writes the setup's model and its thinking: `nothink
 
 ### Models in testing
 
-| Model | Maximum context | Context seen to load 100% on the test PC's graphics card |
+| Model | Maximum context | Measured context, 100% on the test PC's graphics card |
 |---|---|---|
-| `gpt-oss:20b` | 128K | 131072 (its maximum; 100% GPU, 13 GB) |
-| `gemma4:12b` | 256K | not measured |
-| `qwen3.5:9b` | 256K | not measured |
-| `mimo-v2.6:9b` | 256K | not measured |
-| `ornith-1.5:9b` | 256K | not measured |
-| `bonsai-2:27b` | 256K | not measured |
-| `ministral-3:14b` | 256K | not measured |
+| `gpt-oss:20b` | 128K | 131072 (its maximum) |
+| `gemma4:12b` | 256K | 262144 |
+| `qwen3.5:9b` | 256K | 262144 |
+| `mimo-v2.6:9b` | 256K | 262144 |
+| `ornith-1.5:9b` | 256K | 262144 |
+| `bonsai-2:27b` | 256K | 131072 (at 262144 20% ran on the CPU) |
+| `ministral-3:14b` | 256K | 65536 (at 131072 21% ran on the CPU) |
 
-The maximum contexts are those of the ollama.com library pages on 31 Dec 2026.
+The maximum contexts are those of the ollama.com library pages on 31 Dec 2026. The measured contexts were taken on 1 Jan 2027 on the test PC (an AMD card) with `ollama ps` showing 100% GPU. The context is set with the slider in the Ollama app's settings, to the largest size that stays fully on the card, because the part of a model on the CPU is much slower. All local benchmark runs use the K/V cache `q8_0`: set the user variable `OLLAMA_KV_CACHE_TYPE=q8_0`, then restart Ollama. It needs flash attention (on by default there) and halves the cache's memory against the default `f16`, per Ollama's FAQ, usually with no noticeable loss of quality.
 
 ### The mock server
 
