@@ -14,7 +14,7 @@ REQUIRED: reviewing-work defines every review: who does it, the prompt, the loop
 **Files:** spec at `specs/<feature>/spec.md`. Temporary material (implementation plan, findings, task lists) in `specs/<feature>/work/`.
 
 ## Size and slices
-A change under about 200 changed lines, tests not counted, is a small change: its spec and plan are one short document, the plan a `## Plan` section of spec.md (writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4.
+A change under about 200 changed lines, tests not counted, is a small change (the limit decides the reviews, it is no size to aim for): its spec and plan are one short document, the plan a `## Plan` section of spec.md (writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4.
 
 - Then phases 6, 7 and 9 are one `combined` pass after phase 8.
 - An earlier slice of a multi-slice spec gets phases 6 and 7 as one `combined` pass on its own diff under the same size, with no phase 8 or 9.
@@ -42,20 +42,30 @@ This first spec is what you build from. Debugging probes and trial changes that 
 ## Design
 <the parts that apply, see below>
 ## Slices
-1. <smallest reviewable change, about 10 lines> - tests: <criteria covered>
+1. <what this slice changes> - tests: <criteria covered>
 ```
 
-One slice is one PR is one story; if it needs several PRs, say so in the last line (handling-tickets, "Structure").
+Size slices, and report a spec that needs several PRs, as handling-tickets, "Structure", says.
 
 Under Design, write in plain words, with no code bodies, only the parts that apply; a part that does not apply is left out:
 - Interfaces: the names other code calls, with their inputs and outputs.
 - Data flow: where the data comes from and where it goes, in a few lines.
 - Performance: only where the change could be slow or heavy.
 
-Every criterion is testable and covered by a slice. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default and list it under Scope as an assumption.
+Every criterion is testable and covered by a slice. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default. A default for a question the user must decide goes under Scope in its own list of open decisions, each with the default picked; any other default is listed under Scope as an assumption.
+
+A good criterion, in plain words:
+- One behaviour per criterion. Split one that joins two with "and".
+- An edge case gets its own criterion only when getting it wrong would matter to the user or the data.
+- No implementation detail: no class, file, method or library names. Say what the user sees or what the system returns.
 
 ## 2. Review spec
 Spec review with reviewing-work, until a clean pass. Apply the findings to the spec (for a small change, its plan too: see "Size and slices").
+
+**The user's approval:** a spec that adds or changes behaviour is approved by the user before any code; a later change to its behaviour is approved again.
+- None is needed for a fix back to behaviour a spec already states, an exact-text change (reviewing-work, "Docs changes") or a spec given to you as approved.
+- After the clean pass, ask with a link to `spec.md`. A dispatched session pushes it and ends with `BLOCKED approve spec <link to the pushed spec.md>`.
+- Work that does not depend on it goes on; a dispatched session does that work before it ends.
 
 ## 3. Write the implementation plan
 The first step of implementation. A small change: see "Size and slices". REQUIRED SUB-SKILL: writing-plans, the skill in this repo, not a plugin's skill of that name. Load it and write the plan in its full format, for a small change too.
