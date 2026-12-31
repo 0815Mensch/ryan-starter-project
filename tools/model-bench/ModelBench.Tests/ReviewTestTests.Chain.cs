@@ -18,8 +18,9 @@ public sealed partial class ReviewTestTests
             File.Exists(Path.Combine(request.Folder, "CLAUDE.md"))
             && Directory.Exists(SkillCopy.LocateOrigin(request.WorkFolder))));
 
-        await RunAsync(sessions, Haiku);
+        await RunWithFallbackAsync(sessions, Haiku);
 
+        Assert.Equal(2 * ReviewsOfAModel, hasSkillCopy.Count);
         Assert.Equal(sessions.Requests.Select(call => call.Skills == SkillSet.Full), hasSkillCopy);
     }
 
@@ -38,9 +39,9 @@ public sealed partial class ReviewTestTests
                 "Read .claude/skills/review-pass/SKILL.md and follow it. Kind: combined. "
                 + $"Spec: specs/{_ticket.Name}/spec.md. Range: HEAD~1..HEAD. Push output: ../tmp/check.txt."
                 + "\n\nThere is no pull request and no CI here: neither is missing.",
-                ReviewsOfASetup),
+                ReviewsOfAModel),
             PromptsOf(sessions, SkillSet.Full));
-        Assert.Equal(ReviewsOfASetup, checks.Count);
+        Assert.Equal(ReviewsOfAModel, checks.Count);
         Assert.All(checks, check => Assert.Contains("Result: failed", check, StringComparison.Ordinal));
         Assert.All(checks, check => Assert.Contains("a test of the fee", check, StringComparison.Ordinal));
     }
@@ -50,10 +51,10 @@ public sealed partial class ReviewTestTests
     {
         MockSessions sessions = Reviewing(MockReviewedRun.FindsNothing);
 
-        await RunAsync(sessions, Haiku);
+        await RunWithFallbackAsync(sessions, Haiku);
 
         string[] prompts = [.. PromptsOf(sessions, SkillSet.None)];
-        Assert.Equal(ReviewsOfASetup, prompts.Length);
+        Assert.Equal(ReviewsOfAModel, prompts.Length);
         Assert.All(prompts, prompt => Assert.StartsWith(MockReviewPrompt.Text, prompt, StringComparison.Ordinal));
         Assert.All(prompts, prompt => Assert.Contains("<change>", prompt, StringComparison.Ordinal));
     }
@@ -67,10 +68,10 @@ public sealed partial class ReviewTestTests
         await RunAsync(sessions, Haiku);
 
         string spec = $"specs/{_ticket.Name}/spec.md";
-        Committed[] with = [.. committed.Skip(ReviewsOfASetup)];
-        Assert.All(with, copy => Assert.Equal([MockRepository.CodeFile], copy.InCaseCommit));
-        Assert.All(with, copy => Assert.Equal([spec], copy.InCommitBefore));
-        Assert.All(with, copy => Assert.Equal([_ticket.Text.ReplaceLineEndings("\n")], copy.Specs));
+        Assert.Equal(ReviewsOfAModel, committed.Count);
+        Assert.All(committed, copy => Assert.Equal([MockRepository.CodeFile], copy.InCaseCommit));
+        Assert.All(committed, copy => Assert.Equal([spec], copy.InCommitBefore));
+        Assert.All(committed, copy => Assert.Equal([_ticket.Text.ReplaceLineEndings("\n")], copy.Specs));
     }
 
     [Fact]
@@ -89,7 +90,7 @@ public sealed partial class ReviewTestTests
         await RunAsync(Reviewing(review), Haiku);
 
         ReviewResult[] with = [.. Store.ReadAll().Where(IsWithSkills)];
-        Assert.Equal(ReviewsOfASetup, with.Length);
+        Assert.Equal(ReviewsOfAModel, with.Length);
         Assert.All(with, stored => Assert.Equal(ReviewVerdict.NotClean, stored.Verdict));
         Assert.All(with, stored => Assert.Equal(
             [Severity.Important, Severity.Minor],
@@ -124,9 +125,8 @@ public sealed partial class ReviewTestTests
 
         await RunAsync(sessions, LocalModel);
 
-        Assert.All(
-            seen.Skip(ReviewsOfASetup),
-            copy => Assert.Contains(copy.Inside, copy.Remotes, StringComparison.Ordinal));
+        Assert.Equal(ReviewsOfAModel, seen.Count);
+        Assert.All(seen, copy => Assert.Contains(copy.Inside, copy.Remotes, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -135,10 +135,11 @@ public sealed partial class ReviewTestTests
         List<Found> found = [];
         MockSessions sessions = Watching(request => found.Add(Found.In(request)));
 
-        await RunAsync(sessions, Haiku);
+        await RunWithFallbackAsync(sessions, Haiku);
 
-        Found[] without = [.. found.Take(ReviewsOfASetup)];
-        Found[] with = [.. found.Skip(ReviewsOfASetup)];
+        Found[] with = [.. found.Take(ReviewsOfAModel)];
+        Found[] without = [.. found.Skip(ReviewsOfAModel)];
+        Assert.Equal((ReviewsOfAModel, ReviewsOfAModel), (with.Length, without.Length));
         Assert.All(without, copy => Assert.Equal((1, true), (copy.OnMain, copy.HasUncommittedChange)));
         Assert.All(with, copy => Assert.Equal((3, false), (copy.OnMain, copy.HasUncommittedChange)));
         Assert.All(with, copy => Assert.Equal(3, copy.InOrigin));

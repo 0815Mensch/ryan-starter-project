@@ -52,6 +52,7 @@ public sealed partial class CommandLine(
           --finals <list>        the finalists of these wrappers run 3 times each, and the winner is recorded
           {SelfTestFlag}            test the tickets themselves, all or those named
           {ReviewCall.Option} <list>   the review test: each model, such as haiku,gpt-oss:20b, reviews every case
+                                 with skills, and without them only if it fails nearly everything
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
                                  without a session

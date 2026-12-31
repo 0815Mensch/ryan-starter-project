@@ -11,6 +11,13 @@ public sealed class ReviewTest
 {
     internal static readonly IReadOnlyList<SkillSet> SkillSets = [SkillSet.None, SkillSet.Full];
 
+    private static readonly Dictionary<ReviewStanding, string> Notes = new Dictionary<ReviewStanding, string>
+    {
+        [ReviewStanding.AwaitsJudge] = "Waiting for --judge, then --review-test again",
+        [ReviewStanding.FailsNearlyEverything] =
+            "Fails nearly everything with skills; --review-test again also reviews it without them",
+    };
+
     private const int Repeats = 3;
 
     private static readonly ModelChoice NeverAsked = new ModelChoice(Name: "haiku", Level: "low");
@@ -27,6 +34,8 @@ public sealed class ReviewTest
 
     private readonly RunKeys _keys;
 
+    private readonly ReviewFallback _fallback;
+
     public ReviewTest(ReviewBench bench)
     {
         _bench = bench;
@@ -37,45 +46,89 @@ public sealed class ReviewTest
         _loop = new ReviewLoop(bench.Files, sessions, options);
         _chain = new ChainReview(bench.Files, sessions, options);
         _keys = new RunKeys(bench.Files, bench.LoadModelAsync, bench.Options.Limits);
+        _fallback = new ReviewFallback(bench.Files, bench.ResultsFolder);
     }
 
     public async Task<ReviewTestResult> RunAsync(IReadOnlyList<ModelChoice> reviewers)
     {
-        List<ReviewResult> results = [];
-        foreach (PlannedReview planned in Plan(reviewers))
+        Wrapper recorded = new StageRecords(_bench.ResultsFolder).ReadWinner();
+        List<Round> rounds = [];
+        foreach (ModelChoice model in reviewers)
         {
-            ReviewStep step = await FinishAsync(planned);
-            if (step is not Kept kept)
+            Setup skilled = new Setup(model, new WithReviewer(model), ReviewMethod.Handoff).Resolve(recorded);
+            Round round = await ReviewModelAsync(skilled);
+            if (round.Result is ReviewTestResult.Stopped stopped)
             {
-                return new ReviewTestResult.Stopped(step.Summary);
+                return stopped;
             }
 
-            results.Add(kept.Result);
+            rounds.Add(round);
         }
 
-        return new ReviewTestResult.Done(results);
+        await SayFallbacksAsync(rounds);
+        return new ReviewTestResult.Done(
+            [.. rounds.Select(round => round.Result).OfType<ReviewTestResult.Done>().SelectMany(done => done.Results)]);
     }
 
     private BuildPlace Place => _bench.Options.BuildHost.Place;
 
-    private IEnumerable<PlannedReview> Plan(IReadOnlyList<ModelChoice> reviewers)
+    private async Task<Round> ReviewModelAsync(Setup skilled)
     {
-        Wrapper recorded = new StageRecords(_bench.ResultsFolder).ReadWinner();
-        IReadOnlyList<Ticket> tickets = Ticket.ReadAll(_bench.Files.BenchFolder);
-        return
-            from model in reviewers
-            from setup in ListSetups(model)
-            from ticket in tickets
-            from reviewCase in ReviewCases.Of(ticket)
-            from repeat in Enumerable.Range(1, Repeats)
-            select new PlannedReview(ticket, reviewCase, setup.Resolve(recorded), repeat);
+        Round round = await FinishAllAsync(skilled);
+        if (round.Result is not ReviewTestResult.Done done)
+        {
+            return round;
+        }
+
+        ReviewStanding standing = _fallback.Judge(done.Results);
+        if (standing != ReviewStanding.FailsNearlyEverything || round.HasNewReview)
+        {
+            return round with { Standing = standing };
+        }
+
+        Round plain = await FinishAllAsync(skilled.WithoutSkills());
+        return plain.Result is ReviewTestResult.Done alone
+            ? round with { Result = new ReviewTestResult.Done([.. done.Results, .. alone.Results]) }
+            : plain;
     }
 
-    private static Setup[] ListSetups(ModelChoice model)
+    private async Task<Round> FinishAllAsync(Setup setup)
     {
-        Setup without = new Setup(model, new WithReviewer(model), ReviewMethod.WithoutSkills);
-        return [without, without with { Method = ReviewMethod.Handoff }];
+        List<ReviewResult> results = [];
+        bool hasNewReview = false;
+        foreach (PlannedReview planned in Plan(setup))
+        {
+            ReviewStep step = await FinishAsync(planned);
+            if (step is not Kept kept)
+            {
+                return new Round(setup.Writer, new ReviewTestResult.Stopped(step.Summary));
+            }
+
+            results.Add(kept.Result);
+            hasNewReview |= !kept.IsReused;
+        }
+
+        return new Round(setup.Writer, new ReviewTestResult.Done(results)) { HasNewReview = hasNewReview };
     }
+
+    private async Task SayFallbacksAsync(IReadOnlyList<Round> rounds)
+    {
+        foreach ((ReviewStanding standing, string note) in Notes)
+        {
+            string[] models =
+                [.. rounds.Where(round => round.Standing == standing).Select(round => round.Model.ToString())];
+            if (models.Length > 0)
+            {
+                await _bench.Output.WriteLineAsync($"{note}: {string.Join(", ", models)}");
+            }
+        }
+    }
+
+    private IEnumerable<PlannedReview> Plan(Setup setup) =>
+        from ticket in Ticket.ReadAll(_bench.Files.BenchFolder)
+        from reviewCase in ReviewCases.Of(ticket)
+        from repeat in Enumerable.Range(1, Repeats)
+        select new PlannedReview(ticket, reviewCase, setup, repeat);
 
     private async Task<ReviewStep> FinishAsync(PlannedReview planned)
     {
@@ -95,7 +148,7 @@ public sealed class ReviewTest
         if (ReviewStore.TryRead(folder, out ReviewResult? finished) && finished.Key == key)
         {
             await _bench.Output.WriteLineAsync("  Not run again, nothing it depends on has changed.");
-            return new Kept(finished);
+            return new Kept(finished) { IsReused = true };
         }
 
         ReviewStep step = await ReviewEmptiedAsync(planned, key);
@@ -232,7 +285,17 @@ public sealed class ReviewTest
     private abstract record ReviewStep(string Summary);
 
     private sealed record Kept(ReviewResult Result) : ReviewStep(
-        Result.Reason == FailReason.None ? $"Stored: {Result.Verdict}." : $"Stored as failed: {Result.Reason}.");
+        Result.Reason == FailReason.None ? $"Stored: {Result.Verdict}." : $"Stored as failed: {Result.Reason}.")
+    {
+        public bool IsReused { get; init; }
+    }
+
+    private sealed record Round(ModelChoice Model, ReviewTestResult Result)
+    {
+        public bool HasNewReview { get; init; }
+
+        public ReviewStanding Standing { get; init; } = ReviewStanding.Holds;
+    }
 
     private sealed record Limited(DateTimeOffset ResetsAt) : ReviewStep("Usage limit reached, nothing stored.");
 
@@ -265,50 +328,4 @@ public abstract record ReviewTestResult
     public sealed record Done(IReadOnlyList<ReviewResult> Results) : ReviewTestResult;
 
     public sealed record Stopped(string Reason) : ReviewTestResult;
-}
-
-public sealed record ReviewCall(IReadOnlyList<ModelChoice> Reviewers, IReadOnlyList<string> Options)
-{
-    public const string Option = "--review-test";
-
-    public static ReviewCall Read(IReadOnlyList<string> arguments)
-    {
-        List<ModelChoice> reviewers = [];
-        List<string> options = [];
-        Queue<string> left = new Queue<string>(arguments);
-        while (left.TryDequeue(out string? name))
-        {
-            if (name != Option && !SharedOptions.All.Contains(name))
-            {
-                throw new FormatException(
-                    $"{Option} takes no {name}: it reviews every case of every ticket with each model named.");
-            }
-
-            string value = ReadValue(name, left);
-            if (name == Option)
-            {
-                reviewers.AddRange(value.Split(',').Select(ModelChoice.Parse));
-            }
-            else
-            {
-                options.AddRange([name, value]);
-            }
-        }
-
-        return new ReviewCall([.. reviewers.Distinct()], options);
-    }
-
-    public static string ReadValue(string name, Queue<string> left) =>
-        left.TryDequeue(out string? value) ? value : throw new FormatException($"{name} needs a value.");
-
-    public void ThrowIfNotPossibleIn(BuildPlace place)
-    {
-        string? refusal = Reviewers
-            .Select(model => new Setup(model, new WithReviewer(model), ReviewMethod.WithoutSkills).RefusePlace(place))
-            .FirstOrDefault(refusal => refusal.Length > 0);
-        if (refusal is not null)
-        {
-            throw new FormatException(refusal);
-        }
-    }
 }
