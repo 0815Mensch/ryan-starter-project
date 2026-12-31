@@ -35,7 +35,13 @@ install_uv() {
     run_as_root env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin "$pipx" install "uv==$uv_version" </dev/null
 }
 
-has_sdk || apt_install ca-certificates dotnet-sdk-10.0
+packages=()
+# What the check needs and a minimal Ubuntu lacks; xz unpacks its shellcheck.
+command -v git >/dev/null || packages+=(git)
+command -v curl >/dev/null || packages+=(curl)
+command -v xz >/dev/null || packages+=(xz-utils)
+has_sdk || packages+=(dotnet-sdk-10.0)
+((${#packages[@]} == 0)) || apt_install ca-certificates "${packages[@]}"
 has_sdk || die "dotnet still shows no 10.0 SDK; another dotnet comes first on the PATH: $(command -v dotnet)"
 command -v uv >/dev/null || install_uv
 command -v uv >/dev/null || die "uv is installed, but /usr/local/bin is not on the PATH"
