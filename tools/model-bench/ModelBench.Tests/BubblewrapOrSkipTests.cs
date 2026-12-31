@@ -23,7 +23,8 @@ public sealed class BubblewrapOrSkipTests
     [Fact]
     public void Assert_the_ci_workflow_needs_bubblewrap()
     {
-        string workflow = File.ReadAllText(Fixture.Locate("../../../../.github/workflows/ci.yml"));
+        string workflow = File.ReadAllText(Fixture.Locate("../../../../.github/workflows/ci.yml"))
+            .ReplaceLineEndings("\n");
 
         Assert.Contains($"\n  {BubblewrapOrSkip.NeededVariable}: {Needed}\n", workflow, StringComparison.Ordinal);
     }
