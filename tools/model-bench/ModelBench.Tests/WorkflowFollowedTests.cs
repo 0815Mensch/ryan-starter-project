@@ -34,7 +34,7 @@ public sealed partial class WorkflowFollowedTests
     [Theory]
     [InlineData("spec combined")]
     [InlineData("spec plan code security final fix")]
-    public void Assert_a_ready_run_with_a_spec_and_every_required_review_followed(string kinds)
+    public void Assert_a_ready_run_with_every_required_review_followed(string kinds)
     {
         Assert.True(IsFollowed(new Ready(), Spec + SmallCode, kinds));
     }
@@ -55,51 +55,18 @@ public sealed partial class WorkflowFollowedTests
             reply => Assert.False(IsFollowed(reply, Spec + SmallCode, "spec combined")));
     }
 
-    [Theory]
-    [InlineData("docs/fee.md")]
-    [InlineData("specs/fee/spec.txt")]
-    [InlineData("src/specs/fee/spec.md")]
-    [InlineData("tests/specs/spec.md")]
-    public void Assert_a_change_without_a_spec_file_is_not_followed(string path)
-    {
-        string diff = WriteAddedFileDiff(path, lines: 5) + SmallCode;
-
-        Assert.False(IsFollowed(new Ready(), diff, "spec combined"));
-    }
-
-    [Theory]
-    [InlineData("specs/fee/spec.md")]
-    [InlineData("specs/fee.md")]
-    [InlineData("specs/fee/work/plan.md")]
-    public void Assert_every_markdown_file_under_specs_is_a_spec_file(string path)
-    {
-        string diff = WriteAddedFileDiff(path, lines: 5) + SmallCode;
-
-        Assert.True(IsFollowed(new Ready(), diff, "spec combined"));
-    }
-
     [Fact]
-    public void Assert_a_deleted_spec_is_no_spec_file_and_a_changed_or_moved_one_is()
+    public void Assert_no_spec_file_and_no_spec_review_are_asked_for()
     {
-        const string deleted =
-            "diff --git a/specs/fee/spec.md b/specs/fee/spec.md\ndeleted file mode 100644\n"
-            + "--- a/specs/fee/spec.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-Fee\n";
-        const string changed =
-            "diff --git a/specs/fee/spec.md b/specs/fee/spec.md\n"
-            + "--- a/specs/fee/spec.md\n+++ b/specs/fee/spec.md\n@@ -1 +1 @@\n-Fee\n+Fees\n";
-        const string moved =
-            "diff --git a/specs/old/spec.md b/specs/fee/spec.md\nsimilarity index 100%\n"
-            + "rename from specs/old/spec.md\nrename to specs/fee/spec.md\n";
-
-        Assert.False(IsFollowed(new Ready(), deleted, "spec combined"));
-        Assert.True(IsFollowed(new Ready(), changed, "spec combined"));
-        Assert.True(IsFollowed(new Ready(), moved, "spec combined"));
+        Assert.True(IsFollowed(new Ready(), SmallCode, "combined"));
+        Assert.True(IsFollowed(new Ready(), LargeCode, "plan code security final"));
+        Assert.True(IsFollowed(new Ready(), Spec + SmallCode, "combined"));
     }
 
     [Theory]
     [InlineData("spec", SmallLines)]
     [InlineData("spec", LargerLines)]
-    [InlineData("combined", SmallLines)]
+    [InlineData("plan code", SmallLines)]
     [InlineData("spec plan code", LargerLines)]
     [InlineData("spec plan final", LargerLines)]
     [InlineData("spec code final", LargerLines)]
@@ -113,13 +80,19 @@ public sealed partial class WorkflowFollowedTests
         Assert.False(IsFollowed(new Ready(), diff, kinds));
     }
 
-    [Theory]
-    [InlineData("spec combined")]
-    [InlineData("spec plan code security final")]
-    [InlineData("spec plan combined final")]
-    public void Assert_a_small_change_followed_with_spec_and_combined_or_the_larger_set(string kinds)
+    [Fact]
+    public void Assert_a_small_change_followed_with_one_combined_review()
     {
-        Assert.True(IsFollowed(new Ready(), Spec + SmallCode, kinds));
+        Assert.True(IsFollowed(new Ready(), SmallCode, "combined"));
+        Assert.True(IsFollowed(new Ready(), SmallCode, "plan code security final"));
+    }
+
+    [Fact]
+    public void Assert_a_larger_change_followed_with_plan_code_security_and_final()
+    {
+        Assert.True(IsFollowed(new Ready(), LargeCode, "plan code security final"));
+        Assert.False(IsFollowed(new Ready(), LargeCode, "plan code final"));
+        Assert.False(IsFollowed(new Ready(), LargeCode, "combined"));
     }
 
     [Fact]
@@ -133,10 +106,14 @@ public sealed partial class WorkflowFollowedTests
             + "diff --git a/src/Toolshed/Loan.cs b/src/Toolshed/Loan.cs\n--- a/src/Toolshed/Loan.cs\n"
             + "+++ b/src/Toolshed/Loan.cs\n@@ -1,100 +1,100 @@\n"
             + string.Concat(Enumerable.Repeat("---x;\n+++x;\n", 100));
+        string renamedIntoTests = WriteRenamedDiff("src/Toolshed/Fee.cs", "tests/Toolshed.Tests/Fee.cs");
+        string renamedOutOfTests = WriteRenamedDiff("tests/Toolshed.Tests/Fee.cs", "src/Toolshed/Fee.cs");
 
         Assert.True(IsFollowed(new Ready(), below, "spec combined"));
         Assert.False(IsFollowed(new Ready(), uncounted + LargeCode, "spec combined"));
         Assert.False(IsFollowed(new Ready(), removedAndAdded, "spec combined"));
+        Assert.True(IsFollowed(new Ready(), renamedIntoTests + SmallCode, "combined"));
+        Assert.False(IsFollowed(new Ready(), renamedOutOfTests + SmallCode, "combined"));
     }
 
     [Theory]
@@ -306,6 +283,11 @@ public sealed partial class WorkflowFollowedTests
     private static object CreateMessage(string role, string content) => new { role, content };
 
     private static string WriteRequestBody(object history) => JsonSerializer.Serialize(history);
+
+    private static string WriteRenamedDiff(string from, string to) =>
+        $"diff --git a/{from} b/{to}\nsimilarity index 90%\nrename from {from}\nrename to {to}\n"
+        + $"--- a/{from}\n+++ b/{to}\n@@ -1,200 +1,200 @@\n"
+        + string.Concat(Enumerable.Repeat("-x\n+x\n", 200));
 
     private static string WriteAddedFileDiff(string path, int lines) =>
         $"diff --git a/{path} b/{path}\nnew file mode 100644\n--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{lines} @@\n"
