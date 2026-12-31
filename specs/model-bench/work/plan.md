@@ -2546,10 +2546,10 @@ Done after Task 73 and before Task 74. No run or review is made again: the judge
 
 **Files:**
 - Create: `../judge-clean-findings.md`, `Judging/CleanFindingChecks.cs`; test `CleanFindingChecksTests.cs`
-- Modify: `Judging/{FindingMatches,Report,JudgeCommand}.cs`, `../README.md`
+- Modify: `JudgeCommand.cs`, `Judging/{FindingMatches,Report}.cs`, `../README.md`
 
 **Interfaces:**
-- Consumes: the stored reviews of clean cases, and what each case shows.
+- Consumes: the stored reviews of clean cases, what each case shows and what each review judged by.
 - Produces: per finding valid or not; `ReviewFigures` counts false alarms and "Not clean" with a valid finding apart.
 
 - [ ] Tests:
@@ -2557,6 +2557,9 @@ Done after Task 73 and before Task 74. No run or review is made again: the judge
 ```csharp
 Assert_only_critical_and_important_findings_of_clean_cases_are_checked()
 Assert_a_checked_finding_is_not_asked_again()
+Assert_a_finding_is_checked_again_after_its_case_rules_or_judge_model_changed()
+Assert_the_judge_of_a_finding_on_a_change_has_no_tools_and_gets_what_the_review_had()
+Assert_the_judge_of_a_finding_on_a_spec_gets_the_ticket_spec_left_out_line_and_rules()
 Assert_a_not_clean_answer_with_a_valid_finding_is_not_rejected()
 Assert_a_not_clean_answer_with_no_valid_finding_is_a_false_alarm()
 Assert_a_failed_review_of_a_clean_case_stays_rejected()
