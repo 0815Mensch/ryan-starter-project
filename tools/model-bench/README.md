@@ -92,7 +92,7 @@ With a setup such as `haiku@low/opus@high`, the work is reviewed before it is gr
 2. A new session of the reviewer gets [review.md](review.md), the ticket, the result of the check and the change. It works in a folder of its own, with a duplicate of the copy without its links, and a guard of its own. What it changes there is thrown away.
 3. If its last line is `Verdict: Not clean`, the writer's session goes on with the review and fixes the Critical and Important findings. Then it starts again at 1.
 
-It ends with `Verdict: Clean`, with a last line that is neither of the two (`Unreadable`), or with the fourth review: the writer fixes at most 3 times. Then the work is graded as always. The verdict does not decide whether the run passes.
+It ends with `Verdict: Clean`, with a last line that is neither of the two (`Unreadable`), or with the fifth review: the writer fixes at most 4 times. Then the work is graded as always. The verdict does not decide whether the run passes.
 
 The limits of a session hold for each review, and for the writer and all its fixes together. A reviewer that reaches a limit fails the run as the writer would, and a [hole in the guard](#paths-outside-its-folder) it gets through throws the run out too. A fix that runs out of the writer's time before its first answer counts as the time cap. A setup that names the same model twice is a self-review, in a fresh session too.
 

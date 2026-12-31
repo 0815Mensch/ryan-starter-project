@@ -73,7 +73,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 **7.**
 
-- Given a reviewer in a setup without skills, then a fresh session gets the bench review prompt, the ticket, the diff and the check result the runner measured, works in its own work folder with a duplicate of the copy (instruction files as in the start), and the writer fixes Critical or Important findings at most 3 times.
+- Given a reviewer in a setup without skills, then a fresh session gets the bench review prompt, the ticket, the diff and the check result the runner measured, works in its own work folder with a duplicate of the copy (instruction files as in the start), and the writer fixes Critical or Important findings at most 4 times.
 - A review without a readable verdict ends the rounds and is recorded as unreadable.
 - With skills, criteria 37 and 38 hold instead: the reviews are the workflow's own, inside the writer's work, and none follows its last reply.
 

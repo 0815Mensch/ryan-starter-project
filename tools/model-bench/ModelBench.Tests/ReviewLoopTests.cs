@@ -41,16 +41,16 @@ public sealed class ReviewLoopTests
     }
 
     [Fact]
-    public async Task Assert_the_writer_fixes_at_most_3_times()
+    public async Task Assert_the_writer_fixes_at_most_4_times()
     {
         using MockReviewedRun run =
-            new MockReviewedRun([.. Enumerable.Repeat(MockReviewedRun.FindsFault, count: 5)]);
+            new MockReviewedRun([.. Enumerable.Repeat(MockReviewedRun.FindsFault, count: 6)]);
 
         RunResult result = await run.RunToResultAsync();
 
-        Assert.Equal(4, run.ReviewerCalls.Count());
-        Assert.Equal(4, run.WriterCalls.Count());
-        Assert.Equal(4, result.ReviewRounds);
+        Assert.Equal(5, run.ReviewerCalls.Count());
+        Assert.Equal(5, run.WriterCalls.Count());
+        Assert.Equal(5, result.ReviewRounds);
         Assert.Equal(nameof(ReviewVerdict.NotClean), result.ReviewVerdict);
         Assert.True(result.IsPassed, "The grade decides, not the reviewer.");
     }
