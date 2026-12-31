@@ -27,15 +27,26 @@ public sealed class SpecRun
         _keys = new RunKeys(files, loadModelAsync, options.Limits) { IsSpecTest = true };
     }
 
+    public static string RefuseUnbuilt(IEnumerable<Setup> setups)
+    {
+        string[] unbuilt =
+        [
+            .. setups.Where(setup => setup.Method != ReviewMethod.Continuous).Select(setup => setup.FolderName),
+        ];
+        return unbuilt.Length == 0
+            ? ""
+            : $"A spec test runs only continuous workers with skills yet, not {string.Join(", ", unbuilt)}.";
+    }
+
     public Task<RunKey> CreateKeyAsync(Ticket ticket, Setup setup) =>
         _keys.CreateAsync(ticket, setup, _options.BuildHost.Place, SandboxRules.Of(_options.BuildHost));
 
     public async Task<TicketRunOutcome> RunAsync(Ticket ticket, Setup setup, int repeat)
     {
-        if (setup.Method != ReviewMethod.Continuous)
+        string refusal = RefuseUnbuilt([setup]);
+        if (refusal.Length > 0)
         {
-            throw new InvalidOperationException(
-                $"A spec test runs only continuous workers with skills yet, not {setup.FolderName}.");
+            throw new InvalidOperationException(refusal);
         }
 
         PlannedRun planned = new PlannedRun(ticket, setup, repeat, await CreateKeyAsync(ticket, setup));

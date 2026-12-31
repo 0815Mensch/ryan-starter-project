@@ -2213,7 +2213,7 @@ Assert_a_spec_run_with_a_hole_in_the_guard_stores_nothing()
 - Consumes: `SpecRun.RunAsync`, `StartCheck`.
 - Produces: `--spec-test <setup>... [--ticket <name>]... [--repeats <n>]`, after the start check.
 
-- [ ] Tests:
+- [x] Tests:
 
 ```csharp
 Assert_each_setup_runs_every_ticket_or_the_named_ones_3_times()
@@ -2223,7 +2223,7 @@ Assert_the_start_check_comes_before_the_first_session()
 Assert_the_start_check_of_a_spec_test_asks_for_no_approved_spec()
 ```
 
-- [ ] Commit `<KEY> Model benchmark: the spec test command`.
+- [x] Commit `<KEY> Model benchmark: the spec test command`.
 
 ### Task 64: The spec test by handoff, and its spec review (criterion 50)
 

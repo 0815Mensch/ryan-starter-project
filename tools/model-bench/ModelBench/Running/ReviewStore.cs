@@ -15,10 +15,22 @@ public sealed class ReviewStore(string resultsFolder)
         [BuildPlace.Bubblewrap] = "reviews-bwrap",
     };
 
+    private static readonly Dictionary<BuildPlace, string> SpecPlaceFolders = new Dictionary<BuildPlace, string>
+    {
+        [BuildPlace.Local] = "spec-reviews-local",
+        [BuildPlace.Sandbox] = "spec-reviews",
+        [BuildPlace.Bubblewrap] = "spec-reviews-bwrap",
+    };
+
+    private Dictionary<BuildPlace, string> Folders { get; init; } = PlaceFolders;
+
+    public static ReviewStore OfSpecReviews(string resultsFolder) =>
+        new ReviewStore(resultsFolder) { Folders = SpecPlaceFolders };
+
     public string Folder(ReviewSlot slot, BuildPlace place) =>
         Path.Combine(
             resultsFolder,
-            PlaceFolders[place],
+            Folders[place],
             slot.Ticket,
             slot.Case,
             slot.Setup,
@@ -26,7 +38,7 @@ public sealed class ReviewStore(string resultsFolder)
 
     public static string Name(ReviewResult result) => string.Join(
         '/',
-        PlaceFolders[result.Place],
+        (result.IsOfSpec ? SpecPlaceFolders : PlaceFolders)[result.Place],
         result.Ticket,
         result.Case,
         result.Setup,
@@ -39,7 +51,9 @@ public sealed class ReviewStore(string resultsFolder)
             Case: result.Case,
             Setup: result.Setup,
             Repeat: result.Repeat);
-        JsonFile.Write(Path.Combine(Folder(slot, result.Place), ResultFiles.ResultFile), result);
+        JsonFile.Write(
+            Path.Combine(Folder(slot, result.Place), ResultFiles.ResultFile),
+            result with { IsOfSpec = Folders == SpecPlaceFolders });
     }
 
     public static bool TryRead(string folder, [NotNullWhen(true)] out ReviewResult? result) =>
@@ -47,7 +61,7 @@ public sealed class ReviewStore(string resultsFolder)
 
     public IReadOnlyList<ReviewResult> ReadAll() =>
     [
-        .. PlaceFolders.Values.SelectMany(place => ResultFiles.ReadPlace<ReviewResult>(resultsFolder, place, TryRead)),
+        .. Folders.Values.SelectMany(place => ResultFiles.ReadPlace<ReviewResult>(resultsFolder, place, TryRead)),
     ];
 }
 
@@ -65,6 +79,8 @@ public sealed record ReviewResult(
     IReadOnlyList<WrapperVersion> Versions,
     BuildPlace Place)
 {
+    public bool IsOfSpec { get; init; }
+
     public TimeSpan WallTime { get; init; }
 
     public IReadOnlyList<SessionTime> SessionTimes { get; init; } = [];
