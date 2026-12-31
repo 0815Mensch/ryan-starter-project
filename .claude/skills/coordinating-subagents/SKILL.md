@@ -155,7 +155,7 @@ For a change of only text, `Done when` holds the exact new text and its place, s
 
 For a slice worker, name its task under `Read` (writing-plans, "After the plan").
 
-For a spec the user has approved, say "approved" after it under `Read`.
+For a spec the user has approved, write `approved <link to the approval, see "On report">` after it under `Read`.
 
 The session gets model, effort, repo and branch through `create_session`. It schedules no `send_later` check: later comments are read at the daily check.
 
@@ -167,9 +167,12 @@ Research: drop `Edit only`, `Check`, `Commit`, `Reviews`, `PR`, `Before READY` a
 
 A session's PR: archive the session at once, as it is idle ("Pull requests and branches").
 
+- Before it is listed for the user: list its changed file names, no diff (`gh api 'repos/{owner}/{repo}/pulls/<n>/files?per_page=100' --jq '.[].filename'`), and compare them with `Edit only`. A file outside it, or a changed `specs/*/spec.md` with no approval recorded that spec-driven-development, "The user's approval", does not exempt: the PR is not listed; the user decides.
 - Then check CI, its review table comments (not for an exact-text change, reviewing-work) and its Proof of testing comment for the last commit (reviewing-work, "Before calling a PR ready"), compare the table the review comments add up to and the description with `Done when`, without reading the diff;
 - if something is missing or unclear, send a fresh reviewer.
+- A PR with a clean review and little chance of being rewritten is listed for the user while CI still runs; its entry says to merge once CI is green.
 - Do not run its reviews again.
+- The user's approval of a spec is recorded in one place: a comment on its story with the user's answer and the spec's link. The brief names it (Prompt, `Read`); reviewers get it as `Approval:` (reviewing-work).
 
 A subagent's work:
 
@@ -180,8 +183,15 @@ A subagent's work:
 
 ## To the user
 
-One line, only what the user needs to know: result, what was not verified, any decision needed.
+Very short, only what they must know or do: result, what was not verified, any decision needed.
+
+- Link every PR, session, page and ticket.
+- Push back when something speaks against a request; invent no objections.
+- List only steps they can take now (a merge waiting for CI, "On report", counts), each with how they test it, commands one at a time, never "do what the PR says".
 
 ## After each round
 
 If a rule here cost tokens or missed a problem, propose the edit to the user in one line.
+
+- A speed-up cuts what is done twice, not safeguards: a cut that gives one up is put to the user. A proposed speed-up names the times before and after.
+- Skills are not tuned to make one model behave.
