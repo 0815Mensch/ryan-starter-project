@@ -14,7 +14,7 @@ REQUIRED: reviewing-work defines every review: who does it, the prompt, the loop
 **Files:** spec at `specs/<feature>/spec.md`. Temporary material (implementation plan, findings, task lists) in `specs/<feature>/work/`.
 
 ## Size and slices
-A change under about 200 changed lines, tests not counted, is a small change (the limit decides the reviews, it is no size to aim for): its spec and plan are one short document, the plan a `## Plan` section of spec.md (writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4.
+A change under about 200 changed lines, tests not counted, is a small change (the limit decides the reviews, it is no size to aim for): its spec and plan are one short document, the plan a `## Plan` section of spec.md (the short format of writing-plans), written in phase 1 with the spec, with one review in phase 2 and no separate plan review in phase 4.
 
 - Then phases 6, 7 and 9 are one `combined` pass after phase 8.
 - An earlier slice of a multi-slice spec gets phases 6 and 7 as one `combined` pass on its own diff under the same size, with no phase 8 or 9.
@@ -69,7 +69,7 @@ Spec review with reviewing-work, until a clean pass. Apply the findings to the s
 - Work that does not depend on it goes on; a dispatched session does that work before it ends.
 
 ## 3. Write the implementation plan
-The first step of implementation. A small change: see "Size and slices". REQUIRED SUB-SKILL: writing-plans, the skill in this repo, not a plugin's skill of that name. Load it and write the plan in its full format, for a small change too.
+The first step of implementation. A small change: its short plan is written in phase 1 (see "Size and slices"). REQUIRED SUB-SKILL: writing-plans, the skill in this repo, not a plugin's skill of that name. Load it and write the plan in its full format, for a larger change.
 
 ## 4. Review the plan
 Plan review with reviewing-work, until a clean pass. Write no code before it. A small change: see "Size and slices".

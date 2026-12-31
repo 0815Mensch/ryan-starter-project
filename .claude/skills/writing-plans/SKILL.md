@@ -7,11 +7,11 @@ description: Use when writing the implementation plan for a spec in this repo, b
 
 Adapted from the `writing-plans` skill of superpowers 7.1.0, commit 522986d (MIT License, Copyright (c) 2025 Jesse Vincent, full text in [LICENSE-superpowers](LICENSE-superpowers)).
 
-**Save the plan to** `specs/<feature>/work/plan.md`; it is deleted at finalize. A small change: see spec-driven-development, "Size and slices". One task is one slice of the spec, and each plan produces working, testable software on its own. Apply DRY, YAGNI, TDD and frequent commits. If the spec covers several independent subsystems, suggest one spec per feature in the last line.
+**Save the plan to** `specs/<feature>/work/plan.md`; it is deleted at finalize. A small change's plan is the `## Plan` section of spec.md: see "Short plan" below. One task is one slice of the spec, and each plan produces working, testable software on its own. Apply DRY, YAGNI, TDD and frequent commits. If the spec covers several independent subsystems, suggest one spec per feature in the last line.
 
 ## Plan Document Header
 
-**Every plan MUST start with this header:**
+**Every plan MUST start with this header** (a small change's short plan does not, see "Short plan"):
 
 ```markdown
 # [Feature Name] Implementation Plan
@@ -124,7 +124,16 @@ every name and signature matches across tasks.
 
 ## After the plan
 
-The plan is reviewed (spec-driven-development phase 4) and then implemented (phases 5 to 9). Start no execution skill and do not ask which one to use.
+The plan is reviewed (spec-driven-development phase 4) and then implemented (phases 5 to 9). Start no execution skill and do not ask which one to use. A short plan is reviewed with its spec (spec-driven-development, "Size and slices").
+
+## Short plan
+
+For a small change (spec-driven-development, "Size and slices"), written in phase 1 with the spec. It is the `## Plan` section of spec.md, with no header, Global Constraints, Review Focus or Interfaces block:
+
+- **Files:** each file to create or change, with the existing tests that cover it.
+- **Steps:** a checkbox list, in order, one action each: the failing test first (its name and assertions), then the code, then the run and its expected result.
+
+Name a function or type only where a step cannot be done without it. Keep to the decisions the implementer cannot make alone.
 
 **Who reads how much.**
 
