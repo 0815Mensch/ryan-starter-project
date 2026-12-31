@@ -116,7 +116,7 @@ Send the block as written: fill every `<>` except those in its last line, which 
 
 ```
 Goal: <one sentence> (<story key>)
-Read: <paths and sections; the spec, if there is one>; `.claude/skills/writing-code-well/SKILL.md` ("The full check") and `.claude/skills/reviewing-work/SKILL.md`
+Read: <paths and sections; the spec, if there is one>; of `.claude/skills/writing-code-well/SKILL.md` only "The full check" (all of it before you write code); `.claude/skills/reviewing-work/SKILL.md` only before your first commit
 Edit only: <paths>
 Done when: <yes/no criteria, written out in full>
 Check: the full check passes at its push, as writing-code-well's "The full check" says; never run it or a whole test project by hand, only the test classes you touch (subagent: the session that started it pushes)
