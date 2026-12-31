@@ -1,6 +1,7 @@
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
+using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
@@ -132,23 +133,41 @@ public sealed class SkilledBriefTests
         Assert.Contains($"\n\n{NoteStart}\n\n- ", Write(setup, place), StringComparison.Ordinal);
 
     [Theory]
-    [InlineData("haiku+skills", BuildPlace.Bubblewrap)]
-    [InlineData("haiku+skills-continuous", BuildPlace.Bubblewrap)]
-    [InlineData("gpt-oss:20b+skills", BuildPlace.Sandbox)]
-    [InlineData("gpt-oss:20b+skills-continuous", BuildPlace.Sandbox)]
-    public void Assert_any_other_brief_is_the_same_without_the_note(string setup, BuildPlace place)
+    [InlineData("haiku+skills", BuildPlace.Bubblewrap, "haiku, low")]
+    [InlineData("haiku+skills-continuous", BuildPlace.Bubblewrap, "haiku, low")]
+    [InlineData("gpt-oss:20b+skills", BuildPlace.Sandbox, "gpt-oss:20b, nothink")]
+    [InlineData("gpt-oss:20b+skills-continuous", BuildPlace.Sandbox, "gpt-oss:20b, nothink")]
+    public void Assert_any_other_brief_is_the_same_without_the_note(string setup, BuildPlace place, string reviewer)
     {
-        string claude = setup.Replace("gpt-oss:20b", "haiku", StringComparison.Ordinal);
-        string noted = Write(claude);
+        string noted = Write(setup.Replace("gpt-oss:20b", "haiku", StringComparison.Ordinal));
         int start = noted.IndexOf(NoteStart, StringComparison.Ordinal);
         int end = noted.IndexOf("Goal: ", StringComparison.Ordinal);
-        string expected = noted.Remove(start, end - start);
-        if (setup != claude)
-        {
-            expected = expected.Replace("haiku, low", "gpt-oss:20b, nothink", StringComparison.Ordinal);
-        }
+        string expected = noted.Remove(start, end - start)
+            .Replace("haiku, low", reviewer, StringComparison.Ordinal);
 
         Assert.Equal(expected, Write(setup, place));
+    }
+
+    [Theory]
+    [InlineData(BuildPlace.Sandbox, true)]
+    [InlineData(BuildPlace.Bubblewrap, false)]
+    public async Task Assert_every_writer_session_of_a_run_gets_the_brief_of_its_build_place(
+        BuildPlace place,
+        bool isNoted)
+    {
+        using MockReviewedRun run = new MockReviewedRun(MockReviewedRun.FindsNothing)
+        {
+            Setup = "haiku@low+skills",
+            FirstReply = MockHandoff.AskForSpec,
+            LaterReplies = new Queue<string>(["READY"]),
+            Host = MockBuildHost.PassingAs(place),
+        };
+
+        await run.RunToResultAsync();
+
+        Assert.Equal(
+            [isNoted, isNoted],
+            run.WriterCalls.Select(call => call.Prompt.Contains(NoteStart, StringComparison.Ordinal)));
     }
 
     private static string Write(string setup, BuildPlace place = BuildPlace.Sandbox) =>
