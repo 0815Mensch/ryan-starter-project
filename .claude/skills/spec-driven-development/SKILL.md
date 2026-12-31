@@ -40,12 +40,17 @@ This first spec is what you build from. Debugging probes and trial changes that 
 ## Acceptance criteria
 - [ ] 1. Given <state>, when <action>, then <observable result>.
 ## Design
-<interfaces, data flow, performance considerations>
+<the parts that apply, see below>
 ## Slices
 1. <what this slice changes> - tests: <criteria covered>
 ```
 
 Size slices, and report a spec that needs several PRs, as handling-tickets, "Structure", says.
+
+Under Design, in plain words and with no code bodies, write only the parts that apply:
+- Interfaces: the names other code calls, with their inputs and outputs.
+- Data flow: where the data comes from and where it goes, in a few lines.
+- Performance: only where the change could be slow or heavy.
 
 Every criterion is testable and covered by a slice. Its box stays `[ ]` until finalize. Changing a criterion of an existing spec sets its box back to `[ ]`. Ask the user only when a question blocks the spec; otherwise pick a default. A default for a question the user must decide goes under Scope in its own list of open decisions, each with the default picked; any other default is listed under Scope as an assumption.
 
