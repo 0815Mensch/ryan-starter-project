@@ -51,7 +51,7 @@ A good criterion, in plain words:
 ## 2. Review spec
 Spec review with reviewing-work, until a clean pass. Apply the findings to the spec (for a small change, its plan too).
 
-Before the approval ask, grep the other `specs/*/spec.md` (not whole files) by the words of each new or changed behaviour for criteria about the same behaviour. A contradiction is settled before approval: change the new or not yet approved spec, or the user decides.
+Before the approval ask, grep the other `specs/*/*.md` (not whole files) by the words of each new or changed behaviour for criteria about the same behaviour. A contradiction is settled before approval: change the new or not yet approved spec, or the user decides.
 
 **The user's approval:** a spec that adds or changes behaviour is approved by the user before any code; a later change to its behaviour is approved again.
 - None is needed for a fix back to behaviour a spec already states, an exact-text change (reviewing-work, "Docs changes") or a spec given to you as approved.

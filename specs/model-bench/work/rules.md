@@ -1,6 +1,6 @@
 # Model benchmark: the exact rules
 
-The [spec](../spec.md) says each criterion in one or two sentences.
+The [spec](../spec.md) and the area files it lists say each criterion in one or two sentences.
 
 - This file holds, under the same number, the exact lists, flags and edge cases that the reviews of the spec added.
 - An implementer reads both.
@@ -47,7 +47,7 @@ Of the user's environment variables, only these are handed to the session and wh
 
 The runner then adds its own: the temporary folder, the git settings, the switch that turns memory off and, only without skills, the one that turns `CLAUDE.md` files off; with skills, the one that turns bundled skills off.
 
-- The session has the user's rights (spec, assumptions), so it can still read a login kept in a file, such as `gh`'s or the AWS one, and the environment of the user's other programs, the runner's included.
+- The session has the user's rights ([sandbox.md](../sandbox.md), assumptions), so it can still read a login kept in a file, such as `gh`'s or the AWS one, and the environment of the user's other programs, the runner's included.
 - A build or test of the model's code that the runner starts on the computer (criterion 30) gets the same list, with the temporary folder and the git settings on top.
 
 
