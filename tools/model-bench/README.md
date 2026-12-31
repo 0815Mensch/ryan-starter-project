@@ -62,7 +62,9 @@ The benchmark measures how this project works, so every run has [the skills](#wi
 | [The finals](#the-finals) | A finalist and model pass fewer than 1 in 5 of their runs by handoff, or by continuous worker | The screen tickets, 3 times, in the same call |
 | [The review test](#the-review-test) | A model's reviews name at most 4 of 24 planted defects, all judged | Every case 3 times, in the next call |
 
-A setup that cannot run without skills (a reviewer for a local writer outside Claude Code) is not run so. The call says it, and the report names it under "Not run without skills".
+Without skills a setup keeps its separate reviewer. A setup without one runs as one writer session and a fresh self-review session of the same model, so that it too has a fresh review.
+
+A setup that cannot run without skills is not run so. Today that is every local writer outside Claude Code, with a separate reviewer or with self-review: its session cannot be resumed for a fix. So on the screen and in the finals only the Claude Code wrapper has a fallback. The call says it, and the report names each such setup under "Not run without skills".
 
 ## Test the tickets
 

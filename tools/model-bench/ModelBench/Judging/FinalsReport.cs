@@ -34,6 +34,7 @@ public static class FinalsReport
             DescribeWinner(winner),
             .. standing.Finalists.SelectMany(wrapper =>
                 standing.Models.SelectMany(model => SayFigures(standing, wrapper, model))),
+            .. FallbackNotes.ListRefused(FinalsFallback.ListDueSetups(standing)),
             "Turns are requests to the model server, and tokens are counted there, alike for every wrapper.",
             .. SayDifferingVersions(finalists),
             .. LocalRunNotes.SayDifferingOllamaVersions(finalists),

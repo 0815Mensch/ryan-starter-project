@@ -48,6 +48,7 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
         _sbx = new MockSbx();
         _sbx.Allow(network: $"\"localhost:{SandboxNetwork.ModelProxyPort}\"", http: "");
         MockWriterPrompt.Write(_repository.Files);
+        MockReviewPrompt.Write(_repository.Files);
         MockSkills.Write(_repository.Files);
         MockSkills.WriteStory(_repository.ReadTicket());
         MockTemplate.Write(_repository.Files);

@@ -9,11 +9,22 @@ public static class FinalsFallback
     [
         .. from wrapper in standing.Finalists
            from model in standing.Models.Except(standing.Skipped)
-           where FinalsStanding.Methods.Any(method => Fallback.IsDue(
-               standing.Select(wrapper, model, method),
-               standing.CountWanted(wrapper, model, method)))
-           select new FinalsPair(wrapper, model),
+           let pair = new FinalsPair(wrapper, model)
+           where FinalsStanding.Methods.Any(method => IsDue(standing, pair, method))
+           select pair,
     ];
+
+    public static IEnumerable<Setup> ListDueSetups(FinalsStanding standing)
+    {
+        IEnumerable<Setup> screen = standing.ScreenFellBack.Select(pair =>
+            StageCall.CreateSetup(pair.Model, pair.Wrapper, ReviewMethod.Handoff));
+        IEnumerable<Setup> finals =
+            from pair in standing.FellBack
+            from method in FinalsStanding.Methods
+            where IsDue(standing, pair, method)
+            select StageCall.CreateSetup(pair.Model, pair.Wrapper, method);
+        return screen.Concat(finals);
+    }
 
     public static IEnumerable<ScheduledRun> ListRuns(FinalsStanding standing, IReadOnlyList<Ticket> tickets) =>
         from pair in standing.FellBack
@@ -23,4 +34,8 @@ public static class FinalsFallback
             StageCall.CreateSetup(pair.Model, pair.Wrapper, ReviewMethod.WithoutSkills),
             ticket,
             repeat);
+
+    private static bool IsDue(FinalsStanding standing, FinalsPair pair, ReviewMethod method) => Fallback.IsDue(
+        standing.Select(pair.Wrapper, pair.Model, method),
+        standing.CountWanted(pair.Wrapper, pair.Model, method));
 }

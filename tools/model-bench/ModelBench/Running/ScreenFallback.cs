@@ -24,6 +24,7 @@ public static class ScreenFallback
         IEnumerable<FinalsPair> due,
         IReadOnlyList<Ticket> tickets) =>
         from pair in due
+        where pair.CanRunWithoutSkills
         from ticket in tickets
         select new ScheduledRun(
             StageCall.CreateSetup(pair.Model, pair.Wrapper, ReviewMethod.WithoutSkills),

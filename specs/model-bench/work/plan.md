@@ -2749,10 +2749,13 @@ Assert_a_second_call_makes_no_fallback_run_twice()
 Assert_the_finals_report_shows_the_runs_without_skills_apart_and_picks_no_winner_from_them()
 Assert_the_finals_report_shows_a_skipped_models_screen_runs_without_skills()
 Assert_the_finals_report_shows_a_screen_only_fallback_with_1_run_per_ticket()
+Assert_a_screen_fallback_that_cannot_resume_its_writer_is_not_run_and_the_report_says_why()
+Assert_the_finals_say_why_a_wrapper_that_cannot_resume_has_no_runs_without_skills()
 ```
 
 - [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*FallbackTests' --filter-class '*ScreenFallbackTests' --filter-class '*FinalsFallbackTests'`: fail.
 - [ ] **Step 3: Implement.** Screen report: after the table, `## Without skills` with `Each of these failed nearly everything with skills. These runs count in no order.` and a table of the same columns, `Passed` and no `Reviews`; its runs also count to the version and first-request notes. Finals report: under the table of a pair with runs without skills to show, `Without skills, apart from the figures above:` and a table `Figure | Without skills`.
+  A due pair whose fallback `Setup.RefuseUnbuilt` refuses (`FinalsPair.CanRunWithoutSkills` is false) gets no run and no repeat without skills; both reports name it in `## Not run without skills`, with the line of Task 85.
 - [ ] **Step 4:** run those three classes and the existing ones to green.
 - [ ] **Step 5:** commit `SFGR-642: A wrapper that fails nearly everything also runs without skills`.
 

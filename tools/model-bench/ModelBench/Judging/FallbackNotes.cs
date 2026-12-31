@@ -11,16 +11,18 @@ public static class FallbackNotes
         ? $"{skilled.FolderName}: fails nearly everything with skills, so it also runs without them."
         : $"{skilled.FolderName}: fails nearly everything with skills, and is not run without them. {refusal}";
 
-    public static IEnumerable<string> ListRefused(ReportInputs inputs)
+    public static IEnumerable<string> ListRefused(ReportInputs inputs) => ListRefused(inputs.Results
+        .Where(run => run.Tier == 1 && inputs.IsCurrent(run))
+        .GroupBy(run => (run.Setup, run.Place, run.Key.Shared))
+        .Where(group => Ladder.FailsNearlyEverything([.. group]))
+        .Select(group => Setup.FromFolderName(group.Key.Setup))
+        .Where(setup => setup.UsesSkills));
+
+    public static IEnumerable<string> ListRefused(IEnumerable<Setup> due)
     {
         string[] lines =
         [
-            .. inputs.Results
-                .Where(run => run.Tier == 1 && inputs.IsCurrent(run))
-                .GroupBy(run => (run.Setup, run.Place, run.Key.Shared))
-                .Where(group => Ladder.FailsNearlyEverything([.. group]))
-                .Select(group => Setup.FromFolderName(group.Key.Setup))
-                .Where(setup => setup.UsesSkills)
+            .. due
                 .Select(setup => (Skilled: setup, Refusal: setup.WithoutSkills().RefuseUnbuilt()))
                 .Where(pair => pair.Refusal.Length > 0)
                 .Select(pair => $"- {Say(pair.Skilled, pair.Refusal)}")

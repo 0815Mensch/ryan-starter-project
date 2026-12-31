@@ -73,7 +73,11 @@ public sealed partial record Setup(ModelChoice Writer, ReviewerChoice Reviewer, 
 
     public CopyKind NeededCopy => UsesSkills ? CopyKind.WithSkills : CopyKind.WithoutSkills;
 
-    public Setup WithoutSkills() => this with { Method = ReviewMethod.WithoutSkills };
+    public Setup WithoutSkills() => this with
+    {
+        Method = ReviewMethod.WithoutSkills,
+        Reviewer = Reviewer is NoReviewer ? new WithReviewer(Writer) : Reviewer,
+    };
 
     public string RefuseUnbuilt() => RefuseUnbuilt(SkillsLaunches.Usual);
 

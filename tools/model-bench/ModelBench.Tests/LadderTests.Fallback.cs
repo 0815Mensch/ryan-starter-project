@@ -1,3 +1,4 @@
+using ModelBench.Copies;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
 
@@ -11,17 +12,22 @@ public sealed partial class LadderTests
     private static readonly Setup SkilledHaiku = Setup.Parse("haiku@low+skills");
 
     [Fact]
-    public async Task Assert_a_setup_with_1_of_9_passed_climbs_again_without_skills()
+    public async Task Assert_a_setup_with_1_of_9_passed_climbs_again_with_a_self_review()
     {
         AddSkilledTierOne();
 
-        bool isDone = await CreateSetupRuns(MockFailing([.. Enumerable.Range(0, 8)]))
-            .ClimbAsync([SkilledHaiku], ReadTickets());
+        MockSessions sessions = MockFailing([.. Enumerable.Range(0, 8)]);
+
+        bool isDone = await CreateSetupRuns(sessions).ClimbAsync([SkilledHaiku], ReadTickets());
 
         Assert.False(isDone);
         Assert.Contains(AlsoWithoutSkills, _output.ToString(), StringComparison.Ordinal);
-        Assert.Equal(9, _store.ReadAll().Count(run => run.Setup == "haiku@low"));
-        Assert.Contains("haiku@low: Halted at tier 2", _output.ToString(), StringComparison.Ordinal);
+        Assert.Equal(9, _store.ReadAll().Count(run => run.Setup == "haiku@low,haiku@low"));
+        Assert.Contains("haiku@low,haiku@low: Halted at tier 2", _output.ToString(), StringComparison.Ordinal);
+        SessionRequest[] unskilled = [.. sessions.Requests.Skip(9).Take(2)];
+        Assert.Equal([Role.Writer, Role.Reviewer], unskilled.Select(request => request.Role));
+        Assert.All(unskilled, request => Assert.Equal(SkilledHaiku.Writer, request.Model));
+        Assert.Equal("", unskilled[1].ResumeId);
     }
 
     [Fact]
@@ -79,6 +85,7 @@ public sealed partial class LadderTests
     private void AddSkilledTierOne()
     {
         MockSkills.Write(_repository.Files);
+        MockReviewPrompt.Write(_repository.Files);
         foreach (string ticket in (string[])["1-1-late-fee", "1-2-search", "1-3-return"])
         {
             MockSkills.AddSkilledTicket(_repository, ticket);

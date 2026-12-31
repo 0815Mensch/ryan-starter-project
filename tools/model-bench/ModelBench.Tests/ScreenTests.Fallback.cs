@@ -1,3 +1,4 @@
+using ModelBench.Copies;
 using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sessions;
@@ -14,11 +15,17 @@ public sealed partial class ScreenTests
     [Fact]
     public async Task Assert_a_screen_setup_with_no_passed_run_also_runs_each_ticket_without_skills()
     {
-        await RunStageAsync(FailingWithSkills(), OneSetup);
+        MockSessions sessions = FailingWithSkills();
 
+        await RunStageAsync(sessions, OneSetup);
+
+        SessionRequest[] reviews =
+            [.. sessions.Requests.Where(request => request is { Role: Role.Reviewer, Skills: SkillSet.None })];
+        Assert.Equal(ScreenTickets.Names.Count, reviews.Length);
+        Assert.All(reviews, request => Assert.Equal((OneSetup.Models[0], ""), (request.Model, request.ResumeId)));
         string[] expected =
         [
-            .. ScreenTickets.Names.Select(ticket => $"gpt-oss=20b@nothink {ticket}"),
+            .. ScreenTickets.Names.Select(ticket => $"gpt-oss=20b@nothink,gpt-oss=20b@nothink {ticket}"),
             .. ScreenTickets.Names.Select(ticket => $"gpt-oss=20b@nothink+skills {ticket}"),
         ];
         Assert.Equal(
@@ -85,6 +92,24 @@ public sealed partial class ScreenTests
         Assert.Contains("| claude | gpt-oss:20b@nothink | 4 of 4 | 0 |", apart, StringComparison.Ordinal);
         Assert.DoesNotContain("opencode", apart, StringComparison.Ordinal);
         Assert.Contains("| claude | gpt-oss:20b@nothink | 0 of 4 | 0 |", report.Markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_screen_fallback_that_cannot_resume_its_writer_is_not_run_and_the_report_says_why()
+    {
+        MockSessions sessions = FailingWithSkills();
+
+        StageReportResult report =
+            await RunStageAsync(sessions, new StageCall([Wrapper.OpenCode], [OneSetup.Models[0]]));
+
+        AssertNoRunWithoutSkills(sessions);
+        Assert.True(report.HasEveryRun);
+        Assert.DoesNotContain("## Without skills", report.Markdown, StringComparison.Ordinal);
+        Assert.Contains(
+            "## Not run without skills\n\n- gpt-oss=20b@nothink+skills~opencode: fails nearly everything with "
+                + "skills, and is not run without them. Not built yet",
+            report.Markdown,
+            StringComparison.Ordinal);
     }
 
     private static MockSessions FailingWithSkills() => new MockSessions(request => request.Skills == SkillSet.None

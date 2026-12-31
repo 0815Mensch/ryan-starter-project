@@ -60,12 +60,17 @@ public sealed record FinalsStanding(
         Select(wrapper, model, method).Count == CountWanted(wrapper, model, method);
 
     private int[] ListRepeatsWithoutSkills(FinalsPair pair) =>
-        (FellBack.Contains(pair), ScreenFellBack.Contains(pair)) switch
+        (pair.CanRunWithoutSkills, FellBack.Contains(pair), ScreenFellBack.Contains(pair)) switch
         {
-            (true, _) => EveryRepeat,
-            (_, true) => ScreenRepeat,
+            (false, _, _) => [],
+            (_, true, _) => EveryRepeat,
+            (_, _, true) => ScreenRepeat,
             _ => [],
         };
 }
 
-public sealed record FinalsPair(Wrapper Wrapper, ModelChoice Model);
+public sealed record FinalsPair(Wrapper Wrapper, ModelChoice Model)
+{
+    public bool CanRunWithoutSkills =>
+        StageCall.CreateSetup(Model, Wrapper, ReviewMethod.WithoutSkills).RefuseUnbuilt().Length == 0;
+}

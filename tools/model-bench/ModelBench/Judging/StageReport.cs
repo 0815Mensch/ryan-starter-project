@@ -36,6 +36,7 @@ public static class StageReport
                 + $"thinking off: {string.Join(", ", ScreenTickets.Names)}.",
             WriteTable(rows, call),
             .. SayWithoutSkills(withoutSkills),
+            .. SayRefused(rows),
             "Turns are requests to the model server, and tokens are counted there, alike for every wrapper.",
             "Reviews are by handoff: no session has subagents, and the requests and tokens of the reviewers' "
                 + "sessions count to the run.",
@@ -80,9 +81,16 @@ public static class StageReport
     }
 
     private static bool IsFallenBack(StageRow row, StageRow[] skilled) =>
-        Array.Exists(skilled, other => other.Wrapper == row.Wrapper
+        new FinalsPair(row.Wrapper, row.Model).CanRunWithoutSkills
+        && Array.Exists(skilled, other => other.Wrapper == row.Wrapper
             && other.Model == row.Model
-            && Fallback.IsDue(other.Runs, ScreenTickets.Names.Count));
+            && IsDue(other));
+
+    private static bool IsDue(StageRow skilled) => Fallback.IsDue(skilled.Runs, ScreenTickets.Names.Count);
+
+    private static IEnumerable<string> SayRefused(StageRow[] skilled) => FallbackNotes.ListRefused(skilled
+        .Where(IsDue)
+        .Select(row => StageCall.CreateSetup(row.Model, row.Wrapper, ReviewMethod.Handoff)));
 
     private static IEnumerable<string> SayWithoutSkills(StageRow[] rows)
     {

@@ -9,6 +9,8 @@ public sealed class FinalsFallbackTests : IDisposable
 {
     private const string Apart = "Without skills, apart from the figures above:";
 
+    private const int SessionsOfASelfReviewedRun = 2;
+
     private static readonly Wrapper[] Wrappers = [Wrapper.ClaudeCode, Wrapper.OpenCode];
 
     private static readonly ModelChoice[] TwoModels =
@@ -27,12 +29,12 @@ public sealed class FinalsFallbackTests : IDisposable
     [Fact]
     public async Task Assert_finals_runs_that_fail_nearly_everything_by_handoff_run_3_times_without_skills()
     {
-        await RunWithOpenCodeHandoffFailingAsync();
+        await RunWithHandoffFailingAsync(Wrapper.ClaudeCode);
 
         Assert.All(ScreenTickets.Names, ticket =>
         {
-            Assert.Equal([1, 2, 3], _finals.ListRepeats(Wrapper.OpenCode, ReviewMethod.WithoutSkills, ticket));
-            Assert.Empty(_finals.ListRepeats(Wrapper.ClaudeCode, ReviewMethod.WithoutSkills, ticket));
+            Assert.Equal([1, 2, 3], _finals.ListRepeats(Wrapper.ClaudeCode, ReviewMethod.WithoutSkills, ticket));
+            Assert.Empty(_finals.ListRepeats(Wrapper.OpenCode, ReviewMethod.WithoutSkills, ticket));
         });
     }
 
@@ -54,7 +56,7 @@ public sealed class FinalsFallbackTests : IDisposable
     [Fact]
     public async Task Assert_a_second_call_makes_no_fallback_run_twice()
     {
-        await RunWithOpenCodeHandoffFailingAsync();
+        await RunWithHandoffFailingAsync(Wrapper.ClaudeCode);
         int sessions = _finals.Sessions;
 
         await RunFinalsAsync(_finals);
@@ -78,30 +80,30 @@ public sealed class FinalsFallbackTests : IDisposable
     [Fact]
     public async Task Assert_the_screens_run_without_skills_counts_as_the_first_of_3()
     {
-        await ScreenWithOpenCodeFailingOnQwenAsync();
+        await ScreenWithClaudeFailingOnQwenAsync();
         await RunFinalsAsync(_twoModelFinals);
-        _twoModelFinals.Fail(run => IsQwen(run) && run.Is(Wrapper.OpenCode, ReviewMethod.Handoff));
+        _twoModelFinals.Fail(run => IsQwen(run) && run.Is(Wrapper.ClaudeCode, ReviewMethod.Handoff));
         int sessions = _twoModelFinals.Sessions;
 
         await RunFinalsAsync(_twoModelFinals);
 
-        Assert.Equal(sessions + 2 * ScreenTickets.Names.Count, _twoModelFinals.Sessions);
+        Assert.Equal(sessions + 2 * ScreenTickets.Names.Count * SessionsOfASelfReviewedRun, _twoModelFinals.Sessions);
         Assert.All(ScreenTickets.Names, ticket => Assert.Equal(
             [1, 2, 3],
-            _twoModelFinals.ListRepeats(Wrapper.OpenCode, ReviewMethod.WithoutSkills, ticket)));
+            _twoModelFinals.ListRepeats(Wrapper.ClaudeCode, ReviewMethod.WithoutSkills, ticket)));
     }
 
     [Fact]
     public async Task Assert_the_finals_report_shows_the_runs_without_skills_apart_and_picks_no_winner_from_them()
     {
-        FinalsDone done = await RunWithOpenCodeHandoffFailingAsync();
+        FinalsDone done = await RunWithHandoffFailingAsync(Wrapper.ClaudeCode);
 
-        string section = ReadSection(done, "opencode with gpt-oss:20b@nothink");
+        string section = ReadSection(done, "claude with gpt-oss:20b@nothink");
         string apart = section.Split(Apart)[1];
         Assert.Contains("| Figure | Without skills |", apart, StringComparison.Ordinal);
         Assert.Contains("| Passed | 12 of 12 |", apart, StringComparison.Ordinal);
-        Assert.DoesNotContain(Apart, ReadSection(done, "claude with gpt-oss:20b@nothink"), StringComparison.Ordinal);
-        Assert.Contains("Winner: claude", done.Markdown, StringComparison.Ordinal);
+        Assert.DoesNotContain(Apart, ReadSection(done, "opencode with gpt-oss:20b@nothink"), StringComparison.Ordinal);
+        Assert.Contains("Winner: opencode", done.Markdown, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -124,11 +126,11 @@ public sealed class FinalsFallbackTests : IDisposable
     [Fact]
     public async Task Assert_the_finals_report_shows_a_screen_only_fallback_with_1_run_per_ticket()
     {
-        await ScreenWithOpenCodeFailingOnQwenAsync();
+        await ScreenWithClaudeFailingOnQwenAsync();
 
         FinalsDone done = await RunFinalsAsync(_twoModelFinals);
 
-        string apart = ReadSection(done, "opencode with qwen3:8b@nothink").Split(Apart)[1];
+        string apart = ReadSection(done, "claude with qwen3:8b@nothink").Split(Apart)[1];
         Assert.Contains("| Passed | 4 of 4 |", apart, StringComparison.Ordinal);
         Assert.True(done.HasEveryRun);
     }
@@ -146,6 +148,21 @@ public sealed class FinalsFallbackTests : IDisposable
         Assert.Contains("2. claude: 0 of 4 counted", done.Markdown, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Assert_the_finals_say_why_a_wrapper_that_cannot_resume_has_no_runs_without_skills()
+    {
+        FinalsDone done = await RunWithHandoffFailingAsync(Wrapper.OpenCode);
+
+        Assert.True(done.HasEveryRun);
+        Assert.DoesNotContain(_finals.ReadRuns(), run => !Setup.FromFolderName(run.Setup).UsesSkills);
+        Assert.DoesNotContain(Apart, done.Markdown, StringComparison.Ordinal);
+        Assert.Contains(
+            "## Not run without skills\n\n- gpt-oss=20b@nothink+skills~opencode: fails nearly everything with "
+                + "skills, and is not run without them. Not built yet",
+            done.Markdown,
+            StringComparison.Ordinal);
+    }
+
     private static bool IsQwen(RunResult run) => run.Setup.StartsWith("qwen3=8b", StringComparison.Ordinal);
 
     private static string ReadSection(FinalsDone done, string heading) =>
@@ -154,19 +171,19 @@ public sealed class FinalsFallbackTests : IDisposable
     private static async Task<FinalsDone> RunFinalsAsync(MockFinals finals) =>
         Assert.IsType<FinalsDone>(await finals.RunAsync(Wrappers, Wrapper.OpenCode));
 
-    private async Task<FinalsDone> RunWithOpenCodeHandoffFailingAsync()
+    private async Task<FinalsDone> RunWithHandoffFailingAsync(Wrapper wrapper)
     {
         await _finals.ScreenFollowedAsync(Wrappers);
         await RunFinalsAsync(_finals);
-        _finals.Fail(run => run.Is(Wrapper.OpenCode, ReviewMethod.Handoff)
+        _finals.Fail(run => run.Is(wrapper, ReviewMethod.Handoff)
             && !(run.Repeat == 1 && ScreenTickets.Names.Take(2).Contains(run.Ticket, StringComparer.Ordinal)));
         return await RunFinalsAsync(_finals);
     }
 
-    private async Task ScreenWithOpenCodeFailingOnQwenAsync()
+    private async Task ScreenWithClaudeFailingOnQwenAsync()
     {
         await _twoModelFinals.ScreenFollowedAsync(Wrappers);
-        _twoModelFinals.Fail(run => IsQwen(run) && run.Is(Wrapper.OpenCode, ReviewMethod.Handoff));
+        _twoModelFinals.Fail(run => IsQwen(run) && run.Is(Wrapper.ClaudeCode, ReviewMethod.Handoff));
         await _twoModelFinals.ScreenAsync(Wrappers);
     }
 }
