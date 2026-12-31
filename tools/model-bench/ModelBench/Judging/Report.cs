@@ -27,13 +27,14 @@ public static class Report
         new Column<Row>("Regraded", row => row.Runs.Any(run => run.RegradedFrom.Length > 0) ? "yes" : "no"),
         new Column<Row>("Runs with refused calls", row => Format(row.Runs.Count(run => run.Flags.Count > 0))),
         new Column<Row>("Check failures", row => Format(row.Runs.Count(HasFailedCheck))),
-        new Column<Row>("Failures", row => ListFailures(row.Runs)),
+        new Column<Row>("Failures", row => RunFigures.ListFailures(row.Runs)),
         new Column<Row>("Wrapper versions", row => ListVersions(row.Runs.SelectMany(run => run.Versions))),
         new Column<Row>("Ollama versions", row => ListDistinct(row.Runs.SelectMany(run => run.OllamaVersions))),
         new Column<Row>("Subagent models", row => ListSubagentModels(row.Runs)),
         new Column<Row>("Review method", row => NameMethod(Setup.FromFolderName(row.Key.Setup))),
         new Column<Row>("Reviews", row => Join(ReviewCounts.ListPerRun(row.Runs))),
         new Column<Row>("Score", FormatScore),
+        new Column<Row>("Minutes per run", row => RunFigures.FormatMeanMinutes(row.Runs)),
         new Column<Row>("Reference score", row => FormatAverage(row.Scores.Select(score => score.Reference.Points))),
         new Column<Row>("Judge", row => Join(row.Scores.Select(score => score.Change.JudgeModel).Distinct())),
     ];
@@ -91,6 +92,7 @@ public static class Report
             "# Model benchmark report",
             .. SayLeftOut(isCurrent[false]),
             .. rows.Length == 0 && reviews.Length > 0 ? [] : WriteTables(rows),
+            .. LocalRunNotes.ListLoads(isCurrent[true]),
             .. reviews,
             .. FallbackNotes.ListRefused(inputs),
             .. ReportCalls.Refused(inputs, isCurrent[true]),
@@ -244,13 +246,6 @@ public static class Report
             : "none";
 
     private static bool HasFailedCheck(RunResult run) => !run.HasPassedCheck && !RunResult.IsSessionLimit(run.Reason);
-
-    private static string ListFailures(IReadOnlyList<RunResult> runs) =>
-        Join(runs
-            .Where(run => run.Reason != FailReason.None)
-            .GroupBy(run => run.Reason)
-            .OrderBy(group => group.Key)
-            .Select(group => $"{group.Key} {Format(group.Count())}"));
 
     private static string ListVersions(IEnumerable<WrapperVersion> versions) =>
         ListDistinct(versions.Select(version => $"{Name(version.Role)} {version.Version}"));

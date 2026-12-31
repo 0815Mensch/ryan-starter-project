@@ -2203,11 +2203,10 @@ Assert_a_spec_run_with_a_hole_in_the_guard_stores_nothing()
 
 - [ ] Commit `<KEY> Model benchmark: one run of the spec test`.
 
-### Task 63A: The `--spec-test` command (criteria 47, 50, 66)
+### Task 63A: The `--spec-test` command (criteria 47, 50)
 
 **Files:**
 - Create: `SpecTestCommand.cs`; test `SpecTestCommandTests.cs`
-- Modify: `ContextSizeTests.cs` (the call joins its theory: the context size is checked, criterion 66)
 - Modify: `CommandLine.cs` (already over 300 lines: only the call of `SpecTestCommand`), `RunCommand.cs`, `Running/StartCheck.cs`, `../README.md`
 
 **Interfaces:**
@@ -2405,11 +2404,10 @@ Assert_a_changed_case_gives_a_new_key()
 
 - [ ] Commit `<KEY> Model benchmark: one spec review`.
 
-### Task 72: The `--spec-review-test` command (criteria 47, 55, 66)
+### Task 72: The `--spec-review-test` command (criteria 47, 55)
 
 **Files:**
 - Create: `Running/SpecReviewTest.cs`, `SpecReviewCommand.cs`; test `SpecReviewTestTests.cs`
-- Modify: `ContextSizeTests.cs` (the call joins its theory: the context size is checked, criterion 66)
 - Modify: `CommandLine.cs` (only the call), `Running/StartCheck.cs`, `../README.md`
 
 **Interfaces:**
@@ -2834,20 +2832,48 @@ Assert_a_report_with_no_fallback_names_no_reviews_without_skills_as_not_run()
 
 Finalize the spec (`spec-driven-development` phase 8): the assumptions above become criteria with tests, `specs/model-bench/work/` is deleted, then security and final review.
 
+## SFGR-645: what a local run used
+
+### Task 87: Context, graphics card and time of a run (criteria 63 to 65)
+
+Small change, one PR. Paths are below `tools/model-bench/`.
+
+**Design:**
+- `OllamaServer.LoadAsync` also reads `size` and `size_vram` into `LoadedModel.Share`, a `ModelShare(Bytes, GraphicsBytes)`, none when either is not named.
+- `LocalSessions` calls it before each session and hands the result, with the session's context size, on the `LocalRun`.
+- `ModelAnswer` and `ProxyUsage` get `IsPromptRefused`, apart from `IsTooLong`, which also covers a full window.
+- `RunResult.LocalLoads`: one `LocalLoad(Role, Model, ContextSize, LargestPromptTokens, Share, IsPromptRefused)` per local session, collected by `SessionTotals`.
+- The report: `LocalRunNotes.ListLoads` writes the part "Local models" after the run tables; the run table gets "Minutes per run" after "Score". `Report.cs` is over 300 lines already, so it loses its copy of `ListFailures` (`RunFigures` has it) and gains no more than that.
+
+**Files:**
+- Modify: `ModelBench/Local/{OllamaServer,ModelAnswer,AnswerReader,ProxyUsage,ProxyTally}.cs`, `ModelBench/Sessions/{SessionTotals.cs,Wrappers/LocalSessions.cs}`, `ModelBench/Running/{RunRecord,RunResult,TicketRun}.cs`, `ModelBench/Judging/{LocalRunNotes,Report}.cs`, `README.md`
+- Test: `OllamaServerTests.cs`, `Mocks/MockModelServer.cs`, `LocalLoadTests.cs` (new), `ReportTests.cs`
+- Existing tests: `ModelProxyUsageTests`, `RunRecordsTests`, `LocalSessionsTests`, `ReportTests`
+
+- [ ] **Step 1: Failing tests**
+
+```csharp
+Assert_a_loaded_model_is_named_with_its_digest_and_context_size()      // also its bytes and graphics bytes
+Assert_a_local_run_stores_its_largest_prompt_context_size_and_graphics_share()
+Assert_a_refused_prompt_is_recorded_and_a_full_window_is_not()         // theory over both answers
+Assert_the_report_shows_what_each_local_setup_used()                   // largest prompt, two shares, refused run named
+Assert_the_report_shows_the_minutes_per_run()
+```
+
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*OllamaServerTests' --filter-class '*LocalLoadTests' --filter-class '*ReportTests'`: the new tests fail.
+- [ ] **Step 3:** implement; the same run and the existing tests above pass.
+- [ ] **Step 4:** README, "The report": one line on the two additions.
+- [ ] **Step 5:** commit `SFGR-645: The report shows how full each local run's context got`.
 
 ## SFGR-662: context size of local models
 
-Small change, two PRs. Paths are below `tools/model-bench/`.
+Small change, one PR. Paths are below `tools/model-bench/`.
 
 **Design:**
 - `ContextSize` (new, `ModelBench/Local`): the minimum, and `ThrowIfTooSmallAsync(models)`, which loads each local model with `OllamaServer.LoadAsync` and throws one `InvalidOperationException` naming all that are too small. `RunAsync` already prints it as `Stopped: ...`.
 - `CommandLine` calls it before the start check in the calls of setups and stages (their local roles) and the review test, and in the rehearsal before its first run. A later call that starts local sessions does the same.
-- `ContextSizeCheck` (new, `ModelBench/Local`): the command `--context-size <model>`, a command of the runner rather than a script of its own, as the runner is C#. `OllamaServer.LoadAsync` takes an optional size, sent as `options.num_ctx`.
-- The share on the graphics card is `LoadedModel.Share`, which Task 87 (SFGR-645, pull request 274) adds: Task 89 starts only after that is merged.
-
 **Slices:**
 1. The runner refuses a too small context (Task 88) - tests: 66, 67, 68
-2. The context size check (Task 89) - tests: 69, 70, 71
 
 Task 88 comes before Tasks 63A and 72, which add their calls to its test.
 
@@ -2874,24 +2900,3 @@ Assert_a_call_of_claude_models_asks_no_model_server()
 - [ ] **Step 3:** implement; the same run and the existing tests above pass.
 - [ ] **Step 4:** README, "Local models": the minimum and how to set the size in Ollama.
 - [ ] **Step 5:** commit `SFGR-662: Model benchmark: a run needs a large enough context`.
-
-### Task 89: The context size check (criteria 69 to 71)
-
-**Files:**
-- Create: `ModelBench/Local/ContextSizeCheck.cs`
-- Modify: `ModelBench/Local/OllamaServer.cs`, `ModelBench/Local/ContextSize.cs`, `ModelBench/CommandLine.cs`, `README.md`
-- Test: `ContextSizeTests.cs`, `ContextSizeCheckTests.cs` (new), `Mocks/MockModelServer.cs` (answers by the asked size)
-- Existing tests: `OllamaServerTests`
-
-- [ ] **Step 1: Failing tests**
-
-```csharp
-Assert_the_check_names_the_largest_size_wholly_on_the_graphics_card() // theory: partly on the processor, cannot load, fewer tokens than asked; 64000 is tried
-Assert_the_check_says_when_no_size_fits()
-Assert_the_check_stops_and_names_no_size()                             // theory: no server, a server lost at a later size, no load at 4096, no share
-```
-
-- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*ContextSizeCheckTests'`: fail.
-- [ ] **Step 3:** implement; the same run and `*OllamaServerTests` pass.
-- [ ] **Step 4:** README, "Local models": the command and what it prints. The message of Task 88 names the command (test in `ContextSizeTests`).
-- [ ] **Step 5:** commit `SFGR-662: Model benchmark: find the largest context that fits the graphics card`.

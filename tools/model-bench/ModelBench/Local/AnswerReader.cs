@@ -53,6 +53,7 @@ internal sealed class AnswerReader
             IsTooLong: isRefusedAsTooLong || reader._isWindowFull,
             HasError: !isRefusedAsTooLong && (isRefused || reader._error is not null))
         {
+            IsPromptRefused = isRefusedAsTooLong,
             Text = reader._text.ToString(),
         };
     }

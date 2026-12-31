@@ -669,6 +669,24 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - A session logs at most 10,000 such lines, then one line with the count of the rest; a path is cut at 200 characters.
 - Reports name differing Ollama versions and count the runs together, as for wrapper versions.
 
+**63.** (The number follows criterion 62.)
+- The share is read from Ollama's `/api/ps` (`size_vram` of `size`, in bytes) right before each local session, after the model is loaded. A later reload during the session is not seen.
+- Where the server does not name `size` or `size_vram`, the share is unknown, which is not the same as none on the graphics card.
+- It is unknown too where the model cannot be loaded right before a session. The session runs all the same, and the proxy reports a server that is gone.
+- The context size is the one the session was given.
+- The largest prompt is that of the requests the server answered with a token count: a refused prompt reports none. A session without any has 0, which is unknown.
+- Refused means the server's answer says the prompt is too long. A window that fills while the model answers ends the run at the context limit too, but is no refused prompt.
+- Results stored earlier have none of this.
+
+**64.**
+- Only current results, over all their tiers. Without a local session there is no such part.
+- The share on the graphics card is a whole percent, rounded down; the processor has the rest. An unknown share or largest prompt is `-`.
+- Where the runs of a row differ, each value is listed; the largest prompt is the greatest one.
+- A refused run is named by setup, ticket and repeat.
+- This is `report.md`; `screen.md` and `finals.md` do not show it.
+
+**65.** Minutes with one decimal, over all runs of the row, passed or not. Claude's runs show it too.
+
 **43.**
 
 - Given a session in Claude Code, on the computer or in a sandbox,
@@ -815,7 +833,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
   - It sets thinking, writes the setup's model into every request, whatever model the request names, and counts requests, tokens and the largest prompt.
   - It sends every responses call with `truncation: "disabled"`; a call whose prompt and answer together reach the context size is stored as the context limit, since the server may have shifted old text out while answering.
   - The prompt is input plus cached input for Anthropic, input alone (cached included) for responses.
-  - Ollama stays on Windows, its context size set on the server, the same for all; only the proxy talks to it.
+  - Ollama stays on Windows, its context size set on the server; only the proxy talks to it.
 - The sandbox is the boundary for local sessions, the same for all six wrappers: each runs with its own permission questions and its own sandbox off, so none gets a shell list or a hook. Each gets its settings from a folder of its own inside the work folder. Each wrapper's version is pinned in the template.
 - A wrapper without a turn cap is stopped by the runner at the cap.
 - With skills, the copy takes the skills from the repository's `.claude/skills` only. The starter's top-level `skills/` (the originals) and `.agents/skills` (their other copy), which its skill copy change adds, are not copied.
@@ -874,16 +892,5 @@ Claude Code needs nothing more: Task 10's arguments inside the sandbox, with `CL
 - The local models are those of the call, in any role. All are loaded and checked before the first session, a Claude writer's too.
 - The size is the one the server names for the loaded model, as the runner reads it for the run key. A server that cannot say stops the call, as it does today.
 - The minimum is one fixed number, 64000. Ollama's 64k setting (65536) passes.
-- The message says to set the context length in the Ollama app's settings or with `OLLAMA_CONTEXT_LENGTH`, and names the context size check.
+- The message says to set the context length in the Ollama app's settings or with `OLLAMA_CONTEXT_LENGTH`.
 - A size that changes during a call is not checked again: the run key holds the size (criterion 11).
-
-**69. and 70.**
-- The sizes are 4096, 8192, 16384, 32768, 64000, 65536, 131072 and so on doubled, up to 1048576 at most.
-- Wholly on the graphics card means Ollama's `size_vram` is at least `size` (`/api/ps`), read after the load.
-- Where the server loads the model with fewer tokens than asked, the row and the result carry the loaded number.
-- What else is on the graphics card at that moment counts: the answer is for this computer as it is.
-- The last load leaves the model loaded with the check's size. The next request without a size gets the server's setting again.
-
-**71.**
-- A size above 4096 that the server answers with an error is no failure of the check: it ends it, and the largest size before it counts.
-- A lost connection or no answer in time is no such error: it stops the check at any size, with no size named.

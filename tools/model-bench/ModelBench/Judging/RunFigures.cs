@@ -20,6 +20,10 @@ internal static class RunFigures
             .OrderBy(group => group.Key)
             .Select(group => $"{group.Key} {Format(group.Count())}"));
 
+    public static string FormatMeanMinutes(IReadOnlyList<RunResult> runs) =>
+        TimeSpan.FromTicks((long)runs.Average(run => run.WallTime.Ticks))
+            .TotalMinutes.ToString("0.0", CultureInfo.InvariantCulture);
+
     public static string CountTurns(IReadOnlyList<RunResult> runs) => Format(runs.Sum(run => run.ServerRequests));
 
     public static TokenCount SumTokens(IReadOnlyList<RunResult> runs) =>
