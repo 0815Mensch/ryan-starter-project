@@ -556,7 +556,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 - Its runs are repeats 1 to 3 of the tiers the setup's ladder reaches: tier 1 up to the first tier not passed, else tier 5 (criterion 5). A run of a named ticket on a higher tier, or a further repeat, adds nothing.
 - The leaderboard's rows are ordered by most counted runs (passed and followed the workflow, criterion 41), then by fewest tokens over the counted runs alone (input, output, cache write and cache read of every role added up), then by name.
 - A setup whose ladder is not finished, so that a run of those tiers is missing, stands below the ranked ones without a rank. Runs of the screen and the finals alone leave a setup there.
-- A row shows the rank, setup, place, counted runs of runs made, the highest tier passed, the tokens per counted run and, as in the tables, the key.
+- A row shows the rank, setup, place, counted runs of runs made, the highest tier passed and the tokens per counted run.
 - It names no winner and changes no grade, ladder, recorded winner, screen order or finals. The reports of `--wrappers-skills` and `--finals` have no such leaderboard.
 
 ### Writer with skills

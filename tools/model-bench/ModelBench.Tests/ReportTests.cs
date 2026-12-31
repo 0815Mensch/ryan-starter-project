@@ -185,7 +185,7 @@ public sealed partial class ReportTests
     {
         RunResult other = Passed with { Key = new RunKey(Ticket: TicketKey, Shared: "shared-b-and-more") };
 
-        string report = Write(Passed, other);
+        string report = WriteTables(Passed, other);
 
         Assert.Equal(["shared-a", "shared-b"], ReportColumns.Read(report, "Key"));
         Assert.Equal(["1", "1"], ReportColumns.Read(report, "Runs made"));
@@ -194,7 +194,7 @@ public sealed partial class ReportTests
     [Fact]
     public void Assert_the_build_place_is_named_and_places_are_never_added_up()
     {
-        string report = Write(Passed, Passed with { Place = BuildPlace.Sandbox });
+        string report = WriteTables(Passed, Passed with { Place = BuildPlace.Sandbox });
 
         Assert.Equal(["local", "sandbox"], ReportColumns.Read(report, "Built"));
         Assert.Equal(["1", "1"], ReportColumns.Read(report, "Runs made"));
@@ -334,9 +334,8 @@ public sealed partial class ReportTests
     {
         RunResult skilled = Passed with { Setup = "haiku@low+skills", Key = Passed.Key with { Shared = "shared-s" } };
 
-        string report = Write(Passed, skilled);
+        string tables = WriteTables(Passed, skilled);
 
-        string tables = report[report.IndexOf("## Runs", StringComparison.Ordinal)..];
         Assert.Equal(["haiku@low", "haiku@low+skills"], ReportColumns.Read(tables, "Setup"));
         Assert.Equal(["1 of 1", "1 of 1"], ReportColumns.Read(tables, "Passed"));
     }
@@ -366,6 +365,8 @@ public sealed partial class ReportTests
 
     private static CurrentCase Current(string name, Planted defect) =>
         new CurrentCase(new CaseName(Ticket: FeeTicket, Case: name), Key: name, defect);
+
+    private static string WriteTables(params RunResult[] results) => Write(results).Split("## Runs")[1];
 
     private static string Write(params RunResult[] results) =>
         Report.Write(new ReportInputs(results, CurrentKeys, Scores: [], Reviews: [], Matches: [], Cases));

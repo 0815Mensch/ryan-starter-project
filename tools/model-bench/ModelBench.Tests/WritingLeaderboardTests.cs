@@ -14,6 +14,8 @@ public sealed class WritingLeaderboardTests
 
     private const string Opus = "opus@low+skills";
 
+    private const string TicketKey = "ticket-key";
+
     [Fact]
     public void Assert_setups_are_ordered_by_counted_runs_then_tokens_over_those_runs()
     {
@@ -30,6 +32,14 @@ public sealed class WritingLeaderboardTests
         Assert.Equal(["1", "2", "3"], Read(board, "Rank"));
         Assert.Equal(["7 of 9", "7 of 9", "6 of 9"], Read(board, "Counted runs"));
         Assert.Equal(["200", "900", "0"], Read(board, "Tokens per counted run"));
+    }
+
+    [Fact]
+    public void Assert_setups_with_equal_counted_runs_and_tokens_are_ordered_by_name()
+    {
+        string board = Write([.. Tier(1, Sonnet, passed: 7), .. Tier(1, Haiku, passed: 7)]);
+
+        Assert.Equal([Haiku, Sonnet], Read(board, "Setup"));
     }
 
     [Fact]
@@ -155,15 +165,23 @@ public sealed class WritingLeaderboardTests
     {
         RunResult[] runs = [.. Tier(1, Haiku, passed: 7)];
 
-        string report = Report.Write(new ReportInputs(
-            runs,
-            runs.DistinctBy(run => run.Ticket).ToDictionary(run => run.Ticket, run => run.Key.Ticket),
-            Scores: [],
-            Reviews: [],
-            Matches: [],
-            new CurrentCases([])));
+        string report = WriteReport(runs);
 
         Assert.Contains($"# Model benchmark report\n\n{Write(runs)}\n\n## Runs\n", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_a_run_that_is_not_current_adds_nothing_to_the_leaderboard()
+    {
+        RunResult[] current = [.. Tier(1, Haiku, passed: 7)];
+        RunResult[] outdated =
+        [
+            .. Tier(1, Sonnet, passed: 9).Select(run => run with { Key = run.Key with { Ticket = "older-key" } }),
+        ];
+
+        string report = WriteReport([.. current, .. outdated]);
+
+        Assert.Contains($"\n\n{Write(current)}\n\n## Runs\n", report, StringComparison.Ordinal);
     }
 
     private static IEnumerable<RunResult> Tier(int tier, string setup, int passed) =>
@@ -172,7 +190,7 @@ public sealed class WritingLeaderboardTests
             Tier: tier,
             Setup: setup,
             Repeat: 1 + (index % 3),
-            Key: new RunKey(Ticket: "ticket-key", Shared: "shared-a"),
+            Key: new RunKey(Ticket: TicketKey, Shared: "shared-a"),
             Versions: [],
             IsPassed: index < passed,
             Reason: index < passed ? FailReason.None : FailReason.HiddenTestsFailed,
@@ -194,6 +212,14 @@ public sealed class WritingLeaderboardTests
         run with { Usage = [new RoleUsage(Role.Writer, "writer", TokenCount.Zero with { Input = input })] };
 
     private static string Write(RunResult[] runs) => WritingLeaderboard.Write(runs);
+
+    private static string WriteReport(RunResult[] runs) => Report.Write(new ReportInputs(
+        runs,
+        runs.Select(run => run.Ticket).Distinct().ToDictionary(ticket => ticket, _ => TicketKey),
+        Scores: [],
+        Reviews: [],
+        Matches: [],
+        new CurrentCases([])));
 
     private static string[] Read(string board, string header) => ReportColumns.Read(report: board, header: header);
 }
