@@ -55,7 +55,7 @@ public sealed class ContextSizeTests : IDisposable
         Assert.Equal(ExitCode.Stopped, exitCode);
         Assert.Contains($"{Local} (63999 tokens)", Output, StringComparison.Ordinal);
         Assert.Contains("64000", Output, StringComparison.Ordinal);
-        Assert.Contains("the Ollama app's settings or with OLLAMA_CONTEXT_LENGTH", Output, StringComparison.Ordinal);
+        Assert.Contains("a copy of the model with a larger context built in", Output, StringComparison.Ordinal);
         Assert.Empty(_startCheck.Requests);
         Assert.Empty(_sessions.Requests);
         string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName);
