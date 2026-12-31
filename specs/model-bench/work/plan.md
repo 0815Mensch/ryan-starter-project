@@ -2839,11 +2839,11 @@ Finalize the spec (`spec-driven-development` phase 8): the assumptions above bec
 Small change, one PR. Paths are below `tools/model-bench/`.
 
 **Design:**
-- `OllamaServer.LoadAsync` also reads `size` and `size_vram` into `LoadedModel` (`Bytes`, `GraphicsBytes`; 0 when not named).
+- `OllamaServer.LoadAsync` also reads `size` and `size_vram` into `LoadedModel.Share`, a `ModelShare(Bytes, GraphicsBytes)`, none when either is not named.
 - `LocalSessions` calls it before each session and hands the result, with the session's context size, on the `LocalRun`.
 - `ModelAnswer` and `ProxyUsage` get `IsPromptRefused`, apart from `IsTooLong`, which also covers a full window.
-- `RunResult.LocalLoads`: one `LocalLoad(Role, Model, ContextSize, LargestPromptTokens, ModelBytes, GraphicsBytes, IsPromptRefused)` per local session, collected by `SessionTotals`.
-- The report: `LocalRunNotes.ListLoads` writes the part "Local models" after the run tables; the run table gets "Minutes per run" after "Score".
+- `RunResult.LocalLoads`: one `LocalLoad(Role, Model, ContextSize, LargestPromptTokens, Share, IsPromptRefused)` per local session, collected by `SessionTotals`.
+- The report: `LocalRunNotes.ListLoads` writes the part "Local models" after the run tables; the run table gets "Minutes per run" after "Score". `Report.cs` is over 300 lines already, so it loses its copy of `ListFailures` (`RunFigures` has it) and gains no more than that.
 
 **Files:**
 - Modify: `ModelBench/Local/{OllamaServer,ModelAnswer,AnswerReader,ProxyUsage,ProxyTally}.cs`, `ModelBench/Sessions/{SessionTotals.cs,Wrappers/LocalSessions.cs}`, `ModelBench/Running/{RunRecord,RunResult,TicketRun}.cs`, `ModelBench/Judging/{LocalRunNotes,Report}.cs`, `README.md`

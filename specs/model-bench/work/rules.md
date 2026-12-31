@@ -671,14 +671,15 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 
 **63.** (The number follows criterion 62.)
 - The share is read from Ollama's `/api/ps` (`size_vram` of `size`, in bytes) right before each local session, after the model is loaded. A later reload during the session is not seen.
+- Where the server does not name `size` or `size_vram`, the share is unknown, which is not the same as none on the graphics card.
 - The context size is the one the session was given.
-- The largest prompt is that of the requests the server answered with a token count: a refused prompt reports none.
+- The largest prompt is that of the requests the server answered with a token count: a refused prompt reports none. A session without any has 0, which is unknown.
 - Refused means the server's answer says the prompt is too long. A window that fills while the model answers ends the run at the context limit too, but is no refused prompt.
 - Results stored earlier have none of this.
 
 **64.**
 - Only current results, over all their tiers. Without a local session there is no such part.
-- The share on the graphics card is a whole percent, rounded down; the processor has the rest. An unknown share is `-`.
+- The share on the graphics card is a whole percent, rounded down; the processor has the rest. An unknown share or largest prompt is `-`.
 - Where the runs of a row differ, each value is listed; the largest prompt is the greatest one.
 - A refused run is named by setup, ticket and repeat.
 - This is `report.md`; `screen.md` and `finals.md` do not show it.
