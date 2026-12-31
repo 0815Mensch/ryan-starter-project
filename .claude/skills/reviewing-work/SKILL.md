@@ -70,7 +70,7 @@ A change of kind Docs gets one `docs` pass in place of code, security and final:
 - **Before the first code, security, final or combined pass** the author has done the checklist in writing-code-well.
 - **The `fix` pass** gets the diff of the fix and, after it, the findings. It checks that they are solved, that nothing else broke, and the criteria the fix touches. No full round again. A fix applied word for word as the review proposed it gets no `fix` pass; any other fix gets one.
 - **Later commits,** also from PR feedback, but not a fix of only Minor findings: a `fix` pass on only the new diff, with what the commits had to solve as its findings. Collect feedback commits and review them together.
-- **A commit that fixes only Minor findings** gets no pass. A part of it that changes behaviour beyond what its finding names, or turns into a redesign, gets a `fix` pass; at the limit no pass runs, and the PR names that part as not reviewed.
+- **A commit that fixes only Minor findings** gets no pass, unless part of it changes behaviour beyond its finding or becomes a redesign: that part gets a `fix` pass; at the limit, no pass runs and the PR names that part as not reviewed.
 - **A merge of main that had no conflict** gets no pass: the merge commit as git made it. A change made by hand in it, or after it, gets one.
 - **At the limit,** with the fifth pass not clean: stop and end with `BLOCKED` and what is still open. The coordinating session decides: fix, split, simplify or accept. Without one, ask the user.
 - A fix adds no new behavior. A criterion that describes behavior already needed is fine. If a finding asks for more than that, it is an idea for later.
