@@ -1,12 +1,15 @@
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
+using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
 public sealed class SkilledBriefTests
 {
     private static readonly RepositoryFiles Files = new RepositoryFiles(Fixture.Locate("../../../.."));
+
+    private const string NoteStart = "Your shell may refuse commands that the skills ask for. Do this instead:";
 
     private readonly string _brief = Write("haiku+skills-continuous");
 
@@ -121,8 +124,54 @@ public sealed class SkilledBriefTests
             StringComparison.Ordinal);
     }
 
-    private static string Write(string setup) =>
-        WriterBrief.Write(Files, Ticket.ReadAll(Files.BenchFolder)[0], Setup.Parse(setup));
+    [Theory]
+    [InlineData("haiku+skills", BuildPlace.Sandbox)]
+    [InlineData("haiku+skills", BuildPlace.Local)]
+    [InlineData("haiku+skills-continuous", BuildPlace.Sandbox)]
+    [InlineData("haiku+skills-continuous", BuildPlace.Local)]
+    public void Assert_a_session_under_the_shell_list_gets_the_note(string setup, BuildPlace place) =>
+        Assert.Contains($"\n\n{NoteStart}\n\n- ", Write(setup, place), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("haiku+skills", BuildPlace.Bubblewrap, "haiku, low")]
+    [InlineData("haiku+skills-continuous", BuildPlace.Bubblewrap, "haiku, low")]
+    [InlineData("gpt-oss:20b+skills", BuildPlace.Sandbox, "gpt-oss:20b, nothink")]
+    [InlineData("gpt-oss:20b+skills-continuous", BuildPlace.Sandbox, "gpt-oss:20b, nothink")]
+    public void Assert_any_other_brief_is_the_same_without_the_note(string setup, BuildPlace place, string reviewer)
+    {
+        string noted = Write(setup.Replace("gpt-oss:20b", "haiku", StringComparison.Ordinal));
+        int start = noted.IndexOf(NoteStart, StringComparison.Ordinal);
+        int end = noted.IndexOf("Goal: ", StringComparison.Ordinal);
+        string expected = noted.Remove(start, end - start)
+            .Replace("haiku, low", reviewer, StringComparison.Ordinal);
+
+        Assert.Equal(expected, Write(setup, place));
+    }
+
+    [Theory]
+    [InlineData(BuildPlace.Sandbox, true)]
+    [InlineData(BuildPlace.Bubblewrap, false)]
+    public async Task Assert_every_writer_session_of_a_run_gets_the_brief_of_its_build_place(
+        BuildPlace place,
+        bool isNoted)
+    {
+        using MockReviewedRun run = new MockReviewedRun(MockReviewedRun.FindsNothing)
+        {
+            Setup = "haiku@low+skills",
+            FirstReply = MockHandoff.AskForSpec,
+            LaterReplies = new Queue<string>(["READY"]),
+            Host = MockBuildHost.PassingAs(place),
+        };
+
+        await run.RunToResultAsync();
+
+        Assert.Equal(
+            [isNoted, isNoted],
+            run.WriterCalls.Select(call => call.Prompt.Contains(NoteStart, StringComparison.Ordinal)));
+    }
+
+    private static string Write(string setup, BuildPlace place = BuildPlace.Sandbox) =>
+        WriterBrief.Write(Files, Ticket.ReadAll(Files.BenchFolder)[0], Setup.Parse(setup), place);
 
     private static string ReadLabel(string line) => line.Split(": ")[0];
 

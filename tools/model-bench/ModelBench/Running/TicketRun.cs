@@ -72,7 +72,8 @@ public sealed class TicketRun
         Workspace workspace = Workspace.Create(_files, ticket, record.CreateFolder("run"), setup.NeededCopy);
         SkillCopy.PointAtOriginFor(setup.Writer, workspace);
         RoleSession writer = await _sessions.OpenAsync(RoleStart.OfWriter(ticket, setup, workspace), record);
-        SessionOutcome written = await writer.AskAsync(WriterBrief.Write(_files, ticket, setup));
+        string brief = WriterBrief.Write(_files, ticket, setup, _options.BuildHost.Place);
+        SessionOutcome written = await writer.AskAsync(brief);
         ReviewOutcome reviewed = await ReviewAsync(planned, writer, written, record);
         return reviewed switch
         {

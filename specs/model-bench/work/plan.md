@@ -2039,6 +2039,26 @@ Assert_a_command_without_sessions_of_a_model_makes_no_start_check()  // --judge,
 
 - [ ] **Step 5:** README: a short section on the start check. Try it once for real with the installed `claude` (no tokens: the mock model). Run `sh .githooks/check`; commit `SFGR-602: The benchmark checks a build and a guarded session before the first session`.
 
+### Task 57: The restricted-shell note only under the shell list (criterion 35)
+
+**Files:**
+- Modify: `tools/model-bench/writer-skills.md`, `Running/{WriterBrief,TicketRun,HandoffLoop}.cs`
+- Test: `SkilledBriefTests.cs`, `WriterBriefTests.cs`
+
+**Interfaces:**
+- Produces: `WriterBrief.Write(RepositoryFiles files, Ticket ticket, Setup setup, BuildPlace place)`. The note is a constant of `WriterBrief`, filled into `<SHELL NOTE>` of `writer-skills.md` only when `!setup.Writer.IsLocal && place != BuildPlace.Bubblewrap`, else filled with nothing. Callers pass `options.BuildHost.Place`.
+
+- [ ] **Step 1: Failing tests**
+
+```csharp
+Assert_a_session_under_the_shell_list_gets_the_note()       // theory: haiku+skills, haiku+skills-continuous; Sandbox, Local
+Assert_any_other_brief_is_the_same_without_the_note()       // (haiku+skills, Bubblewrap), (gpt-oss:20b+skills, Sandbox): equal to the brief with the note cut out
+```
+
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*SkilledBriefTests'`: the build fails, `Write` takes no place.
+- [ ] **Step 3: Implement**, run the tests to green.
+- [ ] **Step 4:** `sh .githooks/check`; commit `SFGR-617: Only a writer under the shell list is told its shell may refuse commands`.
+
 ## After the last task
 
 Finalize the spec (`spec-driven-development` phase 8): the assumptions above become criteria with tests, `specs/model-bench/work/` is deleted, then security and final review.
