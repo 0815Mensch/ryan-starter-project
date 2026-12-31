@@ -106,7 +106,7 @@ No unused `using`, private method, its parameter, or local variable, no commente
 If one may stay at all, see "Comments" in [SKILL.md](SKILL.md). Whoever changes the code changes its comment too.
 ```csharp
 // ABC-12: the timeout is needed                                       // bad
-timeoutSeconds: 60); // The first answer after a restart takes 50 seconds.   good
+timeoutSeconds: 60); // The first answer after a restart takes 50 seconds.  // good
 ```
 
 ## Tests
