@@ -13,6 +13,18 @@ internal static class MockDiff
         " " + lineAfter,
     ];
 
+    public static string DeleteFile(string name, params string[] lines) => string.Join(
+        '\n',
+        [
+            $"diff --git a/{name} b/{name}",
+            "deleted file mode 100644",
+            $"--- a/{name}",
+            "+++ /dev/null",
+            $"@@ -1,{lines.Length} +0,0 @@",
+            .. lines.Select(line => "-" + line),
+            "",
+        ]);
+
     public static string AddLink(string name, string target) => string.Join(
         '\n',
         $"diff --git a/{name} b/{name}",

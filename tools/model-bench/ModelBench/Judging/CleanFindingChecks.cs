@@ -99,11 +99,18 @@ public sealed partial class CleanFindingChecks(
         private static IEnumerable<string> ListChangedFiles(string change, string root) => ChangedFile()
             .Matches(change)
             .Select(match => match.Groups["path"].Value)
-            .Where(path => IsFileNoLink(Path.Combine(root, path)))
+            .Where(path => IsFileNoLink(root, path))
             .Select(path => ReviewRules.TagFile(path, File.ReadAllText(Path.Combine(root, path))));
 
-        private static bool IsFileNoLink(string file) =>
-            File.Exists(file) && !FileSystemEntries.IsLink(File.GetAttributes(file));
+        // A link as any part of the path leads out of the copy.
+        private static bool IsFileNoLink(string root, string path)
+        {
+            string[] parts = path.Split('/');
+            return File.Exists(Path.Combine(root, path))
+                && Enumerable.Range(1, parts.Length).All(length => !IsLink(Path.Combine([root, .. parts[..length]])));
+        }
+
+        private static bool IsLink(string entry) => FileSystemEntries.IsLink(File.GetAttributes(entry));
 
         private static string Tag(string name, string text) => $"<{name}>\n{text.TrimEnd()}\n</{name}>";
     }

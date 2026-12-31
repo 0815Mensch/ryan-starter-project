@@ -150,6 +150,32 @@ public sealed class CleanFindingChecksTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_the_judge_of_a_finding_does_not_get_a_file_below_a_folder_the_change_links_to()
+    {
+        const string secret = "a text no session may read";
+        string outside = Path.Combine(_repository.Files.Root, "outside");
+        TestFile.Write(path: Path.Combine(outside, "Fee.cs"), text: secret);
+        await File.WriteAllTextAsync(
+            _ticket.ReferenceDiff,
+            MockDiff.DeleteFile(
+                MockRepository.CodeFile,
+                "namespace Toolshed;",
+                "public static class Fee",
+                "{",
+                MockRepository.StartLine,
+                "}")
+            + MockDiff.AddLink(name: "src/Toolshed", target: outside),
+            TestContext.Current.CancellationToken);
+        Save(caseName: Clean, findings: Finding);
+
+        await CheckAsync();
+
+        string prompt = Assert.Single(_sessions.Requests).Prompt;
+        Assert.Contains(MockRepository.CodeFile, prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_the_judge_of_a_finding_on_a_change_has_no_tools_and_gets_what_the_review_had()
     {
         Save(caseName: Clean, findings: Finding);
