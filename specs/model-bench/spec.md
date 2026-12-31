@@ -287,7 +287,7 @@ Numbers 66 to 71 follow criterion 65 (SFGR-662).
 - [ ] 68. Given a call with Claude models only, then it needs no model server and runs as before.
 - [ ] 69. Given the context size check with a local model, then it loads the model with growing context sizes, 4096 tokens first and then twice as many each time, with 64000 among them, and shows per size how much of the model was on the graphics card. It ends after the first size at which part of the model is on the processor or the server answers that it cannot load the model, or for which it loads it with fewer tokens than asked. It starts no session, stores no result and changes no setting of the model server.
 - [ ] 70. Given that check has ended, then it names the largest of the tried context sizes at which the whole model was on the graphics card and says if that is below the minimum of criterion 66. Where not even 4096 tokens fit so, it says that no size fits.
-- [ ] 71. Given a model server that cannot be reached at any size, cannot load the model with 4096 tokens or does not say how much of the model is on the graphics card, then the check stops with that reason and names no size.
+- [ ] 71. Given a model server that cannot be reached, or whose connection is lost at any size, or that cannot load the model with 4096 tokens or does not say how much of the model is on the graphics card, then the check stops with that reason and names no size.
 
 ## Design
 

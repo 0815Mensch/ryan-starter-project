@@ -2203,7 +2203,7 @@ Assert_a_spec_run_with_a_hole_in_the_guard_stores_nothing()
 
 - [ ] Commit `<KEY> Model benchmark: one run of the spec test`.
 
-### Task 63A: The `--spec-test` command (criteria 47, 50)
+### Task 63A: The `--spec-test` command (criteria 47, 50, 66)
 
 **Files:**
 - Create: `SpecTestCommand.cs`; test `SpecTestCommandTests.cs`
@@ -2405,7 +2405,7 @@ Assert_a_changed_case_gives_a_new_key()
 
 - [ ] Commit `<KEY> Model benchmark: one spec review`.
 
-### Task 72: The `--spec-review-test` command (criteria 47, 55)
+### Task 72: The `--spec-review-test` command (criteria 47, 55, 66)
 
 **Files:**
 - Create: `Running/SpecReviewTest.cs`, `SpecReviewCommand.cs`; test `SpecReviewTestTests.cs`
@@ -2849,6 +2849,8 @@ Small change, two PRs. Paths are below `tools/model-bench/`.
 1. The runner refuses a too small context (Task 88) - tests: 66, 67, 68
 2. The context size check (Task 89) - tests: 69, 70, 71
 
+Task 88 comes before Tasks 63A and 72, which add their calls to its test.
+
 ### Task 88: Refuse a too small context (criteria 66 to 68)
 
 The spec test and the spec review test have no command yet: this task does not prove criterion 66 for them, Tasks 63A and 72 do.
@@ -2877,8 +2879,8 @@ Assert_a_call_of_claude_models_asks_no_model_server()
 
 **Files:**
 - Create: `ModelBench/Local/ContextSizeCheck.cs`
-- Modify: `ModelBench/Local/OllamaServer.cs`, `ModelBench/CommandLine.cs`, `README.md`
-- Test: `ContextSizeCheckTests.cs` (new), `Mocks/MockModelServer.cs` (answers by the asked size)
+- Modify: `ModelBench/Local/OllamaServer.cs`, `ModelBench/Local/ContextSize.cs`, `ModelBench/CommandLine.cs`, `README.md`
+- Test: `ContextSizeTests.cs`, `ContextSizeCheckTests.cs` (new), `Mocks/MockModelServer.cs` (answers by the asked size)
 - Existing tests: `OllamaServerTests`
 
 - [ ] **Step 1: Failing tests**
