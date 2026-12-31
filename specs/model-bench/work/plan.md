@@ -784,8 +784,6 @@ Assert_takeover_removes_added_instruction_files_at_any_depth_and_case()  // src/
 Assert_takeover_restores_changed_instruction_and_rule_files()
 Assert_takeover_removes_every_wrappers_instruction_and_settings_files()  // QWEN.md, .goosehints, .qwen/settings.json, opencode.json, .qwenignore
 Assert_a_claude_reviewer_of_local_work_cannot_build()
-Assert_a_clean_review_with_minor_findings_gets_one_fix_and_no_review()  // criterion 58, also after the last allowed review
-Assert_a_clean_review_without_findings_starts_no_fix()                  // criterion 58
 Assert_findings_are_read_with_their_severity()     // "- Critical: a", "**Important**: b", "minor: c"
 Assert_lines_without_a_severity_are_no_findings() // headings, "- none", the verdict line
 Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  // added, changed, removed
@@ -2242,7 +2240,7 @@ Assert_a_reviewer_of_a_writing_run_gets_no_ticket_line()
 Assert_a_spec_run_records_whether_its_spec_review_finished()
 ```
 
-Criterion 58 needs nothing more here: every review of a handoff goes to the next writer session. Not built yet.
+Criterion 58 needs nothing more for the spec test: every review of a handoff goes to the next writer session. The spec test and `--reference-spec` (Task 65) are not built yet.
 
 - [ ] Commit `<KEY> Model benchmark: spec test by handoff`.
 
@@ -2573,6 +2571,29 @@ Assert_the_report_shows_false_alarms_and_valid_findings_apart()
 ```
 
 - [ ] Commit `<KEY> Model benchmark: check findings on clean cases`.
+
+### Task 80: A clean review's Minor findings go back to the writer (criterion 58)
+
+**Files:**
+- Modify: `Running/{ReviewLoop,ReviewPrompts,WriterBrief,ReviewTest}.cs`, `ModelBench.csproj` (embeds `Running/ReviewFindings.cs`, so a run's key covers how Minor findings are found), `../review.md`, `../README.md`
+- Test: `ReviewLoopTests.cs`, `HandoffLoopTests.cs`, `ReferenceTests.cs`, `RunKeyTests.cs`
+
+**Interfaces:**
+- Consumes: `ReviewFindings.Read`, `ReviewVerdicts.Read`.
+- Produces: `ReviewInputs.IsReviewOnly`, set by the review test, which asks nobody to fix.
+
+- [ ] Tests:
+
+```csharp
+Assert_a_clean_review_with_minor_findings_gets_one_fix_and_no_review()   // also at the last allowed review
+Assert_a_clean_first_review_ends_the_loop()                              // as before: no findings, no fix
+Assert_the_review_test_asks_nobody_to_fix_minor_findings()
+Assert_a_reference_gets_the_minor_findings_of_the_fourth_review()
+Assert_the_next_writer_gets_the_minor_findings_and_no_review_follows()   // handoff
+Assert_a_changed_source_of_the_review_gives_a_new_key_only_with_a_reviewer("ReviewFindings.cs")
+```
+
+- [ ] Commit `SFGR-644: A clean review's Minor findings go back to the writer`.
 
 ## After the last task
 

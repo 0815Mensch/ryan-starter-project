@@ -84,7 +84,12 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - A fix that reaches a cap or time limit fails the run, as any other fix does.
 - A review without a readable verdict gets no fix. The review test and the spec review test ask nobody to fix anything.
 - In a handoff every review already goes to the next writer session, and in a continuous run the writer reads its own reviews: both handle them as `reviewing-work` says, and the runner adds nothing.
-- The spec test and `--reference-spec` are not built yet. The spec test's reviews are by handoff or continuous, as above. The review rounds of `--reference-spec` (criterion 49) hand a clean review's Minor findings back once, as `--reference` does.
+  - So with skills the workflow's exception holds: the writer may ask for, or start, a `fix` pass for a Minor fix that changes behaviour beyond its finding or becomes a redesign.
+- The spec test's reviews are by handoff or continuous, as above. The review rounds of `--reference-spec` (criterion 49) hand a clean review's Minor findings back once, as `--reference` does.
+- What says it:
+  - `review.md` tells the reviewer that the writer fixes the Minor findings also after `Verdict: Clean`, and that no review follows that fix.
+  - The runner's prompt after a clean review asks for the Minor findings and says that no further review follows.
+  - The README says it for a run with a reviewer, for a handoff and continuous run, and for `--reference`.
 
 **8.**
 
