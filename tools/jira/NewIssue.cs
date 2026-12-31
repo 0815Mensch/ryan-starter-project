@@ -11,6 +11,7 @@ internal sealed partial record NewIssue(
 {
     private const string ParentOption = "--parent";
     private const string LabelOption = "--label";
+    private const string AssigneeOption = "--assignee";
 
     public static NewIssue Read(string project, string type, string file, IReadOnlyList<string> options)
     {
@@ -43,8 +44,11 @@ internal sealed partial record NewIssue(
                 (ParentOption, string key) when read.Parent is null => read with { Parent = Jira.ReadKey(key) },
                 (LabelOption, string label) when read.Label is null && !string.IsNullOrWhiteSpace(label) =>
                     read with { Label = label },
+                (AssigneeOption, string person) when read.Assignee is null && !string.IsNullOrWhiteSpace(person) =>
+                    read with { Assignee = person },
                 _ => throw TicketFile.Refuse(
-                    $"Wrong option {options[at]}: give {ParentOption} <key> and {LabelOption} <label> once at most."),
+                    $"Wrong option {options[at]}: give {ParentOption} <key>, {LabelOption} <label>"
+                    + $" and {AssigneeOption} <person> once at most."),
             };
         }
 
@@ -55,7 +59,7 @@ internal sealed partial record NewIssue(
     private static partial Regex ProjectKey();
 }
 
-internal sealed record IssueOptions(string? Parent = null, string? Label = null);
+internal sealed record IssueOptions(string? Parent = null, string? Label = null, string? Assignee = null);
 
 internal enum IssueType
 {

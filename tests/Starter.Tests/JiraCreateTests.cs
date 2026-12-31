@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using static Starter.Tests.JiraJson;
+using static Starter.Tests.JiraUsers;
 
 namespace Starter.Tests;
 
@@ -14,6 +15,10 @@ public sealed class JiraCreateTests : IDisposable
     private const string Ticket = "Summary: Make soup\n\nSoup\n";
 
     private const string Page = "https://menu.example/soup";
+
+    private static readonly string ProjectUsers = SearchAssignable("project=ABC");
+
+    private static readonly string LenaByName = $"{ProjectUsers}&query=Lena%20Stove";
 
     private const string Markup = $"""
         Summary:  Make soup 
@@ -82,6 +87,55 @@ public sealed class JiraCreateTests : IDisposable
         JsonNode fields = ReadSentBody()!["fields"]!;
         AssertSameJson(new JsonObject { ["key"] = "ABC-1" }, fields["parent"]);
         AssertSameJson(new JsonArray("kitchen"), fields["labels"]);
+    }
+
+    [Fact]
+    public void Assert_the_named_assignee_is_sent_with_the_new_issue()
+    {
+        _workspace.Jira.Answer(
+            LenaByName,
+            HttpStatusCode.OK,
+            Users(UserJson(LenaId, LenaName)));
+
+        ProgramRun run = RunCreate(Ticket, "Story", "--assignee", LenaName);
+
+        Assert.Equal("ABC-13 created.\n", run.Output);
+        ReceivedRequest created = Assert.Single(_workspace.Jira.Requests, request => request.Body.Length > 0);
+        AssertSameJson(
+            new JsonObject { ["accountId"] = LenaId },
+            JsonNode.Parse(created.Body)?["fields"]?["assignee"]);
+    }
+
+    [Fact]
+    public void Assert_an_unknown_assignee_creates_nothing()
+    {
+        _workspace.Jira.Answer($"{ProjectUsers}&query=Nobody", HttpStatusCode.OK, "[]");
+        _workspace.Jira.Answer($"{ProjectUsers}&accountId=Nobody", HttpStatusCode.OK, "[]");
+        _workspace.Jira.Answer(JiraScript.Myself, HttpStatusCode.OK, "{}");
+
+        ProgramRun run = RunCreate(Ticket, "Story", "--assignee", "Nobody");
+
+        Assert.Equal("No user can be assigned to ABC as \"Nobody\".\n", run.Output);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
+        Assert.All(_workspace.Jira.Requests, request => Assert.Empty(request.Body));
+    }
+
+    [Fact]
+    public void Assert_an_assignee_name_shared_by_two_users_creates_nothing()
+    {
+        _workspace.Jira.Answer(
+            LenaByName,
+            HttpStatusCode.OK,
+            Users(UserJson(LenaId, LenaName), UserJson(OtherLenaId, LenaName)));
+
+        ProgramRun run = RunCreate(Ticket, "Story", "--assignee", LenaName);
+
+        Assert.Equal(
+            $"\"Lena Stove\" is the name of 2 users who can be assigned to ABC: "
+                + $"account ids {LenaId}, {OtherLenaId}. Give one of them instead.\n",
+            run.Output);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
+        Assert.All(_workspace.Jira.Requests, request => Assert.Empty(request.Body));
     }
 
     [Theory]
@@ -186,6 +240,8 @@ public sealed class JiraCreateTests : IDisposable
     [InlineData("ABC", "Story", "--label")]
     [InlineData("ABC", "Story", "--owner", "Lena")]
     [InlineData("ABC", "Story", "--label", "a", "--label", "b")]
+    [InlineData("ABC", "Story", "--assignee", " ")]
+    [InlineData("ABC", "Story", "--assignee", "a", "--assignee", "b")]
     public void Assert_a_wrong_argument_sends_nothing(string project, string type, params string[] options)
     {
         File.WriteAllText(_workspace.TicketPath, Ticket);

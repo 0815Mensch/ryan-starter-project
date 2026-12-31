@@ -1,16 +1,13 @@
 using System.Net;
+using static Starter.Tests.JiraUsers;
 
 namespace Starter.Tests;
 
 public sealed class JiraAssignTests : IDisposable
 {
-    private const string LenaId = "5b10ac8d82e05b22cc7d4ef5";
-
-    private const string OtherLenaId = "6c21bd9e93f16c33dd8e5f06";
-
-    private const string LenaName = "Lena Stove";
-
     private const string Assign = "PUT /rest/api/3/issue/ABC-12/assignee";
+
+    private static readonly string IssueUsers = SearchAssignable("issueKey=ABC-12");
 
     private static readonly string Lena = Users(UserJson(LenaId, LenaName));
 
@@ -252,15 +249,10 @@ public sealed class JiraAssignTests : IDisposable
         JiraScript.Run(new JiraSettings(_jira.Address), "assign", key, person);
 
     private static string ByName(string encodedName) =>
-        $"GET /rest/api/3/user/assignable/search?issueKey=ABC-12&maxResults=1000&query={encodedName}";
+        $"{IssueUsers}&query={encodedName}";
 
     private static string ByAccountId(string accountId) =>
-        $"GET /rest/api/3/user/assignable/search?issueKey=ABC-12&maxResults=1000&accountId={accountId}";
-
-    private static string UserJson(string accountId, string displayName) =>
-        $$"""{"accountId":"{{accountId}}","displayName":"{{displayName}}","active":true}""";
-
-    private static string Users(params string[] users) => "[" + string.Join(",", users) + "]";
+        $"{IssueUsers}&accountId={accountId}";
 
     private static string[] OtherUsers(int count) =>
         Enumerable.Range(0, count).Select(number => UserJson($"id-{number}", $"User {number}")).ToArray();
