@@ -90,7 +90,7 @@ Assumptions, for the owner to change:
 
 ## Areas
 
-The acceptance criteria are in these files, with the decisions and assumptions that belong to one area. Every criterion keeps its number across them.
+The acceptance criteria are in these files, with the decisions and assumptions that belong to one area. Every criterion keeps its number across them. They are parts of this one spec: at finalize each is finalized in place.
 
 | Area | Criteria |
 |---|---|
