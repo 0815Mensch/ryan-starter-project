@@ -21,7 +21,7 @@ env:
   CHECK_ALL_TESTS: yes
 
 jobs:
-  build:
+  part:
     # This image brings a .NET 10 SDK; setup-dotnet would download one in every run.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -36,7 +36,7 @@ jobs:
           findmnt --types tmpfs /tmp
       # This image lets no ordinary user make a user namespace, and without one the tests of bubblewrap
       # skip.
-      - if: matrix.part != 'rest'
+      - if: matrix.part == 'bench-builds'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bubblewrap
@@ -49,3 +49,14 @@ jobs:
         run: >
           dotnet test --project tools/model-bench/ModelBench.Tests -c Release --no-build
           --no-progress --no-ansi --output Detailed --filter-class '*Bubblewrap*'
+
+  # Projects require the check `build` on main. A skipped job counts as passed, so this one always runs.
+  build:
+    needs: part
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "$PARTS_RESULT" = success
+        env:
+          PARTS_RESULT: ${{ needs.part.result }}

@@ -1,5 +1,4 @@
 #!/bin/sh
-# test-check.sh reads this file: the names not set here are set there.
 # shellcheck disable=SC2154
 
 : "${tmp:?test-check.sh reads this file, so run that one}"
@@ -38,7 +37,8 @@ expect_not_recorded 'the bench'
 
 run_part benhc
 refuses 'an unknown part'
-says "unknown part 'benhc'"
+parts_in_ci=$(sed -n 's/^ *part: \[\(.*\)\]$/\1/p' "$here/../.github/workflows/ci.yml")
+says "unknown part 'benhc': want $parts_in_ci or nothing"
 [ ! -s "$DOTNET_LOG" ] || fail 'an unknown part: dotnet ran'
 
 unset HOOK_LOG
