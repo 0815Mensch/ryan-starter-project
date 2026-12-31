@@ -70,7 +70,7 @@ public sealed class CampaignTests : IDisposable
 
         Assert.Equal(7, _calls.Count);
         Assert.Equal(
-            FirstStage.TicketNames.Skip(1),
+            ScreenTickets.Names.Skip(1),
             new ResultStore(ResultsFolder).ReadAll().Select(result => result.Ticket).Order(StringComparer.Ordinal));
     }
 
@@ -86,7 +86,7 @@ public sealed class CampaignTests : IDisposable
         Assert.Equal(ExitCode.Stopped, exitCode);
         Assert.Equal(16, _calls.Count);
         string report = ReadReport(StageReport.FileName);
-        Assert.All(FirstStage.TicketNames, ticket => Assert.Contains(
+        Assert.All(ScreenTickets.Names, ticket => Assert.Contains(
             $"- gpt-oss=20b@nothink on {ticket}, repeat 1: {Skipped}",
             report,
             StringComparison.Ordinal));
@@ -99,7 +99,7 @@ public sealed class CampaignTests : IDisposable
         [
             MockSessions.FinishWithTooManyRequests(MockSessions.UsedUp),
             .. Enumerable.Repeat(MockSessions.Finish(""), 3),
-            .. Enumerable.Repeat(MockSessions.ReadFixture("session.jsonl"), FirstStage.TicketNames.Count),
+            .. Enumerable.Repeat(MockSessions.ReadFixture("session.jsonl"), ScreenTickets.Names.Count),
         ]);
         MockSessions sessions = new MockSessions(_ => Record(outcomes.Dequeue()));
 
@@ -162,7 +162,7 @@ public sealed class CampaignTests : IDisposable
     [Fact]
     public async Task Assert_a_report_of_only_reviews_prints_the_hashes_of_their_tickets()
     {
-        Ticket ticket = _repository.AddPlantedChanges(FirstStage.TicketNames[0]);
+        Ticket ticket = _repository.AddPlantedChanges(ScreenTickets.Names[0]);
         new ReviewStore(ResultsFolder).Save(
             MockReviewResults.Create(_repository.Files, ticket, caseName: "clean", findings: ""));
 
@@ -181,7 +181,7 @@ public sealed class CampaignTests : IDisposable
         [
             $"Runner commit: {commit}",
             .. Ticket.ReadAll(files.BenchFolder)
-                .Where(ticket => FirstStage.TicketNames.Contains(ticket.Name))
+                .Where(ticket => ScreenTickets.Names.Contains(ticket.Name))
                 .Select(ticket => $"- {ticket.Name}: {RunKey.HashTicket(files, ticket)}"),
             $"- {RunKey.HashSkills(files)}: {wrappers}",
         ];
