@@ -260,6 +260,7 @@ public sealed partial class CommandLine(
         Ticket[] named = Ticket.Find(command.TicketNames, files.BenchFolder);
         RunOptions options = CreateOptions(command, files);
         using LocalModels models = new LocalModels(ModelServer);
+        await ThrowIfContextTooSmallAsync(ListModels(command.Setups), models);
         IEnumerable<SkillSet> trialSkills = named.Length > 0
             ? StartCheckRequest.ListTrialSkills(command.Setups)
             : StartCheckRequest.ListLadderTrialSkills(command.Setups);
@@ -299,9 +300,10 @@ public sealed partial class CommandLine(
         RunCommand command = ParseArguments(call.Options, files);
         call.ThrowIfNotPossibleIn(command.Builds);
         RunOptions options = CreateOptions(command, files);
+        using LocalModels models = new LocalModels(ModelServer);
+        await ThrowIfContextTooSmallAsync(call.Reviewers, models);
         IEnumerable<SkillSet> trialSkills = StartCheckRequest.ListTrialSkills(call.Reviewers);
         await ThrowIfStartFailsAsync(command, files, options, trialSkills);
-        using LocalModels models = new LocalModels(ModelServer);
         ReviewBench bench = new ReviewBench(
             Files: files,
             Sessions: CreateRunner(call.Reviewers.Any(model => model.IsLocal), models, files),

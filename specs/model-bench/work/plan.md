@@ -2872,6 +2872,7 @@ Small change, one PR. Paths are below `tools/model-bench/`.
 **Design:**
 - `ContextSize` (new, `ModelBench/Local`): the minimum, and `ThrowIfTooSmallAsync(models)`, which loads each local model with `OllamaServer.LoadAsync` and throws one `InvalidOperationException` naming all that are too small. `RunAsync` already prints it as `Stopped: ...`.
 - `CommandLine` calls it before the start check in the calls of setups and stages (their local roles) and the review test, and in the rehearsal before its first run. A later call that starts local sessions does the same.
+
 **Slices:**
 1. The runner refuses a too small context (Task 88) - tests: 66, 67, 68
 

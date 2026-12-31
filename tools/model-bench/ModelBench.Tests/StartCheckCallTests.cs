@@ -4,7 +4,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class StartCheckCallTests : IDisposable
+public sealed class StartCheckCallTests : IAsyncLifetime
 {
     private const string Failure = "The start check: a trivial project does not build.";
 
@@ -16,6 +16,8 @@ public sealed class StartCheckCallTests : IDisposable
 
     private readonly MockSessions _sessions = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
 
+    private MockModelServer _server = null!;
+
     public StartCheckCallTests()
     {
         MockSkills.Write(_repository.Files);
@@ -24,10 +26,13 @@ public sealed class StartCheckCallTests : IDisposable
         MockSkills.WriteStory(_repository.ReadTicket());
     }
 
-    public void Dispose()
+    public async ValueTask InitializeAsync() => _server = await MockModelServer.StartAsync();
+
+    public async ValueTask DisposeAsync()
     {
         _repository.Dispose();
-        _output.Dispose();
+        await _output.DisposeAsync();
+        await _server.DisposeAsync();
     }
 
     [Theory]
@@ -158,5 +163,6 @@ public sealed class StartCheckCallTests : IDisposable
         new CommandLine(_sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), _output)
         {
             StartCheck = check,
+            ModelServer = _server.Address,
         }.RunAsync(arguments, _repository.Files.ProjectFolder);
 }
