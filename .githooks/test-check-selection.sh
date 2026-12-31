@@ -71,7 +71,7 @@ rm -r tools
 
 echo '{}' >.claude/settings.json
 run_selection 'the Claude settings differ'
-expect_skipped_line 'the Claude settings differ' "$skipped_hooks local-bridge $skipped_tools"
+expect_skipped_line 'the Claude settings differ' "$skipped_hooks local-bridge jira pr-status check-open-prs wait-job tool-folders"
 expect_hooks_run 'the Claude settings differ' \
   '.claude/hooks/test-block-merge.sh .githooks/test-coordinating-subagents.sh '
 export BROKEN=.claude/hooks/test-block-merge.sh

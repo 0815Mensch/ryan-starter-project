@@ -4,7 +4,7 @@
 A push that does not build fails in CI and costs minutes. A git pre-push hook finds that out before the push. The merge guard, a Claude Code hook, refuses a merge of a pull request by any session but the coordinating one. It guards against mistakes, not against intent.
 
 The check takes long, so files that passed it with the current `origin/main` merged in are not checked a second
-time. Outside a checkout of `main`, it also skips the tests of a tool or hook that read no file that differs from `origin/main`; CI runs every test, also once a week. This trusts the computer: a check run by hand also sees ignored files, and a new NuGet advisory or a changed
+time. Outside a checkout of `main`, it also skips the tests of a tool or hook that read no file that differs from `origin/main`; CI runs every test, also once a week, except that a pull request into `main` which changes no file the model benchmark's tests read skips those tests. This trusts the computer: a check run by hand also sees ignored files, and a new NuGet advisory or a changed
 tool is not noticed.
 
 The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.
@@ -107,7 +107,8 @@ all other tests, such as those of the repository's own rules and skills, always 
   nothing differs from it, a file is marked `skip-worktree` or `assume-unchanged`, a file name can only be printed
   quoted, or a Git command fails.
 - [x] 43. Given `CHECK_ALL_TESTS` is set and not empty, when the check runs, then every test runs.
-- [ ] 44. Given the CI workflow, then its check runs every test. Besides each pull request and push to `main`, it runs
+- [ ] 44. Given the CI workflow, then its check runs every test, except that a pull request into `main` which changes no
+  file the model benchmark's tests read skips those tests. Besides each pull request and push to `main`, it runs
   every Monday on `main`, and it can be started by hand.
 - [x] 45. The skills say that a check that skipped tests this way is the passing result for its commit: nobody runs every
   test for it once more.
