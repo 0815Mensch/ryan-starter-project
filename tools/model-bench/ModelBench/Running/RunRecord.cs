@@ -56,6 +56,13 @@ public sealed class RunRecord(string runFolder) : IDisposable
         {
             Totals.AddServerUsage(role, local.Model, local.Usage);
             Totals.AddSeenByProxy(local.Seen);
+            Totals.AddLoad(new LocalLoad(
+                role,
+                local.Model,
+                local.Loaded.ContextSize,
+                local.Usage.LargestPromptTokens,
+                local.Loaded.Share,
+                local.Usage.IsPromptRefused));
             _requests.AddRange(local.Seen.RequestLines);
         }
 
