@@ -13,8 +13,8 @@ tool is not noticed.
 The first run of the check on a machine downloads the Python packages, and Python 3.11 if the machine has none.
 
 ## Acceptance criteria
-- [ ] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI, except as 30, 40 and 48 say.
-- [ ] 2. Given a commit whose build or tests fail after that merge, when it is pushed, then the push is refused, except for a failing test that 48 leaves to CI.
+- [x] 1. Given a commit that builds and passes its tests once merged with the current `origin/main` (fetched by the hook), when it is pushed, then the push goes through. It runs the same check as CI, except as 30, 40 and 48 say.
+- [x] 2. Given a commit whose build or tests fail after that merge, when it is pushed, then the push is refused, except for a failing test that 48 leaves to CI.
 - [x] 3. Given a commit that conflicts with `origin/main`, or that has a `<<<<<<<`, `|||||||` or `>>>>>>>` conflict marker line, when it is pushed, then the push is refused and the file is named.
 - [x] 4. Given `origin/main` cannot be fetched, when a commit is pushed, then the push is refused.
 - [x] 9. Given a remote without a `main` branch yet, when a commit is pushed, then it is built and tested as it is.
@@ -124,34 +124,19 @@ case, with or without `.git` or a last `/`. Any other URL, also a proxy's or a l
 slow tests are those of the check, the Python tests of `tools/local-bridge`, the tests of the model benchmark, of the
 Jira, PR status, open-PR check and wait-job tools, and the tool folder tests.
 
-- [ ] 48. Given a push of a branch other than `main` to the starter, from a computer that is not Windows, when its
+- [x] 48. Given a push of a branch other than `main` to the starter, from a computer that is not Windows, when its
   check runs, then the slow tests do not run, and one line of the output names those of them that 40 to 43 would have
   run. Shellcheck, restore, lock files, build and all other due tests run.
-- [ ] 49. Given a push to another repository, also from a copy of the starter's files, a push to `main` or of a tag, a
+- [x] 49. Given a push to another repository, also from a copy of the starter's files, a push to `main` or of a tag, a
   push from Windows (CI has no Windows, and some tests run only there), a check started by hand, or `CHECK_ALL_TESTS`
   set, when the check runs, then no test is left to CI.
-- [ ] 50. Given a check that left a test to CI, then it does not count as a pass for 30 and 34.
-- [ ] 51. The skills say, for the starter only, that for the tests a push left to CI a CI run that is green on the head
+- [x] 50. Given a check that left a test to CI, then it does not count as a pass for 30 and 34.
+- [x] 51. The skills say, for the starter only, that for the tests a push left to CI a CI run that is green on the head
   commit is the proof. The author calls the pull request ready without waiting for that run, and runs the whole check
   by hand only when the head commit gets no CI run, as with `[skip ci]`.
-- [ ] 52. The skills say, for the starter only, that no pull request is merged, by a session or on a session's advice,
+- [x] 52. The skills say, for the starter only, that no pull request is merged, by a session or on a session's advice,
   before CI is green on its head commit, also with `[skip ci]`.
 - [ ] 53. Given a push of 48 with every test due, on 4 processors, then its check takes under 1 minute.
-
-## Plan
-
-One slice. Existing tests: `.githooks/test-check.sh`, `.githooks/test-pre-push.sh`, `.githooks/test-select-tests.sh`.
-
-1. `.githooks/pre-push` gives the check the push URL, only for a branch other than `main`, in `CHECK_PUSH_URL`. A check
-   that does not know the variable runs whole, and so does a new check called by an older installed hook.
-2. `.githooks/check` reads and unsets the variable, so that no test inherits it. When it names the starter (48, 49), it
-   adds the slow tests that are due to the skipped ones and records no pass (50).
-3. Tests: `.githooks/test-check-quick-push.sh`, read by `test-check.sh` (48 to 50), and cases in `test-pre-push.sh`.
-4. Skills and wiki (51, 52): writing-code-well, reviewing-work, comment-layouts, merging.md, review-pass,
-   coordinating-subagents, `docs/wiki/testing.md`. The setup guide is about copies, which keep the whole check, so it
-   stays. CI needs no change: it runs every part with `CHECK_ALL_TESTS`.
-5. Measure the push check before and after on 4 processors (53). The PR gets both times and the list of the tests the
-   push leaves out, each with the CI part that runs it.
 
 ### Shellcheck
 
