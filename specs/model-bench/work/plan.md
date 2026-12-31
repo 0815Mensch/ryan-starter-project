@@ -2101,6 +2101,7 @@ Assert_each_pass_of_a_run_has_its_verdict()                       // Transcript 
 ```csharp
 Assert_the_stage_report_says_what_each_screen_ticket_tests()   // theory over both stages: one line per name of the table, with its likelihood; the caveat on 4-1's line and on no other
 Assert_the_finals_report_says_what_each_screen_ticket_tests()  // the report holds TicketNotes.List()
+Assert_the_block_is_that_of_criterion_48()                     // TicketNotes.List() equals the heading and the four lines, word for word
 ```
 
 - [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*ReportTests'`: the new tests fail.
