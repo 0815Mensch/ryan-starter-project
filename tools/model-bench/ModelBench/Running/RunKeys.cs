@@ -14,6 +14,8 @@ public sealed class RunKeys(
 
     public ReviewerChoice ReviewerAfterSkills { get; init; } = new NoReviewer();
 
+    public bool IsSpecTest { get; init; }
+
     public async Task<RunKey> CreateAsync(Ticket ticket, Setup setup, BuildPlace place, SandboxRules sandbox)
     {
         LoadedModel writer = await loadModelAsync(setup.Writer);
@@ -35,6 +37,7 @@ public sealed class RunKeys(
         {
             Sandbox = sandbox,
             ReviewerAfterSkills = ReviewerAfterSkills,
+            IsSpecTest = IsSpecTest,
         });
     }
 
