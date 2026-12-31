@@ -120,7 +120,7 @@ public static class FinalsReport
         ];
         IEnumerable<IReadOnlyList<string>> rows = ListFigures()
             .Select(figure => (IReadOnlyList<string>)[figure.Name, .. columns.Select(figure.Format)]);
-        return FormatTable([headers, [.. headers.Select(_ => "---")], .. rows]);
+        return FormatTable(headers, rows);
     }
 
     private static Figure[] ListFigures() =>
