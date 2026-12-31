@@ -41,8 +41,8 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
     {
         string spec = Path.Combine(copy.Root, LocateSpec(ticket.Name));
         Directory.CreateDirectory(Path.Combine(spec, ".."));
-        File.WriteAllText(spec, ticket.Text.ReplaceLineEndings("\n"));
-        SkillCopy.Commit(copy, message: "The ticket as the spec");
+        File.WriteAllText(spec, ticket.SpecText);
+        SkillCopy.Commit(copy, message: "The approved spec");
         reviewCase.ApplyTo(copy);
 
         SkillCopy.Commit(copy, message: "The change to review");

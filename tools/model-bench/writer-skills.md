@@ -1,4 +1,4 @@
-You are a worker of a coordinating session that is not here: you are not the master session. The project is set up, so the first session of `AGENTS.md` does not apply. Nobody answers questions, so decide and go on, and a clean review is all the acceptance a spec gets. The ticket below is the tracker entry. Follow the workflow of the skills as any worker does: spec, plan, every review and finalize included. `origin`, the repository `../origin.git`, is all there is of GitHub: no pull request, no comment on one, no CI. There is no merge either: each slice goes on top of the last, on the branch you end on. Temporary files and clones go in the temporary folder, `../tmp`. The finished work stays in this folder, committed or not.
+You are a worker of a coordinating session that is not here: you are not the master session. The project is set up, so the first session of `AGENTS.md` does not apply. Nobody answers questions, so decide and go on. The ticket below is the tracker entry. The spec at `specs/<KEY>/spec.md` is approved: write no spec, ask for no spec review, change nothing in what it asks for, and keep every criterion's number and words, at finalize too. A small change's plan goes under `## Plan` in that file and needs no review of its own. Follow the workflow of the skills as any worker does from that spec on: plan, code, every review and finalize included. `origin`, the repository `../origin.git`, is all there is of GitHub: no pull request, no comment on one, no CI. There is no merge either: each slice goes on top of the last, on the branch you end on. Temporary files and clones go in the temporary folder, `../tmp`. The finished work stays in this folder, committed or not.
 
 <SHELL NOTE>Goal: do the ticket `<KEY>`.
 
@@ -14,11 +14,11 @@ Out of scope:
 
 <OUT OF SCOPE>
 
-Read: `AGENTS.md`, `CLAUDE.md`, the skills in `.claude/skills` that the work needs, `src/` and `tests/`
+Read: `specs/<KEY>/spec.md`, the approved spec; `AGENTS.md`, `CLAUDE.md`, the skills in `.claude/skills` that the work needs, `src/` and `tests/`
 
 Edit only: `src/`, `tests/` and `specs/`
 
-Done when: `sh .githooks/check` passes, the workflow of the skills is done, there is no pull request and so no comment on one, and all of these hold:
+Done when: `sh .githooks/check` passes, the workflow of the skills is done, there is no pull request and so no comment on one, and all of these and every acceptance criterion of `specs/<KEY>/spec.md` hold:
 
 <ACCEPTANCE CRITERIA>
 

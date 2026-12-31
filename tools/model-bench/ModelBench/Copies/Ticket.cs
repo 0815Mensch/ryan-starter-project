@@ -8,6 +8,8 @@ public sealed record Ticket(string Name, int Tier, string Folder)
 
     public string SpecFile => Path.Combine(Folder, "spec.md");
 
+    public string SpecText => File.ReadAllText(SpecFile).ReplaceLineEndings("\n");
+
     public string StartDiff => Path.Combine(Folder, "start.diff");
 
     public IEnumerable<string> ExistingStartDiffs => new[] { StartDiff }.Where(File.Exists);
