@@ -18,10 +18,6 @@
   },
   "permissions": {
     "deny": [
-      "mcp__claude-code-remote__create_environment",
-      "mcp__claude-code-remote__update_environment",
-      "mcp__claude-code-remote__get_environment",
-      "mcp__claude-code-remote__switch_environment",
       "mcp__claude-code-remote__request_credential",
       "mcp__claude-code-remote__add_repo",
       "mcp__claude-code-remote__register_repo_root",
