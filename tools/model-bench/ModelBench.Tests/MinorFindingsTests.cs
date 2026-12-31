@@ -75,6 +75,8 @@ public sealed class MinorFindingsTests
     [InlineData("- Minor: none")]
     [InlineData("Minor findings: none.")]
     [InlineData("**Minor:** (None)")]
+    [InlineData("Minor findings:\n- none")]
+    [InlineData("**Minor:**\n\n- None.")]
     public async Task Assert_a_minor_line_that_says_none_starts_no_session(string line)
     {
         using MockReviewedRun run = new MockReviewedRun($"Findings:\n{line}\n\nVerdict: Clean");
@@ -82,6 +84,17 @@ public sealed class MinorFindingsTests
         await run.RunToResultAsync();
 
         Assert.Single(run.WriterCalls);
+    }
+
+    [Fact]
+    public async Task Assert_a_minor_finding_that_starts_with_none_is_fixed()
+    {
+        using MockReviewedRun run =
+            new MockReviewedRun("Findings:\n- Minor: none of the callers checks the fee.\n\nVerdict: Clean");
+
+        await run.RunToResultAsync();
+
+        Assert.Equal(2, run.WriterCalls.Count());
     }
 
     [Fact]

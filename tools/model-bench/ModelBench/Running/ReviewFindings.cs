@@ -12,10 +12,12 @@ public static partial class ReviewFindings
     ];
 
     public static bool HasMinor(string text) =>
-        Read(text).Any(found => found.Severity == Severity.Minor && !NoFindingPattern().IsMatch(found.Text));
+        Read(NoMinorPattern().Replace(text, "")).Any(found => found.Severity == Severity.Minor);
 
-    [GeneratedRegex(@"^\W*(findings\W*)?none\W*$", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
-    private static partial Regex NoFindingPattern();
+    [GeneratedRegex(
+        @"\bminor([ \t]+findings)?[*_]*:[\s*_(-]*none\W*$",
+        RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.ExplicitCapture)]
+    private static partial Regex NoMinorPattern();
 
     [GeneratedRegex(
         @"^[ \t*_-]*(findings[*_]*:[*_]*[ \t]*)?(\d+[.)][ \t*_]*)?"
