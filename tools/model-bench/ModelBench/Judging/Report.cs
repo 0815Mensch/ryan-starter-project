@@ -289,18 +289,10 @@ public static class Report
 
     private static string Format(int number) => number.ToString(CultureInfo.InvariantCulture);
 
-    private static string FormatTable<T>(Column<T>[] columns, IEnumerable<T> lines)
-    {
-        string[] table =
-        [
-            FormatLine(columns.Select(column => column.Header)),
-            FormatLine(columns.Select(_ => "---")),
-            .. lines.Select(line => FormatLine(columns.Select(column => column.Cell(line)))),
-        ];
-        return string.Join('\n', table);
-    }
-
-    private static string FormatLine(IEnumerable<string> cells) => $"| {string.Join(" | ", cells)} |";
+    private static string FormatTable<T>(Column<T>[] columns, IEnumerable<T> lines) =>
+        RunFigures.FormatTable(
+            [.. columns.Select(column => column.Header)],
+            lines.Select(line => (string[])[.. columns.Select(column => column.Cell(line))]));
 
     private sealed record Column<T>(string Header, Func<T, string> Cell);
 

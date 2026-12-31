@@ -82,9 +82,7 @@ public static class WritingLeaderboard
     }
 
     private static string[] WritePart(string heading, string[][] table) =>
-        table.Length == 0
-            ? []
-            : [heading, RunFigures.FormatTable([table[0], [.. table[0].Select(_ => "---")], .. table[1..]])];
+        table.Length == 0 ? [] : [heading, RunFigures.FormatTable(table[0], table[1..])];
 
     private static string[] FormatCells(Row row) =>
     [
