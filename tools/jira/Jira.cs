@@ -1,6 +1,6 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
-#:property ToolHash=806e7f235c9c
+#:property ToolHash=c0a81b1f0227
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -110,8 +110,8 @@ internal static partial class Jira
     private static async Task<IReadOnlyList<string>> AssignAsync(string key, string person)
     {
         using JiraSite site = Connect();
-        AssignableUser user = await FindAssignableAsync(site, new AssignScope("issueKey", key), person);
-        await site.PutAsync($"issue/{key}/assignee", new { accountId = user.AccountId });
+        AssignableUser user = await FindAssignableAsync(site, new AssignScope(ScopeKind.Issue, key), person);
+        await site.PutAsync($"issue/{key}/assignee", new AccountReference(user.AccountId));
         return [$"{key} assigned to {user.DisplayName}."];
     }
 
@@ -146,7 +146,8 @@ internal static partial class Jira
         string value)
     {
         string parameter = lookup == Lookup.ByName ? "query" : "accountId";
-        string path = $"user/assignable/search?{scope.Parameter}={scope.Key}&maxResults={MostAssignable}";
+        string scopeParameter = scope.Kind == ScopeKind.Issue ? "issueKey" : "project";
+        string path = $"user/assignable/search?{scopeParameter}={scope.Key}&maxResults={MostAssignable}";
         List<AssignableUser> users = await site.GetAsync<List<AssignableUser>>(
             $"{path}&{parameter}={Uri.EscapeDataString(value)}");
         if (users.Exists(user => user is null))
@@ -241,7 +242,15 @@ internal static partial class Jira
 
     internal sealed record AssignableUser(string AccountId, string DisplayName);
 
-    internal readonly record struct AssignScope(string Parameter, string Key);
+    internal readonly record struct AssignScope(ScopeKind Kind, string Key);
+
+    internal sealed record AccountReference(string AccountId);
+
+    internal enum ScopeKind
+    {
+        Issue,
+        Project,
+    }
 
     private enum Lookup
     {

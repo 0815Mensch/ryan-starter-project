@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using static Starter.Tests.JiraJson;
+using static Starter.Tests.JiraUsers;
 
 namespace Starter.Tests;
 
@@ -15,10 +16,9 @@ public sealed class JiraCreateTests : IDisposable
 
     private const string Page = "https://menu.example/soup";
 
-    private const string LenaId = "5b10ac8d82e05b22cc7d4ef5";
+    private static readonly string ProjectUsers = SearchAssignable("project=ABC");
 
-    private const string LenaByName =
-        "GET /rest/api/3/user/assignable/search?project=ABC&maxResults=1000&query=Lena%20Stove";
+    private static readonly string LenaByName = $"{ProjectUsers}&query=Lena%20Stove";
 
     private const string Markup = $"""
         Summary:  Make soup 
@@ -95,9 +95,9 @@ public sealed class JiraCreateTests : IDisposable
         _workspace.Jira.Answer(
             LenaByName,
             HttpStatusCode.OK,
-            $$"""[{"accountId":"{{LenaId}}","displayName":"Lena Stove"}]""");
+            Users(UserJson(LenaId, LenaName)));
 
-        ProgramRun run = RunCreate(Ticket, "Story", "--assignee", "Lena Stove");
+        ProgramRun run = RunCreate(Ticket, "Story", "--assignee", LenaName);
 
         Assert.Equal("ABC-13 created.\n", run.Output);
         ReceivedRequest created = Assert.Single(_workspace.Jira.Requests, request => request.Body.Length > 0);
@@ -109,14 +109,31 @@ public sealed class JiraCreateTests : IDisposable
     [Fact]
     public void Assert_an_unknown_assignee_creates_nothing()
     {
-        const string lookup = "GET /rest/api/3/user/assignable/search?project=ABC&maxResults=1000";
-        _workspace.Jira.Answer($"{lookup}&query=Nobody", HttpStatusCode.OK, "[]");
-        _workspace.Jira.Answer($"{lookup}&accountId=Nobody", HttpStatusCode.OK, "[]");
+        _workspace.Jira.Answer($"{ProjectUsers}&query=Nobody", HttpStatusCode.OK, "[]");
+        _workspace.Jira.Answer($"{ProjectUsers}&accountId=Nobody", HttpStatusCode.OK, "[]");
         _workspace.Jira.Answer(JiraScript.Myself, HttpStatusCode.OK, "{}");
 
         ProgramRun run = RunCreate(Ticket, "Story", "--assignee", "Nobody");
 
         Assert.Equal("No user can be assigned to ABC as \"Nobody\".\n", run.Output);
+        Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
+        Assert.All(_workspace.Jira.Requests, request => Assert.Empty(request.Body));
+    }
+
+    [Fact]
+    public void Assert_an_assignee_name_shared_by_two_users_creates_nothing()
+    {
+        _workspace.Jira.Answer(
+            LenaByName,
+            HttpStatusCode.OK,
+            Users(UserJson(LenaId, LenaName), UserJson(OtherLenaId, LenaName)));
+
+        ProgramRun run = RunCreate(Ticket, "Story", "--assignee", LenaName);
+
+        Assert.Equal(
+            $"\"Lena Stove\" is the name of 2 users who can be assigned to ABC: "
+                + $"account ids {LenaId}, {OtherLenaId}. Give one of them instead.\n",
+            run.Output);
         Assert.Equal((int)JiraExitCode.Refused, run.ExitCode);
         Assert.All(_workspace.Jira.Requests, request => Assert.Empty(request.Body));
     }
