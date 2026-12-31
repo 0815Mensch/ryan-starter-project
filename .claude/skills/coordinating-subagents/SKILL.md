@@ -100,7 +100,7 @@ The user merges, except for two kinds of PR that the coordinating session, and o
 | Tracker updates and lookups, any number | Master itself (handling-tickets) |
 | Any review | Fresh subagent (reviewing-work) |
 
-- Stories sharing a file go to one worker, in sequence.
+- One session per story, also when stories share a file; run them side by side, and merge main into a branch that then conflicts.
 - Every agent that writes gets a worktree.
 - Follow-ups on the same story go to the same agent via SendMessage, with only the failing output.
 
