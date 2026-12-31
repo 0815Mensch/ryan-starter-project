@@ -14,7 +14,6 @@ public sealed record ScoringBasis(string Ticket, string TicketHash, string Spec,
         new ScoringBasis(
             Ticket: ticket.Name,
             TicketHash: ticketHash,
-            // The report also reads the basis of a ticket whose spec is not written yet.
             Spec: File.Exists(ticket.SpecFile) ? ticket.SpecText : "",
             Reference: CodeChange.Of(File.ReadAllText(ticket.ReferenceDiff)),
             Rubric: files.ReadPrompt(RubricFile));
