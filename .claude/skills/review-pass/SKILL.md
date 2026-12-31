@@ -19,6 +19,8 @@ With `Task:` in the prompt, read of the plan only its header (all before the
 first task) and those tasks, and judge only the criteria those slices'
 `tests:` parts name.
 
+With `Approval:` in the prompt, judge spec criteria changes as kinds.md (code) says; "none" means no approval.
+
 Apply only the section for the given kind. Kind docs: the section below.
 Every other kind: also read [kinds.md](kinds.md) and apply its section for
 that kind. Ignore the other kind sections.

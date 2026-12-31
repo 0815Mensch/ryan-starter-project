@@ -41,6 +41,7 @@ Two more kinds: `combined` (spec-driven-development, "Size and slices") and `fix
    - For kind `spec`, and a `fix` pass after it, add `Ticket: <file>`. The file is outside the checkout and holds, word for word, the ticket and what the user decided after it; with no ticket, or none you can read, it holds instead the request as the user or your brief put it, and the later decisions.
    - For a plan pass on only some tasks (writing-plans, "After the plan"), add `Task: <N>, <M>`.
    - For kinds code, final and combined, and a `fix` pass after one of them, add `Push output: <file of the push's output>`; that push starts at the same time (writing-code-well, "The full check").
+   - For kinds code, combined and final, add `Approval: <the link after the brief's "approved", or none>` (coordinating-subagents, "On report", where approvals are recorded).
    - Do not add your own conclusions or say what you expect.
    - When it ends, compare all three again.
    - If any differs, the reviewer changed the work: do not count this pass, report to the coordinating session what changed, and look at each change before discarding it, since some may be yours.
