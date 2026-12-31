@@ -57,8 +57,9 @@ public sealed class Workspace
         RepositoryFiles files,
         Ticket ticket,
         TemporaryFolder workFolder,
-        CopyKind kind = CopyKind.WithoutSkills) =>
-        Create(new StartContent(files, ticket, kind), workFolder);
+        CopyKind kind = CopyKind.WithoutSkills,
+        StartSpec spec = StartSpec.None) =>
+        Create(new StartContent(files, ticket, kind, spec), workFolder);
 
     public static Workspace CreateToCompare(
         RepositoryFiles files,
@@ -66,10 +67,9 @@ public sealed class Workspace
         TemporaryFolder workFolder,
         CopyKind comparedWith)
     {
-        CopyKind kind = comparedWith == CopyKind.WithoutSkills
-            ? CopyKind.WithoutSkills
-            : CopyKind.WithSkillsToCompare;
-        return Create(new StartContent(files, ticket, kind), workFolder);
+        // A stored change may change the spec, so this start holds it wherever the ticket has one.
+        StartSpec spec = File.Exists(ticket.SpecFile) ? StartSpec.Approved : StartSpec.None;
+        return Create(new StartContent(files, ticket, ToCompareWith(comparedWith), spec), workFolder);
     }
 
     public static string LocateCopyFolder(string workFolder) => Path.Combine(workFolder, "copy");
@@ -77,7 +77,7 @@ public sealed class Workspace
     public static string LocateTempFolder(string workFolder) => Path.Combine(workFolder, "tmp");
 
     public Workspace CreateStartToCompareIn(TemporaryFolder workFolder) =>
-        CreateToCompare(_start.Files, _start.Ticket, workFolder, comparedWith: Kind);
+        Create(_start with { Kind = ToCompareWith(Kind) }, workFolder);
 
     public Workspace Duplicate(TemporaryFolder workFolder)
     {
@@ -148,6 +148,9 @@ public sealed class Workspace
         AddToIndex(ListModelFiles(), environment);
         return Git.Run(Root, environment, "diff", "--cached", "--text", "--no-ext-diff", "--no-textconv", StartTree);
     }
+
+    private static CopyKind ToCompareWith(CopyKind kind) =>
+        kind == CopyKind.WithoutSkills ? CopyKind.WithoutSkills : CopyKind.WithSkillsToCompare;
 
     private bool HasOrigin => Kind is CopyKind.WithSkills or CopyKind.WithSkillsToRead;
 
@@ -226,6 +229,12 @@ public sealed class Workspace
         foreach (string rule in files.BuildRules)
         {
             CopyWithLf(source: rule, target: Path.Combine(root, Path.GetFileName(rule)));
+        }
+
+        if (start.Spec == StartSpec.Approved)
+        {
+            Ticket.ThrowIfSpecMissing([start.Ticket]);
+            CopyWithLf(start.Ticket.SpecFile, Path.Combine(root, "specs", start.Ticket.Name, "spec.md"));
         }
 
         foreach (string file in ListSkillFiles(start))
@@ -342,13 +351,5 @@ public sealed class Workspace
         }
     }
 
-    private sealed record StartContent(RepositoryFiles Files, Ticket Ticket, CopyKind Kind);
-}
-
-public enum CopyKind
-{
-    WithoutSkills,
-    WithSkills,
-    WithSkillsToRead,
-    WithSkillsToCompare,
+    private sealed record StartContent(RepositoryFiles Files, Ticket Ticket, CopyKind Kind, StartSpec Spec);
 }

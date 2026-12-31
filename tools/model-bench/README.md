@@ -8,7 +8,7 @@ The runner gives one ticket to a model, in a `claude` session without your setti
 
 ## Run it
 
-Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. From the repository root:
+Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. A run and `--reference` need the ticket's approved spec, `spec.md` in its folder: the copy holds it as `specs/<name>/spec.md`, and a call that lacks one stops before any session and names the tickets. From the repository root:
 
     dotnet run --project tools/model-bench/ModelBench -- haiku@low+skills --ticket <name> --repeats 1
 
@@ -32,7 +32,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--check-launch` | [Prints the hashes of what Claude Code sends first](#how-claude-code-starts), to compare computers. Takes no other option and no setup | Runs the setups |
 | `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
 
-A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews, for a local continuous worker also how its wrapper gets subagents. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
+A stored run is not run again while nothing it depends on has changed: the ticket, its approved spec and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews, for a local continuous worker also how its wrapper gets subagents. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## The start check
 

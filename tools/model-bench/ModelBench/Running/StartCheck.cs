@@ -152,6 +152,23 @@ public sealed record StartCheckRequest(
     RunOptions Options,
     IReadOnlyList<SkillSet> TrialSkills)
 {
+    // Every ticket the call may run: the named ones, else those of its stage or of the ladder.
+    public static IEnumerable<Ticket> ListRunTickets(
+        RepositoryFiles files,
+        IReadOnlyList<Ticket> named,
+        StageArguments stage)
+    {
+        if (named.Count > 0)
+        {
+            return named;
+        }
+
+        IReadOnlyList<Ticket> tickets = Ticket.ReadAll(files.BenchFolder);
+        return stage is NoStage
+            ? tickets.Where(ticket => File.Exists(ticket.ReferenceDiff))
+            : tickets.Where(ticket => ScreenTickets.Names.Contains(ticket.Name));
+    }
+
     public static IEnumerable<SkillSet> ListTrialSkills(IReadOnlyList<Setup> setups) =>
         setups.Where(setup => setup.HasClaudeRole).Select(setup => setup.WriterSkills);
 
