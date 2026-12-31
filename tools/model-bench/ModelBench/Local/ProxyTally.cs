@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ModelBench.Running;
 using ModelBench.Sessions;
 
 namespace ModelBench.Local;
@@ -7,9 +8,9 @@ internal sealed class ProxyTally(int contextSize)
 {
     private readonly Lock _lock = new Lock();
 
-    private readonly HashSet<string> _reviewPrompts = new HashSet<string>(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _reviewsByPrompt = new Dictionary<string, int>(StringComparer.Ordinal);
 
-    private readonly List<string> _reviewKinds = [];
+    private readonly List<ReviewPass> _reviews = [];
 
     private ProxyUsage _usage = ProxyUsage.None;
 
@@ -26,25 +27,42 @@ internal sealed class ProxyTally(int contextSize)
         }
     }
 
-    public IReadOnlyList<string> ReviewKinds
+    public IReadOnlyList<ReviewPass> Reviews
     {
         get
         {
             lock (_lock)
             {
-                return [.. _reviewKinds];
+                return [.. _reviews];
             }
         }
     }
 
-    public void SeeConversation(JsonObject call)
+    // Returns the prompt of the review this conversation is, or an empty text.
+    public string SeeConversation(JsonObject call)
     {
+        string review = "";
         foreach (string prompt in ReadOpeningTexts(call["messages"] ?? call["input"]).Where(ReviewPrompt.OpensAReview))
         {
             string kind = ReviewPrompt.ReadKind(prompt);
             if (kind.Length > 0)
             {
                 CountOnce(prompt, kind);
+                review = prompt;
+            }
+        }
+
+        return review;
+    }
+
+    public void SeeAnswer(string review, string answer)
+    {
+        ReviewVerdict verdict = ReviewVerdicts.FindLast(answer);
+        lock (_lock)
+        {
+            if (verdict != ReviewVerdict.Unreadable && _reviewsByPrompt.TryGetValue(review, out int number))
+            {
+                _reviews[number] = _reviews[number] with { Verdict = verdict };
             }
         }
     }
@@ -102,10 +120,10 @@ internal sealed class ProxyTally(int contextSize)
     {
         lock (_lock)
         {
-            bool isNewPrompt = _reviewPrompts.Add(prompt);
+            bool isNewPrompt = _reviewsByPrompt.TryAdd(prompt, _reviews.Count);
             if (isNewPrompt)
             {
-                _reviewKinds.Add(kind);
+                _reviews.Add(new ReviewPass(kind, ReviewVerdict.Unreadable));
             }
         }
     }

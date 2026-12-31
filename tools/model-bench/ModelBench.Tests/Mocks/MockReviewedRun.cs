@@ -59,6 +59,8 @@ internal sealed class MockReviewedRun : IDisposable
 
     public IReadOnlyList<string> SubagentPrompts { get; init; } = [];
 
+    public string SubagentAnswer { get; init; } = "";
+
     public int FirstReplyTurns { get; init; } = TurnsOfACall;
 
     public IEnumerable<SessionRequest> WriterCalls => Sessions.Requests.Where(call => call.Role == Role.Writer);
@@ -142,8 +144,9 @@ internal sealed class MockReviewedRun : IDisposable
     private Finished FinishFirst(string model)
     {
         Finished finished = Finish(session: WriterSession, model: model, reply: FirstReply, turns: FirstReplyTurns);
-        IEnumerable<string> calls =
-            SubagentPrompts.Select(prompt => JsonSerializer.Serialize(CreateSubagentCall(prompt)));
+        IEnumerable<string> calls = SubagentPrompts
+            .SelectMany((prompt, number) => CreateSubagentCall($"subagent-{number}", prompt, SubagentAnswer))
+            .Select(entry => JsonSerializer.Serialize(entry));
         string session = FirstLists is LaunchSurface lists
             ? MockLaunch.NameMissingLists(finished.Output, lists)
             : finished.Output;
@@ -153,9 +156,14 @@ internal sealed class MockReviewedRun : IDisposable
     private static object CreateAnswer(string model, string id) =>
         new { type = "assistant", message = new { id, model } };
 
-    private static object CreateSubagentCall(string prompt) => new
+    private static object[] CreateSubagentCall(string id, string prompt, string answer)
     {
-        type = "assistant",
-        message = new { content = new[] { new { type = "tool_use", name = "Agent", input = new { prompt } } } },
-    };
+        object call = new { type = "tool_use", id, name = "Agent", input = new { prompt } };
+        object result = new { type = "tool_result", tool_use_id = id, content = answer };
+        return
+        [
+            new { type = "assistant", message = new { content = new[] { call } } },
+            new { type = "user", message = new { content = new[] { result } } },
+        ];
+    }
 }

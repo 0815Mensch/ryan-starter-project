@@ -22,9 +22,9 @@ public sealed class RunRecord(string runFolder) : IDisposable
 
     private readonly List<string> _flags = [];
 
-    private readonly List<string> _writerReviews = [];
+    private readonly List<ReviewPass> _writerReviews = [];
 
-    private readonly List<string> _askedReviews = [];
+    private readonly List<ReviewPass> _askedReviews = [];
 
     public SessionTotals Totals { get; } = new SessionTotals();
 
@@ -32,9 +32,9 @@ public sealed class RunRecord(string runFolder) : IDisposable
 
     public Spent Spent { get; } = new Spent();
 
-    public IReadOnlyList<string> WriterReviews => [.. _writerReviews];
+    public IReadOnlyList<ReviewPass> WriterReviews => [.. _writerReviews];
 
-    public IReadOnlyList<string> AskedReviews => [.. _askedReviews];
+    public IReadOnlyList<ReviewPass> AskedReviews => [.. _askedReviews];
 
     public int ReviewerSessions { get; private set; }
 
@@ -61,7 +61,7 @@ public sealed class RunRecord(string runFolder) : IDisposable
 
         if (role == Role.Writer)
         {
-            _writerReviews.AddRange(run.ReviewKinds);
+            _writerReviews.AddRange(run.Reviews);
         }
 
         ReviewerSessions += role == Role.Reviewer ? 1 : 0;
@@ -69,7 +69,7 @@ public sealed class RunRecord(string runFolder) : IDisposable
         _flags.AddRange(flags);
     }
 
-    public void AddAskedReview(string kind) => _askedReviews.Add(kind);
+    public void AddAskedReview(ReviewPass pass) => _askedReviews.Add(pass);
 
     public async Task SaveTranscriptsAsync(string folder)
     {

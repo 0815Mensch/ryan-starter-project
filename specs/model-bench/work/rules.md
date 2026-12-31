@@ -463,12 +463,21 @@ This repeats until the writer's reply is no `REVIEW` or a cap of criterion 10 is
 
 **41.** Given a finished run with skills, in any wrapper or Claude Code, then the runner computes and stores "workflow followed", yes only if all of these hold:
 
-- the writer's last reply is `READY`;
+- the writer's last reply is `READY`, or the run stopped at the review limit (below);
 - the run's change adds or changes a `.md` file under `specs/`;
-- it had the reviews of its size.
+- it had the reviews of its size, each finished.
   - A small change, under 200 changed lines (added and removed lines of the run's change, not counting files under `tests/` and `.md` files), needs a review of kind `spec` and one of kind `combined`.
-  - A larger change needs `spec`, `plan`, `code` or `combined`, and `final`; a small change that had these counts too.
+  - A larger change needs `spec`, `plan`, a code review and `final`; a small change that had these counts too.
+  - The code review is `code` and `security`, as `reviewing-work` asks for a change that is not `combined`. A small change needs no `security` where it had a `combined` review.
+  - Where there is no `code` pass, a larger change needs two `combined` reviews: it was built in slices, each reviewed as `combined`. One `combined` review alone does not do for a larger change.
   - In a handoff a kind counts when a `REVIEW` line asked for it and a reviewer session ran; in a continuous run when a review subagent with that kind in its prompt was started.
+- **A review and its passes.**
+  - A pass of kind `fix` belongs to the review before it. `code` and `security` are one review, whether or not a `fix` pass came between them.
+  - Of each needed kind the last review counts. For two `combined` reviews the last two count, and both must be finished.
+  - A review is finished when it ended clean or had 5 passes or more. Ended clean: no pass of it is left "Not clean", that is, its last `fix` pass and every pass after it are clean, or, without a `fix` pass, each of its passes is.
+  - A pass is clean when its verdict line says so. A pass without a readable verdict is not clean.
+- **The limit.** A run whose last reply is `BLOCKED` and whose last review had 5 passes or more and is not clean stopped at the limit, as `reviewing-work` asks. It needs only those reviews of its size that come up to that one, in the order `spec`, `plan`, `combined` or the code review, `final`; a small change needs no `plan`, and a run stopped at its first `combined` review needs no second. So a fifth pass that is not clean never makes a run not followed (SFGR-618).
+- **Not seen.** A fix applied word for word needs no `fix` pass (`reviewing-work`), but the runner cannot tell it from another fix: a review left "Not clean" that way is not finished.
 
 It changes no grade: passed stays criterion 6, and the ladder counts passed. A ranking with skills (criteria 21 and 40) counts only runs that passed and followed; every report with skills shows passed but not followed in a column of its own. The one-ticket trial judges its handoff runs by this flag.
 

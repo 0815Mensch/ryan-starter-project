@@ -35,6 +35,8 @@ public sealed record RunResult(
 
     public IReadOnlyList<string> ReviewKinds { get; init; } = [];
 
+    public IReadOnlyList<string> ReviewVerdicts { get; init; } = [];
+
     public bool WorkflowFollowed { get; init; }
 
     public IReadOnlyList<RoleSurface> LaunchSurfaces { get; init; } = [];
