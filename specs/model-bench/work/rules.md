@@ -451,16 +451,19 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 **29.**
 
 - Given `--judge`, then Fable at high effort says for every Critical or Important finding of a stored review whether it names that case's planted defect, once, until the finding, the defect's line or the judge model changes.
+- It also says for every Critical or Important finding of a stored review of a clean case whether it is valid: the problem is there, and it is Critical or Important by the severity words of the review prompt. A wrong one, or one worth at most Minor, is not. Minor findings are not judged.
+  - The judge has no tools. It gets the ticket, the approved spec, the case's change with the files it touches, and the finding.
+  - Once, until the finding, the case or the judge model changes. A review with such a finding still unchecked is not yet judged.
 - Given the report,
   - then it shows per model, level and wrapper, and for without skills and with skills apart (wrappers are never added up, and neither are the two):
     - planted defects found (of 24, and of 3 for each of the 8 planted cases),
     - findings that name no planted defect,
-    - clean cases answered with "Not clean" (of 12),
+    - clean cases answered with "Not clean" (of 12), in two figures: those with at least one valid finding, and the false alarms with none (an answer with no Critical or Important finding is one),
     - failed or unreadable reviews and tokens as in criterion 15;
 - reviews not yet judged are shown as such.
 - The table of these figures is a leaderboard, one without skills and one with, one row per model, level, wrapper and place:
-  - ordered by the highest score, which is planted found minus clean cases rejected ("Not clean" or failed), then fewest clean cases rejected, then fewest failed reviews, then fewest findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
-  - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made, and finds nothing. On a clean case the order counts it as rejected, like "Not clean", and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
+  - ordered by the highest score, which is planted found minus clean cases rejected (a false alarm or a failed review), then fewest clean cases rejected, then fewest failed reviews, then fewest findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
+  - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made, and finds nothing. On a clean case the order counts it as rejected, like a false alarm, and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
 - The user picks the code reviewer of a chain from these figures.
 
 **34.**
@@ -499,12 +502,13 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 **56.**
 
 - Given `--judge`, then Fable at high effort matches the findings of the stored spec reviews to their case's planted defect, as criterion 29 does, with the same prompt, whose words then cover a spec as well as a change.
+- It checks the findings on a clean spec as criterion 29 does; the judge gets the ticket, the spec, the line that design, slices and plan are left out on purpose, and the finding.
 - Given the report, then a part of its own shows the leaderboard of the spec review test, one row per model, level, wrapper and place:
   - planted defects found (of 24, and of 3 for each of the 8 planted cases),
   - findings that name no planted defect,
-  - clean specs answered with "Not clean" (of 12),
+  - clean specs answered with "Not clean" (of 12), in the two figures of criterion 29,
   - failed or unreadable reviews and tokens as in criterion 15.
-- Rows are ordered by the highest score, which is planted found minus clean specs rejected ("Not clean" or failed, as criterion 29), then fewest clean specs rejected, then fewest failed reviews, then fewest findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
+- Rows are ordered by the highest score, which is planted found minus clean specs rejected (a false alarm or a failed review, as criterion 29), then fewest clean specs rejected, then fewest failed reviews, then fewest findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
 - No figure of it is added to the review test's. The user picks the spec reviewer of a chain from it.
 
 

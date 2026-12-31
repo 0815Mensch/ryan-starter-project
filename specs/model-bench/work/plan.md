@@ -36,7 +36,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026; it now also waits for what Task 23R names) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 54, 55, 56, 58, then 59 to 63, 63A, 64 to 67, 67A, 78, 68 (the user approves the specs), 69, then 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened without and with skills, the best compared with 3 runs, a winner of each, and the two review methods compared | The PC with `sbx` and Ollama |
-| 4 | The review test and spec review test runs; their tasks are done in stage 3 (24A, 24B, 50; 70 to 75 after Task 68; 76 after Task 74); 77 is done before Task 36 | The review test, without and with skills, and the spec review test | The PC for local models |
+| 4 | The review test and spec review test runs; their tasks are done in stage 3 (24A, 24B, 50; 70 to 75 after Task 68; 79 after Task 73 and before Task 74; 76 after Task 74); 77 is done before Task 36 | The review test, without and with skills, and the spec review test | The PC for local models |
 | Last | 36, in two parts that may run side by side: C (cloud, all-Claude setups, `--builds bwrap`) and P (PC, setups with a local model) | The full run and Fable's comparison | P: the PC. C: a cloud session |
 
 Stage 3 hardly waits for stage 2: Task 0a needs nothing, Task 3A needs stage 1 and what Task 0a noted, Tasks 9 and 9A need Task 8 as well (a reviewer's own thinking switch; `Takeover` and `InstructionFiles`), and the skills part of 9A and Tasks 39 to 43 need Task 10. Nothing of stage 1 or 2 waits for the second stage. Tasks 40 and 41 change what Task 10 built.
@@ -1496,7 +1496,7 @@ A later task that gives a wrapper a skill mode (42, 49) adds its setup to the li
 - [ ] Part P only: try the points of the Windows table that no earlier run covered (Ctrl+C mid run, the outside-path flag).
 - [ ] Both parts share one Claude login, so their use adds up: note the 5-hour and weekly use (`/usage`) once for both, with nothing else using the account.
 - [ ] The owner names the setups. Each climbs the ladder from tier 1, lowest level first; a setup is run with skills, and with a reviewer, as the owner picks from the results so far and from the review test (`-- --review-test <models>`). A setup goes to Part C if all its models are Claude, otherwise to Part P.
-- [ ] Tasks 40 to 50, 59 to 69 and 76 to 78 are done first. A setup with skills uses the handoff unless it names `+skills-continuous`; a Claude model with skills is run once with each.
+- [ ] Tasks 40 to 50, 59 to 69 and 76 to 79 are done first. A setup with skills uses the handoff unless it names `+skills-continuous`; a Claude model with skills is run once with each.
 - [ ] The owner names the setups of the spec test too. Each part runs `-- --spec-test <setups>` for its own, before its `--judge`.
 - [ ] Each part, in the session or computer that ran it: `-- --judge`, then `-- --report`. The judge is Fable at high on both sides; a cloud batch is graded in the session that ran it, and its results are gone with that container (README, "In a cloud session"), so the report is taken there before it ends.
 - [ ] Each part: note its use again and add one line to the README with what the part used of the limits; commit `<KEY> Model benchmark: full run` once, for both parts' notes. No result files are committed.
@@ -2539,6 +2539,32 @@ Assert_the_brief_says_to_keep_every_criterions_number_and_words()
 ```
 
 - [ ] Commit `<KEY> Model benchmark: keep the approved criteria`.
+
+### Task 79: The judge checks the findings on clean cases (criteria 29 and 56)
+
+Done after Task 73 and before Task 74. No run or review is made again: the judge is in no key.
+
+**Files:**
+- Create: `../judge-clean-findings.md`, `Judging/CleanFindingChecks.cs`; test `CleanFindingChecksTests.cs`
+- Modify: `Judging/{FindingMatches,Report,JudgeCommand}.cs`, `../README.md`
+
+**Interfaces:**
+- Consumes: the stored reviews of clean cases, and what each case shows.
+- Produces: per finding valid or not; `ReviewFigures` counts false alarms and "Not clean" with a valid finding apart.
+
+- [ ] Tests:
+
+```csharp
+Assert_only_critical_and_important_findings_of_clean_cases_are_checked()
+Assert_a_checked_finding_is_not_asked_again()
+Assert_a_not_clean_answer_with_a_valid_finding_is_not_rejected()
+Assert_a_not_clean_answer_with_no_valid_finding_is_a_false_alarm()
+Assert_a_failed_review_of_a_clean_case_stays_rejected()
+Assert_a_review_with_an_unchecked_finding_is_not_yet_judged()
+Assert_the_report_shows_false_alarms_and_valid_findings_apart()
+```
+
+- [ ] Commit `<KEY> Model benchmark: check findings on clean cases`.
 
 ## After the last task
 
