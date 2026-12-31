@@ -11,7 +11,7 @@ Fresh subagents review, never the author. Only the user can waive a review; a pr
 
 1. Run one pass.
 2. No Critical or Important finding: the review is clean. Fix the open Minor ones, in one commit, and stop.
-3. Else fix all of them and the open Minor ones, in one commit, then run a `fix` pass, unless the fix is applied word for word as proposed ("The loop"). Go back to 2.
+3. Else fix the Critical, Important and open Minor findings, in one commit, then run a `fix` pass, unless the fix is applied word for word as proposed ("The loop"). Go back to 2.
 
 At most 5 passes for one review, `fix` passes included: a limit, not a goal, so never run a pass only to reach a number. Later commits get a pass of their own ("The loop").
 
@@ -83,7 +83,7 @@ CI takes longer than a review, so no review waits for it, and reviewers never co
 
 `(cd tools/pr-status && dotnet run PrStatus.cs)` shows the state of all open pull requests; it reads both comments by the commit they name.
 
-- A PR is ready only with a clean review and these comments on it. When the review is clean and the last commit's push has passed, post both once: the **review result** (final, combined or docs review) with the acceptance criteria table, one row per criterion, and **Proof of testing**. The criteria stand in the review comment, the runs in the proof.
+- Except under the exact-text rule, a PR is ready only with a clean review and these comments on it. When the review is clean and the last commit's push has passed, post both once: the **review result** (final, combined or docs review) with the acceptance criteria table, one row per criterion, and **Proof of testing**. The criteria stand in the review comment, the runs in the proof.
   - A change under the exact-text rule ("Docs changes") gets only the Proof of testing.
   - A design document without code gets only the spec review: it must be clean, and there is no table.
   - A pass that is not clean gets no comment of its own: its findings go into that one table with their status.

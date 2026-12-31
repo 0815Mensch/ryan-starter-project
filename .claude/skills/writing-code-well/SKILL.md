@@ -20,7 +20,7 @@ A review should confirm the work, not finish it. coding-guidelines says how the 
 - Before reading a large diff or other long output, check its size (`git diff --stat`, a line count) and read only what you need.
 - Write the failing test first, except for code no test can reach, and see it fail locally before making it pass: never push a commit that fails on purpose, each red CI run mails the user.
 - Keep logic apart from the UI and outside systems, so it can be tested without them.
-- All code is C# and .NET, throwaway scripts too; except Python in tools/local-bridge, and git hooks, setup scripts and CI scripts may be shell.
+- All code is C# and .NET, throwaway scripts too. Exceptions: Python in tools/local-bridge; git hooks, setup scripts and CI scripts may be shell.
 - A design on main is approved: never leave it marked draft or not approved.
 - Push only through the pre-push hook ("The full check"); run `./install.sh` if `$(git rev-parse --git-path hooks)/pre-push` is missing. Never `--no-verify`: fix what it refuses.
 - A pull request that adds a document (`.md`, also under `specs/`) links it in `docs/README.md` or `docs/wiki/`.
@@ -63,7 +63,7 @@ For everything the user sees:
 A test is useful if it fails for a mistake someone could really make and that would hurt the user, such as wrong results or lost files.
 
 - No tests of getters, constants, the framework, or text repeated from the code; none for the count or for coverage. Remove a test that proves nothing.
-- Edges: empty, first, last, exactly at a limit, twice, wrong order, interrupted halfway, broken or newer file, large values, rounding.
+- Think through the edges: empty, first, last, exactly at a limit, twice, wrong order, interrupted halfway, broken or newer file, large values, rounding.
 - Code that deletes files has near-miss tests: files that almost match must survive.
 - Every fixed bug gets a regression test that fails without the fix. If it can only be seen by hand, say so in the PR instead of faking a test.
 - Screens get visual regression tests where the UI framework can render headless: compared with an approved picture in the repo. A changed picture is shown in the PR and approved by the user.
