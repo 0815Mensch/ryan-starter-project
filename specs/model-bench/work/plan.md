@@ -2864,3 +2864,40 @@ Assert_the_report_shows_the_minutes_per_run()
 - [ ] **Step 3:** implement; the same run and the existing tests above pass.
 - [ ] **Step 4:** README, "The report": one line on the two additions.
 - [ ] **Step 5:** commit `SFGR-645: The report shows how full each local run's context got`.
+
+## SFGR-662: context size of local models
+
+Small change, one PR. Paths are below `tools/model-bench/`.
+
+**Design:**
+- `ContextSize` (new, `ModelBench/Local`): the minimum, and `ThrowIfTooSmallAsync(models)`, which loads each local model with `OllamaServer.LoadAsync` and throws one `InvalidOperationException` naming all that are too small. `RunAsync` already prints it as `Stopped: ...`.
+- `CommandLine` calls it before the start check in the calls of setups and stages (their local roles) and the review test, and in the rehearsal before its first run. A later call that starts local sessions does the same.
+
+**Slices:**
+1. The runner refuses a too small context (Task 88) - tests: 66, 67, 68
+
+Task 88 comes before Tasks 63A and 72, which add their calls to its test.
+
+### Task 88: Refuse a too small context (criteria 66 to 68)
+
+The spec test and the spec review test have no command yet: this task does not prove criterion 66 for them, Tasks 63A and 72 do.
+
+**Files:**
+- Create: `ModelBench/Local/ContextSize.cs`
+- Modify: `ModelBench/CommandLine.cs`, `ModelBench/CommandLine.Rehearsal.cs`, `README.md`
+- Test: `ContextSizeTests.cs` (new), `Mocks/MockModelServer.cs` (the loaded size becomes settable)
+- Existing tests: `OllamaServerTests`, `StartCheckCallTests`, `RehearsalTests`
+
+- [ ] **Step 1: Failing tests**
+
+```csharp
+Assert_a_call_stops_before_any_session_when_a_local_model_has_a_small_context() // theory: setup, local reviewer of a Claude writer, screen, review test,
+                                                                                 // rehearsal; names model, size, 64000 and how to set a larger size
+Assert_a_call_runs_with_a_context_of_the_minimum()                              // 64000, part on the processor
+Assert_a_call_of_claude_models_asks_no_model_server()
+```
+
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*ContextSizeTests'`: the new tests fail.
+- [ ] **Step 3:** implement; the same run and the existing tests above pass.
+- [ ] **Step 4:** README, "Local models": the minimum and how to set the size in Ollama.
+- [ ] **Step 5:** commit `SFGR-662: Model benchmark: a run needs a large enough context`.

@@ -833,7 +833,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
   - It sets thinking, writes the setup's model into every request, whatever model the request names, and counts requests, tokens and the largest prompt.
   - It sends every responses call with `truncation: "disabled"`; a call whose prompt and answer together reach the context size is stored as the context limit, since the server may have shifted old text out while answering.
   - The prompt is input plus cached input for Anthropic, input alone (cached included) for responses.
-  - Ollama stays on Windows, its context size set on the server, the same for all; only the proxy talks to it.
+  - Ollama stays on Windows, its context size set on the server; only the proxy talks to it.
 - The sandbox is the boundary for local sessions, the same for all six wrappers: each runs with its own permission questions and its own sandbox off, so none gets a shell list or a hook. Each gets its settings from a folder of its own inside the work folder. Each wrapper's version is pinned in the template.
 - A wrapper without a turn cap is stopped by the runner at the cap.
 - With skills, the copy takes the skills from the repository's `.claude/skills` only. The starter's top-level `skills/` (the originals) and `.agents/skills` (their other copy), which its skill copy change adds, are not copied.
@@ -886,3 +886,11 @@ Claude Code needs nothing more: Task 10's arguments inside the sandbox, with `CL
 - The judge of specs is Fable, which also wrote the approved specs, and may favour specs like its own. Its rubric says wording and order are no error.
 - The spec review cases are specs of three one-line bugs and one change across files: short, so a planted defect may be easy to find.
 - A handoff loses what a session had only in its head; that is what the comparison measures. Its caps are those of a continuous run, so more sessions buy no more room.
+
+**66.**
+- The calls are those that start a session of a local model: named setups and the ladder, `--wrappers-skills`, `--finals`, `--review-test`, `--spec-review-test`, `--spec-test` and `--rehearse`. `--rehearse --list` starts none.
+- The local models are those of the call, in any role. All are loaded and checked before the first session, a Claude writer's too.
+- The size is the one the server names for the loaded model, as the runner reads it for the run key. A server that cannot say stops the call, as it does today.
+- The minimum is one fixed number, 64000. Ollama's 64k setting (65536) passes.
+- The message says to set the context length in the Ollama app's settings or with `OLLAMA_CONTEXT_LENGTH`.
+- A size that changes during a call is not checked again: the run key holds the size (criterion 11).

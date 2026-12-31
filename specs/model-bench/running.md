@@ -5,6 +5,11 @@ Part of the [model-bench spec](spec.md): the tickets, how a setup runs, and the 
 ## Decided by the owner
 
 - A call that the guard refused for a path outside the allowed folders does not reject a run: its grade decides, and the report names the call. (No other refusal ever rejected one.) A path outside the allowed folders that got through, a hole in the guard, throws the run out: it is stored neither as a pass nor as a fail of the model, the report names it as a hole to fix, and the run is made again later. This holds for reference runs and benchmark runs (the user decided on 30 Dec 2026; criterion 12; this replaces that a run with such a path is stored as failed).
+- Context size of local models (31 Dec 2026, SFGR-662): the owner approved criteria 66 to 68.
+  - The minimum is 64000 tokens. The screen and the finals already assume it, the compaction probe tells every wrapper this size, and in an earlier trial `gpt-oss` given 64k reached prompts of 62000 tokens, so less would measure the window and not the model. So Ollama's 32k setting is refused, and a model that allows less than 64000 cannot be benchmarked.
+  - The runner only checks the context size and does not set it: it stays a setting of the model server, and each model may have its own. Setting it from the runner would take a copy of each model in Ollama with a size of its own, under another name and exact ID.
+  - A model partly on the processor at 64000 tokens or more runs: that costs time, not quality, and only quality counts. The report shows the share (criterion 64).
+  - The rehearsal is checked too, so that a too small context does not look like a broken wrapper.
 
 ## Assumptions, for the owner to change
 
@@ -40,3 +45,9 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 Numbers 60 and 61 follow criterion 59.
 - [ ] 60. Given a call of setups that names a setup without skills, then it is refused before any session.
 - [ ] 61. Given a setup on the ladder, the screen round or the finals whose runs with skills there are all stored, and fewer than 1 in 5 of them passed (it fails nearly everything), then the same call also runs it without skills, over the ladder or the tickets and repeats it had with skills, and the report shows both. A setup without a separate reviewer runs without them as one writer session and a fresh self-review session of the same model (criterion 7). Where the setup cannot run without skills (a reviewer, its self-review included, for a local writer whose session cannot be resumed), the report says so instead.
+
+### Context size of local models
+Numbers 66 to 68 follow criterion 65 (SFGR-662).
+- [ ] 66. Given a call that would start a session of a local model (setups, the screen round, the finals, the review test, the spec review test, the spec test, the rehearsal), then before its first session of any model the runner loads each local model of the call, and where one is loaded with fewer than 64000 tokens of context it stops with nothing run or stored. The message names each such model, its loaded size, the minimum and how to set a larger size in Ollama.
+- [ ] 67. Given every local model of a call is loaded with 64000 tokens or more, then the call runs as before, also where part of a model is on the processor.
+- [ ] 68. Given a call with Claude models only, then it needs no model server and runs as before.

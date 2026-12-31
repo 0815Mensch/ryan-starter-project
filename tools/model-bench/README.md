@@ -150,7 +150,9 @@ With `--builds bwrap` the shell of a Claude model may run anything, and commits 
 
     dotnet run --project tools/model-bench/ModelBench -- gpt-oss:20b@nothink+skills --ticket <name>
 
-Any model name that is not one of Claude's is a model that Ollama serves, as writer, as reviewer or as both. Its level is `nothink` (usual) or `think`. Set up [the sandbox](#builds-in-the-sandbox), start Ollama and pull the model first. The context size is the one Ollama runs it with.
+Any model name that is not one of Claude's is a model that Ollama serves, as writer, as reviewer or as both. Its level is `nothink` (usual) or `think`. Set up [the sandbox](#builds-in-the-sandbox), start Ollama and pull the model first.
+
+The context size is the one Ollama runs the model with: you set it on the server, and it may differ between models. It must be at least 64000 tokens, so Ollama's 64k setting passes. Before its first session, a call with a local model loads each of its local models, and where one has less it stops with nothing run or stored and names it. Set a larger size in the Ollama app's settings or with `OLLAMA_CONTEXT_LENGTH`.
 
 Each session of a local model runs in a new sandbox, and so does each fix after a review. The sandbox shares only [the work folder](#the-folder-a-model-works-in) and reaches only the runner's proxy, at port 11500. Inside, nothing is refused: there is no shell list, no guard and no path check. A Claude model in the same setup still runs on this computer, but the build place must be the sandbox: `--builds local` and `bwrap` are refused.
 
@@ -190,6 +192,7 @@ These parts do the work:
 | [QwenLaunch](ModelBench/Sessions/Wrappers/QwenLaunch.cs) | How Qwen Code is started inside: the Responses API, the context size, no memory, no tools for subagents, the web, skills, schedules, worktrees or other sessions |
 | [QwenSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/QwenSkillsLaunch.cs) | The same with skills: the copy's `AGENTS.md` is read, its `.claude/skills` are copied to `.agents/skills` in the home folder, which is emptied first, and the skill tool is on, without the skills that come with Qwen Code. MCP servers are off, also one the copy names. Web and subagent tools stay off |
 | [GooseLaunch](ModelBench/Sessions/Wrappers/GooseLaunch.cs) | How Goose is started inside: the Responses API, the context size, only its developer tools. Two skills that come with Goose stay in its instructions |
+| [ContextSize](ModelBench/Local/ContextSize.cs) | The smallest context size of a local model, checked before a call's first session |
 | [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID, its context size and Ollama's version from Ollama at `127.0.0.1:11434` |
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, counts requests and tokens, and notes a line per request. It serves the Messages and Responses APIs, not the chat API |
 | [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run. The screen and the finals [try the run again](#the-screen), then skip it and go on |

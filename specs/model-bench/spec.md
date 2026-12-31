@@ -94,7 +94,7 @@ The acceptance criteria are in these files, with the decisions and assumptions t
 
 | Area | Criteria |
 |---|---|
-| [Tickets and running](running.md) | 1 to 12, 47, 59 to 61 |
+| [Tickets and running](running.md) | 1 to 12, 47, 59 to 61, 66 to 68 |
 | [Writer with skills](with-skills.md) | 35, 37, 38, 41 |
 | [Reference, judging and report](judging-report.md) | 13 to 16, 57, 58 |
 | [Approved specs and the spec test](spec-test.md) | 48 to 53 |
@@ -102,6 +102,12 @@ The acceptance criteria are in these files, with the decisions and assumptions t
 | [Screen round and finals](wrappers.md) | 18 to 21, 31 to 33, 39, 40 |
 | [Sandbox and builds](sandbox.md) | 22 to 26, 30, 36 |
 | [Records and the campaign](campaign.md) | 42 to 46, 63 to 65 |
+
+### Context size of local models
+Numbers 66 to 68 follow criterion 65 (SFGR-662).
+- [ ] 66. Given a call that would start a session of a local model (setups, the screen round, the finals, the review test, the spec review test, the spec test, the rehearsal), then before its first session of any model the runner loads each local model of the call, and where one is loaded with fewer than 64000 tokens of context it stops with nothing run or stored. The message names each such model, its loaded size, the minimum and how to set a larger size in Ollama.
+- [ ] 67. Given every local model of a call is loaded with 64000 tokens or more, then the call runs as before, also where part of a model is on the processor.
+- [ ] 68. Given a call with Claude models only, then it needs no model server and runs as before.
 
 ## Design
 
@@ -150,3 +156,4 @@ One slice is one task of the [plan](work/plan.md), with the same number, and one
 | 3 | 0a sandbox check; 3A sandbox for builds, `--regrade`; 9 local models; 0b wrapper check; 9A to 9F one wrapper each; 23A first stage; 39 second stage; 40 full workflow; 41 handoff; 42 skills in five wrappers (replaces 38); 43 screen round and finals; 44 one-ticket trial; 45 workflow followed; 46 records of a run; 47 Claude Code's launch; 48 campaign; 49 the finalists' subagents; 24A review cases; 24B review test; 50 the chain's review prompt with skills; 51 bubblewrap with skills; 52 the screen tickets; 54 the rehearsal; 55 the copy's AGENTS.md without the start lines; 56 start check; 58 workflow followed needs the security review and finished reviews; 37 resume for the winners; 59 to 62 the approved spec in writing runs, prompts, workflow followed and judge; 63, 63A, 64 to 67 and 67A the spec test and `--reference-spec`; 68 the 15 approved specs; 69 the 15 new references and review cases; 70 to 75 the spec review test; 76 the order of the review test's leaderboards; 77 the writing leaderboard; 78 the check of the approved criteria; 79 the check of the findings on clean cases; 80 what the screen tickets test; 87 context, graphics card and time of a run | 3, 4, 7 to 11, 13 to 15, 17 to 35, 37 to 57, 58, 63 to 65 |
 | 4 | The review test and spec review test runs (their tasks are in stage 3) | 27 to 29, 34, 54 to 56 |
 | Last | 36 the full run and the comparison | all |
+| SFGR-662 (belongs to stage 3) | 88 a run refuses a too small context | 66 to 68 |
