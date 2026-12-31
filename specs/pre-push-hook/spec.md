@@ -118,20 +118,25 @@ all other tests, such as those of the repository's own rules and skills, always 
 
 ### A push to the starter leaves the slow tests to CI
 
-The starter is `0815Mensch/ryan-starter-project`, with owner and name compared without case. The slow tests are those
-of the check, the Python tests of `tools/local-bridge`, the tests of the model benchmark, of the Jira, PR status,
-open-PR check and wait-job tools, and the tool folder tests.
+The starter is the GitHub repository `0815Mensch/ryan-starter-project`. A push goes to it only if its URL is on
+`github.com`, by `https` (also with a user in it), `ssh://git@` or `git@`, with that owner and name, compared without
+case, with or without `.git` or a last `/`. Any other URL, also a proxy's or a local path, is another repository. The
+slow tests are those of the check, the Python tests of `tools/local-bridge`, the tests of the model benchmark, of the
+Jira, PR status, open-PR check and wait-job tools, and the tool folder tests.
 
 - [ ] 48. Given a push of a branch other than `main` to the starter, from a computer that is not Windows, when its
   check runs, then the slow tests do not run, and one line of the output names those of them that 40 to 43 would have
   run. Shellcheck, restore, lock files, build and all other due tests run.
-- [ ] 49. Given a push to another repository, also from a copy of the starter's files, a push to `main`, a push from
-  Windows (CI has no Windows, and some tests run only there), a check started by hand, or `CHECK_ALL_TESTS` set, when
-  the check runs, then no test is left to CI.
+- [ ] 49. Given a push to another repository, also from a copy of the starter's files, a push to `main` or of a tag, a
+  push from Windows (CI has no Windows, and some tests run only there), a check started by hand, or `CHECK_ALL_TESTS`
+  set, when the check runs, then no test is left to CI.
 - [ ] 50. Given a check that left a test to CI, then it does not count as a pass for 30 and 34.
-- [ ] 51. The skills say that for the tests a push left to CI, a CI run that is green on the head commit is the proof,
-  that without one the whole check is run by hand before the pull request is called ready, and that the pull request is
-  not merged before CI is green on its head commit.
+- [ ] 51. The skills say, for the starter only, that for the tests a push left to CI a CI run that is green on the head
+  commit is the proof. The author calls the pull request ready without waiting for that run, and runs the whole check
+  by hand only when the head commit gets no CI run, as with `[skip ci]`.
+- [ ] 52. The skills say, for the starter only, that no pull request is merged, by a session or on a session's advice,
+  before CI is green on its head commit, also with `[skip ci]`.
+- [ ] 53. Given a push of 48 with every test due, on 4 processors, then its check takes under 1 minute.
 
 ## Plan
 
@@ -142,8 +147,11 @@ One slice. Existing tests: `.githooks/test-check.sh`, `.githooks/test-pre-push.s
 2. `.githooks/check` reads and unsets the variable, so that no test inherits it. When it names the starter (48, 49), it
    adds the slow tests that are due to the skipped ones and records no pass (50).
 3. Tests: `.githooks/test-check-quick-push.sh`, read by `test-check.sh` (48 to 50), and cases in `test-pre-push.sh`.
-4. Skills and wiki (51): writing-code-well, reviewing-work, merging.md, review-pass, coordinating-subagents,
-   `docs/wiki/testing.md`. CI needs no change: it runs every part with `CHECK_ALL_TESTS`.
+4. Skills and wiki (51, 52): writing-code-well, reviewing-work, comment-layouts, merging.md, review-pass,
+   coordinating-subagents, `docs/wiki/testing.md`. The setup guide is about copies, which keep the whole check, so it
+   stays. CI needs no change: it runs every part with `CHECK_ALL_TESTS`.
+5. Measure the push check before and after on 4 processors (53). The PR gets both times and the list of the tests the
+   push leaves out, each with the CI part that runs it.
 
 ### Shellcheck
 
