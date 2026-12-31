@@ -50,8 +50,7 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
         return last.Verdict switch
         {
             ReviewVerdict.NotClean when last.Rounds < inputs.MaxReviews => AfterReview.FixAndReview,
-            ReviewVerdict.Clean when ReviewFindings.Read(findings).Any(found => found.Severity == Severity.Minor)
-                => AfterReview.FixAndStop,
+            ReviewVerdict.Clean when ReviewFindings.HasMinor(findings) => AfterReview.FixAndStop,
             _ => AfterReview.Stop,
         };
     }

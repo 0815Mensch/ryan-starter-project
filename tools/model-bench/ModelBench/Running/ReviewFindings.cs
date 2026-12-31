@@ -11,6 +11,12 @@ public static partial class ReviewFindings
             match.Groups["text"].Value.Trim())),
     ];
 
+    public static bool HasMinor(string text) =>
+        Read(text).Any(found => found.Severity == Severity.Minor && !NoFindingPattern().IsMatch(found.Text));
+
+    [GeneratedRegex(@"^\W*(findings\W*)?none\W*$", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
+    private static partial Regex NoFindingPattern();
+
     [GeneratedRegex(
         @"^[ \t*_-]*(findings[*_]*:[*_]*[ \t]*)?(\d+[.)][ \t*_]*)?"
         + @"(?<severity>critical|important|minor)\b[*_]*:?[*_]*[ \t]*(?<text>[^\s*].*)$",

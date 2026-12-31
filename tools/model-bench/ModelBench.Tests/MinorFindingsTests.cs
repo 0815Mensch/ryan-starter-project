@@ -71,6 +71,19 @@ public sealed class MinorFindingsTests
         Assert.Equal(nameof(ReviewVerdict.Unreadable), result.ReviewVerdict);
     }
 
+    [Theory]
+    [InlineData("- Minor: none")]
+    [InlineData("Minor findings: none.")]
+    [InlineData("**Minor:** (None)")]
+    public async Task Assert_a_minor_line_that_says_none_starts_no_session(string line)
+    {
+        using MockReviewedRun run = new MockReviewedRun($"Findings:\n{line}\n\nVerdict: Clean");
+
+        await run.RunToResultAsync();
+
+        Assert.Single(run.WriterCalls);
+    }
+
     [Fact]
     public async Task Assert_the_next_writer_gets_the_minor_findings_and_no_review_follows()
     {
