@@ -27,6 +27,8 @@ public sealed class MockModelServer : IAsyncDisposable
 
     private readonly ConcurrentQueue<MockAnswer> _answers;
 
+    private readonly int _loadedContextSize;
+
     private readonly ConcurrentQueue<ReceivedRequest> _requests = new ConcurrentQueue<ReceivedRequest>();
 
     private readonly Action<ReceivedRequest> _tell;
@@ -40,6 +42,7 @@ public sealed class MockModelServer : IAsyncDisposable
         _application = application;
         _answers = new ConcurrentQueue<MockAnswer>(start.Answers);
         _tell = start.Tell;
+        _loadedContextSize = start.LoadedContextSize;
     }
 
     public Uri Address => new Uri(_application.Urls.First());
@@ -99,12 +102,12 @@ public sealed class MockModelServer : IAsyncDisposable
             : RefuseAsync(context, HttpStatusCode.NotFound, $"model '{model}' not found");
     }
 
-    private static Task ListRunningAsync(HttpContext context) =>
+    private Task ListRunningAsync(HttpContext context) =>
         context.Response.WriteAsync($$"""
             {"models":[
-              {"name":"{{Model}}","digest":"{{Digest}}","context_length":{{ContextSize}},
+              {"name":"{{Model}}","digest":"{{Digest}}","context_length":{{_loadedContextSize}},
                "size":{{Bytes}},"size_vram":{{GraphicsBytes}}},
-              {"name":"toolshed:latest","digest":"{{Digest}}","context_length":{{ContextSize}},
+              {"name":"toolshed:latest","digest":"{{Digest}}","context_length":{{_loadedContextSize}},
                "size":{{Bytes}}}
             ]}
             """);
@@ -123,7 +126,10 @@ public sealed class MockModelServer : IAsyncDisposable
     }
 }
 
-public sealed record MockStart(IReadOnlyList<MockAnswer> Answers, int Port, Action<ReceivedRequest> Tell);
+public sealed record MockStart(IReadOnlyList<MockAnswer> Answers, int Port, Action<ReceivedRequest> Tell)
+{
+    public int LoadedContextSize { get; init; } = MockModelServer.ContextSize;
+}
 
 public sealed record ReceivedRequest(string Path, string Body)
 {

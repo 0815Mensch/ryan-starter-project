@@ -1,5 +1,8 @@
 using ModelBench.Authoring;
+using ModelBench.Local;
 using ModelBench.Running;
+using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
 
 namespace ModelBench;
 
@@ -16,6 +19,14 @@ public sealed partial class CommandLine
                 + string.Join(", ", unskilled));
         }
     }
+
+    private static IEnumerable<ModelChoice> ListModels(IEnumerable<Setup> setups) =>
+        setups.SelectMany(setup => setup.Reviewer is WithReviewer reviewer
+            ? [setup.Writer, reviewer.Model]
+            : new[] { setup.Writer });
+
+    private Task ThrowIfContextTooSmallAsync(IEnumerable<ModelChoice> models, LocalModels local) =>
+        ContextSize.ThrowIfTooSmallAsync(models, model => local.LoadAsync(model, resolveModelAsync));
 
     private static RunCommand CheckSetups(RunCommand command)
     {

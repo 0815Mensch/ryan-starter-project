@@ -24,6 +24,7 @@ public sealed partial class CommandLine
 
         RunOptions options = CreateOptions(apart, files);
         using LocalModels models = new LocalModels(ModelServer);
+        await ThrowIfContextTooSmallAsync([call.Model], models);
         ISessionRunner runner = CreateRunner(hasLocalModel: true, models, files);
         TicketRun run =
             new TicketRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
