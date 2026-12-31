@@ -206,6 +206,7 @@ The spec score (SFGR-619):
     - for a setup with skills its review method and each run's number of reviews (reviewer sessions of a handoff, review subagents of a continuous run; their tokens count to the reviewer in a handoff, to the writer otherwise, and a figure for the whole run adds them up),
     - mean blind score beside the reference's score,
     - mean spec score (criterion 14) in a column of its own, `Spec score`, over the row's scored runs, passed or not; always followed by how many are scored of those with a spec, and the row's runs, as in `4.5 (6 of 7 scored, 9 runs)`, with `-` as the mean while none is scored; only `-` for a setup without skills and for a row where no run has a spec,
+    - under a table with a spec score, the line "Spec score: how faithfully the spec keeps the ticket, whose acceptance criteria are already written; not how well a writer finds criteria.",
     - and per role (a subagent counts to the session that started it) and model the input, output, cache-write and cache-read tokens per run, and their weighted figure: Claude Code's cost at API prices, as a measure of usage (none for local models).
 - Below the tables it names, per run, the calls with a path outside the folder that were refused or have no result, and per hole in the guard (criterion 12) the calls that got through, for benchmark runs, reference runs and reviews of the review test.
 - The README says how to relate it to the limits: read them before and after one large batch with nothing else using the account.
