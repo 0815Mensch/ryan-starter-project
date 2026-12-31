@@ -33,9 +33,9 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 
 | Stage | Tasks, in order | Ends with | Needs |
 |---|---|---|---|
-| 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026; it now also waits for what Task 23R names) | Any computer with Claude Code signed in |
+| 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026; it now also waits for what Task 23R names, Tasks 82 to 86 among them) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 and 81 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
-| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 54, 55, 56, 58, then 59 to 63, 63A, 64 to 67, 67A, 78, 68 (the user approves the specs), 69, then 80, 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened with skills, the best compared with 3 runs, one winner, and the two review methods compared | The PC with `sbx` and Ollama |
+| 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 54, 55, 56, 58, then 59 to 63, 63A, 64 to 67, 67A, 78, 68 (the user approves the specs), 69, then 80, 82 to 86, 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened with skills, the best compared with 3 runs, one winner, and the two review methods compared | The PC with `sbx` and Ollama |
 | 4 | The review test and spec review test runs; their tasks are done in stage 3 (24A, 24B, 50; 70 to 75 after Task 68; 79 after Task 73 and before Task 74; 76 after Task 74); 77 is done before Task 36 | The review test, with skills, and the spec review test | The PC for local models |
 | Last | 36, in two parts that may run side by side: C (cloud, all-Claude setups, `--builds bwrap`) and P (PC, setups with a local model) | The full run and Fable's comparison | P: the PC. C: a cloud session |
 
@@ -64,7 +64,7 @@ They move into the spec at finalize where they define behavior.
 - The record is `bench-results/winner-skills.txt`, written by the finals; the reports are `screen.md` and `finals.md`.
 - A wrapper found unable to give subagents (Task 49) is added to `TwoBest.WithoutSubagents`, in code; the finals then run no continuous worker for it.
 - The owner's decisions from the design review (30 Dec 2026) are in the spec, "Decided by the owner"; the tasks they add or change are listed before Task 40.
-- The first run (Task 23R) is `haiku@low` and `sonnet@low`; the owner may name others.
+- The first run (Task 23R) is `haiku@low+skills` and `sonnet@low+skills`; the owner may name others.
 - The user decided (31 Dec 2026, SFGR-620): the spec test is separate from the writing test (spec, "Writing and spec are tested apart"; Tasks 59 to 69). It replaces the spec score of SFGR-619, which was never merged.
 - The user decided (31 Dec 2026, SFGR-620), after reviewing that change: the spec judge is blind, the spec test runs only with skills and has its own leaderboard, and spec review is a test of its own with its own leaderboard (spec, "Decided by the owner"; Tasks 63 to 67A and 70 to 75). The code review test and the writing test get ordered leaderboards too (Tasks 76 and 77).
 
@@ -739,13 +739,13 @@ Story: a member holds at most 3 tools, open loans and reservations together, whe
 
 ### Task 23R: The first run (choice A, decided 27 Dec 2026)
 
-No pull request. Needs every task of stage 1 merged; since 31 Dec 2026 also Tasks 59, 60, 63 to 65 and the specs of its four tickets from Task 68; and a computer with Claude Code signed in, the .NET SDK and git: a cloud session (README, "In a cloud session"). Builds, tests and the models' shell run in bubblewrap there.
+No pull request. Needs every task of stage 1 merged; since 31 Dec 2026 also Tasks 59, 60, 63 to 65, the specs of its four tickets from Task 68 and Tasks 82 to 86; and a computer with Claude Code signed in, the .NET SDK and git: a cloud session (README, "In a cloud session"). Builds, tests and the models' shell run in bubblewrap there.
 
 - [ ] `apt-get update && apt-get install -y bubblewrap` and `dotnet restore tools/model-bench/project/Toolshed.slnx`.
 - [ ] `sh .githooks/check`, then `-- --self-test --builds bwrap`. Expected: the four first tickets `Ready`.
 - [ ] Note the 5-hour and weekly use (`/usage`), with nothing else using the account if that can be arranged.
-- [ ] `-- haiku@low --ticket 1-1-due-day-fee --repeats 1 --builds bwrap`; read `result.json`, the transcript and `check.log`. Stop here and report if the run is not a plain pass or a plain fail of the model: a fault of the runner is fixed first.
-- [ ] `-- haiku@low sonnet@low --ticket <name> --repeats 3 --builds bwrap` for each of `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`: 24 sessions, of which the run above is one. Note the use again.
+- [ ] `-- haiku@low+skills --ticket 1-1-due-day-fee --repeats 1 --builds bwrap`; read `result.json`, the transcript and `check.log`. Stop here and report if the run is not a plain pass or a plain fail of the model: a fault of the runner is fixed first.
+- [ ] `-- haiku@low+skills sonnet@low+skills --ticket <name> --repeats 3 --builds bwrap` for each of `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`: 24 runs, of which the run above is one. Note the use again.
 - [ ] `-- --report`. Report to the owner: the table, what the run used of the limits, and every fault of the runner it showed. No result files are committed.
 
 These results are stored under `bench-results/runs-bwrap/`, stand beside later sandbox results, and are neither added to them nor graded again by `--regrade`. A later change to the shell list, grading rules or prompts makes them outdated; Task 10 changes the shell list. So the run is a trial: what stays of it is the report to the owner.
@@ -2630,7 +2630,7 @@ Assert_a_clean_first_review_ends_the_loop()                              // exis
 
 ## SFGR-642: coding runs and the code review test with skills only
 
-One pull request, Tasks 82 to 86 in this order; `<KEY>` is SFGR-642. Where an earlier task says otherwise, these tasks are the rule. Paths are below `tools/model-bench/`; source files are in `ModelBench/`, tests in `ModelBench.Tests/`.
+One pull request, Tasks 82 to 86 in this order; `<KEY>` is SFGR-642. Where an earlier task says otherwise, these tasks are the rule. They come before every benchmark run not yet made: Task 23R, the Task 44 trial, the screen runs, the finals run and Task 36. Paths are below `tools/model-bench/`; source files are in `ModelBench/`, tests in `ModelBench.Tests/`.
 
 ### Design
 
@@ -2656,10 +2656,10 @@ One pull request, Tasks 82 to 86 in this order; `<KEY>` is SFGR-642. Where an ea
 **Files:**
 - Modify: `ModelBench/CommandLine.cs` (usage text too)
 - Test: `ModelBench.Tests/CommandLineTests.cs`
-- Existing tests: every call of `CommandLine.Parse` or `RunAsync` that names a setup without skills, in `CommandLineTests`, `StartCheckCallTests`, `LocalCommandLineTests`, `FirstStageTests`, `CampaignTests`, `ReferenceTests`, `LaunchCheckTests`
+- Existing tests: `BubblewrapRun.cs` (it calls with `haiku`) and every call of `CommandLine.Parse` or `RunAsync` that names a setup without skills, in `CommandLineTests`, `StartCheckCallTests`, `LocalCommandLineTests`, `FirstStageTests`, `CampaignTests`, `ReferenceTests`, `LaunchCheckTests`
 
 **Interfaces:**
-- Produces: the refusal, made before the setups are completed (so no other refusal comes first) and only for `BenchTask.Runs`.
+- Produces: the refusal, made before the setups are completed (so no other refusal comes first), only for `BenchTask.Runs`, and only of `command.Setups`, the ones named on the command line, never of a stage's own.
 
 - [ ] **Step 1:** failing tests:
 
@@ -2684,7 +2684,7 @@ Assert_one_setup_without_skills_refuses_the_whole_call()                     // 
 - Create: `Running/StageCall.cs`, `ModelBench.Tests/ScreenTests.cs` (what still holds of the two deleted classes)
 - Modify: `Running/{StageRuns,StageArguments,StageRecords,Finals,FinalsStanding}.cs`, `StageCommand.cs`, `CommandLine.cs`, `Judging/{StageReport,FinalsReport,FinalsWinner}.cs`, `Sessions/Setup.cs`, `Sessions/Wrappers/Wrapper.cs`, `Running/ReviewTest.cs`
 - Test: `ScreenTests.cs`, `FinalsTests.cs`, `FinalsReportTests.cs`, `StageReportTests.cs`, `Mocks/MockFinals.cs`
-- Existing tests: `LocalCommandLineTests` (first stage by command line), `SetupTests`, `ReviewTestTests` (winner files)
+- Existing tests: `LocalCommandLineTests` (first stage by command line), `SetupTests`, `WrapperSetupTests` (`Winners`), `CampaignTests` (`NamedStage`, `FirstStage`), `JudgeReportTests` (`StageRecords.WinnerFile`), `SlowestClassesFirst` (names `FirstStageTests`), `ReviewTestTests` and `ReviewTestTests.Chain` (winner files)
 
 **Interfaces:**
 - Produces:
@@ -2709,7 +2709,7 @@ Assert_the_finals_report_puts_handoff_and_continuous_side_by_side()          // 
 
 - [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*ScreenTests' --filter-class '*FinalsTests'`: the build fails or the new tests fail.
 - [ ] **Step 3: Implement.** The missing-result message says `Run the screen (--wrappers-skills) first.` The finals report's intro names the two review methods only. The review test takes the one winner.
-- [ ] **Step 4:** run the classes above plus `*FinalsReportTests`, `*StageReportTests`, `*LocalCommandLineTests`, `*SetupTests`, `*ReviewTestTests` to green.
+- [ ] **Step 4:** run the classes above plus `*FinalsReportTests`, `*StageReportTests`, `*LocalCommandLineTests`, `*SetupTests`, `*ReviewTestTests`, `*CampaignTests`, `*JudgeReportTests` to green.
 - [ ] **Step 5:** commit `SFGR-642: The screen and the finals run with skills only`.
 
 ### Task 84: The fallback on the screen and in the finals (criteria 61, 20, 40)
@@ -2727,7 +2727,8 @@ Assert_the_finals_report_puts_handoff_and_continuous_side_by_side()          // 
   - `static class Fallback`: `static bool IsDue(int successes, int attempts)` = `successes * 5 < attempts`. Tasks 85 and 86 use it.
   - `PlannedRuns.RunAsync(IReadOnlyList<ScheduledRun>) : Task<IReadOnlyList<string>>` (one line per run that stored nothing) and `static string PlannedRuns.DescribeStoredNothing(IReadOnlyList<string>)`, so one report has one such block.
   - `ScreenFallback.List(StageCall, IReadOnlyList<RunResult> current, IReadOnlyList<Ticket>) : IEnumerable<ScheduledRun>`: per wrapper and model with all four screen runs current and due, the four tickets, repeat 1.
-  - `FinalsStanding.FellBack : IReadOnlyList<FinalsPair>`, `record FinalsPair(Wrapper Wrapper, ModelChoice Model)`; `ListRepeats` of `WithoutSkills` is all three for a pair that fell back, else none.
+  - `record FinalsPair(Wrapper Wrapper, ModelChoice Model)`; `FinalsStanding.FellBack` and `ScreenFellBack`, both `IReadOnlyList<FinalsPair>`: due in the finals, and due on the screen (`ScreenFallback.List`). `ListRepeats` of `WithoutSkills` is all three for a pair in `FellBack`, else the screen's repeat for a pair in `ScreenFellBack` (skipped models too), else none.
+  - `Finals` makes the keys of the screen's fallback runs too, so only current ones show; it does not make a missing one for a pair that did not fall back in the finals (the screen does), and `HasEveryRun` counts runs without skills only for `FellBack`.
   - `FinalsFallback.ListDue(FinalsStanding) : IReadOnlyList<FinalsPair>`: finalist and model not skipped, whose complete handoff runs or complete continuous runs are due.
 
 - [ ] **Step 1:** failing tests:
@@ -2746,10 +2747,12 @@ Assert_a_skipped_model_gets_no_fallback_in_the_finals()
 Assert_the_screens_run_without_skills_counts_as_the_first_of_3()
 Assert_a_second_call_makes_no_fallback_run_twice()
 Assert_the_finals_report_shows_the_runs_without_skills_apart_and_picks_no_winner_from_them()
+Assert_the_finals_report_shows_a_skipped_models_screen_runs_without_skills()
+Assert_the_finals_report_shows_a_screen_only_fallback_with_1_run_per_ticket()
 ```
 
 - [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*FallbackTests' --filter-class '*ScreenFallbackTests' --filter-class '*FinalsFallbackTests'`: fail.
-- [ ] **Step 3: Implement.** Screen report: after the table, `## Without skills` with `Each of these failed nearly everything with skills. These runs count in no order.` and a table of the same columns, `Passed` and no `Reviews`; its runs also count to the version and first-request notes. Finals report: under a fallen-back pair's table, `Without skills, apart from the figures above:` and a table `Figure | Without skills`.
+- [ ] **Step 3: Implement.** Screen report: after the table, `## Without skills` with `Each of these failed nearly everything with skills. These runs count in no order.` and a table of the same columns, `Passed` and no `Reviews`; its runs also count to the version and first-request notes. Finals report: under the table of a pair with runs without skills to show, `Without skills, apart from the figures above:` and a table `Figure | Without skills`.
 - [ ] **Step 4:** run those three classes and the existing ones to green.
 - [ ] **Step 5:** commit `SFGR-642: A wrapper that fails nearly everything also runs without skills`.
 
