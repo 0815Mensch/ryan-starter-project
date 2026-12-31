@@ -33,17 +33,31 @@ jobs:
         part: [rest, bench, bench-builds]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: |
+        with:
+          # The next step compares the two parents of the checked out commit.
+          fetch-depth: 2
+      # On a pull request into main that changes nothing the benchmark tests read, their two parts stop here.
+      - id: bench
+        if: matrix.part != 'rest'
+        env:
+          CHECK_BENCH_PR_HEAD: ${{ github.base_ref == 'main' && github.event.pull_request.head.sha || '' }}
+        run: |
+          skipped=$(sh .githooks/select-tests.sh)
+          echo "skipped=$skipped" | tee -a "$GITHUB_OUTPUT"
+      - if: steps.bench.outputs.skipped != 'model-bench'
+        run: |
           sudo mount --types tmpfs --options mode=1777,nosuid,nodev tmpfs /tmp
           findmnt --types tmpfs /tmp
-      - if: matrix.part == 'bench-builds'
+      - if: steps.bench.outputs.skipped != 'model-bench' && matrix.part == 'bench-builds'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --unshare-all --unshare-user --ro-bind / / true
-      - run: ./install.sh
-      - run: sh .githooks/check ${{ matrix.part }}
+      - if: steps.bench.outputs.skipped != 'model-bench'
+        run: ./install.sh
+      - if: steps.bench.outputs.skipped != 'model-bench'
+        run: sh .githooks/check ${{ matrix.part }}
 
   # Projects require the check `build` on main. A skipped job counts as passed, so this one always runs.
   build:

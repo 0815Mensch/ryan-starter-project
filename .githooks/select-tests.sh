@@ -50,7 +50,26 @@ list_inputs() {
         .claude/hooks/block-merge.sh \
         src/Starter.Core/Greeting.cs
       ;;
-    model-bench) printf '%s\n' 'tools/model-bench/* tools/shared/* .github/workflows/ci.yml' ;;
+    model-bench)
+      printf '%s\n' \
+        'tools/model-bench/*' \
+        'tools/shared/*' \
+        'tools/wait-job/*' \
+        'tools/pr-status/*' \
+        'tools/Directory.*' \
+        tools/.editorconfig \
+        tools/.globalconfig \
+        tools/global.json \
+        tools/nuget.config \
+        tools/NuGet.config \
+        tools/NuGet.Config \
+        '.claude/*' \
+        .githooks/install \
+        .githooks/pre-push \
+        .github/workflows/ci.yml \
+        CLAUDE.md \
+        AGENTS.md
+      ;;
     jira) printf '%s\n' "tools/jira/* $starter_tool_inputs" ;;
     pr-status) printf '%s\n' "tools/pr-status/* $starter_tool_inputs" ;;
     check-open-prs) printf '%s\n' "tools/check-open-prs/* .githooks/* $starter_tool_inputs" ;;
@@ -77,6 +96,13 @@ list_changed_files() {
   ! printf '%s\n' "$marked_files" | grep --quiet '^[^H]' || return 1
   git -c core.quotePath=false diff --no-renames --name-only refs/remotes/origin/main -- || return 1
   git -c core.quotePath=false ls-files --others --exclude-standard
+}
+
+# For CI: GitHub checks out a pull request as a merge, so HEAD^2 is its head and HEAD^1 its base.
+list_pull_request_files() {
+  merged_head=$(git rev-parse --verify --quiet 'HEAD^2') || return 1
+  [ "$merged_head" = "$CHECK_BENCH_PR_HEAD" ] || return 1
+  git -c core.quotePath=false diff --no-renames --name-only 'HEAD^1' HEAD --
 }
 
 list_ignored_inputs() {
@@ -109,17 +135,23 @@ is_any_changed() {
   return 1
 }
 
-[ -z "${CHECK_ALL_TESTS-}" ] || exit 0
+# CHECK_BENCH_PR_HEAD lets CI skip the benchmark tests alone, although it sets CHECK_ALL_TESTS.
+if [ -n "${CHECK_BENCH_PR_HEAD-}" ]; then
+  list_files=list_pull_request_files skippable_tests=model-bench
+else
+  [ -z "${CHECK_ALL_TESTS-}" ] || exit 0
+  list_files=list_changed_files skippable_tests=$all_tests
+fi
 changed_files=$(mktemp)
 trap 'rm -f "$changed_files"' EXIT
 trap 'exit 1' INT TERM
-list_changed_files >"$changed_files" || exit 0
+"$list_files" >"$changed_files" || exit 0
 [ -s "$changed_files" ] || exit 0
 ! grep --quiet '^"' "$changed_files" || exit 0
 
 skipped_tests=
 # The lists are split on purpose: one word per test or pattern.
-for test_name in $all_tests; do
+for test_name in $skippable_tests; do
   inputs=$(list_inputs "$test_name")
   ignored_inputs=$(list_ignored_inputs "$test_name")
   # shellcheck disable=SC2086

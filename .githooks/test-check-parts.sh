@@ -41,4 +41,16 @@ parts_in_ci=$(sed -n 's/^ *part: \[\(.*\)\]$/\1/p' "$here/../.github/workflows/c
 says "unknown part 'benhc': want $parts_in_ci or nothing"
 [ ! -s "$DOTNET_LOG" ] || fail 'an unknown part: dotnet ran'
 
+skip_guard="if: steps.bench.outputs.skipped != 'model-bench'"
+ci_file=$here/../.github/workflows/ci.yml
+grep -A1 -x '      - id: bench' "$ci_file" | grep -qx "        if: matrix.part != 'rest'" ||
+  fail 'CI: want a step that may skip only the parts of the model benchmark'
+unguarded_steps=$(awk -v guard="$skip_guard" '
+  /^  [a-z]/ { after_decision = 0 }
+  /^      - id: bench$/ { after_decision = 1; next }
+  after_decision && /^      - / { steps++; if (!index($0, guard)) print }
+  END { if (!steps) print "no step follows the decision" }
+' "$ci_file")
+[ -z "$unguarded_steps" ] || fail "CI: a skipping part still runs: $unguarded_steps"
+
 unset HOOK_LOG
