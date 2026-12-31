@@ -16,30 +16,44 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
         new ReviewAsked(ReviewKind.Combined, Spec: Ticket.LocateSpecInCopy(ticketName), Range: CaseCommit),
         new ReviewerExtras(PushOutput: $"../tmp/{CheckFile}", Findings: ""));
 
-    public async Task<ReviewOutcome> RunAsync(Ticket ticket, ReviewCase reviewCase, Setup setup, RunRecord record)
+    public static async Task<ReviewOutcome> AskFreshReviewerAsync(
+        RoleSessions sessions,
+        RunRecord record,
+        ReviewerTask task)
     {
-        Workspace copy = Workspace.Create(files, ticket, record.CreateFolder("review"), setup.NeededCopy);
-        CommitCase(copy, ticket, reviewCase);
-        await WriteCheckAsync(ticket, copy);
-        SkillCopy.PointAtOriginFor(setup.ModelOf(Role.Reviewer), copy);
+        SkillCopy.PointAtOriginFor(task.Setup.ModelOf(Role.Reviewer), task.Copy);
         RoleStart start = new RoleStart(
-            ticket,
+            task.Ticket,
             Role.Reviewer,
-            setup,
-            copy,
-            CanBuild: !setup.Writer.IsLocal);
+            task.Setup,
+            task.Copy,
+            CanBuild: !task.Setup.Writer.IsLocal);
         RoleSession reviewer = await sessions.OpenAsync(start, record);
-        SessionOutcome review = await reviewer.AskAsync(WritePrompt(ticket.Name));
+        SessionOutcome review = await reviewer.AskAsync(task.Prompt);
         return review is Completed { Text: string text }
             ? new Reviewed(Rounds: 1, ReviewVerdicts.Read(text))
             : new Ended(Rounds: 0, ReviewVerdict.None, review);
     }
 
+    public static void WriteInCopy(Workspace copy, string path, string text)
+    {
+        string file = Path.Combine(copy.Root, path);
+        Directory.CreateDirectory(Path.Combine(file, ".."));
+        File.WriteAllText(file, text);
+    }
+
+    public async Task<ReviewOutcome> RunAsync(Ticket ticket, ReviewCase reviewCase, Setup setup, RunRecord record)
+    {
+        Workspace copy = Workspace.Create(files, ticket, record.CreateFolder("review"), setup.NeededCopy);
+        CommitCase(copy, ticket, reviewCase);
+        await WriteCheckAsync(ticket, copy);
+        ReviewerTask task = new ReviewerTask(ticket, setup, copy, WritePrompt(ticket.Name));
+        return await AskFreshReviewerAsync(sessions, record, task);
+    }
+
     private static void CommitCase(Workspace copy, Ticket ticket, ReviewCase reviewCase)
     {
-        string spec = Path.Combine(copy.Root, Ticket.LocateSpecInCopy(ticket.Name));
-        Directory.CreateDirectory(Path.Combine(spec, ".."));
-        File.WriteAllText(spec, ticket.SpecText);
+        WriteInCopy(copy, Ticket.LocateSpecInCopy(ticket.Name), ticket.SpecText);
         SkillCopy.Commit(copy, message: "The approved spec");
         reviewCase.ApplyTo(copy);
 
@@ -69,3 +83,5 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
             HandoffPrompts.WriteCheckResult(check));
     }
 }
+
+public sealed record ReviewerTask(Ticket Ticket, Setup Setup, Workspace Copy, string Prompt);

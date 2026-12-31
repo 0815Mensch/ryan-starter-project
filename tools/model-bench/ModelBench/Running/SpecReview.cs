@@ -10,7 +10,7 @@ public sealed class SpecReview(RepositoryFiles files, RoleSessions sessions)
     public static string WritePrompt(string ticketName)
     {
         string handoff = HandoffPrompts.WriteReview(
-            new ReviewAsked(ReviewKind.Spec, Spec: LocateSpec(ticketName), Range: ""),
+            new ReviewAsked(ReviewKind.Spec, Spec: Ticket.LocateSpecInCopy(ticketName), Range: ""),
             new ReviewerExtras(PushOutput: "", Findings: ""));
         string ticketLine = $"The spec was written from the ticket in {LocateTicket(ticketName)}.";
         return string.Join("\n\n", handoff, ticketLine, LeftOutNote);
@@ -23,30 +23,16 @@ public sealed class SpecReview(RepositoryFiles files, RoleSessions sessions)
     {
         Workspace copy = Workspace.Create(files, ticket, record.CreateFolder("review"), setup.NeededCopy);
         CommitCase(copy, ticket, reviewCase);
-        SkillCopy.PointAtOriginFor(setup.ModelOf(Role.Reviewer), copy);
-        RoleStart start = new RoleStart(
-            ticket,
-            Role.Reviewer,
-            setup,
-            copy,
-            CanBuild: !setup.Writer.IsLocal);
-        RoleSession reviewer = await sessions.OpenAsync(start, record);
-        SessionOutcome review = await reviewer.AskAsync(WritePrompt(ticket.Name));
-        return review is Completed { Text: string text }
-            ? new Reviewed(Rounds: 1, ReviewVerdicts.Read(text))
-            : new Ended(Rounds: 0, ReviewVerdict.None, review);
+        ReviewerTask task = new ReviewerTask(ticket, setup, copy, WritePrompt(ticket.Name));
+        return await ChainReview.AskFreshReviewerAsync(sessions, record, task);
     }
 
     private static string LocateTicket(string ticketName) => $"specs/{ticketName}/ticket.md";
 
-    private static string LocateSpec(string ticketName) => $"specs/{ticketName}/spec.md";
-
     private static void CommitCase(Workspace copy, Ticket ticket, ReviewCase reviewCase)
     {
-        string spec = Path.Combine(copy.Root, LocateSpec(ticket.Name));
-        Directory.CreateDirectory(Path.Combine(spec, ".."));
-        File.WriteAllText(Path.Combine(copy.Root, LocateTicket(ticket.Name)), ticket.Text.ReplaceLineEndings("\n"));
-        File.WriteAllText(spec, ticket.SpecText);
+        ChainReview.WriteInCopy(copy, LocateTicket(ticket.Name), ticket.Text.ReplaceLineEndings("\n"));
+        ChainReview.WriteInCopy(copy, Ticket.LocateSpecInCopy(ticket.Name), ticket.SpecText);
         reviewCase.ApplyTo(copy);
 
         // One message for every case, so that the history does not tell them apart.
