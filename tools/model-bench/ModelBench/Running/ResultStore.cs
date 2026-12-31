@@ -83,17 +83,22 @@ public sealed class ResultStore(string resultsFolder)
     public void Save(RunResult result) =>
         JsonFile.Write(Path.Combine(LocateRun(result), ResultFiles.ResultFile), result);
 
-    public void Save(SpecResult result) => JsonFile.Write(
-        Path.Combine(
-            LocateRun(SpecPlaceFolders[result.Place], result.Ticket, result.Setup, result.Repeat),
-            ResultFiles.ResultFile),
-        result);
+    public void Save(SpecResult result) =>
+        JsonFile.Write(Path.Combine(LocateRun(result), ResultFiles.ResultFile), result);
 
     public string ReadChange(RunResult result) => File.ReadAllText(Path.Combine(LocateRun(result), ChangeFile));
 
     public IReadOnlyList<RunResult> ReadAll() =>
     [
         .. PlaceFolders.Values.SelectMany(place => ResultFiles.ReadPlace<RunResult>(resultsFolder, place, TryRead)),
+    ];
+
+    public string ReadSpec(SpecResult result) => File.ReadAllText(Path.Combine(LocateRun(result), SpecFile));
+
+    public IReadOnlyList<SpecResult> ReadAllSpecs() =>
+    [
+        .. SpecPlaceFolders.Values.SelectMany(place =>
+            ResultFiles.ReadPlace<SpecResult>(resultsFolder, place, TryReadSpec)),
     ];
 
     private static string CreateEmpty(string folder)
@@ -105,6 +110,9 @@ public sealed class ResultStore(string resultsFolder)
 
     private string LocateRun(RunResult result) =>
         LocateRun(PlaceFolders[result.Place], result.Ticket, result.Setup, result.Repeat);
+
+    private string LocateRun(SpecResult result) =>
+        LocateRun(SpecPlaceFolders[result.Place], result.Ticket, result.Setup, result.Repeat);
 
     private string LocateRun(string placeFolder, string ticket, string setup, int repeat) =>
         Path.Combine(

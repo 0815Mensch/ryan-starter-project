@@ -2284,7 +2284,7 @@ Assert_the_start_check_runs_for_a_ticket_that_has_no_spec_yet()
 - Consumes: `SpecResult`, `JudgeSession`, `ScoringGroup` as the judge of code uses it, with the approved spec in the reference's place, `Ticket.SpecFile`.
 - Produces: `SpecScore` (spec hash, ticket hash, approved spec hash, rubric hash, judge session and model) under `scores/`; `--judge` runs it after the code scores.
 
-- [ ] Tests:
+- [x] Tests:
 
 ```csharp
 Assert_a_failed_run_with_a_spec_is_not_judged()
@@ -2295,7 +2295,7 @@ Assert_the_judge_sees_no_design_slices_or_plan()
 Assert_the_specs_of_a_ticket_without_an_approved_spec_are_left_and_named()
 ```
 
-- [ ] Commit `<KEY> Model benchmark: the judge scores specs`.
+- [x] Commit `<KEY> Model benchmark: the judge scores specs`.
 
 ### Task 67: The spec test in the report, per tier (criterion 52)
 

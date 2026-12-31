@@ -25,7 +25,7 @@ public sealed record RunKey(string Ticket, string Shared)
         // Only a sandbox key holds more, so the keys of results built elsewhere stay as they were stored.
         return new RunKey(
             Ticket: inputs.IsSpecTest
-                ? Hash(ListTicketContent(inputs.Files, inputs.Ticket, SpecTestTicketInputs))
+                ? HashSpecTestTicket(inputs.Files, inputs.Ticket)
                 : HashTicket(inputs.Files, inputs.Ticket),
             Shared: inputs.Place == BuildPlace.Sandbox
                 ? Hash(new SandboxContent(shared, inputs.Sandbox))
@@ -34,6 +34,9 @@ public sealed record RunKey(string Ticket, string Shared)
 
     public static string HashTicket(RepositoryFiles files, Ticket ticket) =>
         Hash(ListTicketContent(files, ticket, TicketInputs));
+
+    public static string HashSpecTestTicket(RepositoryFiles files, Ticket ticket) =>
+        Hash(ListTicketContent(files, ticket, SpecTestTicketInputs));
 
     public static string HashSkills(RepositoryFiles files) =>
         Hash(SkillCopy.Paths.SelectMany(path => ReadRootFiles(files.Root, path)).ToList());
