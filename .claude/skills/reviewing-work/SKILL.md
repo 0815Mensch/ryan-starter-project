@@ -21,7 +21,7 @@ A large change (not kind `combined`) gets its code pass and its security pass at
 
 | Kind | When | The reviewer gets |
 |---|---|---|
-| Spec | A spec or design document is written | The document and the documents it builds on |
+| Spec | A spec or design document is written | The document, the documents it builds on, and the ticket (no ticket: the request) |
 | Plan | The implementation plan is written, before any code | Spec, plan |
 | Code | The change is implemented, or one slice of a multi-slice spec | Spec, git range, coding-guidelines |
 | Security | At the same time as the code review, never after it (large changes; see "How reviews are used") | Spec, git range |
@@ -38,6 +38,7 @@ Two more kinds: `combined` (spec-driven-development, "Size and slices") and `fix
    - If the type is not loaded, start a `general-purpose` one the same way (not a fork), and add to the review line in the PR that it ran without the tool block.
    - The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `docs`, and a `fix` pass after it, write `Criteria: <the brief's Done when, word for word>` instead of `Spec:`.
    - For kind `fix`, add `Findings: <the findings>`.
+   - For kind `spec`, and a `fix` pass after it, add `Ticket: <file>`. The file is outside the checkout and holds, word for word, the ticket and what the user decided after it; with no ticket, or none you can read, it holds instead the request as the user or your brief put it, and the later decisions.
    - For a plan pass on only some tasks (writing-plans, "After the plan"), add `Task: <N>, <M>`.
    - For kinds code, final and combined, and a `fix` pass after one of them, add `Push output: <file of the push's output>`; that push starts at the same time (writing-code-well, "The full check").
    - Do not add your own conclusions or say what you expect.

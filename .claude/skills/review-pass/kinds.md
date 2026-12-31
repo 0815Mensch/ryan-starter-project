@@ -9,6 +9,7 @@ Never wait for CI or count its state as a finding (reviewing-work, "Who waits fo
 ## Kind: spec
 
 Look for:
+- a requirement of the ticket or request (the `Ticket:` file) that the document misses or contradicts: Critical
 - contradictions, inside the document or with the ones it builds on
 - gaps and missing edge cases that would make someone build the wrong thing
 - criteria nobody could test
