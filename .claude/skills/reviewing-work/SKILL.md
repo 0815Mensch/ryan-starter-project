@@ -73,7 +73,7 @@ A change of kind Docs gets one `docs` pass in place of code, security and final:
 - **A commit that fixes only Minor findings** gets no pass, unless part of it changes behaviour beyond its finding or becomes a redesign: that part gets a `fix` pass; at the limit, no pass runs and the PR names that part as not reviewed.
 - **A merge of main that had no conflict** gets no pass: the merge commit as git made it. A change made by hand in it, or after it, gets one.
 - **At the limit,** with the fifth pass not clean: stop and end with `BLOCKED` and what is still open. The coordinating session decides: fix, split, simplify or accept. Without one, ask the user.
-- A fix adds no new behavior. A criterion that describes behavior already needed is fine. If a finding asks for more than that, it is an idea for later.
+- A fix adds no new behavior, except as the Minor-fix bullet above allows. A criterion that describes behavior already needed is fine. If a finding asks for more than that, it is an idea for later.
 
 ## Who waits for CI
 
