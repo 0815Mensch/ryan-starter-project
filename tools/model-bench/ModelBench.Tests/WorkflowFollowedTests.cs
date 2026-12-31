@@ -58,8 +58,10 @@ public sealed partial class WorkflowFollowedTests
     [Fact]
     public void Assert_no_spec_file_and_no_spec_review_are_asked_for()
     {
-        Assert.True(IsFollowed(new Ready(), SmallCode, "combined"));
-        Assert.True(IsFollowed(new Ready(), LargeCode, "plan code security final"));
+        string spec = WriteAddedFileDiff("specs/fee/spec.md", lines: 5);
+
+        Assert.True(IsFollowed(new Ready(), spec + SmallCode, "combined"));
+        Assert.True(IsFollowed(new Ready(), spec + LargeCode, "plan code security final"));
     }
 
     [Theory]
@@ -105,10 +107,14 @@ public sealed partial class WorkflowFollowedTests
             + "diff --git a/src/Toolshed/Loan.cs b/src/Toolshed/Loan.cs\n--- a/src/Toolshed/Loan.cs\n"
             + "+++ b/src/Toolshed/Loan.cs\n@@ -1,100 +1,100 @@\n"
             + string.Concat(Enumerable.Repeat("---x;\n+++x;\n", 100));
+        string renamedIntoTests = WriteRenamedDiff("src/Toolshed/Fee.cs", "tests/Toolshed.Tests/Fee.cs");
+        string renamedOutOfTests = WriteRenamedDiff("tests/Toolshed.Tests/Fee.cs", "src/Toolshed/Fee.cs");
 
         Assert.True(IsFollowed(new Ready(), below, "spec combined"));
         Assert.False(IsFollowed(new Ready(), uncounted + LargeCode, "spec combined"));
         Assert.False(IsFollowed(new Ready(), removedAndAdded, "spec combined"));
+        Assert.True(IsFollowed(new Ready(), renamedIntoTests + SmallCode, "combined"));
+        Assert.False(IsFollowed(new Ready(), renamedOutOfTests + SmallCode, "combined"));
     }
 
     [Theory]
@@ -278,6 +284,11 @@ public sealed partial class WorkflowFollowedTests
     private static object CreateMessage(string role, string content) => new { role, content };
 
     private static string WriteRequestBody(object history) => JsonSerializer.Serialize(history);
+
+    private static string WriteRenamedDiff(string from, string to) =>
+        $"diff --git a/{from} b/{to}\nsimilarity index 90%\nrename from {from}\nrename to {to}\n"
+        + $"--- a/{from}\n+++ b/{to}\n@@ -1,200 +1,200 @@\n"
+        + string.Concat(Enumerable.Repeat("-x\n+x\n", 200));
 
     private static string WriteAddedFileDiff(string path, int lines) =>
         $"diff --git a/{path} b/{path}\nnew file mode 100644\n--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{lines} @@\n"
