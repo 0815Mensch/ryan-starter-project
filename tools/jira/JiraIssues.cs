@@ -20,15 +20,25 @@ internal static class JiraIssues
     public static async Task<IReadOnlyList<string>> CreateAsync(Func<JiraSite> connect, NewIssue issue)
     {
         using JiraSite site = connect();
+        AccountReference? assignee = issue.Options.Assignee is string person
+            ? await FindNewAssigneeAsync(site, issue.Project, person)
+            : null;
         NewFields fields = new NewFields(
             new KeyReference(issue.Project),
             new Named(issue.Type.ToString()),
             issue.Summary,
             issue.Description,
             Parent: issue.Options.Parent is string parent ? new KeyReference(parent) : null,
-            Labels: issue.Options.Label is string label ? [label] : null);
+            Labels: issue.Options.Label is string label ? [label] : null,
+            Assignee: assignee);
         CreatedIssue created = JiraSite.Read<CreatedIssue>(await site.PostAsync("issue", new { fields }));
         return [$"{created.Key} created."];
+    }
+
+    private static async Task<AccountReference> FindNewAssigneeAsync(JiraSite site, string project, string person)
+    {
+        Jira.AssignScope scope = new Jira.AssignScope("project", project);
+        return new AccountReference((await Jira.FindAssignableAsync(site, scope, person)).AccountId);
     }
 
     public static async Task<IReadOnlyList<string>> EditAsync(Func<JiraSite> connect, string key, TicketFile ticket)
@@ -123,7 +133,10 @@ internal static class JiraIssues
         string Summary,
         AdfNode Description,
         KeyReference? Parent,
-        IReadOnlyList<string>? Labels);
+        IReadOnlyList<string>? Labels,
+        AccountReference? Assignee);
+
+    private sealed record AccountReference(string AccountId);
 
     private sealed record CreatedIssue(string Key);
 

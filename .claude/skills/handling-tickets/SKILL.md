@@ -88,7 +88,7 @@ Epic:
   ```
   dotnet run tools/jira/Jira.cs -- search 'project = ABC AND status = "Human Review"'
   dotnet run tools/jira/Jira.cs -- read ABC-12
-  dotnet run tools/jira/Jira.cs -- create ABC Story ticket.md --parent ABC-1 --label my-repo
+  dotnet run tools/jira/Jira.cs -- create ABC Story ticket.md --parent ABC-1 --label my-repo --assignee "Lena Stove"
   dotnet run tools/jira/Jira.cs -- edit ABC-12 ticket.md
   dotnet run tools/jira/Jira.cs -- move ABC-12 "In Progress"
   dotnet run tools/jira/Jira.cs -- comment ABC-12 comment.txt
@@ -108,7 +108,7 @@ Epic:
   - The comment file is plain text in UTF-8, each line a paragraph.
   - If `create` or `comment` got no answer, search or read before you send it again.
   - Everything else goes through the tracker's own tools.
-- Make every tracker call yourself, however many: through the script or the tracker's own tools above. For a new ticket, give the parent and the label in the same call.
+- Make every tracker call yourself, however many: through the script or the tracker's own tools above. For a new ticket, give the parent, label and assignee in the same call.
 - Jira, with the tracker's own tools: send descriptions as HTML (`contentFormat: html`): a markdown `- [ ]` is stored as plain text. Checkboxes:
   `<ul data-type="task-list"><li data-type="task-item"><input type="checkbox"> criterion</li></ul>`
   A ticked one has `<input type="checkbox" checked>`.

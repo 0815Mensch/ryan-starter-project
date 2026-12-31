@@ -1,6 +1,6 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
-#:property ToolHash=a920651714fe
+#:property ToolHash=806e7f235c9c
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -15,7 +15,8 @@ internal static partial class Jira
     private const string TokenVariable = "JIRA_API_TOKEN";
     private const string Usage =
         "Wrong command or arguments. Usage: search <jql> | read <key>"
-        + " | create <project> <type> <file> [--parent <key>] [--label <label>] | edit <key> <file>"
+        + " | create <project> <type> <file> [--parent <key>] [--label <label>] [--assignee <person>]"
+        + " | edit <key> <file>"
         + " | move <key> <status> | comment <key> <file> | assign <key> <person>";
     private const int MostIssues = 50;
     private const int MostAssignable = 1000;
@@ -109,20 +110,20 @@ internal static partial class Jira
     private static async Task<IReadOnlyList<string>> AssignAsync(string key, string person)
     {
         using JiraSite site = Connect();
-        AssignableUser user = await FindAssignableAsync(site, key, person);
+        AssignableUser user = await FindAssignableAsync(site, new AssignScope("issueKey", key), person);
         await site.PutAsync($"issue/{key}/assignee", new { accountId = user.AccountId });
         return [$"{key} assigned to {user.DisplayName}."];
     }
 
-    private static async Task<AssignableUser> FindAssignableAsync(JiraSite site, string key, string person)
+    internal static async Task<AssignableUser> FindAssignableAsync(JiraSite site, AssignScope scope, string person)
     {
-        List<AssignableUser> named = await LookUpAsync(site, key, Lookup.ByName, person);
+        List<AssignableUser> named = await LookUpAsync(site, scope, Lookup.ByName, person);
         List<AssignableUser> matches = named
             .Where(user => user.DisplayName.Equals(person, StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (matches.Count == 0)
         {
-            List<AssignableUser> byId = await LookUpAsync(site, key, Lookup.ByAccountId, person);
+            List<AssignableUser> byId = await LookUpAsync(site, scope, Lookup.ByAccountId, person);
             matches = byId.Where(user => user.AccountId == person).ToList();
         }
 
@@ -130,22 +131,22 @@ internal static partial class Jira
         return matches switch
         {
             [AssignableUser only] => only,
-            [] => throw await CheckLoginAndDescribeNoMatchAsync(site, key, person),
+            [] => throw await CheckLoginAndDescribeNoMatchAsync(site, scope.Key, person),
             _ => throw new ProblemException(
                 ExitCode.Refused,
-                $"\"{person}\" is the name of {matches.Count} users who can be assigned to {key}: "
+                $"\"{person}\" is the name of {matches.Count} users who can be assigned to {scope.Key}: "
                 + $"account ids {ids}. Give one of them instead."),
         };
     }
 
     private static async Task<List<AssignableUser>> LookUpAsync(
         JiraSite site,
-        string key,
+        AssignScope scope,
         Lookup lookup,
         string value)
     {
         string parameter = lookup == Lookup.ByName ? "query" : "accountId";
-        string path = $"user/assignable/search?issueKey={key}&maxResults={MostAssignable}";
+        string path = $"user/assignable/search?{scope.Parameter}={scope.Key}&maxResults={MostAssignable}";
         List<AssignableUser> users = await site.GetAsync<List<AssignableUser>>(
             $"{path}&{parameter}={Uri.EscapeDataString(value)}");
         if (users.Exists(user => user is null))
@@ -157,7 +158,7 @@ internal static partial class Jira
             ? users
             : throw new ProblemException(
                 ExitCode.Refused,
-                $"Too many users match \"{value}\" for {key} to decide: give the account id instead.");
+                $"Too many users match \"{value}\" for {scope.Key} to decide: give the account id instead.");
     }
 
     private static async Task<ProblemException> CheckLoginAndDescribeNoMatchAsync(
@@ -238,7 +239,9 @@ internal static partial class Jira
 
     private sealed record AddedComment(string Id);
 
-    private sealed record AssignableUser(string AccountId, string DisplayName);
+    internal sealed record AssignableUser(string AccountId, string DisplayName);
+
+    internal readonly record struct AssignScope(string Parameter, string Key);
 
     private enum Lookup
     {
