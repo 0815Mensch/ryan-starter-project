@@ -1,6 +1,6 @@
 # Model benchmark: the exact rules
 
-The [spec](../spec.md) says each criterion in one or two sentences.
+The [spec](../spec.md) and the area files it lists say each criterion in one or two sentences.
 
 - This file holds, under the same number, the exact lists, flags and edge cases that the reviews of the spec added.
 - An implementer reads both.
@@ -47,7 +47,7 @@ Of the user's environment variables, only these are handed to the session and wh
 
 The runner then adds its own: the temporary folder, the git settings, the switch that turns memory off and, only without skills, the one that turns `CLAUDE.md` files off; with skills, the one that turns bundled skills off.
 
-- The session has the user's rights (spec, assumptions), so it can still read a login kept in a file, such as `gh`'s or the AWS one, and the environment of the user's other programs, the runner's included.
+- The session has the user's rights ([sandbox.md](../sandbox.md), assumptions), so it can still read a login kept in a file, such as `gh`'s or the AWS one, and the environment of the user's other programs, the runner's included.
 - A build or test of the model's code that the runner starts on the computer (criterion 30) gets the same list, with the temporary folder and the git settings on top.
 
 
@@ -669,6 +669,24 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - A session logs at most 10,000 such lines, then one line with the count of the rest; a path is cut at 200 characters.
 - Reports name differing Ollama versions and count the runs together, as for wrapper versions.
 
+**63.** (The number follows criterion 62.)
+- The share is read from Ollama's `/api/ps` (`size_vram` of `size`, in bytes) right before each local session, after the model is loaded. A later reload during the session is not seen.
+- Where the server does not name `size` or `size_vram`, the share is unknown, which is not the same as none on the graphics card.
+- It is unknown too where the model cannot be loaded right before a session. The session runs all the same, and the proxy reports a server that is gone.
+- The context size is the one the session was given.
+- The largest prompt is that of the requests the server answered with a token count: a refused prompt reports none. A session without any has 0, which is unknown.
+- Refused means the server's answer says the prompt is too long. A window that fills while the model answers ends the run at the context limit too, but is no refused prompt.
+- Results stored earlier have none of this.
+
+**64.**
+- Only current results, over all their tiers. Without a local session there is no such part.
+- The share on the graphics card is a whole percent, rounded down; the processor has the rest. An unknown share or largest prompt is `-`.
+- Where the runs of a row differ, each value is listed; the largest prompt is the greatest one.
+- A refused run is named by setup, ticket and repeat.
+- This is `report.md`; `screen.md` and `finals.md` do not show it.
+
+**65.** Minutes with one decimal, over all runs of the row, passed or not. Claude's runs show it too.
+
 **43.**
 
 - Given a session in Claude Code, on the computer or in a sandbox,
@@ -815,7 +833,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
   - It sets thinking, writes the setup's model into every request, whatever model the request names, and counts requests, tokens and the largest prompt.
   - It sends every responses call with `truncation: "disabled"`; a call whose prompt and answer together reach the context size is stored as the context limit, since the server may have shifted old text out while answering.
   - The prompt is input plus cached input for Anthropic, input alone (cached included) for responses.
-  - Ollama stays on Windows, its context size set on the server, the same for all; only the proxy talks to it.
+  - Ollama stays on Windows, its context size set on the server; only the proxy talks to it.
 - The sandbox is the boundary for local sessions, the same for all six wrappers: each runs with its own permission questions and its own sandbox off, so none gets a shell list or a hook. Each gets its settings from a folder of its own inside the work folder. Each wrapper's version is pinned in the template.
 - A wrapper without a turn cap is stopped by the runner at the cap.
 - With skills, the copy takes the skills from the repository's `.claude/skills` only. The starter's top-level `skills/` (the originals) and `.agents/skills` (their other copy), which its skill copy change adds, are not copied.
@@ -868,3 +886,11 @@ Claude Code needs nothing more: Task 10's arguments inside the sandbox, with `CL
 - The judge of specs is Fable, which also wrote the approved specs, and may favour specs like its own. Its rubric says wording and order are no error.
 - The spec review cases are specs of three one-line bugs and one change across files: short, so a planted defect may be easy to find.
 - A handoff loses what a session had only in its head; that is what the comparison measures. Its caps are those of a continuous run, so more sessions buy no more room.
+
+**66.**
+- The calls are those that start a session of a local model: named setups and the ladder, `--wrappers-skills`, `--finals`, `--review-test`, `--spec-review-test`, `--spec-test` and `--rehearse`. `--rehearse --list` starts none.
+- The local models are those of the call, in any role. All are loaded and checked before the first session, a Claude writer's too.
+- The size is the one the server names for the loaded model, as the runner reads it for the run key. A server that cannot say stops the call, as it does today.
+- The minimum is one fixed number, 64000. Ollama's 64k setting (65536) passes.
+- The message says to set the context length in the Ollama app's settings or with `OLLAMA_CONTEXT_LENGTH`.
+- A size that changes during a call is not checked again: the run key holds the size (criterion 11).

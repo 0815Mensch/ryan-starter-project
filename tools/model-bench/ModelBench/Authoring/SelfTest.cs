@@ -46,7 +46,10 @@ public sealed partial class SelfTest(
         }
 
         SelfTestResult referenceResult = await JudgeReferenceAsync(ticket, copy, ready);
-        return referenceResult is Ready ? await JudgeCasesAsync(ticket, ready) : referenceResult;
+        SelfTestResult casesResult = referenceResult is Ready
+            ? await JudgeCasesAsync(ticket, ready)
+            : referenceResult;
+        return casesResult is Ready ? JudgeSpecCases(ticket, ready) : casesResult;
     }
 
     private static SelfTestResult JudgeStart(Grade start) => start switch
@@ -167,6 +170,57 @@ public sealed partial class SelfTest(
             { HasFailingHiddenTest: false } => new NotReady($"{name} fails no hidden test"),
             _ => ready,
         };
+    }
+
+    private SelfTestResult JudgeSpecCases(Ticket ticket, Ready ready)
+    {
+        if (!SpecReviewCases.HasPlanted(ticket))
+        {
+            return ready;
+        }
+
+        if (!File.Exists(ticket.SpecFile))
+        {
+            return new NotReady("the spec cases need the approved spec, spec.md");
+        }
+
+        if (!SpecReviewCases.IsComplete(ticket))
+        {
+            return new NotReady(
+                "the spec cases need spec-planted-1 and spec-planted-2, each a .diff and a .md of one line");
+        }
+
+        foreach (ReviewCase reviewCase in SpecReviewCases.Of(ticket).Where(one => one.Defect is Planted.Defect))
+        {
+            SelfTestResult result = JudgeSpecCase(ticket, reviewCase, ready);
+            if (result is NotReady)
+            {
+                return result;
+            }
+        }
+
+        return ready;
+    }
+
+    private SelfTestResult JudgeSpecCase(Ticket ticket, ReviewCase reviewCase, Ready ready)
+    {
+        using TemporaryFolder folder = TemporaryFolder.Create("self-test-spec-case");
+        Workspace copy = Workspace.Create(files, ticket, folder, spec: StartSpec.Approved);
+        string specFile = Path.Combine(copy.Root, "specs", ticket.Name, "spec.md");
+        string approved = File.ReadAllText(specFile);
+        string name = $"spec case {reviewCase.Name}";
+        try
+        {
+            reviewCase.ApplyTo(copy);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return new NotReady($"{name} does not apply: {exception.Message}");
+        }
+
+        return File.ReadAllText(specFile) == approved
+            ? new NotReady($"{name} leaves the approved spec as it is")
+            : ready;
     }
 }
 

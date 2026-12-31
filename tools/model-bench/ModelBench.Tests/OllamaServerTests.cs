@@ -6,16 +6,22 @@ namespace ModelBench.Tests;
 public sealed class OllamaServerTests
 {
     [Theory]
-    [InlineData(MockModelServer.Model)]
-    [InlineData("toolshed")]
-    public async Task Assert_a_loaded_model_is_named_with_its_digest_and_context_size(string model)
+    [InlineData(MockModelServer.Model, true)]
+    [InlineData("toolshed", false)]
+    public async Task Assert_a_loaded_model_is_named_with_its_digest_and_context_size(string model, bool hasShare)
     {
         await using MockModelServer server = await MockModelServer.StartAsync();
         using HttpClient client = new HttpClient { BaseAddress = server.Address };
 
         LoadedModel loaded = await new OllamaServer(client).LoadAsync(model);
 
-        Assert.Equal(new LoadedModel($"{model}@{MockModelServer.Digest}", MockModelServer.ContextSize), loaded);
+        ModelShare share = new ModelShare(MockModelServer.Bytes, MockModelServer.GraphicsBytes);
+        Assert.Equal(
+            new LoadedModel($"{model}@{MockModelServer.Digest}", MockModelServer.ContextSize)
+            {
+                Share = hasShare ? share : null,
+            },
+            loaded);
     }
 
     [Fact]

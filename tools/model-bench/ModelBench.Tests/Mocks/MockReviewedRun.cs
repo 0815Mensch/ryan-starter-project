@@ -58,6 +58,8 @@ internal sealed class MockReviewedRun : IDisposable
 
     public string Setup { get; init; } = "haiku@low/sonnet@high";
 
+    public string ApprovedSpec { get; init; } = MockRepository.SpecText;
+
     public ReviewerChoice ReviewerAfterSkills { get; init; } = new NoReviewer();
 
     public IReadOnlyList<string> SubagentPrompts { get; init; } = [];
@@ -88,6 +90,7 @@ internal sealed class MockReviewedRun : IDisposable
         MockReviewPrompt.Write(_repository.Files);
         MockSkills.Write(_repository.Files);
         MockSkills.WriteStory(_repository.ReadTicket());
+        File.WriteAllText(_repository.ReadTicket().SpecFile, ApprovedSpec);
         TicketRun run = new TicketRun(
             _repository.Files,
             Sessions,

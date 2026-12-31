@@ -34,6 +34,21 @@ public sealed partial class ReviewTestTests
     }
 
     [Fact]
+    public async Task Assert_a_changed_spec_outdates_a_review_of_the_review_test()
+    {
+        await _reviews.RunAsync(FindingFaults(), Haiku);
+        MockSessions next = Reviewing(MockReviewedRun.FindsNothing);
+        await File.AppendAllTextAsync(
+            _reviews.Ticket.SpecFile,
+            "One more criterion.\n",
+            TestContext.Current.CancellationToken);
+
+        await _reviews.RunAsync(next, Haiku);
+
+        Assert.Equal(ReviewsOfAModel, next.Requests.Count);
+    }
+
+    [Fact]
     public async Task Assert_findings_and_verdict_in_the_form_of_review_pass_are_read()
     {
         const string review =

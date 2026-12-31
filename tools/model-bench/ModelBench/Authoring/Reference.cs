@@ -106,7 +106,7 @@ public sealed class Reference(RepositoryFiles files, SolverSessions sessions, Ru
     private async Task<FailReason> GradeAloneAsync(Ticket ticket, string diff)
     {
         using TemporaryFolder folder = TemporaryFolder.Create("reference");
-        Workspace copy = Workspace.Create(files, ticket, folder);
+        Workspace copy = Workspace.Create(files, ticket, folder, spec: StartSpec.Approved);
         string diffFile = Path.Combine(folder.Path, "reference.diff");
         await File.WriteAllTextAsync(diffFile, diff);
         copy.Apply(diffFile);

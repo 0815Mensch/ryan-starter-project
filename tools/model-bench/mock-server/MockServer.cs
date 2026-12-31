@@ -1,6 +1,6 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
-#:property MocksHash=3bbe6206a1e4
+#:property MocksHash=53f9275e9280
 using System.Globalization;
 using System.Text;
 using ModelBench.Tests.Mocks;

@@ -16,16 +16,42 @@ public sealed class SkilledBriefTests
     private string Introduction => _brief.Split('\n')[0];
 
     [Fact]
-    public void Assert_the_brief_waives_no_review_and_allows_specs()
+    public void Assert_the_brief_waives_no_review()
     {
-        Assert.Contains("spec, plan, every review and finalize included", Introduction, StringComparison.Ordinal);
+        Assert.Contains("plan, code, every review and finalize included", Introduction, StringComparison.Ordinal);
         Assert.Contains("\nEdit only: `src/`, `tests/` and `specs/`\n", _brief, StringComparison.Ordinal);
         Assert.Contains("the workflow of the skills is done", ReadLine("Done when"), StringComparison.Ordinal);
         Assert.Contains("with review subagents", ReadLine("Reviews"), StringComparison.Ordinal);
         Assert.All(
-            ["waived", "write no spec", "Do not review", "skip every review", "Reviews: none"],
+            ["waived", "Do not review", "skip every review", "Reviews: none"],
             waiver => Assert.DoesNotContain(waiver, _brief, StringComparison.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    public void Assert_the_brief_names_the_approved_spec_and_asks_for_none()
+    {
+        string spec = $"`specs/{Ticket.ReadAll(Files.BenchFolder)[0].Name}/spec.md`";
+
+        Assert.All(
+            [
+                $"The spec at {spec} is approved: write no spec, ask for no spec review",
+                "A small change's plan goes under `## Plan` in that file and needs no review of its own",
+                "as any worker does from that spec on",
+            ],
+            part => Assert.Contains(part, Introduction, StringComparison.Ordinal));
+        Assert.StartsWith($"Read: {spec}, the approved spec; ", ReadLine("Read"), StringComparison.Ordinal);
+        Assert.Contains($"every acceptance criterion of {spec}", ReadLine("Done when"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("haiku+skills")]
+    [InlineData("haiku+skills-continuous")]
+    [InlineData("gpt-oss:20b+skills")]
+    public void Assert_the_brief_says_to_keep_every_criterions_number_and_words(string setup) =>
+        Assert.Contains(
+            "change nothing in what it asks for, and keep every criterion's number and words, at finalize too",
+            Write(setup),
+            StringComparison.Ordinal);
 
     [Fact]
     public void Assert_the_brief_leaves_out_only_what_cannot_exist_here()
@@ -35,7 +61,6 @@ public sealed class SkilledBriefTests
                 "you are not the master session",
                 "the first session of `AGENTS.md` does not apply",
                 "Nobody answers questions, so decide and go on",
-                "a clean review is all the acceptance a spec gets",
                 "The ticket below is the tracker entry",
                 "`../origin.git`, is all there is of GitHub: no pull request, no comment on one, no CI",
                 "There is no merge either: each slice goes on top of the last",

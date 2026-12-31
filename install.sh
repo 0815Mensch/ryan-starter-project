@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
 uv_version=0.11.32
-pipx=/usr/bin/pipx
+system_programs=/usr/local/bin:/usr/bin
 
 die() { echo "install.sh: $*" >&2; exit 1; }
 
@@ -29,9 +29,13 @@ apt_install() {
     run_as_root "${apt[@]}" install -y --no-install-recommends "$@"
 }
 
+find_system_pipx() { PATH=$system_programs command -v pipx; }
+
 # /opt and /usr/local/bin, so that every user can run it.
 install_uv() {
-    [[ -x "$pipx" ]] || apt_install ca-certificates pipx
+    local pipx
+    find_system_pipx >/dev/null || apt_install ca-certificates pipx
+    pipx=$(find_system_pipx) || die "no pipx in $system_programs after apt-get install"
     run_as_root env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin "$pipx" install "uv==$uv_version" </dev/null
 }
 

@@ -19,6 +19,10 @@ internal sealed class MockRepository : IDisposable
 
     public const string TicketTitle = "# Late fee";
 
+    public const string SpecText = "# Approved spec of the late fee";
+
+    public const string Criterion = "- [ ] 1. Given a late tool, then the fee is 50 cents.";
+
     public const string InstructionsStartLine =
         "\"Start as master session like the project says\": load the skill `coordinating-subagents` "
         + "and begin with \"Starting as the master session\".";
@@ -144,6 +148,7 @@ internal sealed class MockRepository : IDisposable
     private void WriteTicket(string folder)
     {
         WriteRepositoryFile(folder + "ticket.md", TicketTitle);
+        WriteRepositoryFile(folder + "spec.md", SpecText);
         WriteRepositoryFile(folder + "hidden/" + HiddenFile, "// hidden");
         WriteRepositoryFile(
             folder + "start.diff",

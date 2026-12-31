@@ -15,6 +15,7 @@ mkdir "$tmp/bin" "$tmp/work"
 cat > "$tmp/bin/dotnet" <<'MOCK'
 #!/bin/sh
 echo "$*" >>"$DOTNET_LOG"
+[ -z "${CHECK_PUSH_URL-}" ] || echo 'sees the push URL' >>"$DOTNET_LOG"
 case " $* " in
   *' restore '*)
     case "$*" in *'-v q'*) ;; *) echo 'restore noise' ;; esac
@@ -338,6 +339,9 @@ expect_not_recorded 'an interrupted check'
 
 # shellcheck source=/dev/null
 . "$here/test-check-selection.sh"
+
+# shellcheck source=/dev/null
+. "$here/test-check-quick-push.sh"
 
 # shellcheck source=/dev/null
 . "$here/test-check-parts.sh"

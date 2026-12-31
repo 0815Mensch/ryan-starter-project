@@ -19,13 +19,14 @@ public static partial class WorkflowFollowed
         [NameOf(ReviewKind.Combined)] = Stage.Code,
     };
 
-    public static bool Of(Reply? reply, string diff, IReadOnlyList<ReviewPass> reviews)
+    public static bool Of(Reply? reply, string diff, IReadOnlyList<ReviewPass> reviews, SpecVersions spec)
     {
         ChangedFile[] files = [.. ReadFiles(diff)];
         int countedLines = files.Where(file => file.CountsForSize).Sum(file => file.ChangedLines);
         List<Review> made = JoinPasses(reviews);
         Review? stoppedAt = reply is Blocked && made is [.., { IsStopped: true } last] ? last : null;
         return (reply is Ready || stoppedAt is not null)
+            && SpecCriteria.AreKept(spec.Approved, spec.Written)
             && HasReviews(made, countedLines >= LargerChangeLines, stoppedAt);
     }
 
@@ -151,3 +152,5 @@ public static partial class WorkflowFollowed
         private bool IsMarkdown => Path.EndsWith(".md", StringComparison.Ordinal);
     }
 }
+
+public sealed record SpecVersions(string Approved, string? Written);

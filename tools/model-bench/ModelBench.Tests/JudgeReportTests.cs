@@ -43,6 +43,19 @@ public sealed class JudgeReportTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_the_report_shows_no_score_of_a_ticket_without_a_spec()
+    {
+        _scoring.AddRun(MockScoring.CreateDiffWorth(2, "rough"));
+        await _scoring.RunCommandAsync("--judge");
+        File.Delete(_scoring.Ticket.SpecFile);
+        _scoring.AddRun(MockScoring.CreateDiffWorth(2, "rough"));
+
+        string report = await ReadReportAsync();
+
+        Assert.Equal(["none"], ReportColumns.Read(report, "Score"));
+    }
+
+    [Fact]
     public async Task Assert_the_report_compares_only_scores_of_the_references_judge()
     {
         foreach (int number in Enumerable.Range(1, 4))

@@ -69,7 +69,8 @@ public sealed class TicketRun
         PlannedRun planned = new PlannedRun(ticket, setup, repeat, await CreateKeyAsync(ticket, setup));
         string runFolder = _options.Store.RunFolder(ticket.Name, setup, repeat, _options.BuildHost.Place);
         using RunRecord record = new RunRecord(runFolder);
-        Workspace workspace = Workspace.Create(_files, ticket, record.CreateFolder("run"), setup.NeededCopy);
+        TemporaryFolder folder = record.CreateFolder("run");
+        Workspace workspace = Workspace.Create(_files, ticket, folder, setup.NeededCopy, StartSpec.Approved);
         SkillCopy.PointAtOriginFor(setup.Writer, workspace);
         RoleSession writer = await _sessions.OpenAsync(RoleStart.OfWriter(ticket, setup, workspace), record);
         string brief = WriterBrief.Write(_files, ticket, setup, _options.BuildHost.Place);
@@ -79,7 +80,7 @@ public sealed class TicketRun
         {
             Reviewed => await StoreAsync(planned, record, reviewed, await GradeAsync(ticket, writer, record)),
             Ended { Why: ModelFailed failed } =>
-                await StoreAsync(planned, record, reviewed, DescribeUngraded(writer, failed)),
+                await StoreAsync(planned, record, reviewed, DescribeUngraded(ticket, writer, failed)),
             Ended { Why: UsageLimited limited } => await KeepAsync(record, writer, new Waiting(limited.ResetsAt)),
             Ended { Why: GuardHole hole } =>
                 await KeepAsync(record, writer, await KeepHoleAsync(runFolder, record, hole)),
@@ -129,16 +130,24 @@ public sealed class TicketRun
         return new Work(
             diff,
             grade with { HasTouchedRules = grade.HasTouchedRules || work.HasTouchedRules },
-            grade.FailReason);
+            grade.FailReason,
+            ReadSpec(ticket, work.Copy));
     }
 
-    private static Work DescribeUngraded(RoleSession writer, ModelFailed failed)
+    private static Work DescribeUngraded(Ticket ticket, RoleSession writer, ModelFailed failed)
     {
         TakenOver work = writer.HandOver();
         return new Work(
             work.Copy.DiffFromStart(),
             Grade.NotGraded with { HasTouchedRules = work.HasTouchedRules },
-            failed.Reason);
+            failed.Reason,
+            ReadSpec(ticket, work.Copy));
+    }
+
+    private static SpecVersions ReadSpec(Ticket ticket, Workspace copy)
+    {
+        string written = Path.Combine(copy.Root, Ticket.LocateSpecInCopy(ticket.Name));
+        return new SpecVersions(ticket.SpecText, File.Exists(written) ? File.ReadAllText(written) : null);
     }
 
     private async Task<Stored> StoreAsync(PlannedRun planned, RunRecord record, ReviewOutcome reviewed, Work work)
@@ -190,7 +199,7 @@ public sealed class TicketRun
         {
             ReviewKinds = [.. reviews.Select(review => review.Kind)],
             ReviewVerdicts = [.. reviews.Select(review => review.Verdict.ToString())],
-            WorkflowFollowed = WorkflowFollowed.Of(result.Reply, work.Diff, reviews),
+            WorkflowFollowed = WorkflowFollowed.Of(result.Reply, work.Diff, reviews, work.Spec),
         };
     }
 
@@ -221,12 +230,13 @@ public sealed class TicketRun
             SessionTimes = record.Totals.Times,
             OllamaVersions = record.Totals.OllamaVersions,
             FirstRequest = record.Totals.FirstRequest,
+            LocalLoads = record.Totals.LocalLoads,
             LaunchSurfaces = record.Totals.LaunchSurfaces,
         };
 
     private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat, RunKey Key);
 
-    private sealed record Work(string Diff, Grade Grade, FailReason Reason);
+    private sealed record Work(string Diff, Grade Grade, FailReason Reason, SpecVersions Spec);
 }
 
 public sealed record RunOptions(ResultStore Store, Limits Limits, IBuildHost BuildHost)

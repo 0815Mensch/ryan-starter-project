@@ -73,6 +73,19 @@ public sealed class WriterBriefTests : IDisposable
                 StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Assert_the_prompt_without_skills_holds_the_ticket_and_then_the_spec()
+    {
+        MockWriterPrompt.Write(_repository.Files);
+        Ticket ticket = _repository.ReadTicket();
+
+        string prompt = WriterBrief.Write(_repository.Files, ticket, Setup.Parse("haiku"), BuildPlace.Sandbox);
+
+        Assert.Equal(
+            $"{MockWriterPrompt.Text}\n\n{ticket.Text.TrimEnd()}\n\n{MockRepository.SpecText}\n",
+            prompt);
+    }
+
     private string Write() =>
         WriterBrief.Write(_repository.Files, _repository.ReadTicket(), Skilled, BuildPlace.Sandbox);
 }

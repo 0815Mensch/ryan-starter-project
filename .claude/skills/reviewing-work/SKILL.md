@@ -77,6 +77,7 @@ A change of kind Docs gets one `docs` pass in place of code, security and final:
 CI takes longer than a review, so no review waits for it, and reviewers never count its state as a finding.
 
 - The author does not wait for CI before READY: its Proof of testing says whether CI had run on the commit when it was posted, and says `[skip ci]` too.
+- In `0815Mensch/ryan-starter-project` only, a push may leave tests to CI (writing-code-well, "The full check"): the author still does not wait, and nobody merges before CI is green on the head commit.
 - The coordinating session waits for CI before a merge and checks it on each report (coordinating-subagents, merging.md); without one, the user does, before merging.
 
 ## Before calling a PR ready
@@ -91,6 +92,7 @@ CI takes longer than a review, so no review waits for it, and reviewers never co
 - An earlier slice's PR is ready as the ready red flag says (spec-driven-development, "Red flags": "A PR called ready").
 - Every PR needs a **Proof of testing** comment for its last commit; the user does not want untested PRs. The author posts it anew with the result of that commit's push (writing-code-well, "The full check"), also when a coordinating session finishes the PR. Parts, rules and layouts of both comments, with examples: [comment-layouts.md](comment-layouts.md).
 - Never claim a run that did not happen; a green CI repeats the author's tests and does not replace the author's own run. Anything that could run here but was not run, or failed, means not ready.
+  - In `0815Mensch/ryan-starter-project` only, not the tests a push left to CI: CI green on the head commit is their proof.
 - After a new commit the proof is renewed from its own push; main moving on alone does not make it stale, except while CI is skipped (`[skip ci]`): then writing-code-well, "The full check", applies before READY.
 - A coordinator who passes "ready" on checks for the table and the proof first.
 - Every pull request is assigned to the person whose session it is (login: `gh api user --jq .login`): `gh api -X POST repos/<owner>/<repo>/issues/<n>/assignees -f 'assignees[]=<login>'`.

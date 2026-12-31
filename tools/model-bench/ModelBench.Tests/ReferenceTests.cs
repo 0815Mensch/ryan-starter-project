@@ -104,7 +104,7 @@ public sealed class ReferenceTests
 
         SessionRequest solving = reference.Sessions.Requests[0];
         Assert.Equal(SkillSet.Full, solving.Skills);
-        Assert.Contains("spec, plan, every review and finalize included", solving.Prompt, StringComparison.Ordinal);
+        Assert.Contains("plan, code, every review and finalize included", solving.Prompt, StringComparison.Ordinal);
         Assert.Contains("Reviews: fable, high, for every review", solving.Prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("specs/", accepted.Diff, StringComparison.Ordinal);
     }

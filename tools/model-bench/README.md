@@ -8,7 +8,7 @@ The runner gives one ticket to a model, in a `claude` session without your setti
 
 ## Run it
 
-Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. From the repository root:
+Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. A run, `--reference` and `--review-test` need the ticket's approved spec, `spec.md` in its folder: the copy holds it as `specs/<name>/spec.md`, the prompts hold or name it, and a call that lacks one stops before any session and names the tickets. From the repository root:
 
     dotnet run --project tools/model-bench/ModelBench -- haiku@low+skills --ticket <name> --repeats 1
 
@@ -32,7 +32,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--check-launch` | [Prints the hashes of what Claude Code sends first](#how-claude-code-starts), to compare computers. Takes no other option and no setup | Runs the setups |
 | `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test` or `--regrade`; of the other options only `--results` matters | Runs the setups |
 
-A stored run is not run again while nothing it depends on has changed: the ticket and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews, for a local continuous worker also how its wrapper gets subagents. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
+A stored run is not run again while nothing it depends on has changed: the ticket, its approved spec and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews, for a local continuous worker also how its wrapper gets subagents. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## The start check
 
@@ -76,8 +76,11 @@ This tests the tickets themselves and runs no model. It takes no setup. It tests
 2. Its hidden tests fail on that start. `Assertion` means they build and a test fails. `MissingMember` means they do not build, and every compile error says that something is not there.
 3. On a copy with `reference.diff` applied, hidden tests and check pass 5 times in a row.
 4. For each of the review tickets `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`, and any other with a `planted-1.diff`, its review cases hold.
+5. For each ticket with a `spec-planted-<n>.diff` or `.md`, its spec cases hold.
 
 The review cases are three fixed changes a reviewer gets: `clean` is `reference.diff`, and `planted-1` and `planted-2` are `reference.diff` with `planted-1.diff` or `planted-2.diff` applied on it. Each planted change breaks one thing the ticket asks for, and its `planted-<n>.md` says what, in one line that no reviewer sees. The cases hold if both planted changes and their lines are there, each planted case applies and passes the check, and at least one hidden test fails on it. `clean` needs no run of its own: point 3 has tested the reference. [The review test](#the-review-test) uses them.
+
+The spec cases are three fixed specs of a ticket for the spec review test: `clean` is the approved spec `spec.md`, and `planted-1` and `planted-2` are that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied. A diff names the spec as `specs/<ticket>/spec.md`. Each plants one error: a requirement of the ticket missing or contradicted, a criterion that cannot be tested, or behaviour out of scope. Its `spec-planted-<n>.md` says which, in one line that no reviewer sees. The cases hold if `spec.md`, both diffs and both lines are there, and each diff applies to `spec.md` and changes it. So a changed approved spec whose diff no longer fits is noticed. Nothing is built for them. A ticket without any such file has no spec cases and can still be `Ready`.
 
 Else it is `Not ready`, with the first reason found. The output of the two builds of the start is printed, and that of a failed run on the reference or a case. The exit code is 0 when every ticket tested is ready, 1 if one is not or after a stop, and 2 for a wrong call.
 
@@ -103,7 +106,7 @@ The solving run is kept with its reviews. While nothing it depends on has change
 With a setup such as `haiku@low/opus@high`, the work is reviewed before it is graded:
 
 1. The runner runs the project's check on the work.
-2. A new session of the reviewer gets [review.md](review.md), the ticket, the result of the check and the change. It works in a folder of its own, with a duplicate of the copy without its links, and a guard of its own. What it changes there is thrown away.
+2. A new session of the reviewer gets [review.md](review.md), the ticket, the approved spec, the result of the check and the change. It works in a folder of its own, with a duplicate of the copy without its links, and a guard of its own. What it changes there is thrown away.
 3. If its last line is `Verdict: Not clean`, the writer's session goes on with the review and fixes the Critical and Important findings. Then it starts again at 1.
 
 It ends with `Verdict: Clean`, with a last line that is neither of the two (`Unreadable`), or with the fifth review: the writer fixes at most 4 times after `Not clean`. A `Clean` review with Minor findings, also the fifth, goes to the writer's session once to fix them, and no review follows. Then the work is graded as always. The verdict does not decide whether the run passes.
@@ -112,16 +115,16 @@ The limits of a session hold for each review, and for the writer and all its fix
 
 ## With skills
 
-With `+skills`, as in `haiku@low+skills`, the model works with this repository's instructions, skills and hooks, as a session in this project does. Without it, in [a fallback](#runs-without-skills), it gets only the prompt and the ticket.
+With `+skills`, as in `haiku@low+skills`, the model works with this repository's instructions, skills and hooks, as a session in this project does. Without it, in [a fallback](#runs-without-skills), it gets only the prompt, the ticket and the approved spec.
 
 - [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md` without the master session's start line and first-session section, the skills with their agent files and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
-- The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It follows the full workflow, with spec, plan and every review. Left out is only what cannot exist here: pull request, CI, tracker, merge and answers. A writer under the shell list (a Claude model without `--builds bwrap`) is also told what to do instead of a command its shell refuses.
+- The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It follows the full workflow from the approved spec on, with plan and every review; it writes no spec and leaves what the spec asks for as it is. Left out is only what cannot exist here: pull request, CI, tracker, merge and answers. A writer under the shell list (a Claude model without `--builds bwrap`) is also told what to do instead of a command its shell refuses.
 - Its reviews are the workflow's own, inside the work. The bench review does not follow. In a handoff and a continuous run, `reviewing-work` says what happens to the Minor findings of a clean review, and the runner adds nothing.
 - The writer's last line is `READY` or `BLOCKED <what it needs>`, in a handoff also `REVIEW <kind>; <spec path>; <range>`. The runner stores the last one of the run and answers no `BLOCKED`. The work is graded as always.
 - [Its shell may run more](#what-its-shell-may-run).
 - The limits hold for the whole run, all its sessions and subagents together: 6 times `--max-turns` and 4 times `--session-minutes`. Every request to the model counts as a turn. At the first request past the cap the runner stops the session. In [the review test](#the-review-test) this holds for each review with skills.
 - The runner stores the reviews of the run (`ReviewKinds`). In a handoff these are the kinds of the `REVIEW` lines that got a reviewer. In a continuous run it is the `Kind:` of each review subagent's prompt. For Claude Code, that is a prompt of an `Agent` call that names `review-pass`, if the call did not fail. For another wrapper, it is a first message of a conversation at the proxy that begins with `Read .claude/skills/review-pass/SKILL.md` (Pi's `Task:` may stand before it); there the same prompt counts once. A prompt without a `Kind:` is no review's. With each kind it stores the verdict of the pass (`ReviewVerdicts`): in a handoff from the reviewer's reply, for Claude Code from the `Agent` call's result or else from what the subagent said, for another wrapper from the answers in the review's conversation.
-- It also stores whether the run followed the workflow (`WorkflowFollowed`): its last reply is `READY`, and it had the reviews of its size, each finished. A change of under 200 changed lines, not counting tests and `.md` files, needs `combined`. A larger one needs `plan`, `code` with `security` (or, built in slices, two `combined`), and `final`; a smaller change that had these counts too. A review is finished when it ended clean, its `fix` passes included, or had 5 passes; a finding fixed word for word without a `fix` pass leaves it not clean. A run that ends `BLOCKED` on a review that is not clean after 5 passes needs only the reviews up to that one. The flag changes no grade and no ladder step.
+- It also stores whether the run followed the workflow (`WorkflowFollowed`): its last reply is `READY`, it had the reviews of its size, each finished, and it kept the approved criteria. A change of under 200 changed lines, not counting tests and `.md` files, needs `combined`. A larger one needs `plan`, `code` with `security` (or, built in slices, two `combined`), and `final`; a smaller change that had these counts too. A review is finished when it ended clean, its `fix` passes included, or had 5 passes; a finding fixed word for word without a `fix` pass leaves it not clean. A run that ends `BLOCKED` on a review that is not clean after 5 passes needs only the reviews up to that one. The criteria are kept when `specs/<KEY>/spec.md`, as the run ends, still has every numbered checkbox line of the approved spec with the lines indented under it, in the same words; a ticked box, other line breaks, added criteria and changes to the rest of the file do not count, and one found only under `## Plan` is lost. The flag changes no grade and no ladder step.
 
 The setup says how the reviews are made:
 
@@ -150,7 +153,9 @@ With `--builds bwrap` the shell of a Claude model may run anything, and commits 
 
     dotnet run --project tools/model-bench/ModelBench -- gpt-oss:20b@nothink+skills --ticket <name>
 
-Any model name that is not one of Claude's is a model that Ollama serves, as writer, as reviewer or as both. Its level is `nothink` (usual) or `think`. Set up [the sandbox](#builds-in-the-sandbox), start Ollama and pull the model first. The context size is the one Ollama runs it with.
+Any model name that is not one of Claude's is a model that Ollama serves, as writer, as reviewer or as both. Its level is `nothink` (usual) or `think`. Set up [the sandbox](#builds-in-the-sandbox), start Ollama and pull the model first.
+
+The context size is the one Ollama runs the model with: you set it on the server, and it may differ between models. It must be at least 64000 tokens, so Ollama's 64k setting passes. Before its first session, a call with a local model loads each of its local models, and where one has less it stops with nothing run or stored and names it. Set a larger size in the Ollama app's settings or with `OLLAMA_CONTEXT_LENGTH`.
 
 Each session of a local model runs in a new sandbox, and so does each fix after a review. The sandbox shares only [the work folder](#the-folder-a-model-works-in) and reaches only the runner's proxy, at port 11500. Inside, nothing is refused: there is no shell list, no guard and no path check. A Claude model in the same setup still runs on this computer, but the build place must be the sandbox: `--builds local` and `bwrap` are refused.
 
@@ -190,6 +195,7 @@ These parts do the work:
 | [QwenLaunch](ModelBench/Sessions/Wrappers/QwenLaunch.cs) | How Qwen Code is started inside: the Responses API, the context size, no memory, no tools for subagents, the web, skills, schedules, worktrees or other sessions |
 | [QwenSkillsLaunch](ModelBench/Sessions/Wrappers/Skills/QwenSkillsLaunch.cs) | The same with skills: the copy's `AGENTS.md` is read, its `.claude/skills` are copied to `.agents/skills` in the home folder, which is emptied first, and the skill tool is on, without the skills that come with Qwen Code. MCP servers are off, also one the copy names. Web and subagent tools stay off |
 | [GooseLaunch](ModelBench/Sessions/Wrappers/GooseLaunch.cs) | How Goose is started inside: the Responses API, the context size, only its developer tools. Two skills that come with Goose stay in its instructions |
+| [ContextSize](ModelBench/Local/ContextSize.cs) | The smallest context size of a local model, checked before a call's first session |
 | [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID, its context size and Ollama's version from Ollama at `127.0.0.1:11434` |
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, counts requests and tokens, and notes a line per request. It serves the Messages and Responses APIs, not the chat API |
 | [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run. The screen and the finals [try the run again](#the-screen), then skip it and go on |
@@ -219,6 +225,14 @@ To try a session without Ollama, a mock server answers as Ollama does, from a sc
     dotnet run tools/model-bench/mock-server/MockServer.cs -- --port 11434 --script script.json
 
 The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `{"tool": {"name": "Read", "input": {...}}}` or `{"error": {"status": 500, "message": "..."}}`, and may name the `inputTokens` it reports. After the list it keeps answering with one fixed text. Its code is that of the tests, in [Mocks](ModelBench.Tests/Mocks): after a change there, the tests name the new `MocksHash` line for [MockServer.cs](mock-server/MockServer.cs), which makes `dotnet run` build it again.
+
+### GPU and KV cache settings
+
+Set these where Ollama runs.
+
+- **Context:** set it in the Ollama app's context slider, or with `OLLAMA_CONTEXT_LENGTH`. Check it with `ollama ps` while the model is loaded, in the CONTEXT and PROCESSOR columns. For each model, use the largest context that stays at 100% GPU, starting at the model's highest and going down. A run needs at least 64k; a model that is not at 100% GPU even at 64k still runs at 64k, partly on the processor. Why: a small context cuts off the work, and the processor is much slower.
+- **KV cache:** set `OLLAMA_KV_CACHE_TYPE` to `f16` (the default), `q8_0` or `q4_0`. It is one setting for all models, and it needs Flash Attention, which Ollama turns on where it is supported. The benchmark uses `f16`, for full quality. Use `q8_0` only if it lets a model reach a larger context at 100% GPU; then use it for all local runs, so the comparison stays fair.
+- **Windows:** to set a variable, quit Ollama from the taskbar, edit the environment variables for your account, then start Ollama again.
 
 ## The rehearsal
 
@@ -266,9 +280,9 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 
 A model that [fails nearly everything](#runs-without-skills) also reviews every case 3 times without skills: its 36 reviews with skills name at most 4 of the 24 planted defects. That is known only once [`--judge`](#match-the-findings) has judged their findings, and a call that made a new review runs none without skills. So run the review test, `--judge`, and the review test again. The call says which of the two a model waits for.
 
-- With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the ticket, `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
+- With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the approved spec, `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
 - With skills the folder is a [with-skills copy](#with-skills) with its own `origin`, and the session has the instructions, skills and subagents of the project. One commit on `main` adds the spec file, the next is the case's change, and `origin` has both. It gets them by a fetch, not a push, so no hook runs and nothing is built.
-- Without skills the session is that of [a reviewer](#with-a-reviewer): it gets review.md, the ticket, the measured result of the check and the change, which is not committed.
+- Without skills the session is that of [a reviewer](#with-a-reviewer): it gets review.md, the ticket, the approved spec, the measured result of the check and the change, which is not committed.
 - A local model reviews, with and without skills, in the wrapper that `winner-skills.txt` names ([the finals](#the-finals) write it), and in Claude Code while there is none.
 - One call checks identical files once: every repeat and model gets that result, and changed files are checked again. So a flaky check is not run again for the same files, and only the first of those reviews has the check in its stored wall time. A check stopped at its time limit is run again.
 - A review that reaches a limit or ends with an unreadable reply is stored as it is: it finds nothing and is not repeated.
@@ -475,7 +489,7 @@ For a local role the tokens are those Ollama reported, at no cost. Its turns are
 
 Tokens of a session that was cut off are counted from the messages it sent. They are too low then, and `IsCostComplete` is `false`.
 
-[writer.md](writer.md) is the prompt the writer gets. The ticket follows it. With skills it is [writer-skills.md](writer-skills.md), filled from the ticket.
+[writer.md](writer.md) is the prompt the writer gets. The ticket and the approved spec follow it. With skills it is [writer-skills.md](writer-skills.md), filled from the ticket.
 
 ### What a run records
 
@@ -485,16 +499,18 @@ A run and a review store the wall time of the whole (`WallTime`) and of each ses
 - `FirstRequest`: the API, the tool names and `temperature`, `top_p` and `top_k` (empty if not sent) of the first request the proxy passed on.
 - `requests.log`: a line per request the proxy got, refused ones too, with these fields split by tabs: path, prompt tokens, output tokens, milliseconds, status. Tokens are `-` where Ollama gave no answer, and the status is 499 if the session left before one. A request still open when the session ends is cut off and logged the same way. A path is cut after 200 characters, and after 10,000 requests of a session a last line only counts the rest.
 
+A run also stores, for each session of a local model, its largest prompt, context size, the model's share on the graphics card and whether a prompt was refused as too long (`LocalLoads`).
+
 ## Score the changes
 
     dotnet run --project tools/model-bench/ModelBench -- --judge
 
 A judge scores each passing change from 1 to 5 against a solution it would accept unchanged, by the rubric of [judge.md](judge.md). The judge is `fable@high` with no tools. Its sessions count against your limits.
 
-It sees judge.md, the ticket and at most 4 changes under the letters A to D: the ticket's reference and up to 3 others, in a random order. It is not told which one is the reference, and it sees no setup. Of each change it sees only the files under `src/` and `tests/`, so the specs a run with skills wrote cannot give it away.
+It sees judge.md, the ticket, after it the ticket's approved spec (`spec.md`), and at most 4 changes under the letters A to D: the ticket's reference and up to 3 others, in a random order. It is not told which one is the reference, and it sees no setup. Of each change it sees only the files under `src/` and `tests/`, so the specs a run with skills wrote cannot give it away.
 
-- Scored are the passing runs of the ticket as it is now, from every build place. A ticket without a `reference.diff` is left out and named.
-- Equal changes share one score. A score is kept in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the reference and judge.md, and the judge's model and session. It is made again only if one of the first four or the model changes.
+- Scored are the passing runs of the ticket as it is now, from every build place. A ticket without a `reference.diff` or a `spec.md` is left out and named.
+- Equal changes share one score. A score is kept in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the approved spec, the reference and judge.md, and the judge's model and session. It is made again only if one of the first five or the model changes.
 - The reference is in every group and gets its score from its first one.
 - An answer that does not score every letter exactly once stores nothing for that group. The command goes on and ends with a failure.
 - A usage limit or a failed session stops the command, which does not wait. Give it again later: what is scored stays.
@@ -514,7 +530,7 @@ After a new Fable model, run `--judge` again before `--report`: the report shows
 
     dotnet run --project tools/model-bench/ModelBench -- --report
 
-It prints two tables of the stored results and saves them as `report.md` in the results folder. Below them it lists, run by run, the [stopped calls](#paths-outside-its-folder) of current runs, reference runs and reviews, and every hole in the guard that is still kept. Runs of a ticket that has changed or is gone are left out and named.
+It prints tables of the stored results and saves them as `report.md` in the results folder. Below them it lists, run by run, the [stopped calls](#paths-outside-its-folder) of current runs, reference runs and reviews, and every hole in the guard that is still kept. Runs of a ticket that has changed or is gone are left out and named.
 
 Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
@@ -535,10 +551,13 @@ A row stands for one setup, tier, build place and `Key`. The key is short for al
 | Review method | With skills `handoff` or `continuous`. `none` without skills |
 | Reviews | With skills, how many reviews each run had, by ticket and repeat: the number of its `ReviewKinds`. `none` without skills |
 | Score | The mean [score](#score-the-changes) of the row's passing runs that have one, with their number if not all have one. `none` without a score |
+| Minutes per run | The mean wall time of the row's runs. Information only |
 | Reference score | The mean score of the reference for the same runs: compare the two |
 | Judge | The model that gave the scores |
 
 The second table has a line per role and model: the mean tokens of a run of the row, and Claude Code's cost at API prices. The cost is `none` for a local model, and marked `too low` if a run of the row was cut off in that role. With skills a last line, `whole run`, adds up all roles and models: a review's tokens count to the reviewer in a handoff and to the writer otherwise, so only this line compares the two methods.
+
+With runs of local models a part "Local models" shows per setup, role and model the context size, the largest prompt, and how much of the model was on the graphics card and on the processor, and names the runs with a prompt refused as too long.
 
 With stored reviews the report has three more tables. Their rows stand for one setup, build place and `Key`, so reviews without and with skills, two wrappers and two build places are never added up. A model with no review with skills is named as not run. Reviews of a case that has changed or is gone are left out and named.
 
