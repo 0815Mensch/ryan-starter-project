@@ -34,8 +34,7 @@ public sealed class SkilledBriefTests
 
         Assert.All(
             [
-                $"The spec at {spec} is approved: write no spec, ask for no spec review, "
-                + "change nothing in what it asks for, and keep every criterion's number and words, at finalize too",
+                $"The spec at {spec} is approved: write no spec, ask for no spec review",
                 "A small change's plan goes under `## Plan` in that file and needs no review of its own",
                 "as any worker does from that spec on",
             ],

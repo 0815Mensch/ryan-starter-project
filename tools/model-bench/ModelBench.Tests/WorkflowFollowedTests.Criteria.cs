@@ -4,13 +4,11 @@ namespace ModelBench.Tests;
 
 public sealed partial class WorkflowFollowedTests
 {
-    private const string Criterion = "- [ ] 1. Given a late tool, then the fee is 50 cents.";
-
     [Fact]
     public async Task Assert_a_run_that_lost_a_criterion_did_not_follow()
     {
-        string ticked = Criterion.Replace("[ ]", "[x]", StringComparison.Ordinal);
-        string reworded = Criterion.Replace("50 cents", "a fee", StringComparison.Ordinal);
+        string ticked = MockRepository.Criterion.Replace("[ ]", "[x]", StringComparison.Ordinal);
+        string reworded = MockRepository.Criterion.Replace("50 cents", "a fee", StringComparison.Ordinal);
 
         Assert.True(await IsFollowedAfterAsync(spec => File.WriteAllText(spec, ticked)));
         Assert.False(await IsFollowedAfterAsync(spec => File.WriteAllText(spec, reworded)));
@@ -23,7 +21,7 @@ public sealed partial class WorkflowFollowedTests
         {
             Setup = Continuous,
             FirstReply = "READY",
-            ApprovedSpec = Criterion,
+            ApprovedSpec = MockRepository.Criterion,
             SubagentPrompts = [$"{AskForReview} Kind: combined."],
             SubagentAnswer = "Verdict: Clean",
             Write = request => changeSpec(

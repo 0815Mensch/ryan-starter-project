@@ -21,6 +21,8 @@ internal sealed class MockRepository : IDisposable
 
     public const string SpecText = "# Approved spec of the late fee";
 
+    public const string Criterion = "- [ ] 1. Given a late tool, then the fee is 50 cents.";
+
     public const string InstructionsStartLine =
         "\"Start as master session like the project says\": load the skill `coordinating-subagents` "
         + "and begin with \"Starting as the master session\".";

@@ -1,19 +1,19 @@
 using ModelBench.Copies;
 using ModelBench.Judging;
+using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
 public sealed class SpecCriteriaTests
 {
-    private const string First = "- [ ] 1. Given a late tool, then the fee is 50 cents.";
-
     private const string EdgeCase = "  - A tool returned on its due day is not late.";
 
-    private const string Second = "- [ ] 2. Given two late days,\n  then the fee is 100 cents.";
+    private const string Second =
+        "- [ ] 2. Given two late days,\n  then the fee is 100 cents.\n\n  A day ends at midnight.";
 
     private const string Approved =
         "# Fee\n\n## Description\nLate tools cost a fee.\n\n## Scope\nThe late fee.\n\n"
-        + $"## Acceptance criteria\n{First}\n{EdgeCase}\n{Second}\n";
+        + $"## Acceptance criteria\n{MockRepository.Criterion}\n{EdgeCase}\n{Second}\n";
 
     [Fact]
     public void Assert_a_ticked_box_changes_nothing()
@@ -27,7 +27,7 @@ public sealed class SpecCriteriaTests
     {
         string finalized =
             "# Fee\n\n## Description\nA late tool costs its member a fee.\n\n## Acceptance criteria\n\n"
-            + $"### One day\n\n{First}\n{EdgeCase}\n\n### More days\n\n{Second}\n"
+            + $"### One day\n\n{MockRepository.Criterion}\n{EdgeCase}\n\n### More days\n\n{Second}\n"
             + "- [x] 3. Given an early tool, then the fee is 0 cents.\n";
 
         Assert.True(IsKept(finalized));
@@ -58,6 +58,7 @@ public sealed class SpecCriteriaTests
     [Theory]
     [InlineData("is not late", "is late")]
     [InlineData(EdgeCase + "\n", "")]
+    [InlineData("ends at midnight", "ends at noon")]
     [InlineData(EdgeCase, "- A tool returned on its due day is not late.")]
     public void Assert_a_changed_edge_case_under_a_criterion_is_not_kept(string from, string to)
     {
@@ -80,20 +81,23 @@ public sealed class SpecCriteriaTests
     public void Assert_the_criteria_of_every_approved_spec_are_read()
     {
         RepositoryFiles files = new RepositoryFiles(Fixture.Locate("../../../.."));
-        IEnumerable<Ticket> approved = Ticket.ReadAll(files.BenchFolder).Where(ticket => File.Exists(ticket.SpecFile));
+        string format = File.ReadAllText(
+            Path.Combine(files.LocateSkillFolder("spec-driven-development"), "SKILL.md"));
+        IEnumerable<string> approved = Ticket.ReadAll(files.BenchFolder)
+            .Where(ticket => File.Exists(ticket.SpecFile))
+            .Select(ticket => ticket.SpecText);
 
         Assert.All(
-            approved,
-            ticket =>
+            approved.Prepend(format.ReplaceLineEndings("\n")),
+            spec =>
             {
-                string[] lines = ticket.SpecText.Split('\n');
+                string[] lines = spec.Split('\n');
                 string[] boxes = [.. lines.Where(line => line.StartsWith("- [", StringComparison.Ordinal))];
                 Assert.NotEmpty(boxes);
                 Assert.All(
                     boxes,
-                    box => Assert.False(SpecCriteria.AreKept(
-                        ticket.SpecText,
-                        string.Join('\n', lines.Where(line => line != box)))));
+                    box => Assert.False(
+                        SpecCriteria.AreKept(spec, string.Join('\n', lines.Where(line => line != box)))));
             });
     }
 

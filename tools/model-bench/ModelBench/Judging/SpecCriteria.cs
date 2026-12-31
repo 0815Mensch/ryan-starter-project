@@ -17,7 +17,6 @@ public static partial class SpecCriteria
     [GeneratedRegex("""^## Plan[ \t\r]*$.*?(?=^##? |\z)""", RegexOptions.Multiline | RegexOptions.Singleline)]
     private static partial Regex PlanSection();
 
-    // A criterion goes on over blank lines and over lines indented deeper than its box.
     [GeneratedRegex(
         """^(?<indent>[ \t]*)[-*] \[[ xX]\] (?<words>\d+\..*(\n(\k<indent>[ \t]+.*|[ \t\r]*$))*)""",
         RegexOptions.Multiline)]
