@@ -892,5 +892,5 @@ Claude Code needs nothing more: Task 10's arguments inside the sandbox, with `CL
 - The local models are those of the call, in any role. All are loaded and checked before the first session, a Claude writer's too.
 - The size is the one the server names for the loaded model, as the runner reads it for the run key. A server that cannot say stops the call, as it does today.
 - The minimum is one fixed number, 64000. Ollama's 64k setting (65536) passes.
-- The message says to set the context length in the Ollama app's settings or with `OLLAMA_CONTEXT_LENGTH`.
+- The message names each such model with its size, and says that a local model needs at least 64000 tokens: make a copy of the model with a larger context built in (`PARAMETER num_ctx`, the README section Models in testing) and run that name.
 - A size that changes during a call is not checked again: the run key holds the size (criterion 11).
