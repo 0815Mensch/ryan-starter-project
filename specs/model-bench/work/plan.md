@@ -784,6 +784,8 @@ Assert_takeover_removes_added_instruction_files_at_any_depth_and_case()  // src/
 Assert_takeover_restores_changed_instruction_and_rule_files()
 Assert_takeover_removes_every_wrappers_instruction_and_settings_files()  // QWEN.md, .goosehints, .qwen/settings.json, opencode.json, .qwenignore
 Assert_a_claude_reviewer_of_local_work_cannot_build()
+Assert_a_clean_review_with_minor_findings_gets_one_fix_and_no_review()  // criterion 58, also after the last allowed review
+Assert_a_clean_review_without_findings_starts_no_fix()                  // criterion 58
 Assert_findings_are_read_with_their_severity()     // "- Critical: a", "**Important**: b", "minor: c"
 Assert_lines_without_a_severity_are_no_findings() // headings, "- none", the verdict line
 Assert_takeover_records_touched_instruction_and_rule_files_before_restoring()  // added, changed, removed
@@ -2240,6 +2242,8 @@ Assert_a_reviewer_of_a_writing_run_gets_no_ticket_line()
 Assert_a_spec_run_records_whether_its_spec_review_finished()
 ```
 
+Criterion 58 needs nothing more here: every review of a handoff goes to the next writer session. Not built yet.
+
 - [ ] Commit `<KEY> Model benchmark: spec test by handoff`.
 
 ### Task 65: Fable writes a reference spec (criterion 49)
@@ -2257,6 +2261,7 @@ Assert_a_spec_run_records_whether_its_spec_review_finished()
 ```csharp
 Assert_a_clean_spec_is_stored_in_the_ticket_folder()
 Assert_fable_fixes_and_a_fresh_session_reviews_again()
+Assert_minor_findings_of_the_clean_review_go_back_once_before_the_spec_is_stored()  // criterion 58
 Assert_4_reviews_not_clean_a_blocked_reply_or_no_file_store_nothing()
 Assert_an_existing_spec_is_never_overwritten()
 Assert_the_writer_and_its_reviewers_get_the_limits_of_a_reference_spec()

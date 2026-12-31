@@ -78,6 +78,14 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - A review without a readable verdict ends the rounds and is recorded as unreadable.
 - With skills, criteria 37 and 38 hold instead: the reviews are the workflow's own, inside the writer's work, and none follows its last reply.
 
+**58.**
+
+- With a reviewer and in `--reference`, the runner's review loop resumes the writer's session with the review and asks for the Minor findings, also after the last allowed review (the fifth, in `--reference` the fourth). The review's verdict stays `Clean`.
+- A fix that reaches a cap or time limit fails the run, as any other fix does.
+- A review without a readable verdict gets no fix. The review test and the spec review test ask nobody to fix anything.
+- In a handoff every review already goes to the next writer session, and in a continuous run the writer reads its own reviews: both handle them as `reviewing-work` says, and the runner adds nothing.
+- The spec test and `--reference-spec` are not built yet. The spec test's reviews are by handoff or continuous, as above. The review rounds of `--reference-spec` (criterion 49) hand a clean review's Minor findings back once, as `--reference` does.
+
 **8.**
 
 - Given a local model, then its wrapper is told the server's context size, and thinking is on or off as the setup says (a model that cannot switch it off thinks at its lowest level), for writer and reviewer each.
