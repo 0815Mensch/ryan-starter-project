@@ -8,6 +8,8 @@ public sealed class SkilledBriefTests
 {
     private static readonly RepositoryFiles Files = new RepositoryFiles(Fixture.Locate("../../../.."));
 
+    private const string NoteStart = "Your shell may refuse commands that the skills ask for. Do this instead:";
+
     private readonly string _brief = Write("haiku+skills-continuous");
 
     private string Introduction => _brief.Split('\n')[0];
@@ -121,8 +123,36 @@ public sealed class SkilledBriefTests
             StringComparison.Ordinal);
     }
 
-    private static string Write(string setup) =>
-        WriterBrief.Write(Files, Ticket.ReadAll(Files.BenchFolder)[0], Setup.Parse(setup));
+    [Theory]
+    [InlineData("haiku+skills", BuildPlace.Sandbox)]
+    [InlineData("haiku+skills", BuildPlace.Local)]
+    [InlineData("haiku+skills-continuous", BuildPlace.Sandbox)]
+    [InlineData("haiku+skills-continuous", BuildPlace.Local)]
+    public void Assert_a_session_under_the_shell_list_gets_the_note(string setup, BuildPlace place) =>
+        Assert.Contains($"\n\n{NoteStart}\n\n- ", Write(setup, place), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("haiku+skills", BuildPlace.Bubblewrap)]
+    [InlineData("haiku+skills-continuous", BuildPlace.Bubblewrap)]
+    [InlineData("gpt-oss:20b+skills", BuildPlace.Sandbox)]
+    [InlineData("gpt-oss:20b+skills-continuous", BuildPlace.Sandbox)]
+    public void Assert_any_other_brief_is_the_same_without_the_note(string setup, BuildPlace place)
+    {
+        string claude = setup.Replace("gpt-oss:20b", "haiku", StringComparison.Ordinal);
+        string noted = Write(claude);
+        int start = noted.IndexOf(NoteStart, StringComparison.Ordinal);
+        int end = noted.IndexOf("Goal: ", StringComparison.Ordinal);
+        string expected = noted.Remove(start, end - start);
+        if (setup != claude)
+        {
+            expected = expected.Replace("haiku, low", "gpt-oss:20b, nothink", StringComparison.Ordinal);
+        }
+
+        Assert.Equal(expected, Write(setup, place));
+    }
+
+    private static string Write(string setup, BuildPlace place = BuildPlace.Sandbox) =>
+        WriterBrief.Write(Files, Ticket.ReadAll(Files.BenchFolder)[0], Setup.Parse(setup), place);
 
     private static string ReadLabel(string line) => line.Split(": ")[0];
 

@@ -69,9 +69,10 @@ public sealed class WriterBriefTests : IDisposable
             Ticket.ReadAll(files.BenchFolder),
             ticket => Assert.Contains(
                 ticket.Name,
-                WriterBrief.Write(files, ticket, Skilled),
+                WriterBrief.Write(files, ticket, Skilled, BuildPlace.Sandbox),
                 StringComparison.Ordinal));
     }
 
-    private string Write() => WriterBrief.Write(_repository.Files, _repository.ReadTicket(), Skilled);
+    private string Write() =>
+        WriterBrief.Write(_repository.Files, _repository.ReadTicket(), Skilled, BuildPlace.Sandbox);
 }

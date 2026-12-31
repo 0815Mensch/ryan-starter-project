@@ -403,6 +403,10 @@ The runner then adds its own: the temporary folder, the git settings, the switch
   - the finished work stays in the copy, committed or not;
   - the project is set up, so `AGENTS.md`'s first session does not apply;
   - and this session is a worker of a coordinating session that is not here, so it is not the master session.
+- After that paragraph comes a note, fixed text too: the shell may refuse commands that the skills ask for, and what to do instead.
+  - Only a writer's session under the shell list of criterion 12 gets it: a Claude model's, with builds anywhere but `--builds bwrap`.
+  - Any other brief (a local writer's, or with `--builds bwrap`) lacks the note and is otherwise the same.
+  - The whole note goes, its lines on background commands, `gh` and subagent worktrees too (SFGR-617). This is meant: the note is for the shell list, and no line of it stays for other sessions, although under bubblewrap a subagent's `isolation` worktree still fails and background commands are still off, so the writer has to find both ways round itself.
 
 | Line | Filled with |
 |---|---|
