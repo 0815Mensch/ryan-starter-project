@@ -161,9 +161,11 @@ find_folder() { echo 'searching' >&2; printf '%s\n' "$folder"; }       # good
 ```
 
 ### 16. Arguments get names at the top, once
-`$1` and friends appear only in the first lines of a script or function. In bash every variable of a function is
-`local`; declare it and assign it from `$( )` in two lines, or the exit status is lost. In `sh` every variable is
-global: give each its own name, or write a function that only prints with `( )` for its body.
+`$1` and friends appear only in the first lines of a script or function.
+
+- In bash every variable of a function is `local`; declare it and assign it from `$( )` in two lines, or the exit status is lost.
+- In `sh` every variable is global: give each its own name, or write a function that only prints with `( )` for its body.
+
 ```sh
 copy_menu() { cp "$1/$3" "$2/$3"; }                                    # bad: what is $3?
 

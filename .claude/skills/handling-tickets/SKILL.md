@@ -78,7 +78,10 @@ Epic:
 
 ## Writing to the tracker
 
-- In a cloud session, where `JIRA_SITE_URL` is set and the project's tracker is Jira, search, read, create, edit, move, comment and assign with the script, several commands in one shell call. It prints about one line per ticket, `read` the whole ticket, and its commands do not count as tracker calls. Never use it on a PC: its login would sit in an environment variable that every program there can read. On a PC, use the tracker's own tools:
+- In a cloud session, where `JIRA_SITE_URL` is set and the project's tracker is Jira, search, read, create, edit, move, comment and assign with the script, several commands in one shell call.
+  - It prints about one line per ticket, `read` the whole ticket, and its commands do not count as tracker calls.
+  - Never use it on a PC: its login would sit in an environment variable that every program there can read.
+  - On a PC, use the tracker's own tools:
 
   ```
   dotnet run tools/jira/Jira.cs -- search 'project = ABC AND status = "Human Review"'
@@ -90,9 +93,19 @@ Epic:
   dotnet run tools/jira/Jira.cs -- assign ABC-12 "Lena Stove"
   ```
 
-  `create` makes a Story, Bug or Epic. The file of `create` and `edit` is UTF-8: a first line `Summary: <title>`, then the description. `create` needs both, `edit` changes what the file holds. In a description, `#` to `######` head a section, `- ` is a bullet, `1. ` a number, `- [ ] ` a checkbox; indent a line under a bullet or number to put it inside. Code goes in backticks or fences, a named link is `[text](address)`, and every other line is its own paragraph.
-  `edit` replaces the whole description. To change a part, copy what `read` prints under `Description:`, indent included, and change that. Formatting other than code and links is lost. If `edit` refuses, change the ticket with the tracker's own tools or ask the user.
-  The comment file is plain text in UTF-8, each line a paragraph. If `create` or `comment` got no answer, search or read before you send it again. Everything else goes through the tracker's own tools.
+  `create` makes a Story, Bug or Epic.
+
+  - The file of `create` and `edit` is UTF-8: a first line `Summary: <title>`, then the description.
+  - `create` needs both, `edit` changes what the file holds.
+  - In a description, `#` to `######` head a section, `- ` is a bullet, `1. ` a number, `- [ ] ` a checkbox; indent a line under a bullet or number to put it inside.
+  - Code goes in backticks or fences, a named link is `[text](address)`, and every other line is its own paragraph.
+  - `edit` replaces the whole description.
+  - To change a part, copy what `read` prints under `Description:`, indent included, and change that.
+  - Formatting other than code and links is lost.
+  - If `edit` refuses, change the ticket with the tracker's own tools or ask the user.
+  - The comment file is plain text in UTF-8, each line a paragraph.
+  - If `create` or `comment` got no answer, search or read before you send it again.
+  - Everything else goes through the tracker's own tools.
 - Make every tracker call yourself, however many: through the script or the tracker's own tools above. For a new ticket, give the parent and the label in the same call.
 - Jira, with the tracker's own tools: send descriptions as HTML (`contentFormat: html`): a markdown `- [ ]` is stored as plain text. Checkboxes:
   `<ul data-type="task-list"><li data-type="task-item"><input type="checkbox"> criterion</li></ul>`
@@ -101,6 +114,13 @@ Epic:
 
 ## How to test
 
-When the ticket reaches Human Review, put the PR link and the PR's "How to test" block (see writing-pr-descriptions) into its description under "How to test" (with the script: `read`, add it to the printed description, `edit`). Keep what is there; do not reword an existing block, only update it when the build changes. If CI uploads a build, after the merge link the newest run on main that has one:
-`gh api "repos/<owner>/<repo>/actions/artifacts?name=<artifact name>&per_page=100" --jq '[.artifacts[]|select(.workflow_run.head_branch=="main" and (.expired|not))]|sort_by(.created_at)|last|.workflow_run.id'`
-No build left, because it expired: ask the user to start the CI workflow on main by hand, if it has a manual trigger; otherwise give the command that builds it.
+When the ticket reaches Human Review, put the PR link and the PR's "How to test" block (see writing-pr-descriptions) into its description under "How to test" (with the script: `read`, add it to the printed description, `edit`).
+
+- Keep what is there; do not reword an existing block, only update it when the build changes.
+- If CI uploads a build, after the merge link the newest run on main that has one:
+
+  ```
+  gh api "repos/<owner>/<repo>/actions/artifacts?name=<artifact name>&per_page=100" --jq '[.artifacts[]|select(.workflow_run.head_branch=="main" and (.expired|not))]|sort_by(.created_at)|last|.workflow_run.id'
+  ```
+
+  No build left, because it expired: ask the user to start the CI workflow on main by hand, if it has a manual trigger; otherwise give the command that builds it.

@@ -33,14 +33,29 @@ Two more kinds: `combined` (spec-driven-development, "Size and slices") and `fix
 ## One pass
 
 1. Take model and effort from your brief. Without a brief, unless you are the coordinating session: sonnet, high.
-2. Before starting the reviewer, note `git rev-parse HEAD`, `git status --porcelain` and `git diff | sha256sum`. Start one new subagent of type `reviewer` ([reviewer.md](../../agents/reviewer.md)), or `text-reviewer` ([text-reviewer.md](../../agents/text-reviewer.md)) for kind `docs` and a `fix` pass after it (both have no edit or subagent tools), with that `model` and `effort`, and wait for it. If the type is not loaded, start a `general-purpose` one the same way (not a fork), and add to the review line in the PR that it ran without the tool block. The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `docs`, and a `fix` pass after it, write `Criteria: <the brief's Done when, word for word>` instead of `Spec:`. For kind `fix`, add `Findings: <the findings>`. For a plan pass on only some tasks (writing-plans, "After the plan"), add `Task: <N>, <M>`. For kinds code, final and combined, and a `fix` pass after one of them, add `Push output: <file of the push's output>`; that push starts at the same time (writing-code-well, "The full check"). Do not add your own conclusions or say what you expect. When it ends, compare all three again. If any differs, the reviewer changed the work: do not count this pass, report to the coordinating session what changed, and look at each change before discarding it, since some may be yours.
-3. If there is no subagent tool, do not review your own work and do not call it ready. Commit what you have, and end with `BLOCKED` naming the reviews that are missing, for whoever gave you the task, who runs them. Write no code against a spec, plan or design that had no clean review and was not accepted or waived.
+2. Before starting the reviewer, note `git rev-parse HEAD`, `git status --porcelain` and `git diff | sha256sum`.
+   - Start one new subagent of type `reviewer` ([reviewer.md](../../agents/reviewer.md)), or `text-reviewer` ([text-reviewer.md](../../agents/text-reviewer.md)) for kind `docs` and a `fix` pass after it (both have no edit or subagent tools), with that `model` and `effort`, and wait for it.
+   - If the type is not loaded, start a `general-purpose` one the same way (not a fork), and add to the review line in the PR that it ran without the tool block.
+   - The whole prompt: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec or design path>. Range: <git range or PR, or the plan path>.` For kind `docs`, and a `fix` pass after it, write `Criteria: <the brief's Done when, word for word>` instead of `Spec:`.
+   - For kind `fix`, add `Findings: <the findings>`.
+   - For a plan pass on only some tasks (writing-plans, "After the plan"), add `Task: <N>, <M>`.
+   - For kinds code, final and combined, and a `fix` pass after one of them, add `Push output: <file of the push's output>`; that push starts at the same time (writing-code-well, "The full check").
+   - Do not add your own conclusions or say what you expect.
+   - When it ends, compare all three again.
+   - If any differs, the reviewer changed the work: do not count this pass, report to the coordinating session what changed, and look at each change before discarding it, since some may be yours.
+3. If there is no subagent tool, do not review your own work and do not call it ready.
+   - Commit what you have, and end with `BLOCKED` naming the reviews that are missing, for whoever gave you the task, who runs them.
+   - Write no code against a spec, plan or design that had no clean review and was not accepted or waived.
 4. Apply the findings. If one is wrong, answer it with proof in the PR instead of dropping it silently. If one changes something the user decided, ask the user first.
 5. In the PR description, the result is one line: see writing-pr-descriptions.
 
 ## Docs changes
 
-A change whose exact text the user gave, word for word and with its place, gets no review at all: no pass of any kind, the docs pass included. The repo check still runs at its push. Such a PR has no review table; it is marked ready on its Proof of testing comment alone. A change that adds or alters anything beyond that text is reviewed as below.
+A change whose exact text the user gave, word for word and with its place, gets no review at all: no pass of any kind, the docs pass included.
+
+- The repo check still runs at its push.
+- Such a PR has no review table; it is marked ready on its Proof of testing comment alone.
+- A change that adds or alters anything beyond that text is reviewed as below.
 
 A change of kind Docs gets one `docs` pass in place of code, security and final:
 
@@ -60,18 +75,38 @@ A change of kind Docs gets one `docs` pass in place of code, security and final:
 
 ## Who waits for CI
 
-CI takes longer than a review, so no review waits for it. The author does not wait for CI before READY: its Proof of testing says whether CI had run on the commit when it was posted, and `[skip ci]` is said there too. The coordinating session waits for CI before a merge and checks it on each report (coordinating-subagents, merging.md); where there is no coordinating session, the user does, before merging. Reviewers never wait for CI or count its state as a finding (review-pass, kinds.md).
+CI takes longer than a review, so no review waits for it.
+
+- The author does not wait for CI before READY: its Proof of testing says whether CI had run on the commit when it was posted, and `[skip ci]` is said there too.
+- The coordinating session waits for CI before a merge and checks it on each report (coordinating-subagents, merging.md); where there is no coordinating session, the user does, before merging.
+- Reviewers never wait for CI or count its state as a finding (review-pass, kinds.md).
 
 ## Before calling a PR ready
 
 The state of all open pull requests in one call: `(cd tools/pr-status && dotnet run PrStatus.cs)`. It reads both comments by the commit they name.
 
-Post both comments once, when the review is clean and the push of the last commit has passed. For a change under the exact-text rule ("Docs changes"), only the Proof of testing comment is posted. A pass that is not clean gets no comment of its own: its findings go into that one table with their status. Only a commit after that needs new comments (the review one: [comment-layouts.md](comment-layouts.md), "Later review results"). Each result stands in one of them: the criteria in the review comment, the runs in the proof.
+Post both comments once, when the review is clean and the push of the last commit has passed.
 
-Unless the change is under the exact-text rule ("Docs changes"), the final, combined or docs review is clean, and its **review result** comment is on the PR, with the acceptance criteria table (one row per criterion). A design document without code gets only the spec review: it must be clean, and there is no table. An earlier slice's PR is ready as the ready red flag says (spec-driven-development, "Red flags": "A PR called ready").
+- For a change under the exact-text rule ("Docs changes"), only the Proof of testing comment is posted.
+- A pass that is not clean gets no comment of its own: its findings go into that one table with their status.
+- Only a commit after that needs new comments (the review one: [comment-layouts.md](comment-layouts.md), "Later review results").
+- Each result stands in one of them: the criteria in the review comment, the runs in the proof.
+
+Unless the change is under the exact-text rule ("Docs changes"), the final, combined or docs review is clean, and its **review result** comment is on the PR, with the acceptance criteria table (one row per criterion).
+
+- A design document without code gets only the spec review: it must be clean, and there is no table.
+- An earlier slice's PR is ready as the ready red flag says (spec-driven-development, "Red flags": "A PR called ready").
 
 Every PR also needs a **Proof of testing** comment for its last commit. The user does not want untested PRs. The author posts a new comment with the result of its push (writing-code-well, "The full check"), also when a coordinating session finishes the PR. Its parts, its rules, and the layouts of both comments with filled examples are in [comment-layouts.md](comment-layouts.md).
 
-Never claim a run that did not happen; a green CI repeats the author's tests and does not replace the author's own run. Anything that could run here but was not run, or failed, means not ready. After a new commit the proof is renewed from its own push; main moving on alone does not make it stale, except while CI is skipped (`[skip ci]`): then writing-code-well, "The full check", applies before READY. A coordinator who passes "ready" on checks for the table and the proof first.
-Every pull request is assigned to the person whose session it is. Their login is `gh api user --jq .login`; assign with `gh api -X POST repos/<owner>/<repo>/issues/<n>/assignees -f 'assignees[]=<login>'`. A reviewer is requested as that person chooses, with `gh api -X POST repos/<owner>/<repo>/pulls/<n>/requested_reviewers -f 'reviewers[]=<login>'`.
+Never claim a run that did not happen; a green CI repeats the author's tests and does not replace the author's own run.
+
+- Anything that could run here but was not run, or failed, means not ready.
+- After a new commit the proof is renewed from its own push; main moving on alone does not make it stale, except while CI is skipped (`[skip ci]`): then writing-code-well, "The full check", applies before READY.
+- A coordinator who passes "ready" on checks for the table and the proof first.
+
+Every pull request is assigned to the person whose session it is.
+
+- Their login is `gh api user --jq .login`; assign with `gh api -X POST repos/<owner>/<repo>/issues/<n>/assignees -f 'assignees[]=<login>'`.
+- A reviewer is requested as that person chooses, with `gh api -X POST repos/<owner>/<repo>/pulls/<n>/requested_reviewers -f 'reviewers[]=<login>'`.
 
