@@ -206,6 +206,14 @@ To try a session without Ollama, a mock server answers as Ollama does, from a sc
 
 The script is a JSON list, answered in order. Each entry is `{"text": "..."}`, `{"tool": {"name": "Read", "input": {...}}}` or `{"error": {"status": 500, "message": "..."}}`, and may name the `inputTokens` it reports. After the list it keeps answering with one fixed text. Its code is that of the tests, in [Mocks](ModelBench.Tests/Mocks): after a change there, the tests name the new `MocksHash` line for [MockServer.cs](mock-server/MockServer.cs), which makes `dotnet run` build it again.
 
+### GPU and KV cache settings
+
+Set these where Ollama runs.
+
+- **Context:** set it in the Ollama app's context slider, or with `OLLAMA_CONTEXT_LENGTH`. Check it with `ollama ps` while the model is loaded, in the CONTEXT and PROCESSOR columns. For each model, use the largest context that stays at 100% GPU, starting at the model's highest and going down. A run needs at least 64k; a model that is not at 100% GPU even at 64k still runs at 64k, partly on the processor. Why: a small context cuts off the work, and the processor is much slower.
+- **KV cache:** set `OLLAMA_KV_CACHE_TYPE` to `f16` (the default), `q8_0` or `q4_0`. It is one setting for all models, and it needs Flash Attention, which Ollama turns on where it is supported. The benchmark uses `f16`, for full quality. Use `q8_0` only if it lets a model reach a larger context at 100% GPU; then use it for all local runs, so the comparison stays fair.
+- **Windows:** to set a variable, quit Ollama from the taskbar, edit the environment variables for your account, then start Ollama again.
+
 ## The rehearsal
 
 Before a long run on the PC, one short run of each wrapper setup shows what is broken. From the repository root:
