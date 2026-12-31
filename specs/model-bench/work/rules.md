@@ -196,11 +196,12 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 **48.**
 
 - The approved spec is `tools/model-bench/tickets/<name>/spec.md`, LF line ends. It is approved when it is on `main`: the user approves it by merging the pull request that adds it, and may have it changed there first.
+- Its criteria are numbered checkbox lines, as the skills' spec format writes them.
 - It says what must be true: Description, Scope and Acceptance criteria with their edge cases. No Design or Slices, no file, class or method name that neither the ticket nor the project already has, and for a tier 5 ticket no cause of the bug.
 - It asks for nothing that the hidden tests contradict and for nothing outside the ticket.
 - A call that needs it for a ticket that has none stops before any session and names the tickets. `--reference-spec`, `--spec-test`, `--self-test`, `--report` and `--regrade` need none; `--judge` leaves the specs of a ticket without one unscored and says so.
 - A run without skills gets it in its prompt, after the ticket, and as the file of criterion 3; a run with skills gets it as that file, which the brief names (criterion 35).
-- With skills the reviewers read that file in the copy as the writer left it: the writer adds its plan there and rewrites it when it finalizes, as in real work. Nothing restores it; the brief tells the writer to change nothing in what it asks for.
+- With skills the reviewers read that file in the copy as the writer left it: the writer adds its plan there and rewrites it when it finalizes, as in real work. Nothing restores it; the brief tells the writer to change nothing in what it asks for, and a run that loses or changes a criterion did not follow the workflow (criterion 41).
 
 **49.**
 
@@ -521,7 +522,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Given a writer's session with skills (a local writer in any wrapper too; the first session, or a fresh one after a handoff review), then its prompt is `tools/model-bench/writer-skills.md`: the Prompt template of `coordinating-subagents`, each line filled from the ticket as this table says.
 - Its first paragraph is fixed text: nobody answers questions, so decide and go on;
   - the ticket is the tracker entry;
-  - the spec at `specs/<KEY>/spec.md` is approved: write no spec, ask for no spec review, and change nothing in what it asks for;
+  - the spec at `specs/<KEY>/spec.md` is approved: write no spec, ask for no spec review, change nothing in what it asks for, and keep every criterion's number and words, at finalize too;
   - a small change's plan goes under `## Plan` in that file and needs no review of its own;
   - follow the skills' workflow as any worker does from that spec on, plan, code, reviews and finalize included;
   - `origin` in the copy is all there is of GitHub, so there is no pull request and no comment on one, and no CI;
@@ -601,6 +602,12 @@ This repeats until the writer's reply is no `REVIEW` or a cap of criterion 10 is
   - The code review is `code` and `security`, as `reviewing-work` asks for a change that is not `combined`. A small change needs no `security` where it had a `combined` review.
   - Where there is no `code` pass, a larger change needs two `combined` reviews: it was built in slices, each reviewed as `combined`. One `combined` review alone does not do for a larger change.
   - In a handoff a kind counts when a `REVIEW` line asked for it and a reviewer session ran; in a continuous run when a review subagent with that kind in its prompt was started.
+- **The approved criteria.** `specs/<KEY>/spec.md` as the run ends, committed or not, still has every criterion of the approved spec (criterion 48), with its number and words:
+  - a criterion is its numbered checkbox line and the lines indented under it;
+  - words are compared without the box, ticked or not, and with every run of spaces and line breaks as one space;
+  - it may stand under any heading but `## Plan`;
+  - added criteria, and any change to the rest of the file, as finalize makes, do not count;
+  - a missing file has lost them all.
 - **A review and its passes.**
   - A pass of kind `fix` belongs to the review before it. `code` and `security` are one review, whether or not a `fix` pass came between them.
   - Of each needed kind the last review counts. For two `combined` reviews the last two count, and both must be finished.
