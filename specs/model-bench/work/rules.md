@@ -455,8 +455,8 @@ The runner then adds its own: the temporary folder, the git settings, the switch
     - failed or unreadable reviews and tokens as in criterion 15;
 - reviews not yet judged are shown as such.
 - The table of these figures is a leaderboard, one without skills and one with, one row per model, level, wrapper and place:
-  - ordered by most planted found, then fewest clean cases "Not clean" or failed, then fewest failed reviews, then fewest findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
-  - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made, and finds nothing. On a clean case the order counts it with "Not clean", and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
+  - ordered by the highest score, which is planted found minus clean cases rejected ("Not clean" or failed), then fewest clean cases rejected, then fewest failed reviews, then fewest findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
+  - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made, and finds nothing. On a clean case the order counts it as rejected, like "Not clean", and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
 - The user picks the code reviewer of a chain from these figures.
 
 **34.**
@@ -500,7 +500,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
   - findings that name no planted defect,
   - clean specs answered with "Not clean" (of 12),
   - failed or unreadable reviews and tokens as in criterion 15.
-- Rows are ordered by most planted found, then fewest clean specs "Not clean" or failed (as criterion 29), then fewest failed reviews, then fewest findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
+- Rows are ordered by the highest score, which is planted found minus clean specs rejected ("Not clean" or failed, as criterion 29), then fewest clean specs rejected, then fewest failed reviews, then fewest findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
 - No figure of it is added to the review test's. The user picks the spec reviewer of a chain from it.
 
 
