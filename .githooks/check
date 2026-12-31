@@ -1,18 +1,17 @@
 #!/bin/sh
 set -euf
 trap 'exit 1' INT TERM
-# CI runs these three parts beside each other: together they run every test of the whole check.
 part=${1:-all}
 bench_classes='ModelBench.* Toolshed.*'
 bench_build_classes='
   ModelBench.Tests.Bubblewrap*
-  ModelBench.Tests.Grader*
   ModelBench.Tests.SandboxCompilerTests
   ModelBench.Tests.SelfTestBuildTests
 '
+bench_grader_classes='ModelBench.Tests.Grader*'
 case $part in
-  all | rest | bench | bench-builds) ;;
-  *) echo "check: unknown part '$part': want rest, bench, bench-builds or nothing" >&2; exit 1 ;;
+  all | rest | bench | bench-builds | bench-graders) ;;
+  *) echo "check: unknown part '$part': want rest, bench, bench-builds, bench-graders or nothing" >&2; exit 1 ;;
 esac
 started_record=$(sh .githooks/passed-check.sh start)
 command -v dotnet >/dev/null || { echo 'No dotnet: run ./install.sh' >&2; exit 1; }
@@ -27,7 +26,7 @@ skipped_tests=$(sh .githooks/select-tests.sh)
 is_due() {
   asked_test=$1
   case $part in
-    bench | bench-builds) return 1 ;;
+    bench | bench-builds | bench-graders) return 1 ;;
   esac
   case " $skipped_tests " in
     *" $asked_test "*) return 1 ;;
@@ -96,9 +95,11 @@ done
 # shellcheck disable=SC2086
 case $part in
   bench)
-    set -- --filter-class $bench_classes --filter-not-class $bench_build_classes --ignore-exit-code 8
+    set -- --filter-class $bench_classes \
+      --filter-not-class $bench_build_classes $bench_grader_classes --ignore-exit-code 8
     ;;
   bench-builds) set -- --filter-class $bench_build_classes --ignore-exit-code 8 ;;
+  bench-graders) set -- --filter-class $bench_grader_classes --ignore-exit-code 8 ;;
 esac
 dotnet_failed=0
 (run_quietly dotnet test -c Release --no-build --no-progress --no-ansi "$@") || dotnet_failed=1
