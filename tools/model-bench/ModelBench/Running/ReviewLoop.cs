@@ -6,7 +6,9 @@ namespace ModelBench.Running;
 
 public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, RunOptions options)
 {
-    public const int UsualMaxReviews = 4;
+    public const int UsualMaxReviews = 5;
+
+    public const int ReferenceMaxReviews = 4;
 
     private readonly Grader _grader = new Grader(files, options.BuildHost);
 

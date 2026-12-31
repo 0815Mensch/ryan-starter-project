@@ -72,7 +72,11 @@ public sealed class Reference(RepositoryFiles files, SolverSessions sessions, Ru
             files,
             sessions.Runner,
             sessions.ResolveModelAsync,
-            options with { ReviewerAfterSkills = new WithReviewer(SolvingSetup.Writer) });
+            options with
+            {
+                ReviewerAfterSkills = new WithReviewer(SolvingSetup.Writer),
+                MaxReviews = ReviewLoop.ReferenceMaxReviews,
+            });
         RepeatedRuns runs = new RepeatedRuns(run, options, sessions.Time, log);
         return await runs.RunAsync(ticket, SolvingSetup, OnlyRun) is [RunResult result]
             ? await JudgeAsync(ticket, result)

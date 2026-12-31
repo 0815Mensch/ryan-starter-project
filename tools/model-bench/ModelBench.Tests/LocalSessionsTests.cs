@@ -278,7 +278,7 @@ public sealed class LocalSessionsTests
         RunResult result = await run.RunToResultAsync();
 
         Assert.Equal("NotClean", result.ReviewVerdict);
-        Assert.Equal(4, result.ReviewRounds);
+        Assert.Equal(5, result.ReviewRounds);
     }
 
     [Fact]
