@@ -130,7 +130,6 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
     {
         await using MockModelServer server = await MockModelServer.StartAsync();
         MockSessions claude = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
-        File.Delete(Path.Combine(_programs.Path, "claude"));
         WriteProgram("claude", "#!/bin/sh\nexit 1\n");
         foreach (string ticket in ScreenTickets.Names)
         {
@@ -217,6 +216,7 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
     private void WriteProgram(string name, string text)
     {
         string file = Path.Combine(_programs.Path, name);
+        File.Delete(file);
         TestFile.Write(file, text);
         File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserExecute);
     }
