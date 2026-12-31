@@ -36,10 +36,6 @@ public sealed class RunRecord(string runFolder) : IDisposable
 
     public Spent Spent { get; } = new Spent();
 
-    public IReadOnlyList<ReviewPass> WriterReviews => [.. _writerReviews];
-
-    public IReadOnlyList<ReviewPass> AskedReviews => [.. _askedReviews];
-
     public int ReviewerSessions { get; private set; }
 
     public IReadOnlyList<string> Flags => [.. _flags.Distinct(StringComparer.Ordinal)];
@@ -81,6 +77,9 @@ public sealed class RunRecord(string runFolder) : IDisposable
     }
 
     public void AddAskedReview(ReviewPass pass) => _askedReviews.Add(pass);
+
+    public IReadOnlyList<ReviewPass> ReadReviews(ReviewMethod method) =>
+        [.. method == ReviewMethod.Handoff ? _askedReviews : _writerReviews];
 
     public async Task SaveTranscriptsAsync(string folder)
     {

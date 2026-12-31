@@ -69,6 +69,9 @@ public static partial class WriterBrief
 
     public static string NameTicketFile(Ticket ticket) => $"specs/{ticket.Name}/ticket.md";
 
+    public static string NameTicketLine(Ticket ticket) =>
+        $"The spec was written from the ticket in {NameTicketFile(ticket)}.";
+
     public static string WriteFix(RepositoryFiles files, Setup setup, ReviewVerdict verdict, string findings)
     {
         string fix = ReviewPrompts.WriteFix(verdict, findings);
@@ -83,8 +86,7 @@ public static partial class WriterBrief
 
     private static string AskForTheTicketLine(Ticket ticket, ReviewMethod method) =>
         method == ReviewMethod.Continuous
-            ? " Each spec reviewer's prompt also has the line "
-              + $"`The spec was written from the ticket in {NameTicketFile(ticket)}.`"
+            ? $" Each spec reviewer's prompt also has the line `{NameTicketLine(ticket)}`"
             : "";
 
     private static string Fill(string name, Ticket ticket, Setup setup, BuildPlace place) =>

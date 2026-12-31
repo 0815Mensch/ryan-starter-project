@@ -90,7 +90,7 @@ In this order:
 4. **CI**: one line with the state of CI on this commit when the comment is posted: a run, `[skip ci]`, or not waited for (reviewing-work, "Who waits for CI"). It is not a criterion of the proof
 5. **Subagents**: for each subagent this session started, its work, model and total tokens as the Agent tool's result shows them; `not shown` in place of each figure that result does not show. Nothing is estimated, and no subagent or extra call is made only for these figures. `none` if it started none
 6. **Not tested**: one bullet per step, each with who must do it (writing-pr-descriptions, "How to test", for steps a person runs)
-7. `<details>` with the logs, and screenshots or GIFs wherever applicable ([pictures.md](../writing-pr-descriptions/pictures.md))
+7. `<details>` with the logs
 
 Rules behind it:
 

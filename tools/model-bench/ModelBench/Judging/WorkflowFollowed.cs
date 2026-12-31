@@ -30,6 +30,9 @@ public static partial class WorkflowFollowed
             && HasReviews(made, countedLines >= LargerChangeLines, stoppedAt);
     }
 
+    public static bool HasFinishedSpecReview(IReadOnlyList<ReviewPass> reviews) =>
+        HasFinished(JoinPasses(reviews), ReviewKind.Spec);
+
     private static List<Review> JoinPasses(IReadOnlyList<ReviewPass> passes)
     {
         List<Review> reviews = [];
