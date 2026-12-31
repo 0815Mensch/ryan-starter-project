@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Tests.Mocks;
+using static ModelBench.Tests.Mocks.MockReviewTest;
 
 namespace ModelBench.Tests;
 
@@ -10,7 +11,7 @@ public sealed partial class ReviewTestTests
     {
         MockSessions sessions = Reviewing(MockReviewedRun.FindsSomethingSmall);
 
-        await RunAsync(sessions, Haiku);
+        await _reviews.RunAsync(sessions, Haiku);
 
         Assert.All(sessions.Requests, call => Assert.Equal(Role.Reviewer, call.Role));
     }
