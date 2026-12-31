@@ -20,6 +20,9 @@ public sealed class ContinuedLinePathsTests : IDisposable
     [InlineData("echo a\\\\\ncat /etc/x")]
     [InlineData("# note \\\ncat /etc/x")]
     [InlineData("cat <<END \\\n/etc/x\ntext\nEND\n")]
+    [InlineData("cat <<END # \\\nEND\ncat /etc/x\n")]
+    [InlineData("cat <<END 'a # b' \\\n/etc/x\ntext\nEND\n")]
+    [InlineData("cat <<END \"a # b\" \\\n/etc/x\ntext\nEND\n")]
     [InlineData("cat <<END a\\\\\ntext\nEND\ncat /etc/x")]
     public void Assert_an_outside_path_in_a_command_of_several_lines_is_found(string command) =>
         Assert.Equal(["Bash: /etc/x"], FindInCommand(command));

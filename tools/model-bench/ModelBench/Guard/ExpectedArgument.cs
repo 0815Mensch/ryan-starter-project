@@ -61,6 +61,14 @@ public sealed partial record ExpectedArgument
         Start = ProgramStart.AtAnyWord,
     };
 
+    private static readonly ProgramArguments GitCommand = new ProgramArguments(
+        Argument.Path,
+        CreateOptions(
+            text: ["-m", "--message", "--grep", "-S", "-G"],
+            pattern: [],
+            path: [],
+            standalone: GitFormatOptions));
+
     private static readonly Dictionary<string, ProgramArguments> Programs =
         new Dictionary<string, ProgramArguments>(StringComparer.Ordinal)
         {
@@ -118,12 +126,11 @@ public sealed partial record ExpectedArgument
                 ProgramMarks = [EndOfOptions],
             },
             ["git"] = new ProgramArguments(Argument.Path, CreateOptions(
-                text: ["-m", "--message", "--grep", "-S", "-G"],
+                text: [],
                 pattern: [],
-                path: ["-C", "-c", "--git-dir", "--work-tree", "--namespace"],
-                standalone: GitFormatOptions))
+                path: ["-C", "-c", "--git-dir", "--work-tree", "--namespace"]))
             {
-                Start = ProgramStart.AtFirstWord,
+                Start = ProgramStart.AtGitCommand,
             },
         };
 
@@ -214,8 +221,8 @@ public sealed partial record ExpectedArgument
         { Start: not ProgramStart.Never, Positional: Argument.Path }
             when Programs.TryGetValue(word, out ProgramArguments? program) =>
             StartProgram(program) with { IsStartedByFind = IsStartedByFind || Program == Find },
-        { Start: ProgramStart.AtFirstWord } =>
-            this with { Positional = Argument.Path, Start = ProgramStart.Never },
+        { Start: ProgramStart.AtGitCommand } =>
+            this with { Program = GitCommand, Start = GitCommand.Start },
         _ => this with { Positional = Argument.Path },
     };
 
@@ -273,7 +280,7 @@ public sealed partial record ExpectedArgument
     private enum ProgramStart
     {
         Never,
-        AtFirstWord,
+        AtGitCommand,
         AtAnyWord,
     }
 

@@ -23,7 +23,14 @@ public static partial class CommandPaths
 
     private const string HereDocumentPattern =
         """
-        (?<!<)<<-?[ \t]*(?<quote>["']?)(?<mark>\w+)\k<quote>(?<rest>(?>(?:\\\\|\\\n|[^\n])*))\n
+        (?<!<)<<-?[ \t]*(?<quote>["']?)(?<mark>\w+)\k<quote>(?<rest>(?>(?:
+            "[^"\n]*"
+            |'[^'\n]*'
+            |(?<=[\s;|&()<>])\#[^\n]*
+            |\\\\
+            |\\\n
+            |[^\n]
+        )*))\n
         (.*?\n)??
         [ \t]*(\k<mark>[ \t]*(\n|\z)|\z)
         """;

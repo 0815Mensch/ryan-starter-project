@@ -40,6 +40,8 @@ public sealed class ProgramNamePathsTests : IDisposable
     [InlineData("git -C src grep /class/")]
     [InlineData("git -c color.ui=never grep /class/")]
     [InlineData("git --git-dir .git grep /class/")]
+    [InlineData("git log -c --grep /class/")]
+    [InlineData("git log -C -S /class/")]
     [InlineData("find . -exec grep /class/ {} +")]
     [InlineData("find . -execdir grep /class/ {} +")]
     [InlineData(@"find . -ok grep /class/ {} \;")]
