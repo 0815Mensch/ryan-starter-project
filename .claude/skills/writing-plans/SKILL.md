@@ -51,6 +51,7 @@ include this section.]
 - Create: `src/Project/OrderTotal.cs`
 - Modify: `src/Project/Order.cs`
 - Test: `tests/Project.Tests/OrderTotalTests.cs`
+- Existing tests: `tests/Project.Tests/OrderTests.cs` (found by searching for the touched code), or "none found"
 
 **Interfaces:**
 - Consumes: [what this task uses from earlier tasks — exact signatures]

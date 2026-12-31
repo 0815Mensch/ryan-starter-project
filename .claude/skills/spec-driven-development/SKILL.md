@@ -70,6 +70,7 @@ Plan review with reviewing-work, until a clean pass. Write no code before it. A 
 
 ## 5. Implement slices
 - Test first, smallest diff. After each slice run its tests, not all.
+- Run the slice's existing tests listed in its plan task ("Existing tests"), too; if it says "none found", say so.
 - If the directory is a git repo whose baseline is committed, put each slice on its own branch, one commit each.
   - Stack a branch only if it cannot build or make sense on main alone; otherwise it goes straight onto main.
   - Check this again whenever the stack changes, and move a PR that no longer needs the stack onto main.
