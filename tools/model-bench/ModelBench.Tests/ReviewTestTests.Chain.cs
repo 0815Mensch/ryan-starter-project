@@ -60,7 +60,7 @@ public sealed partial class ReviewTestTests
     }
 
     [Fact]
-    public async Task Assert_the_ticket_is_committed_as_the_spec_before_the_cases_commit()
+    public async Task Assert_the_review_test_with_skills_commits_the_approved_spec()
     {
         List<Committed> committed = [];
         MockSessions sessions = Watching(request => committed.Add(Committed.In(request)));
@@ -71,7 +71,31 @@ public sealed partial class ReviewTestTests
         Assert.Equal(ReviewsOfAModel, committed.Count);
         Assert.All(committed, copy => Assert.Equal([MockRepository.CodeFile], copy.InCaseCommit));
         Assert.All(committed, copy => Assert.Equal([spec], copy.InCommitBefore));
-        Assert.All(committed, copy => Assert.Equal([_ticket.Text.ReplaceLineEndings("\n")], copy.Specs));
+        Assert.All(committed, copy => Assert.Equal([MockRepository.SpecText + "\n"], copy.Specs));
+    }
+
+    [Fact]
+    public async Task Assert_a_review_without_skills_finds_the_approved_spec_in_its_copy()
+    {
+        List<bool> found = [];
+        MockSessions sessions = Watching(request => found.Add(
+            File.Exists(Path.Combine(request.Folder, "specs", _ticket.Name, "spec.md"))));
+
+        await RunWithFallbackAsync(sessions, Haiku);
+
+        Assert.Equal(Enumerable.Repeat(element: true, count: 2 * ReviewsOfAModel), found);
+    }
+
+    [Fact]
+    public async Task Assert_a_changed_spec_outdates_a_review_of_the_review_test()
+    {
+        await RunAsync(FindingFaults(), Haiku);
+        MockSessions next = Reviewing(MockReviewedRun.FindsNothing);
+        await File.AppendAllTextAsync(_ticket.SpecFile, "One more criterion.\n", TestContext.Current.CancellationToken);
+
+        await RunAsync(next, Haiku);
+
+        Assert.Equal(ReviewsOfAModel, next.Requests.Count);
     }
 
     [Fact]

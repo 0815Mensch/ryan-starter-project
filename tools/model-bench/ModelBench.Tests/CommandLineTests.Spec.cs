@@ -26,6 +26,22 @@ public sealed partial class CommandLineTests
     }
 
     [Fact]
+    public async Task Assert_a_review_test_for_a_ticket_without_a_spec_stops_and_names_it()
+    {
+        File.Delete(_repository.AddPlantedChanges(MockRepository.TicketName).SpecFile);
+        MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+
+        ExitCode exitCode = await RunAsync(sessions, "--review-test", "haiku", "--builds", "local");
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.Empty(sessions.Requests);
+        Assert.Contains(
+            $"no approved spec (spec.md) for: {MockRepository.TicketName}",
+            _output.ToString(),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_the_session_of_a_writing_run_finds_the_approved_spec()
     {
         List<bool> found = [];

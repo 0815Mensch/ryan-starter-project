@@ -14,6 +14,10 @@ public static class ReviewPrompts
         {ticket.Text.TrimEnd()}
         </ticket>
 
+        <spec>
+        {ticket.SpecText.TrimEnd()}
+        </spec>
+
         <check result="{(check.HasPassed ? "passed" : "failed")}">
         {MakePathsRelative(check.Log).TrimEnd()}
         </check>

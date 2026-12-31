@@ -301,6 +301,7 @@ public sealed partial class CommandLine(
         RunCommand command = ParseArguments(call.Options, files);
         call.ThrowIfNotPossibleIn(command.Builds);
         RunOptions options = CreateOptions(command, files);
+        Ticket.ThrowIfSpecMissing(Ticket.ReadAll(files.BenchFolder).Where(ReviewCases.HasPlanted));
         IEnumerable<SkillSet> trialSkills = StartCheckRequest.ListTrialSkills(call.Reviewers);
         await ThrowIfStartFailsAsync(command, files, options, trialSkills);
         using LocalModels models = new LocalModels(ModelServer);

@@ -2129,7 +2129,7 @@ Assert_a_changed_spec_outdates_a_writing_run()
 - Consumes: `Ticket.SpecFile`.
 - Produces: the prompt without skills is `writer.md`, the ticket, the spec; `writer-skills.md` as rules.md criterion 35 says; the bench review prompt has a `<spec>` block; the chain review's spec file holds the approved spec, not the ticket.
 
-- [ ] Tests:
+- [x] Tests:
 
 ```csharp
 Assert_the_prompt_without_skills_holds_the_ticket_and_then_the_spec()
@@ -2139,7 +2139,7 @@ Assert_the_review_test_with_skills_commits_the_approved_spec()
 Assert_a_changed_spec_outdates_a_review_of_the_review_test()
 ```
 
-- [ ] Commit `<KEY> Model benchmark: prompts name the approved spec`.
+- [x] Commit `<KEY> Model benchmark: prompts name the approved spec`.
 
 ### Task 61: Workflow followed asks no spec review (criterion 41)
 

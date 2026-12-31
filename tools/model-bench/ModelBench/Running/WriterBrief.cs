@@ -62,7 +62,7 @@ public static partial class WriterBrief
             ? Placeholder().Replace(
                 files.ReadPrompt(FileName),
                 match => Fill(match.Groups["name"].Value, ticket, setup, place))
-            : $"{files.ReadPrompt("writer.md")}\n\n{ticket.Text}";
+            : $"{files.ReadPrompt("writer.md")}\n\n{ticket.Text.TrimEnd()}\n\n{ticket.SpecText}";
 
     public static string WriteFix(RepositoryFiles files, Setup setup, ReviewVerdict verdict, string findings)
     {
