@@ -2382,7 +2382,7 @@ Assert_the_self_test_refuses_a_diff_that_does_not_apply_or_a_line_of_two()
 
 - [ ] Commit `<KEY> Model benchmark: spec review cases`.
 
-As built (SFGR-667): started before Tasks 64, 65 and 68, with fixtures (`Mocks/MockPlantedSpecs.cs`) for the approved specs. `SpecReviewCases` also has `HasPlanted` and `IsComplete`, as `ReviewCases` has. The self-test checks the spec cases of a ticket with any `spec-planted` file, and refuses a diff that leaves the approved spec as it is. It does not yet ask them of the four review tickets: they have none before Task 75, and Task 69 expects those tickets `Ready`.
+As built (SFGR-667): started before Tasks 64, 65 and 68, with fixtures (`Mocks/MockPlantedSpecs.cs`) for the approved specs. `SpecReviewCases` also has `HasPlanted` and `IsComplete`, as `ReviewCases` has. The self-test checks the spec cases of a ticket with any `spec-planted` file, and refuses a diff that leaves the approved spec as it is. It does not yet ask them of the four review tickets: they have none before Task 75, and Task 69 expects those tickets `Ready`. Task 75 adds that.
 
 ### Task 71: One review of a spec (criterion 55)
 
@@ -2472,6 +2472,7 @@ Assert_spec_reviews_change_no_figure_of_the_review_test()
 **Files:** Create `tools/model-bench/tickets/<name>/spec-planted-<n>.diff` and `.md` of the four review tickets. Needs Tasks 68 and 70.
 
 - [ ] Plant one error in a copy of the approved spec per case, with its line. A fresh reviewer confirms the 8 cases and the 4 clean specs (criterion 54).
+- [ ] The self-test asks the spec cases of the four review tickets, as it asks their review cases (`Authoring/SelfTest.cs`, `SelfTestTests.cs`).
 - [ ] `-- --self-test`. Expected: the spec cases `Ready`.
 - [ ] Commit `<KEY> Model benchmark: planted specs`.
 
