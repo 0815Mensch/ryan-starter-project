@@ -168,15 +168,18 @@ public sealed class ReviewTest
         string folder = _store.Folder(planned.Slot, Place);
         ResultStore.EmptyRun(folder);
         using RunRecord record = new RunRecord(folder);
+        string judgedBy = ReviewRules.Read(_bench.Files, planned.Setup);
         ReviewOutcome outcome = planned.Setup.UsesSkills
             ? await _chain.RunAsync(planned.Ticket, planned.Case, planned.Setup, record)
             : await ReviewByBenchPromptAsync(planned, record);
         return outcome switch
         {
             Reviewed reviewed =>
-                await StoreAsync(planned, key, record, new Answer(reviewed.Verdict, _reviewer.Reply, FailReason.None)),
+                await StoreAsync(
+                    planned, key, record, new Answer(reviewed.Verdict, _reviewer.Reply, FailReason.None, judgedBy)),
             Ended { Why: ModelFailed failed } =>
-                await StoreAsync(planned, key, record, new Answer(ReviewVerdict.None, Text: "", failed.Reason)),
+                await StoreAsync(
+                    planned, key, record, new Answer(ReviewVerdict.None, Text: "", failed.Reason, judgedBy)),
             Ended { Why: UsageLimited limited } =>
                 await KeepTranscriptAsync(folder, record, new Limited(limited.ResetsAt)),
             Ended { Why: GuardHole hole } =>
@@ -257,7 +260,7 @@ public sealed class ReviewTest
             FirstRequest = record.Totals.FirstRequest,
             LaunchSurfaces = record.Totals.LaunchSurfaces,
             Flags = record.Flags,
-            JudgedBy = ReviewRules.Read(_bench.Files, planned.Setup),
+            JudgedBy = answer.JudgedBy,
         };
         _store.Save(result);
         return new Kept(result);
@@ -286,7 +289,7 @@ public sealed class ReviewTest
             Repeat: Repeat);
     }
 
-    private sealed record Answer(ReviewVerdict Verdict, string Text, FailReason Reason);
+    private sealed record Answer(ReviewVerdict Verdict, string Text, FailReason Reason, string JudgedBy);
 
     private abstract record ReviewStep(string Summary);
 

@@ -46,6 +46,20 @@ public sealed partial class ReviewTestTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_review_stores_the_rule_texts_from_before_it_ran()
+    {
+        string file = MockSkills.ReviewRuleFiles[0];
+        string path = Path.Combine(_reviews.Repository.Files.Root, file);
+
+        await _reviews.RunAsync(Watching(_ => File.WriteAllText(path, "Changed during a review.")), Haiku);
+
+        // Only the first review started before the first change.
+        Assert.Single(
+            _reviews.Store.ReadAll(),
+            stored => stored.JudgedBy.Contains($"Rules of {file}.", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Assert_reviews_of_the_two_build_places_lie_in_two_folders()
     {
         string[] call = ["--review-test", Haiku, "--builds", "local"];
