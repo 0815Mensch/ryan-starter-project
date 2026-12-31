@@ -53,6 +53,7 @@ public static class StageReport
             .. SayDifferingVersions(wrappers),
             .. LocalRunNotes.SayDifferingOllamaVersions(wrappers),
             .. LocalRunNotes.ListFirstRequests(wrappers),
+            TicketNotes.List(),
         ];
         return new StageReportResult(
             string.Join("\n\n", blocks) + "\n",

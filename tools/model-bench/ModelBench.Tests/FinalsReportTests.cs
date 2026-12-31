@@ -33,6 +33,14 @@ public sealed class FinalsReportTests
     }
 
     [Fact]
+    public void Assert_the_finals_report_says_what_each_screen_ticket_tests()
+    {
+        string report = FinalsReport.Write(Standing([Oss], [])).Markdown;
+
+        Assert.Contains(TicketNotes.List() + "\n\n## Screen order", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Assert_the_finals_report_names_the_first_two_with_subagents_too()
     {
         FinalsStanding standing = new FinalsStanding(
