@@ -14,8 +14,7 @@ public sealed class SpecRunScores(RepositoryFiles files, string resultsFolder)
         IReadOnlyList<SpecResult> runs,
         IReadOnlyDictionary<string, string> currentTicketKeys)
     {
-        Dictionary<string, Ticket> tickets = Ticket.ReadAll(files.BenchFolder)
-            .Where(ticket => File.Exists(ticket.SpecFile))
+        Dictionary<string, Ticket> tickets = ReadTicketsWithSpec()
             .ToDictionary(ticket => ticket.Name, StringComparer.Ordinal);
         return
         [
@@ -30,19 +29,31 @@ public sealed class SpecRunScores(RepositoryFiles files, string resultsFolder)
         ];
     }
 
+    public IReadOnlyList<SpecScore> FindApproved(IReadOnlyDictionary<string, string> currentTicketKeys) =>
+    [
+        .. ReadTicketsWithSpec()
+            .Where(ticket => currentTicketKeys.ContainsKey(ticket.Name))
+            .SelectMany(ticket => FindApprovedOfTicket(
+                SpecScoringBasis.Read(files, ticket, currentTicketKeys[ticket.Name]))),
+    ];
+
+    private IEnumerable<Ticket> ReadTicketsWithSpec() =>
+        Ticket.ReadAll(files.BenchFolder).Where(ticket => File.Exists(ticket.SpecFile));
+
+    private IEnumerable<SpecScore> FindApprovedOfTicket(SpecScoringBasis basis) =>
+        _scores.TryFind(basis, basis.Approved, out SpecScore? approved) ? [approved] : [];
+
     private IEnumerable<SpecRunScore> FindOfTicket(SpecScoringBasis basis, IEnumerable<SpecResult> runs)
     {
-        if (!_scores.TryFind(basis, basis.Approved, out SpecScore? approved))
+        foreach (SpecScore approved in FindApprovedOfTicket(basis))
         {
-            yield break;
-        }
-
-        foreach (SpecResult run in runs)
-        {
-            if (_scores.TryFind(basis, ShownSpec.Of(_results.ReadSpec(run)), out SpecScore? spec)
-                && spec.JudgeModel == approved.JudgeModel)
+            foreach (SpecResult run in runs)
             {
-                yield return new SpecRunScore(run, spec);
+                if (_scores.TryFind(basis, ShownSpec.Of(_results.ReadSpec(run)), out SpecScore? spec)
+                    && spec.JudgeModel == approved.JudgeModel)
+                {
+                    yield return new SpecRunScore(run, spec);
+                }
             }
         }
     }

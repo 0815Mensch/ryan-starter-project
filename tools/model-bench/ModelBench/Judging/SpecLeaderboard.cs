@@ -1,0 +1,95 @@
+using System.Globalization;
+using ModelBench.Running;
+using ModelBench.Sessions;
+using static ModelBench.Judging.Report;
+using static ModelBench.Judging.RunFigures;
+
+namespace ModelBench.Judging;
+
+public static class SpecLeaderboard
+{
+    private const string Heading = "### Spec leaderboard";
+
+    private static readonly string[] Headers =
+        ["Rank", "Setup", "Built", "Mean score", "Tokens per run", "Runs", "Specs not scored", "Key"];
+
+    public static string Write(IEnumerable<SpecResult> current, ReportInputs inputs)
+    {
+        Dictionary<SpecResult, SpecRunScore> scores = inputs.SpecScores.ToDictionary(score => score.Run);
+        int runsPerSetup = inputs.TicketCount * Ladder.RunsPerTicket;
+        Row[] rows =
+        [
+            .. current
+                .Where(run => run.Repeat <= Ladder.RunsPerTicket)
+                .GroupBy(run => new RowKey(run.Setup, run.Place, run.Key.Shared))
+                .Select(group => SumRow(group.Key, [.. group], scores, runsPerSetup))
+                .OrderBy(row => row.Key.Setup, StringComparer.Ordinal)
+                .ThenBy(row => row.Key.Place)
+                .ThenBy(row => row.Key.Shared, StringComparer.Ordinal),
+        ];
+        return rows.Length == 0
+            ? ""
+            : string.Join(
+                "\n\n",
+                Heading,
+                FormatTable(Headers, Rank(rows)),
+                SayApprovedMean(inputs));
+    }
+
+    private static Row SumRow(
+        RowKey key,
+        SpecResult[] runs,
+        Dictionary<SpecResult, SpecRunScore> scores,
+        int runsPerSetup) =>
+        new Row(
+            key,
+            Runs: runs.Length,
+            RunsDue: runsPerSetup,
+            NotScored: runs.Count(run => run.Reason == FailReason.None && !scores.ContainsKey(run)),
+            Points: runs
+                .Where(run => run.HasFinishedSpecReview && scores.ContainsKey(run))
+                .Sum(run => scores[run].Spec.Points),
+            Tokens: runs.SelectMany(run => run.Usage).Sum(usage => CountTokens(usage.Tokens)));
+
+    private static long CountTokens(TokenCount tokens) =>
+        tokens.Input + tokens.Output + tokens.CacheWrite + tokens.CacheRead;
+
+    private static string[][] Rank(IReadOnlyList<Row> byName)
+    {
+        ILookup<bool, Row> isRanked = byName.ToLookup(row => row.IsRanked);
+        return
+        [
+            .. isRanked[true]
+                .OrderByDescending(row => row.Points)
+                .ThenBy(row => row.Tokens)
+                .Select((row, index) => FormatCells(row, rank: Format(index + 1), meanScore: row.FormatMeanScore())),
+            .. isRanked[false].Select(row => FormatCells(row, rank: NoValue, meanScore: NoValue)),
+        ];
+    }
+
+    private static string[] FormatCells(Row row, string rank, string meanScore) =>
+    [
+        rank,
+        row.Key.Setup,
+        Name(row.Key.Place),
+        meanScore,
+        FormatTokens(row.Tokens / row.Runs),
+        $"{Format(row.Runs)} of {Format(row.RunsDue)}",
+        Format(row.NotScored),
+        ShortKey(row.Key.Shared),
+    ];
+
+    private static string SayApprovedMean(ReportInputs inputs) =>
+        $"Approved specs: mean score {FormatAverage(inputs.ApprovedSpecScores.Select(score => score.Points))} "
+        + $"({Format(inputs.ApprovedSpecScores.Count)} of {Format(inputs.TicketCount)} scored)";
+
+    private sealed record RowKey(string Setup, BuildPlace Place, string Shared);
+
+    private sealed record Row(RowKey Key, int Runs, int RunsDue, int NotScored, int Points, long Tokens)
+    {
+        public bool IsRanked => Runs == RunsDue && NotScored == 0;
+
+        public string FormatMeanScore() =>
+            ((decimal)Points / RunsDue).ToString("0.00", CultureInfo.InvariantCulture);
+    }
+}

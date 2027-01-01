@@ -50,7 +50,7 @@ If one of them fails, the runner stops with `Stopped: The start check: ...` and 
 
     dotnet run --project tools/model-bench/ModelBench -- --spec-test haiku@low+skills-continuous
 
-Each setup writes a spec of each ticket, or of those named with `--ticket`, 3 times or as `--repeats` says. The session gets [spec-writer.md](spec-writer.md) and works in a copy of the ticket's start that holds the ticket, and no approved spec, hidden test or reference. No code is built or graded. `--judge` [scores these specs](#score-the-specs); `--report` leaves them alone. A `+skills` setup hands the review of its spec to fresh sessions, as [with skills](#with-skills) says. A setup without `+skills` is refused before anything runs.
+Each setup writes a spec of each ticket, or of those named with `--ticket`, 3 times or as `--repeats` says. The session gets [spec-writer.md](spec-writer.md) and works in a copy of the ticket's start that holds the ticket, and no approved spec, hidden test or reference. No code is built or graded. `--judge` [scores these specs](#score-the-specs), and [the report](#the-report) shows them. A `+skills` setup hands the review of its spec to fresh sessions, as [with skills](#with-skills) says. A setup without `+skills` is refused before anything runs.
 
 A stored spec is not made again while nothing it depends on has changed, as [a run](#run-it) is not; the approved spec is not one of those things. A failed run, such as one that wrote no spec, is stored and the call goes on; a run that stores nothing, after a stop or a hole in the guard, ends the call.
 
@@ -654,7 +654,21 @@ With stored reviews the report has three more tables. Their rows stand for one s
 
 The third table has the mean tokens of a review by role and model, as the second table of the runs does.
 
-With stored spec runs a part "Spec test" follows. It adds nothing to the tables of the writing test and decides no tier. A row stands for one setup, tier, build place and `Key`. Spec runs of a ticket whose text, `start.diff` or project has changed, or that is gone, are left out and named.
+With stored spec runs a part "Spec test" follows. It adds nothing to the tables of the writing test and decides no tier. Spec runs of a ticket whose text, `start.diff` or project has changed, or that is gone, are left out and named.
+
+It starts with the spec leaderboard: one row per setup, build place and `Key`, over repeats 1 to 3 of every ticket, so 45 runs of the 15 tickets. A further repeat adds nothing. It records no winner.
+
+| Column | Meaning |
+|---|---|
+| Rank | By the highest mean score, then by the fewest tokens per run. A row with a run missing or a spec not scored has none and stands below the ranked rows, by name |
+| Mean score | The [scores](#score-the-specs) of all runs added up and divided by their number. A failed run, and one whose spec review did not finish, counts 0. `-` for a row without a rank |
+| Tokens per run | Input, output, cache write and cache read added up, per run made |
+| Runs | Runs made, of the runs due |
+| Specs not scored | Runs with a spec that has no score, as `--judge` has not scored it or a new Fable model has scored the approved spec since |
+
+Under it stands the mean score of the approved specs that are scored, with how many of the tickets have one.
+
+A table per setup and tier follows. A row stands for one setup, tier, build place and `Key`.
 
 | Column | Meaning |
 |---|---|

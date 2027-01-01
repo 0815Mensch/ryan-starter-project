@@ -28,10 +28,12 @@ public static class SpecReport
         Row[] rows = GroupRows(isCurrent[true], inputs.SpecScores.ToDictionary(score => score.Run));
         string[] blocks =
         [
+            SpecLeaderboard.Write(isCurrent[true], inputs),
             .. SayLeftOut("Left out of the spec test", isCurrent[false].Select(run => run.Ticket)),
             .. WriteTables(rows),
         ];
-        return blocks.Length == 0 ? "" : string.Join("\n\n", ["## Spec test", .. blocks]);
+        string[] shown = [.. blocks.Where(block => block.Length > 0)];
+        return shown.Length == 0 ? "" : string.Join("\n\n", ["## Spec test", .. shown]);
     }
 
     private static string[] WriteTables(Row[] rows) =>
