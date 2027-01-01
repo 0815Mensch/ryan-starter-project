@@ -224,6 +224,17 @@ public sealed partial class ReferenceSpecTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_heading_quoted_in_a_code_block_is_stored()
+    {
+        const string spec = "# Late fee\n\n## Scope\nThe fee.\n```md\n## Plan\nquoted\n```\nMore scope.\n";
+        _answers = _answers with { Spec = spec };
+
+        await CreateAsync();
+
+        Assert.Equal(spec, await ReadSpecAsync());
+    }
+
+    [Fact]
     public async Task Assert_the_command_stops_when_one_ticket_of_several_stores_no_spec()
     {
         const string secondName = "4-1-other";

@@ -9,10 +9,13 @@ public sealed record ShownChange(CodeChange Change, string Text) : IScoredText
 
     private static readonly string[] CodeFolders = ["src/", "tests/"];
 
+    public static string Frame { get; } =
+        JoinBlocks([PromptFrame.Scored, WriteFile(PromptFrame.Path, PromptFrame.Scored)]);
+
     public static ShownChange Of(RepositoryFiles files, Ticket ticket, CodeChange change)
     {
         string[] blocks = [change.Text.TrimEnd(), .. ShowTouchedFiles(files, ticket, change)];
-        return new ShownChange(Change: change, Text: string.Join("\n\n", blocks));
+        return new ShownChange(Change: change, Text: JoinBlocks(blocks));
     }
 
     private static string[] ShowTouchedFiles(RepositoryFiles files, Ticket ticket, CodeChange change)
@@ -65,10 +68,15 @@ public sealed record ShownChange(CodeChange Change, string Text) : IScoredText
 
     private static bool IsLink(string entry) => FileSystemEntries.IsLink(File.GetAttributes(entry));
 
-    private static string ShowFile(string root, string path)
+    private static string JoinBlocks(string[] blocks) => string.Join("\n\n", blocks);
+
+    private static string ShowFile(string root, string path) => WriteFile(
+        path.ReplaceLineEndings(" "),
+        CodeChange.EscapeStrayLineBreaks(File.ReadAllText(Path.Combine(root, path))));
+
+    private static string WriteFile(string path, string text)
     {
-        string text = CodeChange.EscapeStrayLineBreaks(File.ReadAllText(Path.Combine(root, path)));
         IEnumerable<string> lines = text.TrimEnd().Split('\n').Select(line => LineIndent + line);
-        return ReviewRules.TagFile(path.ReplaceLineEndings(" "), string.Join('\n', lines));
+        return ReviewRules.TagFile(path, string.Join('\n', lines));
     }
 }

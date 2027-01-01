@@ -9,7 +9,9 @@ public sealed record SpecScore(
     string SpecHash,
     string ApprovedSpecHash,
     string RubricHash,
+    string FrameHash,
     string JudgeModel,
+    string JudgeEffort,
     string JudgeSession,
     int Points)
 {
@@ -18,6 +20,13 @@ public sealed record SpecScore(
 
 public sealed record SpecScoringBasis(string Ticket, string TicketHash, ShownSpec Approved, string Rubric)
 {
+    public static string FrameHash { get; } = CodeChange.HashText(
+        WritePrompt(
+            PromptFrame.Rubric,
+            PromptFrame.Ticket,
+            PromptFrame.Marker,
+            PromptFrame.GroupOf(PromptFrame.Scored)));
+
     public static SpecScoringBasis Read(RepositoryFiles files, Ticket ticket, string ticketHash) =>
         new SpecScoringBasis(
             Ticket: ticket.Name,
@@ -27,11 +36,32 @@ public sealed record SpecScoringBasis(string Ticket, string TicketHash, ShownSpe
 
     public string RubricHash => CodeChange.HashText(Rubric.ReplaceLineEndings("\n"));
 
+    public string WritePrompt<T>(string ticketText, string marker, ScoringGroup<T> group)
+        where T : IScoredText =>
+        WritePrompt(Rubric, ticketText, marker, group);
+
     public bool Covers(SpecScore score, ShownSpec spec) =>
         IsOnThisBasis(score) && score.Ticket == Ticket && score.SpecHash == spec.Hash;
 
     private bool IsOnThisBasis(SpecScore score) =>
         score.TicketHash == TicketHash
         && score.ApprovedSpecHash == Approved.Hash
-        && score.RubricHash == RubricHash;
+        && IsByThisJudgeSetup(score);
+
+    private bool IsByThisJudgeSetup(SpecScore score) =>
+        score.RubricHash == RubricHash
+        && score.FrameHash == FrameHash
+        && score.JudgeEffort == JudgeSession.Effort;
+
+    private static string WritePrompt<T>(string rubric, string ticketText, string marker, ScoringGroup<T> group)
+        where T : IScoredText =>
+        group.WritePrompt(
+            opening:
+            [
+                rubric,
+                "# The ticket",
+                ticketText,
+                $"A spec starts only at a heading that ends in `{marker} ===`. Every other line is part of its spec.",
+            ],
+            writeHeading: letter => $"=== Spec {letter} {marker} ===");
 }
