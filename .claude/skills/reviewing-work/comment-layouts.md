@@ -88,7 +88,7 @@ In this order:
 2. Verdict: **proven**, **partly** or **not proven**, with a few words
 3. Table: **What was run** and **Result** (literal result). For a branch behind main, the full check's push row is that row: it names the `origin/main` SHA (writing-code-well, "The full check"). Where the hook did not run the check for that push, such a branch gets one row with the result with main merged in locally, naming that main commit
 4. **CI**: one line with the state of CI on this commit when the comment is posted: a run, `[skip ci]`, or not waited for (reviewing-work, "Who waits for CI"). It is not a criterion of the proof
-5. **Subagents**: for each subagent this session started, its work, model and total tokens as the Agent tool's result shows them; `not shown` in place of each figure that result does not show. Then `Cost:` with the `subagents:` line of `dotnet run tools/subagent-cost/SubagentCost.cs` (Claude Code only). Nothing is estimated, and no subagent or other extra call is made only for these figures. `none` if it started none
+5. **Subagents**: for each subagent this session started, its work, model and total tokens as the Agent tool's result shows them; `not shown` in place of each figure that result does not show, or `none` if it started none. Then, either way, `Cost:` with the `subagents:` and `session:` lines of `dotnet run tools/subagent-cost/SubagentCost.cs` (Claude Code only). Nothing is estimated, and no subagent or other extra call is made only for these figures
 6. **Not tested**: one bullet per step, each with who must do it (writing-pr-descriptions, "How to test", for steps a person runs)
 7. `<details>` with the logs
 
@@ -112,7 +112,7 @@ Verdict: **partly**. Everything that can run here passed.
 
 **CI**: not waited for
 
-**Subagents**: none
+**Subagents**: none. Cost: `subagents: $0.0000`, `session: $1.2345`
 
 **Not tested**
 - Printing on the office printer: you

@@ -19,8 +19,8 @@ public sealed class SubagentCostTests : IDisposable
     [Fact]
     public void Assert_each_kind_of_token_has_its_own_price()
     {
-        WriteMain(Call("a", Sonnet, new Tokens()));
-        WriteAgent("one", Call("b", Sonnet, new Tokens
+        WriteMain(Call("writer", Sonnet, new Tokens()));
+        WriteAgent("one", Call("priced-apart", Sonnet, new Tokens
         {
             Input = Million,
             CacheWrite5m = 2 * Million,
@@ -46,11 +46,11 @@ public sealed class SubagentCostTests : IDisposable
     [Fact]
     public void Assert_a_call_written_on_several_lines_counts_once_with_its_last_usage()
     {
-        WriteMain(Call("a", Sonnet, new Tokens()));
+        WriteMain(Call("writer", Sonnet, new Tokens()));
         WriteAgent(
             "one",
-            Call("b", Sonnet, new Tokens { Output = 1 }),
-            Call("b", Sonnet, new Tokens { Output = Million }));
+            Call("soup-in-parts", Sonnet, new Tokens { Output = 1 }),
+            Call("soup-in-parts", Sonnet, new Tokens { Output = Million }));
 
         ProgramRun run = RunTool();
 
@@ -60,9 +60,9 @@ public sealed class SubagentCostTests : IDisposable
     [Fact]
     public void Assert_the_subagents_the_main_transcript_and_the_session_have_their_own_sums()
     {
-        WriteMain(Call("a", Opus, new Tokens { Input = Million }));
-        WriteAgent("one", Call("b", Sonnet, new Tokens { Input = Million }));
-        WriteAgent("two", Call("c", Opus, new Tokens { Output = Million }));
+        WriteMain(Call("writer", Opus, new Tokens { Input = Million }));
+        WriteAgent("one", Call("soup", Sonnet, new Tokens { Input = Million }));
+        WriteAgent("two", Call("bread", Opus, new Tokens { Output = Million }));
 
         ProgramRun run = RunTool();
 
@@ -81,11 +81,11 @@ public sealed class SubagentCostTests : IDisposable
     [Fact]
     public void Assert_a_call_a_subagent_copied_from_the_main_transcript_counts_only_there()
     {
-        WriteMain(Call("a", Sonnet, new Tokens { Input = Million }));
+        WriteMain(Call("copied-from-writer", Sonnet, new Tokens { Input = Million }));
         WriteAgent(
             "fork",
-            Call("a", Sonnet, new Tokens { Input = Million }),
-            Call("b", Sonnet, new Tokens { Output = Million }));
+            Call("copied-from-writer", Sonnet, new Tokens { Input = Million }),
+            Call("own", Sonnet, new Tokens { Output = Million }));
 
         ProgramRun run = RunTool();
 
@@ -94,13 +94,39 @@ public sealed class SubagentCostTests : IDisposable
     }
 
     [Fact]
+    public void Assert_every_subagent_counts_once_however_deep_its_transcript_lies()
+    {
+        WriteMain(Call("writer", Sonnet, new Tokens { Input = Million }));
+        WriteAgent("soup", Call("soup", Sonnet, new Tokens { Input = Million }));
+        WriteAgent(
+            "waiter",
+            Call("soup", Sonnet, new Tokens { Input = Million }),
+            Call("bread", Sonnet, new Tokens { Input = Million }));
+        WriteNestedAgent("cook", Call("salt", Sonnet, new Tokens { Input = Million }));
+
+        ProgramRun run = RunTool();
+
+        Assert.Equal(
+            """
+            agent-soup claude-sonnet-5-6: $2.0000
+            agent-waiter claude-sonnet-5-6: $2.0000
+            agent-cook claude-sonnet-5-6: $2.0000
+            subagents: $6.0000
+            main claude-sonnet-5-6: $2.0000
+            session: $8.0000
+
+            """,
+            run.Output);
+    }
+
+    [Fact]
     public void Assert_a_model_without_a_price_is_named_in_every_sum_it_is_missing_from()
     {
-        WriteMain(Call("a", Sonnet, new Tokens { Input = Million }));
+        WriteMain(Call("writer", Sonnet, new Tokens { Input = Million }));
         WriteAgent(
             "one",
-            Call("b", "claude-soup-9", new Tokens { Input = Million }),
-            Call("c", Sonnet, new Tokens { Input = Million }));
+            Call("unpriced-soup", "claude-soup-9", new Tokens { Input = Million }),
+            Call("priced-bread", Sonnet, new Tokens { Input = Million }));
 
         ProgramRun run = RunTool();
 
@@ -120,8 +146,8 @@ public sealed class SubagentCostTests : IDisposable
     [InlineData(100_001, "subagents: $0.0500\n")]
     public void Assert_haiku_costs_more_above_100000_prompt_tokens(int promptTokens, string sum)
     {
-        WriteMain(Call("a", Haiku, new Tokens()));
-        WriteAgent("one", Call("b", Haiku, new Tokens { Input = promptTokens }));
+        WriteMain(Call("writer", Haiku, new Tokens()));
+        WriteAgent("one", Call("long-recipe", Haiku, new Tokens { Input = promptTokens }));
 
         ProgramRun run = RunTool();
 
@@ -131,8 +157,8 @@ public sealed class SubagentCostTests : IDisposable
     [Fact]
     public void Assert_cached_tokens_count_towards_the_length_of_a_haiku_prompt()
     {
-        WriteMain(Call("a", Haiku, new Tokens()));
-        WriteAgent("one", Call("b", Haiku, new Tokens
+        WriteMain(Call("writer", Haiku, new Tokens()));
+        WriteAgent("one", Call("cached-recipe", Haiku, new Tokens
         {
             Input = 1,
             CacheWrite5m = 20_000,
@@ -151,8 +177,8 @@ public sealed class SubagentCostTests : IDisposable
     [InlineData("fast", "us", "subagents: $8.8000\n")]
     public void Assert_fast_mode_and_us_inference_raise_the_price(string speed, string region, string sum)
     {
-        WriteMain(Call("a", Opus, new Tokens()));
-        WriteAgent("one", Call("b", Opus, new Tokens { Input = Million, Speed = speed, Region = region }));
+        WriteMain(Call("writer", Opus, new Tokens()));
+        WriteAgent("one", Call("rushed-order", Opus, new Tokens { Input = Million, Speed = speed, Region = region }));
 
         ProgramRun run = RunTool();
 
@@ -162,8 +188,8 @@ public sealed class SubagentCostTests : IDisposable
     [Fact]
     public void Assert_fast_mode_of_a_model_without_a_fast_price_is_not_priced()
     {
-        WriteMain(Call("a", Sonnet, new Tokens()));
-        WriteAgent("one", Call("b", Sonnet, new Tokens { Input = Million, Speed = "fast" }));
+        WriteMain(Call("writer", Sonnet, new Tokens()));
+        WriteAgent("one", Call("rushed-order", Sonnet, new Tokens { Input = Million, Speed = "fast" }));
 
         ProgramRun run = RunTool();
 
@@ -173,8 +199,8 @@ public sealed class SubagentCostTests : IDisposable
     [Fact]
     public void Assert_a_model_with_a_date_has_the_price_of_the_model()
     {
-        WriteMain(Call("a", Sonnet, new Tokens()));
-        WriteAgent("one", Call("b", "claude-haiku-4-5-20251001", new Tokens { Input = Million }));
+        WriteMain(Call("writer", Sonnet, new Tokens()));
+        WriteAgent("one", Call("dated-recipe", "claude-haiku-4-5-20251001", new Tokens { Input = Million }));
 
         ProgramRun run = RunTool();
 
@@ -184,8 +210,8 @@ public sealed class SubagentCostTests : IDisposable
     [Fact]
     public void Assert_a_message_claude_code_made_up_itself_is_left_out()
     {
-        WriteMain(Call("a", Sonnet, new Tokens()));
-        WriteAgent("one", Call("b", "<synthetic>", new Tokens()), Call("c", Sonnet, new Tokens()));
+        WriteMain(Call("writer", Sonnet, new Tokens()));
+        WriteAgent("one", Call("made-up", "<synthetic>", new Tokens()), Call("soup", Sonnet, new Tokens()));
 
         ProgramRun run = RunTool();
 
@@ -195,7 +221,7 @@ public sealed class SubagentCostTests : IDisposable
     [Fact]
     public void Assert_a_line_still_being_written_is_left_out()
     {
-        WriteMain(Call("a", Sonnet, new Tokens { Input = Million }));
+        WriteMain(Call("writer", Sonnet, new Tokens { Input = Million }));
         File.AppendAllText(Path.Combine(ProjectFolder(), $"{Session}.jsonl"), """{"type":"assist""");
 
         ProgramRun run = RunTool();
@@ -210,11 +236,21 @@ public sealed class SubagentCostTests : IDisposable
         WriteMain(
             """{"type":"queue-operation"}""",
             """{"type":"user","message":{"role":"user","content":"soup"}}""",
-            Call("a", Sonnet, new Tokens { Input = Million }));
+            Call("writer", Sonnet, new Tokens { Input = Million }));
 
         ProgramRun run = RunTool();
 
         Assert.Contains("session: $2.0000\n", run.Output);
+    }
+
+    [Fact]
+    public void Assert_a_missing_session_id_is_an_error()
+    {
+        ProgramRun run = RunTool(session: "");
+
+        Assert.Equal("", run.Output);
+        Assert.Equal("CLAUDE_CODE_SESSION_ID is not set: run this in a Claude Code session\n", run.Errors);
+        Assert.Equal(1, run.ExitCode);
     }
 
     [Fact]
@@ -257,19 +293,26 @@ public sealed class SubagentCostTests : IDisposable
     private void WriteMain(params string[] lines) =>
         File.WriteAllText(Path.Combine(ProjectFolder(), $"{Session}.jsonl"), JoinLines(lines));
 
-    private void WriteAgent(string name, params string[] lines)
+    private void WriteAgent(string name, params string[] lines) => WriteTranscript(SubagentFolder(), name, lines);
+
+    private void WriteNestedAgent(string name, params string[] lines) =>
+        WriteTranscript(Path.Combine(SubagentFolder(), "workflows", "dinner"), name, lines);
+
+    private string SubagentFolder() => Path.Combine(ProjectFolder(), Session, "subagents");
+
+    private static void WriteTranscript(string folder, string name, string[] lines)
     {
-        string folder = Directory.CreateDirectory(Path.Combine(ProjectFolder(), Session, "subagents")).FullName;
+        Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, $"agent-{name}.jsonl"), JoinLines(lines));
     }
 
     private static string JoinLines(string[] lines) => string.Concat(lines.Select(line => $"{line}\n"));
 
-    private ProgramRun RunTool()
+    private ProgramRun RunTool(string session = Session)
     {
         ProcessStartInfo start = ToolLauncher.PrepareStart(toolFile: ToolFile, workingFolder: _config);
         start.Environment["CLAUDE_CONFIG_DIR"] = _config;
-        start.Environment["CLAUDE_CODE_SESSION_ID"] = Session;
+        start.Environment["CLAUDE_CODE_SESSION_ID"] = session;
         return ProgramRun.Start(start);
     }
 

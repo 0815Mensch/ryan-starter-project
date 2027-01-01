@@ -12,6 +12,7 @@ internal static partial class SubagentCost
     private const string SessionVariable = "CLAUDE_CODE_SESSION_ID";
     private const string ConfigVariable = "CLAUDE_CONFIG_DIR";
     private const string MadeUpModel = "<synthetic>";
+    private const string FastSpeed = "fast";
     private const string LongPromptModel = "claude-haiku-5-5";
     private const int LongPromptAboveTokens = 100_000;
     private const decimal LongPromptFactor = 5m;
@@ -62,32 +63,43 @@ internal static partial class SubagentCost
     public static int Main()
     {
         string? session = Environment.GetEnvironmentVariable(SessionVariable);
+        if (string.IsNullOrEmpty(session))
+        {
+            return Fail($"{SessionVariable} is not set: run this in a Claude Code session");
+        }
+
         string projects = Path.Combine(FindConfigFolder(), "projects");
         string[] folders = Directory.Exists(projects) ? Directory.GetDirectories(projects) : [];
         string[] mainTranscripts =
             [.. folders.Select(folder => Path.Combine(folder, $"{session}.jsonl")).Where(File.Exists)];
         if (mainTranscripts is [])
         {
-            Console.Error.WriteLine($"No transcript of session '{session}' ({SessionVariable}) under {projects}");
-            return 1;
+            return Fail($"No transcript of session '{session}' ({SessionVariable}) under {projects}");
         }
 
-        // A forked subagent's transcript can repeat calls of the main one: the main one is charged first.
         HashSet<string> chargedCalls = new HashSet<string>(StringComparer.Ordinal);
         Bill main = Charge(mainTranscripts, chargedCalls);
         Bill subagents = new Bill();
-        foreach (string transcript in FindSubagentTranscripts(folders, $"{session}"))
+        foreach (string transcript in FindSubagentTranscripts(folders, session))
         {
             Bill bill = Charge([transcript], chargedCalls);
-            Console.WriteLine($"{Path.GetFileNameWithoutExtension(transcript)} {bill.Models}: {bill.Sum}");
+            Print($"{Path.GetFileNameWithoutExtension(transcript)} {bill.Models}: {bill.Sum}");
             subagents.Add(bill);
         }
 
-        Console.WriteLine($"subagents: {subagents.Sum}");
-        Console.WriteLine($"main {main.Models}: {main.Sum}");
+        Print($"subagents: {subagents.Sum}");
+        Print($"main {main.Models}: {main.Sum}");
         main.Add(subagents);
-        Console.WriteLine($"session: {main.Sum}");
+        Print($"session: {main.Sum}");
         return 0;
+    }
+
+    private static void Print(string line) => Console.Write($"{line}\n");
+
+    private static int Fail(string reason)
+    {
+        Console.Error.Write($"{reason}\n");
+        return 1;
     }
 
     private static string FindConfigFolder() =>
@@ -112,33 +124,34 @@ internal static partial class SubagentCost
         return bill;
     }
 
-    // One call is written once for each part of its answer, and only the last line has the final usage.
     private static IEnumerable<Message> ReadCalls(string transcript) =>
         File.ReadAllText(transcript)
             .Split('\n')[..^1]
-            .Select(text => JsonSerializer.Deserialize<Line>(text, JsonOptions)!)
+            .Select(text => JsonSerializer.Deserialize<Line>(text, JsonOptions) ?? throw Unreadable(transcript))
             .Where(line => string.Equals(line.Type, "assistant", StringComparison.Ordinal))
-            .Select(line => line.Message.Deserialize<Message>(JsonOptions)!)
+            .Select(line => line.Message.Deserialize<Message>(JsonOptions) ?? throw Unreadable(transcript))
             .Where(call => !string.Equals(call.Model, MadeUpModel, StringComparison.Ordinal))
             .GroupBy(call => call.Id, StringComparer.Ordinal)
             .Select(lines => lines.Last());
+
+    private static InvalidDataException Unreadable(string transcript) =>
+        new InvalidDataException($"{transcript} holds a line or message that is null");
 
     private static bool TryPrice(Message call, out decimal usd)
     {
         string model = DateSuffix().Replace(call.Model, "");
         Usage usage = call.Usage;
-        bool isFast = string.Equals(usage.Speed, "fast", StringComparison.Ordinal);
         usd = 0;
-        if (!Prices.TryGetValue(model, out Price? price) || (isFast && !FastModeModels.Contains(model)))
+        if (!Prices.TryGetValue(model, out Price? price) || (usage.IsFast && !FastModeModels.Contains(model)))
         {
             return false;
         }
 
-        long oneHourWrite = usage.CacheCreation?.OneHour ?? 0;
-        long fiveMinuteWrite = usage.CacheCreationInputTokens - oneHourWrite;
+        long oneHourWriteTokens = usage.CacheCreation?.OneHourTokens ?? 0;
+        long fiveMinuteWriteTokens = usage.CacheCreationInputTokens - oneHourWriteTokens;
         decimal inputTokens = usage.InputTokens
-            + (fiveMinuteWrite * CacheWrite5mFactor)
-            + (oneHourWrite * CacheWrite1hFactor);
+            + (fiveMinuteWriteTokens * CacheWrite5mFactor)
+            + (oneHourWriteTokens * CacheWrite1hFactor);
         decimal standard = (inputTokens * price.Input)
             + (usage.CacheReadInputTokens * price.CacheRead)
             + (usage.OutputTokens * price.Output);
@@ -151,10 +164,10 @@ internal static partial class SubagentCost
         long promptTokens = usage.InputTokens + usage.CacheCreationInputTokens + usage.CacheReadInputTokens;
         bool isLong = string.Equals(model, LongPromptModel, StringComparison.Ordinal)
             && promptTokens > LongPromptAboveTokens;
-        decimal length = isLong ? LongPromptFactor : 1;
-        decimal speed = string.Equals(usage.Speed, "fast", StringComparison.Ordinal) ? FastFactor : 1;
-        decimal region = string.Equals(usage.InferenceGeo, "us", StringComparison.Ordinal) ? UsOnlyFactor : 1;
-        return length * speed * region;
+        decimal lengthFactor = isLong ? LongPromptFactor : 1;
+        decimal speedFactor = usage.IsFast ? FastFactor : 1;
+        decimal regionFactor = string.Equals(usage.InferenceGeo, "us", StringComparison.Ordinal) ? UsOnlyFactor : 1;
+        return lengthFactor * speedFactor * regionFactor;
     }
 
     [GeneratedRegex(@"-\d{8}$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
@@ -186,7 +199,7 @@ internal static partial class SubagentCost
             }
             else
             {
-                _unpriced.Add(call.Usage.Speed is "fast" ? $"{call.Model} fast" : call.Model);
+                _unpriced.Add(call.Usage.IsFast ? $"{call.Model} {FastSpeed}" : call.Model);
             }
         }
 
@@ -210,8 +223,11 @@ internal static partial class SubagentCost
         long OutputTokens,
         CacheCreation? CacheCreation,
         string? Speed,
-        string? InferenceGeo);
+        string? InferenceGeo)
+    {
+        public bool IsFast => string.Equals(Speed, FastSpeed, StringComparison.Ordinal);
+    }
 
     private sealed record CacheCreation(
-        [property: JsonPropertyName("ephemeral_1h_input_tokens")] long OneHour);
+        [property: JsonPropertyName("ephemeral_1h_input_tokens")] long OneHourTokens);
 }
