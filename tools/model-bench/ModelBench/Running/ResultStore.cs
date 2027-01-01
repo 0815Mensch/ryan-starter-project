@@ -31,6 +31,8 @@ public sealed class ResultStore(string resultsFolder)
         [BuildPlace.Bubblewrap] = "spec-runs-bwrap",
     };
 
+    public static IEnumerable<string> RunPlaces => PlaceFolders.Values.Concat(SpecPlaceFolders.Values);
+
     public static bool TryRead(string folder, [NotNullWhen(true)] out RunResult? result) =>
         JsonFile.TryRead(Path.Combine(folder, ResultFiles.ResultFile), out result);
 
