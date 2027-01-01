@@ -3042,9 +3042,54 @@ The user approved the four points on 1 Jan 2027.
 - [ ] **Step 1:** Edit the two rubrics and the README; existing tests pass.
 - [ ] **Step 2:** commit `SFGR-691: The judge rubrics settle four unclear points`.
 
+## SFGR-690: reading a review does not depend on its format
+
+### Task 94: Read more finding forms, and judge an unread review whole (criteria 69 to 73)
+
+The user approved this change on 1 Jan 2027.
+
+**Slice:** how a stored or fresh review is read and handed to the judges - tests: 69, 70, 71, 72, 73
+
+**Files:**
+- Create: `ModelBench/Running/ReviewLine.cs` (what one line is)
+- Modify: `ModelBench/Running/{ReviewFindings,ReviewVerdicts}.cs`, `ModelBench/Judging/{FindingMatches,FindingJudge}.cs`, `ModelBench/ModelBench.csproj`, `../judge-clean-findings.md`, `README.md`
+- Test: `ReviewFindingsTests.cs`, `ReviewVerdictsTests.cs`, `FindingListTests.cs` (new), `FindingMatchesTests.cs` (and its `.Minor.cs`), `CleanFindingChecksTests.Answers.cs`, `MinorFindingsTests.cs`, `RunKeyTests.cs`
+- Existing tests: `CleanFindingChecksTests`, `ReviewTestTests`, `ReviewLoopTests`, `HandoffLoopTests`, `WorkflowFollowedTests`, `ReportTests`, `RunKeyTests`, `MinorFindingsTests`
+
+**Interfaces** (names other code calls stay as they are):
+- `ReviewLine.Read(string line) : ReviewLine`, with `LineKind` (blank, finding, label, start of another part, heading, fence, table row, list item, prose), the severity and the text found.
+- `ReviewFindings.Read(string text) : IReadOnlyList<Finding>` goes through the lines and keeps the open finding and the label above it. `Finding.Text` may hold several lines.
+- `ReviewFindings.HasMinor(string text) : bool` reads the same list, so the review loop sees the Minor findings the judge sees.
+- `ReviewVerdicts.Read(string text) : ReviewVerdict`.
+- `JudgedReview.ListFindings(ReviewResult) : IEnumerable<string>` gives the whole reply where criterion 73 says. `ListMinorFindings` reads with `ReviewFindings.Read`.
+
+**Design:**
+- `FindingJudge` indents the further lines of a finding, so the numbers stay apart.
+- The clean check's prompt says how to answer a finding that is a whole reply.
+- `ReviewLine.cs` is a rule text of the reviewer like `ReviewFindings.cs`: its words are in the run key. So reviews of the two review tests, runs with a reviewer and runs by handoff are made again, and a finding with further lines is judged again.
+
+**Review focus:**
+- A reply in the answer form of `review-pass` with `Set aside` and `Branches and loops` after the findings: their lines join no finding.
+- A `Not clean` review with only Minor findings read is not judged whole.
+- A CRLF reply reads as an LF one.
+- A failed review keeps what it had: no whole reply is judged.
+- A clean review with a Minor finding in a new form still gets its fix in the review loop.
+
+- [ ] **Step 1:** Failing tests.
+  - `Assert_other_forms_of_a_finding_are_read`, `Assert_the_bullets_under_a_severity_are_its_findings` (69)
+  - `Assert_a_finding_keeps_its_continuation_lines`, `Assert_a_finding_ends_before_what_does_not_belong_to_it` (70)
+  - `Assert_none_lines_and_prose_are_no_findings` (71)
+  - `Assert_a_minor_finding_in_any_form_is_fixed` (69, in the review loop)
+  - cases in `ReviewVerdictsTests` for words after the verdict and a closing fence (72)
+  - `Assert_a_reply_with_no_finding_parsed_is_judged_whole`, `Assert_a_finding_parsed_in_an_unreadable_review_is_listed`, `Assert_a_clean_empty_or_failed_review_has_no_finding`, `Assert_a_reply_with_only_a_minor_finding_parsed_is_not_judged_whole`, `Assert_a_clean_case_reply_with_no_finding_parsed_is_checked_whole` (73)
+- [ ] **Step 2:** `dotnet test --project ModelBench.Tests --filter-class '*ReviewFindingsTests' '*ReviewVerdictsTests' '*FindingListTests' '*FindingMatchesTests' '*CleanFindingChecksTests'`: the new tests fail.
+- [ ] **Step 3:** Implement; the same run and the existing tests above pass.
+- [ ] **Step 4:** README, "With a reviewer", "The review test", "Match the findings" and "Check the findings on the clean case".
+- [ ] **Step 5:** commit `SFGR-690: A review's format no longer reads as nothing found`.
+
 ## SFGR-693: every code and spec score is the mean of three judge groups
 
-### Task 94: Three scores per change and spec (criteria 14, 15, 51, 52)
+### Task 95: Three scores per change and spec (criteria 14, 15, 51, 52)
 
 A small change: this task is its short plan.
 

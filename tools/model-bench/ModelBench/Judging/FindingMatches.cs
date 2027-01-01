@@ -220,20 +220,22 @@ public sealed record JudgedReview(ReviewResult Review, Planted Defect, IReadOnly
         };
     }
 
-    public static IEnumerable<string> ListFindings(ReviewResult review) =>
-        review.Verdict == ReviewVerdict.Unreadable
-            ? []
-            : ReviewFindings.Read(review.Findings)
-                .Where(finding => finding.Severity != Severity.Minor)
-                .Select(finding => finding.Text);
+    public static IEnumerable<string> ListFindings(ReviewResult review)
+    {
+        IReadOnlyList<Finding> read = ReviewFindings.Read(review.Findings);
+        return read.Count == 0 && IsJudgedWhole(review)
+            ? [review.Findings.Trim()]
+            : read.Where(finding => finding.Severity != Severity.Minor).Select(finding => finding.Text);
+    }
 
     public static IEnumerable<string> ListMinorFindings(ReviewResult review) =>
-        review.Verdict == ReviewVerdict.Unreadable
-            ? []
-            : review.Findings.Split('\n')
-                .Where(ReviewFindings.HasMinor)
-                .SelectMany(ReviewFindings.Read)
-                .Select(finding => finding.Text);
+        ReviewFindings.Read(review.Findings)
+            .Where(finding => finding.Severity == Severity.Minor)
+            .Select(finding => finding.Text);
+
+    private static bool IsJudgedWhole(ReviewResult review) =>
+        review.Verdict is ReviewVerdict.NotClean or ReviewVerdict.Unreadable
+        && !string.IsNullOrWhiteSpace(review.Findings);
 
     private bool IsNotCleanOnCleanCase =>
         !IsPlanted && !IsFailed && Review.Verdict == ReviewVerdict.NotClean;
