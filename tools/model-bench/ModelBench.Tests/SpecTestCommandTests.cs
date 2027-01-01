@@ -13,6 +13,8 @@ public sealed class SpecTestCommandTests : IDisposable
 
     private const string OtherSetup = "sonnet@low+skills-continuous";
 
+    private const string Contestant = "fable@high+skills-continuous";
+
     private readonly MockRepository _repository = MockRepository.Create("\n");
 
     private readonly StringWriter _output = new StringWriter();
@@ -48,7 +50,7 @@ public sealed class SpecTestCommandTests : IDisposable
         ExitCode exitCode = await CallAsync([Setup, OtherSetup, .. named]);
 
         IEnumerable<string> expected =
-            from setup in new[] { Setup, OtherSetup }
+            from setup in new[] { Setup, OtherSetup, Contestant }
             from ticket in tickets
             from repeat in new[] { 1, 2, 3 }
             select $"spec-runs-local/{ticket}/{setup}/{repeat}/spec.md";
@@ -63,7 +65,33 @@ public sealed class SpecTestCommandTests : IDisposable
         ExitCode exitCode = await CallAsync([Setup, "--repeats", "1"]);
 
         Assert.Equal(ExitCode.Done, exitCode);
-        Assert.Equal(2, _sessions.Requests.Count);
+        Assert.Equal(4, _sessions.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Assert_every_spec_test_also_runs_the_reference_contestant_on_the_same_tickets_and_repeats()
+    {
+        ExitCode exitCode = await CallAsync([Setup, "--ticket", SecondTicket, "--repeats", "2"]);
+
+        Assert.Equal(ExitCode.Done, exitCode);
+        Assert.Equal(["haiku", "haiku", "fable", "fable"], ListWriters());
+        Assert.Equal(
+            [
+                $"spec-runs-local/{SecondTicket}/{Contestant}/1/spec.md",
+                $"spec-runs-local/{SecondTicket}/{Contestant}/2/spec.md",
+                $"spec-runs-local/{SecondTicket}/{Setup}/1/spec.md",
+                $"spec-runs-local/{SecondTicket}/{Setup}/2/spec.md",
+            ],
+            ListStoredSpecs());
+    }
+
+    [Fact]
+    public async Task Assert_a_named_reference_contestant_runs_once()
+    {
+        ExitCode exitCode = await CallAsync([Contestant, Setup, "--ticket", SecondTicket, "--repeats", "1"]);
+
+        Assert.Equal(ExitCode.Done, exitCode);
+        Assert.Equal(["fable", "haiku"], ListWriters());
     }
 
     [Fact]
@@ -86,7 +114,12 @@ public sealed class SpecTestCommandTests : IDisposable
         ExitCode exitCode = await CallAsync(["haiku@low+skills", "--ticket", SecondTicket, "--repeats", "1"]);
 
         Assert.Equal(ExitCode.Done, exitCode);
-        Assert.Equal([$"spec-runs-local/{SecondTicket}/haiku@low+skills/1/spec.md"], ListStoredSpecs());
+        Assert.Equal(
+            [
+                $"spec-runs-local/{SecondTicket}/{Contestant}/1/spec.md",
+                $"spec-runs-local/{SecondTicket}/haiku@low+skills/1/spec.md",
+            ],
+            ListStoredSpecs());
     }
 
     [Fact]
@@ -98,7 +131,7 @@ public sealed class SpecTestCommandTests : IDisposable
         ExitCode exitCode = await CallAsync(arguments);
 
         Assert.Equal(ExitCode.Done, exitCode);
-        Assert.Single(_sessions.Requests);
+        Assert.Equal(2, _sessions.Requests.Count);
         Assert.Contains("Not run again", _output.ToString(), StringComparison.Ordinal);
 
         Ticket ticket = Ticket.Find([MockRepository.TicketName], _repository.Files.BenchFolder)[0];
@@ -107,7 +140,7 @@ public sealed class SpecTestCommandTests : IDisposable
             "\nOne more line.",
             TestContext.Current.CancellationToken);
         await CallAsync(arguments);
-        Assert.Equal(2, _sessions.Requests.Count);
+        Assert.Equal(4, _sessions.Requests.Count);
     }
 
     [Fact]
@@ -130,7 +163,7 @@ public sealed class SpecTestCommandTests : IDisposable
         ExitCode exitCode = await CallAsync([Setup, "--repeats", "1"]);
 
         Assert.Equal(ExitCode.Done, exitCode);
-        Assert.Equal(2, _sessions.Requests.Count);
+        Assert.Equal(4, _sessions.Requests.Count);
         Assert.Contains("Stored as failed: NoSpec.", _output.ToString(), StringComparison.Ordinal);
         Assert.Empty(ListStoredSpecs());
     }
@@ -140,12 +173,12 @@ public sealed class SpecTestCommandTests : IDisposable
     {
         MockStartCheck check = new MockStartCheck { Failure = "The start check failed." };
 
-        ExitCode exitCode = await CallAsync([Setup], check);
+        ExitCode exitCode = await CallAsync(["haiku@low+skills"], check);
 
         Assert.Equal(ExitCode.Stopped, exitCode);
         Assert.Empty(_sessions.Requests);
         StartCheckRequest request = Assert.Single(check.Requests);
-        Assert.Equal([SkillSet.Full], request.TrialSkills);
+        Assert.Equal([SkillSet.WithoutSubagents, SkillSet.Full], request.TrialSkills);
         Assert.Equal(SecondTicket, request.Ticket.Name);
     }
 
@@ -161,7 +194,7 @@ public sealed class SpecTestCommandTests : IDisposable
 
         Assert.Equal(ExitCode.Done, exitCode);
         Assert.Single(check.Requests);
-        Assert.Equal(2, _sessions.Requests.Count);
+        Assert.Equal(4, _sessions.Requests.Count);
     }
 
     private async Task AssertRefusedAsync(string refusal, params string[] arguments)
@@ -179,6 +212,8 @@ public sealed class SpecTestCommandTests : IDisposable
         TestFile.Write(Path.Combine(folder, "spec.md"), _spec);
         return _answer(request);
     }
+
+    private IEnumerable<string> ListWriters() => _sessions.Requests.Select(request => request.Model.Name);
 
     private IEnumerable<string> ListStoredSpecs() => Directory
         .EnumerateFiles(ResultsFolder, "spec.md", SearchOption.AllDirectories)

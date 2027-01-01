@@ -19,6 +19,8 @@ public sealed class SpecLeaderboardTests : IDisposable
 
     private const int Repeats = 3;
 
+    private const string Mark = "(reference)";
+
     private readonly MockScoring _scoring = new MockScoring();
 
     public void Dispose() => _scoring.Dispose();
@@ -191,6 +193,41 @@ public sealed class SpecLeaderboardTests : IDisposable
             approved,
             report.IndexOf(Heading, StringComparison.Ordinal),
             report.IndexOf("| Setup | Tier |", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("fable@high+skills-continuous")]
+    [InlineData("claude-fable-6@low+skills")]
+    public async Task Assert_a_fable_writers_row_is_marked_as_a_reference_contestant(string fable)
+    {
+        const string unfinished = "fable@low+skills-continuous";
+        AddRuns(Haiku, points: 4, count: Repeats);
+        AddRuns(fable, points: 5, count: Repeats);
+        AddRuns(unfinished, points: 5, count: 2);
+        await _scoring.RunCommandAsync("--judge");
+
+        string board = await ReadLeaderboardAsync();
+
+        Assert.Equal(["1", "2", "-"], ReportColumns.Read(board, "Rank"));
+        Assert.Equal([$"{fable} {Mark}", Haiku, $"{unfinished} {Mark}"], ReportColumns.Read(board, "Setup"));
+        Assert.Contains(
+            $"{Mark}: a reference contestant. Fable writes its specs and also judges them, which likely favours it.",
+            board,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_leaderboard_without_a_fable_writer_has_no_reference_line()
+    {
+        const string reviewed = "sonnet@low,fable@high+skills";
+        AddRuns(Haiku, points: 4, count: Repeats);
+        AddRuns(reviewed, points: 5, count: Repeats);
+        await _scoring.RunCommandAsync("--judge");
+
+        string board = await ReadLeaderboardAsync();
+
+        Assert.Equal([reviewed, Haiku], ReportColumns.Read(board, "Setup"));
+        Assert.DoesNotContain(Mark, board, StringComparison.Ordinal);
     }
 
     private static SpecResult SetTokens(SpecResult run, TokenCount tokens) => run with

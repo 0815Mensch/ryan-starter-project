@@ -10,6 +10,16 @@ public static class SpecLeaderboard
 {
     private const string Heading = "### Spec leaderboard";
 
+    private const string ReferenceMark = "(reference)";
+
+    private const string ReferenceLine =
+        $"{ReferenceMark}: a reference contestant. Fable writes its specs and also judges them, "
+        + "which likely favours it.";
+
+    private const string FableName = "fable";
+
+    private const string FableIdStart = "claude-fable-";
+
     private static readonly string[] Headers =
         ["Rank", "Setup", "Built", "Mean score", "Tokens per run", "Runs", "Specs not scored", "Key"];
 
@@ -27,13 +37,12 @@ public static class SpecLeaderboard
                 .ThenBy(row => row.Key.Place)
                 .ThenBy(row => row.Key.Shared, StringComparer.Ordinal),
         ];
+        string[] referenceLines = Array.Exists(rows, row => row.IsReference) ? [ReferenceLine] : [];
         return rows.Length == 0
             ? ""
             : string.Join(
                 "\n\n",
-                Heading,
-                FormatTable(Headers, Rank(rows)),
-                SayApprovedMean(inputs));
+                [Heading, FormatTable(Headers, Rank(rows)), .. referenceLines, SayApprovedMean(inputs)]);
     }
 
     private static Row SumRow(
@@ -67,7 +76,7 @@ public static class SpecLeaderboard
     private static string[] FormatCells(Row row, string rank, string meanScore) =>
     [
         rank,
-        row.Key.Setup,
+        row.NameSetup(),
         Name(row.Key.Place),
         meanScore,
         FormatTokens(row.Tokens / row.Runs),
@@ -85,6 +94,17 @@ public static class SpecLeaderboard
     private sealed record Row(RowKey Key, int Runs, int RunsDue, int NotScored, decimal Points, long Tokens)
     {
         public bool IsRanked => Runs == RunsDue && NotScored == 0;
+
+        public bool IsReference
+        {
+            get
+            {
+                string writer = Setup.FromFolderName(Key.Setup).Writer.Name;
+                return writer == FableName || writer.StartsWith(FableIdStart, StringComparison.Ordinal);
+            }
+        }
+
+        public string NameSetup() => IsReference ? $"{Key.Setup} {ReferenceMark}" : Key.Setup;
 
         public string FormatMeanScore() =>
             (Points / RunsDue).ToString("0.00", CultureInfo.InvariantCulture);
