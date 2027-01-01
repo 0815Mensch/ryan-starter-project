@@ -476,7 +476,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 - A reviewer has the tools and shell list it has after a writer of the same kind (a Claude reviewer may build and test), so the figures do not show a Claude reviewer of a local model's work, which only reads.
 - Criteria 8 to 11 hold, a changed case or approved spec counting like a changed ticket; so do criteria 22 to 24 for a local model.
 - A local model runs, with skills or without, in the wrapper of the recorded winner (criterion 40), or else Claude Code.
-- A review that fails or has no readable verdict is stored as such and finds nothing.
+- A review that fails or has no readable verdict is stored as such. A failed one finds nothing; an unreadable one is read and judged as criterion 73 says.
 
 **29.**
 
@@ -506,7 +506,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 - reviews not yet judged are shown as such.
 - The table of the figures with skills is the one leaderboard, one row per model, level, wrapper and place; the table without skills has no rank and no order:
   - the leaderboard is ordered by the highest score, which is planted found, plus half of those rated too low, minus clean cases rejected (a false alarm or a failed review), then fewest clean cases rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
-  - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made, and finds nothing. On a clean case the order counts it as rejected, like a false alarm, and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
+  - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made; a failed one finds nothing. On a clean case the order counts it as rejected, like a false alarm, and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
 - The user picks the code reviewer of a chain from these figures.
 
 **34.**
@@ -525,7 +525,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **62.**
 
-- (The number follows criterion 61.) A model and level fails nearly everything when its 36 current reviews with skills are all made and judged (criterion 29) and at most 4 of the 24 reviews of planted cases find the planted defect (fewer than 1 in 5). A failed or unreadable review names none.
+- (The number follows criterion 61.) A model and level fails nearly everything when its 36 current reviews with skills are all made and judged (criterion 29) and at most 4 of the 24 reviews of planted cases find the planted defect (fewer than 1 in 5). A failed review names none.
 - The next `--review-test` call that lists it then also makes its 36 reviews without skills (criterion 28), in the same wrapper.
 - A call whose reviews with skills are not all judged says which models wait for `--judge`, then `--review-test` again, which makes no review twice.
 - The figures without skills (criterion 29) are of these models only.
@@ -547,7 +547,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 - Its copy is the ticket's start with the with-skills copy and its `origin`, and one commit on it that adds the ticket as `specs/<KEY>/ticket.md` and the case's spec as `specs/<KEY>/spec.md`. Nothing is built and no check runs for the review.
 - Instructions, skills, subagents, shell list and caps are those of a review with skills (criterion 34); findings and verdict are read from the answer form of `review-pass`.
 - Criteria 8 to 11 hold, a changed case or approved spec counting like a changed ticket; so do criteria 22 to 24 for a local model, which runs in the wrapper of the recorded winner (criterion 40), or else Claude Code.
-- A review that fails or has no readable verdict is stored as such and finds nothing. Reviews are kept per place under `bench-results/spec-reviews/` (or `spec-reviews-local/`, `spec-reviews-bwrap/`).
+- A review that fails or has no readable verdict is stored as such. A failed one finds nothing; an unreadable one is read and judged as criterion 73 says. Reviews are kept per place under `bench-results/spec-reviews/` (or `spec-reviews-local/`, `spec-reviews-bwrap/`).
 
 **56.**
 
@@ -913,3 +913,23 @@ Claude Code needs nothing more: Task 10's arguments inside the sandbox, with `CL
 - The minimum is one fixed number, 64000. Ollama's 64k setting (65536) passes.
 - The message names each such model with its size, and says that a local model needs at least 64000 tokens: make a copy of the model with a larger context built in (`PARAMETER num_ctx`, the README section Models in testing) and run that name.
 - A size that changes during a call is not checked again: the run key holds the size (criterion 11).
+
+## Reading a review (criteria 69 to 73)
+
+Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, italics and a number before the finding do not matter.
+
+**69.** A finding is:
+- a line `<severity>: text`, also as a list item or after `Findings:`, with `finding` or `issue` after the word, with a dash, comma or `|` for the colon, or with a file and line right after the word. A comma or `|` before another severity word, and one before a single word in small letters that a comma follows (`Important, however, ...`), is no mark;
+- a line that starts `[<severity>]` or `(<severity>)`, also as a list item or after `Findings:`;
+- a list item `<place> (<severity>): text`, also with square brackets;
+- a table row with one cell that holds only a severity word. Its other cells are the text, without a number cell. A row with two or more such cells is no finding;
+- a list item under a line that names only the severity (a heading, a bold label or a list item). They end at a heading, another such line or finding, the verdict line, or a line that starts another part of the answer form (`Findings`, `Branches and loops`, `Set aside`, `Not checked`). After the first item they also end at a line of prose that is not indented and follows a blank line, a code fence or a table row. Under a line that is itself a list item, only deeper items count.
+
+**70.** A finding goes on over the lines after it: every line indented deeper than its first, blank lines, and lines of prose with no blank line before them. It ends at the next finding, at a line that names only a severity, at the verdict line, at a line that starts another part of the answer form, and at any other list item, heading, code fence or table row that is not indented deeper. A table row is one line. A finding that starts with a heading goes on up to the next heading, finding, verdict line or part. The judge gets the further lines indented under the finding's number.
+
+**71.** No finding: a finding whose text is only `none`, `n/a`, `nothing`, `0` or a dash, also with `found`, brackets, a period, or a remark after it in brackets or after a period, semicolon or dash; and a sentence that starts with a severity word with none of the marks of criterion 69 after it.
+
+**72.** The verdict is read from the last line that is neither blank nor a code fence. After `Not clean` any words may follow. After `Clean` words may follow only after punctuation, and `or` may not follow.
+
+**73.** Where the verdict is `Not clean` or unreadable, the reply holds text and no finding of any severity is read, the whole reply is one Critical or Important finding: it is matched on a planted case and checked on a clean one. The clean check answers `yes` for it if any problem it names is there and is Critical or Important, else `minor` if any is there, else `invented`. A review with only `none` lines counts the same. The findings of an unreadable review are judged as those of any other. It still counts as failed (criteria 29 and 56).
+

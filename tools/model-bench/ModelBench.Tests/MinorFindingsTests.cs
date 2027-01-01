@@ -86,11 +86,12 @@ public sealed class MinorFindingsTests
         Assert.Single(run.WriterCalls);
     }
 
-    [Fact]
-    public async Task Assert_a_minor_finding_that_starts_with_none_is_fixed()
+    [Theory]
+    [InlineData("- Minor: none of the callers checks the fee.")]
+    [InlineData("### Minor\n- The name is unclear.")]
+    public async Task Assert_a_minor_finding_in_any_form_is_fixed(string finding)
     {
-        using MockReviewedRun run =
-            new MockReviewedRun("Findings:\n- Minor: none of the callers checks the fee.\n\nVerdict: Clean");
+        using MockReviewedRun run = new MockReviewedRun($"Findings:\n{finding}\n\nVerdict: Clean");
 
         await run.RunToResultAsync();
 

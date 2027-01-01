@@ -135,6 +135,8 @@ With a setup such as `haiku@low/opus@high`, the work is reviewed before it is gr
 2. A new session of the reviewer gets [review.md](review.md), the ticket, the approved spec, the result of the check and the change. It works in a folder of its own, with a duplicate of the copy without its links, and a guard of its own. What it changes there is thrown away.
 3. If its last line is `Verdict: Not clean`, the writer's session goes on with the review and fixes the Critical and Important findings. Then it starts again at 1.
 
+The last line is the last that is neither blank nor a code fence. Words may follow `Not clean`; after `Clean` they may follow only after punctuation.
+
 It ends with `Verdict: Clean`, with a last line that is neither of the two (`Unreadable`), or with the fifth review: the writer fixes at most 4 times after `Not clean`. A `Clean` review with Minor findings, also the fifth, goes to the writer's session once to fix them, and no review follows. Then the work is graded as always. The verdict does not decide whether the run passes.
 
 The limits of a session hold for each review, and for the writer and all its fixes together. A reviewer that reaches a limit fails the run as the writer would, and a [hole in the guard](#paths-outside-its-folder) it gets through throws the run out too. A fix that runs out of the writer's time before its first answer counts as the time cap. A setup that names the same model twice is a self-review, in a fresh session too.
@@ -311,7 +313,7 @@ A model that [fails nearly everything](#runs-without-skills) also reviews every 
 - Without skills the session is that of [a reviewer](#with-a-reviewer): it gets review.md, the ticket, the approved spec, the measured result of the check and the change, which is not committed.
 - A local model reviews, with and without skills, in the wrapper that `winner-skills.txt` names ([the finals](#the-finals) write it), and in Claude Code while there is none.
 - One call checks identical files once: every repeat and model gets that result, and changed files are checked again. So a flaky check is not run again for the same files, and only the first of those reviews has the check in its stored wall time. A check stopped at its time limit is run again.
-- A review that reaches a limit or ends with an unreadable reply is stored as it is: it finds nothing and is not repeated.
+- A review that reaches a limit or ends with an unreadable reply is stored as it is and is not repeated. One that reached a limit has no reply and finds nothing. An unreadable one counts as failed, and what it holds is [still judged](#match-the-findings).
 - At a usage limit the runner waits and repeats the review. A failed login, a lost sandbox and the other ends that [store nothing](#how-a-run-ends) stop the call.
 - A stored review is not run again while the case's diffs, the ticket, what [a run depends on](#run-it) and the rule texts it was judged by (`JudgedBy`) are unchanged. One stored without them is run again.
 - With `--builds bwrap` a local model is refused. The reviews are kept apart from those of the other build places.
@@ -573,6 +575,8 @@ It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: 
 
 `--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases, and of the stored spec reviews of the planted specs, which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, the diff that planted it, and the findings of one review, Critical, Important and Minor, numbered and without their severity. It answers `yes` or `no` for each.
 
+- A finding is read in these forms, Critical, Important and Minor alike ([ReviewFindings](ModelBench/Running/ReviewFindings.cs)): `Critical: text`, also in a list item; `[Critical] text`; a list item `src/A.cs:3 (Critical): text`; a table row with the severity in a cell of its own; and list items under a heading or label such as `### Critical`. It keeps its further lines. `Critical: none` is no finding, and neither is prose that only starts with a severity word.
+- A review that is `Not clean` or unreadable and from which no finding is read is judged as one finding that holds the whole reply, so its format never counts as "found nothing".
 - A finding is judged once: again only if the finding, the line or the judge's model changes. So a match stored before the judge got the diff is kept; delete `scores/findings` in the results folder to have all matched again.
 - A defect that only a Minor finding names is not found: the report shows it as found but rated too low. A line such as `Minor: none` is no finding.
 - The findings on the clean case are [checked for validity](#check-the-findings-on-the-clean-case) instead.
@@ -587,7 +591,7 @@ No defect was planted in the clean case or the clean spec, so `--judge` then ask
 - `minor`: the problem is there, but at most Minor by those words;
 - `invented`: the problem is not there.
 
-Only a valid finding counts as valid; the report also counts the invented ones. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, the files it touches, what the review judged by and the Critical and Important findings, numbered. For a spec review it gets no change and no files, but the line that the spec leaves out design, slices and plan on purpose.
+Only a valid finding counts as valid; the report also counts the invented ones. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, the files it touches, what the review judged by and the Critical and Important findings, numbered. A finding that is [a whole reply](#match-the-findings) is `yes` if any problem it names is there and is Critical or Important, else `minor` if any is there, else `invented`. For a spec review it gets no change and no files, but the line that the spec leaves out design, slices and plan on purpose.
 
 - What a review judged by is [review.md](review.md) without skills. With skills it is `review-pass`, the files it names for a `combined` review and the files those name as binding; a spec review is judged by `review-pass`'s SKILL.md and kinds.md alone. Each review result stores these texts as `JudgedBy`, as they were when the review started, so later changes to the files do not change what it is judged by.
 - A finding is checked once: again only if the finding, the case, what the review judged by or the judge's model changes.

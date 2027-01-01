@@ -42,13 +42,7 @@ internal sealed partial class FindingJudge(
 
     private async Task<MatchResult> AskAsync(FindingBatch batch, string[] findings, JudgeBench bench)
     {
-        IEnumerable<string> numbered = findings.Select(
-            (finding, index) => $"{(index + 1).ToString(CultureInfo.InvariantCulture)}. {finding}");
-        string prompt = string.Join(
-            "\n\n",
-            batch.WriteMaterial(),
-            "## The findings",
-            string.Join('\n', numbered));
+        string prompt = string.Join("\n\n", batch.WriteMaterial(), "## The findings", Number(findings));
         SessionRun run = await sessions.RunAsync(JudgeSession.CreateRequest(prompt, bench, options.SessionLimit));
         SessionOutcome outcome = run.Outcome;
         if (outcome is not Completed completed)
@@ -73,6 +67,11 @@ internal sealed partial class FindingJudge(
 
         return new Matched(Findings: findings.Length, UnreadableReviews: 0);
     }
+
+    private static string Number(string[] findings) => string.Join(
+        '\n',
+        findings.Select((finding, index) =>
+            $"{(index + 1).ToString(CultureInfo.InvariantCulture)}. {finding.ReplaceLineEndings("\n   ")}"));
 
     private static bool TryReadAnswer(
         string reply,
