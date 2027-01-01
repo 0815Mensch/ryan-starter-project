@@ -8,6 +8,8 @@ public static class JudgeSession
 {
     private static readonly ModelChoice Model = new ModelChoice(Name: "fable", Level: "high");
 
+    public static string Effort => Model.Level;
+
     public static async Task<JudgeBench> CreateBenchAsync(
         Func<ModelChoice, Task<string>> resolveModelAsync,
         string folder) =>

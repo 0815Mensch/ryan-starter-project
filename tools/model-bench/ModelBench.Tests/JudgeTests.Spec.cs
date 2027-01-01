@@ -31,12 +31,8 @@ public sealed partial class JudgeTests
             TestContext.Current.CancellationToken);
         _scoring.AddRun(Rough);
         // With the ticket hash brought up to date, only the spec hash tells these scores apart.
-        ScoreStore store = new ScoreStore(_scoring.ResultsFolder);
         string ticketHash = RunKey.HashTicket(_scoring.Files, _scoring.Ticket);
-        foreach (Score score in _scoring.ReadScores())
-        {
-            store.Save(score with { TicketHash = ticketHash });
-        }
+        _scoring.RewriteScores(score => score with { TicketHash = ticketHash });
 
         JudgeResult result = await _scoring.JudgeAsync();
 

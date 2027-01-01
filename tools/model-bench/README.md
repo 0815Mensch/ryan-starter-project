@@ -550,7 +550,7 @@ A judge scores each passing change from 1 to 5 against a solution it would accep
 It sees judge.md, the ticket, after it the ticket's approved spec (`spec.md`), and at most 4 changes under the letters A to D: the ticket's reference and up to 3 others, in a random order. It is not told which one is the reference, and it sees no setup. Of each change it sees only the files under `src/` and `tests/`, so the specs a run with skills wrote cannot give it away.
 
 - Scored are the passing runs of the ticket as it is now, from every build place. A ticket without a `reference.diff` or a `spec.md` is left out and named.
-- Equal changes share one score. A score is kept in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the approved spec, the reference and judge.md, and the judge's model and session. It is made again only if one of the first five or the model changes.
+- Equal changes share one score. A score is kept in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the approved spec, the reference, judge.md and the fixed words of the judge's prompt around them, and the judge's model, effort and session. It is made again only if one of these, the session aside, changes.
 - The reference is in every group and gets its score from its first one.
 - An answer that does not score every letter exactly once stores nothing for that group. The command goes on and ends with a failure.
 - A usage limit or a failed session stops the command, which does not wait. Give it again later: what is scored stays.
@@ -565,7 +565,7 @@ It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: 
 
 - Scored are the specs of the spec runs that did not fail, on the ticket, its `start.diff` and project as they are now, from every build place. A failed run is not judged, even if it left a spec.
 - The specs of a ticket without a `spec.md` are left out and named.
-- Specs that are equal as shown share one score, the approved spec's too. A score is kept in `scores/spec-test/<ticket>/` of the results folder with the hashes of the spec as shown, the ticket, the approved spec and judge-spec.md, and the judge's model and session. It is made again only if one of the first four or the model changes.
+- Specs that are equal as shown share one score, the approved spec's too. A score is kept in `scores/spec-test/<ticket>/` of the results folder with the hashes of the spec as shown, the ticket, the approved spec, judge-spec.md and the fixed words of the judge's prompt around them, and the judge's model, effort and session. It is made again only if one of these, the session aside, changes.
 - The approved spec is in every group and gets its score from its first one.
 - An unreadable answer, a usage limit and a failed session do what they do for the changes. A stop while the changes are scored starts no session for the specs.
 

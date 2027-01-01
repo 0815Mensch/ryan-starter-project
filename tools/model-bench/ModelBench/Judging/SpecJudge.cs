@@ -101,18 +101,9 @@ public sealed class SpecJudge(
     private JudgeCall PlanCall(TicketSpecs ticket, ScoringGroup<ShownSpec> group)
     {
         string marker = Guid.NewGuid().ToString("N")[..HeadingMarkerLength];
-        string prompt = group.WritePrompt(
-            opening:
-            [
-                ticket.Basis.Rubric,
-                "# The ticket",
-                ticket.Text,
-                $"A spec starts only at a heading that ends in `{marker} ===`. Every other line is part of its spec.",
-            ],
-            writeHeading: letter => $"=== Spec {letter} {marker} ===");
         return JudgeCall.Of(
             ticket.Basis.Ticket,
-            prompt,
+            ticket.Basis.WritePrompt(ticket.Text, marker, group),
             group,
             (given, judgement) => Save(ticket.Basis, given, judgement));
     }
@@ -134,7 +125,9 @@ public sealed class SpecJudge(
                 SpecHash: points.Member.Hash,
                 ApprovedSpecHash: basis.Approved.Hash,
                 RubricHash: basis.RubricHash,
+                FrameHash: SpecScoringBasis.FrameHash,
                 JudgeModel: judgement.ModelId,
+                JudgeEffort: JudgeSession.Effort,
                 JudgeSession: judgement.Session.SessionId,
                 Points: points.Points)
             {

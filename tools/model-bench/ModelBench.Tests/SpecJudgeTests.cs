@@ -24,6 +24,8 @@ public sealed class SpecJudgeTests : IDisposable
         Ticket,
         Rubric,
         JudgeModel,
+        Effort,
+        Frame,
     }
 
     public void Dispose() => _scoring.Dispose();
@@ -146,7 +148,9 @@ public sealed class SpecJudgeTests : IDisposable
     [InlineData(Changed.Ticket)]
     [InlineData(Changed.Rubric)]
     [InlineData(Changed.JudgeModel)]
-    public async Task Assert_a_change_of_spec_ticket_rubric_or_model_scores_again(Changed changed)
+    [InlineData(Changed.Effort)]
+    [InlineData(Changed.Frame)]
+    public async Task Assert_a_change_of_spec_ticket_rubric_model_effort_or_frame_scores_again(Changed changed)
     {
         _scoring.AddSpecRun(Rough);
         await _scoring.JudgeSpecsAsync();
@@ -297,6 +301,23 @@ public sealed class SpecJudgeTests : IDisposable
         Assert.Equal(2, _scoring.ReadSpecScores().Count);
     }
 
+    [Fact]
+    public async Task Assert_the_stored_frame_hash_of_a_spec_follows_the_sent_prompt()
+    {
+        _scoring.AddSpecRun(MockRepository.SpecText);
+
+        await _scoring.JudgeSpecsAsync();
+
+        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        string marker = Regex.Match(prompt, "ends in `([0-9a-f]{8}) ===`").Groups[1].Value;
+        string frame = prompt
+            .Replace(MockScoring.SpecRubric, PromptFrame.Rubric, StringComparison.Ordinal)
+            .Replace(_scoring.Ticket.Text.TrimEnd(), PromptFrame.Ticket, StringComparison.Ordinal)
+            .Replace(ShownSpec.Of(MockRepository.SpecText).Text, PromptFrame.Scored, StringComparison.Ordinal)
+            .Replace(marker, PromptFrame.Marker, StringComparison.Ordinal);
+        Assert.Equal(CodeChange.HashText(frame), Assert.Single(_scoring.ReadSpecScores()).FrameHash);
+    }
+
     private static Task<string> ReadRealRubricAsync() => File.ReadAllTextAsync(
         Path.Combine(Fixture.Locate("../.."), SpecJudge.RubricFile),
         TestContext.Current.CancellationToken);
@@ -317,6 +338,12 @@ public sealed class SpecJudgeTests : IDisposable
                 break;
             case Changed.Rubric:
                 _scoring.WriteBenchFile(SpecJudge.RubricFile, "A stricter rubric.");
+                break;
+            case Changed.Effort:
+                _scoring.RewriteSpecScores(score => score with { JudgeEffort = "low" });
+                break;
+            case Changed.Frame:
+                _scoring.RewriteSpecScores(score => score with { FrameHash = "older frame" });
                 break;
             default:
                 _scoring.JudgeModel = "claude-fable-6";

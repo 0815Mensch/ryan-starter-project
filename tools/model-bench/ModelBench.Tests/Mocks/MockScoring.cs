@@ -118,6 +118,24 @@ internal sealed class MockScoring : IDisposable
     public int ReadPoints(string diff) =>
         Assert.Single(ReadScores(), score => score.DiffHash == CodeChange.Of(diff).Hash).Points;
 
+    public void RewriteScores(Func<Score, Score> change)
+    {
+        ScoreStore store = new ScoreStore(ResultsFolder);
+        foreach (Score score in ReadScores())
+        {
+            store.Save(change(score));
+        }
+    }
+
+    public void RewriteSpecScores(Func<SpecScore, SpecScore> change)
+    {
+        ScoreStore store = new ScoreStore(ResultsFolder);
+        foreach (SpecScore score in ReadSpecScores())
+        {
+            store.Save(change(score));
+        }
+    }
+
     public Task<ExitCode> RunCommandAsync(params string[] arguments) =>
         new CommandLine(
             Sessions,
