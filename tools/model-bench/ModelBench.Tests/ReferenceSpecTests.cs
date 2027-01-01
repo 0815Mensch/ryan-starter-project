@@ -7,7 +7,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class ReferenceSpecTests : IDisposable
+public sealed partial class ReferenceSpecTests : IDisposable
 {
     private const string SpecName = $"specs/{MockRepository.TicketName}/spec.md";
 
@@ -133,18 +133,6 @@ public sealed class ReferenceSpecTests : IDisposable
         await AssertNothingStoredAsync(why);
 
         Assert.Equal(reviews, Reviewers.Count());
-    }
-
-    [Fact]
-    public async Task Assert_a_hole_in_the_guard_stores_nothing()
-    {
-        _alter = MockOutsideRead.GotThrough;
-
-        await Assert.ThrowsAsync<InvalidOperationException>(CreateAsync);
-
-        Assert.False(File.Exists(Ticket.SpecFile), "No spec is stored.");
-        Assert.Contains($"- {ReferenceSpec.StoreFolder}/spec-runs-local/", WriteReport(), StringComparison.Ordinal);
-        Assert.Contains("## Holes in the guard, to fix", WriteReport(), StringComparison.Ordinal);
     }
 
     [Fact]

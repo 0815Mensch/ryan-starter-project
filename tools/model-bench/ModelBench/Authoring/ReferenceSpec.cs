@@ -85,13 +85,13 @@ public sealed partial class ReferenceSpec(
     private async Task<bool> CreateAsync(Ticket ticket)
     {
         await log.WriteLineAsync($"Reference spec of {ticket.Name}");
-        SpecResult result = await WriteAsync(ticket);
+        TicketRunOutcome outcome = await WriteAsync(ticket);
         string folder = options.Store.SpecRunFolder(
             ticket.Name,
             Reference.SolvingSetup,
             OnlyRun,
             options.BuildHost.Place);
-        string fault = FindFault(result);
+        string fault = outcome is SpecStored stored ? FindFault(stored.Result) : outcome.Summary;
         if (fault.Length == 0)
         {
             string spec = await File.ReadAllTextAsync(Path.Combine(folder, ResultStore.SpecFile));
@@ -105,7 +105,7 @@ public sealed partial class ReferenceSpec(
         return fault.Length == 0;
     }
 
-    private async Task<SpecResult> WriteAsync(Ticket ticket)
+    private async Task<TicketRunOutcome> WriteAsync(Ticket ticket)
     {
         Func<ModelChoice, Task<LoadedModel>> loadModelAsync = async model =>
             new LoadedModel(await sessions.ResolveModelAsync(model), RunInputs.ModelsOwnContext);
@@ -118,15 +118,12 @@ public sealed partial class ReferenceSpec(
             BriefAddition = $"{limits}\n\n{PassOn}",
             ReviewAfterSkills = inputs => ReviewAsync(loop, roles, inputs, limits),
         };
-        TicketRunOutcome outcome = await new CurrentRuns(sessions.Time, log).RunUnlessCurrentAsync(new RunSlot(
+        return await new CurrentRuns(sessions.Time, log).RunUnlessCurrentAsync(new RunSlot(
             new ScheduledRun(Reference.SolvingSetup, ticket, OnlyRun),
             options.Store.SpecRunFolder(ticket.Name, Reference.SolvingSetup, OnlyRun, options.BuildHost.Place),
             Earlier: null,
             CreateKeyAsync: () => run.CreateKeyAsync(ticket, Reference.SolvingSetup),
             RunAsync: () => run.RunAsync(ticket, Reference.SolvingSetup, OnlyRun)));
-        return outcome is SpecStored stored
-            ? stored.Result
-            : throw new InvalidOperationException($"{ticket.Name}: stopped, no reference spec is stored.");
     }
 
     private static Task<ReviewOutcome> ReviewAsync(
