@@ -1,12 +1,12 @@
-using System.Text.RegularExpressions;
 using ModelBench.Copies;
+using ModelBench.Judging;
 using ModelBench.Local;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
 namespace ModelBench.Authoring;
 
-public sealed partial class ReferenceSpec(
+public sealed class ReferenceSpec(
     RepositoryFiles files,
     SolverSessions sessions,
     RunOptions options,
@@ -92,15 +92,6 @@ public sealed partial class ReferenceSpec(
             : $"review {result.ReviewRounds} ended {result.ReviewVerdict}";
     }
 
-    private static string LeaveOutDesignSlicesAndPlan(string spec) =>
-        LeftOutSection().Replace(spec.ReplaceLineEndings("\n"), "").TrimEnd() + "\n";
-
-    [GeneratedRegex(
-        @"^## +(Design|Slices|Plan)\b.*\n?"
-        + @"(^ *(?<fence>`{3,}|~{3,})[^`\n]*\n[\s\S]*?^ *\k<fence>.*\n?|(?!##? |\z).*\n?)*",
-        RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.ExplicitCapture)]
-    private static partial Regex LeftOutSection();
-
     private static async Task StoreAsync(Ticket ticket, string spec)
     {
         await using FileStream file = new FileStream(ticket.SpecFile, FileMode.CreateNew);
@@ -117,7 +108,7 @@ public sealed partial class ReferenceSpec(
         if (fault.Length == 0)
         {
             string spec = await File.ReadAllTextAsync(Path.Combine(folder, ResultStore.SpecFile));
-            await StoreAsync(ticket, LeaveOutDesignSlicesAndPlan(spec));
+            await StoreAsync(ticket, ShownSpec.LeaveOutDesignSlicesAndPlan(spec) + "\n");
         }
 
         string summary = fault.Length == 0

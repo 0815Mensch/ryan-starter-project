@@ -6,6 +6,13 @@ public sealed record ScoringBasis(string Ticket, string TicketHash, string Spec,
 {
     public const string RubricFile = "judge.md";
 
+    public static string FrameHash { get; } = CodeChange.HashText(
+        WritePrompt(
+            PromptFrame.Rubric,
+            PromptFrame.Ticket,
+            PromptFrame.Spec,
+            PromptFrame.GroupOf(ShownChange.Frame)));
+
     public string SpecHash => CodeChange.HashText(Spec);
 
     public string RubricHash => CodeChange.HashText(Rubric.ReplaceLineEndings("\n"));
@@ -18,6 +25,10 @@ public sealed record ScoringBasis(string Ticket, string TicketHash, string Spec,
             Reference: CodeChange.Of(File.ReadAllText(ticket.ReferenceDiff)),
             Rubric: files.ReadPrompt(RubricFile));
 
+    public string WritePrompt<T>(string ticketText, ScoringGroup<T> group)
+        where T : IScoredText =>
+        WritePrompt(Rubric, ticketText, Spec, group);
+
     public bool Covers(Score score, CodeChange change) =>
         IsOnThisBasis(score) && score.Ticket == Ticket && score.DiffHash == change.Hash;
 
@@ -25,5 +36,16 @@ public sealed record ScoringBasis(string Ticket, string TicketHash, string Spec,
         score.TicketHash == TicketHash
         && score.SpecHash == SpecHash
         && score.ReferenceHash == Reference.Hash
-        && score.RubricHash == RubricHash;
+        && IsByThisJudgeSetup(score);
+
+    private bool IsByThisJudgeSetup(Score score) =>
+        score.RubricHash == RubricHash
+        && score.FrameHash == FrameHash
+        && score.JudgeEffort == JudgeSession.Effort;
+
+    private static string WritePrompt<T>(string rubric, string ticketText, string spec, ScoringGroup<T> group)
+        where T : IScoredText =>
+        group.WritePrompt(
+            opening: [rubric, "# The ticket", ticketText, "# The approved spec", spec],
+            writeHeading: letter => $"## Change {letter}");
 }
