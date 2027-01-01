@@ -10,7 +10,6 @@ public sealed record JudgedScore(string JudgeModel, IReadOnlyList<int> Points)
 
     public static int CountMissing(int stored) => Math.Max(0, Needed - stored);
 
-    // A sum of means such as 4/3 ends a hair beside the whole number it stands for, which must not decide a tie.
     public static decimal RoundSum(decimal sum) => Math.Round(sum, SumDecimals);
 }
 

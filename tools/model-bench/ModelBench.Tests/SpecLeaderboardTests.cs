@@ -85,7 +85,6 @@ public sealed class SpecLeaderboardTests : IDisposable
     {
         foreach (int repeat in Enumerable.Range(1, Repeats))
         {
-            // Three means of 4/3 add up to a hair under 4 in decimals.
             AddRun(Haiku, repeat, "1/1/2", run => SetTokens(run, TokenCount.Zero with { Output = 100 }));
             AddRun(
                 Sonnet,

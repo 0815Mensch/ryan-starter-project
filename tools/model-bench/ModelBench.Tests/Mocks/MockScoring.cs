@@ -65,13 +65,13 @@ internal sealed class MockScoring : IDisposable
 
     public static string CreateDiffWorth(int points, string name) => CreateDiffWorth($"{points}", name);
 
-    // Marks such as "2/3/5" give the text 2 the first time it is scored, then 3, then 5, then 2 again.
-    public static string CreateDiffWorth(string marks, string name) => CreateFeeDiff($"// {name}, worth {marks}");
+    public static string CreateDiffWorth(string marksPerScoring, string name) =>
+        CreateFeeDiff($"// {name}, worth {marksPerScoring}");
 
     public static string CreateSpecWorth(int points, string name) => CreateSpecWorth($"{points}", name);
 
-    public static string CreateSpecWorth(string marks, string name) =>
-        $"# Late fee\n\n## Acceptance criteria\n- [ ] 1. The {name} fee, worth {marks}.";
+    public static string CreateSpecWorth(string marksPerScoring, string name) =>
+        $"# Late fee\n\n## Acceptance criteria\n- [ ] 1. The {name} fee, worth {marksPerScoring}.";
 
     public RunResult AddRun(string diff) => Add(diff, run => run);
 
@@ -160,7 +160,6 @@ internal sealed class MockScoring : IDisposable
 
     public void RewriteSpecScores(Func<SpecScore, SpecScore> change) => Rewrite(SpecScoresFolder, change);
 
-    // Leaves each change and spec the one score that was stored before there were three.
     public void KeepOneScoreEach()
     {
         DeleteScores("*.2.json");

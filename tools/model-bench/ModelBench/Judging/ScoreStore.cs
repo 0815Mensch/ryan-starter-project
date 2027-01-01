@@ -16,13 +16,13 @@ public sealed class ScoreStore(string resultsFolder)
 
     public bool TryFind(ScoringBasis basis, CodeChange change, [NotNullWhen(true)] out JudgedScore? score)
     {
-        score = Pool(ReadCurrent(basis, change).Select(stored => (stored.JudgeModel, stored.Points)));
+        score = PoolNewestModel(ReadCurrent(basis, change).Select(stored => (stored.JudgeModel, stored.Points)));
         return score is not null;
     }
 
     public bool TryFind(SpecScoringBasis basis, ShownSpec spec, [NotNullWhen(true)] out JudgedScore? score)
     {
-        score = Pool(ReadCurrent(basis, spec).Select(stored => (stored.JudgeModel, stored.Points)));
+        score = PoolNewestModel(ReadCurrent(basis, spec).Select(stored => (stored.JudgeModel, stored.Points)));
         return score is not null;
     }
 
@@ -92,8 +92,7 @@ public sealed class ScoreStore(string resultsFolder)
         where T : class =>
         ListSlots(folder, hash).First(file => !(JsonFile.TryRead(file, out T? stored) && isKept(stored)));
 
-    // A save writes over the first file of another judge model first, so that file's model is the one that counts.
-    private static JudgedScore? Pool(IEnumerable<(string Model, int Points)> stored)
+    private static JudgedScore? PoolNewestModel(IEnumerable<(string Model, int Points)> stored)
     {
         IGrouping<string, int>? newest = stored.GroupBy(score => score.Model, score => score.Points).FirstOrDefault();
         return newest is not null && newest.Count() >= JudgedScore.Needed

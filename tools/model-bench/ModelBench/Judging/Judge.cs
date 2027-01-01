@@ -70,20 +70,26 @@ public sealed class Judge(
     private IEnumerable<JudgeCall> PlanCalls(TicketChanges ticket, JudgeBench bench)
     {
         CodeChange reference = ticket.Basis.Reference;
-        int CountMissing(CodeChange change) =>
-            JudgedScore.CountMissing(_scores.Count(ticket.Basis, change, bench.ModelId));
-        CodeChange[] due =
+        MissingScores<CodeChange> CountMissing(CodeChange change) => new MissingScores<CodeChange>(
+            change,
+            JudgedScore.CountMissing(_scores.Count(ticket.Basis, change, bench.ModelId)));
+        MissingScores<CodeChange> missingOfReference = CountMissing(reference);
+        MissingScores<CodeChange>[] due =
         [
-            .. ticket.Changes.Where(change => change.Hash != reference.Hash && CountMissing(change) > 0),
+            .. ticket.Changes
+                .Where(change => change.Hash != reference.Hash)
+                .Select(CountMissing)
+                .Where(missing => missing.Count > 0),
         ];
-        if (due.Length == 0 && CountMissing(reference) == 0)
+        if (due.Length == 0 && missingOfReference.Count == 0)
         {
             return [];
         }
 
-        MissingScores<ShownChange> Show(CodeChange change) =>
-            new MissingScores<ShownChange>(ShownChange.Of(files, ticket.Ticket, change), CountMissing(change));
-        return ScoringGroup.Plan(Show(reference), [.. due.Select(Show)], options.Random)
+        MissingScores<ShownChange> Show(MissingScores<CodeChange> missing) => new MissingScores<ShownChange>(
+            ShownChange.Of(files, ticket.Ticket, missing.Member),
+            missing.Count);
+        return ScoringGroup.Plan(Show(missingOfReference), [.. due.Select(Show)], options.Random)
             .Select(group => PlanCall(ticket, group));
     }
 

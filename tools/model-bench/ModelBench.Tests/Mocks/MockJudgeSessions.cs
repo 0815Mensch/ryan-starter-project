@@ -51,7 +51,6 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
         }
 
         string[] marks = mark.Groups["points"].Value.Split('/');
-        // The last letter of a prompt has no blank line after its text, the others have one.
         string graded = text.TrimEnd();
         int time = _timesGraded.GetValueOrDefault(graded);
         _timesGraded[graded] = time + 1;
