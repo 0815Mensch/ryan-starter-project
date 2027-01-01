@@ -2364,9 +2364,9 @@ Progress on 2027-01-01 (paused for the usage limit; continues when the coordinat
 
 - All 15 old references and 8 planted diffs are deleted.
 - New and stored: the references of 1-1, 1-2, 1-3, 2-1, 2-2, 2-3 and 3-3 (Fable cost 41.22 USD), and all 8 planted diffs.
-- `--self-test`: 1-1, 1-2, 1-3 and 3-3 are `Ready` with their review cases.
+- `--self-test`: the seven tickets with a new reference are `Ready`, 1-1, 1-2, 1-3 and 3-3 with their review cases.
 - Guard: the transcripts of the seven runs showed no guard hole and no refused call. The two stopped runs (3-1, 3-2) showed none either.
-- Missing: the references of 3-1, 3-2, 4-1, 4-2, 4-3, 5-1, 5-2 and 5-3; the self-test of all 15; the guard check of the new runs; the fresh reviewer on the planted cases; the reviews and the PR.
+- Missing: the references of 3-1, 3-2, 4-1, 4-2, 4-3, 5-1, 5-2 and 5-3; the self-test of those eight, then of all 15 together; the guard check of the new runs; the fresh reviewer on the planted cases; the reviews and the PR.
 
 Tasks 70 to 75 build the spec review test. They need Tasks 64, 65 and 68, change nothing that a run's key takes, and are done before the stage 4 runs; the trial does not wait for them.
 Tasks 76 and 77 build the leaderboards of the code review test and the writing test. They change nothing a run's key takes either; 76 needs Task 74, and both are done before Task 36.
