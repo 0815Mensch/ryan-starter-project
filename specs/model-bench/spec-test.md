@@ -15,7 +15,7 @@ Part of the [model-bench spec](spec.md): the approved spec of each ticket and th
 - The judge of specs gets the approved spec unnamed among the specs it scores, as the judge of code gets the reference. The approved spec's score stands beside the others as a yardstick.
 - The leaderboard of the spec test orders setups by their mean score over all 15 tickets; a failed run or one with an unfinished spec review counts 0, and fewer tokens break a tie. No winner is recorded. The spec test is no part of the screen, the finals or the trial; the full run has it for the setups the owner names.
 - The check of the approved criteria reads the spec file as the run ends.
-- A part of a spec is left out (criteria 49 and 51) when its `##` heading starts with Design, Slices or Plan. `## Implementation plan` is shown, so that a feature's own words, such as a payment plan, are never cut.
+- A part of a spec is left out (criteria 49 and 51) when the first word of its `##` heading is Design, Slices or Plan. So `## Implementation plan` is shown, though a heading such as `## Plan limits` is cut.
 
 ## Open decisions
 - SFGR-688: do the scores of code changes (criterion 14) also follow the prompt's fixed words and the judge's effort, as those of specs do (criterion 51)? Default: yes, as the request speaks of stored scores. Code changes scored before are then scored again.
@@ -37,7 +37,7 @@ SFGR-688, criteria 14 and 51. Removed before the pull request is ready.
 
 **Design:**
 - One rule says which parts of a spec are left out, in `ShownSpec`, used by the spec judge and by `--reference-spec`: a part under a `##` heading whose first word is Design, Slices or Plan, in any case, up to the next `#` or `##` heading outside a code fence. `## Planning` is kept.
-- A stored score, of a change and of a spec, also holds the judge's effort and a hash of the prompt's fixed words. The hash is made from the prompt as it is written, with fixed placeholders for what is judged and what it is judged against, and for one scored text, so no number has to be raised by hand. A score stored without the two is made again.
+- A stored score, of a change and of a spec, also holds the judge's effort and a hash of the prompt's fixed words. The hash is made from the prompt as it is written, with fixed placeholders for the rubric, what the texts are judged against, the marker of a spec prompt and one scored text, so no number has to be raised by hand. A score stored without the two is made again.
 
 **Slices:**
 1. One rule for the left out parts - tests: 51 (parts left out), 49 (no design, slices or plan stored)
