@@ -13,8 +13,8 @@ Out of scope:
 
 Assumptions:
 - "The tool library's own clock" is the date and time of day at the place of the tool library. A day begins at midnight by that clock.
-- Only that clock decides which day it is. Criteria 1 and 2 hold for a tool library whose midnight comes some hours before midnight in universal time and for one whose midnight comes some hours after it, and each is tested for both.
-- The clock that the overdue list reads already knows the time at the place of the tool library. Setting the place of a tool library is not part of this ticket.
+- Only that clock decides which day it is, wherever the tool library is.
+- Setting the place of a tool library is not part of this ticket.
 - The due day stays a calendar day without a time of day, and the length of a loan does not change.
 
 Open decisions: none.

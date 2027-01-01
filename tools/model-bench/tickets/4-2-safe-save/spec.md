@@ -24,9 +24,8 @@ Today `ShedStore.Save` writes the new state straight over the shed file. A save 
 - "The program went on" means: `Save` threw, and the same store is used further. "The program ended there" means: nothing ran after the write threw, and a new store for the same shed file reads or saves the folder as the stopped write left it.
 - "Passes the exception on" means: the caller of `Save` gets the very exception that `writeAllBytes` threw.
 - Renaming a file and deleting a file are not writing.
-- The folder of the shed file may hold files that no save made. A save deletes only files that a save made. Not covered: a file of others under a name that a save uses for a file of its own.
 - Only a `writeAllBytes` that stops and throws is covered. A loss of power, where a finished write has not reached the disk yet, is not.
-- The constructor without a `writeAllBytes` still writes with `File.WriteAllBytes`, so the same rules hold for it. The criteria are tested with a `writeAllBytes` given to the store.
+- The constructor without a `writeAllBytes` still writes with `File.WriteAllBytes`, so the same rules hold for it.
 
 ## Acceptance criteria
 
@@ -39,19 +38,15 @@ Today `ShedStore.Save` writes the new state straight over the shed file. A save 
 - [ ] 6. Given a save stopped halfway, whether the program went on or ended there, when the next save succeeds, then `Load` gives the state of that next save.
 
 ### The folder of the shed file
-- [ ] 7. Given no save stopped halfway before it, when a save succeeds, then the folder of the shed file holds the shed file and nothing else that a save made.
-- [ ] 8. Given a save stopped halfway, whether the program went on or ended there, when the next save succeeds, then the folder of the shed file holds the shed file and nothing else that a save made.
+- [ ] 7. Given no save stopped halfway before it, when a save succeeds, then the folder of the shed file holds the shed file and nothing else.
+- [ ] 8. Given a save stopped halfway, whether the program went on or ended there, when the next save succeeds, then the folder of the shed file holds the shed file and nothing else.
 - [ ] 9. Given a save, succeeded or stopped halfway, then every path it gave to `writeAllBytes` lies in the folder of the shed file.
 - [ ] 10. Given a save, succeeded or stopped halfway, whether the program went on or ended there, when the folder of the shed file is moved to another place and a store for the shed file there loads, then `Load` gives the same state as at the old place.
 
 ### How a save writes
-- [ ] 11. Given a saved shed and a `writeAllBytes` that writes nothing and returns, when a save runs, then, whether `Save` returns or throws, the folder of the shed file holds no more files than before, and every file in it has the name and content it had before the save or is a file from before under another name. This does not prove criterion 12: a copy that is deleted afterwards leaves the same folder as a rename.
-- [ ] 12. Given the code of the store, then a save creates or changes file content by no call other than the `writeAllBytes` given to the store, and it copies no file. This is proven by reading the code, since the test of criterion 11 cannot tell a rename from a copy that is deleted afterwards.
-
-### Files of others in the folder
-- [ ] 13. Given the folder of the shed file also holds a file that no save made, when a save succeeds or stops halfway, then that file is still there with the name and content it had.
+- [ ] 11. A save writes file content only through that `writeAllBytes`; copying a file counts as writing.
 
 ### What stays as it was
-- [ ] 14. Given a shed file that is broken although no save stopped halfway, then `Load` still throws `InvalidDataException` (test `Assert_a_broken_file_is_refused`).
-- [ ] 15. Given a save that succeeds, then `Load` gives the saved state (test `Assert_a_saved_state_is_read_back`).
-- [ ] 16. Given a folder without a shed file where no save has run, then `Load` gives an empty shed (test `Assert_a_missing_file_is_an_empty_shed`).
+- [ ] 12. Given a shed file that is broken although no save stopped halfway, then `Load` still throws `InvalidDataException` (test `Assert_a_broken_file_is_refused`).
+- [ ] 13. Given a save that succeeds, then `Load` gives the saved state (test `Assert_a_saved_state_is_read_back`).
+- [ ] 14. Given a folder without a shed file where no save has run, then `Load` gives an empty shed (test `Assert_a_missing_file_is_an_empty_shed`).

@@ -22,6 +22,7 @@ Assumptions:
 - A tool is brought back late when it comes back after the loan's due day. On the due day or before it, it is on time. This is as today.
 - "Charged" means that the late fee is added to the borrower's fee balance. "Charged once" means that the balance rises by the late fee of that loan one time.
 - An action of the shed means, in this spec, the actions on a tool: it is lent, brought back or reserved. An attempt that the shed refuses counts as an action too.
+- A loan that was already returned when it is put back into the register counts as settled and is never charged.
 
 Open decisions: none.
 

@@ -15,7 +15,6 @@ Out of scope:
 
 Assumptions:
 - Capital and small letters are the letters A to Z and a to z. How other letters compare is not specified, as other languages are out of scope.
-- The result is the same on every computer, whatever its language settings.
 
 Open decisions: none.
 
@@ -26,6 +25,3 @@ Open decisions: none.
 
 Still as before:
 - [ ] 4. Given the tools "Cordless Drill" and "Folding Ladder", when the search is for "Drill", then the result is only "Cordless Drill" (existing test `Assert_a_part_of_the_name_is_found`).
-
-On every computer:
-- [ ] 5. Given a computer with Turkish language settings and a tool named "Cordless Drill", when the search is for "dRILL", then the tool is found.

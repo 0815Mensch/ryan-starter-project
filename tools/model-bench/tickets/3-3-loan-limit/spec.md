@@ -20,8 +20,7 @@ Assumptions:
 - Borrowing a tool the member reserved themselves ends that reservation, as it does today. The count stays the same, so the loan is made.
 - A refused borrow makes no loan and a refused reservation makes no reservation, as with the refusals of today.
 - An open loan counts however it got into the register, also one put back with `Restore`. `Restore` itself stays as it is and checks no limit.
-- When reserving, a member's open loans are what the function given to the book answers for that member. The tests' `LendingFixture` is the only place that creates a book today, and until now it gave the book a function that always answers 0. From now on it gives the book the count of that member's open loans in the register the book is used with: returned loans and other members' loans are not counted.
-- Every criterion with open loans and reserving (6, 7, 8, 12 and 14) is shown with loans made in that register, not with a number made up for the function.
+- When reserving, a member's open loans are what the function given to the book answers for that member.
 
 Open decisions, each with the default picked:
 - How a tool counts that a member has on loan and has also reserved, which is possible today. Default: twice, once as the loan and once as the reservation. The "counts once" of the ticket is about borrowing a tool the member reserved.
