@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Text.RegularExpressions;
 using ModelBench.Copies;
 using ModelBench.Running;
@@ -112,101 +111,6 @@ public sealed partial class CleanFindingChecks(
 
         private static string Tag(string name, string text) => $"<{name}>\n{text.TrimEnd()}\n</{name}>";
     }
-}
-
-internal abstract record YesNoBatch(IReadOnlyList<string> Findings)
-{
-    public abstract bool IsJudged(string finding, string judgeModel);
-
-    public abstract string WriteMaterial();
-
-    public abstract void Save(string finding, bool isYes, Judgement judgement);
-}
-
-internal sealed partial class YesNoJudge(
-    ISessionRunner sessions,
-    Func<ModelChoice, Task<string>> resolveModelAsync,
-    JudgeOptions options)
-{
-    public async Task<MatchResult> RunAsync(IReadOnlyList<YesNoBatch> batches, string counted)
-    {
-        if (batches.Count == 0)
-        {
-            return new Matched(Findings: 0, UnreadableReviews: 0);
-        }
-
-        using TemporaryFolder folder = TemporaryFolder.Create("judge");
-        JudgeBench bench = await JudgeSession.CreateBenchAsync(resolveModelAsync, folder.Path);
-        int judged = 0;
-        int unreadable = 0;
-        foreach (YesNoBatch batch in batches)
-        {
-            string[] open = [.. batch.Findings.Where(finding => !batch.IsJudged(finding, bench.ModelId))];
-            MatchResult step = open.Length == 0
-                ? new Matched(Findings: 0, UnreadableReviews: 0)
-                : await AskAsync(batch, open, bench);
-            if (step is MatchStopped stopped)
-            {
-                return stopped with { Findings = judged };
-            }
-
-            judged += step.Findings;
-            unreadable += ((Matched)step).UnreadableReviews;
-        }
-
-        await options.Output.WriteLineAsync($"{counted}: {judged.ToString(CultureInfo.InvariantCulture)}");
-        return new Matched(Findings: judged, UnreadableReviews: unreadable);
-    }
-
-    private async Task<MatchResult> AskAsync(YesNoBatch batch, string[] findings, JudgeBench bench)
-    {
-        IEnumerable<string> numbered = findings.Select(
-            (finding, index) => $"{(index + 1).ToString(CultureInfo.InvariantCulture)}. {finding}");
-        string prompt = string.Join(
-            "\n\n",
-            batch.WriteMaterial(),
-            "## The findings",
-            string.Join('\n', numbered));
-        SessionRun run = await sessions.RunAsync(JudgeSession.CreateRequest(prompt, bench, options.SessionLimit));
-        SessionOutcome outcome = run.Outcome;
-        if (outcome is not Completed completed)
-        {
-            string reason = JudgeSession.Describe(outcome);
-            await options.Output.WriteLineAsync($"Stopped: {reason}");
-            return new MatchStopped(reason, Findings: 0);
-        }
-
-        if (!TryReadAnswer(completed.Text, findings.Length, out IReadOnlyList<bool> answers))
-        {
-            await options.Output.WriteLineAsync(
-                "Nothing stored, the judge's answer does not answer every finding once.");
-            return new Matched(Findings: 0, UnreadableReviews: 1);
-        }
-
-        Judgement judgement = new Judgement(bench.ModelId, run.Transcript);
-        foreach ((string finding, bool isYes) in findings.Zip(answers))
-        {
-            batch.Save(finding, isYes, judgement);
-        }
-
-        return new Matched(Findings: findings.Length, UnreadableReviews: 0);
-    }
-
-    private static bool TryReadAnswer(string answer, int count, out IReadOnlyList<bool> answers)
-    {
-        Match[] lines = [.. AnswerLine().Matches(answer.ReplaceLineEndings("\n")).Cast<Match>()];
-        answers =
-        [
-            .. Enumerable.Range(1, count).SelectMany(number => lines
-                .Where(line => line.Groups["number"].Value == number.ToString(CultureInfo.InvariantCulture))
-                .Take(1)
-                .Select(line => line.Groups["answer"].Value == "yes")),
-        ];
-        return lines.Length == count && answers.Count == count;
-    }
-
-    [GeneratedRegex("^(?<number>[0-9]+): (?<answer>yes|no)[ \t]*$", RegexOptions.Multiline)]
-    private static partial Regex AnswerLine();
 }
 
 public sealed record FindingCheck(
