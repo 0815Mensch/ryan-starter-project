@@ -15,7 +15,9 @@ public sealed partial class CommandLine
         SolverSessions solvers = new SolverSessions(sessions, resolveModelAsync, Time);
         await ThrowIfStartFailsAsync(command, files, options, [Reference.SolvingSetup.WriterSkills]);
         ReferenceSpec referenceSpec = new ReferenceSpec(files, solvers, options, output);
-        bool areAllStored = await referenceSpec.CreateMissingAsync(SelectTickets(command, files));
+        bool areAllStored = await referenceSpec.CreateMissingAsync(
+            SelectTickets(command, files),
+            isNamed: command.TicketNames.Count > 0);
         return areAllStored ? ExitCode.Done : ExitCode.Stopped;
     }
 }

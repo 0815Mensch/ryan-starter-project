@@ -25,11 +25,13 @@ public sealed partial class ReferenceSpec(
 
     private const string NoCause = " Name no cause of the bug: the ticket gives only the symptom.";
 
+    private const string NotStored = "No reference spec stored, a person has to look";
+
     private const string PassOn =
         "Give the paragraph above that starts \"Limits of a reference spec\", word for word, to each of your "
         + "review subagents in its prompt.";
 
-    public async Task<bool> CreateMissingAsync(IReadOnlyList<Ticket> tickets)
+    public async Task<bool> CreateMissingAsync(IReadOnlyList<Ticket> tickets, bool isNamed)
     {
         bool areAllStored = true;
         foreach (Ticket ticket in tickets)
@@ -40,10 +42,34 @@ public sealed partial class ReferenceSpec(
                 continue;
             }
 
+            if (!isNamed && IsKept(ticket))
+            {
+                await LogAsync(
+                    ticket,
+                    $"{NotStored}: an earlier run that stopped or faulted is kept and not run again without --ticket",
+                    RunFolder(ticket));
+                areAllStored = false;
+                continue;
+            }
+
             areAllStored &= await CreateAsync(ticket);
         }
 
         return areAllStored;
+    }
+
+    private string RunFolder(Ticket ticket) =>
+        options.Store.SpecRunFolder(ticket.Name, Reference.SolvingSetup, OnlyRun, options.BuildHost.Place);
+
+    private async Task LogAsync(Ticket ticket, string summary, string folder) =>
+        await log.WriteLineAsync($"{ticket.Name}: {summary} (see {StoreFolder}/{options.Store.NameRun(folder)})");
+
+    private bool IsKept(Ticket ticket)
+    {
+        string folder = RunFolder(ticket);
+        bool hasContent = Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any();
+        return hasContent
+            && !(ResultStore.TryReadSpec(folder, out SpecResult? result) && FindFault(result).Length == 0);
     }
 
     private static string WriteLimits(Ticket ticket) =>
@@ -85,13 +111,9 @@ public sealed partial class ReferenceSpec(
     private async Task<bool> CreateAsync(Ticket ticket)
     {
         await log.WriteLineAsync($"Reference spec of {ticket.Name}");
-        SpecResult result = await WriteAsync(ticket);
-        string folder = options.Store.SpecRunFolder(
-            ticket.Name,
-            Reference.SolvingSetup,
-            OnlyRun,
-            options.BuildHost.Place);
-        string fault = FindFault(result);
+        TicketRunOutcome outcome = await WriteAsync(ticket);
+        string folder = RunFolder(ticket);
+        string fault = outcome is SpecStored stored ? FindFault(stored.Result) : outcome.Summary;
         if (fault.Length == 0)
         {
             string spec = await File.ReadAllTextAsync(Path.Combine(folder, ResultStore.SpecFile));
@@ -100,12 +122,12 @@ public sealed partial class ReferenceSpec(
 
         string summary = fault.Length == 0
             ? "Reference spec stored"
-            : $"No reference spec stored, a person has to look: {fault}";
-        await log.WriteLineAsync($"{ticket.Name}: {summary} (see {StoreFolder}/{options.Store.NameRun(folder)})");
+            : $"{NotStored}: {fault}";
+        await LogAsync(ticket, summary, folder);
         return fault.Length == 0;
     }
 
-    private async Task<SpecResult> WriteAsync(Ticket ticket)
+    private async Task<TicketRunOutcome> WriteAsync(Ticket ticket)
     {
         Func<ModelChoice, Task<LoadedModel>> loadModelAsync = async model =>
             new LoadedModel(await sessions.ResolveModelAsync(model), RunInputs.ModelsOwnContext);
@@ -118,15 +140,12 @@ public sealed partial class ReferenceSpec(
             BriefAddition = $"{limits}\n\n{PassOn}",
             ReviewAfterSkills = inputs => ReviewAsync(loop, roles, inputs, limits),
         };
-        TicketRunOutcome outcome = await new CurrentRuns(sessions.Time, log).RunUnlessCurrentAsync(new RunSlot(
+        return await new CurrentRuns(sessions.Time, log).RunUnlessCurrentAsync(new RunSlot(
             new ScheduledRun(Reference.SolvingSetup, ticket, OnlyRun),
-            options.Store.SpecRunFolder(ticket.Name, Reference.SolvingSetup, OnlyRun, options.BuildHost.Place),
+            RunFolder(ticket),
             Earlier: null,
             CreateKeyAsync: () => run.CreateKeyAsync(ticket, Reference.SolvingSetup),
             RunAsync: () => run.RunAsync(ticket, Reference.SolvingSetup, OnlyRun)));
-        return outcome is SpecStored stored
-            ? stored.Result
-            : throw new InvalidOperationException($"{ticket.Name}: stopped, no reference spec is stored.");
     }
 
     private static Task<ReviewOutcome> ReviewAsync(
