@@ -9,8 +9,7 @@ namespace ModelBench.Tests;
 
 public sealed class ReferenceSpecTests : IDisposable
 {
-    private const string Written =
-        "# Late fee\n\n## Description\nThe fee.\n\n## Acceptance criteria\n- [ ] 1. It is 50.\n";
+    private const string Written = MockAnswers.WrittenSpec;
 
     private const string SpecName = $"specs/{MockRepository.TicketName}/spec.md";
 
@@ -112,26 +111,32 @@ public sealed class ReferenceSpecTests : IDisposable
         Assert.Equal(Written + "Fixed.\n", await ReadSpecAsync());
     }
 
+    public static TheoryData<MockAnswers, string, int> Refusals => new TheoryData<MockAnswers, string, int>
+    {
+        { new MockAnswers { Review = MockReviewedRun.FindsFault }, "review 4 ended NotClean", 4 },
+        { new MockAnswers { Review = "No verdict." }, "review 1 ended Unreadable", 1 },
+        { new MockAnswers { Reply = "BLOCKED a decision" }, "BLOCKED a decision", 0 },
+        {
+            new MockAnswers { FixReply = "BLOCKED a choice", Review = MockReviewedRun.FindsFault },
+            "BLOCKED a choice",
+            1
+        },
+        {
+            new MockAnswers { FixReply = "BLOCKED a choice", Review = MockReviewedRun.FindsSomethingSmall },
+            "BLOCKED a choice",
+            1
+        },
+        { new MockAnswers { Spec = "" }, "the run failed: NoSpec", 0 },
+    };
+
     [Theory]
-    [InlineData(new[] { "READY", "READY" }, MockReviewedRun.FindsFault, Written, "review 4 ended NotClean", 4)]
-    [InlineData(new[] { "READY", "READY" }, "No verdict.", Written, "review 1 ended Unreadable", 1)]
-    [InlineData(new[] { "BLOCKED a decision", "" }, "", Written, "BLOCKED a decision", 0)]
-    [InlineData(new[] { "READY", "BLOCKED a choice" }, MockReviewedRun.FindsFault, Written, "BLOCKED a choice", 1)]
-    [InlineData(
-        new[] { "READY", "BLOCKED a choice" },
-        MockReviewedRun.FindsSomethingSmall,
-        Written,
-        "BLOCKED a choice",
-        1)]
-    [InlineData(new[] { "READY", "" }, "", "", "the run failed: NoSpec", 0)]
+    [MemberData(nameof(Refusals))]
     public async Task Assert_4_reviews_not_clean_a_blocked_reply_or_no_file_store_nothing(
-        string[] replies,
-        string review,
-        string spec,
+        MockAnswers answers,
         string why,
         int reviews)
     {
-        (_reply, _fixReply, _review, _spec) = (replies[0], replies[1], review, spec);
+        (_reply, _fixReply, _review, _spec) = (answers.Reply, answers.FixReply, answers.Review, answers.Spec);
 
         await AssertNothingStoredAsync(why);
 
@@ -224,7 +229,7 @@ public sealed class ReferenceSpecTests : IDisposable
     public async Task Assert_design_slices_and_plan_are_not_stored()
     {
         _spec = "# Late fee\r\n\r\n## Description\r\nThe fee.\r\n\r\n## Design\r\nA class.\r\n```sh\r\n"
-            + "# run it\r\n```\r\n### Parts\r\nMore.\r\n"
+            + "# run it\r\n```\r\n```dotnet test``` runs it.\r\n### Parts\r\nMore.\r\n"
             + "## Scope\r\nThe fee.\r\n## Slices\r\n- one\r\n## Acceptance criteria\r\n- [ ] 1. It is 50.\r\n"
             + "## Plan\r\nSteps.\r\n";
 
