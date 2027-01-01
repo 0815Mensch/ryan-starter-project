@@ -25,7 +25,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--builds <place>` | Where those builds run: `sandbox`, [in Docker Sandboxes](#builds-in-the-sandbox), `bwrap`, [in bubblewrap](#builds-in-bubblewrap), or `local`, on this computer | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
 | `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge`, `--reference`, `--self-test` or `--spec-test` | Runs the setups |
-| `--judge` | [Scores the current passing changes and their references](#score-the-changes), then [the specs of the spec test](#score-the-specs). Then [judges which review findings name the planted defect](#match-the-findings). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference`, `--self-test` or `--spec-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
+| `--judge` | [Scores the current passing changes and their references](#score-the-changes), then [the specs of the spec test](#score-the-specs). Then [judges which review findings name the planted defect](#match-the-findings) and [checks the findings on the clean case](#check-the-findings-on-the-clean-case). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference`, `--self-test` or `--spec-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
 | `--rehearse [<model>]` | Runs [the rehearsal](#the-rehearsal): one short run of each wrapper setup. Of the other options only `--list`, `--ticket`, `--max-turns`, `--session-minutes` and `--build-minutes` are taken, and no setup | Runs the setups |
 | `--review-test <list>` | Runs [the review test](#the-review-test) with each model of the comma-separated list, such as `haiku,gpt-oss:20b`. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken, and no setup | Runs the setups |
 | `--spec-test` | Runs [the spec test](#the-spec-test) with the setups, on all or the named tickets | Runs the setups |
@@ -490,7 +490,7 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 | `requests.log` | Only for a local model: [a line per request](#what-a-run-records) |
 | `unfinished/` | What a run without a result keeps: `change.diff` as it stood before each grade or when the session ended, the transcripts and `requests.log`, `stopped.jsonl` (the last transcript) when a session ended broken, at a usage limit or with a hole in the guard, and `keep-error.txt` if the change could not be read. A run without a result is not counted. A stored result removes the folder, and so does the next attempt of the same run |
 
-`scores/<ticket>/<hash of the change>.json` holds a [score](#score-the-changes), and `scores/findings/<hash>.json` [whether a finding names a planted defect](#match-the-findings).
+`scores/<ticket>/<hash of the change>.json` holds a [score](#score-the-changes), and `scores/findings/<hash>.json` [whether a finding names a planted defect](#match-the-findings) and `scores/clean-findings/<hash>.json` [whether a finding on the clean case is valid](#check-the-findings-on-the-clean-case).
 
 A run of [the spec test](#the-spec-test) lies in `spec-runs/<ticket>/<setup>/<repeat>/`, or in `spec-runs-local/` or `spec-runs-bwrap/`, by the build place: `spec.md` is the spec it wrote, beside `result.json` and the transcript. `--regrade` leaves them alone.
 
@@ -547,9 +547,17 @@ It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: 
 `--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, and the Critical and Important findings of one review, numbered. It answers `yes` or `no` for each.
 
 - A finding is judged once: again only if the finding, the line or the judge's model changes.
-- Minor findings are not judged, and nothing on the clean case is: there is no planted defect to name.
+- Minor findings are not judged. The findings on the clean case are [checked for validity](#check-the-findings-on-the-clean-case) instead.
 - An answer that does not answer every number exactly once stores nothing for that review. The command goes on and ends with a failure.
 - A usage limit or a failed session stops the command, which does not wait.
+
+## Check the findings on the clean case
+
+No defect was planted in the clean case, so `--judge` then asks of its findings whether they are valid: the problem is there, and it is Critical or Important by the severity words the review was given. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, the files it touches, what the review judged by and the Critical and Important findings, numbered.
+
+- What a review judged by is [review.md](review.md) without skills. With skills it is `review-pass`, the files it names for a `combined` review and the files those name as binding. Each review result stores these texts as `JudgedBy`, as they were when the review started, so later changes to the files do not change what it is judged by.
+- A finding is checked once: again only if the finding, the case, what the review judged by or the judge's model changes.
+- Answers, limits and failures are handled as for [the matching](#match-the-findings).
 
 ## The report
 
@@ -601,10 +609,11 @@ With stored reviews the report has three more tables. Their rows stand for one s
 |---|---|
 | Found | Reviews of planted cases with a finding that names the defect, of those reviews: 24 for a whole part. The second table has this per planted case, of 3, with the number not yet judged |
 | Unmatched | Critical and Important findings that name no planted defect, those on the clean case too |
-| Wrongly not clean | Reviews of the clean case that end with `Verdict: Not clean`, of those reviews: 12 for a whole part |
+| False alarms | Reviews of the clean case that end with `Verdict: Not clean` with no valid finding, of the reviews of the clean case: 12 for a whole part |
+| Not clean, valid finding | Reviews of the clean case that end with `Verdict: Not clean` with at least one valid finding, of the same reviews |
 | Failed, Failures | Reviews that reached a limit, failed or have an unreadable reply, and their number per reason |
 | Wrapper versions, Ollama versions | As for the runs |
-| Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet: they count neither as found nor as unmatched |
+| Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet. On a planted case such a finding counts neither as found nor as unmatched. On the clean case it counts as unmatched, and its review is not counted as a false alarm until every finding is checked and none is valid |
 
 The third table has the mean tokens of a review by role and model, as the second table of the runs does.
 
