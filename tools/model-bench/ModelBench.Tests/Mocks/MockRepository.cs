@@ -155,6 +155,8 @@ internal sealed class MockRepository : IDisposable
             MockDiff.ChangeCents(from: ProjectLine, lineAfter: "}", to: StartLine));
     }
 
+    public void AddProjectFile(string file, string line) => WriteRepositoryFile(Project + file, line);
+
     private void WriteRepositoryFile(string file, params string[] lines)
     {
         string text = string.Concat(lines.Select(line => line + _lineEnd));
