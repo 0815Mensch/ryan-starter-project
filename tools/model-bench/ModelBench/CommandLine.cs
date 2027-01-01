@@ -43,6 +43,7 @@ public sealed partial class CommandLine(
         modelbench {JudgeFlag} [options]
         modelbench {SelfTestFlag} [--ticket <name>]... [options]
         modelbench {ReferenceFlag} [--ticket <name>]... [options]
+        modelbench {ReferenceSpecFlag} [--ticket <name>]... [options]
         modelbench {SpecTestFlag} <setup>... [--ticket <name>]... [--repeats <n>] [options]
         modelbench {RegradeFlag} [options]
         modelbench {LaunchCheck.Option}
@@ -57,6 +58,7 @@ public sealed partial class CommandLine(
           {ReviewCall.Option} <list>   the review test: each model, such as haiku,gpt-oss:20b, reviews every case
                                  with skills, and without them only if it fails nearly everything
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
+          {ReferenceSpecFlag}       let Fable write the spec.md of the tickets that have none, all or those named
           {SpecTestFlag}            the spec test: each setup, with +skills or +skills-continuous, writes a spec of each
                                  ticket, all or those named; no code is built or graded
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
@@ -139,6 +141,7 @@ public sealed partial class CommandLine(
                 JudgeFlag => WithTask(command, BenchTask.Judge),
                 ReferenceFlag => WithTask(command, BenchTask.Reference),
                 SpecTestFlag => WithTask(command, BenchTask.SpecTest),
+                ReferenceSpecFlag => WithTask(command, BenchTask.ReferenceSpec),
                 _ when argument.StartsWith("--", StringComparison.Ordinal) =>
                     ValueOptions.Apply(command, argument, left),
                 _ => command with { Setups = [.. command.Setups, Setup.Parse(argument)] },
@@ -189,6 +192,7 @@ public sealed partial class CommandLine(
             BenchTask.Regrade => await RegradeAsync(command, files),
             BenchTask.Reference => await CreateReferencesAsync(command, files),
             BenchTask.SpecTest => await RunSpecTestAsync(command, files),
+            BenchTask.ReferenceSpec => await CreateReferenceSpecsAsync(command, files),
             BenchTask.Judge => await new JudgeRun(files, sessions, resolveModelAsync, output).RunAsync(command),
             _ => await RunSetupsAsync(command, files, stage),
         };
@@ -204,8 +208,8 @@ public sealed partial class CommandLine(
         command.Task is BenchTask.Runs || command.Task == task
             ? command with { Task = task }
             : throw new FormatException(
-                $"--report, {JudgeFlag}, {ReferenceFlag}, {RegradeFlag}, {SelfTestFlag} and {SpecTestFlag} "
-                + "cannot be used together.");
+                $"--report, {JudgeFlag}, {ReferenceFlag}, {ReferenceSpecFlag}, {RegradeFlag}, {SelfTestFlag} and "
+                + $"{SpecTestFlag} cannot be used together.");
 
     private static IReadOnlyList<Ticket> SelectTickets(RunCommand command, RepositoryFiles files) =>
         command.TicketNames.Count == 0

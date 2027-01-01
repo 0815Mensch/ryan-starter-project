@@ -72,6 +72,13 @@ public sealed class ResultStore(string resultsFolder)
         result.Setup,
         result.Repeat.ToString(CultureInfo.InvariantCulture));
 
+    public static string Name(SpecResult result) => string.Join(
+        '/',
+        SpecPlaceFolders[result.Place],
+        result.Ticket,
+        result.Setup,
+        result.Repeat.ToString(CultureInfo.InvariantCulture));
+
     public HoleStore Holes => new HoleStore(resultsFolder);
 
     public string CreateEmptyRunFolder(string ticket, Setup setup, int repeat, BuildPlace place) =>

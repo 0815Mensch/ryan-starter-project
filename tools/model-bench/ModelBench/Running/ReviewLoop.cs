@@ -12,12 +12,16 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
 
     private readonly Grader _grader = new Grader(files, options.BuildHost);
 
-    public async Task<ReviewOutcome> RunAsync(ReviewInputs inputs)
+    public Task<ReviewOutcome> RunAsync(ReviewInputs inputs) => RunAsync(inputs, ReviewAsync);
+
+    public async Task<ReviewOutcome> RunAsync(
+        ReviewInputs inputs,
+        Func<ReviewInputs, Task<SessionOutcome>> askReviewerAsync)
     {
         Reviewed last = Reviewed.None with { Reply = inputs.FirstReply };
         while (true)
         {
-            SessionOutcome review = await ReviewAsync(inputs);
+            SessionOutcome review = await askReviewerAsync(inputs);
             if (review is not Completed { Text: string findings })
             {
                 return new Ended(last.Rounds, last.Verdict, review) { Reply = last.Reply };

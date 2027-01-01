@@ -21,13 +21,11 @@ public sealed partial class CleanFindingChecks(
 
     private YesNoBatch[] ReadBatches()
     {
-        IReadOnlyList<ReviewResult> reviews = new ReviewStore(options.ResultsFolder).ReadAll();
-        CurrentCases cases = CurrentCases.Read(files, reviews);
         Ticket[] tickets = [.. Ticket.ReadAll(files.BenchFolder)];
         List<YesNoBatch> batches = [];
-        foreach (ReviewResult review in reviews)
+        foreach ((ReviewResult review, CurrentCase current) in CurrentReviews.Read(files, options.ResultsFolder))
         {
-            if (!cases.TryFind(review, out CurrentCase? current) || current.Defect is not Planted.None)
+            if (current.Defect is not Planted.None)
             {
                 continue;
             }
@@ -37,7 +35,9 @@ public sealed partial class CleanFindingChecks(
             {
                 Ticket ticket = tickets.Single(found => found.Name == review.Ticket);
                 CleanCase reviewed = new CleanCase(ticket, current);
-                batches.Add(new CleanBatch(files, _checks, reviewed, review.JudgedBy, findings));
+                batches.Add(review.IsOfSpec
+                    ? new CleanSpecBatch(files, _checks, reviewed, review.JudgedBy, findings)
+                    : new CleanChangeBatch(files, _checks, reviewed, review.JudgedBy, findings));
             }
         }
 
@@ -49,7 +49,7 @@ public sealed partial class CleanFindingChecks(
 
     private sealed record CleanCase(Ticket Ticket, CurrentCase Current);
 
-    private sealed record CleanBatch(
+    private abstract record CleanBatch(
         RepositoryFiles Files,
         CheckStore Checks,
         CleanCase Reviewed,
@@ -66,17 +66,12 @@ public sealed partial class CleanFindingChecks(
 
         public override string WriteMaterial()
         {
-            using TemporaryFolder folder = TemporaryFolder.Create("judge-case");
-            Workspace copy = Workspace.Create(Files, Reviewed.Ticket, folder);
-            ReviewCases.Of(Reviewed.Ticket).Single(found => found.Name == Reviewed.Current.Name.Case).ApplyTo(copy);
-            string change = copy.DiffFromStart();
             string[] blocks =
             [
                 Files.ReadPrompt(PromptFile),
                 Tag("ticket", Reviewed.Ticket.Text),
                 Tag("spec", Reviewed.Ticket.SpecText),
-                Tag("change", change),
-                .. ListChangedFiles(change, copy.Root),
+                .. WriteBesideSpec(),
                 Tag("judged-by", JudgedBy),
             ];
             return string.Join("\n\n", blocks);
@@ -94,6 +89,37 @@ public sealed partial class CleanFindingChecks(
                 LaunchSurface = judgement.Session.LaunchSurface,
             });
 
+        protected abstract IReadOnlyList<string> WriteBesideSpec();
+
+        protected static string Tag(string name, string text) => $"<{name}>\n{text.TrimEnd()}\n</{name}>";
+    }
+
+    private sealed record CleanSpecBatch(
+        RepositoryFiles Files,
+        CheckStore Checks,
+        CleanCase Reviewed,
+        string JudgedBy,
+        IReadOnlyList<string> Findings) : CleanBatch(Files, Checks, Reviewed, JudgedBy, Findings)
+    {
+        protected override IReadOnlyList<string> WriteBesideSpec() => [Tag("left-out", SpecReview.LeftOutNote)];
+    }
+
+    private sealed record CleanChangeBatch(
+        RepositoryFiles Files,
+        CheckStore Checks,
+        CleanCase Reviewed,
+        string JudgedBy,
+        IReadOnlyList<string> Findings) : CleanBatch(Files, Checks, Reviewed, JudgedBy, Findings)
+    {
+        protected override IReadOnlyList<string> WriteBesideSpec()
+        {
+            using TemporaryFolder folder = TemporaryFolder.Create("judge-case");
+            Workspace copy = Workspace.Create(Files, Reviewed.Ticket, folder);
+            ReviewCases.Of(Reviewed.Ticket).Single(found => found.Name == Reviewed.Current.Name.Case).ApplyTo(copy);
+            string change = copy.DiffFromStart();
+            return [Tag("change", change), .. ListChangedFiles(change, copy.Root)];
+        }
+
         private static IEnumerable<string> ListChangedFiles(string change, string root) => ChangedFile()
             .Matches(change)
             .Select(match => match.Groups["path"].Value)
@@ -108,8 +134,6 @@ public sealed partial class CleanFindingChecks(
         }
 
         private static bool IsLink(string entry) => FileSystemEntries.IsLink(File.GetAttributes(entry));
-
-        private static string Tag(string name, string text) => $"<{name}>\n{text.TrimEnd()}\n</{name}>";
     }
 }
 

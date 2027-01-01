@@ -31,6 +31,7 @@ public sealed class FindingMatchesTests : IDisposable
     public FindingMatchesTests()
     {
         _ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
+        MockPlantedSpecs.Write(_ticket);
         TestFile.Write(
             path: Path.Combine(_repository.Files.BenchFolder, FindingMatches.PromptFile),
             text: "Say yes or no.");
@@ -65,6 +66,32 @@ public sealed class FindingMatchesTests : IDisposable
         await MatchAsync();
 
         Assert.Equal([1, 2, 3, 4], [first, newFinding, newLine, _sessions.Requests.Count]);
+    }
+
+    [Fact]
+    public async Task Assert_the_findings_of_a_spec_review_are_matched_to_its_planted_defect()
+    {
+        SaveOfSpec(caseName: Planted, findings: Named);
+
+        await MatchAsync();
+
+        string prompt = Assert.Single(_sessions.Requests).Prompt;
+        Assert.Contains(MockPlantedSpecs.Defect, prompt, StringComparison.Ordinal);
+        Assert.Contains("1. src/Toolshed/Fee.cs:3: the fee is a cent high", prompt, StringComparison.Ordinal);
+        FindingMatch match = Assert.Single(Matches);
+        Assert.Equal((MockPlantedSpecs.Defect, true), (match.DefectLine, match.IsMatch));
+    }
+
+    [Fact]
+    public async Task Assert_a_matched_finding_of_a_spec_review_is_not_asked_again()
+    {
+        SaveOfSpec(caseName: Planted, findings: Named);
+        await MatchAsync();
+        SaveOfSpec(caseName: Planted, findings: Named, repeat: 2);
+
+        await MatchAsync();
+
+        Assert.Single(_sessions.Requests);
     }
 
     [Fact]
@@ -262,6 +289,10 @@ public sealed class FindingMatchesTests : IDisposable
         new ReviewStore(ResultsFolder).Save(review);
         return review;
     }
+
+    private void SaveOfSpec(string caseName, string findings, int repeat = 1) =>
+        ReviewStore.OfSpecReviews(ResultsFolder).Save(
+            MockReviewResults.CreateOfSpec(_repository.Files, _ticket, caseName, findings) with { Repeat = repeat });
 
     private IEnumerable<ReviewResult> SaveThrice(string caseName, string findings, string setup) =>
         Enumerable.Range(1, 3).Select(repeat => Save(Create(caseName: caseName, findings: findings) with

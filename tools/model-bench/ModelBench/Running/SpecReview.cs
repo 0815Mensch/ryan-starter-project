@@ -5,7 +5,7 @@ namespace ModelBench.Running;
 
 public sealed class SpecReview(RepositoryFiles files, RoleSessions sessions)
 {
-    private const string LeftOutNote = "The spec leaves out Design, Slices and Plan on purpose.";
+    public const string LeftOutNote = "The spec leaves out Design, Slices and Plan on purpose.";
 
     public static string WritePrompt(string ticketName)
     {

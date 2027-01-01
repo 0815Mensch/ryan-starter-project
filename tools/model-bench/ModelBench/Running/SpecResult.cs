@@ -20,6 +20,10 @@ public sealed record SpecResult(
 
     public bool HasFinishedSpecReview { get; init; }
 
+    public int ReviewRounds { get; init; }
+
+    public ReviewVerdict ReviewVerdict { get; init; }
+
     public TimeSpan WallTime { get; init; }
 
     public IReadOnlyList<SessionTime> SessionTimes { get; init; } = [];
