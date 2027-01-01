@@ -3139,3 +3139,59 @@ A small change: this task is its short plan.
 - [x] **Step 3:** README, "The spec test" and "The report".
 - [x] **Step 4:** commit `SFGR-694: Fable is a reference contestant of the spec test`.
 
+
+## SFGR-700: what a later comparison with new models needs
+
+Spec approved by the user on 1 Jan 2027 ("Approve the 700 spec", relayed by the coordinating session), with the defaults of the three open decisions. Rules: [rules.md](rules.md) 74 to 78.
+
+### Task 97: Each result keeps its origin, and a cloud session packs its files (criteria 74 to 78)
+
+**Slice:** results record when, where and on what they were made; `--pack`; the README - tests: 74, 75, 76, 77, 78
+
+One pull request, over the size guide of handling-tickets: the ticket asks for one change before any real run, and its brief for one task and one PR. The PR says so.
+
+No file that a run's key embeds changes (`ModelBench.csproj`: `Local/`, `Sessions/Wrappers/`, and the others named there), so stored results stay current, as campaign.md assumes. No file the hand-started mock server takes changes either (`mock-server/Directory.Build.targets`): its hash line is outside this task's files.
+
+**Design**
+
+- Where a result comes from is one record, `RunOrigin`, in one property `Origin` of `RunResult`, `SpecResult` and `ReviewResult`: `DateTimeOffset StartedAt`, `MachineFacts Machine`, `IReadOnlyList<string>? OllamaSettings` (null: the setup has no local model), `IReadOnlyList<LocalModelFacts> LocalModels` (empty then). A result stored earlier has no `Origin`. `--regrade` copies the first result, so it keeps it.
+- `RunRecord` gets the origin from `RunOptions.Origins`, before the copy is made. The machine and the settings are read once per call, at the first run that needs them; the settings and the models only for a setup with a local role. Without a machine named (`RunOptions` built by a test) every fact is `unknown`.
+- A local model's digest and quantization come from Ollama's `GET /api/tags` (`models[].name`, `digest`, `details.quantization_level`), read at each run's start for the setup's local writer and reviewer, behind `IModelCatalog`; a name without a tag is listed as `name:latest`, as `/api/ps` lists it. The context size each session was given is already in `LocalLoad`; `ReviewResult` gets `LocalLoads` too. A failed or late call (10 seconds) gives `unknown`.
+- The machine is read behind `IMachine`, in a new folder `ModelBench/Machines/`, which no run key embeds. Linux: files under a root folder, and `nvidia-smi` for an NVIDIA card. Windows: two PowerShell calls (processor and RAM; the display devices that are present, each with its class key's `DriverDesc`, `HardwareInformation.qwMemorySize` and `DriverVersion`); the system's and the user's environment variables for the settings come from `Environment.GetEnvironmentVariables(EnvironmentVariableTarget)`, handed in as a function. Each program call has a limit of 10 seconds; a call that does not end well gives `unknown` and throws nothing.
+- Why PowerShell and not the registry alone: the class key keeps entries of cards that are gone, and only Plug and Play says which are present.
+- `--pack` is a task of its own (`BenchTask.Pack`) that only reads files and writes `results.zip`.
+
+**Interfaces**
+
+- `public interface IMachine { Task<MachineFacts> ReadFactsAsync(); Task<IReadOnlyList<string>> ReadOllamaSettingsAsync(); }`
+- `public interface IModelCatalog { Task<IReadOnlyList<LocalModelFacts>> ReadAsync(IReadOnlyList<string> names); }`, `public sealed record LocalModelFacts(string Name, string Digest, string Quantization)`; `OllamaCatalog(Uri server, HttpMessageHandler handler)`; `UnknownCatalog`.
+- `public sealed record MachineFacts(string Os, string Processor, string RamBytes, IReadOnlyList<GraphicsCard> GraphicsCards)`, `public sealed record GraphicsCard(string Name, string VramBytes, string Driver)`; `MachineFacts.Unknown`, every text `unknown`, one card of `unknown`s.
+- `ThisMachine(IReadOnlyDictionary<string, string> environment)` picks `WindowsMachine`, `LinuxMachine` or, on another system, `UnknownMachine`.
+- `public sealed class RunOrigins(IMachine machine, IModelCatalog catalog, TimeProvider time)`: `Task<RunOrigin> StartAsync(Setup setup)`.
+- `CommandLine.Machine` (init, default `UnknownMachine`, so that no test reads the real machine; `Program.cs` sets `ThisMachine`) and `RunOptions.Origins` (init, default of `UnknownMachine` and `UnknownCatalog`). `CommandLine.CreateOptions` builds the origins with `Machine`, an `OllamaCatalog` at `ModelServer` and `Time`.
+- `public sealed class ResultPack(string resultsFolder)`: `Packed Write()`, with `Packed(string File, int Count)`; `ResultPack.FileName` is `results.zip`.
+
+**Files**
+
+- Create: `ModelBench/Machines/{IMachine,MachineFacts,ThisMachine,UnknownMachine,LinuxMachine,LinuxGraphics,LinuxOllamaSettings,WindowsMachine,OllamaSettings,ProgramQuery,IModelCatalog,OllamaCatalog}.cs`, `ModelBench/Running/{RunOrigin,RunOrigins,ResultPack}.cs`, `ModelBench/CommandLine.Pack.cs`
+- Modify: `ModelBench/Running/{RunRecord,RunResult,SpecResult,ReviewStore,ResultStore,TicketRun,SpecRun,ReviewRuns}.cs`, `ModelBench/{Program,CommandLine,CommandLine.Checks,RunCommand}.cs`, `../README.md`
+- Test: `OllamaSettingsTests.cs`, `LinuxMachineTests.cs`, `WindowsMachineTests.cs`, `OllamaCatalogTests.cs`, `RunOriginTests.cs`, `ResultPackTests.cs`, `Mocks/MockMachine.cs`, `Mocks/MockLocalRun.cs`
+- Existing tests: `RunRecordsTests.cs`, `ResultStoreTests.cs`, `RegradeTests.cs`, `CommandLineTests*.cs`, `ReviewTestTests*.cs`, `SpecTestCommandTests.cs`
+
+**Steps**
+
+- [ ] **Step 1:** Failing tests, then the code, for the settings (`OllamaSettingsTests`): `Assert_only_ollama_variables_are_kept_in_name_order`, `Assert_a_secret_is_stored_as_set` (`OLLAMA_API_KEY=abc` gives `OLLAMA_API_KEY=set`; also `TOKEN`, `SECRET`, `PASSWORD`, `AUTH`), `Assert_a_password_in_an_address_is_hidden` (`OLLAMA_HOST=http://ann:pw@box:11434` gives `OLLAMA_HOST=http://***@box:11434`, and `ann:pw@box` gives `***@box`), `Assert_keep_alive_is_no_secret`.
+- [ ] **Step 2:** `LinuxMachineTests`, on a made root folder and canned program answers: `Assert_the_facts_are_read_from_proc_and_sys` (`model name`, `MemTotal: 16473216 kB` gives `16868573184`, an amdgpu card with `mem_info_vram_total` and the driver `amdgpu 6.18.0`), `Assert_an_nvidia_card_is_read_from_nvidia_smi` (MiB to bytes), `Assert_a_machine_without_anything_to_read_is_unknown`, `Assert_a_card_whose_program_fails_keeps_unknown_vram`, `Assert_the_settings_of_the_running_server_are_read`, `Assert_the_service_settings_stand_in_for_an_unreadable_server`, `Assert_settings_without_a_server_or_service_are_unknown`, `Assert_no_setting_is_an_empty_list`.
+- [ ] **Step 3:** `WindowsMachineTests`, with canned PowerShell answers: `Assert_the_facts_are_read_from_powershell`, `Assert_a_card_without_the_full_vram_figure_is_unknown_there`, `Assert_a_failed_or_late_call_leaves_the_facts_unknown`, `Assert_a_users_setting_wins_over_the_systems`. Then `WindowsMachine`. Run its two scripts once with PowerShell 7 and stand-in cmdlets, to catch syntax and output faults; the real run is the user's (Not tested).
+- [ ] **Step 4:** `OllamaCatalogTests`, on a canned handler: `Assert_digest_and_quantization_are_read_for_each_named_model`, `Assert_a_name_without_a_tag_finds_the_latest`, `Assert_a_missing_model_or_a_failed_call_is_unknown`. `RunOriginTests`, with `MockMachine` and a mock catalog: `Assert_a_run_stores_its_start_in_utc_and_the_machine` (writing run, spec run, review, spec review), `Assert_a_local_run_stores_the_settings_and_the_models` (name, digest `17052f91a42e`, quantization `MXFP4`, context size in `LocalLoads`, in a review too), `Assert_a_run_of_claude_models_stores_no_settings_and_no_models`, `Assert_the_machine_is_read_once_for_all_runs_of_a_call`, `Assert_a_command_stores_the_facts_of_its_machine` (through `CommandLine.Machine`; that `Program.cs` sets `ThisMachine` is not tested, and the PR says how the user checks it), `Assert_a_result_stored_earlier_still_reads`; `RegradeTests`: `Assert_a_regraded_result_keeps_its_origin`. Then the code.
+- [ ] **Step 5:** `ResultPackTests`: `Assert_the_zip_holds_results_changes_specs_scores_and_reports` (all twelve run folders' kinds; no transcript, log, `unfinished/`, `guard-holes/`, work folder list, rehearsal or reference), `Assert_a_second_pack_replaces_the_first`, `Assert_pack_without_results_says_so_and_writes_nothing`, `Assert_pack_takes_no_setup_and_no_other_task`. Then `ResultPack` and `--pack`.
+- [ ] **Step 6:** README: "In a cloud session" (`--judge`, `--report`, `--pack`, send `results.zip` in the chat), "The full run in two parts", "What is stored" (`Origin`, digest, quantization), a section "Keeping results for later" with the list of user names and paths for SFGR-695 and how to judge earlier and new runs together (criterion 78).
+- [ ] **Step 7:** `sh .githooks/check` passes in the push; commit `SFGR-700: The model benchmark records what a later comparison needs`.
+
+**Review Focus**
+
+1. A cloud container with no card and unreadable files: all `unknown`, the run stored (Step 2).
+2. PowerShell blocked, slow or failing: `unknown`, the run stored (Step 3).
+3. A secret in an `OLLAMA_` value (Step 1).
+4. A `result.json` of an earlier version, read by `--report`, `--judge` and `--pack` (Step 4).
+5. A second `--pack` must not put the first zip into the new one (Step 5).
