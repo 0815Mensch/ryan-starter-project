@@ -56,7 +56,6 @@ public sealed record ShownChange(CodeChange Change, string Text) : IScoredText
             .Where(path => Array.Exists(CodeFolders, folder => path.StartsWith(folder, StringComparison.Ordinal)))
             .Order(StringComparer.Ordinal);
 
-    // A change can add a link to any file of this computer, which must not reach the judge.
     private static bool IsFileNoLink(string file) =>
         File.Exists(file) && !FileSystemEntries.IsLink(File.GetAttributes(file));
 
