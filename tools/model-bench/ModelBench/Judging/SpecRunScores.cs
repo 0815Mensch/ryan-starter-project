@@ -45,15 +45,17 @@ public sealed class SpecRunScores(RepositoryFiles files, string resultsFolder)
 
     private IEnumerable<SpecRunScore> FindOfTicket(SpecScoringBasis basis, IEnumerable<SpecResult> runs)
     {
-        foreach (SpecScore approved in FindApprovedOfTicket(basis))
+        if (!_scores.TryFind(basis, basis.Approved, out SpecScore? approved))
         {
-            foreach (SpecResult run in runs)
+            yield break;
+        }
+
+        foreach (SpecResult run in runs)
+        {
+            if (_scores.TryFind(basis, ShownSpec.Of(_results.ReadSpec(run)), out SpecScore? spec)
+                && spec.JudgeModel == approved.JudgeModel)
             {
-                if (_scores.TryFind(basis, ShownSpec.Of(_results.ReadSpec(run)), out SpecScore? spec)
-                    && spec.JudgeModel == approved.JudgeModel)
-                {
-                    yield return new SpecRunScore(run, spec);
-                }
+                yield return new SpecRunScore(run, spec);
             }
         }
     }

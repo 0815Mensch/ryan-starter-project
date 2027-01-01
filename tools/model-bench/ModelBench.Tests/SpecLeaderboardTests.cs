@@ -141,6 +141,19 @@ public sealed class SpecLeaderboardTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_run_of_a_changed_ticket_is_not_in_the_leaderboard()
+    {
+        AddRuns(Haiku, points: 2, count: 2);
+        AddRun(Haiku, repeat: 3, points: 2, run => run with { Key = run.Key with { Ticket = "older ticket" } });
+        await _scoring.RunCommandAsync("--judge");
+
+        string board = await ReadLeaderboardAsync();
+
+        Assert.Equal(["-"], ReportColumns.Read(board, "Rank"));
+        Assert.Equal(["2 of 3"], ReportColumns.Read(board, "Runs"));
+    }
+
+    [Fact]
     public async Task Assert_the_approved_specs_mean_score_stands_under_the_leaderboard()
     {
         _scoring.Sessions.ReferencePoints = 3;

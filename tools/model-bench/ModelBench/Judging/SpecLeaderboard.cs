@@ -49,10 +49,7 @@ public static class SpecLeaderboard
             Points: runs
                 .Where(run => run.HasFinishedSpecReview && scores.ContainsKey(run))
                 .Sum(run => scores[run].Spec.Points),
-            Tokens: runs.SelectMany(run => run.Usage).Sum(usage => CountTokens(usage.Tokens)));
-
-    private static long CountTokens(TokenCount tokens) =>
-        tokens.Input + tokens.Output + tokens.CacheWrite + tokens.CacheRead;
+            Tokens: runs.SelectMany(run => run.Usage).Sum(usage => usage.Tokens.CountAll()));
 
     private static string[][] Rank(IReadOnlyList<Row> byName)
     {

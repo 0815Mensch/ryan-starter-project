@@ -15,6 +15,7 @@ Part of the [model-bench spec](spec.md): the approved spec of each ticket and th
 - The judge of specs gets the approved spec unnamed among the specs it scores, as the judge of code gets the reference. The approved spec's score stands beside the others as a yardstick.
 - The leaderboard of the spec test orders setups by their mean score over all 15 tickets; a failed run or one with an unfinished spec review counts 0, and fewer tokens break a tie. No winner is recorded. The spec test is no part of the screen, the finals or the trial; the full run has it for the setups the owner names.
 - The check of the approved criteria reads the spec file as the run ends.
+- In the spec test's leaderboard, a setup without a rank shows no mean score.
 
 ## Acceptance criteria
 Short here. The exact lists, flags and edge cases of each criterion are in [work/rules.md](work/rules.md) under the same number; they return to this spec when it is finalized.

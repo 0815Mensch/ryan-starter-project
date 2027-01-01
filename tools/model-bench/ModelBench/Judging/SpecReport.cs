@@ -41,6 +41,7 @@ public static class SpecReport
             ? []
             :
             [
+                "### Spec runs per tier",
                 FormatTable(Columns, rows),
                 "### Tokens per spec run",
                 CostNote,
