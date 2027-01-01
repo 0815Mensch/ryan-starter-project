@@ -20,7 +20,6 @@ public static class ReviewRules
         ".claude/skills/reviewing-work/SKILL.md",
     ];
 
-    // A spec review reads review-pass and its kinds, and no other file is named for it.
     private static readonly string[] SpecFiles =
     [
         ".claude/skills/review-pass/SKILL.md",

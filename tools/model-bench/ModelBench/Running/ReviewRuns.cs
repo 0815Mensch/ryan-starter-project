@@ -64,8 +64,6 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewRunSteps steps)
         RunKey key = _steps.CreateKey(setupKey, planned);
         string folder = _steps.Store.Folder(planned.Slot, Place);
         string judgedBy = _steps.ReadJudgedBy(planned.Setup);
-
-        // A review stored without the rule texts it was judged by (made before they were stored) is made again.
         if (ReviewStore.TryRead(folder, out ReviewResult? finished)
             && finished.Key == key
             && finished.JudgedBy == judgedBy)
