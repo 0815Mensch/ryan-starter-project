@@ -77,7 +77,7 @@ public static class SpecLeaderboard
     ];
 
     private static string SayApprovedMean(ReportInputs inputs) =>
-        $"Approved specs: mean score {FormatAverage(inputs.ApprovedSpecScores.Select(line => line.Score.Mean))} "
+        $"Approved specs: mean score {FormatAverage(inputs.ApprovedSpecScores.Select(score => score.Score.Mean))} "
         + $"({Format(inputs.ApprovedSpecScores.Count)} of {Format(inputs.TicketCount)} scored)";
 
     private sealed record RowKey(string Setup, BuildPlace Place, string Shared);

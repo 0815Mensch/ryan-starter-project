@@ -17,7 +17,7 @@ internal static class ReferenceSpread
     public static IEnumerable<string> Write(string heading, IReadOnlyList<ReferenceScore> references) =>
         references.Count == 0
             ? []
-            : [heading, FormatTable(Columns, references.OrderBy(line => line.Ticket, StringComparer.Ordinal))];
+            : [heading, FormatTable(Columns, references.OrderBy(one => one.Ticket, StringComparer.Ordinal))];
 
     private static string Format(int number) => number.ToString(CultureInfo.InvariantCulture);
 }

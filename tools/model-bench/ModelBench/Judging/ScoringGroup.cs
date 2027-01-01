@@ -7,7 +7,6 @@ public static partial class ScoringGroup
 {
     public const int Size = 4;
 
-    // One round for each score a member misses, each round dealt anew, the reference in every group.
     public static IReadOnlyList<ScoringGroup<T>> Plan<T>(
         MissingScores<T> reference,
         IReadOnlyList<MissingScores<T>> others,

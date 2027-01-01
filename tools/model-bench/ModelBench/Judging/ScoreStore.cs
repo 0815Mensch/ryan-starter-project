@@ -71,7 +71,6 @@ public sealed class ScoreStore(string resultsFolder)
     private string LocateSpecScores(string ticket) =>
         Path.Combine(resultsFolder, FolderName, SpecFolderName, ticket);
 
-    // Each score of a hash has a file of its own: <hash>.json, <hash>.2.json and on.
     private static IEnumerable<string> ListSlots(string folder, string hash) =>
         Enumerable.Range(1, int.MaxValue).Select(number => Path.Combine(
             folder,
