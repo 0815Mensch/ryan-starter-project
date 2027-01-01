@@ -14,6 +14,8 @@ public sealed record ReportInputs(
 {
     public IReadOnlyList<RunResult> ReferenceRuns { get; init; } = [];
 
+    public IReadOnlyList<SpecResult> SpecReferenceRuns { get; init; } = [];
+
     public IReadOnlyList<RunCalls> Holes { get; init; } = [];
 
     public CleanChecks Checks { get; init; } = CleanChecks.None;
@@ -26,6 +28,7 @@ public sealed record ReportInputs(
         IReadOnlyList<RunResult> results = new ResultStore(resultsFolder).ReadAll();
         ResultStore references = new ResultStore(Path.Combine(resultsFolder, Reference.StoreFolder));
         IReadOnlyList<RunResult> referenceRuns = references.ReadAll();
+        ResultStore specReferences = new ResultStore(Path.Combine(resultsFolder, ReferenceSpec.StoreFolder));
         IReadOnlyList<ReviewResult> reviews = new ReviewStore(resultsFolder).ReadAll();
         HashSet<string> ran = results.Concat(referenceRuns)
             .Select(result => result.Ticket)
@@ -43,13 +46,17 @@ public sealed record ReportInputs(
             CurrentCases.Read(files, reviews))
         {
             ReferenceRuns = referenceRuns,
+            SpecReferenceRuns = specReferences.ReadAllSpecs(),
             Checks = CleanChecks.Read(resultsFolder),
             Holes =
             [
                 .. new ResultStore(resultsFolder).Holes.ReadAll(),
-                .. references.Holes.ReadAll()
-                    .Select(hole => hole with { Run = $"{Reference.StoreFolder}/{hole.Run}" }),
+                .. ReadHoles(references, Reference.StoreFolder),
+                .. ReadHoles(specReferences, ReferenceSpec.StoreFolder),
             ],
         };
     }
+
+    private static IEnumerable<RunCalls> ReadHoles(ResultStore store, string storeFolder) =>
+        store.Holes.ReadAll().Select(hole => hole with { Run = $"{storeFolder}/{hole.Run}" });
 }

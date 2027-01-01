@@ -8,7 +8,7 @@ The runner gives one ticket to a model, in a `claude` session without your setti
 
 ## Run it
 
-Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. A run, `--reference`, `--review-test` and `--spec-review-test` need the ticket's approved spec, `spec.md` in its folder: the copy holds it as `specs/<name>/spec.md`, the prompts hold or name it, and a call that lacks one stops before any session and names the tickets. [The spec test](#the-spec-test) needs none. From the repository root:
+Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. A run, `--reference`, `--review-test` and `--spec-review-test` need the ticket's approved spec, `spec.md` in its folder: the copy holds it as `specs/<name>/spec.md`, the prompts hold or name it, and a call that lacks one stops before any session and names the tickets. [The spec test](#the-spec-test) and [`--reference-spec`](#write-a-reference-spec) need none. From the repository root:
 
     dotnet run --project tools/model-bench/ModelBench -- haiku@low+skills --ticket <name> --repeats 1
 
@@ -24,21 +24,22 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--build-minutes <n>` | Time of each of the two builds that grade a run, and of the check before a review | 10 |
 | `--builds <place>` | Where those builds run: `sandbox`, [in Docker Sandboxes](#builds-in-the-sandbox), `bwrap`, [in bubblewrap](#builds-in-bubblewrap), or `local`, on this computer | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
-| `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge`, `--reference`, `--self-test` or `--spec-test` | Runs the setups |
-| `--judge` | [Scores the current passing changes and their references](#score-the-changes), then [the specs of the spec test](#score-the-specs). Then [judges which review findings name the planted defect](#match-the-findings) and [checks the findings on the clean case](#check-the-findings-on-the-clean-case). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference`, `--self-test` or `--spec-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
+| `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge`, `--reference`, `--reference-spec`, `--self-test` or `--spec-test` | Runs the setups |
+| `--judge` | [Scores the current passing changes and their references](#score-the-changes), then [the specs of the spec test](#score-the-specs). Then [judges which review findings name the planted defect](#match-the-findings) and [checks the findings on the clean case](#check-the-findings-on-the-clean-case). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference`, `--reference-spec`, `--self-test` or `--spec-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
 | `--rehearse [<model>]` | Runs [the rehearsal](#the-rehearsal): one short run of each wrapper setup. Of the other options only `--list`, `--ticket`, `--max-turns`, `--session-minutes` and `--build-minutes` are taken, and no setup | Runs the setups |
 | `--review-test <list>` | Runs [the review test](#the-review-test) with each model of the comma-separated list, such as `haiku,gpt-oss:20b`. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken, and no setup | Runs the setups |
 | `--spec-review-test <list>` | Runs [the spec review test](#the-spec-review-test) with each model of the list, as `--review-test` is written. Takes the same other options and no setup | Runs the setups |
 | `--spec-test` | Runs [the spec test](#the-spec-test) with the setups, on all or the named tickets | Runs the setups |
 | `--reference` | [Writes the reference solutions](#write-a-reference) of all or the named tickets. Refused with a setup or another of these tasks | Runs the setups |
+| `--reference-spec` | [Writes the missing specs](#write-a-reference-spec) of all or the named tickets. Refused with a setup or another of these tasks | Runs the setups |
 | `--check-launch` | [Prints the hashes of what Claude Code sends first](#how-claude-code-starts), to compare computers. Takes no other option and no setup | Runs the setups |
-| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--self-test`, `--regrade` or `--spec-test`; of the other options only `--results` matters | Runs the setups |
+| `--report` | Runs nothing and shows [the report](#the-report) of the stored results. Refused with a setup, `--judge`, `--reference`, `--reference-spec`, `--self-test`, `--regrade` or `--spec-test`; of the other options only `--results` matters | Runs the setups |
 
 A stored run is not run again while nothing it depends on has changed: the ticket, its approved spec and its project, the prompt, the build rules, the limits, the level and the exact model, the grading rules, the shell list, the path rules and the build place, for `bwrap` also the code of that sandbox, for `sandbox` also the build of the template and the network rules. With a Claude model also how its sessions are started and which variables they get. With a local model also its context size, the proxy's rules and how its wrapper is started. With a reviewer also its model and level, its prompt and the code of the review rounds. With skills also the instructions, skills, hooks, scripts, subagent models and the review method, for a handoff also the code of its reviews, for a local continuous worker also how its wrapper gets subagents. After a change, the old result is deleted before the new attempt, so a stop does not keep it.
 
 ## The start check
 
-Before the first session of a call that runs a model (setups, the screen, the finals, `--spec-test`, `--reference`, `--review-test` and `--spec-review-test`), the runner checks, for free, what would else show only after a paid session:
+Before the first session of a call that runs a model (setups, the screen, the finals, `--spec-test`, `--reference`, `--reference-spec`, `--review-test` and `--spec-review-test`), the runner checks, for free, what would else show only after a paid session:
 
 1. A trivial .NET project without packages builds in the call's build place.
 2. For each mode the call's Claude sessions may have (without skills, also where only [a fallback](#runs-without-skills) may need it; with skills; with skills as one continuous session), the installed Claude Code runs one trial session against a small server inside the runner, so no model is asked and no login is needed. That server answers with one call of `dotnet restore` in the Bash tool. The session passes if it ends as completed, the guard log holds the call and the call succeeds.
@@ -110,6 +111,21 @@ Fable at high effort solves the ticket [with skills](#with-skills) as a continuo
 Else the old `reference.diff` is deleted, the runner says that a person has to look, and the exit code is 1. A usage limit is waited out, [as for a run](#how-a-run-ends), and the ticket is solved again. A stop leaves the old one. After a `BLOCKED` reply there is no further review. Transcripts and the whole change are kept under `bench-results/references/`, apart from the runs. Test the new reference with [the self-test](#test-the-tickets) and read it.
 
 The solving run is kept with its reviews. While nothing it depends on has changed, [as for a run](#how-a-run-ends) and with `review.md` and the review rules, the next call starts no solving or review session: it reads the stored reply, result and review verdict again and grades the stored change alone again. So a rejection from those three stays: for a new solution, delete the run's folder under `bench-results/references/`.
+
+## Write a reference spec
+
+    dotnet run --project tools/model-bench/ModelBench -- --reference-spec --ticket <name>
+
+This writes the `spec.md` of each ticket that has none, of all tickets or those `--ticket` names. An existing `spec.md` is never overwritten.
+
+Fable at high effort writes the spec [with skills](#with-skills) as a continuous worker, its own reviews in subagents included, with the brief of [the spec test](#the-spec-test) and these limits: the spec has only Description, Scope and Acceptance criteria, and names no file, class or method that neither the ticket nor the project has. For a ticket of tier 5 it also names no cause of the bug. After its reply, fresh Fable sessions at high effort review the spec, with the skills and the same limits, at most 4 times, and the writer fixes in between.
+
+The spec is stored in the ticket's folder, without any `## Design`, `## Slices` or `## Plan` part, only if all of this holds:
+
+1. The writer never replied `BLOCKED`, wrote a spec, and its run did not fail.
+2. A review, at the latest the fourth, ends with `Verdict: Clean`. The writer then fixes its Minor findings once, and no review follows.
+
+Else nothing is stored, the runner says that a person has to look, and the exit code is 1. A later call for a ticket that still has no `spec.md` starts anew. A usage limit is waited out, [as for a run](#how-a-run-ends). A stop or a [hole in the guard](#paths-outside-its-folder) ends the call. The runs are kept under `bench-results/spec-references/`, apart from the others. Read a stored spec before you use it.
 
 ## With a reviewer
 
@@ -555,7 +571,7 @@ It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: 
 
 ## Match the findings
 
-`--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, and the Critical and Important findings of one review, numbered. It answers `yes` or `no` for each.
+`--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases, and of the stored spec reviews of the planted specs, which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, and the Critical and Important findings of one review, numbered. It answers `yes` or `no` for each.
 
 - A finding is judged once: again only if the finding, the line or the judge's model changes.
 - Minor findings are not judged. The findings on the clean case are [checked for validity](#check-the-findings-on-the-clean-case) instead.
@@ -564,7 +580,7 @@ It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: 
 
 ## Check the findings on the clean case
 
-No defect was planted in the clean case, so `--judge` then asks of its findings whether they are valid: the problem is there, and it is Critical or Important by the severity words the review was given. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, the files it touches, what the review judged by and the Critical and Important findings, numbered.
+No defect was planted in the clean case or the clean spec, so `--judge` then asks of the findings on them whether they are valid: the problem is there, and it is Critical or Important by the severity words the review was given. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, the files it touches, what the review judged by and the Critical and Important findings, numbered. For a spec review it gets no change and no files, but the line that the spec leaves out design, slices and plan on purpose.
 
 - What a review judged by is [review.md](review.md) without skills. With skills it is `review-pass`, the files it names for a `combined` review and the files those name as binding. Each review result stores these texts as `JudgedBy`, as they were when the review started, so later changes to the files do not change what it is judged by.
 - A finding is checked once: again only if the finding, the case, what the review judged by or the judge's model changes.
@@ -574,7 +590,7 @@ No defect was planted in the clean case, so `--judge` then asks of its findings 
 
     dotnet run --project tools/model-bench/ModelBench -- --report
 
-It prints tables of the stored results and saves them as `report.md` in the results folder. Below them it lists, run by run, the [stopped calls](#paths-outside-its-folder) of current runs, reference runs and reviews, and every hole in the guard that is still kept. Runs of a ticket that has changed or is gone are left out and named.
+It prints tables of the stored results and saves them as `report.md` in the results folder. Below them it lists, run by run, the [stopped calls](#paths-outside-its-folder) of current runs, reference runs, runs of [`--reference-spec`](#write-a-reference-spec) and reviews, and every hole in the guard that is still kept. Runs of a ticket that has changed or is gone are left out and named.
 
 Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
