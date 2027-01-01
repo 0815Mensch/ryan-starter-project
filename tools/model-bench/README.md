@@ -574,7 +574,7 @@ It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: 
 
 ## Match the findings
 
-`--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases, and of the stored spec reviews of the planted specs, which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, the diff that planted it, and the findings of one review, Critical, Important and Minor, numbered and without their severity. It answers `yes` or `no` for each.
+`--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases, and of the stored spec reviews of the planted specs, which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, the diff that planted it, and the findings of one review, Critical, Important and Minor, numbered and without their severity. It answers `yes` or `no` for each. A finding that only says a test is missing or weak, without naming the wrong behavior or error, is a `no`.
 
 - A finding is judged once: again only if the finding, the line or the judge's model changes. So a match stored before the judge got the diff is kept; delete `scores/findings` in the results folder to have all matched again.
 - A defect that only a Minor finding names is not found: the report shows it as found but rated too low. A line such as `Minor: none` is no finding.
@@ -590,10 +590,12 @@ No defect was planted in the clean case or the clean spec, so `--judge` then ask
 - `minor`: the problem is there, but at most Minor by those words;
 - `invented`: the problem is not there.
 
-Only a valid finding counts as valid; the report also counts the invented ones. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, the files it touches, what the review judged by and the Critical and Important findings, numbered. For a spec review it gets no change and no files, but the line that the spec leaves out design, slices and plan on purpose.
+Unsure between `yes` and `minor`, the judge answers `minor`.
+
+Only a valid finding counts as valid; the report also counts the invented ones. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, all files under `src/` and `tests/` of the ticket's project with the change, what the review judged by and the Critical and Important findings, numbered. For a spec review it gets no change and no project files, but the line that the spec leaves out design, slices and plan on purpose.
 
 - What a review judged by is [review.md](review.md) without skills. With skills it is `review-pass`, the files it names for a `combined` review and the files those name as binding; a spec review is judged by `review-pass`'s SKILL.md and kinds.md alone. Each review result stores these texts as `JudgedBy`, as they were when the review started, so later changes to the files do not change what it is judged by.
-- A finding is checked once: again only if the finding, the case, what the review judged by or the judge's model changes.
+- A finding is checked once: again only if the finding, the case, what the review judged by or the judge's model changes. New words in the prompt or more files shown ask nothing again; delete `scores/clean-findings` in the results folder to have all checked again.
 - Minor findings on the clean case are not checked. A check stored with only a yes or no, from before the three answers, is made again.
 - Answers, limits and failures are handled as for [the matching](#match-the-findings).
 
@@ -605,16 +607,17 @@ It prints tables of the stored results and saves them as `report.md` in the resu
 
 Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets (the spec test's hash differs and has a list of its own) and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
-Above those tables stands the leaderboard of the writing test, one row per setup with skills, build place and `Key`. It counts repeats 1 to 3 of the tiers the setup's [ladder](#the-ladder) reaches: tier 1 up to the first tier not passed. A run of a higher tier or a further repeat adds nothing. Setups are ordered by the most counted runs (passed and followed the workflow), then by the fewest tokens over the counted runs (input, output, cache write and cache read of all roles), then by name.
+Above those tables stands the leaderboard of the writing test, one row per setup with skills, build place and `Key`. It counts repeats 1 to 3 of the tiers the setup's [ladder](#the-ladder) reaches: tier 1 up to the first tier not passed. A run of a higher tier or a further repeat adds nothing. Setups are ordered by the most counted runs (passed and followed the workflow), then by the judge's blind [score](#score-the-changes), then by the fewest tokens over the counted runs (input, output, cache write and cache read of all roles), then by name. The score is the mean over the counted runs. Among setups with equal counted runs, those within 0.3 of the best score not yet placed tie (ties do not chain), and tokens decide among them, so a row can stand above one with a slightly higher score. A setup with a counted run not yet scored has no rank: run [`--judge`](#score-the-changes) before `--report`.
 
 | Column | Meaning |
 |---|---|
-| Rank | `-` while a run of the tiers reached is missing. Those rows stand below the ranked ones; runs of the screen and the finals alone leave a setup there |
+| Rank | `-` while a run of the tiers reached is missing, or a counted run is not scored. Those rows stand below the ranked ones, by counted runs, then tokens; runs of the screen and the finals alone leave a setup there |
 | Counted runs | Counted runs of the runs made |
+| Score of counted runs | The mean score of the counted runs. `-` without one. While not all are scored, how many are: `- (6 of 7 scored)` |
 | Highest tier passed | 0 for none |
 | Tokens per counted run | The mean over the counted runs. `-` without one |
 
-Where a [fallback](#runs-without-skills) ran, a second table under it has the runs without skills: ordered by name, without a rank, its counted runs the passed ones. The leaderboard names no winner and changes no grade, ladder or recorded winner. The reports of the screen and the finals have none.
+Where a [fallback](#runs-without-skills) ran, a second table under it has the runs without skills: ordered by name, without a rank or a score, its counted runs the passed ones. The leaderboard names no winner and changes no grade, ladder or recorded winner. The reports of the screen and the finals have none.
 
 In the tables per setup and tier a row stands for one setup, tier, build place and `Key`. The key is short for all that a run depends on beside its ticket, so runs that differ there are never added up.
 

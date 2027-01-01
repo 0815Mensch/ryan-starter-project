@@ -88,7 +88,8 @@ public static class Report
     public static string Write(ReportInputs inputs)
     {
         ILookup<bool, RunResult> isCurrent = inputs.Results.ToLookup(inputs.IsCurrent);
-        Row[] rows = GroupRows(isCurrent[true], inputs.Scores.ToDictionary(score => score.Run));
+        Dictionary<RunResult, RunScore> scores = inputs.Scores.ToDictionary(score => score.Run);
+        Row[] rows = GroupRows(isCurrent[true], scores);
         string[] reviews = [.. WriteReviews(inputs)];
         string specTest = SpecReport.Write(inputs);
         bool hasOtherParts = reviews.Length > 0 || specTest.Length > 0;
@@ -96,7 +97,7 @@ public static class Report
         [
             "# Model benchmark report",
             .. SayLeftOut(isCurrent[false]),
-            WritingLeaderboard.Write([.. isCurrent[true]]),
+            WritingLeaderboard.Write([.. isCurrent[true]], scores),
             .. rows.Length == 0 && hasOtherParts ? [] : WriteTables(rows),
             .. ReferenceSpread.Write("## Reference scores", inputs.ReferenceScores),
             .. LocalRunNotes.ListLoads(isCurrent[true]),

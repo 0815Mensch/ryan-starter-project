@@ -2971,9 +2971,60 @@ The user approved the changed criteria 14 and 51 on 1 Jan 2027, with the scores 
 - [x] **Step 1:** One rule for the left out parts (criteria 49 and 51), failing tests first.
 - [x] **Step 2:** Effort and fixed words in the basis of both scores (criteria 14 and 51), failing tests first.
 
+## SFGR-685: the judge's score in the writing leaderboard
+
+### Task 91: Counted runs, then the score, then tokens (criterion 57)
+
+**Files:**
+- Modify: `Judging/WritingLeaderboard.cs`, `Judging/Report.cs`, `WritingLeaderboardTests.cs`, `../README.md`
+
+**Design:**
+- `WritingLeaderboard.Write` also gets the report's scores by run (`ReportInputs.Scores`).
+- A row is ranked if its ladder is finished and every counted run has a score.
+- Ranked rows with equal counted runs are split into tie groups from the best score down. The comparison is in whole numbers (`10 * (best points - points) <= 3 * counted runs`), so that exactly 0.3 ties.
+- The new column is `Score of counted runs`, so that it is told apart from `Score` of the tables. The table without skills keeps its columns.
+
+- [ ] **Step 1: Failing tests**
+
+```csharp
+Assert_setups_with_equal_counted_runs_are_ordered_by_the_score_of_those_runs()
+Assert_a_score_ties_up_to_0_3_below_the_best_and_then_tokens_decide()   // theory: exactly 0.3, just above
+Assert_ties_do_not_chain()
+Assert_a_setup_with_a_counted_run_not_scored_gets_no_rank()
+Assert_setups_without_a_rank_are_not_ordered_by_score()
+Assert_a_score_of_a_run_that_is_not_counted_adds_nothing()
+```
+
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*WritingLeaderboardTests'`: the new tests fail.
+- [ ] **Step 3:** implement; the same run passes, and `ReportTests` and `RunRecordsTests` (existing tests) too.
+- [ ] **Step 4:** README, "The report".
+- [ ] **Step 5:** commit `SFGR-685: The writing leaderboard orders by the judge's score`.
+
+## SFGR-692: finding judges that guess less
+
+### Task 92: Whole project for the clean-case judge, two rules for the judges (criteria 29 and 56)
+
+A small change: this task is its short plan. The user approved the three changes on 1 Jan 2027.
+
+**Files:**
+- Modify: `../judge-clean-findings.md`, `../judge-findings.md`, `ModelBench/Judging/CleanFindingChecks.cs`, `README.md`
+- Test: `CleanFindingChecksTests.cs`, `Mocks/MockRepository.cs`
+- Existing tests: `CleanFindingChecksTests` (the two on links too), `FindingMatchesTests`
+
+**Design:**
+- The material of a clean change holds the diff and then every file `Workspace.ListModelFiles` lists under `src/` and `tests/`, links left out, in place of the files the diff names. A clean spec gets no files, as before. The prompt's line on what stands below says so too.
+- Both new rules are sentences in the prompt files. No test repeats their words.
+- Stored checks and matches keep their keys, so nothing is asked again by itself.
+
+- [ ] **Step 1: Failing test:** `Assert_the_judge_of_a_finding_on_a_change_gets_every_source_and_test_file()`: an untouched file under `src/` and one under `tests/` are in the prompt, a file outside both is not.
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*CleanFindingChecksTests'`: the new test fails.
+- [ ] **Step 3:** implement; the same run and `FindingMatchesTests` pass.
+- [ ] **Step 4:** README, "Match the findings" and "Check the findings on the clean case".
+- [ ] **Step 5:** commit `SFGR-692: The finding judges guess less`.
+
 ## SFGR-693: every code and spec score is the mean of three judge groups
 
-### Task 91: Three scores per change and spec (criteria 14, 15, 51, 52)
+### Task 93: Three scores per change and spec (criteria 14, 15, 51, 52)
 
 A small change: this task is its short plan.
 
