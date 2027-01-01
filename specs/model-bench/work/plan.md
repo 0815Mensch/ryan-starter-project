@@ -3120,15 +3120,17 @@ A small change: this task is its short plan.
 
 **Files:**
 - Modify: `ModelBench/CommandLine.SpecTest.cs`, `ModelBench/Judging/SpecLeaderboard.cs`, `../README.md`
-- Test: `CommandLineTests.Spec.cs`, `SpecLeaderboardTests.cs`
+- Test: `SpecTestCommandTests.cs`, `SpecLeaderboardTests.cs`
 
 **Design:**
 - `RunSpecTestAsync` adds `Reference.SolvingSetup` to the command's setups, without a second copy of it, before the context check, the start check and the runner, so each of them covers it. The check for at least one setup stays on the named ones.
-- `SpecLeaderboard` reads the writer from the row's setup name (`Setup.FromFolderName`) for the mark and the line under the table. No file that a run's key holds changes, so stored runs stay current.
+- `SpecLeaderboard` reads the writer from the row's setup name (`Setup.FromFolderName`) for the mark and the line under the table. A Fable writer is one whose `Writer.Name` is `fable` or starts with `claude-fable-`; the reviewer is not read. No file that a run's key holds changes, so stored runs stay current.
 
-**Existing tests:** the spec test's tests in `CommandLineTests.Spec.cs` and `SpecTestCommandTests.cs`; `SpecLeaderboardTests.cs`, whose order, rank and approved mean stay as they are.
+**Existing tests:** `SpecTestCommandTests.cs`, whose counts of sessions and stored specs now include the reference contestant's runs; the spec test case of `ContextSizeTests.cs`; `SpecLeaderboardTests.cs`, whose order, rank and approved mean stay as they are.
 
-- [ ] **Step 1:** Failing tests: `Assert_every_spec_test_also_runs_the_reference_contestant_on_the_same_tickets_and_repeats`, `Assert_a_named_reference_contestant_runs_once`, `Assert_a_fable_writers_row_is_marked_as_a_reference_contestant`, `Assert_a_leaderboard_without_a_fable_writer_has_no_reference_line`.
+- [ ] **Step 1:** Failing tests:
+  - `SpecTestCommandTests`: `Assert_every_spec_test_also_runs_the_reference_contestant_on_the_same_tickets_and_repeats` (its sessions come after those of the named setups), `Assert_a_named_reference_contestant_runs_once`.
+  - `SpecLeaderboardTests`: `Assert_a_fable_writers_row_is_marked_as_a_reference_contestant` (a `fable` and a `claude-fable-` writer), `Assert_a_leaderboard_without_a_fable_writer_has_no_reference_line` (also with a setup that Fable only reviews).
 - [ ] **Step 2:** The code, until they pass.
 - [ ] **Step 3:** README, "The spec test" and "The report".
 - [ ] **Step 4:** commit `SFGR-694: Fable is a reference contestant of the spec test`.
