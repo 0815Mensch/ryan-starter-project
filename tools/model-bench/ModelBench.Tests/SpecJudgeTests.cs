@@ -198,6 +198,21 @@ public sealed class SpecJudgeTests : IDisposable
         Assert.Contains(Rough + "\n\n" + kept.TrimStart('\n'), prompt, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("## Plan (short)")]
+    [InlineData("## design notes")]
+    [InlineData("## Slices:")]
+    public async Task Assert_the_judge_sees_no_left_out_part_whatever_follows_its_first_word(string heading)
+    {
+        _scoring.AddSpecRun($"{Rough}\n\n{heading}\nthe left out part\n\n## Planning\nthe kept part\n");
+
+        await _scoring.JudgeSpecsAsync();
+
+        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        Assert.DoesNotContain("the left out part", prompt, StringComparison.Ordinal);
+        Assert.Contains($"{Rough}\n\n## Planning\nthe kept part", prompt, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Assert_specs_that_differ_only_in_their_plan_share_one_score()
     {

@@ -50,9 +50,9 @@ SFGR-688, criteria 14 and 51. Removed before the pull request is ready.
 - Tests: `ModelBench.Tests/SpecJudgeTests.cs`, `ReferenceSpecTests.cs` (slice 1), `JudgeTests.cs`, `JudgeReportTests.cs`, `FinalsReportTests.cs` (slice 2)
 
 **Steps:**
-- [ ] `SpecJudgeTests.Assert_the_judge_sees_no_left_out_part_whatever_follows_its_first_word` (`## Plan (short)`, `## design notes`, `## Slices:` do not reach the judge; `## Planning` does); it fails.
-- [ ] `ReferenceSpecTests.Assert_a_heading_quoted_in_a_code_block_is_stored` (a `## Plan` line inside a fence under Scope stays); it fails.
-- [ ] Use the one rule in both places; `--filter-class '*SpecJudgeTests' '*ReferenceSpecTests'` passes; README.
+- [x] `SpecJudgeTests.Assert_the_judge_sees_no_left_out_part_whatever_follows_its_first_word` (`## Plan (short)`, `## design notes`, `## Slices:` do not reach the judge; `## Planning` does); it fails.
+- [x] `ReferenceSpecTests.Assert_a_heading_quoted_in_a_code_block_is_stored` (a `## Plan` line inside a fence under Scope stays); it fails.
+- [x] Use the one rule in both places; `--filter-class '*SpecJudgeTests' '*ReferenceSpecTests'` passes; README.
 - [ ] `SpecJudgeTests.Assert_a_score_of_another_effort_or_other_fixed_words_is_made_again` (theory: the stored effort or hash is changed, then a second call judges again); it fails.
 - [ ] `SpecJudgeTests.Assert_the_stored_hash_of_the_fixed_words_follows_the_sent_prompt` (with one run spec equal to the approved one, so that one spec is sent: the prompt with its rubric, ticket, marker and spec replaced by the placeholders hashes to the stored value); it fails.
 - [ ] The same two tests for a change in `JudgeTests`; they fail.

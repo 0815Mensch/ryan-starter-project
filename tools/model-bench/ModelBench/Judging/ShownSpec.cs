@@ -6,10 +6,12 @@ public sealed partial record ShownSpec(string Text, string Hash) : IScoredText
 {
     public static ShownSpec Of(string spec)
     {
-        string[] lines = spec.ReplaceLineEndings("\n").Split('\n');
-        string text = string.Join('\n', ListShownLines(lines)).TrimEnd();
+        string text = LeaveOutDesignSlicesAndPlan(spec);
         return new ShownSpec(Text: text, Hash: CodeChange.HashText(text));
     }
+
+    public static string LeaveOutDesignSlicesAndPlan(string spec) =>
+        string.Join('\n', ListShownLines(spec.ReplaceLineEndings("\n").Split('\n'))).TrimEnd();
 
     private static IEnumerable<string> ListShownLines(IEnumerable<string> lines)
     {
@@ -47,7 +49,7 @@ public sealed partial record ShownSpec(string Text, string Hash) : IScoredText
     [GeneratedRegex("""^ {0,3}#{1,2}([ \t]|$)""")]
     private static partial Regex PartHeading();
 
-    [GeneratedRegex("""^ {0,3}##[ \t]+(Design|Slices|Plan)[ \t#]*$""")]
+    [GeneratedRegex("""^ {0,3}##[ \t]+(Design|Slices|Plan)\b""", RegexOptions.IgnoreCase)]
     private static partial Regex HiddenHeading();
 
     [GeneratedRegex("""^[ \t]*((?<mark>`{3,})(?<rest>[^`]*)|(?<mark>~{3,})(?<rest>.*))$""")]
