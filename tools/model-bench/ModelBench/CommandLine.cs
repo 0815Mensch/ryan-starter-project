@@ -158,9 +158,9 @@ public sealed partial class CommandLine(
                 return await RehearseAsync(RehearsalCall.Read(arguments), files);
             }
 
-            if (arguments.Contains(ReviewCall.Option))
+            if (IsReviewTestCall(arguments))
             {
-                return await RunReviewTestAsync(ReviewCall.Read(arguments), files);
+                return await RunEitherReviewTestAsync(arguments, files);
             }
 
             return arguments is [LaunchCheck.Option]
@@ -306,15 +306,22 @@ public sealed partial class CommandLine(
         ? new SessionsByModel(claude: sessions, local: models.CreateSessions(files, CreateSandboxProgram()))
         : sessions;
 
-    private async Task<ExitCode> RunReviewTestAsync(ReviewCall call, RepositoryFiles files)
+    private async Task<ExitCode> RunReviewTestAsync(ReviewTestKind kind, ReviewCall call, RepositoryFiles files)
     {
         RunCommand command = ParseArguments(call.Options, files);
         call.ThrowIfNotPossibleIn(command.Builds);
         RunOptions options = CreateOptions(command, files);
-        Ticket.ThrowIfSpecMissing(Ticket.ReadAll(files.BenchFolder).Where(ReviewCases.HasPlanted));
+        List<Ticket> tickets = [.. Ticket.ReadAll(files.BenchFolder).Where(kind.HasCases)];
+        if (tickets.Count == 0 && kind.NoneToReview.Length > 0)
+        {
+            await output.WriteLineAsync(kind.NoneToReview);
+            return ExitCode.Done;
+        }
+
+        Ticket.ThrowIfSpecMissing(tickets);
         using LocalModels models = new LocalModels(ModelServer);
         await ThrowIfContextTooSmallAsync(call.Reviewers, models);
-        IEnumerable<SkillSet> trialSkills = StartCheckRequest.ListTrialSkills(call.Reviewers);
+        IEnumerable<SkillSet> trialSkills = kind.ListTrialSkills(call.Reviewers);
         await ThrowIfStartFailsAsync(command, files, options, trialSkills);
         ReviewBench bench = new ReviewBench(
             Files: files,
@@ -322,9 +329,9 @@ public sealed partial class CommandLine(
             LoadModelAsync: model => models.LoadAsync(model, resolveModelAsync),
             Options: options,
             ResultsFolder: command.ResultsFolder,
-            Time: TimeProvider.System,
+            Time: Time,
             Output: output);
-        ReviewTestResult result = await new ReviewTest(bench).RunAsync(call.Reviewers);
+        ReviewTestResult result = await kind.RunAsync(bench, call.Reviewers);
         return result is ReviewTestResult.Done ? ExitCode.Done : ExitCode.Stopped;
     }
 }

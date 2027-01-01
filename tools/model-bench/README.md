@@ -8,7 +8,7 @@ The runner gives one ticket to a model, in a `claude` session without your setti
 
 ## Run it
 
-Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. A run, `--reference` and `--review-test` need the ticket's approved spec, `spec.md` in its folder: the copy holds it as `specs/<name>/spec.md`, the prompts hold or name it, and a call that lacks one stops before any session and names the tickets. [The spec test](#the-spec-test) needs none. From the repository root:
+Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. A run, `--reference`, `--review-test` and `--spec-review-test` need the ticket's approved spec, `spec.md` in its folder: the copy holds it as `specs/<name>/spec.md`, the prompts hold or name it, and a call that lacks one stops before any session and names the tickets. [The spec test](#the-spec-test) needs none. From the repository root:
 
     dotnet run --project tools/model-bench/ModelBench -- haiku@low+skills --ticket <name> --repeats 1
 
@@ -28,6 +28,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--judge` | [Scores the current passing changes and their references](#score-the-changes), then [the specs of the spec test](#score-the-specs). Then [judges which review findings name the planted defect](#match-the-findings) and [checks the findings on the clean case](#check-the-findings-on-the-clean-case). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference`, `--self-test` or `--spec-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
 | `--rehearse [<model>]` | Runs [the rehearsal](#the-rehearsal): one short run of each wrapper setup. Of the other options only `--list`, `--ticket`, `--max-turns`, `--session-minutes` and `--build-minutes` are taken, and no setup | Runs the setups |
 | `--review-test <list>` | Runs [the review test](#the-review-test) with each model of the comma-separated list, such as `haiku,gpt-oss:20b`. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken, and no setup | Runs the setups |
+| `--spec-review-test <list>` | Runs [the spec review test](#the-spec-review-test) with each model of the list, as `--review-test` is written. Takes the same other options and no setup | Runs the setups |
 | `--spec-test` | Runs [the spec test](#the-spec-test) with the setups, on all or the named tickets | Runs the setups |
 | `--reference` | [Writes the reference solutions](#write-a-reference) of all or the named tickets. Refused with a setup or another of these tasks | Runs the setups |
 | `--check-launch` | [Prints the hashes of what Claude Code sends first](#how-claude-code-starts), to compare computers. Takes no other option and no setup | Runs the setups |
@@ -37,7 +38,7 @@ A stored run is not run again while nothing it depends on has changed: the ticke
 
 ## The start check
 
-Before the first session of a call that runs a model (setups, the screen, the finals, `--spec-test`, `--reference` and `--review-test`), the runner checks, for free, what would else show only after a paid session:
+Before the first session of a call that runs a model (setups, the screen, the finals, `--spec-test`, `--reference`, `--review-test` and `--spec-review-test`), the runner checks, for free, what would else show only after a paid session:
 
 1. A trivial .NET project without packages builds in the call's build place.
 2. For each mode the call's Claude sessions may have (without skills, also where only [a fallback](#runs-without-skills) may need it; with skills; with skills as one continuous session), the installed Claude Code runs one trial session against a small server inside the runner, so no model is asked and no login is needed. That server answers with one call of `dotnet restore` in the Bash tool. The session passes if it ends as completed, the guard log holds the call and the call succeeds.
@@ -300,7 +301,17 @@ A model that [fails nearly everything](#runs-without-skills) also reviews every 
 - With `--builds bwrap` a local model is refused. The reviews are kept apart from those of the other build places.
 - With `--builds local` a local model is refused too.
 
-No command reviews a [spec case](#test-the-tickets) yet. One such review is built: a fresh reviewer gets the ticket's start with the skills and its `origin`, and one commit on it with the ticket as `specs/<ticket>/ticket.md` and the case's spec as `specs/<ticket>/spec.md`. Its prompt is that of a handoff review of kind `spec`, followed by the line that names the ticket and `The spec leaves out Design, Slices and Plan on purpose.` Nothing of the case is built and no check runs for it. With builds in the sandbox or in bubblewrap, the ticket's start is built once before the first session, as for every run. Its results have folders of their own, `bench-results/spec-reviews/` (`spec-reviews-local/`, `spec-reviews-bwrap/`).
+## The spec review test
+
+    dotnet run --project tools/model-bench/ModelBench -- --spec-review-test haiku,sonnet
+
+Each model of the list reviews each spec case of every ticket that has them, 3 times with skills: 36 reviews with four such tickets. A ticket's spec cases are its approved spec (`clean`) and that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied (`planted-1`, `planted-2`), as [the self-test](#test-the-tickets) checks them. A ticket without `spec-planted` files is left out. While no ticket has them, the call says so and stops before the start check.
+
+- A review is a fresh session in a copy with the ticket's start, the skills and its `origin`, and one commit on it with the ticket as `specs/<ticket>/ticket.md` and the case's spec as `specs/<ticket>/spec.md`.
+- Its prompt is that of a [handoff](#with-skills) review of kind `spec`, followed by the line that names the ticket and `The spec leaves out Design, Slices and Plan on purpose.` Nobody fixes anything.
+- Nothing of the case is built and no check runs for it. With builds in the sandbox or in bubblewrap, the ticket's start is built once before the first session, as for every run.
+- The wrapper of a local model, the build places that refuse one, the options, the limits, a usage limit, a stop, a hole in the guard and when a stored review is run again are as in [the review test](#the-review-test).
+- Its results lie in `bench-results/spec-reviews/` (`spec-reviews-local/`, `spec-reviews-bwrap/`), apart from those of the review test. `--judge` and the report do not read them yet.
 
 ## How a run ends
 
@@ -494,7 +505,7 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 
 A run of [the spec test](#the-spec-test) lies in `spec-runs/<ticket>/<setup>/<repeat>/`, or in `spec-runs-local/` or `spec-runs-bwrap/`, by the build place: `spec.md` is the spec it wrote, beside `result.json` and the transcript. `--regrade` leaves them alone.
 
-A review lies in `reviews/<ticket>/<case>/<setup>/<repeat>/`, or in `reviews-local/` or `reviews-bwrap/`: `result.json` holds the verdict, the reply with the findings, the reason of a failure, tokens, requests, versions and [what a run records](#what-a-run-records), and `transcript-1.jsonl` stands beside it, for a local model with `requests.log`. The setup is the model, its level, `+skills` and the wrapper, unless that is Claude Code. `--regrade` leaves reviews alone.
+A review lies in `reviews/<ticket>/<case>/<setup>/<repeat>/`, or in `reviews-local/` or `reviews-bwrap/`: `result.json` holds the verdict, the reply with the findings, the reason of a failure, tokens, requests, versions and [what a run records](#what-a-run-records), and `transcript-1.jsonl` stands beside it, for a local model with `requests.log`. The setup is the model, its level, `+skills` and the wrapper, unless that is Claude Code. A [spec review](#the-spec-review-test) is kept in the same way in `spec-reviews/`, `spec-reviews-local/` or `spec-reviews-bwrap/`. `--regrade` leaves reviews alone.
 
 `<repeat>.work-folders`, beside the folder of a run, lists the work and guard folders of its last attempts, the reviewer's too. The next attempt empties those that a killed runner left behind.
 
