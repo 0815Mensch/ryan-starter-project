@@ -69,19 +69,14 @@ internal sealed record CurrentReview(ReviewResult Review, CurrentCase Case);
 
 internal static class CurrentReviews
 {
-    public static IReadOnlyList<CurrentReview> Read(RepositoryFiles files, string resultsFolder)
+    public static IEnumerable<CurrentReview> Read(RepositoryFiles files, string resultsFolder)
     {
-        IReadOnlyList<ReviewResult> ofChanges = new ReviewStore(resultsFolder).ReadAll();
-        IReadOnlyList<ReviewResult> ofSpecs = ReviewStore.OfSpecReviews(resultsFolder).ReadAll();
-        return
+        IReadOnlyList<ReviewResult> reviews =
         [
-            .. KeepCurrent(ofChanges, CurrentCases.Read(files, ofChanges)),
-            .. KeepCurrent(ofSpecs, CurrentCases.ReadOfSpecs(files, ofSpecs)),
+            .. new ReviewStore(resultsFolder).ReadAll(),
+            .. ReviewStore.OfSpecReviews(resultsFolder).ReadAll(),
         ];
-    }
-
-    private static IEnumerable<CurrentReview> KeepCurrent(IReadOnlyList<ReviewResult> reviews, CurrentCases cases)
-    {
+        CurrentCases cases = CurrentCases.Read(files, reviews);
         foreach (ReviewResult review in reviews)
         {
             if (cases.TryFind(review, out CurrentCase? current))

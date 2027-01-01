@@ -104,11 +104,15 @@ public sealed record CurrentCase(CaseName Name, string Key, Planted Defect);
 
 public sealed record CurrentCases(IReadOnlyList<CurrentCase> Cases)
 {
-    public static CurrentCases Read(RepositoryFiles files, IReadOnlyList<ReviewResult> reviews) =>
-        Read(files, reviews, ReviewCases.Of);
-
-    public static CurrentCases ReadOfSpecs(RepositoryFiles files, IReadOnlyList<ReviewResult> reviews) =>
-        Read(files, reviews, SpecReviewCases.Of);
+    public static CurrentCases Read(RepositoryFiles files, IReadOnlyList<ReviewResult> reviews)
+    {
+        ILookup<string, bool> reviewedSpecs =
+            reviews.ToLookup(review => review.Ticket, review => review.IsOfSpec, StringComparer.Ordinal);
+        IEnumerable<Ticket> tickets =
+            Ticket.ReadAll(files.BenchFolder).Where(ticket => reviewedSpecs.Contains(ticket.Name));
+        return new CurrentCases(
+            [.. tickets.SelectMany(ticket => ReadOfTicket(files, ticket, reviewedSpecs[ticket.Name]))]);
+    }
 
     public bool TryFind(ReviewResult review, [NotNullWhen(true)] out CurrentCase? current)
     {
@@ -117,23 +121,15 @@ public sealed record CurrentCases(IReadOnlyList<CurrentCase> Cases)
         return current is not null;
     }
 
-    private static CurrentCases Read(
-        RepositoryFiles files,
-        IReadOnlyList<ReviewResult> reviews,
-        Func<Ticket, IReadOnlyList<ReviewCase>> casesOf)
-    {
-        HashSet<string> reviewed = reviews.Select(review => review.Ticket).ToHashSet(StringComparer.Ordinal);
-        IEnumerable<Ticket> tickets =
-            Ticket.ReadAll(files.BenchFolder).Where(ticket => reviewed.Contains(ticket.Name));
-        return new CurrentCases([.. tickets.SelectMany(ticket => ReadOfTicket(files, ticket, casesOf(ticket)))]);
-    }
-
     private static IEnumerable<CurrentCase> ReadOfTicket(
         RepositoryFiles files,
         Ticket ticket,
-        IReadOnlyList<ReviewCase> cases)
+        IEnumerable<bool> reviewedSpecs)
     {
         RunKey key = new RunKey(Ticket: RunKey.HashTicket(files, ticket), Shared: "");
+        IEnumerable<ReviewCase> cases = reviewedSpecs
+            .Distinct()
+            .SelectMany(isOfSpec => isOfSpec ? SpecReviewCases.Of(ticket) : ReviewCases.Of(ticket));
         return cases.Select(reviewCase => new CurrentCase(
             new CaseName(Ticket: ticket.Name, Case: reviewCase.Name),
             RunKey.ForCase(key, reviewCase).Ticket,
