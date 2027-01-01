@@ -159,7 +159,7 @@ public sealed partial class ReviewTestTests
                     RulesHash: CodeChange.HashText(review.JudgedBy),
                     JudgeModel: "judge",
                     JudgeSession: "judge-session",
-                    IsValid: false));
+                    Validity: FindingValidity.Invented));
             }
         }
     }

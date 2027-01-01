@@ -5,12 +5,12 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Judging;
 
-internal sealed partial class YesNoJudge(
+internal sealed partial class FindingJudge(
     ISessionRunner sessions,
     Func<ModelChoice, Task<string>> resolveModelAsync,
     JudgeOptions options)
 {
-    public async Task<MatchResult> RunAsync(IReadOnlyList<YesNoBatch> batches, string counted)
+    public async Task<MatchResult> RunAsync(IReadOnlyList<FindingBatch> batches, string counted)
     {
         if (batches.Count == 0)
         {
@@ -21,7 +21,7 @@ internal sealed partial class YesNoJudge(
         JudgeBench bench = await JudgeSession.CreateBenchAsync(resolveModelAsync, folder.Path);
         int judged = 0;
         int unreadable = 0;
-        foreach (YesNoBatch batch in batches)
+        foreach (FindingBatch batch in batches)
         {
             string[] open = [.. batch.Findings.Where(finding => !batch.IsJudged(finding, bench.ModelId))];
             MatchResult step = open.Length == 0
@@ -40,7 +40,7 @@ internal sealed partial class YesNoJudge(
         return new Matched(Findings: judged, UnreadableReviews: unreadable);
     }
 
-    private async Task<MatchResult> AskAsync(YesNoBatch batch, string[] findings, JudgeBench bench)
+    private async Task<MatchResult> AskAsync(FindingBatch batch, string[] findings, JudgeBench bench)
     {
         IEnumerable<string> numbered = findings.Select(
             (finding, index) => $"{(index + 1).ToString(CultureInfo.InvariantCulture)}. {finding}");
@@ -58,7 +58,7 @@ internal sealed partial class YesNoJudge(
             return new MatchStopped(reason, Findings: 0);
         }
 
-        if (!TryReadAnswer(completed.Text, findings.Length, out IReadOnlyList<bool> answers))
+        if (!TryReadAnswer(completed.Text, batch.Answers, findings.Length, out IReadOnlyList<string> answers))
         {
             await options.Output.WriteLineAsync(
                 "Nothing stored, the judge's answer does not answer every finding once.");
@@ -66,36 +66,46 @@ internal sealed partial class YesNoJudge(
         }
 
         Judgement judgement = new Judgement(bench.ModelId, run.Transcript);
-        foreach ((string finding, bool isYes) in findings.Zip(answers))
+        foreach ((string finding, string answer) in findings.Zip(answers))
         {
-            batch.Save(finding, isYes, judgement);
+            batch.Save(finding, answer, judgement);
         }
 
         return new Matched(Findings: findings.Length, UnreadableReviews: 0);
     }
 
-    private static bool TryReadAnswer(string answer, int count, out IReadOnlyList<bool> answers)
+    private static bool TryReadAnswer(
+        string reply,
+        IReadOnlyList<string> taken,
+        int count,
+        out IReadOnlyList<string> answers)
     {
-        Match[] lines = [.. AnswerLine().Matches(answer.ReplaceLineEndings("\n")).Cast<Match>()];
+        Match[] lines =
+        [
+            .. AnswerLine().Matches(reply.ReplaceLineEndings("\n"))
+                .Where(line => taken.Contains(line.Groups["answer"].Value, StringComparer.Ordinal)),
+        ];
         answers =
         [
             .. Enumerable.Range(1, count).SelectMany(number => lines
                 .Where(line => line.Groups["number"].Value == number.ToString(CultureInfo.InvariantCulture))
                 .Take(1)
-                .Select(line => line.Groups["answer"].Value == "yes")),
+                .Select(line => line.Groups["answer"].Value)),
         ];
         return lines.Length == count && answers.Count == count;
     }
 
-    [GeneratedRegex("^(?<number>[0-9]+): (?<answer>yes|no)[ \t]*$", RegexOptions.Multiline)]
+    [GeneratedRegex("^(?<number>[0-9]+): (?<answer>[a-z]+)[ \t]*$", RegexOptions.Multiline)]
     private static partial Regex AnswerLine();
 }
 
-internal abstract record YesNoBatch(IReadOnlyList<string> Findings)
+internal abstract record FindingBatch(IReadOnlyList<string> Findings)
 {
+    public abstract IReadOnlyList<string> Answers { get; }
+
     public abstract bool IsJudged(string finding, string judgeModel);
 
     public abstract string WriteMaterial();
 
-    public abstract void Save(string finding, bool isYes, Judgement judgement);
+    public abstract void Save(string finding, string answer, Judgement judgement);
 }

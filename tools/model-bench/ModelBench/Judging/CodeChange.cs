@@ -5,13 +5,17 @@ using System.Text.RegularExpressions;
 
 namespace ModelBench.Judging;
 
-public sealed partial record CodeChange(string Text, string Hash) : IScoredText
+public sealed partial record CodeChange(string Diff, string Text, string Hash)
 {
     public static CodeChange Of(string diff)
     {
-        string text = StrayLineBreak().Replace(KeepCode(diff), found => Escape(found.Value[0]));
-        return new CodeChange(Text: text, Hash: HashText(text));
+        string code = KeepCode(diff);
+        string text = EscapeStrayLineBreaks(code);
+        return new CodeChange(Diff: code, Text: text, Hash: HashText(text));
     }
+
+    public static string EscapeStrayLineBreaks(string text) =>
+        StrayLineBreak().Replace(text, found => Escape(found.Value[0]));
 
     public static string KeepCode(string diff)
     {

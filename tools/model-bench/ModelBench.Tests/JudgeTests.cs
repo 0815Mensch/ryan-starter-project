@@ -88,10 +88,10 @@ public sealed partial class JudgeTests : IDisposable
     public async Task Assert_the_judge_sees_only_src_and_tests()
     {
         _scoring.AddRun(string.Concat(
-            MockScoring.CreateFileDiff(file: "specs/fee/spec.md", line: "a spec of the with-skills setup"),
-            MockScoring.CreateFileDiff(file: "src/Toolshed/Fee.cs", line: "the changed fee"),
-            MockScoring.CreateFileDiff(file: "notes.md", line: "a note on the side"),
-            MockScoring.CreateFileDiff(file: "tests/Toolshed.Tests/FeeTests.cs", line: "the added test")));
+            MockScoring.CreateNewFileDiff(file: "specs/fee/spec.md", line: "a spec of the with-skills setup"),
+            MockScoring.CreateFeeDiff("// the changed fee"),
+            MockScoring.CreateNewFileDiff(file: "notes.md", line: "a note on the side"),
+            MockScoring.CreateNewFileDiff(file: "tests/Toolshed.Tests/FeeTests.cs", line: "the added test")));
 
         await _scoring.JudgeAsync();
 

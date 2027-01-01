@@ -242,7 +242,7 @@ public sealed partial class CleanFindingChecksTests : IDisposable
     public async Task Assert_a_not_clean_answer_with_no_valid_finding_is_a_false_alarm(string findings)
     {
         ReviewResult review = Save(caseName: Clean, findings: findings);
-        _answer = "1: no";
+        _answer = "1: invented";
 
         await CheckAsync();
 
@@ -285,7 +285,7 @@ public sealed partial class CleanFindingChecksTests : IDisposable
     {
         Save(caseName: Clean, findings: Finding);
         await CheckAsync();
-        _answer = "1: no";
+        _answer = "1: minor";
         Save(Create(caseName: Clean, findings: Other) with { Repeat = 2 });
         await CheckAsync();
         Save(Create(caseName: Clean, findings: "- none") with { Repeat = 3, Verdict = ReviewVerdict.Clean });
