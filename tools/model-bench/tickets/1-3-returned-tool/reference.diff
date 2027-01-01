@@ -1,0 +1,149 @@
+diff --git a/src/Toolshed/LoanRegister.cs b/src/Toolshed/LoanRegister.cs
+index c8c0a65..597b5c2 100644
+--- a/src/Toolshed/LoanRegister.cs
++++ b/src/Toolshed/LoanRegister.cs
+@@ -54,7 +54,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+         return new ReturnResult.Returned(returned);
+     }
+ 
+-    public bool IsAvailable(string toolId) => !_loans.Exists(loan => loan.ToolId == toolId);
++    public bool IsAvailable(string toolId) => !_loans.Exists(loan => IsOpenLoanOf(loan, toolId));
+ 
+     public void Restore(Loan loan) => _loans.Add(loan);
+ 
+diff --git a/tests/Toolshed.Tests/LoanRegisterTests.cs b/tests/Toolshed.Tests/LoanRegisterTests.cs
+index 96665f0..42a2311 100644
+--- a/tests/Toolshed.Tests/LoanRegisterTests.cs
++++ b/tests/Toolshed.Tests/LoanRegisterTests.cs
+@@ -4,6 +4,7 @@ public class LoanRegisterTests
+ {
+     private static readonly DateOnly Today = LendingFixture.StartDay;
+     private static readonly DateOnly ReturnDay = new DateOnly(year: 2026, month: 3, day: 9);
++    private static readonly DateOnly SecondReturnDay = new DateOnly(year: 2026, month: 3, day: 12);
+ 
+     private readonly LoanRegister _register = LendingFixture.CreateRegister();
+ 
+@@ -82,4 +83,94 @@ public class LoanRegisterTests
+         Assert.IsType<ReturnResult.NotOnLoan>(returnOfOtherTool);
+         Assert.IsType<BorrowResult.Borrowed>(borrowOfOtherTool);
+     }
++
++    [Fact]
++    public void Assert_a_returned_tool_is_available()
++    {
++        LendAndReturnDrill();
++
++        Assert.True(_register.IsAvailable(LendingFixture.DrillId));
++    }
++
++    [Fact]
++    public void Assert_a_returned_tool_can_be_borrowed()
++    {
++        LendAndReturnDrill();
++
++        BorrowResult result = LendDrillToBen(ReturnDay);
++
++        BorrowResult.Borrowed borrowed = Assert.IsType<BorrowResult.Borrowed>(result);
++        Assert.Equal(LendingFixture.DrillId, borrowed.Loan.ToolId);
++        Assert.Equal(LendingFixture.BenId, borrowed.Loan.MemberId);
++        Assert.Equal(new ReturnState.Open(), borrowed.Loan.State);
++    }
++
++    [Fact]
++    public void Assert_a_loan_of_a_returned_tool_is_due_in_14_days()
++    {
++        LendAndReturnDrill();
++
++        BorrowResult result = LendDrillToBen(ReturnDay);
++
++        BorrowResult.Borrowed borrowed = Assert.IsType<BorrowResult.Borrowed>(result);
++        Assert.Equal(new DateOnly(year: 2026, month: 3, day: 23), borrowed.Loan.Due);
++    }
++
++    [Fact]
++    public void Assert_a_lent_tool_is_not_available()
++    {
++        _register.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
++
++        Assert.False(_register.IsAvailable(LendingFixture.DrillId));
++    }
++
++    [Fact]
++    public void Assert_a_tool_lent_again_is_not_available()
++    {
++        LendAndReturnDrill();
++
++        BorrowResult lentAgain = LendDrillToBen(ReturnDay);
++
++        Assert.IsType<BorrowResult.Borrowed>(lentAgain);
++        Assert.False(_register.IsAvailable(LendingFixture.DrillId));
++    }
++
++    [Fact]
++    public void Assert_a_tool_returned_twice_is_available()
++    {
++        LendAndReturnDrill();
++        BorrowResult secondLoan = LendDrillToBen(ReturnDay);
++
++        ReturnResult secondReturn = _register.Return(LendingFixture.DrillId, SecondReturnDay);
++
++        Assert.IsType<BorrowResult.Borrowed>(secondLoan);
++        Assert.IsType<ReturnResult.Returned>(secondReturn);
++        Assert.True(_register.IsAvailable(LendingFixture.DrillId));
++    }
++
++    [Fact]
++    public void Assert_borrowing_again_keeps_the_earlier_loan()
++    {
++        LendAndReturnDrill();
++
++        BorrowResult result = LendDrillToBen(ReturnDay);
++
++        Loan earlierLoan = new Loan(
++            ToolId: LendingFixture.DrillId,
++            MemberId: LendingFixture.AdaId,
++            Borrowed: Today,
++            Due: Today.AddDays(LoanRegister.LoanDays),
++            State: new ReturnState.ReturnedOn(ReturnDay));
++        BorrowResult.Borrowed borrowedAgain = Assert.IsType<BorrowResult.Borrowed>(result);
++        Assert.Equal([earlierLoan, borrowedAgain.Loan], _register.Loans);
++    }
++
++    private void LendAndReturnDrill()
++    {
++        _register.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
++        _register.Return(LendingFixture.DrillId, ReturnDay);
++    }
++
++    private BorrowResult LendDrillToBen(DateOnly borrowDay) =>
++        _register.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.BenId, borrowDay);
+ }
+diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
+index d448070..781b79a 100644
+--- a/tests/Toolshed.Tests/ShedStoreTests.cs
++++ b/tests/Toolshed.Tests/ShedStoreTests.cs
+@@ -34,6 +34,24 @@ public sealed class ShedStoreTests : IDisposable
+         Assert.Equal(saved.Loans, loaded.Loans);
+     }
+ 
++    [Fact]
++    public void Assert_a_returned_loan_read_back_leaves_the_tool_available()
++    {
++        LoanRegister lending = LendingFixture.CreateRegister();
++        lending.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
++        lending.Return(LendingFixture.DrillId, Today.AddDays(LendingFixture.ThreeDays));
++        ShedStore store = new ShedStore(_path);
++        store.Save(new ShedState(
++            Tools: LendingFixture.CreateCatalogue().All,
++            Members: LendingFixture.CreateMembers().All,
++            Loans: lending.Loans));
++
++        LoanRegister restored = LendingFixture.CreateRegister();
++        restored.Restore(Assert.Single(store.Load().Loans));
++
++        Assert.True(restored.IsAvailable(LendingFixture.DrillId));
++    }
++
+     [Fact]
+     public void Assert_a_missing_file_is_an_empty_shed()
+     {
