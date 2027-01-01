@@ -33,7 +33,7 @@ public sealed partial class JudgeTests
 
         await _scoring.JudgeAsync();
 
-        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        string prompt = _scoring.Sessions.Requests[0].Prompt;
         Assert.All(MockJudgeSessions.ReadLetters(prompt), change =>
         {
             string added = change.Text.Split('\n').Single(line => line.StartsWith("+//", StringComparison.Ordinal));
@@ -79,7 +79,7 @@ public sealed partial class JudgeTests
         Assert.Equal([ShowFeeFile($"// {MockScoring.ReferenceLine}")], ReadShownFiles());
         Assert.DoesNotContain(
             "text from outside",
-            Assert.Single(_scoring.Sessions.Requests).Prompt,
+            _scoring.Sessions.Requests[0].Prompt,
             StringComparison.Ordinal);
     }
 
@@ -102,7 +102,7 @@ public sealed partial class JudgeTests
 
         Assert.DoesNotContain(
             "text from outside",
-            Assert.Single(_scoring.Sessions.Requests).Prompt,
+            _scoring.Sessions.Requests[0].Prompt,
             StringComparison.Ordinal);
     }
 
@@ -113,7 +113,7 @@ public sealed partial class JudgeTests
 
         await _scoring.JudgeAsync();
 
-        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        string prompt = _scoring.Sessions.Requests[0].Prompt;
         Assert.Equal(["A", "B"], MockJudgeSessions.ReadLetters(prompt).Select(change => change.Letter));
     }
 
@@ -144,7 +144,7 @@ public sealed partial class JudgeTests
         "}");
 
     private IEnumerable<string> ReadShownFiles() =>
-        ShownFile().Matches(Assert.Single(_scoring.Sessions.Requests).Prompt).Select(file => file.Value);
+        ShownFile().Matches(_scoring.Sessions.Requests[0].Prompt).Select(file => file.Value);
 
     [GeneratedRegex("^<file path=.*?^</file>", RegexOptions.Multiline | RegexOptions.Singleline)]
     private static partial Regex ShownFile();

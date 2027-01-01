@@ -1,0 +1,113 @@
+using System.Text.RegularExpressions;
+using ModelBench.Judging;
+using ModelBench.Tests.Mocks;
+
+namespace ModelBench.Tests;
+
+public sealed partial class JudgeTests
+{
+    [Fact]
+    public async Task Assert_groups_have_at_most_4_and_always_the_reference()
+    {
+        foreach (int number in Enumerable.Range(1, 7))
+        {
+            _scoring.AddRun(MockScoring.CreateDiffWorth(3, $"change {number}"));
+        }
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        int[] sizes = [.. _scoring.Sessions.Requests.Select(call => MockJudgeSessions.ReadLetters(call.Prompt).Count)];
+        Assert.Equal([4, 4, 2, 4, 4, 2, 4, 4, 2], sizes);
+        Assert.All(_scoring.Sessions.Requests, call => Assert.Contains(
+            MockScoring.ReferenceLine,
+            call.Prompt,
+            StringComparison.Ordinal));
+        Assert.Equal(new Judged(Scored: 30, UnreadableGroups: 0), result);
+        Assert.Equal(30, _scoring.ReadScores().Count);
+    }
+
+    [Fact]
+    public async Task Assert_each_of_3_rounds_holds_every_change_once_in_groups_dealt_anew()
+    {
+        foreach (int number in Enumerable.Range(1, 7))
+        {
+            _scoring.AddRun(MockScoring.CreateDiffWorth(3, $"change {number}"));
+        }
+
+        await _scoring.JudgeAsync();
+
+        string[][] groups =
+        [
+            .. _scoring.Sessions.Requests.Select(call => (string[])
+            [
+                .. Regex.Matches(call.Prompt, @"^\+// (change \d)", RegexOptions.Multiline)
+                    .Select(match => match.Groups[1].Value)
+                    .Order(StringComparer.Ordinal),
+            ]),
+        ];
+        string[][][] rounds = [.. groups.Chunk(3)];
+        Assert.All(rounds, round => Assert.Equal(
+            Enumerable.Range(1, 7).Select(number => $"change {number}"),
+            round.SelectMany(group => group).Order(StringComparer.Ordinal)));
+        Assert.True(rounds
+            .Select(round => string.Join(';', round.Select(group => string.Join(',', group))
+                .Order(StringComparer.Ordinal)))
+            .Distinct()
+            .Count() > 1);
+    }
+
+    [Fact]
+    public async Task Assert_every_score_of_the_reference_is_stored()
+    {
+        string reference = await File.ReadAllTextAsync(
+            _scoring.Ticket.ReferenceDiff,
+            TestContext.Current.CancellationToken);
+        _scoring.AddRun(Rough);
+        await _scoring.JudgeAsync();
+        _scoring.AddRun(Plain);
+        _scoring.Sessions.ReferencePoints = 1;
+
+        await _scoring.JudgeAsync();
+
+        Assert.Equal([2, 2, 2], _scoring.ReadPoints(Rough));
+        Assert.Equal([3, 3, 3], _scoring.ReadPoints(Plain));
+        Assert.Equal([1, 1, 1, 5, 5, 5], _scoring.ReadPoints(reference).Order());
+    }
+
+    [Fact]
+    public async Task Assert_a_stopped_call_goes_on_without_scoring_again()
+    {
+        foreach (int number in Enumerable.Range(1, 4))
+        {
+            _scoring.AddRun(MockScoring.CreateDiffWorth(3, $"change {number}"));
+        }
+
+        _scoring.StopAfterSessions(3);
+        await _scoring.JudgeAsync();
+        _scoring.Sessions.Answer = prompt => MockJudgeSessions.Reply(_scoring.Sessions.ScoreByMark(prompt));
+        int before = _scoring.Sessions.Requests.Count;
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        Assert.Equal(before + 3, _scoring.Sessions.Requests.Count);
+        Assert.Equal(new Judged(Scored: 8, UnreadableGroups: 0), result);
+        Assert.All(
+            Enumerable.Range(1, 4),
+            number => Assert.Equal(3, _scoring.ReadPoints(MockScoring.CreateDiffWorth(3, $"change {number}")).Length));
+    }
+
+    [Fact]
+    public async Task Assert_a_single_score_stored_before_counts_as_one_of_the_3()
+    {
+        _scoring.AddRun(Rough);
+        await _scoring.JudgeAsync();
+        _scoring.KeepOneScoreEach();
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        Assert.Equal(5, _scoring.Sessions.Requests.Count);
+        Assert.Equal(new Judged(Scored: 4, UnreadableGroups: 0), result);
+        Assert.Equal([2, 2, 2], _scoring.ReadPoints(Rough));
+        Assert.Equal(6, _scoring.ReadScores().Count);
+    }
+}

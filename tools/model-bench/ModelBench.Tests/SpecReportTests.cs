@@ -47,6 +47,53 @@ public sealed class SpecReportTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_specs_score_is_the_mean_of_its_3_scores()
+    {
+        _scoring.AddSpecRun(MockScoring.CreateSpecWorth("2/3/5", "uneven"));
+        await _scoring.RunCommandAsync("--judge");
+
+        string part = await ReadSpecPartAsync();
+
+        Assert.Equal(["3.33 (1 of 1 scored)"], ReportColumns.Read(part, "Mean score of scored runs"));
+    }
+
+    [Fact]
+    public async Task Assert_the_report_shows_the_spread_of_every_score_of_the_approved_spec()
+    {
+        await File.WriteAllTextAsync(
+            _scoring.Ticket.SpecFile,
+            MockScoring.CreateSpecWorth("5/3/4", "approved"),
+            TestContext.Current.CancellationToken);
+        foreach (int number in Enumerable.Range(1, 4))
+        {
+            _scoring.AddSpecRun(MockScoring.CreateSpecWorth(3, $"number {number}"));
+        }
+
+        await _scoring.RunCommandAsync("--judge");
+
+        string part = await ReadSpecPartAsync();
+        string spread = part[part.IndexOf("### Approved spec scores", StringComparison.Ordinal)..];
+
+        Assert.Equal([MockRepository.TicketName], ReportColumns.Read(spread, "Ticket"));
+        Assert.Equal(["6"], ReportColumns.Read(spread, "Scores"));
+        Assert.Equal(["3"], ReportColumns.Read(spread, "Lowest"));
+        Assert.Equal(["5"], ReportColumns.Read(spread, "Highest"));
+        Assert.Equal(["4.00"], ReportColumns.Read(spread, "Mean"));
+    }
+
+    [Fact]
+    public async Task Assert_a_spec_with_fewer_than_3_scores_counts_as_not_scored()
+    {
+        _scoring.AddSpecRun(Tidy);
+        await _scoring.RunCommandAsync("--judge");
+        _scoring.DeleteScores($"{ShownSpec.Of(Tidy).Hash}.3.json");
+
+        string part = await ReadSpecPartAsync();
+
+        Assert.Equal(["none (0 of 1 scored)"], ReportColumns.Read(part, "Mean score of scored runs"));
+    }
+
+    [Fact]
     public async Task Assert_a_run_without_a_spec_is_not_in_the_tiers_mean()
     {
         _scoring.AddSpecRun(Tidy);

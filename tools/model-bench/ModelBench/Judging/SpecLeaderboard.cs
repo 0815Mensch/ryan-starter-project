@@ -46,9 +46,9 @@ public static class SpecLeaderboard
             Runs: runs.Length,
             RunsDue: runsPerSetup,
             NotScored: runs.Count(run => run.Reason == FailReason.None && !scores.ContainsKey(run)),
-            Points: runs
+            Points: JudgedScore.RoundSum(runs
                 .Where(run => run.HasFinishedSpecReview && scores.ContainsKey(run))
-                .Sum(run => scores[run].Spec.Points),
+                .Sum(run => scores[run].Spec.Mean)),
             Tokens: runs.SelectMany(run => run.Usage).Sum(usage => usage.Tokens.CountAll()));
 
     private static string[][] Rank(IReadOnlyList<Row> byName)
@@ -77,16 +77,16 @@ public static class SpecLeaderboard
     ];
 
     private static string SayApprovedMean(ReportInputs inputs) =>
-        $"Approved specs: mean score {FormatAverage(inputs.ApprovedSpecScores.Select(score => score.Points))} "
+        $"Approved specs: mean score {FormatAverage(inputs.ApprovedSpecScores.Select(score => score.Score.Mean))} "
         + $"({Format(inputs.ApprovedSpecScores.Count)} of {Format(inputs.TicketCount)} scored)";
 
     private sealed record RowKey(string Setup, BuildPlace Place, string Shared);
 
-    private sealed record Row(RowKey Key, int Runs, int RunsDue, int NotScored, int Points, long Tokens)
+    private sealed record Row(RowKey Key, int Runs, int RunsDue, int NotScored, decimal Points, long Tokens)
     {
         public bool IsRanked => Runs == RunsDue && NotScored == 0;
 
         public string FormatMeanScore() =>
-            ((decimal)Points / RunsDue).ToString("0.00", CultureInfo.InvariantCulture);
+            (Points / RunsDue).ToString("0.00", CultureInfo.InvariantCulture);
     }
 }

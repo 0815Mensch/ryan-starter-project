@@ -163,7 +163,7 @@ public static class FinalsReport
     }
 
     private static string FormatScore(MethodFigures figures) =>
-        ((decimal)figures.Points / figures.Scored).ToString(MeanFormat, CultureInfo.InvariantCulture);
+        (figures.Points / figures.Scored).ToString(MeanFormat, CultureInfo.InvariantCulture);
 
     private static IEnumerable<string> SayComparison(FinalsStanding standing)
     {
@@ -219,11 +219,11 @@ public static class FinalsReport
 
         public MethodFigures Sum()
         {
-            int[] points =
+            decimal[] points =
             [
                 .. Scores
                     .Where(score => Runs.Any(run => IsSameRun(run, score.Run)))
-                    .Select(score => score.Change.Points),
+                    .Select(score => score.Change.Mean),
             ];
             return new MethodFigures(Runs.Count, Passed, points.Length, points.Sum());
         }

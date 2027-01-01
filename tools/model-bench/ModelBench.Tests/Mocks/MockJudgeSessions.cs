@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using ModelBench.Sessions;
 
@@ -10,6 +11,8 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
     public const string ModelId = "claude-fable-5-2";
 
     private readonly List<SessionRequest> _requests = [];
+
+    private readonly Dictionary<string, int> _timesGraded = new Dictionary<string, int>(StringComparer.Ordinal);
 
     public MockJudgeSessions() => Answer = prompt => Reply(ScoreByMark(prompt));
 
@@ -42,13 +45,22 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
     private int Grade(string text)
     {
         Match mark = Mark().Match(text);
-        return mark.Success ? mark.Value[^1] - '0' : ReferencePoints;
+        if (!mark.Success)
+        {
+            return ReferencePoints;
+        }
+
+        string[] marks = mark.Groups["points"].Value.Split('/');
+        string graded = text.TrimEnd();
+        int time = _timesGraded.GetValueOrDefault(graded);
+        _timesGraded[graded] = time + 1;
+        return int.Parse(marks[time % marks.Length], CultureInfo.InvariantCulture);
     }
 
     [GeneratedRegex("^(?:## Change|=== Spec) ([A-Z])(?: [0-9a-f]{8} ===)?$", RegexOptions.Multiline)]
     private static partial Regex LetteredText();
 
-    [GeneratedRegex("worth [1-5]")]
+    [GeneratedRegex("worth (?<points>[1-5](/[1-5])*)")]
     private static partial Regex Mark();
 }
 

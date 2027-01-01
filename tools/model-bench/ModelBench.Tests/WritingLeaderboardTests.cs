@@ -67,6 +67,23 @@ public sealed class WritingLeaderboardTests
     }
 
     [Fact]
+    public void Assert_thirds_exactly_0_3_below_the_best_tie()
+    {
+        RunResult[] best = [.. Tier(1, Sonnet, passed: 6).Select(run => Using(run, input: 900))];
+        RunResult[] cheap = [.. Tier(1, Haiku, passed: 6).Select(run => Using(run, input: 100))];
+        int[][] points = [[1, 1, 2], [1, 1, 2], [1, 1, 2], [2, 1, 1, 1, 1], [1, 1, 1], [1, 1, 1]];
+        IEnumerable<RunScore> thirds = cheap.Zip(
+            points,
+            (run, given) => new RunScore(Run: run, Change: MakeScore(given), Reference: MakeScore(5)));
+
+        string board = Write(
+            [.. best, .. cheap],
+            [.. ScoreRuns(best.Take(3), points: 2), .. ScoreRuns(best.Skip(3), points: 1), .. thirds]);
+
+        Assert.Equal([Haiku, Sonnet], Read(board, "Setup"));
+    }
+
+    [Fact]
     public void Assert_ties_do_not_chain()
     {
         RunResult[] best = [.. MakeLadderWithFortyCountedRuns(Sonnet, input: 900)];
@@ -327,18 +344,8 @@ public sealed class WritingLeaderboardTests
         ];
     }
 
-    private static Score MakeScore(int points) => new Score(
-        Ticket: "1-1-ticket",
-        TicketHash: TicketKey,
-        SpecHash: "spec",
-        DiffHash: "diff",
-        ReferenceHash: "reference",
-        RubricHash: "rubric",
-        FrameHash: "frame",
-        JudgeModel: "judge",
-        JudgeEffort: "high",
-        JudgeSession: "session",
-        Points: points);
+    private static JudgedScore MakeScore(params int[] points) =>
+        new JudgedScore(JudgeModel: "judge", Points: points.Length == 1 ? [points[0], points[0], points[0]] : points);
 
     private static string WriteReport(RunResult[] runs) => Report.Write(new ReportInputs(
         runs,

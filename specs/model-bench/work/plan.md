@@ -3086,3 +3086,28 @@ The user approved this change on 1 Jan 2027.
 - [ ] **Step 3:** Implement; the same run and the existing tests above pass.
 - [ ] **Step 4:** README, "With a reviewer", "The review test", "Match the findings" and "Check the findings on the clean case".
 - [ ] **Step 5:** commit `SFGR-690: A review's format no longer reads as nothing found`.
+
+## SFGR-693: every code and spec score is the mean of three judge groups
+
+### Task 95: Three scores per change and spec (criteria 14, 15, 51, 52)
+
+A small change: this task is its short plan.
+
+The user approved the change, about tripling judge usage, on 1 Jan 2027.
+
+**Files:**
+- Modify: `ModelBench/Judging/{ScoringGroup,ScoreStore,Judge,SpecJudge,JudgeCalls,RunScores,SpecRunScores,ReportInputs,Report,SpecReport,SpecLeaderboard,FinalsReport,HandoffComparison}.cs`, `ModelBench/JudgeCommand.cs`, `../README.md`
+- Create: `ModelBench/Judging/{JudgedScore,ReferenceSpread}.cs`
+- Test: `JudgeTests.cs`, `SpecJudgeTests.cs`, `JudgeReportTests.cs`, `SpecReportTests.cs`, `SpecLeaderboardTests.cs`, `FinalsReportTests.cs`, `HandoffComparisonTests.cs`, `Mocks/MockScoring.cs`
+
+**Design:**
+- One judge score stays one file with today's fields: `<hash>.json`, then `<hash>.2.json`, `<hash>.3.json` and on. A file is written over only if it is on another basis or judge model. So a single score stored before is the first of the three, and a stop loses nothing stored.
+- `ScoringGroup` plans a ticket's groups from the number of scores each change still misses: one round per missing score, the changes shuffled anew in each round, the reference in every group.
+- A change's or spec's score is read as one value: the judge model and all its points. Only the points of the model in `<hash>.json` count, and a test covers files from two models. It is complete at 3. Reports, finals and the comparison take the mean (`decimal`), and round sums before comparing them, so that thirds do not decide a tie.
+- The reference's spread is a table per ticket in the writing part and the spec part of the report.
+
+- [x] **Step 1:** Failing tests for the three groups, the mean, the reference's stored scores, the resume and the single stored score (criteria 14 and 51).
+- [x] **Step 2:** Store and judges until they pass: `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*JudgeTests' --filter-class '*SpecJudgeTests'`.
+- [x] **Step 3:** Failing tests, then the report and finals: the mean, incomplete as not scored, the spread (criteria 15 and 52).
+- [x] **Step 4:** README, "What is stored", "Score the changes", "Score the specs" and "The report".
+- [x] **Step 5:** commit `SFGR-693: Three judge groups per score`.

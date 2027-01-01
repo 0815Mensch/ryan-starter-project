@@ -23,7 +23,7 @@ public static class WritingLeaderboard
         ILookup<bool, Row> usesSkills = current
             .GroupBy(run => new RowKey(run.Setup, run.Place, run.Key.Shared))
             .Select(group => Climb(group.Key, [.. group]))
-            .Select(row => row with { Points = PickPoints(row.Counted, scores) })
+            .Select(row => row with { Means = PickMeans(row.Counted, scores) })
             .ToLookup(row => Setup.FromFolderName(row.Key.Setup).UsesSkills);
         string[] parts =
         [
@@ -52,8 +52,8 @@ public static class WritingLeaderboard
         return new Row(key, reached, HighestTierPassed: Ladder.TopTier, IsFinished: true);
     }
 
-    private static int[] PickPoints(IEnumerable<RunResult> runs, IReadOnlyDictionary<RunResult, RunScore> scores) =>
-        [.. runs.Where(scores.ContainsKey).Select(run => scores[run].Change.Points)];
+    private static decimal[] PickMeans(IEnumerable<RunResult> runs, IReadOnlyDictionary<RunResult, RunScore> scores) =>
+        [.. runs.Where(scores.ContainsKey).Select(run => scores[run].Change.Mean)];
 
     private static string[][] Rank(IEnumerable<Row> rows)
     {
@@ -80,14 +80,14 @@ public static class WritingLeaderboard
 
     private static IEnumerable<IEnumerable<Row>> SplitIntoTies(IEnumerable<Row> rows)
     {
-        Row[] left = [.. rows.OrderByDescending(row => row.Points.Sum())];
+        Row[] left = [.. rows.OrderByDescending(row => row.Means.Sum())];
         while (left.Length > 0)
         {
-            int best = left[0].Points.Sum();
+            decimal best = left[0].Means.Sum();
             Row[] tied =
             [
                 .. left.TakeWhile(row =>
-                    TenthsPerPoint * (best - row.Points.Sum()) <= TieTenths * row.Counted.Count),
+                    JudgedScore.RoundSum(TenthsPerPoint * (best - row.Means.Sum())) <= TieTenths * row.Counted.Count),
             ];
             yield return tied;
             left = left[tied.Length..];
@@ -111,9 +111,9 @@ public static class WritingLeaderboard
             return RunFigures.NoValue;
         }
 
-        return row.Points.Length == row.Counted.Count
-            ? Report.FormatAverage(row.Points)
-            : $"{RunFigures.NoValue} ({RunFigures.Format(row.Points.Length)} of " +
+        return row.Means.Length == row.Counted.Count
+            ? Report.FormatAverage(row.Means)
+            : $"{RunFigures.NoValue} ({RunFigures.Format(row.Means.Length)} of " +
                 $"{RunFigures.Format(row.Counted.Count)} scored)";
     }
 
@@ -147,11 +147,11 @@ public static class WritingLeaderboard
 
     private sealed record Row(RowKey Key, IReadOnlyList<RunResult> Runs, int HighestTierPassed, bool IsFinished)
     {
-        public int[] Points { get; init; } = [];
+        public decimal[] Means { get; init; } = [];
 
         public IReadOnlyList<RunResult> Counted => [.. Runs.Where(WrapperRuns.Counts)];
 
-        public bool IsRanked => IsFinished && Points.Length == Counted.Count;
+        public bool IsRanked => IsFinished && Means.Length == Counted.Count;
 
         public long Tokens
         {

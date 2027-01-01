@@ -42,11 +42,12 @@ public static class HandoffComparison
             <= handoff.Runs * continuous.Runs;
 
     private static bool IsMeanScoreAtMostHalfAPointLower(MethodFigures handoff, MethodFigures continuous) =>
-        ScorePartsOfAPoint * ((continuous.Points * handoff.Scored) - (handoff.Points * continuous.Scored))
+        JudgedScore.RoundSum(
+            ScorePartsOfAPoint * ((continuous.Points * handoff.Scored) - (handoff.Points * continuous.Scored)))
             <= handoff.Scored * continuous.Scored;
 }
 
-public sealed record MethodFigures(int Runs, int Passed, int Scored, int Points);
+public sealed record MethodFigures(int Runs, int Passed, int Scored, decimal Points);
 
 public abstract record Conclusion
 {

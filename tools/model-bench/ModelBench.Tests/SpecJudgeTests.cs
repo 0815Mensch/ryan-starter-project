@@ -6,7 +6,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class SpecJudgeTests : IDisposable
+public sealed partial class SpecJudgeTests : IDisposable
 {
     private const string NeutralSpec = "# Late fee\n\n## Acceptance criteria\n- [ ] 1. The fee is 50 cents.\n";
 
@@ -39,29 +39,11 @@ public sealed class SpecJudgeTests : IDisposable
 
         await _scoring.JudgeSpecsAsync();
 
-        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        Assert.Equal(3, _scoring.Sessions.Requests.Count);
+        string prompt = _scoring.Sessions.Requests[0].Prompt;
         Assert.Equal(2, MockJudgeSessions.ReadLetters(prompt).Count);
         Assert.Contains("rough", prompt, StringComparison.Ordinal);
-        Assert.Equal(2, _scoring.ReadSpecScores().Count);
-    }
-
-    [Fact]
-    public async Task Assert_every_group_holds_the_approved_spec_under_a_letter()
-    {
-        foreach (int number in Enumerable.Range(1, 7))
-        {
-            _scoring.AddSpecRun(MockScoring.CreateSpecWorth(3, $"number {number}"));
-        }
-
-        JudgeResult result = await _scoring.JudgeSpecsAsync();
-
-        string[] prompts = [.. _scoring.Sessions.Requests.Select(call => call.Prompt)];
-        Assert.Equal([4, 4, 2], prompts.Select(prompt => MockJudgeSessions.ReadLetters(prompt).Count));
-        Assert.All(prompts, prompt => Assert.Single(
-            MockJudgeSessions.ReadLetters(prompt),
-            spec => spec.Text.Contains(MockRepository.SpecText, StringComparison.Ordinal)));
-        Assert.Equal(new Judged(Scored: 8, UnreadableGroups: 0), result);
-        Assert.Equal(8, _scoring.ReadSpecScores().Count);
+        Assert.Equal(6, _scoring.ReadSpecScores().Count);
     }
 
     [Fact]
@@ -77,13 +59,13 @@ public sealed class SpecJudgeTests : IDisposable
 
             await scoring.JudgeSpecsAsync(seed);
 
-            string prompt = Assert.Single(scoring.Sessions.Requests).Prompt;
+            string prompt = scoring.Sessions.Requests[0].Prompt;
             approvedLetters.Add(Assert.Single(
                 MockJudgeSessions.ReadLetters(prompt),
                 spec => !spec.Text.Contains("worth", StringComparison.Ordinal)).Letter);
-            Assert.Equal(
-                [2, 3, 4],
-                [scoring.ReadSpecPoints(Rough), scoring.ReadSpecPoints(Plain), scoring.ReadSpecPoints(Tidy)]);
+            Assert.Equal([2, 2, 2], scoring.ReadSpecPoints(Rough));
+            Assert.Equal([3, 3, 3], scoring.ReadSpecPoints(Plain));
+            Assert.Equal([4, 4, 4], scoring.ReadSpecPoints(Tidy));
         }
 
         Assert.True(approvedLetters.Count > 1);
@@ -98,7 +80,7 @@ public sealed class SpecJudgeTests : IDisposable
 
         await _scoring.JudgeSpecsAsync();
 
-        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        string prompt = _scoring.Sessions.Requests[0].Prompt;
         Assert.Contains(MockRepository.TicketTitle, prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("approved", prompt, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("reference", prompt, StringComparison.OrdinalIgnoreCase);
@@ -112,10 +94,9 @@ public sealed class SpecJudgeTests : IDisposable
 
         await _scoring.JudgeSpecsAsync();
 
-        Assert.Equal("fable@high", $"{Assert.Single(_scoring.Sessions.Requests).Model}");
+        Assert.All(_scoring.Sessions.Requests, request => Assert.Equal("fable@high", $"{request.Model}"));
         string approvedHash = ShownSpec.Of(MockRepository.SpecText).Hash;
-        SpecScore approved = Assert.Single(_scoring.ReadSpecScores(), score => score.SpecHash == approvedHash);
-        Assert.Equal(5, approved.Points);
+        Assert.Equal([5, 5, 5], _scoring.ReadSpecPoints(MockRepository.SpecText));
         Assert.All(_scoring.ReadSpecScores(), score =>
         {
             Assert.Equal(approvedHash, score.ApprovedSpecHash);
@@ -139,8 +120,8 @@ public sealed class SpecJudgeTests : IDisposable
         JudgeResult changed = await _scoring.JudgeSpecsAsync();
 
         Assert.Equal(new Judged(Scored: 0, UnreadableGroups: 0), unchanged);
-        Assert.Equal(new Judged(Scored: 2, UnreadableGroups: 0), changed);
-        Assert.Equal(2, _scoring.Sessions.Requests.Count);
+        Assert.Equal(new Judged(Scored: 6, UnreadableGroups: 0), changed);
+        Assert.Equal(6, _scoring.Sessions.Requests.Count);
     }
 
     [Theory]
@@ -158,7 +139,7 @@ public sealed class SpecJudgeTests : IDisposable
         ChangeScoringInput(changed);
         await _scoring.JudgeSpecsAsync();
 
-        Assert.Equal(2, _scoring.Sessions.Requests.Count);
+        Assert.Equal(6, _scoring.Sessions.Requests.Count);
     }
 
     [Fact]
@@ -176,7 +157,7 @@ public sealed class SpecJudgeTests : IDisposable
         [
             .. prompts.Select(prompt => Regex.Match(prompt, "ends in `([0-9a-f]{8}) ===`").Groups[1].Value),
         ];
-        Assert.Equal(2, markers.Distinct().Count());
+        Assert.Equal(6, markers.Distinct().Count());
         Assert.All(
             prompts.Zip(markers),
             sent => Assert.Equal(3, Regex.Count(sent.First, $"(?m)^=== Spec [A-Z] {sent.Second} ===$")));
@@ -193,7 +174,7 @@ public sealed class SpecJudgeTests : IDisposable
 
         await _scoring.JudgeSpecsAsync();
 
-        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        string prompt = _scoring.Sessions.Requests[0].Prompt;
         Assert.DoesNotContain("the design part", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("the slices part", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("comment of the plan", prompt, StringComparison.Ordinal);
@@ -212,7 +193,7 @@ public sealed class SpecJudgeTests : IDisposable
 
         await _scoring.JudgeSpecsAsync();
 
-        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        string prompt = _scoring.Sessions.Requests[0].Prompt;
         Assert.DoesNotContain("the left out part", prompt, StringComparison.Ordinal);
         Assert.Contains($"{Rough}\n\n## Planning\nthe kept part", prompt, StringComparison.Ordinal);
     }
@@ -224,7 +205,7 @@ public sealed class SpecJudgeTests : IDisposable
 
         await _scoring.JudgeSpecsAsync();
 
-        Assert.Contains("the kept part", Assert.Single(_scoring.Sessions.Requests).Prompt, StringComparison.Ordinal);
+        Assert.Contains("the kept part", _scoring.Sessions.Requests[0].Prompt, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -235,8 +216,8 @@ public sealed class SpecJudgeTests : IDisposable
 
         await _scoring.JudgeSpecsAsync();
 
-        Assert.Equal(2, MockJudgeSessions.ReadLetters(Assert.Single(_scoring.Sessions.Requests).Prompt).Count);
-        Assert.Equal(2, _scoring.ReadSpecScores().Count);
+        Assert.Equal(2, MockJudgeSessions.ReadLetters(_scoring.Sessions.Requests[0].Prompt).Count);
+        Assert.Equal(6, _scoring.ReadSpecScores().Count);
     }
 
     [Fact]
@@ -265,9 +246,9 @@ public sealed class SpecJudgeTests : IDisposable
 
         Assert.Equal(ExitCode.Done, ended);
         string[] prompts = [.. _scoring.Sessions.Requests.Select(call => call.Prompt)];
-        Assert.Equal(2, prompts.Length);
-        Assert.StartsWith(MockScoring.Rubric, prompts[0], StringComparison.Ordinal);
-        Assert.StartsWith(MockScoring.SpecRubric, prompts[1], StringComparison.Ordinal);
+        Assert.Equal(6, prompts.Length);
+        Assert.All(prompts[..3], prompt => Assert.StartsWith(MockScoring.Rubric, prompt, StringComparison.Ordinal));
+        Assert.All(prompts[3..], prompt => Assert.StartsWith(MockScoring.SpecRubric, prompt, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -288,7 +269,7 @@ public sealed class SpecJudgeTests : IDisposable
     {
         _scoring.AddRun(MockScoring.CreateDiffWorth(3, "change"));
         _scoring.AddSpecRun(Rough);
-        _scoring.StopAfterSessions(1);
+        _scoring.StopAfterSessions(3);
 
         ExitCode ended = await _scoring.RunCommandAsync("--judge");
 
@@ -308,7 +289,7 @@ public sealed class SpecJudgeTests : IDisposable
         ExitCode ended = await _scoring.RunCommandAsync("--judge");
 
         Assert.Equal(ExitCode.Stopped, ended);
-        Assert.Equal(2, _scoring.ReadSpecScores().Count);
+        Assert.Equal(6, _scoring.ReadSpecScores().Count);
     }
 
     [Fact]
@@ -318,14 +299,14 @@ public sealed class SpecJudgeTests : IDisposable
 
         await _scoring.JudgeSpecsAsync();
 
-        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        string prompt = _scoring.Sessions.Requests[0].Prompt;
         string marker = Regex.Match(prompt, "ends in `([0-9a-f]{8}) ===`").Groups[1].Value;
         string frame = prompt
             .Replace(MockScoring.SpecRubric, PromptFrame.Rubric, StringComparison.Ordinal)
             .Replace(_scoring.Ticket.Text.TrimEnd(), PromptFrame.Ticket, StringComparison.Ordinal)
             .Replace(ShownSpec.Of(MockRepository.SpecText).Text, PromptFrame.Scored, StringComparison.Ordinal)
             .Replace(marker, PromptFrame.Marker, StringComparison.Ordinal);
-        Assert.Equal(CodeChange.HashText(frame), Assert.Single(_scoring.ReadSpecScores()).FrameHash);
+        Assert.All(_scoring.ReadSpecScores(), score => Assert.Equal(CodeChange.HashText(frame), score.FrameHash));
     }
 
     private static Task<string> ReadRealRubricAsync() => File.ReadAllTextAsync(

@@ -519,7 +519,7 @@ In `bench-results/runs/<ticket>/<setup>/<repeat>/`, or `runs-local/` or `runs-bw
 | `requests.log` | Only for a local model: [a line per request](#what-a-run-records) |
 | `unfinished/` | What a run without a result keeps: `change.diff` as it stood before each grade or when the session ended, the transcripts and `requests.log`, `stopped.jsonl` (the last transcript) when a session ended broken, at a usage limit or with a hole in the guard, and `keep-error.txt` if the change could not be read. A run without a result is not counted. A stored result removes the folder, and so does the next attempt of the same run |
 
-`scores/<ticket>/<hash of the change>.json` holds a [score](#score-the-changes), and `scores/findings/<hash>.json` [whether a finding names a planted defect](#match-the-findings) and `scores/clean-findings/<hash>.json` [whether a finding on the clean case is valid](#check-the-findings-on-the-clean-case).
+`scores/<ticket>/<hash of the change>.json` holds the first [score](#score-the-changes) of a change, and `<hash>.2.json`, `<hash>.3.json` and on beside it the further ones. `scores/findings/<hash>.json` holds [whether a finding names a planted defect](#match-the-findings) and `scores/clean-findings/<hash>.json` [whether a finding on the clean case is valid](#check-the-findings-on-the-clean-case).
 
 A run of [the spec test](#the-spec-test) lies in `spec-runs/<ticket>/<setup>/<repeat>/`, or in `spec-runs-local/` or `spec-runs-bwrap/`, by the build place: `spec.md` is the spec it wrote, beside `result.json` and the transcript. `--regrade` leaves them alone.
 
@@ -552,10 +552,12 @@ A judge scores each passing change from 1 to 5 against a solution it would accep
 It sees judge.md, the ticket, after it the ticket's approved spec (`spec.md`), and at most 4 changes under the letters A to D: the ticket's reference and up to 3 others, in a random order. It is not told which one is the reference, and it sees no setup. Of each change it sees only what concerns `src/` and `tests/`, so the specs a run with skills wrote cannot give it away: the diff, then every file the change touches there, whole, as it is after it (a deleted file and a link are only in the diff).
 
 - Scored are the passing runs of the ticket as it is now, from every build place. A ticket without a `reference.diff` or a `spec.md` is left out and named.
-- Equal changes share one score. A score is kept in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the approved spec, the reference, judge.md and the fixed words of the judge's prompt around them, and the judge's model, effort and session. It is made again only if one of these, the session aside, changes.
-- The reference is in every group and gets its score from its first one.
+- Each change is scored in 3 groups, shuffled anew each time, and its score is the mean of the 3.
+- Equal changes share their scores. A score is kept in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the approved spec, the reference, judge.md and the fixed words of the judge's prompt around them, and the judge's model, effort and session. It is made again only if one of these, the session aside, changes.
+- The reference is in every group. It keeps every score it gets and takes their mean, with at least 3, so the report can show how far the judge's scores of one text lie apart.
+- A change with fewer than 3 scores, such as one scored once by an earlier version or before a stop, is not complete: the report and the finals count it as not scored, and the next `--judge` gives it the missing ones. Only scores of one judge model make up a mean.
 - An answer that does not score every letter exactly once stores nothing for that group. The command goes on and ends with a failure.
-- A usage limit or a failed session stops the command, which does not wait. Give it again later: what is scored stays.
+- A usage limit or a failed session stops the command, which does not wait. Give it again later: a stored score is not paid for again.
 
 After a new Fable model, a new judge effort or new fixed words in the judge's prompt, run `--judge` again before `--report`: the report shows a change's score only if the same model scored its reference, and both were scored with the current effort and words.
 
@@ -567,8 +569,9 @@ It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: 
 
 - Scored are the specs of the spec runs that did not fail, on the ticket, its `start.diff` and project as they are now, from every build place. A failed run is not judged, even if it left a spec.
 - The specs of a ticket without a `spec.md` are left out and named.
-- Specs that are equal as shown share one score, the approved spec's too. A score is kept in `scores/spec-test/<ticket>/` of the results folder with the hashes of the spec as shown, the ticket, the approved spec, judge-spec.md and the fixed words of the judge's prompt around them, and the judge's model, effort and session. It is made again only if one of these, the session aside, changes.
-- The approved spec is in every group and gets its score from its first one.
+- Each spec is scored in 3 groups, shuffled anew each time, and its score is the mean of the 3, as for the changes.
+- Specs that are equal as shown share their scores, the approved spec's too. A score is kept in `scores/spec-test/<ticket>/` of the results folder with the hashes of the spec as shown, the ticket, the approved spec, judge-spec.md and the fixed words of the judge's prompt around them, and the judge's model, effort and session. It is made again only if one of these, the session aside, changes.
+- The approved spec is in every group. It keeps every score it gets and takes their mean, with at least 3.
 - An unreadable answer, a usage limit and a failed session do what they do for the changes. A stop while the changes are scored starts no session for the specs.
 
 ## Match the findings
@@ -641,6 +644,8 @@ In the tables per setup and tier a row stands for one setup, tier, build place a
 | Reference score | The mean score of the reference for the same runs: compare the two |
 | Judge | The model that gave the scores |
 
+A part "Reference scores" has per ticket how many scores the reference has, the lowest, the highest and the mean.
+
 The second table has a line per role and model: the mean tokens of a run of the row, and Claude Code's cost at API prices. The cost is `none` for a local model, and marked `too low` if a run of the row was cut off in that role. With skills a last line, `whole run`, adds up all roles and models: a review's tokens count to the reviewer in a handoff and to the writer otherwise, so only this line compares the two methods.
 
 With runs of local models a part "Local models" shows per setup, role and model the context size, the largest prompt, and how much of the model was on the graphics card and on the processor, and names the runs with a prompt refused as too long.
@@ -671,9 +676,11 @@ It starts with the spec leaderboard: one row per setup, build place and `Key`, o
 | Mean score | The [scores](#score-the-specs) of all runs added up and divided by their number. A failed run, and one whose spec review did not finish, counts 0. `-` for a row without a rank |
 | Tokens per run | Input, output, cache write and cache read added up, per run made |
 | Runs | Runs made, of the runs due |
-| Specs not scored | Runs with a spec that has no score, as `--judge` has not scored it or a new Fable model has scored the approved spec since |
+| Specs not scored | Runs with a spec that has no complete score, as `--judge` has not scored it 3 times or a new Fable model has scored the approved spec since |
 
 Under it stands the mean score of the approved specs that are scored, with how many of the tickets have one.
+
+A part "Approved spec scores" has per ticket how many scores the approved spec has, the lowest, the highest and the mean.
 
 A table per setup and tier follows. A row stands for one setup, tier, build place and `Key`.
 

@@ -35,7 +35,7 @@ public static class Report
         new Column<Row>("Reviews", row => Join(ReviewCounts.ListPerRun(row.Runs))),
         new Column<Row>("Score", FormatScore),
         new Column<Row>("Minutes per run", row => RunFigures.FormatMeanMinutes(row.Runs)),
-        new Column<Row>("Reference score", row => FormatAverage(row.Scores.Select(score => score.Reference.Points))),
+        new Column<Row>("Reference score", row => FormatAverage(row.Scores.Select(score => score.Reference.Mean))),
         new Column<Row>("Judge", row => Join(row.Scores.Select(score => score.Change.JudgeModel).Distinct())),
     ];
 
@@ -99,6 +99,7 @@ public static class Report
             .. SayLeftOut(isCurrent[false]),
             WritingLeaderboard.Write([.. isCurrent[true]], scores),
             .. rows.Length == 0 && hasOtherParts ? [] : WriteTables(rows),
+            .. ReferenceSpread.Write("## Reference scores", inputs.ReferenceScores),
             .. LocalRunNotes.ListLoads(isCurrent[true]),
             .. reviews,
             specTest,
@@ -252,15 +253,15 @@ public static class Report
 
     private static string FormatScore(Row row)
     {
-        string mean = FormatAverage(row.Scores.Select(score => score.Change.Points));
+        string mean = FormatAverage(row.Scores.Select(score => score.Change.Mean));
         int passed = row.Runs.Count(run => run.IsPassed);
         return row.Scores.Count == 0 || row.Scores.Count == passed
             ? mean
             : $"{mean} ({Format(row.Scores.Count)} of {Format(passed)} scored)";
     }
 
-    internal static string FormatAverage(IEnumerable<int> points) =>
-        points.Any() ? points.Average().ToString("0.00", CultureInfo.InvariantCulture) : NoneNamed;
+    internal static string FormatAverage(IEnumerable<decimal> means) =>
+        means.Any() ? means.Average().ToString("0.00", CultureInfo.InvariantCulture) : NoneNamed;
 
     private static string CountNotFollowed(Row row) =>
         Setup.FromFolderName(row.Key.Setup).UsesSkills

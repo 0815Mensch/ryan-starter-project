@@ -43,6 +43,16 @@ public sealed class HandoffComparisonTests
     }
 
     [Fact]
+    public void Assert_exactly_half_a_point_lower_is_as_good_with_means_of_thirds()
+    {
+        decimal fourThirds = 4m / 3m;
+        MethodFigures handoff = new MethodFigures(Runs: 2, Passed: 2, Scored: 2, Points: fourThirds + fourThirds);
+        MethodFigures continuous = new MethodFigures(Runs: 2, Passed: 2, Scored: 2, Points: 1m + (8m / 3m));
+
+        Assert.IsType<AsGood>(HandoffComparison.Compare(handoff, continuous));
+    }
+
+    [Fact]
     public void Assert_a_method_without_a_run_gives_no_conclusion()
     {
         MethodFigures none = new MethodFigures(Runs: 0, Passed: 0, Scored: 0, Points: 0);
@@ -56,5 +66,5 @@ public sealed class HandoffComparisonTests
         Runs: RunsOfTwoFinalists,
         Passed: passed,
         Scored: passed,
-        Points: decimal.ToInt32(passed * meanScore));
+        Points: passed * meanScore);
 }

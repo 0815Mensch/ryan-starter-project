@@ -20,7 +20,7 @@ public sealed class JudgeCommand(
             Random.Shared,
             output);
         JudgeResult result = await new Judge(files, sessions, resolveModelAsync, options).RunAsync();
-        await output.WriteLineAsync($"Changes scored: {result.Scored}");
+        await output.WriteLineAsync($"Scores of changes stored: {result.Scored}");
         return await new SpecJudge(files, sessions, resolveModelAsync, options).RunAfterAsync(result);
     }
 

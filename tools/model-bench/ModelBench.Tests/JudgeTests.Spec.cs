@@ -13,7 +13,7 @@ public sealed partial class JudgeTests
 
         await _scoring.JudgeAsync();
 
-        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        string prompt = _scoring.Sessions.Requests[0].Prompt;
         string[] parts = [MockRepository.TicketTitle, MockRepository.SpecText, "## Change A"];
         int[] places = [.. parts.Select(part => prompt.IndexOf(part, StringComparison.Ordinal))];
         Assert.DoesNotContain(-1, places);
@@ -36,7 +36,7 @@ public sealed partial class JudgeTests
 
         JudgeResult result = await _scoring.JudgeAsync();
 
-        Assert.Equal(new Judged(Scored: 2, UnreadableGroups: 0), result);
+        Assert.Equal(new Judged(Scored: 6, UnreadableGroups: 0), result);
         Assert.Contains("One more criterion.", _scoring.Sessions.Requests[^1].Prompt, StringComparison.Ordinal);
     }
 
