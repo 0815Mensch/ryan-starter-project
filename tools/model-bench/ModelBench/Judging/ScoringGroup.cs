@@ -3,59 +3,54 @@ using System.Text.RegularExpressions;
 
 namespace ModelBench.Judging;
 
-public sealed partial class ScoringGroup
+public static partial class ScoringGroup
 {
     public const int Size = 4;
 
-    private readonly CodeChange[] _changes;
-
-    private ScoringGroup(CodeChange[] changes) => _changes = changes;
-
-    public static IReadOnlyList<ScoringGroup> Split(
-        CodeChange reference,
-        IReadOnlyList<CodeChange> others,
-        Random random) =>
+    public static IReadOnlyList<ScoringGroup<T>> Split<T>(T reference, IReadOnlyList<T> others, Random random)
+        where T : IScoredText =>
     [
         .. others.Chunk(Size - 1).DefaultIfEmpty([]).Select(chunk =>
         {
-            CodeChange[] changes = [reference, .. chunk];
-            random.Shuffle(changes);
-            return new ScoringGroup(changes);
+            T[] members = [reference, .. chunk];
+            random.Shuffle(members);
+            return new ScoringGroup<T>(members);
         }),
     ];
 
-    public string WritePrompt(string rubric, string ticketText, string specText) =>
+    [GeneratedRegex("^(?<letter>[A-Z]): (?<points>[1-5])[ \t]*$", RegexOptions.Multiline)]
+    internal static partial Regex ScoreLine();
+}
+
+public sealed class ScoringGroup<T>(IReadOnlyList<T> members)
+    where T : IScoredText
+{
+    public string WritePrompt(IReadOnlyList<string> opening, Func<string, string> writeHeading) =>
         string.Join(
             "\n\n",
             [
-                rubric,
-                "# The ticket",
-                ticketText.TrimEnd(),
-                "# The approved spec",
-                specText.TrimEnd(),
-                .. _changes.Select((change, index) => $"## Change {NameLetter(index)}\n\n{change.Text.TrimEnd()}"),
+                .. opening.Select(part => part.TrimEnd()),
+                .. members.Select((member, index) =>
+                    $"{writeHeading(NameLetter(index))}\n\n{member.Text.TrimEnd()}"),
             ]);
 
-    public bool TryReadAnswer(string answer, out IReadOnlyList<GivenPoints> given)
+    public bool TryReadAnswer(string answer, out IReadOnlyList<GivenPoints<T>> given)
     {
-        Match[] lines = [.. ScoreLine().Matches(answer.ReplaceLineEndings("\n")).Cast<Match>()];
+        Match[] lines = [.. ScoringGroup.ScoreLine().Matches(answer.ReplaceLineEndings("\n")).Cast<Match>()];
         given =
         [
-            .. _changes.SelectMany((change, index) => lines
+            .. members.SelectMany((member, index) => lines
                 .Where(line => line.Groups["letter"].Value == NameLetter(index))
-                .Select(line => new GivenPoints(change, ReadPoints(line)))),
+                .Select(line => new GivenPoints<T>(member, ReadPoints(line)))),
         ];
-        return lines.Length == _changes.Length
-            && given.Select(points => points.Change).Distinct().Count() == _changes.Length;
+        return lines.Length == members.Count
+            && given.Select(points => points.Member).Distinct().Count() == members.Count;
     }
 
     private static string NameLetter(int index) => ((char)('A' + index)).ToString();
 
     private static int ReadPoints(Match line) =>
         int.Parse(line.Groups["points"].Value, CultureInfo.InvariantCulture);
-
-    [GeneratedRegex("^(?<letter>[A-Z]): (?<points>[1-5])[ \t]*$", RegexOptions.Multiline)]
-    private static partial Regex ScoreLine();
 }
 
-public sealed record GivenPoints(CodeChange Change, int Points);
+public sealed record GivenPoints<T>(T Member, int Points);

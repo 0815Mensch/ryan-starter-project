@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace ModelBench.Judging;
 
-public sealed partial record CodeChange(string Text, string Hash)
+public sealed partial record CodeChange(string Text, string Hash) : IScoredText
 {
     public static CodeChange Of(string diff)
     {

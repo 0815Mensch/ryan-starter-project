@@ -60,7 +60,7 @@ public sealed partial class JudgeTests : IDisposable
             string prompt = Assert.Single(scoring.Sessions.Requests).Prompt;
             referenceLetters.Add(Assert.Single(
                 MockJudgeSessions.ReadLetters(prompt),
-                change => !change.Diff.Contains("worth", StringComparison.Ordinal)).Letter);
+                change => !change.Text.Contains("worth", StringComparison.Ordinal)).Letter);
             Assert.Equal(
                 [2, 3, 4],
                 [scoring.ReadPoints(Rough), scoring.ReadPoints(Plain), scoring.ReadPoints(Tidy)]);

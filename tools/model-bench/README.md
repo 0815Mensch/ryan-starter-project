@@ -25,7 +25,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--builds <place>` | Where those builds run: `sandbox`, [in Docker Sandboxes](#builds-in-the-sandbox), `bwrap`, [in bubblewrap](#builds-in-bubblewrap), or `local`, on this computer | `sandbox` |
 | `--results <folder>` | Where results are kept. Only a folder named `bench-results` is accepted, because the runner empties folders in it and refuses to empty any other | `bench-results/` of the repository |
 | `--regrade` | Runs no session and [grades stored local results again](#grade-local-results-again). Refused with a setup, `--ticket`, another build place, `--report`, `--judge`, `--reference`, `--reference-spec`, `--self-test` or `--spec-test` | Runs the setups |
-| `--judge` | [Scores the current passing changes and their references](#score-the-changes). Then [judges which review findings name the planted defect](#match-the-findings) and [checks the findings on the clean case](#check-the-findings-on-the-clean-case). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference`, `--reference-spec`, `--self-test` or `--spec-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
+| `--judge` | [Scores the current passing changes and their references](#score-the-changes), then [the specs of the spec test](#score-the-specs). Then [judges which review findings name the planted defect](#match-the-findings) and [checks the findings on the clean case](#check-the-findings-on-the-clean-case). Refused with a setup, `--ticket`, `--report`, `--regrade`, `--reference`, `--reference-spec`, `--self-test` or `--spec-test`; of the other options only `--results` and `--session-minutes` matter | Runs the setups |
 | `--rehearse [<model>]` | Runs [the rehearsal](#the-rehearsal): one short run of each wrapper setup. Of the other options only `--list`, `--ticket`, `--max-turns`, `--session-minutes` and `--build-minutes` are taken, and no setup | Runs the setups |
 | `--review-test <list>` | Runs [the review test](#the-review-test) with each model of the comma-separated list, such as `haiku,gpt-oss:20b`. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken, and no setup | Runs the setups |
 | `--spec-review-test <list>` | Runs [the spec review test](#the-spec-review-test) with each model of the list, as `--review-test` is written. Takes the same other options and no setup | Runs the setups |
@@ -50,7 +50,7 @@ If one of them fails, the runner stops with `Stopped: The start check: ...` and 
 
     dotnet run --project tools/model-bench/ModelBench -- --spec-test haiku@low+skills-continuous
 
-Each setup writes a spec of each ticket, or of those named with `--ticket`, 3 times or as `--repeats` says. The session gets [spec-writer.md](spec-writer.md) and works in a copy of the ticket's start that holds the ticket, and no approved spec, hidden test or reference. No code is built or graded, and `--judge` and `--report` leave these specs alone. A `+skills` setup hands the review of its spec to fresh sessions, as [with skills](#with-skills) says. A setup without `+skills` is refused before anything runs.
+Each setup writes a spec of each ticket, or of those named with `--ticket`, 3 times or as `--repeats` says. The session gets [spec-writer.md](spec-writer.md) and works in a copy of the ticket's start that holds the ticket, and no approved spec, hidden test or reference. No code is built or graded. `--judge` [scores these specs](#score-the-specs); `--report` leaves them alone. A `+skills` setup hands the review of its spec to fresh sessions, as [with skills](#with-skills) says. A setup without `+skills` is refused before anything runs.
 
 A stored spec is not made again while nothing it depends on has changed, as [a run](#run-it) is not; the approved spec is not one of those things. A failed run, such as one that wrote no spec, is stored and the call goes on; a run that stores nothing, after a stop or a hole in the guard, ends the call.
 
@@ -556,6 +556,18 @@ It sees judge.md, the ticket, after it the ticket's approved spec (`spec.md`), a
 - A usage limit or a failed session stops the command, which does not wait. Give it again later: what is scored stays.
 
 After a new Fable model, run `--judge` again before `--report`: the report shows a change's score only if the same model scored its reference.
+
+## Score the specs
+
+After the changes, `--judge` scores the specs of the spec test from 1 to 5, by the rubric of [judge-spec.md](judge-spec.md). The judge is `fable@high` with no tools, as for the changes.
+
+It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: the ticket's approved spec and up to 3 others, in a random order. It is not told which one is the approved spec, or that one is, and it sees no setup. Each spec, the approved one too, is shown without its `## Design`, `## Slices` and `## Plan` parts, as those could show the setup; everything else is as written.
+
+- Scored are the specs of the spec runs that did not fail, on the ticket, its `start.diff` and project as they are now, from every build place. A failed run is not judged, even if it left a spec.
+- The specs of a ticket without a `spec.md` are left out and named.
+- Specs that are equal as shown share one score, the approved spec's too. A score is kept in `scores/spec-test/<ticket>/` of the results folder with the hashes of the spec as shown, the ticket, the approved spec and judge-spec.md, and the judge's model and session. It is made again only if one of the first four or the model changes.
+- The approved spec is in every group and gets its score from its first one.
+- An unreadable answer, a usage limit and a failed session do what they do for the changes. A stop while the changes are scored starts no session for the specs.
 
 ## Match the findings
 

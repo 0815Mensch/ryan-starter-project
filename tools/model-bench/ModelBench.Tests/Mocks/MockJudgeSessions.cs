@@ -32,24 +32,24 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
 
     public static IReadOnlyList<JudgedLetter> ReadLetters(string prompt) =>
     [
-        .. LetteredChange().Split(prompt).Skip(1).Chunk(2)
-            .Select(part => new JudgedLetter(Letter: part[0], Diff: part[1])),
+        .. LetteredText().Split(prompt).Skip(1).Chunk(2)
+            .Select(part => new JudgedLetter(Letter: part[0], Text: part[1])),
     ];
 
     public string ScoreByMark(string prompt) =>
-        string.Join('\n', ReadLetters(prompt).Select(change => $"{change.Letter}: {Grade(change.Diff)}"));
+        string.Join('\n', ReadLetters(prompt).Select(change => $"{change.Letter}: {Grade(change.Text)}"));
 
-    private int Grade(string diff)
+    private int Grade(string text)
     {
-        Match mark = Mark().Match(diff);
+        Match mark = Mark().Match(text);
         return mark.Success ? mark.Value[^1] - '0' : ReferencePoints;
     }
 
-    [GeneratedRegex("^## Change ([A-Z])$", RegexOptions.Multiline)]
-    private static partial Regex LetteredChange();
+    [GeneratedRegex("^(?:## Change|=== Spec) ([A-Z])(?: [0-9a-f]{8} ===)?$", RegexOptions.Multiline)]
+    private static partial Regex LetteredText();
 
     [GeneratedRegex("worth [1-5]")]
     private static partial Regex Mark();
 }
 
-internal sealed record JudgedLetter(string Letter, string Diff);
+internal sealed record JudgedLetter(string Letter, string Text);

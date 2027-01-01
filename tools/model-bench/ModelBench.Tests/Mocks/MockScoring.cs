@@ -9,6 +9,8 @@ internal sealed class MockScoring : IDisposable
 {
     public const string Rubric = "Score every change from 1 to 5.";
 
+    public const string SpecRubric = "Score every spec from 1 to 5.";
+
     public const string ReferenceLine = "the reference's line";
 
     private readonly MockRepository _repository = MockRepository.Create("\n");
@@ -19,6 +21,7 @@ internal sealed class MockScoring : IDisposable
     {
         MockWriterPrompt.Write(Files);
         WriteBenchFile(file: "judge.md", text: Rubric);
+        WriteBenchFile(file: "judge-spec.md", text: SpecRubric);
         File.WriteAllText(Ticket.ReferenceDiff, CreateFileDiff(file: "src/Toolshed/Fee.cs", line: ReferenceLine));
     }
 
@@ -49,7 +52,21 @@ internal sealed class MockScoring : IDisposable
     public static string CreateDiffWorth(int points, string name) =>
         CreateFileDiff(file: "src/Toolshed/Fee.cs", line: $"// {name}, worth {points}");
 
+    public static string CreateSpecWorth(int points, string name) =>
+        $"# Late fee\n\n## Acceptance criteria\n- [ ] 1. The {name} fee, worth {points}.";
+
     public RunResult AddRun(string diff) => Add(diff, run => run);
+
+    public void AddSpecRun(string spec) => AddSpec(spec, run => run);
+
+    public void AddSpec(string spec, Func<SpecResult, SpecResult> change)
+    {
+        SpecResult run = change(CreateSpecResult(++_runs));
+        Setup setup = Setup.Parse(run.Setup);
+        string folder = Store.CreateEmptySpecRunFolder(run.Ticket, setup, run.Repeat, run.Place);
+        File.WriteAllText(Path.Combine(folder, ResultStore.SpecFile), spec);
+        Store.Save(run);
+    }
 
     public RunResult Add(string diff, Func<RunResult, RunResult> change)
     {
@@ -83,13 +100,20 @@ internal sealed class MockScoring : IDisposable
             _ => Task.FromResult(JudgeModel),
             new JudgeOptions(ResultsFolder, TimeSpan.FromMinutes(1), new Random(seed), Output)).RunAsync();
 
-    public IReadOnlyList<Score> ReadScores()
-    {
-        DirectoryInfo folder = new DirectoryInfo(Path.Combine(ResultsFolder, ScoreStore.FolderName));
-        IEnumerable<FileInfo> files =
-            folder.Exists ? folder.EnumerateFiles("*.json", SearchOption.AllDirectories) : [];
-        return [.. files.Select(file => Read(file.FullName))];
-    }
+    public Task<JudgeResult> JudgeSpecsAsync(int seed = 1) =>
+        new SpecJudge(
+            Files,
+            Sessions,
+            _ => Task.FromResult(JudgeModel),
+            new JudgeOptions(ResultsFolder, TimeSpan.FromMinutes(1), new Random(seed), Output)).RunAsync();
+
+    public IReadOnlyList<Score> ReadScores() => ReadStored<Score>(MockRepository.TicketName);
+
+    public IReadOnlyList<SpecScore> ReadSpecScores() =>
+        ReadStored<SpecScore>(Path.Combine(ScoreStore.SpecFolderName, MockRepository.TicketName));
+
+    public int ReadSpecPoints(string spec) =>
+        Assert.Single(ReadSpecScores(), score => score.SpecHash == ShownSpec.Of(spec).Hash).Points;
 
     public int ReadPoints(string diff) =>
         Assert.Single(ReadScores(), score => score.DiffHash == CodeChange.Of(diff).Hash).Points;
@@ -109,9 +133,19 @@ internal sealed class MockScoring : IDisposable
 
     private ResultStore Store => new ResultStore(ResultsFolder);
 
-    private static Score Read(string file)
+    private IReadOnlyList<T> ReadStored<T>(string scoreFolder)
+        where T : class
     {
-        Assert.True(JsonFile.TryRead(file, out Score? score));
+        DirectoryInfo folder =
+            new DirectoryInfo(Path.Combine(ResultsFolder, ScoreStore.FolderName, scoreFolder));
+        IEnumerable<FileInfo> files = folder.Exists ? folder.EnumerateFiles("*.json") : [];
+        return [.. files.Select(file => Read<T>(file.FullName))];
+    }
+
+    private static T Read<T>(string file)
+        where T : class
+    {
+        Assert.True(JsonFile.TryRead(file, out T? score));
         return score;
     }
 
@@ -135,4 +169,16 @@ internal sealed class MockScoring : IDisposable
             Usage: [],
             Place: BuildPlace.Local,
             RegradedFrom: "");
+
+    private SpecResult CreateSpecResult(int repeat) =>
+        new SpecResult(
+            Ticket: MockRepository.TicketName,
+            Tier: 2,
+            Setup: "haiku@low+skills-continuous",
+            Repeat: repeat,
+            Key: new RunKey(Ticket: RunKey.HashSpecTestTicket(Files, Ticket), Shared: "shared"),
+            Reason: FailReason.None,
+            Reply: null,
+            Usage: [],
+            Place: BuildPlace.Local);
 }
