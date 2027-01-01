@@ -12,8 +12,6 @@ public sealed record ReportInputs(
     IReadOnlyList<FindingMatch> Matches,
     CurrentCases CurrentCaseKeys)
 {
-    private const int ReviewsPerCase = 3;
-
     public IReadOnlyList<RunResult> ReferenceRuns { get; init; } = [];
 
     public IReadOnlyList<SpecResult> SpecReferenceRuns { get; init; } = [];
@@ -78,7 +76,7 @@ public sealed record ReportInputs(
     }
 
     private static int CountSpecReviewsDue(RepositoryFiles files) =>
-        Ticket.ReadAll(files.BenchFolder).Sum(ticket => SpecReviewCases.Of(ticket).Count) * ReviewsPerCase;
+        Ticket.ReadAll(files.BenchFolder).Sum(ticket => SpecReviewCases.Of(ticket).Count) * ReviewRuns.Repeats;
 
     private ReportInputs AddReferenceScores(RepositoryFiles files, string resultsFolder) => this with
     {

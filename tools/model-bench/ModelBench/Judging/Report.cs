@@ -94,7 +94,6 @@ public static class Report
         string specTest = SpecReport.Write(inputs);
         string specReviewTest = SpecReviewReport.Write(inputs);
         bool hasOtherParts = reviews.Length > 0 || specTest.Length > 0 || specReviewTest.Length > 0;
-        ReportInputs withSpecReviews = inputs with { Reviews = [.. inputs.Reviews, .. inputs.SpecReviews] };
         string[] blocks =
         [
             "# Model benchmark report",
@@ -107,7 +106,7 @@ public static class Report
             specTest,
             specReviewTest,
             .. FallbackNotes.ListRefused(inputs),
-            .. ReportCalls.Refused(withSpecReviews, isCurrent[true]),
+            .. ReportCalls.Refused(inputs, isCurrent[true]),
             .. ReportCalls.Holes(inputs.Holes),
         ];
         return string.Join("\n\n", blocks.Where(block => block.Length > 0)) + "\n";

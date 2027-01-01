@@ -2472,7 +2472,7 @@ Assert_spec_reviews_change_no_figure_of_the_review_test()
 
 - [ ] Commit `<KEY> Model benchmark: the spec review leaderboard`.
 
-As built (SFGR-696): the part is `## Spec review test`, after the spec test's. Its leaderboard takes the review test's columns from `Judging/Report.cs`, whose helpers it uses, and adds rank, score, reviews made of those due and tokens per review; the planted defects per case and the tokens per role and model follow it (criterion 56). The order is in `SpecReviewReport` until Task 76 moves it to `ReviewRanking`. The report also names the refused calls of spec reviews (criterion 15).
+As built (SFGR-696): the part is `## Spec review test`, after the spec test's. Its leaderboard takes the review test's columns from `Judging/Report.cs`, whose helpers it uses, and adds rank, score, reviews made of those due and tokens per review; the planted defects per case and the tokens per role and model follow it (criterion 56). The order is in `SpecReviewReport` until Task 76 moves it to `ReviewRanking`. The report also names the refused calls of spec reviews (criterion 15), so `Judging/ReportCalls.cs` changed too, and `Running/ReviewRuns.cs`, whose repeats say how many reviews are due.
 
 ### Task 75: The planted specs (criterion 54)
 
