@@ -2360,6 +2360,14 @@ Assert_the_approved_specs_mean_score_stands_under_the_leaderboard()
 - [ ] `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`. Where a hidden test fails on a new reference because of its spec, change the spec as the ticket rule of Task 68 says, have the user approve it, and make the reference again.
 - [ ] Commit `<KEY> Model benchmark: references from the approved specs`.
 
+Progress on 2027-01-01 (paused for the usage limit; continues when the coordinating session says so):
+
+- All 15 old references and 8 planted diffs are deleted.
+- New and stored: the references of 1-1, 1-2, 1-3, 2-1, 2-2, 2-3 and 3-3 (Fable cost 41.22 USD), and all 8 planted diffs.
+- `--self-test`: 1-1, 1-2, 1-3 and 3-3 are `Ready` with their review cases.
+- Guard: the transcripts of the seven runs showed no guard hole and no refused call. The two stopped runs (3-1, 3-2) showed none either.
+- Missing: the references of 3-1, 3-2, 4-1, 4-2, 4-3, 5-1, 5-2 and 5-3; the self-test of all 15; the guard check of the new runs; the fresh reviewer on the planted cases; the reviews and the PR.
+
 Tasks 70 to 75 build the spec review test. They need Tasks 64, 65 and 68, change nothing that a run's key takes, and are done before the stage 4 runs; the trial does not wait for them.
 Tasks 76 and 77 build the leaderboards of the code review test and the writing test. They change nothing a run's key takes either; 76 needs Task 74, and both are done before Task 36.
 
