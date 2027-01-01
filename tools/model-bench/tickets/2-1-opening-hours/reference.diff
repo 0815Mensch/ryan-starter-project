@@ -1,0 +1,340 @@
+diff --git a/src/Toolshed/OpeningHours.cs b/src/Toolshed/OpeningHours.cs
+new file mode 100644
+index 0000000..7db3357
+--- /dev/null
++++ b/src/Toolshed/OpeningHours.cs
+@@ -0,0 +1,89 @@
++using System.Globalization;
++
++namespace Toolshed;
++
++public sealed class OpeningHours
++{
++    private const char DayNameEnd = ' ';
++    private const char OpeningTimeEnd = '-';
++    private const string TimeFormat = "HH:mm";
++
++    private static readonly string[] LineBreaks = ["\r\n", "\n"];
++
++    private static readonly Dictionary<string, DayOfWeek> DaysByName = new(StringComparer.Ordinal)
++    {
++        ["Mon"] = DayOfWeek.Monday,
++        ["Tue"] = DayOfWeek.Tuesday,
++        ["Wed"] = DayOfWeek.Wednesday,
++        ["Thu"] = DayOfWeek.Thursday,
++        ["Fri"] = DayOfWeek.Friday,
++        ["Sat"] = DayOfWeek.Saturday,
++        ["Sun"] = DayOfWeek.Sunday,
++    };
++
++    private readonly Dictionary<DayOfWeek, OpeningTimes> _timesByDay;
++
++    private OpeningHours(Dictionary<DayOfWeek, OpeningTimes> timesByDay)
++    {
++        _timesByDay = timesByDay;
++    }
++
++    public static OpeningHours Parse(string text)
++    {
++        Dictionary<DayOfWeek, OpeningTimes> timesByDay = [];
++        foreach (OpeningDay openingDay in SplitIntoLines(text).Select(ParseLine))
++        {
++            timesByDay[openingDay.Day] = openingDay.Times;
++        }
++
++        return new OpeningHours(timesByDay);
++    }
++
++    public bool IsOpen(DayOfWeek day, TimeOnly time) =>
++        _timesByDay.TryGetValue(day, out OpeningTimes? times)
++        && times.Opening <= time
++        && time < times.Closing;
++
++    private static string[] SplitIntoLines(string text)
++    {
++        string[] lines = text.Split(LineBreaks, StringSplitOptions.None);
++        string afterLastLineBreak = lines[^1];
++        return afterLastLineBreak.Length == 0 ? lines[..^1] : lines;
++    }
++
++    private static OpeningDay ParseLine(string line, int lineIndex) =>
++        FindOpeningDay(line)
++        ?? throw new FormatException(
++            $"The opening hours have no opening day such as Mon 09:00-17:00 in line {lineIndex + 1}.");
++
++    private static OpeningDay? FindOpeningDay(string line)
++    {
++        if (line.Split(DayNameEnd) is [string dayName, string timesText]
++            && DaysByName.TryGetValue(dayName, out DayOfWeek day)
++            && FindOpeningTimes(timesText) is OpeningTimes openingTimes)
++        {
++            return new OpeningDay(day, openingTimes);
++        }
++
++        return null;
++    }
++
++    private static OpeningTimes? FindOpeningTimes(string timesText)
++    {
++        if (timesText.Split(OpeningTimeEnd) is [string openingText, string closingText]
++            && TryParseTime(openingText, out TimeOnly openingTime)
++            && TryParseTime(closingText, out TimeOnly closingTime))
++        {
++            return new OpeningTimes(Opening: openingTime, Closing: closingTime);
++        }
++
++        return null;
++    }
++
++    private static bool TryParseTime(string timeText, out TimeOnly parsedTime) =>
++        TimeOnly.TryParseExact(timeText, TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedTime);
++}
++
++internal sealed record OpeningDay(DayOfWeek Day, OpeningTimes Times);
++
++internal sealed record OpeningTimes(TimeOnly Opening, TimeOnly Closing);
+diff --git a/tests/Toolshed.Tests/OpeningHoursTests.cs b/tests/Toolshed.Tests/OpeningHoursTests.cs
+new file mode 100644
+index 0000000..721ca1e
+--- /dev/null
++++ b/tests/Toolshed.Tests/OpeningHoursTests.cs
+@@ -0,0 +1,239 @@
++using System.Globalization;
++
++namespace Toolshed.Tests;
++
++public class OpeningHoursTests
++{
++    private const string MondayLine = "Mon 09:00-17:00";
++    private const string TuesdayLine = "Tue 10:00-16:00";
++    private const string WednesdayLine = "Wed 11:00-15:00";
++    private const string WholeWeek =
++        "Thu 12:00-14:00\nMon 06:00-08:00\nSun 18:00-20:00\nTue 08:00-10:00\n"
++        + "Sat 16:00-18:00\nWed 10:00-12:00\nFri 14:00-16:00";
++    private const string TimeFormat = "HH:mm";
++    private const int MinutesPerDay = 24 * 60;
++
++    [Fact]
++    public void Assert_the_library_is_open_at_its_opening_time()
++    {
++        OpeningHours hours = OpeningHours.Parse(MondayLine);
++
++        Assert.True(hours.IsOpen(DayOfWeek.Monday, ParseTime("09:00")));
++    }
++
++    [Theory]
++    [InlineData("09:01")]
++    [InlineData("16:59")]
++    public void Assert_the_library_is_open_after_its_opening_and_before_its_closing_time(string time)
++    {
++        OpeningHours hours = OpeningHours.Parse(MondayLine);
++
++        Assert.True(hours.IsOpen(DayOfWeek.Monday, ParseTime(time)));
++    }
++
++    [Fact]
++    public void Assert_the_library_is_closed_at_its_closing_time()
++    {
++        OpeningHours hours = OpeningHours.Parse(MondayLine);
++
++        Assert.False(hours.IsOpen(DayOfWeek.Monday, ParseTime("17:00")));
++    }
++
++    [Theory]
++    [InlineData("17:01")]
++    [InlineData("23:59")]
++    [InlineData("08:59")]
++    [InlineData("00:00")]
++    public void Assert_the_library_is_closed_after_its_closing_and_before_its_opening_time(string time)
++    {
++        OpeningHours hours = OpeningHours.Parse(MondayLine);
++
++        Assert.False(hours.IsOpen(DayOfWeek.Monday, ParseTime(time)));
++    }
++
++    [Theory]
++    [InlineData(DayOfWeek.Tuesday)]
++    [InlineData(DayOfWeek.Wednesday)]
++    [InlineData(DayOfWeek.Thursday)]
++    [InlineData(DayOfWeek.Friday)]
++    [InlineData(DayOfWeek.Saturday)]
++    [InlineData(DayOfWeek.Sunday)]
++    public void Assert_the_library_is_closed_on_a_day_without_a_line(DayOfWeek dayWithoutLine)
++    {
++        OpeningHours hours = OpeningHours.Parse(MondayLine);
++
++        Assert.False(hours.IsOpen(dayWithoutLine, ParseTime("12:00")));
++    }
++
++    [Theory]
++    [InlineData(DayOfWeek.Monday, "06:00", "07:59")]
++    [InlineData(DayOfWeek.Tuesday, "08:00", "09:59")]
++    [InlineData(DayOfWeek.Wednesday, "10:00", "11:59")]
++    [InlineData(DayOfWeek.Thursday, "12:00", "13:59")]
++    [InlineData(DayOfWeek.Friday, "14:00", "15:59")]
++    [InlineData(DayOfWeek.Saturday, "16:00", "17:59")]
++    [InlineData(DayOfWeek.Sunday, "18:00", "19:59")]
++    public void Assert_each_day_of_a_whole_week_is_open_in_its_own_hours(
++        DayOfWeek day,
++        string openingTime,
++        string lastOpenMinute)
++    {
++        OpeningHours hours = OpeningHours.Parse(WholeWeek);
++
++        Assert.True(hours.IsOpen(day, ParseTime(openingTime)));
++        Assert.True(hours.IsOpen(day, ParseTime(lastOpenMinute)));
++    }
++
++    [Fact]
++    public void Assert_the_times_00_00_and_23_59_are_read()
++    {
++        OpeningHours hours = OpeningHours.Parse("Sun 00:00-23:59");
++
++        Assert.True(hours.IsOpen(DayOfWeek.Sunday, ParseTime("00:00")));
++        Assert.True(hours.IsOpen(DayOfWeek.Sunday, ParseTime("23:58")));
++        Assert.False(hours.IsOpen(DayOfWeek.Sunday, ParseTime("23:59")));
++    }
++
++    [Theory]
++    [InlineData(MondayLine + "\r\n" + TuesdayLine)]
++    [InlineData(MondayLine + "\r\n" + TuesdayLine + "\r\n")]
++    public void Assert_lines_ending_with_CR_LF_are_read_like_lines_ending_with_LF(string textWithCrLf)
++    {
++        OpeningHours hours = OpeningHours.Parse(textWithCrLf);
++
++        Assert.Equal(ListOpenMinutes(OpeningHours.Parse(MondayLine + "\n" + TuesdayLine)), ListOpenMinutes(hours));
++    }
++
++    [Theory]
++    [InlineData(MondayLine + "\r\n" + TuesdayLine + "\n" + WednesdayLine)]
++    [InlineData(MondayLine + "\n" + TuesdayLine + "\r\n" + WednesdayLine)]
++    public void Assert_each_line_ending_of_a_text_with_both_is_read_on_its_own(string textWithBothEndings)
++    {
++        OpeningHours hours = OpeningHours.Parse(textWithBothEndings);
++
++        Assert.Equal(
++            ListOpenMinutes(OpeningHours.Parse(MondayLine + "\n" + TuesdayLine + "\n" + WednesdayLine)),
++            ListOpenMinutes(hours));
++    }
++
++    [Theory]
++    [InlineData(MondayLine + "\r" + TuesdayLine)]
++    [InlineData(MondayLine + "\r")]
++    public void Assert_a_CR_without_LF_ends_no_line(string textWithLoneCr)
++    {
++        AssertLineIsRefused(textWithLoneCr, expectedLine: "line 1");
++    }
++
++    [Theory]
++    [InlineData(MondayLine + "\n")]
++    [InlineData(MondayLine + "\r\n")]
++    public void Assert_one_line_break_after_the_last_line_starts_no_further_line(string textWithLineBreakAtEnd)
++    {
++        OpeningHours hours = OpeningHours.Parse(textWithLineBreakAtEnd);
++
++        Assert.Equal(ListOpenMinutes(OpeningHours.Parse(MondayLine)), ListOpenMinutes(hours));
++    }
++
++    [Theory]
++    [InlineData(MondayLine + "\n\n")]
++    [InlineData(MondayLine + "\r\n\r\n")]
++    public void Assert_a_second_line_break_after_the_last_line_is_refused_as_an_empty_line(string text)
++    {
++        AssertLineIsRefused(text, expectedLine: "line 2");
++    }
++
++    [Fact]
++    public void Assert_the_empty_text_is_closed_all_week()
++    {
++        OpeningHours hours = OpeningHours.Parse(string.Empty);
++
++        Assert.Empty(ListOpenMinutes(hours));
++    }
++
++    [Theory]
++    [InlineData("\n")]
++    [InlineData("\r\n")]
++    public void Assert_a_text_of_only_a_line_break_is_refused_as_one_empty_line(string onlyLineBreak)
++    {
++        AssertLineIsRefused(onlyLineBreak, expectedLine: "line 1");
++    }
++
++    [Theory]
++    [InlineData("closed\n" + TuesdayLine + "\n" + WednesdayLine, "line 1")]
++    [InlineData(MondayLine + "\nclosed\n" + WednesdayLine, "line 2")]
++    [InlineData(MondayLine + "\n" + TuesdayLine + "\nclosed", "line 3")]
++    [InlineData(MondayLine + "\r\n" + TuesdayLine + "\r\nclosed\r\n", "line 3")]
++    public void Assert_a_line_that_is_no_opening_day_is_refused_with_its_number(string text, string expectedLine)
++    {
++        AssertLineIsRefused(text, expectedLine);
++    }
++
++    [Theory]
++    [InlineData("mon 09:00-17:00")]
++    [InlineData("MON 09:00-17:00")]
++    [InlineData("Monday 09:00-17:00")]
++    [InlineData("Mo 09:00-17:00")]
++    [InlineData("1 09:00-17:00")]
++    [InlineData(" " + MondayLine)]
++    [InlineData("Mon  09:00-17:00")]
++    [InlineData("Mon 09:00 - 17:00")]
++    [InlineData(MondayLine + " ")]
++    [InlineData("Mon\t09:00-17:00")]
++    [InlineData("Mon 09:00-24:00")]
++    [InlineData("Mon 09:60-17:00")]
++    [InlineData("Mon 9:00-17:00")]
++    [InlineData("Mon 09:00-17:0")]
++    [InlineData("Mon 0900-1700")]
++    [InlineData("Mon 09.00-17.00")]
++    [InlineData("Mon 09:00:00-17:00")]
++    [InlineData("Mon ０９:００-17:00")]
++    [InlineData("Mon 09:00+17:00")]
++    [InlineData("Mon 09:00-12:00-17:00")]
++    [InlineData("Mon 09:00-")]
++    [InlineData("Mon 09:00")]
++    [InlineData("Mon")]
++    [InlineData("09:00-17:00")]
++    [InlineData(MondayLine + " " + WednesdayLine)]
++    public void Assert_a_line_that_differs_from_an_opening_day_is_refused(string differingLine)
++    {
++        AssertLineIsRefused($"{TuesdayLine}\n{differingLine}", expectedLine: "line 2");
++    }
++
++    [Theory]
++    [InlineData(MondayLine + "\n\n" + WednesdayLine)]
++    [InlineData(MondayLine + "\r\n\r\n" + WednesdayLine)]
++    public void Assert_an_empty_line_between_two_lines_is_refused_with_its_number(string textWithEmptyLine)
++    {
++        AssertLineIsRefused(textWithEmptyLine, expectedLine: "line 2");
++    }
++
++    [Fact]
++    public void Assert_the_first_of_two_refused_lines_is_named()
++    {
++        FormatException error = Assert.Throws<FormatException>(
++            () => OpeningHours.Parse(MondayLine + "\nclosed\nshut"));
++
++        Assert.Contains("line 2", error.Message, StringComparison.Ordinal);
++        Assert.DoesNotContain("line 3", error.Message, StringComparison.Ordinal);
++    }
++
++    private static TimeOnly ParseTime(string time) =>
++        TimeOnly.ParseExact(time, TimeFormat, CultureInfo.InvariantCulture);
++
++    private static void AssertLineIsRefused(string text, string expectedLine)
++    {
++        FormatException error = Assert.Throws<FormatException>(() => OpeningHours.Parse(text));
++
++        Assert.Contains(expectedLine, error.Message, StringComparison.Ordinal);
++    }
++
++    private static WeekMinute[] ListOpenMinutes(OpeningHours hours) =>
++        [.. ListEveryMinuteOfTheWeek().Where(minute => hours.IsOpen(minute.Day, minute.Time))];
++
++    private static IEnumerable<WeekMinute> ListEveryMinuteOfTheWeek() =>
++        Enum.GetValues<DayOfWeek>().SelectMany(day =>
++            Enumerable.Range(start: 0, count: MinutesPerDay)
++                .Select(minuteOfDay => new WeekMinute(day, TimeOnly.MinValue.AddMinutes(minuteOfDay))));
++
++    private sealed record WeekMinute(DayOfWeek Day, TimeOnly Time);
++}
