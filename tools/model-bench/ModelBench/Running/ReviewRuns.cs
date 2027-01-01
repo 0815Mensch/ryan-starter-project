@@ -86,6 +86,7 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewRunSteps steps)
         string folder = _steps.Store.Folder(planned.Slot, Place);
         ResultStore.EmptyRun(folder);
         using RunRecord record = new RunRecord(folder);
+        string judgedBy = _steps.ReadJudgedBy(planned.Setup);
         ReviewOutcome outcome = await _steps.ReviewAsync(planned, record);
         return outcome switch
         {
@@ -94,9 +95,10 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewRunSteps steps)
                     planned,
                     key,
                     record,
-                    new Answer(reviewed.Verdict, _steps.Reviewer.Reply, FailReason.None)),
+                    new Answer(reviewed.Verdict, _steps.Reviewer.Reply, FailReason.None, judgedBy)),
             Ended { Why: ModelFailed failed } =>
-                await StoreAsync(planned, key, record, new Answer(ReviewVerdict.None, Text: "", failed.Reason)),
+                await StoreAsync(
+                    planned, key, record, new Answer(ReviewVerdict.None, Text: "", failed.Reason, judgedBy)),
             Ended { Why: UsageLimited limited } =>
                 await KeepTranscriptAsync(folder, record, new Limited(limited.ResetsAt)),
             Ended { Why: GuardHole hole } =>
@@ -131,6 +133,7 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewRunSteps steps)
             FirstRequest = record.Totals.FirstRequest,
             LaunchSurfaces = record.Totals.LaunchSurfaces,
             Flags = record.Flags,
+            JudgedBy = answer.JudgedBy,
         };
         _steps.Store.Save(result);
         return new Kept(result);
@@ -148,7 +151,7 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewRunSteps steps)
         return step;
     }
 
-    private sealed record Answer(ReviewVerdict Verdict, string Text, FailReason Reason);
+    private sealed record Answer(ReviewVerdict Verdict, string Text, FailReason Reason, string JudgedBy);
 
     private abstract record ReviewStep(string Summary);
 
@@ -169,6 +172,7 @@ internal sealed record ReviewRunSteps(
     bool IsOfSpec,
     Func<Ticket, IEnumerable<ReviewCase>> CasesOf,
     Func<RunKey, PlannedReview, RunKey> CreateKey,
+    Func<Setup, string> ReadJudgedBy,
     Func<PlannedReview, RunRecord, Task<ReviewOutcome>> ReviewAsync);
 
 internal sealed record PlannedReview(Ticket Ticket, ReviewCase Case, Setup Setup, int Repeat)

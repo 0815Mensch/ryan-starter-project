@@ -18,6 +18,7 @@ public sealed class SpecReviewTest
             IsOfSpec: true,
             CasesOf: SpecReviewCases.Of,
             CreateKey: (setupKey, planned) => SpecReview.CreateKey(setupKey, planned.Case),
+            ReadJudgedBy: _ => "",
             ReviewAsync: (planned, record) =>
                 review.RunAsync(planned.Ticket, planned.Case, planned.Setup, record)));
     }

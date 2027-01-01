@@ -90,14 +90,14 @@ public sealed class FindingMatchesTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_findings_on_a_clean_case_are_unmatched_without_a_judge_call()
+    public async Task Assert_findings_on_a_clean_case_are_unmatched_without_a_matching_call()
     {
         ReviewResult review = Save(caseName: "clean", findings: Named);
 
         await MatchAsync();
 
         Assert.Empty(_sessions.Requests);
-        JudgedReview judged = JudgedReview.Of(review, new Planted.None(), Matches);
+        JudgedReview judged = JudgedReview.Of(review, new Planted.None(), Matches, CleanChecks.None);
         Assert.Equal([FindingAnswer.NotNamed], judged.Answers);
     }
 
@@ -142,7 +142,11 @@ public sealed class FindingMatchesTests : IDisposable
         await MatchAsync();
 
         Assert.Empty(_sessions.Requests);
-        JudgedReview judged = JudgedReview.Of(review, new Planted.Defect(MockRepository.PlantedLine), Matches);
+        JudgedReview judged = JudgedReview.Of(
+            review,
+            new Planted.Defect(MockRepository.PlantedLine),
+            Matches,
+            CleanChecks.None);
         Assert.Empty(judged.Answers);
     }
 
@@ -213,8 +217,8 @@ public sealed class FindingMatchesTests : IDisposable
 
         string report = Report.Write(ReportInputs.Read(_repository.Files, ResultsFolder));
 
-        Assert.Contains("| haiku@low | 2/6 | 1 | 1/3 | 1 | 0 |", report, StringComparison.Ordinal);
-        Assert.Contains("| haiku@low+skills | 3/6 | 0 | 0/3 | 0 | 0 |", report, StringComparison.Ordinal);
+        Assert.Contains("| haiku@low | 2/6 | 1 | 0/3 | 0/3 | 1 | 1 |", report, StringComparison.Ordinal);
+        Assert.Contains("| haiku@low+skills | 3/6 | 0 | 0/3 | 0/3 | 0 | 0 |", report, StringComparison.Ordinal);
         Assert.Contains($"| {_ticket.Name} planted-1 | 2/3 |", report, StringComparison.Ordinal);
         Assert.DoesNotContain("not run", report, StringComparison.Ordinal);
         Assert.DoesNotContain("No results to show.", report, StringComparison.Ordinal);

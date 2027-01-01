@@ -18,6 +18,19 @@ internal static class MockSkills
 
     public const string StartedTool = "tools/wait-job/WaitJob.cs";
 
+    public static readonly IReadOnlyList<string> ReviewRuleFiles =
+    [
+        ".claude/skills/review-pass/SKILL.md",
+        ".claude/skills/review-pass/kinds.md",
+        ".claude/skills/coding-guidelines/SKILL.md",
+        ".claude/skills/coding-guidelines/clean-csharp.md",
+        ".claude/skills/coding-guidelines/clean-shell.md",
+        ".claude/skills/coding-guidelines/clean-python.md",
+        ".claude/skills/writing-code-well/SKILL.md",
+        ".claude/skills/spec-driven-development/SKILL.md",
+        ".claude/skills/reviewing-work/SKILL.md",
+    ];
+
     private static readonly RepositoryFiles Real = new RepositoryFiles(Fixture.Locate("../../../../.."));
 
     public static void Write(RepositoryFiles files)
@@ -29,6 +42,11 @@ internal static class MockSkills
         TestFile.Write(Path.Combine(files.Root, "tools/wait-job/packages.lock.json"), "{}\n");
         TestFile.Write(Path.Combine(files.Root, PullRequestTool), "// asks GitHub\n");
         TestFile.Write(Path.Combine(files.Root, "tools/shared/GitHub.cs"), "// shared\n");
+        foreach (string file in ReviewRuleFiles)
+        {
+            TestFile.Write(Path.Combine(files.Root, file), $"Rules of {file}.\n");
+        }
+
         CopyReal(files, ".githooks/install");
         CopyReal(files, ".githooks/pre-push");
         WriteBrief(files);

@@ -44,6 +44,7 @@ public sealed class ReviewTest
             IsOfSpec: false,
             CasesOf: ReviewCases.Of,
             CreateKey: CreateKey,
+            ReadJudgedBy: setup => ReviewRules.Read(bench.Files, setup),
             ReviewAsync: ReviewAsync));
         _fallback = new ReviewFallback(bench.Files, bench.ResultsFolder);
     }
