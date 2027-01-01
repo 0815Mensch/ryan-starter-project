@@ -3130,7 +3130,7 @@ A small change: this task is its short plan.
 
 - [ ] **Step 1:** Failing tests:
   - `SpecTestCommandTests`: `Assert_every_spec_test_also_runs_the_reference_contestant_on_the_same_tickets_and_repeats` (its sessions come after those of the named setups), `Assert_a_named_reference_contestant_runs_once`.
-  - `SpecLeaderboardTests`: `Assert_a_fable_writers_row_is_marked_as_a_reference_contestant` (a `fable` and a `claude-fable-` writer), `Assert_a_leaderboard_without_a_fable_writer_has_no_reference_line` (also with a setup that Fable only reviews).
+  - `SpecLeaderboardTests`: `Assert_a_fable_writers_row_is_marked_as_a_reference_contestant` (a `fable` and a `claude-fable-` writer), `Assert_a_leaderboard_without_a_fable_writer_has_no_reference_line` (also with a setup that Fable only reviews: no line and no mark).
 - [ ] **Step 2:** The code, until they pass.
 - [ ] **Step 3:** README, "The spec test" and "The report".
 - [ ] **Step 4:** commit `SFGR-694: Fable is a reference contestant of the spec test`.
