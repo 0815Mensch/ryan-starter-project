@@ -567,12 +567,15 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 ### Writing leaderboard
 **57.**
 
-- Given the report (`--report`), then above the writing test's tables per setup and tier stands one leaderboard, of the setups with skills. Under it, only where a fallback ran (criterion 61), stands a table of the runs without skills: the same columns without a rank, its counted runs the passed runs, its rows by name. Either is left out while it has no run.
+- Given the report (`--report`), then above the writing test's tables per setup and tier stands one leaderboard, of the setups with skills. Under it, only where a fallback ran (criterion 61), stands a table of the runs without skills: the same columns without a rank and without the score, its counted runs the passed runs, its rows by name. Either is left out while it has no run.
 - One row per setup and place, and per key as in the tables: runs that differ are never added up (criterion 11).
 - Its runs are repeats 1 to 3 of the tiers the setup's ladder reaches: tier 1 up to the first tier not passed, else tier 5 (criterion 5). A run of a named ticket on a higher tier, or a further repeat, adds nothing.
-- The leaderboard's rows are ordered by most counted runs (passed and followed the workflow, criterion 41), then by fewest tokens over the counted runs alone (input, output, cache write and cache read of every role added up), then by name.
+- The leaderboard's rows are ordered by most counted runs (passed and followed the workflow, criterion 41), then by the score, then by fewest tokens over the counted runs alone (input, output, cache write and cache read of every role added up), then by name.
+- The score is the mean of the judge's blind code scores (criterion 14) of the counted runs; a passed run that is not counted adds none. A score counts only if the same model scored the reference, as in the tables.
+- Among setups with equal counted runs, a tie group starts at the best score not yet placed and holds every score within 0.3 of it (exactly 0.3 too). The next score below starts the next group: ties do not chain.
 - A setup whose ladder is not finished, so that a run of those tiers is missing, stands below the ranked ones without a rank. Runs of the screen and the finals alone leave a setup there.
-- A row shows the rank, setup, place, counted runs of runs made, the highest tier passed, the tokens per counted run and the key (shortened, as the tables show it).
+- A setup with a counted run not yet scored (`--judge` not run, or it left the run's ticket out) stands there too. The setups without a rank are ordered by most counted runs, then fewest tokens, then name: no score orders them.
+- A row shows the rank, setup, place, counted runs of runs made, the score (`-` without a counted run; `- (6 of 7 scored)` while one is not scored), the highest tier passed, the tokens per counted run and the key (shortened, as the tables show it).
 - It names no winner and changes no grade, ladder, recorded winner, screen order or finals. The reports of `--wrappers-skills` and `--finals` have no such leaderboard.
 
 ### Writer with skills

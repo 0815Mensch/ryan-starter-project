@@ -6,10 +6,11 @@ Part of the [model-bench spec](spec.md): the reference, the judge, the report an
 
 - The judge is not told which change is the reference. It scores every change, the reference too, against a solution it would accept unchanged (29 Dec 2026, SFGR-560).
 - The writing test and the code review test each have an ordered leaderboard too, like the spec test and the spec review test (31 Dec 2026, SFGR-620). The code review one is ordered as the spec review one; the writing one as the wrappers are (criterion 21), as far as that applies. Winners, screen and finals stay as they are.
+- "The writing leaderboard orders by counted runs, then the judge's blind score, then fewer tokens." "Scores within 0.3 of the best score of a tie group count as a tie." The other leaderboards and the screen order stay (1 Jan 2027, SFGR-685). It replaces the writing leaderboard's order of the decision above.
 
 ## Assumptions, for the owner to change
 
-- The writing leaderboard orders setups by counted runs, then fewer tokens; the rule of criterion 21 on free wrappers does not apply to setups. No order of the full run existed before. It counts only the tiers the ladder reaches, and a setup whose ladder is not finished has no rank.
+- The writing leaderboard orders setups by counted runs, then the judge's blind code score, then fewer tokens; the rule of criterion 21 on free wrappers does not apply to setups. The score of a setup is the mean over its counted runs. A tie group starts at the best score not yet placed, among setups with equal counted runs, and holds every score within 0.3 of it. It counts only the tiers the ladder reaches, and a setup whose ladder is not finished has no rank. A setup with a counted run not yet scored has no rank either, so that a score of part of its runs places no setup; setups without a rank are ordered by counted runs, then fewer tokens.
 - In every leaderboard the tokens are all four kinds added up (input, output, cache write and cache read), since a Claude session reads much of its input from the cache. Each report has its own leaderboards; the comparison puts the rows of both parts of the full run into one order by the same rule.
 - A run that passed but did not follow the workflow still passes its tier (criterion 5): the flag decides rankings only.
 
@@ -29,4 +30,4 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 
 ### Writing leaderboard
 Number 57 follows criterion 56.
-- [ ] 57. Given the report, then one leaderboard of the writing test shows one row per setup with skills and place, ordered by counted runs of repeats 1 to 3 (passed and followed the workflow), then by fewer tokens over the counted runs. A setup whose ladder is not finished has no rank. Only where a fallback ran (criterion 61), its runs without skills stand apart, in no order and without a rank. It names no winner and changes no recorded winner, screen order or finals.
+- [ ] 57. Given the report, then one leaderboard of the writing test shows one row per setup with skills and place, ordered by counted runs of repeats 1 to 3 (passed and followed the workflow), then by the judge's blind code score (criterion 14), the mean over the counted runs, where scores within 0.3 of the best score of a tie group tie, then by fewer tokens over the counted runs. It shows that score. A setup whose ladder is not finished, or with a counted run not yet scored, has no rank and stands below the ranked ones, by counted runs, then fewer tokens. Only where a fallback ran (criterion 61), its runs without skills stand apart, in no order and without a rank. It names no winner and changes no recorded winner, screen order or finals.
