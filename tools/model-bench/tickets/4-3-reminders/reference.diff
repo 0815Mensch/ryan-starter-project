@@ -1,0 +1,414 @@
+diff --git a/src/Toolshed/IReminderChannel.cs b/src/Toolshed/IReminderChannel.cs
+new file mode 100644
+index 0000000..8e3f935
+--- /dev/null
++++ b/src/Toolshed/IReminderChannel.cs
+@@ -0,0 +1,6 @@
++namespace Toolshed;
++
++public interface IReminderChannel
++{
++    bool TrySend(string memberId, string toolId);
++}
+diff --git a/src/Toolshed/Loan.cs b/src/Toolshed/Loan.cs
+index bce9eb9..ad277fe 100644
+--- a/src/Toolshed/Loan.cs
++++ b/src/Toolshed/Loan.cs
+@@ -1,6 +1,9 @@
+ namespace Toolshed;
+ 
+-public record Loan(string ToolId, string MemberId, DateOnly Borrowed, DateOnly Due, ReturnState State);
++public record Loan(string ToolId, string MemberId, DateOnly Borrowed, DateOnly Due, ReturnState State)
++{
++    public bool IsOverdueOn(DateOnly today) => State is ReturnState.Open && Due < today;
++}
+ 
+ public abstract record ReturnState
+ {
+diff --git a/src/Toolshed/OverdueList.cs b/src/Toolshed/OverdueList.cs
+index 46a6e86..c6d6278 100644
+--- a/src/Toolshed/OverdueList.cs
++++ b/src/Toolshed/OverdueList.cs
+@@ -5,6 +5,6 @@ public class OverdueList(TimeProvider clock)
+     public IReadOnlyList<Loan> Of(IEnumerable<Loan> loans)
+     {
+         DateOnly today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+-        return [.. loans.Where(loan => loan.State is ReturnState.Open && loan.Due < today)];
++        return [.. loans.Where(loan => loan.IsOverdueOn(today))];
+     }
+ }
+diff --git a/src/Toolshed/ReminderService.cs b/src/Toolshed/ReminderService.cs
+new file mode 100644
+index 0000000..0204b7e
+--- /dev/null
++++ b/src/Toolshed/ReminderService.cs
+@@ -0,0 +1,47 @@
++namespace Toolshed;
++
++public class ReminderService(IReminderChannel channel)
++{
++    private const int TriesForEachLoan = 3;
++
++    private readonly HashSet<LoanIdentity> _remindedLoans = [];
++
++    public void SendOverdue(IEnumerable<Loan> loans, DateOnly today)
++    {
++        foreach (Loan loan in loans.Where(loan => loan.IsOverdueOn(today)))
++        {
++            RemindUnlessReminded(loan);
++        }
++    }
++
++    private void RemindUnlessReminded(Loan loan)
++    {
++        LoanIdentity loanIdentity = new LoanIdentity(
++            ToolId: loan.ToolId,
++            MemberId: loan.MemberId,
++            Borrowed: loan.Borrowed);
++        if (_remindedLoans.Contains(loanIdentity))
++        {
++            return;
++        }
++
++        bool wasSent = TrySendUpToTheLimit(loan);
++        if (wasSent)
++        {
++            _remindedLoans.Add(loanIdentity);
++        }
++    }
++
++    private bool TrySendUpToTheLimit(Loan loan)
++    {
++        bool wasSent = false;
++        for (int triesMade = 0; triesMade < TriesForEachLoan && !wasSent; triesMade++)
++        {
++            wasSent = channel.TrySend(memberId: loan.MemberId, toolId: loan.ToolId);
++        }
++
++        return wasSent;
++    }
++
++    private sealed record LoanIdentity(string ToolId, string MemberId, DateOnly Borrowed);
++}
+diff --git a/tests/Toolshed.Tests/LendingFixture.cs b/tests/Toolshed.Tests/LendingFixture.cs
+index 8d1e49e..df05282 100644
+--- a/tests/Toolshed.Tests/LendingFixture.cs
++++ b/tests/Toolshed.Tests/LendingFixture.cs
+@@ -13,6 +13,12 @@ public static class LendingFixture
+     public const int NoOpenLoans = 0;
+ 
+     public static readonly DateOnly StartDay = new DateOnly(year: 2026, month: 3, day: 2);
++    public static readonly Loan AdasDrillLoan = new Loan(
++        ToolId: DrillId,
++        MemberId: AdaId,
++        Borrowed: StartDay,
++        Due: StartDay.AddDays(LoanRegister.LoanDays),
++        State: new ReturnState.Open());
+ 
+     public static MemberList CreateMembers()
+     {
+diff --git a/tests/Toolshed.Tests/OverdueListTests.cs b/tests/Toolshed.Tests/OverdueListTests.cs
+index 9d91c64..3a00f7e 100644
+--- a/tests/Toolshed.Tests/OverdueListTests.cs
++++ b/tests/Toolshed.Tests/OverdueListTests.cs
+@@ -2,7 +2,6 @@ namespace Toolshed.Tests;
+ 
+ public class OverdueListTests
+ {
+-    private static readonly DateOnly Borrowed = LendingFixture.StartDay;
+     private static readonly DateTimeOffset NoonOnTheDayBorrowed = new DateTimeOffset(
+         year: 2026, month: 3, day: 2, hour: 12, minute: 0, second: 0, offset: TimeSpan.Zero);
+     private static readonly DateTimeOffset NoonOnTheDayAfterDue = new DateTimeOffset(
+@@ -11,7 +10,7 @@ public class OverdueListTests
+     [Fact]
+     public void Assert_a_loan_past_due_is_overdue()
+     {
+-        Loan loan = OpenLoan();
++        Loan loan = LendingFixture.AdasDrillLoan;
+         OverdueList overdue = new OverdueList(new MockClock(NoonOnTheDayAfterDue));
+ 
+         IReadOnlyList<Loan> result = overdue.Of([loan]);
+@@ -24,7 +23,7 @@ public class OverdueListTests
+     {
+         OverdueList overdue = new OverdueList(new MockClock(NoonOnTheDayBorrowed));
+ 
+-        IReadOnlyList<Loan> result = overdue.Of([OpenLoan()]);
++        IReadOnlyList<Loan> result = overdue.Of([LendingFixture.AdasDrillLoan]);
+ 
+         Assert.Empty(result);
+     }
+@@ -32,7 +31,8 @@ public class OverdueListTests
+     [Fact]
+     public void Assert_a_returned_loan_is_not_overdue()
+     {
+-        Loan returned = OpenLoan() with { State = new ReturnState.ReturnedOn(Borrowed.AddDays(LoanRegister.LoanDays)) };
++        Loan loan = LendingFixture.AdasDrillLoan;
++        Loan returned = loan with { State = new ReturnState.ReturnedOn(loan.Due) };
+         OverdueList overdue = new OverdueList(new MockClock(NoonOnTheDayAfterDue));
+ 
+         IReadOnlyList<Loan> result = overdue.Of([returned]);
+@@ -40,13 +40,6 @@ public class OverdueListTests
+         Assert.Empty(result);
+     }
+ 
+-    private static Loan OpenLoan() => new Loan(
+-        ToolId: LendingFixture.DrillId,
+-        MemberId: LendingFixture.AdaId,
+-        Borrowed: Borrowed,
+-        Due: Borrowed.AddDays(LoanRegister.LoanDays),
+-        State: new ReturnState.Open());
+-
+     private sealed class MockClock(DateTimeOffset utcNow) : TimeProvider
+     {
+         public override DateTimeOffset GetUtcNow() => utcNow;
+diff --git a/tests/Toolshed.Tests/ReminderServiceTests.cs b/tests/Toolshed.Tests/ReminderServiceTests.cs
+new file mode 100644
+index 0000000..3835988
+--- /dev/null
++++ b/tests/Toolshed.Tests/ReminderServiceTests.cs
+@@ -0,0 +1,245 @@
++namespace Toolshed.Tests;
++
++public class ReminderServiceTests
++{
++    private const string SawId = "saw-1";
++    private const int TriesForEachLoan = 3;
++    private const int OneFailingTry = 1;
++    private const int TwoFailingTries = 2;
++
++    private static readonly Loan AdasDrillLoan = LendingFixture.AdasDrillLoan;
++    private static readonly DateOnly Due = AdasDrillLoan.Due;
++    private static readonly DateOnly DayAfterDue = DayAfter(Due);
++    private static readonly DateOnly TwoDaysAfterDue = DayAfter(DayAfterDue);
++    private static readonly Loan BensDrillLoan = AdasDrillLoan with { MemberId = LendingFixture.BenId };
++    private static readonly Loan AdasLadderLoan = AdasDrillLoan with { ToolId = LendingFixture.LadderId };
++    private static readonly Loan AdasSawLoan = AdasDrillLoan with { ToolId = SawId };
++    private static readonly Reminder AdaAboutTheDrill = new Reminder(
++        MemberId: LendingFixture.AdaId,
++        ToolId: LendingFixture.DrillId);
++    private static readonly Reminder BenAboutTheDrill = new Reminder(
++        MemberId: LendingFixture.BenId,
++        ToolId: LendingFixture.DrillId);
++    private static readonly Reminder AdaAboutTheLadder = new Reminder(
++        MemberId: LendingFixture.AdaId,
++        ToolId: LendingFixture.LadderId);
++    private static readonly Reminder AdaAboutTheSaw = new Reminder(MemberId: LendingFixture.AdaId, ToolId: SawId);
++
++    private readonly MockChannel _channel = new MockChannel();
++    private readonly ReminderService _service;
++
++    public ReminderServiceTests()
++    {
++        _service = new ReminderService(_channel);
++    }
++
++    [Fact]
++    public void Assert_an_overdue_loan_is_reminded_once_with_its_member_and_tool()
++    {
++        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
++
++        Assert.Equal([AdaAboutTheDrill], _channel.Tries);
++    }
++
++    [Fact]
++    public void Assert_a_loan_due_today_is_not_reminded()
++    {
++        _service.SendOverdue([AdasDrillLoan], today: Due);
++
++        Assert.Empty(_channel.Tries);
++    }
++
++    [Fact]
++    public void Assert_a_loan_due_tomorrow_is_not_reminded()
++    {
++        _service.SendOverdue([AdasDrillLoan], today: DayBefore(Due));
++
++        Assert.Empty(_channel.Tries);
++    }
++
++    [Fact]
++    public void Assert_a_returned_loan_is_not_reminded()
++    {
++        _service.SendOverdue([ReturnedOn(AdasDrillLoan, Due)], today: DayAfterDue);
++
++        Assert.Empty(_channel.Tries);
++    }
++
++    [Fact]
++    public void Assert_a_loan_due_after_the_day_on_the_clock_is_reminded_when_today_is_later()
++    {
++        DateOnly dueInAFarYear = new DateOnly(year: 2999, month: 3, day: 16);
++
++        _service.SendOverdue([AdasDrillLoan with { Due = dueInAFarYear }], today: DayAfter(dueInAFarYear));
++
++        Assert.Equal([AdaAboutTheDrill], _channel.Tries);
++    }
++
++    [Fact]
++    public void Assert_a_reminded_loan_is_not_reminded_again()
++    {
++        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
++
++        _service.SendOverdue([AdasDrillLoan], today: TwoDaysAfterDue);
++
++        Assert.Equal([AdaAboutTheDrill], _channel.Tries);
++    }
++
++    [Fact]
++    public void Assert_a_reminded_loan_with_another_due_day_is_not_reminded_again()
++    {
++        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
++
++        _service.SendOverdue([AdasDrillLoan with { Due = DayAfterDue }], today: TwoDaysAfterDue);
++
++        Assert.Equal([AdaAboutTheDrill], _channel.Tries);
++    }
++
++    [Fact]
++    public void Assert_a_loan_of_another_member_from_the_same_day_is_reminded_too()
++    {
++        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
++
++        _service.SendOverdue([BensDrillLoan], today: DayAfterDue);
++
++        Assert.Equal([AdaAboutTheDrill, BenAboutTheDrill], _channel.Tries);
++    }
++
++    [Fact]
++    public void Assert_a_loan_of_another_tool_from_the_same_day_is_reminded_too()
++    {
++        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
++
++        _service.SendOverdue([AdasLadderLoan], today: DayAfterDue);
++
++        Assert.Equal([AdaAboutTheDrill, AdaAboutTheLadder], _channel.Tries);
++    }
++
++    [Fact]
++    public void Assert_a_new_loan_of_the_same_member_is_reminded_too()
++    {
++        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
++        Loan newLoan = BorrowAgainAfterTheReturn(AdasDrillLoan, memberId: LendingFixture.AdaId);
++
++        _service.SendOverdue([ReturnedOn(AdasDrillLoan, DayAfterDue), newLoan], today: DayAfter(newLoan.Due));
++
++        Assert.Equal([AdaAboutTheDrill, AdaAboutTheDrill], _channel.Tries);
++    }
++
++    [Fact]
++    public void Assert_a_new_loan_of_another_member_is_reminded_too()
++    {
++        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
++        Loan newLoan = BorrowAgainAfterTheReturn(AdasDrillLoan, memberId: LendingFixture.BenId);
++
++        _service.SendOverdue([ReturnedOn(AdasDrillLoan, DayAfterDue), newLoan], today: DayAfter(newLoan.Due));
++
++        Assert.Equal([AdaAboutTheDrill, BenAboutTheDrill], _channel.Tries);
++    }
++
++    [Theory]
++    [InlineData(OneFailingTry)]
++    [InlineData(TwoFailingTries)]
++    public void Assert_the_tries_end_with_the_first_one_that_works(int failingTries)
++    {
++        _channel.FailFirstTries(toolId: LendingFixture.DrillId, count: failingTries);
++
++        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
++
++        Assert.Equal(failingTries + 1, _channel.Tries.Count);
++    }
++
++    [Fact]
++    public void Assert_a_loan_reminded_on_a_later_try_is_not_reminded_again()
++    {
++        _channel.FailFirstTries(toolId: LendingFixture.DrillId, count: OneFailingTry);
++        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
++
++        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
++
++        Assert.Equal([AdaAboutTheDrill, AdaAboutTheDrill], _channel.Tries);
++    }
++
++    [Fact]
++    public void Assert_a_loan_that_always_fails_is_tried_3_times()
++    {
++        _channel.FailEveryTry(toolId: LendingFixture.DrillId);
++
++        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
++
++        Assert.Equal(TriesForEachLoan, _channel.Tries.Count);
++    }
++
++    [Fact]
++    public void Assert_a_failed_loan_is_tried_3_more_times_in_the_next_call()
++    {
++        _channel.FailEveryTry(toolId: LendingFixture.DrillId);
++        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
++
++        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
++
++        Assert.Equal(TriesForEachLoan + TriesForEachLoan, _channel.Tries.Count);
++    }
++
++    [Fact]
++    public void Assert_the_other_loans_are_reminded_when_one_always_fails()
++    {
++        _channel.FailEveryTry(toolId: LendingFixture.DrillId);
++
++        _service.SendOverdue([AdasLadderLoan, BensDrillLoan, AdasSawLoan], today: DayAfterDue);
++
++        Assert.Single(_channel.Tries, AdaAboutTheLadder);
++        Assert.Single(_channel.Tries, AdaAboutTheSaw);
++    }
++
++    [Fact]
++    public void Assert_the_tries_for_a_failing_loan_follow_each_other_at_once()
++    {
++        _channel.FailEveryTry(toolId: LendingFixture.DrillId);
++
++        _service.SendOverdue([AdasLadderLoan, BensDrillLoan, AdasSawLoan], today: DayAfterDue);
++
++        int firstTryForTheDrill = _channel.Tries.IndexOf(BenAboutTheDrill);
++        Assert.Equal(
++            [BenAboutTheDrill, BenAboutTheDrill, BenAboutTheDrill],
++            _channel.Tries.GetRange(firstTryForTheDrill, TriesForEachLoan));
++    }
++
++    private static Loan ReturnedOn(Loan loan, DateOnly day) => loan with { State = new ReturnState.ReturnedOn(day) };
++
++    private static Loan BorrowAgainAfterTheReturn(Loan firstLoan, string memberId)
++    {
++        DateOnly borrowedAgain = firstLoan.Due.AddDays(LendingFixture.ThreeDays);
++        return firstLoan with
++        {
++            MemberId = memberId,
++            Borrowed = borrowedAgain,
++            Due = borrowedAgain.AddDays(LoanRegister.LoanDays),
++        };
++    }
++
++    private static DateOnly DayAfter(DateOnly day) => day.AddDays(1);
++
++    private static DateOnly DayBefore(DateOnly day) => day.AddDays(-1);
++
++    private sealed record Reminder(string MemberId, string ToolId);
++
++    private sealed class MockChannel : IReminderChannel
++    {
++        private readonly Dictionary<string, int> _failingTriesLeft = [];
++
++        public List<Reminder> Tries { get; } = [];
++
++        public void FailFirstTries(string toolId, int count) => _failingTriesLeft[toolId] = count;
++
++        public void FailEveryTry(string toolId) => FailFirstTries(toolId, count: int.MaxValue);
++
++        public bool TrySend(string memberId, string toolId)
++        {
++            Tries.Add(new Reminder(MemberId: memberId, ToolId: toolId));
++            int failingTriesLeft = _failingTriesLeft.GetValueOrDefault(toolId);
++            _failingTriesLeft[toolId] = Math.Max(0, failingTriesLeft - 1);
++            return failingTriesLeft == 0;
++        }
++    }
++}
