@@ -563,7 +563,7 @@ After a new Fable model, a new judge effort or new fixed words in the judge's pr
 
 After the changes, `--judge` scores the specs of the spec test from 1 to 5, by the rubric of [judge-spec.md](judge-spec.md). The judge is `fable@high` with no tools, as for the changes.
 
-It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: the ticket's approved spec and up to 3 others, in a random order. It is not told which one is the approved spec, or that one is, and it sees no setup. Each spec, the approved one too, is shown without its design, slices and plan parts, as those could show the setup: a `##` heading whose first word is Design, Slices or Plan, in any case (`## Plan (short)` too), and what follows it up to the next `#` or `##` heading outside a code block. Everything else is as written.
+It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: the ticket's approved spec and up to 3 others, in a random order. It is not told which one is the approved spec, or that one is, and it sees no setup. Each spec, the approved one too, is shown without its design, slices and plan parts, as those could show the setup: a `##` heading whose first word is Design, Slices or Plan, in any case (`## Plan (short)` too), and what follows it up to the next `#` or `##` heading outside a code block. Everything else is as written. The rubric has the judge ignore any other part that only says how it is built, whatever its heading.
 
 - Scored are the specs of the spec runs that did not fail, on the ticket, its `start.diff` and project as they are now, from every build place. A failed run is not judged, even if it left a spec.
 - The specs of a ticket without a `spec.md` are left out and named.
