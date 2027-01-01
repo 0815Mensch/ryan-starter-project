@@ -2968,9 +2968,10 @@ Assert_a_check_stored_without_an_answer_is_asked_again()
 
 ```csharp
 Assert_setups_with_equal_counted_runs_are_ordered_by_the_score_of_those_runs()
-Assert_a_score_at_most_0_3_below_the_best_ties_and_tokens_decide()   // theory: exactly 0.3, just above
+Assert_a_score_ties_up_to_0_3_below_the_best_and_then_tokens_decide()   // theory: exactly 0.3, just above
 Assert_ties_do_not_chain()
 Assert_a_setup_with_a_counted_run_not_scored_gets_no_rank()
+Assert_a_score_of_a_run_that_is_not_counted_adds_nothing()
 ```
 
 - [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*WritingLeaderboardTests'`: the new tests fail.

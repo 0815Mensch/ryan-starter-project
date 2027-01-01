@@ -35,6 +35,82 @@ public sealed class WritingLeaderboardTests
     }
 
     [Fact]
+    public void Assert_setups_with_equal_counted_runs_are_ordered_by_the_score_of_those_runs()
+    {
+        RunResult[] low = [.. Tier(1, Haiku, passed: 7)];
+        RunResult[] high = [.. Tier(1, Sonnet, passed: 7).Select(run => Using(run, input: 900))];
+        RunResult[] fewer = [.. Tier(1, Opus, passed: 6)];
+
+        string board = Write(
+            [.. low, .. high, .. fewer],
+            [.. Scored(low, points: 3), .. Scored(high, points: 4), .. Scored(fewer, points: 5)]);
+
+        Assert.Equal([Sonnet, Haiku, Opus], Read(board, "Setup"));
+        Assert.Equal(["4.00", "3.00", "5.00"], Read(board, "Score of counted runs"));
+    }
+
+    [Theory]
+    [InlineData(28, true)]
+    [InlineData(27, false)]
+    public void Assert_a_score_ties_up_to_0_3_below_the_best_and_then_tokens_decide(int higher, bool isTied)
+    {
+        RunResult[] best = [.. FortyCounted(Sonnet, input: 900)];
+        RunResult[] cheap = [.. FortyCounted(Haiku, input: 100)];
+
+        string board = Write(
+            [.. best, .. cheap],
+            [.. Scored(best, points: 4), .. Scored(cheap, points: 3, higher: higher)]);
+
+        Assert.Equal(isTied ? [Haiku, Sonnet] : [Sonnet, Haiku], Read(board, "Setup"));
+    }
+
+    [Fact]
+    public void Assert_ties_do_not_chain()
+    {
+        RunResult[] best = [.. FortyCounted(Sonnet, input: 900)];
+        RunResult[] near = [.. FortyCounted(Opus, input: 500)];
+        RunResult[] far = [.. FortyCounted(Haiku, input: 100)];
+
+        string board = Write(
+            [.. best, .. near, .. far],
+            [
+                .. Scored(best, points: 4),
+                .. Scored(near, points: 3, higher: 32),
+                .. Scored(far, points: 3, higher: 24),
+            ]);
+
+        Assert.Equal([Opus, Sonnet, Haiku], Read(board, "Setup"));
+        Assert.Equal(["3.80", "4.00", "3.60"], Read(board, "Score of counted runs"));
+    }
+
+    [Fact]
+    public void Assert_a_setup_with_a_counted_run_not_scored_gets_no_rank()
+    {
+        RunResult[] scored = [.. Tier(1, Haiku, passed: 7)];
+        RunResult[] partly = [.. Tier(1, Sonnet, passed: 8)];
+        RunResult[] unscored = [.. Tier(1, Opus, passed: 7).Select(run => Using(run, input: 900))];
+
+        string board = Write(
+            [.. unscored, .. partly, .. scored],
+            [.. Scored(scored, points: 2), .. Scored(partly, points: 5).Skip(1)]);
+
+        Assert.Equal([Haiku, Sonnet, Opus], Read(board, "Setup"));
+        Assert.Equal(["1", "-", "-"], Read(board, "Rank"));
+        Assert.Equal(["2.00", "- (7 of 8 scored)", "- (0 of 7 scored)"], Read(board, "Score of counted runs"));
+    }
+
+    [Fact]
+    public void Assert_a_score_of_a_run_that_is_not_counted_adds_nothing()
+    {
+        RunResult[] runs = [.. Tier(1, Haiku, passed: 8)];
+        runs[0] = runs[0] with { WorkflowFollowed = false };
+
+        string board = Write(runs, [.. Scored(runs.Take(1), points: 1), .. Scored(runs.Skip(1), points: 4)]);
+
+        Assert.Equal(["4.00"], Read(board, "Score of counted runs"));
+    }
+
+    [Fact]
     public void Assert_setups_with_equal_counted_runs_and_tokens_are_ordered_by_name()
     {
         string board = Write([.. Tier(1, Sonnet, passed: 7), .. Tier(1, Haiku, passed: 7)]);
@@ -208,15 +284,46 @@ public sealed class WritingLeaderboardTests
             WorkflowFollowed = true,
         });
 
+    // Tiers 1 to 4 passed and tier 5 not: a finished ladder with 40 counted runs, where 0.3 is 12 points.
+    private static IEnumerable<RunResult> FortyCounted(string setup, long input) =>
+        Enumerable.Range(1, 5)
+            .SelectMany(tier => Tier(tier, setup, passed: tier == 5 ? 4 : 9))
+            .Select(run => Using(run, input));
+
     private static RunResult Using(RunResult run, long input) =>
         run with { Usage = [new RoleUsage(Role.Writer, "writer", TokenCount.Zero with { Input = input })] };
 
-    private static string Write(RunResult[] runs) => WritingLeaderboard.Write(runs);
+    private static string Write(RunResult[] runs) => Write(runs, Scored(runs, points: 4));
+
+    private static string Write(RunResult[] runs, IEnumerable<RunScore> scores) =>
+        WritingLeaderboard.Write(runs, scores.ToDictionary(score => score.Run));
+
+    private static IEnumerable<RunScore> Scored(IEnumerable<RunResult> runs, int points) =>
+        runs.Where(run => run.IsPassed)
+            .Select(run => new RunScore(Run: run, Change: Points(points), Reference: Points(5)));
+
+    // The first `higher` passed runs get one point more, so that the mean is points + higher / passed runs.
+    private static IEnumerable<RunScore> Scored(RunResult[] runs, int points, int higher)
+    {
+        RunResult[] passed = [.. runs.Where(run => run.IsPassed)];
+        return [.. Scored(passed.Take(higher), points + 1), .. Scored(passed.Skip(higher), points)];
+    }
+
+    private static Score Points(int points) => new Score(
+        Ticket: "1-1-ticket",
+        TicketHash: TicketKey,
+        SpecHash: "spec",
+        DiffHash: "diff",
+        ReferenceHash: "reference",
+        RubricHash: "rubric",
+        JudgeModel: "judge",
+        JudgeSession: "session",
+        Points: points);
 
     private static string WriteReport(RunResult[] runs) => Report.Write(new ReportInputs(
         runs,
         runs.Select(run => run.Ticket).Distinct().ToDictionary(ticket => ticket, _ => TicketKey),
-        Scores: [],
+        Scores: [.. Scored(runs, points: 4)],
         Reviews: [],
         Matches: [],
         new CurrentCases([])));

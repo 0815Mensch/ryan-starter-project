@@ -7,14 +7,20 @@ public static class WritingLeaderboard
 {
     private const string RankHeader = "Rank";
 
+    private const string ScoreHeader = "Score of counted runs";
+
+    // A score at most 0.3 below the best one of its tie group ties with it.
+    private const int TieTenths = 3;
+
     private static readonly string[] Headers =
         ["Setup", "Built", "Counted runs", "Highest tier passed", "Tokens per counted run", "Key"];
 
-    public static string Write(IReadOnlyList<RunResult> current)
+    public static string Write(IReadOnlyList<RunResult> current, IReadOnlyDictionary<RunResult, RunScore> scores)
     {
         ILookup<bool, Row> usesSkills = current
             .GroupBy(run => new RowKey(run.Setup, run.Place, run.Key.Shared))
             .Select(group => Climb(group.Key, [.. group]))
+            .Select(row => row with { Points = PickPoints(row.Counted, scores) })
             .ToLookup(row => Setup.FromFolderName(row.Key.Setup).UsesSkills);
         string[] parts =
         [
@@ -43,29 +49,66 @@ public static class WritingLeaderboard
         return new Row(key, reached, HighestTierPassed: Ladder.TopTier, IsFinished: true);
     }
 
+    private static int[] PickPoints(IEnumerable<RunResult> runs, IReadOnlyDictionary<RunResult, RunScore> scores) =>
+        [.. runs.Where(scores.ContainsKey).Select(run => scores[run].Change.Points)];
+
     private static string[][] Rank(IEnumerable<Row> rows)
     {
         Row[] ordered =
         [
             .. rows
-                .OrderByDescending(row => row.IsFinished)
-                .ThenByDescending(row => row.Counted.Count)
-                .ThenBy(row => row.Tokens)
-                .ThenBy(row => row.Key.Setup, StringComparer.Ordinal)
-                .ThenBy(row => row.Key.Place)
-                .ThenBy(row => row.Key.Shared, StringComparer.Ordinal),
+                .GroupBy(row => (row.IsRanked, row.Counted.Count))
+                .OrderByDescending(group => group.Key)
+                .SelectMany(group => group.Key.IsRanked ? SplitIntoTies(group) : [group])
+                .SelectMany(OrderByTokens),
         ];
         return ordered.Length == 0
             ? []
             :
             [
-                [RankHeader, .. Headers],
+                [RankHeader, .. InsertScore(Headers, ScoreHeader)],
                 .. ordered.Select((row, index) => (string[])
                 [
-                    row.IsFinished ? RunFigures.Format(index + 1) : RunFigures.NoValue,
-                    .. FormatCells(row),
+                    row.IsRanked ? RunFigures.Format(index + 1) : RunFigures.NoValue,
+                    .. InsertScore(FormatCells(row), FormatScore(row)),
                 ]),
             ];
+    }
+
+    // The rows have the same number of counted runs, each scored, so their sums of points compare as their means.
+    private static IEnumerable<IEnumerable<Row>> SplitIntoTies(IEnumerable<Row> rows)
+    {
+        Row[] left = [.. rows.OrderByDescending(row => row.Points.Sum())];
+        while (left.Length > 0)
+        {
+            int best = left[0].Points.Sum();
+            Row[] tied =
+                [.. left.TakeWhile(row => 10 * (best - row.Points.Sum()) <= TieTenths * row.Counted.Count)];
+            yield return tied;
+            left = left[tied.Length..];
+        }
+    }
+
+    private static IEnumerable<Row> OrderByTokens(IEnumerable<Row> rows) =>
+        rows
+            .OrderBy(row => row.Tokens)
+            .ThenBy(row => row.Key.Setup, StringComparer.Ordinal)
+            .ThenBy(row => row.Key.Place)
+            .ThenBy(row => row.Key.Shared, StringComparer.Ordinal);
+
+    private static string[] InsertScore(string[] cells, string score) => [.. cells[..3], score, .. cells[3..]];
+
+    private static string FormatScore(Row row)
+    {
+        if (row.Counted.Count == 0)
+        {
+            return RunFigures.NoValue;
+        }
+
+        return row.Points.Length == row.Counted.Count
+            ? Report.FormatAverage(row.Points)
+            : $"{RunFigures.NoValue} ({RunFigures.Format(row.Points.Length)} of " +
+                $"{RunFigures.Format(row.Counted.Count)} scored)";
     }
 
     private static string[][] ListByName(IEnumerable<Row> rows)
@@ -98,7 +141,11 @@ public static class WritingLeaderboard
 
     private sealed record Row(RowKey Key, IReadOnlyList<RunResult> Runs, int HighestTierPassed, bool IsFinished)
     {
+        public int[] Points { get; init; } = [];
+
         public IReadOnlyList<RunResult> Counted => [.. Runs.Where(WrapperRuns.Counts)];
+
+        public bool IsRanked => IsFinished && Points.Length == Counted.Count;
 
         public long Tokens
         {
