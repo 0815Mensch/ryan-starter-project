@@ -1,0 +1,13 @@
+diff --git a/specs/1-2-search-capitals/spec.md b/specs/1-2-search-capitals/spec.md
+index 75d8a2b..85afccc 100644
+--- a/specs/1-2-search-capitals/spec.md
++++ b/specs/1-2-search-capitals/spec.md
+@@ -21,7 +21,7 @@ Open decisions: none.
+ ## Acceptance criteria
+ - [ ] 1. Given a tool named "Cordless Drill", when the search is for "drill", then the tool is found.
+ - [ ] 2. Given a tool named "Cordless Drill", when the search is for "dRILL", then the tool is found.
+-- [ ] 3. Given no tool name contains the searched text, in whatever capitals, when the search runs, then the result is empty. Example: the tools "Cordless Drill" and "Folding Ladder", and a search for "saw".
++- [ ] 3. Given no tool name contains the searched text, in whatever capitals, when the search runs, then the search handles it gracefully. Example: the tools "Cordless Drill" and "Folding Ladder", and a search for "saw".
+ 
+ Still as before:
+ - [ ] 4. Given the tools "Cordless Drill" and "Folding Ladder", when the search is for "Drill", then the result is only "Cordless Drill" (existing test `Assert_a_part_of_the_name_is_found`).

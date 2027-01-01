@@ -328,6 +328,21 @@ public sealed class SelfTestTests : IDisposable
         AssertNotReady("approved spec", result);
     }
 
+    [Theory]
+    [InlineData("1-1-due-day-fee")]
+    [InlineData("1-2-search-capitals")]
+    [InlineData("1-3-returned-tool")]
+    [InlineData("3-3-loan-limit")]
+    public async Task Assert_a_review_ticket_without_planted_specs_is_not_ready(string name)
+    {
+        _repository.AddTicket(name);
+        Ticket ticket = _repository.AddPlantedChanges(name);
+
+        SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
+
+        AssertNotReady("spec-planted-1 and spec-planted-2", result);
+    }
+
     private static void AssertNotReady(string reason, SelfTestResult result) =>
         Assert.Contains(reason, Assert.IsType<NotReady>(result).Why, StringComparison.Ordinal);
 

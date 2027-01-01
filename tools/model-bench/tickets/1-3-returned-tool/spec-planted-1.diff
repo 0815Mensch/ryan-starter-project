@@ -1,0 +1,30 @@
+diff --git a/specs/1-3-returned-tool/spec.md b/specs/1-3-returned-tool/spec.md
+index e3aceb0..ca1c223 100644
+--- a/specs/1-3-returned-tool/spec.md
++++ b/specs/1-3-returned-tool/spec.md
+@@ -9,9 +9,9 @@ In scope:
+ - Borrowing a returned tool
+ 
+ Out of scope:
+-- Reservations: they work as they do today, also for a returned tool.
++- Reservations, apart from the one that a return ends (criterion 6).
+ - Late fees
+-- The list of past loans, which keeps every loan: it is not changed. No loan is removed or altered to make a tool available; criterion 7 only checks that this stays so.
++- The list of past loans, which keeps every loan: it is not changed. No loan is removed or altered to make a tool available; criterion 8 only checks that this stays so.
+ 
+ Assumptions:
+ - A tool is available exactly when none of its loans is still open (lent and not yet returned), however many returned loans it has.
+@@ -23,9 +23,10 @@ Assumptions:
+ - [ ] 3. Given a tool that is lent and not yet returned, then it is not available.
+ - [ ] 4. Given a tool that was lent, returned and lent again, and is not yet returned, then it is not available.
+ - [ ] 5. Given a tool whose loan was returned, and that loan is read back from the saved shed file, then the tool is available.
++- [ ] 6. Given a tool on loan that another member has reserved, when it is returned, then the reservation is cancelled, so that any member can borrow it.
+ 
+ What still works as before:
+-- [ ] 6. Given a tool that is lent and not yet returned, when another member borrows it, then the loan is refused because the tool is on loan.
+-- [ ] 7. Given a tool that was lent and returned, when a member borrows it again, then the earlier loan is still in the list of loans, unchanged, with its return day.
++- [ ] 7. Given a tool that is lent and not yet returned, when another member borrows it, then the loan is refused because the tool is on loan.
++- [ ] 8. Given a tool that was lent and returned, when a member borrows it again, then the earlier loan is still in the list of loans, unchanged, with its return day.
+ 
+-Tests: criterion 6 is the existing test `Assert_a_lent_tool_cannot_be_borrowed`; criterion 7 gets a new test.
++Tests: criterion 7 is the existing test `Assert_a_lent_tool_cannot_be_borrowed`; criterion 8 gets a new test.
