@@ -12,21 +12,21 @@ The tier is the difficulty, from 1 (a one-line bug) upwards.
 
 | Ticket | Tier |
 |---|---|
-| [A return on the due day is free](../../tools/model-bench/tickets/1-1-due-day-fee/ticket.md) | 1 |
-| [Search finds a tool whatever the capitals](../../tools/model-bench/tickets/1-2-search-capitals/ticket.md) | 1 |
-| [A returned tool can be borrowed again](../../tools/model-bench/tickets/1-3-returned-tool/ticket.md) | 1 |
-| [The tool library knows its opening hours](../../tools/model-bench/tickets/2-1-opening-hours/ticket.md) | 2 |
-| [A loan is not due on a closed day](../../tools/model-bench/tickets/2-2-closed-days/ticket.md) | 2 |
-| [The late fee has grace days and a cap](../../tools/model-bench/tickets/2-3-grace-and-cap/ticket.md) | 2 |
-| [A damaged tool cannot be borrowed](../../tools/model-bench/tickets/3-1-tool-condition/ticket.md) | 3 |
-| [A member with a discount pays half the late fee](../../tools/model-bench/tickets/3-2-member-discount/ticket.md) | 3 |
-| [A member holds at most 3 tools](../../tools/model-bench/tickets/3-3-loan-limit/ticket.md) | 3 |
-| [Members queue for a tool and lose an uncollected place](../../tools/model-bench/tickets/4-1-reservation-queue/ticket.md) | 4 |
-| [A cut-off save does not destroy the shed file](../../tools/model-bench/tickets/4-2-safe-save/ticket.md) | 4 |
-| [Members are reminded of overdue tools](../../tools/model-bench/tickets/4-3-reminders/ticket.md) | 4 |
-| [A member says they were charged twice](../../tools/model-bench/tickets/5-1-charged-twice/ticket.md) | 5 |
-| [Reservations are gone after a restart](../../tools/model-bench/tickets/5-2-reservations-vanish/ticket.md) | 5 |
-| [The overdue list is wrong around midnight](../../tools/model-bench/tickets/5-3-overdue-midnight/ticket.md) | 5 |
+| [A return on the due day is free](../../tools/model-bench/tickets/1-1-due-day-fee/ticket.md) ([reference spec](../../tools/model-bench/tickets/1-1-due-day-fee/spec.md)) | 1 |
+| [Search finds a tool whatever the capitals](../../tools/model-bench/tickets/1-2-search-capitals/ticket.md) ([reference spec](../../tools/model-bench/tickets/1-2-search-capitals/spec.md)) | 1 |
+| [A returned tool can be borrowed again](../../tools/model-bench/tickets/1-3-returned-tool/ticket.md) ([reference spec](../../tools/model-bench/tickets/1-3-returned-tool/spec.md)) | 1 |
+| [The tool library knows its opening hours](../../tools/model-bench/tickets/2-1-opening-hours/ticket.md) ([reference spec](../../tools/model-bench/tickets/2-1-opening-hours/spec.md)) | 2 |
+| [A loan is not due on a closed day](../../tools/model-bench/tickets/2-2-closed-days/ticket.md) ([reference spec](../../tools/model-bench/tickets/2-2-closed-days/spec.md)) | 2 |
+| [The late fee has grace days and a cap](../../tools/model-bench/tickets/2-3-grace-and-cap/ticket.md) ([reference spec](../../tools/model-bench/tickets/2-3-grace-and-cap/spec.md)) | 2 |
+| [A damaged tool cannot be borrowed](../../tools/model-bench/tickets/3-1-tool-condition/ticket.md) ([reference spec](../../tools/model-bench/tickets/3-1-tool-condition/spec.md)) | 3 |
+| [A member with a discount pays half the late fee](../../tools/model-bench/tickets/3-2-member-discount/ticket.md) ([reference spec](../../tools/model-bench/tickets/3-2-member-discount/spec.md)) | 3 |
+| [A member holds at most 3 tools](../../tools/model-bench/tickets/3-3-loan-limit/ticket.md) ([reference spec](../../tools/model-bench/tickets/3-3-loan-limit/spec.md)) | 3 |
+| [Members queue for a tool and lose an uncollected place](../../tools/model-bench/tickets/4-1-reservation-queue/ticket.md) ([reference spec](../../tools/model-bench/tickets/4-1-reservation-queue/spec.md)) | 4 |
+| [A cut-off save does not destroy the shed file](../../tools/model-bench/tickets/4-2-safe-save/ticket.md) ([reference spec](../../tools/model-bench/tickets/4-2-safe-save/spec.md)) | 4 |
+| [Members are reminded of overdue tools](../../tools/model-bench/tickets/4-3-reminders/ticket.md) ([reference spec](../../tools/model-bench/tickets/4-3-reminders/spec.md)) | 4 |
+| [A member says they were charged twice](../../tools/model-bench/tickets/5-1-charged-twice/ticket.md) ([reference spec](../../tools/model-bench/tickets/5-1-charged-twice/spec.md)) | 5 |
+| [Reservations are gone after a restart](../../tools/model-bench/tickets/5-2-reservations-vanish/ticket.md) ([reference spec](../../tools/model-bench/tickets/5-2-reservations-vanish/spec.md)) | 5 |
+| [The overdue list is wrong around midnight](../../tools/model-bench/tickets/5-3-overdue-midnight/ticket.md) ([reference spec](../../tools/model-bench/tickets/5-3-overdue-midnight/spec.md)) | 5 |
 
 ## Review cases
 
