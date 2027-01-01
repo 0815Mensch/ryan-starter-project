@@ -25,6 +25,8 @@ public sealed partial class ReferenceSpec(
 
     private const string NoCause = " Name no cause of the bug: the ticket gives only the symptom.";
 
+    private const string NotStored = "No reference spec stored, a person has to look";
+
     private const string PassOn =
         "Give the paragraph above that starts \"Limits of a reference spec\", word for word, to each of your "
         + "review subagents in its prompt.";
@@ -42,10 +44,10 @@ public sealed partial class ReferenceSpec(
 
             if (!isNamed && IsKept(ticket))
             {
-                await log.WriteLineAsync(
-                    $"{ticket.Name}: No reference spec stored, a person has to look: an earlier run that stopped "
-                    + $"or faulted is kept and not run again without --ticket (see {StoreFolder}/"
-                    + $"{options.Store.NameRun(RunFolder(ticket))})");
+                await LogAsync(
+                    ticket,
+                    $"{NotStored}: an earlier run that stopped or faulted is kept and not run again without --ticket",
+                    RunFolder(ticket));
                 areAllStored = false;
                 continue;
             }
@@ -58,6 +60,9 @@ public sealed partial class ReferenceSpec(
 
     private string RunFolder(Ticket ticket) =>
         options.Store.SpecRunFolder(ticket.Name, Reference.SolvingSetup, OnlyRun, options.BuildHost.Place);
+
+    private async Task LogAsync(Ticket ticket, string summary, string folder) =>
+        await log.WriteLineAsync($"{ticket.Name}: {summary} (see {StoreFolder}/{options.Store.NameRun(folder)})");
 
     private bool IsKept(Ticket ticket)
     {
@@ -117,8 +122,8 @@ public sealed partial class ReferenceSpec(
 
         string summary = fault.Length == 0
             ? "Reference spec stored"
-            : $"No reference spec stored, a person has to look: {fault}";
-        await log.WriteLineAsync($"{ticket.Name}: {summary} (see {StoreFolder}/{options.Store.NameRun(folder)})");
+            : $"{NotStored}: {fault}";
+        await LogAsync(ticket, summary, folder);
         return fault.Length == 0;
     }
 

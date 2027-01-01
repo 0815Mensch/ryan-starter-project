@@ -22,16 +22,16 @@ public sealed partial class ReferenceSpecTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Assert_a_stopped_run_is_logged_and_the_call_goes_on_to_the_next_ticket(bool isHole)
+    [InlineData(StopKind.GuardHole)]
+    [InlineData(StopKind.BrokenSession)]
+    public async Task Assert_a_stopped_run_is_logged_and_the_call_goes_on_to_the_next_ticket(StopKind kind)
     {
         const string secondName = "4-1-other";
         Ticket first = Ticket;
         MockSkills.AddSkilledTicket(_repository, secondName);
         Ticket second = Ticket.Find([secondName], _repository.Files.BenchFolder)[0];
         File.Delete(second.SpecFile);
-        Func<SessionRequest, Finished, Finished> stop = isHole
+        Func<SessionRequest, Finished, Finished> stop = kind == StopKind.GuardHole
             ? MockOutsideRead.GotThrough
             : (_, _) => MockSessions.Finish("");
         int writers = 0;
@@ -58,30 +58,64 @@ public sealed partial class ReferenceSpecTests
                 SearchOption.AllDirectories));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Assert_without_ticket_a_kept_run_is_neither_run_again_nor_emptied(bool isStopped)
+    [Fact]
+    public async Task Assert_without_ticket_a_stopped_run_is_kept_and_not_run_again()
     {
-        if (isStopped)
-        {
-            _alter = (_, _) => MockSessions.Finish("");
-        }
-        else
-        {
-            _answers = _answers with { Review = MockReviewedRun.FindsFault };
-        }
-
+        _alter = (_, _) => MockSessions.Finish("");
         await CreateAsync();
-        string store = Path.Combine(ResultsFolder, ReferenceSpec.StoreFolder);
-        string[] kept = Directory.GetFiles(store, "*", SearchOption.AllDirectories).Order().ToArray();
+
+        await AssertKeptRunIsNotRunAgainAsync();
+    }
+
+    [Fact]
+    public async Task Assert_without_ticket_a_faulted_run_is_kept_and_not_run_again()
+    {
+        _answers = _answers with { Review = MockReviewedRun.FindsFault };
+        await CreateAsync();
+
+        await AssertKeptRunIsNotRunAgainAsync();
+    }
+
+    [Fact]
+    public async Task Assert_the_command_without_ticket_does_not_run_a_kept_run_again()
+    {
+        _alter = (_, _) => MockSessions.Finish("");
+        await CreateCommandLine(new MockStartCheck()).RunAsync(
+            ["--reference-spec", "--ticket", Ticket.Name, "--builds", "local"],
+            _repository.Files.ProjectFolder);
+        string[] kept = ListStoreFiles();
+        int sessions = _sessions.Requests.Count;
+
+        ExitCode exitCode = await CreateCommandLine(new MockStartCheck()).RunAsync(
+            ["--reference-spec", "--builds", "local"],
+            _repository.Files.ProjectFolder);
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.Equal(sessions, _sessions.Requests.Count);
+        Assert.Equal(kept, ListStoreFiles());
+    }
+
+    private async Task AssertKeptRunIsNotRunAgainAsync()
+    {
+        string[] kept = ListStoreFiles();
         int sessions = _sessions.Requests.Count;
 
         bool isDone = await CreateCommand().CreateMissingAsync([Ticket], isNamed: false);
 
         Assert.False(isDone, _log.ToString());
         Assert.Equal(sessions, _sessions.Requests.Count);
-        Assert.Equal(kept, Directory.GetFiles(store, "*", SearchOption.AllDirectories).Order());
+        Assert.Equal(kept, ListStoreFiles());
         Assert.Contains("kept and not run again without --ticket", _log.ToString(), StringComparison.Ordinal);
     }
+
+    private string[] ListStoreFiles() =>
+        Directory.GetFiles(Path.Combine(ResultsFolder, ReferenceSpec.StoreFolder), "*", SearchOption.AllDirectories)
+            .Order()
+            .ToArray();
+}
+
+public enum StopKind
+{
+    GuardHole,
+    BrokenSession,
 }
