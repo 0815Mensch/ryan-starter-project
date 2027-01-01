@@ -31,6 +31,10 @@ public sealed class SpecRun
         _keys = new RunKeys(files, loadModelAsync, options.Limits) { IsSpecTest = true };
     }
 
+    public string BriefAddition { get; init; } = "";
+
+    public Func<ReviewInputs, Task<ReviewOutcome>>? ReviewAfterSkills { get; init; }
+
     public Task<RunKey> CreateKeyAsync(Ticket ticket, Setup setup) =>
         _keys.CreateAsync(ticket, setup, _options.BuildHost.Place, SandboxRules.Of(_options.BuildHost));
 
@@ -49,7 +53,7 @@ public sealed class SpecRun
         Workspace workspace = Workspace.Create(_files, ticket, folder, CopyKind.WithSkills, StartSpec.Ticket);
         SkillCopy.PointAtOriginFor(setup.Writer, workspace);
         RoleSession writer = await _sessions.OpenAsync(RoleStart.OfWriter(ticket, setup, workspace), record);
-        SessionOutcome written = await writer.AskAsync(WriterBrief.WriteSpec(_files, ticket, setup, place));
+        SessionOutcome written = await writer.AskAsync(WriteBrief(ticket, setup));
         ReviewOutcome reviewed = await ReviewAsync(planned, writer, written, record);
         return reviewed switch
         {
@@ -63,6 +67,12 @@ public sealed class SpecRun
         };
     }
 
+    private string WriteBrief(Ticket ticket, Setup setup)
+    {
+        string brief = WriterBrief.WriteSpec(_files, ticket, setup, _options.BuildHost.Place);
+        return BriefAddition.Length == 0 ? brief : $"{brief.TrimEnd()}\n\n{BriefAddition}";
+    }
+
     private async Task<ReviewOutcome> ReviewAsync(
         PlannedRun planned,
         RoleSession writer,
@@ -70,19 +80,20 @@ public sealed class SpecRun
         RunRecord record)
     {
         Reply reply = ReplyLine.ReadFrom(written, planned.Setup.Method);
+        ReviewInputs inputs = new ReviewInputs(planned.Ticket, planned.Setup, writer, _options.MaxReviews, record)
+        {
+            FirstReply = reply,
+        };
         return (written, planned.Setup.Method) switch
         {
             (not Completed, _) => new Ended(Rounds: 0, ReviewVerdict.None, written) { Reply = reply },
-            (_, ReviewMethod.Handoff) => await _handoffLoop.RunAsync(
-                new ReviewInputs(planned.Ticket, planned.Setup, writer, _options.MaxReviews, record)
-                {
-                    FirstReply = reply,
-                }),
+            (_, ReviewMethod.Handoff) => await _handoffLoop.RunAsync(inputs),
+            _ when ReviewAfterSkills is not null => await ReviewAfterSkills(inputs),
             _ => Reviewed.None with { Reply = reply },
         };
     }
 
-    private static string ReadSpec(Workspace copy, Ticket ticket)
+    public static string ReadSpec(Workspace copy, Ticket ticket)
     {
         string name = Ticket.LocateSpecInCopy(ticket.Name);
         string path = Path.Combine(copy.Root, name);
@@ -133,6 +144,8 @@ public sealed class SpecRun
             Flags = record.Flags,
             ReviewKinds = [.. reviews.Select(review => review.Kind)],
             HasFinishedSpecReview = WorkflowFollowed.HasFinishedSpecReview(reviews),
+            ReviewRounds = reviewed.Rounds,
+            ReviewVerdict = reviewed.Verdict,
             WallTime = record.Elapsed,
             SessionTimes = record.Totals.Times,
             Versions = record.Totals.Versions,
