@@ -503,7 +503,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
     - failed or unreadable reviews and tokens as in criterion 15;
 - reviews not yet judged are shown as such.
 - The table of the figures with skills is the one leaderboard, one row per model, level, wrapper and place; the table without skills has no rank and no order:
-  - the leaderboard is ordered by the highest score, which is planted found minus clean cases rejected (a false alarm or a failed review), then fewest clean cases rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
+  - the leaderboard is ordered by the highest score, which is planted found, plus half of those rated too low, minus clean cases rejected (a false alarm or a failed review), then fewest clean cases rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
   - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made, and finds nothing. On a clean case the order counts it as rejected, like a false alarm, and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
 - The user picks the code reviewer of a chain from these figures.
 
@@ -558,7 +558,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
   - invented findings on the clean spec,
   - clean specs answered with "Not clean" (of 12), in the two figures of criterion 29,
   - failed or unreadable reviews and tokens as in criterion 15.
-- Rows are ordered by the highest score, which is planted found minus clean specs rejected (a false alarm or a failed review, as criterion 29), then fewest clean specs rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
+- Rows are ordered by the highest score, which is planted found, plus half of those rated too low, minus clean specs rejected (a false alarm or a failed review, as criterion 29), then fewest clean specs rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
 - No figure of it is added to the review test's. The user picks the spec reviewer of a chain from it.
 
 
