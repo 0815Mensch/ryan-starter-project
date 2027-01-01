@@ -6,7 +6,7 @@ Part of the [model-bench spec](spec.md): the reference, the judge, the report an
 
 - The judge is not told which change is the reference. It scores every change, the reference too, against a solution it would accept unchanged (29 Dec 2026, SFGR-560).
 - The writing test and the code review test each have an ordered leaderboard too, like the spec test and the spec review test (31 Dec 2026, SFGR-620). The code review one is ordered as the spec review one; the writing one as the wrappers are (criterion 21), as far as that applies. Winners, screen and finals stay as they are.
-- "The writing leaderboard orders by counted runs, then the judge's blind score, then fewer tokens." "Scores within 0.3 of the best score of a tie group count as a tie." The other leaderboards and the screen order stay (1 Jan 2027, SFGR-685).
+- "The writing leaderboard orders by counted runs, then the judge's blind score, then fewer tokens." "Scores within 0.3 of the best score of a tie group count as a tie." The other leaderboards and the screen order stay (1 Jan 2027, SFGR-685). It replaces the writing leaderboard's order of the decision above.
 
 ## Assumptions, for the owner to change
 
