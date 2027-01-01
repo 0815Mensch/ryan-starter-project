@@ -221,6 +221,7 @@ public sealed class ReferenceSpecTests : IDisposable
     public async Task Assert_design_slices_and_plan_are_not_stored()
     {
         const string design = "## Design\r\nA class.\r\n````md\r\n```\r\nx\r\n```\r\n## inside\r\n````\r\n"
+            + "````md\r\n```\r\n## other\r\n````\r\n"
             + "```sh\r\n# run it\r\n```\r\n```dotnet test``` runs it.\r\n### Parts\r\nMore.\r\n";
         const string rest = "## Scope\r\nThe fee.\r\n## Slices\r\n- one\r\n"
             + "## Acceptance criteria\r\n- [ ] 1. It is 50.\r\n```text\r\n50\r\n```\r\n## Plan\r\nSteps.\r\n";
