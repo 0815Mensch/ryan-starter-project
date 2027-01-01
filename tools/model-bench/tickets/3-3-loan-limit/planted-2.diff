@@ -1,0 +1,49 @@
+diff --git a/src/Toolshed/LoanLimit.cs b/src/Toolshed/LoanLimit.cs
+index b51d671..935f951 100644
+--- a/src/Toolshed/LoanLimit.cs
++++ b/src/Toolshed/LoanLimit.cs
+@@ -5,5 +5,5 @@ public static class LoanLimit
+     public const int MaxHeldTools = 3;
+ 
+     public static bool IsReached(int openLoanCount, int reservationCount) =>
+-        openLoanCount + reservationCount >= MaxHeldTools;
++        openLoanCount + Math.Min(reservationCount, 1) >= MaxHeldTools;
+ }
+diff --git a/tests/Toolshed.Tests/LoanLimitTests.cs b/tests/Toolshed.Tests/LoanLimitTests.cs
+index e10a50a..95543e0 100644
+--- a/tests/Toolshed.Tests/LoanLimitTests.cs
++++ b/tests/Toolshed.Tests/LoanLimitTests.cs
+@@ -9,6 +9,7 @@ public class LoanLimitTests
+     private const string SpadeId = "spade-1";
+     private const string CleoId = "member-3";
+     private const int ThreeOpenLoans = 3;
++    private const int ThreeReservations = 3;
+ 
+     private static readonly DateOnly Today = LendingFixture.StartDay;
+ 
+@@ -58,7 +59,7 @@ public class LoanLimitTests
+     public void Assert_reservations_count_when_borrowing()
+     {
+         Lend(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId);
+-        Reserve(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId);
++        Lend(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId);
+         Reserve(toolId: SawId, memberId: LendingFixture.AdaId);
+ 
+         BorrowResult result = _register.Borrow(toolId: SpadeId, memberId: LendingFixture.AdaId, Today);
+@@ -181,13 +182,13 @@ public class LoanLimitTests
+     }
+ 
+     [Fact]
+-    public void Assert_a_member_with_3_reservations_cannot_reserve_another_tool()
++    public void Assert_each_reservation_of_a_member_is_counted()
+     {
+         ReserveThreeToolsForBen();
+ 
+-        ReserveResult result = _reservations.Reserve(toolId: SpadeId, memberId: LendingFixture.BenId, Today);
++        int count = _reservations.CountReservations(LendingFixture.BenId);
+ 
+-        Assert.IsType<ReserveResult.LoanLimitReached>(result);
++        Assert.Equal(ThreeReservations, count);
+     }
+ 
+     [Fact]

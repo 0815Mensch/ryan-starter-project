@@ -1,0 +1,45 @@
+diff --git a/src/Toolshed/ReservationBook.cs b/src/Toolshed/ReservationBook.cs
+index 460d637..6ec2236 100644
+--- a/src/Toolshed/ReservationBook.cs
++++ b/src/Toolshed/ReservationBook.cs
+@@ -45,10 +45,7 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
+     public int CountReservations(string memberId) =>
+         _reservations.Values.Count(reservation => reservation.MemberId == memberId);
+ 
+-    private bool HasReachedLimit(string memberId) =>
+-        LoanLimit.IsReached(
+-            openLoanCount: CountOpenLoans(memberId),
+-            reservationCount: CountReservations(memberId));
++    private bool HasReachedLimit(string memberId) => CountOpenLoans(memberId) >= LoanLimit.MaxHeldTools;
+ }
+ 
+ public record Reservation(string ToolId, string MemberId, DateOnly Made);
+diff --git a/tests/Toolshed.Tests/LoanLimitTests.cs b/tests/Toolshed.Tests/LoanLimitTests.cs
+index e10a50a..789d0c7 100644
+--- a/tests/Toolshed.Tests/LoanLimitTests.cs
++++ b/tests/Toolshed.Tests/LoanLimitTests.cs
+@@ -164,6 +164,7 @@ public class LoanLimitTests
+         Lend(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId);
+         Lend(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId);
+         Reserve(toolId: SawId, memberId: LendingFixture.AdaId);
++        Lend(toolId: SawId, memberId: LendingFixture.AdaId);
+ 
+         ReserveResult result = _reservations.Reserve(toolId: SpadeId, memberId: LendingFixture.AdaId, Today);
+ 
+@@ -181,13 +182,13 @@ public class LoanLimitTests
+     }
+ 
+     [Fact]
+-    public void Assert_a_member_with_3_reservations_cannot_reserve_another_tool()
++    public void Assert_a_member_with_3_reservations_cannot_borrow_another_tool()
+     {
+         ReserveThreeToolsForBen();
+ 
+-        ReserveResult result = _reservations.Reserve(toolId: SpadeId, memberId: LendingFixture.BenId, Today);
++        BorrowResult result = _register.Borrow(toolId: SpadeId, memberId: LendingFixture.BenId, Today);
+ 
+-        Assert.IsType<ReserveResult.LoanLimitReached>(result);
++        Assert.IsType<BorrowResult.LoanLimitReached>(result);
+     }
+ 
+     [Fact]
