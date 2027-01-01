@@ -22,7 +22,10 @@ internal static class ReportCalls
         IEnumerable<RunCalls> reviews = inputs.Reviews
             .Where(review => inputs.CurrentCaseKeys.TryFind(review, out _))
             .Select(review => new RunCalls(ReviewStore.Name(review), review.Flags));
-        IEnumerable<RunCalls> all = runs.Concat(references).Concat(specReferences).Concat(reviews);
+        IEnumerable<RunCalls> specRuns = inputs.SpecRuns
+            .Where(inputs.IsCurrent)
+            .Select(run => new RunCalls(ResultStore.Name(run), run.Flags));
+        IEnumerable<RunCalls> all = runs.Concat(references).Concat(specReferences).Concat(reviews).Concat(specRuns);
         return List(RefusedHeading, all.Where(run => run.Calls.Count > 0));
     }
 
@@ -30,7 +33,13 @@ internal static class ReportCalls
 
     private static string[] List(string heading, IEnumerable<RunCalls> runs)
     {
-        string[] lines = [.. runs.Select(run => $"- {run.Run}: {string.Join(", ", run.Calls)}")];
+        string[] lines =
+        [
+            .. runs.Select(run => $"- {run.Run}: {string.Join(", ", run.Calls.Select(KeepOnOneLine))}"),
+        ];
         return lines.Length == 0 ? [] : [heading, string.Join('\n', lines)];
     }
+
+    private static string KeepOnOneLine(string call) =>
+        string.Concat(call.Select(letter => char.IsControl(letter) ? ' ' : letter));
 }

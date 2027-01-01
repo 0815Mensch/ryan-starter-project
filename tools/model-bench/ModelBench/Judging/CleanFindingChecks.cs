@@ -17,12 +17,12 @@ public sealed partial class CleanFindingChecks(
     private readonly CheckStore _checks = new CheckStore(options.ResultsFolder);
 
     public Task<MatchResult> RunAsync() =>
-        new YesNoJudge(sessions, resolveModelAsync, options).RunAsync(ReadBatches(), "Clean-case findings checked");
+        new FindingJudge(sessions, resolveModelAsync, options).RunAsync(ReadBatches(), "Clean-case findings checked");
 
-    private YesNoBatch[] ReadBatches()
+    private FindingBatch[] ReadBatches()
     {
         Ticket[] tickets = [.. Ticket.ReadAll(files.BenchFolder)];
-        List<YesNoBatch> batches = [];
+        List<FindingBatch> batches = [];
         foreach ((ReviewResult review, CurrentCase current) in CurrentReviews.Read(files, options.ResultsFolder))
         {
             if (current.Defect is not Planted.None)
@@ -54,8 +54,18 @@ public sealed partial class CleanFindingChecks(
         CheckStore Checks,
         CleanCase Reviewed,
         string JudgedBy,
-        IReadOnlyList<string> Findings) : YesNoBatch(Findings)
+        IReadOnlyList<string> Findings) : FindingBatch(Findings)
     {
+        private static readonly Dictionary<string, FindingValidity> Validities =
+            new Dictionary<string, FindingValidity>(StringComparer.Ordinal)
+            {
+                ["yes"] = FindingValidity.Valid,
+                ["minor"] = FindingValidity.Minor,
+                ["invented"] = FindingValidity.Invented,
+            };
+
+        public override IReadOnlyList<string> Answers => [.. Validities.Keys];
+
         private string CaseKey => Reviewed.Current.Key;
 
         private string RulesHash => CodeChange.HashText(JudgedBy);
@@ -77,14 +87,14 @@ public sealed partial class CleanFindingChecks(
             return string.Join("\n\n", blocks);
         }
 
-        public override void Save(string finding, bool isYes, Judgement judgement) =>
+        public override void Save(string finding, string answer, Judgement judgement) =>
             Checks.Save(new FindingCheck(
                 Finding: finding,
                 CaseKey: CaseKey,
                 RulesHash: RulesHash,
                 JudgeModel: judgement.ModelId,
                 JudgeSession: judgement.Session.SessionId,
-                IsValid: isYes)
+                Validity: Validities[answer])
             {
                 LaunchSurface = judgement.Session.LaunchSurface,
             });
@@ -143,7 +153,7 @@ public sealed record FindingCheck(
     string RulesHash,
     string JudgeModel,
     string JudgeSession,
-    bool IsValid)
+    FindingValidity Validity)
 {
     public LaunchSurface? LaunchSurface { get; init; }
 }
@@ -182,18 +192,14 @@ public sealed class CleanChecks(IReadOnlyList<FindingCheck> stored)
             found.Finding == finding
             && found.CaseKey == review.Key.Ticket
             && found.RulesHash == CodeChange.HashText(review.JudgedBy));
-        return check switch
-        {
-            null => FindingValidity.Unchecked,
-            { IsValid: true } => FindingValidity.Valid,
-            _ => FindingValidity.Invalid,
-        };
+        return check?.Validity ?? FindingValidity.Unchecked;
     }
 }
 
 public enum FindingValidity
 {
     Valid,
-    Invalid,
+    Minor,
+    Invented,
     Unchecked,
 }

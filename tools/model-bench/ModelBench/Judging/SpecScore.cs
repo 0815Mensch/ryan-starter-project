@@ -1,3 +1,4 @@
+using ModelBench.Copies;
 using ModelBench.Sessions;
 
 namespace ModelBench.Judging;
@@ -25,6 +26,13 @@ public sealed record SpecScoringBasis(string Ticket, string TicketHash, ShownSpe
             PromptFrame.Ticket,
             PromptFrame.Marker,
             PromptFrame.GroupOf(PromptFrame.Scored)));
+
+    public static SpecScoringBasis Read(RepositoryFiles files, Ticket ticket, string ticketHash) =>
+        new SpecScoringBasis(
+            Ticket: ticket.Name,
+            TicketHash: ticketHash,
+            Approved: ShownSpec.Of(ticket.SpecText),
+            Rubric: files.ReadPrompt(SpecJudge.RubricFile));
 
     public string RubricHash => CodeChange.HashText(Rubric.ReplaceLineEndings("\n"));
 

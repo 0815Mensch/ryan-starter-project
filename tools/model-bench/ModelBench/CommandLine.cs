@@ -227,17 +227,6 @@ public sealed partial class CommandLine(
 
     private SandboxProgram CreateSandboxProgram() => new SandboxProgram(SandboxProgramName, environment);
 
-    private async Task<ExitCode> ReportAsync(string resultsFolder, RepositoryFiles files)
-    {
-        ReportInputs inputs = ReportInputs.Read(files, resultsFolder);
-        CampaignState campaign = CampaignState.Read(files, inputs.CurrentTicketKeys);
-        string report = Report.Write(inputs) + campaign.Describe();
-        Directory.CreateDirectory(resultsFolder);
-        await File.WriteAllTextAsync(Path.Combine(resultsFolder, Report.FileName), report);
-        await output.WriteAsync(report);
-        return ExitCode.Done;
-    }
-
     private async Task<ExitCode> RunSelfTestsAsync(RunCommand command, RepositoryFiles files)
     {
         TimeSpan buildLimit = TimeSpan.FromMinutes(command.Limits.BuildMinutes);

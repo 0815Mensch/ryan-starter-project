@@ -18,10 +18,20 @@ public sealed record ReportInputs(
 
     public IReadOnlyList<RunCalls> Holes { get; init; } = [];
 
+    public IReadOnlyList<SpecResult> SpecRuns { get; init; } = [];
+
+    public IReadOnlyDictionary<string, string> CurrentSpecTicketKeys { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
+    public IReadOnlyList<SpecRunScore> SpecScores { get; init; } = [];
+
     public CleanChecks Checks { get; init; } = CleanChecks.None;
 
     public bool IsCurrent(RunResult run) =>
         CurrentTicketKeys.TryGetValue(run.Ticket, out string? key) && key == run.Key.Ticket;
+
+    public bool IsCurrent(SpecResult run) =>
+        CurrentSpecTicketKeys.TryGetValue(run.Ticket, out string? key) && key == run.Key.Ticket;
 
     public static ReportInputs Read(RepositoryFiles files, string resultsFolder)
     {
@@ -54,7 +64,30 @@ public sealed record ReportInputs(
                 .. ReadHoles(references, Reference.StoreFolder),
                 .. ReadHoles(specReferences, ReferenceSpec.StoreFolder),
             ],
+        }.AddSpecTest(files, resultsFolder);
+    }
+
+    private ReportInputs AddSpecTest(RepositoryFiles files, string resultsFolder)
+    {
+        IReadOnlyList<SpecResult> runs = new ResultStore(resultsFolder).ReadAllSpecs();
+        Dictionary<string, string> ticketKeys = HashSpecTestTickets(files, runs);
+        return this with
+        {
+            SpecRuns = runs,
+            CurrentSpecTicketKeys = ticketKeys,
+            SpecScores = new SpecRunScores(files, resultsFolder).Find(runs, ticketKeys),
         };
+    }
+
+    private static Dictionary<string, string> HashSpecTestTickets(RepositoryFiles files, IEnumerable<SpecResult> runs)
+    {
+        HashSet<string> ran = runs.Select(run => run.Ticket).ToHashSet(StringComparer.Ordinal);
+        return Ticket.ReadAll(files.BenchFolder)
+            .Where(ticket => ran.Contains(ticket.Name))
+            .ToDictionary(
+                ticket => ticket.Name,
+                ticket => RunKey.HashSpecTestTicket(files, ticket),
+                StringComparer.Ordinal);
     }
 
     private static IEnumerable<RunCalls> ReadHoles(ResultStore store, string storeFolder) =>
