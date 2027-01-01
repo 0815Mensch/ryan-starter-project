@@ -9,8 +9,11 @@ public static class WritingLeaderboard
 
     private const string ScoreHeader = "Score of counted runs";
 
-    // A score at most 0.3 below the best one of its tie group ties with it.
     private const int TieTenths = 3;
+
+    private const int TenthsPerPoint = 10;
+
+    private const int ScoreColumn = 3;
 
     private static readonly string[] Headers =
         ["Setup", "Built", "Counted runs", "Highest tier passed", "Tokens per counted run", "Key"];
@@ -75,7 +78,6 @@ public static class WritingLeaderboard
             ];
     }
 
-    // The rows have the same number of counted runs, each scored, so their sums of points compare as their means.
     private static IEnumerable<IEnumerable<Row>> SplitIntoTies(IEnumerable<Row> rows)
     {
         Row[] left = [.. rows.OrderByDescending(row => row.Points.Sum())];
@@ -83,7 +85,10 @@ public static class WritingLeaderboard
         {
             int best = left[0].Points.Sum();
             Row[] tied =
-                [.. left.TakeWhile(row => 10 * (best - row.Points.Sum()) <= TieTenths * row.Counted.Count)];
+            [
+                .. left.TakeWhile(row =>
+                    TenthsPerPoint * (best - row.Points.Sum()) <= TieTenths * row.Counted.Count),
+            ];
             yield return tied;
             left = left[tied.Length..];
         }
@@ -96,7 +101,8 @@ public static class WritingLeaderboard
             .ThenBy(row => row.Key.Place)
             .ThenBy(row => row.Key.Shared, StringComparer.Ordinal);
 
-    private static string[] InsertScore(string[] cells, string score) => [.. cells[..3], score, .. cells[3..]];
+    private static string[] InsertScore(string[] cells, string score) =>
+        [.. cells[..ScoreColumn], score, .. cells[ScoreColumn..]];
 
     private static string FormatScore(Row row)
     {
