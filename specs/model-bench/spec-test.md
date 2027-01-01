@@ -15,9 +15,10 @@ Part of the [model-bench spec](spec.md): the approved spec of each ticket and th
 - The judge of specs gets the approved spec unnamed among the specs it scores, as the judge of code gets the reference. The approved spec's score stands beside the others as a yardstick.
 - The leaderboard of the spec test orders setups by their mean score over all 15 tickets; a failed run or one with an unfinished spec review counts 0, and fewer tokens break a tie. No winner is recorded. The spec test is no part of the screen, the finals or the trial; the full run has it for the setups the owner names.
 - The check of the approved criteria reads the spec file as the run ends.
+- A part of a spec is left out (criteria 49 and 51) when its `##` heading starts with Design, Slices or Plan. `## Implementation plan` is shown, so that a feature's own words, such as a payment plan, are never cut.
 
 ## Open decisions
-- SFGR-688: do the scores of code changes (criterion 14) also follow the prompt's fixed words and the judge's effort? Default: no, only the scores of specs (criterion 51); the request is about the spec judge.
+- SFGR-688: do the scores of code changes (criterion 14) also follow the prompt's fixed words and the judge's effort, as those of specs do (criterion 51)? Default: yes, as the request speaks of stored scores. Code changes scored before are then scored again.
 
 ## Acceptance criteria
 Short here. The exact lists, flags and edge cases of each criterion are in [work/rules.md](work/rules.md) under the same number; they return to this spec when it is finalized.
@@ -32,26 +33,27 @@ Numbers 48 to 53 follow criterion 47.
 - [ ] 53. Given the 15 approved specs, then all 15 code references are made new from them (criterion 13). No earlier reference solution is kept or compared, and the planted review cases are made new on top of the new references (criterion 27).
 
 ## Plan
-SFGR-688, criterion 51. Removed before the pull request is ready.
+SFGR-688, criteria 14 and 51. Removed before the pull request is ready.
 
 **Design:**
 - One rule says which parts of a spec are left out, in `ShownSpec`, used by the spec judge and by `--reference-spec`: a part under a `##` heading whose first word is Design, Slices or Plan, in any case, up to the next `#` or `##` heading outside a code fence. `## Planning` is kept.
-- A stored score of a spec also holds the judge's effort and a hash of the prompt's fixed words. The hash is made from the prompt as it is written, with fixed placeholders for the rubric, the ticket, the marker and one spec, so no number has to be raised by hand. A score stored without the two is made again.
+- A stored score, of a change and of a spec, also holds the judge's effort and a hash of the prompt's fixed words. The hash is made from the prompt as it is written, with fixed placeholders for what is judged and what it is judged against, and for one scored text, so no number has to be raised by hand. A score stored without the two is made again.
 
 **Slices:**
 1. One rule for the left out parts - tests: 51 (parts left out), 49 (no design, slices or plan stored)
-2. Effort and fixed words in the basis of a spec's score (after criterion 51 is approved) - tests: 51 (scored again)
+2. Effort and fixed words in the basis of both scores (after criteria 14 and 51 are approved) - tests: 14 and 51 (scored again)
 
 **Files:**
 - `tools/model-bench/ModelBench/Judging/ShownSpec.cs`, `Authoring/ReferenceSpec.cs` (slice 1)
-- `ModelBench/Judging/SpecScore.cs`, `SpecJudge.cs`, `JudgeSession.cs` (slice 2)
-- `tools/model-bench/README.md`, "Score the specs" (both)
-- Tests: `ModelBench.Tests/SpecJudgeTests.cs`, `ReferenceSpecTests.cs` (existing tests of both)
+- `ModelBench/Judging/SpecScore.cs`, `SpecJudge.cs`, `Score.cs`, `ScoringBasis.cs`, `Judge.cs`, `RunScores.cs`, `JudgeSession.cs` (slice 2)
+- `tools/model-bench/README.md`, "Write a reference spec" (slice 1), "Score the changes" (slice 2), "Score the specs" (both)
+- Tests: `ModelBench.Tests/SpecJudgeTests.cs`, `ReferenceSpecTests.cs` (slice 1), `JudgeTests.cs`, `JudgeReportTests.cs`, `FinalsReportTests.cs` (slice 2)
 
 **Steps:**
 - [ ] `SpecJudgeTests.Assert_the_judge_sees_no_left_out_part_whatever_follows_its_first_word` (`## Plan (short)`, `## design notes`, `## Slices:` do not reach the judge; `## Planning` does); it fails.
 - [ ] `ReferenceSpecTests.Assert_a_heading_quoted_in_a_code_block_is_stored` (a `## Plan` line inside a fence under Scope stays); it fails.
 - [ ] Use the one rule in both places; `--filter-class '*SpecJudgeTests' '*ReferenceSpecTests'` passes; README.
 - [ ] `SpecJudgeTests.Assert_a_score_of_another_effort_or_other_fixed_words_is_made_again` (theory: the stored effort or hash is changed, then a second call judges again); it fails.
-- [ ] `SpecJudgeTests.Assert_the_stored_hash_of_the_fixed_words_follows_the_sent_prompt` (the sent prompt with its rubric, ticket, marker and specs replaced by the placeholders hashes to the stored value); it fails.
-- [ ] Add both to `SpecScore` and `SpecScoringBasis`; the same run passes; README.
+- [ ] `SpecJudgeTests.Assert_the_stored_hash_of_the_fixed_words_follows_the_sent_prompt` (with one run spec equal to the approved one, so that one spec is sent: the prompt with its rubric, ticket, marker and spec replaced by the placeholders hashes to the stored value); it fails.
+- [ ] The same two tests for a change in `JudgeTests`; they fail.
+- [ ] Add both to the two scores and their bases; `--filter-class '*JudgeTests' '*SpecJudgeTests' '*JudgeReportTests' '*FinalsReportTests'` passes; README.
