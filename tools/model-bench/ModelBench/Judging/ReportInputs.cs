@@ -12,6 +12,8 @@ public sealed record ReportInputs(
     IReadOnlyList<FindingMatch> Matches,
     CurrentCases CurrentCaseKeys)
 {
+    private const int ReviewsPerCase = 3;
+
     public IReadOnlyList<RunResult> ReferenceRuns { get; init; } = [];
 
     public IReadOnlyList<SpecResult> SpecReferenceRuns { get; init; } = [];
@@ -32,6 +34,10 @@ public sealed record ReportInputs(
     public int TicketCount { get; init; }
 
     public CleanChecks Checks { get; init; } = CleanChecks.None;
+
+    public IReadOnlyList<ReviewResult> SpecReviews { get; init; } = [];
+
+    public int SpecReviewsDue { get; init; }
 
     public bool IsCurrent(RunResult run) =>
         CurrentTicketKeys.TryGetValue(run.Ticket, out string? key) && key == run.Key.Ticket;
@@ -73,6 +79,20 @@ public sealed record ReportInputs(
         }.AddSpecTest(files, resultsFolder).AddReferenceScores(files, resultsFolder);
     }
 
+    private static int CountSpecReviewsDue(RepositoryFiles files) =>
+        Ticket.ReadAll(files.BenchFolder).Sum(ticket => SpecReviewCases.Of(ticket).Count) * ReviewsPerCase;
+
+    private ReportInputs AddSpecReviews(RepositoryFiles files, string resultsFolder)
+    {
+        IReadOnlyList<ReviewResult> specReviews = ReviewStore.OfSpecReviews(resultsFolder).ReadAll();
+        return this with
+        {
+            SpecReviews = specReviews,
+            SpecReviewsDue = specReviews.Count == 0 ? 0 : CountSpecReviewsDue(files),
+            CurrentCaseKeys = CurrentCases.Read(files, [.. Reviews, .. specReviews]),
+        };
+    }
+
     private ReportInputs AddReferenceScores(RepositoryFiles files, string resultsFolder) => this with
     {
         ReferenceScores = new RunScores(files, resultsFolder).FindReferences(CurrentTicketKeys),
@@ -83,7 +103,7 @@ public sealed record ReportInputs(
         IReadOnlyList<SpecResult> runs = new ResultStore(resultsFolder).ReadAllSpecs();
         Dictionary<string, string> ticketKeys = HashSpecTestTickets(files, runs);
         SpecRunScores scores = new SpecRunScores(files, resultsFolder);
-        return this with
+        return AddSpecReviews(files, resultsFolder) with
         {
             SpecRuns = runs,
             CurrentSpecTicketKeys = ticketKeys,

@@ -329,7 +329,7 @@ Each model of the list reviews each spec case of every ticket that has them, 3 t
 - Its prompt is that of a [handoff](#with-skills) review of kind `spec`, followed by the line that names the ticket and `The spec leaves out Design, Slices and Plan on purpose.` Nobody fixes anything.
 - Nothing of the case is built and no check runs for it. With builds in the sandbox or in bubblewrap, the ticket's start is built once before the first session, as for every run.
 - The wrapper of a local model, the build places that refuse one, the options, the limits, a usage limit, a stop, a hole in the guard and when a stored review is run again are as in [the review test](#the-review-test).
-- Its results lie in `bench-results/spec-reviews/` (`spec-reviews-local/`, `spec-reviews-bwrap/`), apart from those of the review test. The report does not read them yet.
+- Its results lie in `bench-results/spec-reviews/` (`spec-reviews-local/`, `spec-reviews-bwrap/`), apart from those of the review test. [The report](#the-report) shows them in a part of their own.
 
 ## How a run ends
 
@@ -695,6 +695,17 @@ A table per setup and tier follows. A row stands for one setup, tier, build plac
 | Review method, Reviews | As for the runs |
 
 A second table under it has the mean tokens of a spec run by role and model, with the line `whole run`.
+
+With stored spec reviews a part "Spec review test" stands apart: none of its figures is added to those of the reviews. Reviews of a case that has changed or is gone are left out and named.
+
+It starts with the spec review leaderboard: one row per setup, build place and `Key`, with the columns of the reviews above, read for spec cases, and these. `Reviews` is the reviews made, of the reviews due: 3 of every spec case, 36 with four tickets. `Tokens per review` is input, output, cache write and cache read added up.
+
+| Column | Meaning |
+|---|---|
+| Rank | By the highest score, then fewer clean specs rejected (a false alarm or a failed review), fewer failed reviews, fewer unmatched findings and fewer tokens per review. A row with a review missing or not yet judged has none and stands below the ranked rows, by name |
+| Score | Planted defects found, plus half of those rated too low, minus clean specs rejected. `-` for a row without a rank |
+
+Two more tables follow: the planted defects found per case, and the mean tokens of a review by role and model. The [stopped calls](#paths-outside-its-folder) of spec reviews are listed with those of the reviews.
 
 The cost measures usage. It does not say how much of your limits a run takes. To relate the two, read the limits (`/usage` in Claude Code) before and after one large batch while nothing else uses the account.
 

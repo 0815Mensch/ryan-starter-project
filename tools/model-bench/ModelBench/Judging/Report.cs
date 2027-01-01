@@ -39,7 +39,7 @@ public static class Report
         new Column<Row>("Judge", row => Join(row.Scores.Select(score => score.Change.JudgeModel).Distinct())),
     ];
 
-    private static readonly Column<ReviewRow>[] ReviewColumns =
+    internal static readonly Column<ReviewRow>[] ReviewColumns =
     [
         new Column<ReviewRow>("Setup", row => row.Key.Setup),
         new Column<ReviewRow>("Found", row => row.Figures.Found),
@@ -61,7 +61,7 @@ public static class Report
         new Column<ReviewRow>("Key", row => ShortKey(row.Key.Shared)),
     ];
 
-    private static readonly Column<CaseRow>[] CaseColumns =
+    internal static readonly Column<CaseRow>[] CaseColumns =
     [
         new Column<CaseRow>("Case", line => line.Case),
         new Column<CaseRow>("Found", line => FormatCaseFound(line.Row)),
@@ -71,7 +71,7 @@ public static class Report
     internal static readonly Column<TokenLine<RowKey>>[] TokenColumns =
         [.. IdentifyBy<TokenLine<RowKey>>(line => line.Key), .. ModelTokenColumns<RowKey>()];
 
-    private static readonly Column<TokenLine<ReviewKey>>[] ReviewTokenColumns =
+    internal static readonly Column<TokenLine<ReviewKey>>[] ReviewTokenColumns =
         [.. IdentifyReviewBy<TokenLine<ReviewKey>>(line => line.Key), .. ModelTokenColumns<ReviewKey>()];
 
     private static Column<TokenLine<TKey>>[] ModelTokenColumns<TKey>() =>
@@ -92,7 +92,9 @@ public static class Report
         Row[] rows = GroupRows(isCurrent[true], scores);
         string[] reviews = [.. WriteReviews(inputs)];
         string specTest = SpecReport.Write(inputs);
-        bool hasOtherParts = reviews.Length > 0 || specTest.Length > 0;
+        string specReviewTest = SpecReviewReport.Write(inputs);
+        bool hasOtherParts = reviews.Length > 0 || specTest.Length > 0 || specReviewTest.Length > 0;
+        ReportInputs withSpecReviews = inputs with { Reviews = [.. inputs.Reviews, .. inputs.SpecReviews] };
         string[] blocks =
         [
             "# Model benchmark report",
@@ -103,8 +105,9 @@ public static class Report
             .. LocalRunNotes.ListLoads(isCurrent[true]),
             .. reviews,
             specTest,
+            specReviewTest,
             .. FallbackNotes.ListRefused(inputs),
-            .. ReportCalls.Refused(inputs, isCurrent[true]),
+            .. ReportCalls.Refused(withSpecReviews, isCurrent[true]),
             .. ReportCalls.Holes(inputs.Holes),
         ];
         return string.Join("\n\n", blocks.Where(block => block.Length > 0)) + "\n";
@@ -138,27 +141,19 @@ public static class Report
     {
         JudgedReviews judged =
             JudgedReviews.Of(inputs.Reviews, inputs.CurrentCaseKeys, inputs.Matches, inputs.Checks);
-        return [.. SayLeftOutReviews(judged.Outdated), .. WriteReviewTables(judged.Current)];
+        return [.. SayLeftOutReviews("Left out", judged.Outdated), .. WriteReviewTables(judged.Current)];
     }
 
-    private static IEnumerable<string> SayLeftOutReviews(IEnumerable<ReviewResult> outdated) =>
+    internal static IEnumerable<string> SayLeftOutReviews(string what, IEnumerable<ReviewResult> outdated) =>
         outdated
             .GroupBy(review => $"{review.Ticket} {review.Case}", StringComparer.Ordinal)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
             .Select(group =>
-                $"Left out, as the case has changed or is gone: {group.Key} (reviews: {Format(group.Count())})");
+                $"{what}, as the case has changed or is gone: {group.Key} (reviews: {Format(group.Count())})");
 
     private static string[] WriteReviewTables(IReadOnlyList<JudgedReview> reviews)
     {
         ReviewRow[] rows = [.. GroupReviews(reviews)];
-        CaseRow[] cases =
-        [
-            .. reviews
-                .Where(review => review.IsPlanted)
-                .GroupBy(review => $"{review.Review.Ticket} {review.Review.Case}", StringComparer.Ordinal)
-                .OrderBy(group => group.Key, StringComparer.Ordinal)
-                .SelectMany(group => GroupReviews(group).Select(row => new CaseRow(group.Key, row))),
-        ];
         return rows.Length == 0
             ? []
             :
@@ -167,14 +162,21 @@ public static class Report
                 FormatTable(ReviewColumns, rows),
                 .. JudgedReviews.SayNotRun(reviews),
                 "## Planted defects found per case",
-                FormatTable(CaseColumns, cases),
+                FormatTable(CaseColumns, SplitByCase(reviews)),
                 "## Tokens per review",
                 CostNote,
                 FormatTable(ReviewTokenColumns, rows.SelectMany(SumTokens)),
             ];
     }
 
-    private static IEnumerable<ReviewRow> GroupReviews(IEnumerable<JudgedReview> reviews) =>
+    internal static IEnumerable<CaseRow> SplitByCase(IEnumerable<JudgedReview> reviews) =>
+        reviews
+            .Where(review => review.IsPlanted)
+            .GroupBy(review => $"{review.Review.Ticket} {review.Review.Case}", StringComparer.Ordinal)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .SelectMany(group => GroupReviews(group).Select(row => new CaseRow(group.Key, row)));
+
+    internal static IEnumerable<ReviewRow> GroupReviews(IEnumerable<JudgedReview> reviews) =>
         reviews
             .GroupBy(judged => new ReviewKey(
                 judged.Review.Setup,
@@ -228,7 +230,7 @@ public static class Report
             : roles;
     }
 
-    private static IEnumerable<TokenLine<ReviewKey>> SumTokens(ReviewRow row) =>
+    internal static IEnumerable<TokenLine<ReviewKey>> SumTokens(ReviewRow row) =>
         TokenLines.SumPerRole(
             row.Key,
             [.. row.Reviews.SelectMany(review => review.Review.Usage)],
@@ -320,14 +322,14 @@ public static class Report
 
     internal sealed record RowKey(int Tier, string Setup, BuildPlace Place, string Shared);
 
-    private sealed record ReviewKey(string Setup, BuildPlace Place, string Shared);
+    internal sealed record ReviewKey(string Setup, BuildPlace Place, string Shared);
 
     private sealed record Row(RowKey Key, IReadOnlyList<RunResult> Runs, IReadOnlyList<RunScore> Scores);
 
-    private sealed record ReviewRow(ReviewKey Key, IReadOnlyList<JudgedReview> Reviews)
+    internal sealed record ReviewRow(ReviewKey Key, IReadOnlyList<JudgedReview> Reviews)
     {
         public ReviewFigures Figures => new ReviewFigures(Reviews);
     }
 
-    private sealed record CaseRow(string Case, ReviewRow Row);
+    internal sealed record CaseRow(string Case, ReviewRow Row);
 }
