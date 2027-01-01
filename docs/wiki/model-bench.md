@@ -24,7 +24,7 @@ The tier is the difficulty, from 1 (a one-line bug) upwards.
 | [Members queue for a tool and lose an uncollected place](../../tools/model-bench/tickets/4-1-reservation-queue/ticket.md) ([reference spec](../../tools/model-bench/tickets/4-1-reservation-queue/spec.md)) | 4 |
 | [A cut-off save does not destroy the shed file](../../tools/model-bench/tickets/4-2-safe-save/ticket.md) | 4 |
 | [Members are reminded of overdue tools](../../tools/model-bench/tickets/4-3-reminders/ticket.md) ([reference spec](../../tools/model-bench/tickets/4-3-reminders/spec.md)) | 4 |
-| [A member says they were charged twice](../../tools/model-bench/tickets/5-1-charged-twice/ticket.md) | 5 |
+| [A member says they were charged twice](../../tools/model-bench/tickets/5-1-charged-twice/ticket.md) ([reference spec](../../tools/model-bench/tickets/5-1-charged-twice/spec.md)) | 5 |
 | [Reservations are gone after a restart](../../tools/model-bench/tickets/5-2-reservations-vanish/ticket.md) | 5 |
 | [The overdue list is wrong around midnight](../../tools/model-bench/tickets/5-3-overdue-midnight/ticket.md) | 5 |
 
