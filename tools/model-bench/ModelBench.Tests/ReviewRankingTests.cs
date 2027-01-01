@@ -59,12 +59,12 @@ public sealed class ReviewRankingTests
     {
         string report = Write(
         [
-            .. Review("haiku@high+skills", tokens: 0, Found, Found, Found, Quiet, Quiet, Failed),
-            .. Review("haiku@low+skills", tokens: 0, Found, Found, Found, Quiet, Quiet, Alarm),
-            .. Review("opus@high+skills", tokens: 0, Found, Found, MissedWithExtra, Quiet, Quiet, Quiet),
-            .. Review("opus@low+skills", tokens: 200, Found, Found, Missed, Quiet, Quiet, Quiet),
-            .. Review("sonnet@high+skills", tokens: 100, Found, Found, Missed, Quiet, Quiet, Quiet),
-            .. Review("sonnet@low+skills", tokens: 900, Found, Found, Found, Quiet, Quiet, Quiet),
+            .. CreateReviews("haiku@high+skills", tokens: 0, Found, Found, Found, Quiet, Quiet, Failed),
+            .. CreateReviews("haiku@low+skills", tokens: 0, Found, Found, Found, Quiet, Quiet, Alarm),
+            .. CreateReviews("opus@high+skills", tokens: 0, Found, Found, MissedWithExtra, Quiet, Quiet, Quiet),
+            .. CreateReviews("opus@low+skills", tokens: 200, Found, Found, Missed, Quiet, Quiet, Quiet),
+            .. CreateReviews("sonnet@high+skills", tokens: 100, Found, Found, Missed, Quiet, Quiet, Quiet),
+            .. CreateReviews("sonnet@low+skills", tokens: 900, Found, Found, Found, Quiet, Quiet, Quiet),
         ]);
 
         Assert.Equal(
@@ -87,8 +87,8 @@ public sealed class ReviewRankingTests
     {
         string report = Write(
         [
-            .. Review("haiku@low+skills", tokens: 0, Found, Found, Found, Alarm, Alarm, Quiet),
-            .. Review("sonnet@low+skills", tokens: 0, Found, Found, Missed, Quiet, Quiet, Quiet),
+            .. CreateReviews("haiku@low+skills", tokens: 0, Found, Found, Found, Alarm, Alarm, Quiet),
+            .. CreateReviews("sonnet@low+skills", tokens: 0, Found, Found, Missed, Quiet, Quiet, Quiet),
         ]);
 
         Assert.Equal(["sonnet@low+skills", "haiku@low+skills"], ReportColumns.Read(report, "Setup"));
@@ -101,9 +101,9 @@ public sealed class ReviewRankingTests
     {
         string report = Write(
         [
-            .. Review("haiku@low+skills", tokens: 0, Missed, Missed, Missed, Quiet, Quiet, Quiet),
-            .. Review("haiku@low", tokens: 100, Found, Found, Found, Quiet, Quiet, Quiet),
-            .. Review("sonnet@low", tokens: 0, Missed, Missed, Missed, Quiet, Quiet, Quiet),
+            .. CreateReviews("haiku@low+skills", tokens: 0, Missed, Missed, Missed, Quiet, Quiet, Quiet),
+            .. CreateReviews("haiku@low", tokens: 100, Found, Found, Found, Quiet, Quiet, Quiet),
+            .. CreateReviews("sonnet@low", tokens: 0, Missed, Missed, Missed, Quiet, Quiet, Quiet),
         ]);
 
         string apart = report[report.IndexOf(WithoutSkillsPart, StringComparison.Ordinal)..];
@@ -120,8 +120,8 @@ public sealed class ReviewRankingTests
     {
         string report = Write(
         [
-            .. Review("haiku@low+skills", tokens: 0, Found, Missed, Missed, Quiet, Quiet, Failed),
-            .. Review("sonnet@low+skills", tokens: 0, Found, Missed, Missed, Quiet, Quiet, AlarmWithFinding),
+            .. CreateReviews("haiku@low+skills", tokens: 0, Found, Missed, Missed, Quiet, Quiet, Failed),
+            .. CreateReviews("sonnet@low+skills", tokens: 0, Found, Missed, Missed, Quiet, Quiet, AlarmWithFinding),
         ]);
 
         Assert.Equal(["sonnet@low+skills", "haiku@low+skills"], ReportColumns.Read(report, "Setup"));
@@ -134,9 +134,9 @@ public sealed class ReviewRankingTests
     {
         string report = Write(
         [
-            .. Review("haiku@low+skills", tokens: 0, Found, Found, Found, Quiet, Quiet),
-            .. Review("opus@low+skills", tokens: 0, Found, Found, Found, Unjudged, Quiet, Quiet),
-            .. Review("sonnet@low+skills", tokens: 0, Missed, Missed, Missed, Quiet, Quiet, Quiet),
+            .. CreateReviews("haiku@low+skills", tokens: 0, Found, Found, Found, Quiet, Quiet),
+            .. CreateReviews("opus@low+skills", tokens: 0, Found, Found, Found, Unjudged, Quiet, Quiet),
+            .. CreateReviews("sonnet@low+skills", tokens: 0, Missed, Missed, Missed, Quiet, Quiet, Quiet),
         ]);
 
         Assert.Equal(
@@ -145,6 +145,7 @@ public sealed class ReviewRankingTests
         Assert.Equal(["1", "-", "-"], ReportColumns.Read(report, "Rank"));
         Assert.Equal(["0.0", "-", "-"], ReportColumns.Read(report, "Score"));
         Assert.Equal(["6 of 6", "5 of 6", "6 of 6"], ReportColumns.Read(report, "Reviews"));
+        Assert.DoesNotContain(WithoutSkillsPart, report, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -176,10 +177,10 @@ public sealed class ReviewRankingTests
     {
         ReviewResult[] reviews =
         [
-            .. Review("haiku@high+skills", tokens: 0, Found, Missed, Missed, Quiet, Quiet, Failed),
-            .. Review("haiku@low+skills", tokens: 0, Found, Missed, Missed, Quiet, Quiet, AlarmWithFinding),
-            .. Review("opus@low+skills", tokens: 200, RatedTooLow, Missed, Missed, Quiet, Quiet, Quiet),
-            .. Review("sonnet@low+skills", tokens: 100, RatedTooLow, Missed, Missed, Quiet, Quiet, Quiet),
+            .. CreateReviews("haiku@high+skills", tokens: 0, Found, Missed, Missed, Quiet, Quiet, Failed),
+            .. CreateReviews("haiku@low+skills", tokens: 0, Found, Missed, Missed, Quiet, Quiet, AlarmWithFinding),
+            .. CreateReviews("opus@low+skills", tokens: 200, RatedTooLow, Missed, Missed, Quiet, Quiet, Quiet),
+            .. CreateReviews("sonnet@low+skills", tokens: 100, RatedTooLow, Missed, Missed, Quiet, Quiet, Quiet),
         ];
 
         string report = Write(reviews, specReviews: [.. reviews.Select(review => review with { IsOfSpec = true })]);
@@ -197,8 +198,16 @@ public sealed class ReviewRankingTests
     {
         string report = Write(
         [
-            .. Review("haiku@low+skills", tokens: 0, Found, Missed, Missed, Quiet, Quiet, Quiet),
-            .. Review("sonnet@low+skills", tokens: 0, RatedTooLow, RatedTooLow, RatedTooLow, Quiet, Quiet, Quiet),
+            .. CreateReviews("haiku@low+skills", tokens: 0, Found, Missed, Missed, Quiet, Quiet, Quiet),
+            .. CreateReviews(
+                "sonnet@low+skills",
+                tokens: 0,
+                RatedTooLow,
+                RatedTooLow,
+                RatedTooLow,
+                Quiet,
+                Quiet,
+                Quiet),
         ]);
 
         Assert.Equal(["sonnet@low+skills", "haiku@low+skills"], ReportColumns.Read(report, "Setup"));
@@ -207,7 +216,7 @@ public sealed class ReviewRankingTests
         Assert.Equal(["3/3", "0/3"], ReportColumns.Read(report, "Found, rated too low"));
     }
 
-    private static IEnumerable<ReviewResult> Review(string setup, long tokens, params Answer[] answers) =>
+    private static IEnumerable<ReviewResult> CreateReviews(string setup, long tokens, params Answer[] answers) =>
         answers.Select((answer, index) => new ReviewResult(
             Ticket: MockRepository.TicketName,
             Case: answer.Case,
@@ -233,23 +242,27 @@ public sealed class ReviewRankingTests
             CurrentTicketKeys: new Dictionary<string, string>(StringComparer.Ordinal),
             Scores: [],
             reviews,
-            [Judge(Named, isMatch: true), Judge(NamedAsMinor, isMatch: true), Judge(Extra, isMatch: false)],
+            [
+                CreateMatch(Named, isMatch: true),
+                CreateMatch(NamedAsMinor, isMatch: true),
+                CreateMatch(Extra, isMatch: false),
+            ],
             Cases)
         {
-            Checks = new CleanChecks([CheckAsInvented(Extra)]),
+            Checks = new CleanChecks([CreateInventedCheck(Extra)]),
             ReviewsDue = ReviewsDue,
             SpecReviews = specReviews,
             SpecReviewsDue = ReviewsDue,
         });
 
-    private static FindingMatch Judge(string finding, bool isMatch) => new FindingMatch(
+    private static FindingMatch CreateMatch(string finding, bool isMatch) => new FindingMatch(
         Finding: finding,
         DefectLine: MockRepository.PlantedLine,
         JudgeModel: "judge",
         JudgeSession: "session",
         IsMatch: isMatch);
 
-    private static FindingCheck CheckAsInvented(string finding) => new FindingCheck(
+    private static FindingCheck CreateInventedCheck(string finding) => new FindingCheck(
         Finding: finding,
         CaseKey: CleanCase,
         RulesHash: CodeChange.HashText(""),

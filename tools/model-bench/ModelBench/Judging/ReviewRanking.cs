@@ -40,9 +40,7 @@ internal static class ReviewRanking
     private static Column<ReviewRow>[] ListColumns(int reviewsDue) =>
     [
         .. ReviewColumns,
-        new Column<ReviewRow>(
-            "Reviews",
-            row => string.Create(CultureInfo.InvariantCulture, $"{row.Reviews.Count} of {reviewsDue}")),
+        new Column<ReviewRow>("Reviews", row => $"{Format(row.Reviews.Count)} of {Format(reviewsDue)}"),
         new Column<ReviewRow>("Tokens per review", row => FormatTokens(CountTokens(row) / row.Reviews.Count)),
     ];
 
@@ -60,7 +58,7 @@ internal static class ReviewRanking
                 .ThenBy(CountTokens)
                 .Select((row, index) => new Standing(
                     row,
-                    RankCell: (index + 1).ToString(CultureInfo.InvariantCulture),
+                    RankCell: Format(index + 1),
                     ScoreCell: Score(row).ToString("0.0", CultureInfo.InvariantCulture))),
             .. isRanked[false].Select(row => new Standing(row, RankCell: NoValue, ScoreCell: NoValue)),
         ];
