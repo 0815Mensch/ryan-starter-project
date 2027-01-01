@@ -2923,7 +2923,7 @@ A small change: this task is its short plan.
 
 **Design:**
 - `FindingValidity` is `Valid`, `Minor`, `Invented`, `Unchecked`, and a `FindingCheck` stores it. A check stored with the old yes or no does not read, so it is asked again.
-- The planted diff is the last diff of the review's case.
+- The planted diff is the last diff of the review's case, which `FindingMatches` reads from `ReviewCases` or `SpecReviewCases` of the ticket. `CurrentCase` stays as it is.
 - `JudgedReview` keeps the answers on Minor findings apart: `Found` and `Unmatched` read only the others. An unjudged Minor finding makes its review unjudged.
 - The report gets the columns `Found, rated too low` and `Invented`, and no other change.
 
@@ -2934,7 +2934,8 @@ Assert_the_matching_judge_gets_the_planted_diff_of_a_change()
 Assert_the_findings_of_a_spec_review_are_matched_to_its_planted_defect()   // now with the diff
 Assert_minor_findings_of_planted_cases_are_matched()
 Assert_a_line_without_a_minor_finding_is_not_judged()                      // theory
-Assert_the_report_shows_a_defect_only_a_minor_finding_names_as_rated_too_low()
+Assert_the_report_shows_a_defect_only_a_minor_finding_names_as_rated_too_low()  // Found and Unmatched as without the Minor findings, an unmatched one too
+Assert_a_defect_an_important_and_a_minor_finding_name_is_found_and_not_rated_too_low()
 Assert_an_unjudged_minor_finding_leaves_its_review_unjudged()
 Assert_the_matching_judge_takes_no_answer_of_the_clean_check()
 Assert_each_answer_of_the_clean_check_is_counted()                         // theory: yes, minor, invented
