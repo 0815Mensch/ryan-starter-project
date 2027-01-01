@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Text.RegularExpressions;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
@@ -17,132 +16,55 @@ public sealed partial class FindingMatches(
 
     private readonly MatchStore _matches = new MatchStore(options.ResultsFolder);
 
-    public async Task<MatchResult> RunAsync()
-    {
-        PlantedReview[] reviews = ReadPlantedReviews();
-        if (reviews.Length == 0)
-        {
-            return new Matched(Findings: 0, UnreadableReviews: 0);
-        }
+    public Task<MatchResult> RunAsync() =>
+        new YesNoJudge(sessions, resolveModelAsync, options).RunAsync(ReadBatches(), "Findings judged");
 
-        using TemporaryFolder folder = TemporaryFolder.Create("judge");
-        JudgeBench bench = await JudgeSession.CreateBenchAsync(resolveModelAsync, folder.Path);
-        int matched = 0;
-        int unreadable = 0;
-        foreach (PlantedReview review in reviews)
-        {
-            string[] open = OpenFindings(review, bench);
-            MatchResult step = open.Length == 0
-                ? new Matched(Findings: 0, UnreadableReviews: 0)
-                : await MatchAsync(review.Line, open, bench);
-            if (step is MatchStopped stopped)
-            {
-                return stopped with { Findings = matched };
-            }
-
-            matched += step.Findings;
-            unreadable += ((Matched)step).UnreadableReviews;
-        }
-
-        await options.Output.WriteLineAsync($"Findings judged: {matched.ToString(CultureInfo.InvariantCulture)}");
-        return new Matched(Findings: matched, UnreadableReviews: unreadable);
-    }
-
-    private string[] OpenFindings(PlantedReview review, JudgeBench bench) =>
-        [
-            .. review.Findings.Where(finding => !IsJudged(finding: finding, line: review.Line, model: bench.ModelId)),
-        ];
-
-    private PlantedReview[] ReadPlantedReviews()
+    private YesNoBatch[] ReadBatches()
     {
         IReadOnlyList<ReviewResult> reviews = new ReviewStore(options.ResultsFolder).ReadAll();
         CurrentCases cases = CurrentCases.Read(files, reviews);
-        List<PlantedReview> planted = [];
+        List<YesNoBatch> batches = [];
         foreach (ReviewResult review in reviews)
         {
-            if (cases.TryFind(review, out CurrentCase? current) && current.Defect is Planted.Defect defect)
+            if (!cases.TryFind(review, out CurrentCase? current) || current.Defect is not Planted.Defect defect)
             {
-                planted.Add(new PlantedReview(defect.Line, [.. JudgedReview.ListFindings(review).Distinct()]));
+                continue;
+            }
+
+            string[] findings = [.. JudgedReview.ListFindings(review).Distinct()];
+            if (findings.Length > 0)
+            {
+                batches.Add(new PlantedBatch(files, _matches, defect.Line, findings));
             }
         }
 
-        return [.. planted.Where(review => review.Findings.Count > 0)];
+        return [.. batches];
     }
 
-    private bool IsJudged(string finding, string line, string model) =>
-        _matches.TryFind(finding: finding, line: line, match: out FindingMatch? match) && match.JudgeModel == model;
-
-    private async Task<MatchResult> MatchAsync(string line, string[] findings, JudgeBench bench)
+    private sealed record PlantedBatch(
+        RepositoryFiles Files,
+        MatchStore Matches,
+        string Line,
+        IReadOnlyList<string> Findings) : YesNoBatch(Findings)
     {
-        string prompt = WritePrompt(line, findings);
-        SessionRun run = await sessions.RunAsync(JudgeSession.CreateRequest(prompt, bench, options.SessionLimit));
-        SessionOutcome outcome = run.Outcome;
-        if (outcome is not Completed completed)
-        {
-            string reason = JudgeSession.Describe(outcome);
-            await options.Output.WriteLineAsync($"Stopped: {reason}");
-            return new MatchStopped(reason, Findings: 0);
-        }
+        public override bool IsJudged(string finding, string judgeModel) =>
+            Matches.TryFind(finding: finding, line: Line, match: out FindingMatch? match)
+            && match.JudgeModel == judgeModel;
 
-        if (!TryReadAnswer(completed.Text, findings.Length, out IReadOnlyList<bool> answers))
-        {
-            await options.Output.WriteLineAsync(
-                "Nothing stored, the judge's answer does not answer every finding once.");
-            return new Matched(Findings: 0, UnreadableReviews: 1);
-        }
+        public override string WriteMaterial() =>
+            string.Join("\n\n", Files.ReadPrompt(PromptFile), "## The planted defect", Line);
 
-        SaveAnswers(line, findings, answers, new Judgement(bench.ModelId, run.Transcript));
-        return new Matched(Findings: findings.Length, UnreadableReviews: 0);
-    }
-
-    private void SaveAnswers(string line, string[] findings, IReadOnlyList<bool> answers, Judgement judgement)
-    {
-        foreach ((string finding, bool isMatch) in findings.Zip(answers))
-        {
-            _matches.Save(new FindingMatch(
+        public override void Save(string finding, bool isYes, Judgement judgement) =>
+            Matches.Save(new FindingMatch(
                 Finding: finding,
-                DefectLine: line,
+                DefectLine: Line,
                 JudgeModel: judgement.ModelId,
                 JudgeSession: judgement.Session.SessionId,
-                IsMatch: isMatch)
+                IsMatch: isYes)
             {
                 LaunchSurface = judgement.Session.LaunchSurface,
             });
-        }
     }
-
-    private string WritePrompt(string line, string[] findings)
-    {
-        IEnumerable<string> numbered = findings.Select(
-            (finding, index) => $"{(index + 1).ToString(CultureInfo.InvariantCulture)}. {finding}");
-        string[] blocks =
-        [
-            File.ReadAllText(Path.Combine(files.BenchFolder, PromptFile)).TrimEnd(),
-            "## The planted defect",
-            line,
-            "## The findings",
-            string.Join('\n', numbered),
-        ];
-        return string.Join("\n\n", blocks);
-    }
-
-    private static bool TryReadAnswer(string answer, int count, out IReadOnlyList<bool> answers)
-    {
-        Match[] lines = [.. AnswerLine().Matches(answer.ReplaceLineEndings("\n")).Cast<Match>()];
-        answers =
-        [
-            .. Enumerable.Range(1, count).SelectMany(number => lines
-                .Where(line => line.Groups["number"].Value == number.ToString(CultureInfo.InvariantCulture))
-                .Take(1)
-                .Select(line => line.Groups["answer"].Value == "yes")),
-        ];
-        return lines.Length == count && answers.Count == count;
-    }
-
-    [GeneratedRegex("^(?<number>[0-9]+): (?<answer>yes|no)[ \t]*$", RegexOptions.Multiline)]
-    private static partial Regex AnswerLine();
-
-    private sealed record PlantedReview(string Line, IReadOnlyList<string> Findings);
 }
 
 public abstract record MatchResult(int Findings);
@@ -163,31 +85,45 @@ public sealed record FindingMatch(
 
 public sealed class MatchStore(string resultsFolder)
 {
-    private readonly string _folder = Path.Combine(resultsFolder, ScoreStore.FolderName, "findings");
+    private readonly RecordStore<FindingMatch> _records = new RecordStore<FindingMatch>(resultsFolder, "findings");
 
     public bool TryFind(string finding, string line, [NotNullWhen(true)] out FindingMatch? match) =>
-        JsonFile.TryRead(Locate(finding: finding, line: line), out match);
+        _records.TryFind(Name(finding: finding, line: line), out match);
 
     public void Save(FindingMatch match) =>
-        JsonFile.Write(Locate(finding: match.Finding, line: match.DefectLine), match);
+        _records.Save(Name(finding: match.Finding, line: match.DefectLine), match);
 
-    public IReadOnlyList<FindingMatch> ReadAll()
+    public IReadOnlyList<FindingMatch> ReadAll() => _records.ReadAll();
+
+    private static string Name(string finding, string line) => $"{finding}\n{line}";
+}
+
+internal sealed class RecordStore<TRecord>(string resultsFolder, string name)
+    where TRecord : class
+{
+    private readonly string _folder = Path.Combine(resultsFolder, ScoreStore.FolderName, name);
+
+    public bool TryFind(string key, [NotNullWhen(true)] out TRecord? record) =>
+        JsonFile.TryRead(Locate(key), out record);
+
+    public void Save(string key, TRecord record) => JsonFile.Write(Locate(key), record);
+
+    public IReadOnlyList<TRecord> ReadAll()
     {
-        List<FindingMatch> matches = [];
+        List<TRecord> records = [];
         IEnumerable<string> found = Directory.Exists(_folder) ? Directory.GetFiles(_folder, "*.json") : [];
         foreach (string file in found.Order(StringComparer.Ordinal))
         {
-            if (JsonFile.TryRead(file, out FindingMatch? match))
+            if (JsonFile.TryRead(file, out TRecord? record))
             {
-                matches.Add(match);
+                records.Add(record);
             }
         }
 
-        return matches;
+        return records;
     }
 
-    private string Locate(string finding, string line) =>
-        Path.Combine(_folder, CodeChange.HashText($"{finding}\n{line}") + ".json");
+    private string Locate(string key) => Path.Combine(_folder, CodeChange.HashText(key) + ".json");
 }
 
 public enum FindingAnswer
@@ -203,16 +139,36 @@ public sealed record JudgedReview(ReviewResult Review, Planted Defect, IReadOnly
 
     public bool HasFound => Answers.Contains(FindingAnswer.Named);
 
-    public bool IsUnjudged => Answers.Contains(FindingAnswer.Unjudged);
+    public IReadOnlyList<FindingValidity> Validities { get; init; } = [];
+
+    public bool IsUnjudged =>
+        Answers.Contains(FindingAnswer.Unjudged) || Validities.Contains(FindingValidity.Unchecked);
 
     public int UnmatchedCount => Answers.Count(answer => answer == FindingAnswer.NotNamed);
 
-    public bool IsWronglyNotClean => !IsPlanted && Review.Verdict == ReviewVerdict.NotClean;
+    public bool IsNotCleanWithValidFinding => IsNotCleanOnCleanCase && Validities.Contains(FindingValidity.Valid);
+
+    public bool IsFalseAlarm =>
+        IsNotCleanOnCleanCase && Validities.All(validity => validity == FindingValidity.Invalid);
+
+    public bool IsRejected => !IsPlanted && (IsFailed || IsFalseAlarm);
 
     public bool IsFailed => Review.Reason != FailReason.None || Review.Verdict == ReviewVerdict.Unreadable;
 
-    public static JudgedReview Of(ReviewResult review, Planted defect, IReadOnlyList<FindingMatch> matches) =>
-        new JudgedReview(review, defect, [.. ListFindings(review).Select(finding => Answer(finding, defect, matches))]);
+    public static JudgedReview Of(
+        ReviewResult review,
+        Planted defect,
+        IReadOnlyList<FindingMatch> matches,
+        CleanChecks checks)
+    {
+        string[] findings = [.. ListFindings(review)];
+        return new JudgedReview(review, defect, [.. findings.Select(finding => Answer(finding, defect, matches))])
+        {
+            Validities = defect is Planted.None
+                ? [.. findings.Select(finding => checks.Find(review, finding))]
+                : [],
+        };
+    }
 
     public static IEnumerable<string> ListFindings(ReviewResult review) =>
         review.Verdict == ReviewVerdict.Unreadable
@@ -220,6 +176,9 @@ public sealed record JudgedReview(ReviewResult Review, Planted Defect, IReadOnly
             : ReviewFindings.Read(review.Findings)
                 .Where(finding => finding.Severity != Severity.Minor)
                 .Select(finding => finding.Text);
+
+    private bool IsNotCleanOnCleanCase =>
+        !IsPlanted && !IsFailed && Review.Verdict == ReviewVerdict.NotClean;
 
     private static FindingAnswer Answer(string finding, Planted defect, IReadOnlyList<FindingMatch> matches)
     {
@@ -244,7 +203,8 @@ public sealed record JudgedReviews(IReadOnlyList<JudgedReview> Current, IReadOnl
     public static JudgedReviews Of(
         IReadOnlyList<ReviewResult> reviews,
         CurrentCases cases,
-        IReadOnlyList<FindingMatch> matches)
+        IReadOnlyList<FindingMatch> matches,
+        CleanChecks checks)
     {
         List<JudgedReview> current = [];
         List<ReviewResult> outdated = [];
@@ -252,7 +212,7 @@ public sealed record JudgedReviews(IReadOnlyList<JudgedReview> Current, IReadOnl
         {
             if (cases.TryFind(review, out CurrentCase? found))
             {
-                current.Add(JudgedReview.Of(review, found.Defect, matches));
+                current.Add(JudgedReview.Of(review, found.Defect, matches, checks));
             }
             else
             {
@@ -282,14 +242,9 @@ public sealed record ReviewFigures(IReadOnlyList<JudgedReview> Reviews)
         }
     }
 
-    public string WronglyNotClean
-    {
-        get
-        {
-            JudgedReview[] clean = [.. Reviews.Where(review => !review.IsPlanted)];
-            return Share(number: clean.Count(review => review.IsWronglyNotClean), of: clean.Length);
-        }
-    }
+    public string FalseAlarms => ShareOfClean(review => review.IsFalseAlarm);
+
+    public string NotCleanWithValidFinding => ShareOfClean(review => review.IsNotCleanWithValidFinding);
 
     public int Unmatched => Reviews.Sum(review => review.UnmatchedCount);
 
@@ -303,27 +258,11 @@ public sealed record ReviewFigures(IReadOnlyList<JudgedReview> Reviews)
             ? nameof(ReviewVerdict.Unreadable)
             : review.Review.Reason.ToString());
 
-    private static string Share(int number, int of) => string.Create(CultureInfo.InvariantCulture, $"{number}/{of}");
-}
-
-public sealed class JudgeRun(
-    RepositoryFiles files,
-    ISessionRunner sessions,
-    Func<ModelChoice, Task<string>> resolveModelAsync,
-    TextWriter output)
-{
-    public async Task<ExitCode> RunAsync(RunCommand command)
+    private string ShareOfClean(Func<JudgedReview, bool> isCounted)
     {
-        JudgeResult scoring = await new JudgeCommand(files, sessions, resolveModelAsync, output).ScoreAsync(command);
-        if (scoring is JudgeStopped)
-        {
-            return ExitCode.Stopped;
-        }
-
-        ExitCode scored = JudgeCommand.ExitCodeOf(scoring);
-        TimeSpan sessionLimit = TimeSpan.FromMinutes(command.Limits.SessionMinutes);
-        JudgeOptions options = new JudgeOptions(command.ResultsFolder, sessionLimit, Random.Shared, output);
-        MatchResult matched = await new FindingMatches(files, sessions, resolveModelAsync, options).RunAsync();
-        return matched is Matched { UnreadableReviews: 0 } ? scored : ExitCode.Stopped;
+        JudgedReview[] clean = [.. Reviews.Where(review => !review.IsPlanted)];
+        return Share(number: clean.Count(isCounted), of: clean.Length);
     }
+
+    private static string Share(int number, int of) => string.Create(CultureInfo.InvariantCulture, $"{number}/{of}");
 }

@@ -18,6 +18,8 @@ public sealed record ReportInputs(
 
     public IReadOnlyList<RunCalls> Holes { get; init; } = [];
 
+    public CleanChecks Checks { get; init; } = CleanChecks.None;
+
     public bool IsCurrent(RunResult run) =>
         CurrentTicketKeys.TryGetValue(run.Ticket, out string? key) && key == run.Key.Ticket;
 
@@ -45,6 +47,7 @@ public sealed record ReportInputs(
         {
             ReferenceRuns = referenceRuns,
             SpecReferenceRuns = specReferences.ReadAllSpecs(),
+            Checks = CleanChecks.Read(resultsFolder),
             Holes =
             [
                 .. new ResultStore(resultsFolder).Holes.ReadAll(),

@@ -36,7 +36,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026; it now also waits for what Task 23R names, Tasks 82 to 86 among them) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 and 81 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 54, 55, 56, 58, then 59 to 63, 63A, 64 to 67, 67A, 78, 68 (the user approves the specs), 69, then 80, 82 to 86, 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened with skills, the best compared with 3 runs, one winner, and the two review methods compared | The PC with `sbx` and Ollama |
-| 4 | The review test and spec review test runs; their tasks are done in stage 3 (24A, 24B, 50; 70 to 75 after Task 68; 79 after Task 73 and before Task 74; 76 after Task 74); 77 is done before Task 36 | The review test, with skills, and the spec review test | The PC for local models |
+| 4 | The review test and spec review test runs; their tasks are done in stage 3 (24A, 24B, 50; 70 to 75 after Task 68; 79 before Task 73; 76 after Task 74); 77 is done before Task 36 | The review test, with skills, and the spec review test | The PC for local models |
 | Last | 36, in two parts that may run side by side: C (cloud, all-Claude setups, `--builds bwrap`) and P (PC, setups with a local model) | The full run and Fable's comparison | P: the PC. C: a cloud session |
 
 Stage 3 hardly waits for stage 2: Task 0a needs nothing, Task 3A needs stage 1 and what Task 0a noted, Tasks 9 and 9A need Task 8 as well (a reviewer's own thinking switch; `Takeover` and `InstructionFiles`), and the skills part of 9A and Tasks 39 to 43 need Task 10. Nothing of stage 1 or 2 waits for the second stage. Tasks 40 and 41 change what Task 10 built.
@@ -2431,17 +2431,20 @@ Assert_the_start_check_comes_before_the_first_spec_review()
 ### Task 73: The judge matches the findings of spec reviews (criterion 56)
 
 **Files:**
-- Modify: `../judge-findings.md` (a change or a spec), `Judging/{FindingMatches,JudgeCommand}.cs`; test `FindingMatchesTests.cs`
+- Modify: `../judge-findings.md` (a change or a spec), `../judge-clean-findings.md`, `Judging/{FindingMatches,CleanFindingChecks,JudgeCommand}.cs`; tests `FindingMatchesTests.cs`, `CleanFindingChecksTests.cs`
 
 **Interfaces:**
 - Consumes: the stored spec reviews and their cases' lines.
 - Produces: `--judge` matches them too.
+
+Task 79 was built before this task, for the code review cases only. Its half for specs is added here: `Judging/CleanFindingChecks.cs` also checks the findings on clean specs, and the judge gets the ticket, the spec, the line that design, slices and plan are left out on purpose, what that review judged by and the finding.
 
 - [ ] Tests:
 
 ```csharp
 Assert_the_findings_of_a_spec_review_are_matched_to_its_planted_defect()
 Assert_a_matched_finding_of_a_spec_review_is_not_asked_again()
+Assert_the_judge_of_a_finding_on_a_spec_gets_the_ticket_spec_left_out_line_and_rules()
 ```
 
 - [ ] Commit `<KEY> Model benchmark: match spec review findings`.
@@ -2553,7 +2556,7 @@ Assert_the_brief_says_to_keep_every_criterions_number_and_words()
 
 ### Task 79: The judge checks the findings on clean cases (criteria 29 and 56)
 
-Done after Task 73 and before Task 74. No run or review is made again: the judge is in no key.
+Built for the code review cases before Task 73, which adds the half for specs. No run or review is made again: the judge is in no key.
 
 **Files:**
 - Create: `../judge-clean-findings.md`, `Judging/CleanFindingChecks.cs`; test `CleanFindingChecksTests.cs`
@@ -2570,7 +2573,6 @@ Assert_only_critical_and_important_findings_of_clean_cases_are_checked()
 Assert_a_checked_finding_is_not_asked_again()
 Assert_a_finding_is_checked_again_after_its_case_rules_or_judge_model_changed()
 Assert_the_judge_of_a_finding_on_a_change_has_no_tools_and_gets_what_the_review_had()
-Assert_the_judge_of_a_finding_on_a_spec_gets_the_ticket_spec_left_out_line_and_rules()
 Assert_a_not_clean_answer_with_a_valid_finding_is_not_rejected()
 Assert_a_not_clean_answer_with_no_valid_finding_is_a_false_alarm()
 Assert_a_failed_review_of_a_clean_case_stays_rejected()
