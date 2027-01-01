@@ -1,0 +1,17 @@
+diff --git a/specs/1-1-due-day-fee/spec.md b/specs/1-1-due-day-fee/spec.md
+index d536b01..726471a 100644
+--- a/specs/1-1-due-day-fee/spec.md
++++ b/specs/1-1-due-day-fee/spec.md
+@@ -26,9 +26,10 @@ Open decisions: none.
+ - [ ] 2. Given a member with a tool on loan, when the member returns it on its due day, then the member's fee balance is the same as before the return.
+ - [ ] 3. Given a tool on loan, when it is returned one day after its due day, then the late fee is 50 cents.
+ - [ ] 4. Given a tool on loan, when it is returned before its due day, then the late fee is 0 cents.
++- [ ] 5. Given a tool on loan, when it is returned twenty days after its due day, then the late fee is no more than 500 cents.
+ 
+ ### Still as before
+-- [ ] 5. Given a tool on loan, when it is returned three days after its due day, then the late fee is 150 cents.
++- [ ] 6. Given a tool on loan, when it is returned three days after its due day, then the late fee is 150 cents.
+   - Test: the existing `Assert_three_days_late_cost_150_cents` in `tests/Toolshed.Tests/LateFeeTests.cs`.
+-- [ ] 6. Given a member with a tool on loan, when the member returns it three days after its due day, then the member's fee balance rises by 150 cents.
++- [ ] 7. Given a member with a tool on loan, when the member returns it three days after its due day, then the member's fee balance rises by 150 cents.
+   - Test: the existing `Assert_a_late_return_is_charged` in `tests/Toolshed.Tests/ReturnDeskTests.cs`.

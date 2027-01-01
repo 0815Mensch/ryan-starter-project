@@ -113,9 +113,7 @@ public sealed partial class SelfTest(
 
     private async Task<SelfTestResult> JudgeCasesAsync(Ticket ticket, Ready ready)
     {
-        bool needsCases = ReviewTickets.Names.Contains(ticket.Name, StringComparer.Ordinal)
-            || ReviewCases.HasPlanted(ticket);
-        if (!needsCases)
+        if (!ReviewTickets.Includes(ticket) && !ReviewCases.HasPlanted(ticket))
         {
             return ready;
         }
@@ -174,7 +172,7 @@ public sealed partial class SelfTest(
 
     private SelfTestResult JudgeSpecCases(Ticket ticket, Ready ready)
     {
-        if (!SpecReviewCases.HasPlanted(ticket))
+        if (!ReviewTickets.Includes(ticket) && !SpecReviewCases.HasPlanted(ticket))
         {
             return ready;
         }
@@ -241,4 +239,6 @@ public static class ReviewTickets
 {
     public static readonly IReadOnlyList<string> Names =
         ["1-1-due-day-fee", "1-2-search-capitals", "1-3-returned-tool", "3-3-loan-limit"];
+
+    public static bool Includes(Ticket ticket) => Names.Contains(ticket.Name, StringComparer.Ordinal);
 }

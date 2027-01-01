@@ -1,0 +1,20 @@
+diff --git a/specs/3-3-loan-limit/spec.md b/specs/3-3-loan-limit/spec.md
+index af0968f..2531694 100644
+--- a/specs/3-3-loan-limit/spec.md
++++ b/specs/3-3-loan-limit/spec.md
+@@ -45,12 +45,8 @@ Open decisions, each with the default picked:
+ - [ ] 11. Given a member with 3 open loans who returns one of the tools, when they borrow another tool, then the loan is made: a returned loan does not count.
+ - [ ] 12. Given a member with 3 open loans who returns one of the tools, when they reserve a tool, then it is reserved.
+ 
+-### Other members
+-- [ ] 13. Given one other member with 3 open loans and another with 3 reservations, when a member who holds nothing borrows a tool that is neither on loan nor reserved, then the loan is made: theirs do not count.
+-- [ ] 14. Given one other member with 3 open loans and another with 3 reservations, when a member who holds nothing reserves a tool that is not reserved, then it is reserved.
+-
+ ### Still as before
+ Each of these has a test today, named in brackets.
+-- [ ] 15. Given a member under the limit, when they borrow a tool that is on loan, then the refusal is `BorrowResult.ToolOnLoan` (`Assert_a_lent_tool_cannot_be_borrowed`).
+-- [ ] 16. Given a member under the limit, when they borrow a tool that another member reserved, then the refusal is `BorrowResult.ToolReserved` (`Assert_only_the_holder_can_borrow_a_reserved_tool`).
+-- [ ] 17. Given a member under the limit, when they reserve a tool that is already reserved, then the refusal is `ReserveResult.AlreadyReserved` (`Assert_a_second_reservation_is_refused`).
++- [ ] 13. Given a member under the limit, when they borrow a tool that is on loan, then the refusal is `BorrowResult.ToolOnLoan` (`Assert_a_lent_tool_cannot_be_borrowed`).
++- [ ] 14. Given a member under the limit, when they borrow a tool that another member reserved, then the refusal is `BorrowResult.ToolReserved` (`Assert_only_the_holder_can_borrow_a_reserved_tool`).
++- [ ] 15. Given a member under the limit, when they reserve a tool that is already reserved, then the refusal is `ReserveResult.AlreadyReserved` (`Assert_a_second_reservation_is_refused`).
