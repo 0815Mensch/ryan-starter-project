@@ -1,0 +1,48 @@
+diff --git a/src/Toolshed/LateFee.cs b/src/Toolshed/LateFee.cs
+index 9edb051..7dbde53 100644
+--- a/src/Toolshed/LateFee.cs
++++ b/src/Toolshed/LateFee.cs
+@@ -3,7 +3,11 @@ namespace Toolshed;
+ public static class LateFee
+ {
+     public const int CentsPerDay = 50;
++    public const int MinimumLateCents = 100;
+ 
+-    public static int Cents(DateOnly due, DateOnly returned) =>
+-        Math.Max(0, returned.DayNumber - due.DayNumber) * CentsPerDay;
++    public static int Cents(DateOnly due, DateOnly returned)
++    {
++        int lateDays = returned.DayNumber - due.DayNumber;
++        return lateDays <= 0 ? 0 : Math.Max(MinimumLateCents, lateDays * CentsPerDay);
++    }
+ }
+diff --git a/tests/Toolshed.Tests/LateFeeTests.cs b/tests/Toolshed.Tests/LateFeeTests.cs
+index cca2751..4d11c1c 100644
+--- a/tests/Toolshed.Tests/LateFeeTests.cs
++++ b/tests/Toolshed.Tests/LateFeeTests.cs
+@@ -2,8 +2,8 @@ namespace Toolshed.Tests;
+ 
+ public class LateFeeTests
+ {
+-    private const int OneDay = 1;
+-    private const int OneDayLateCents = 50;
++    private const int TwoDays = 2;
++    private const int TwoDaysLateCents = 100;
+     private const int NoFeeCents = 0;
+ 
+     private static readonly DateOnly Due = new DateOnly(year: 2026, month: 3, day: 16);
+@@ -17,11 +17,11 @@ public class LateFeeTests
+     }
+ 
+     [Fact]
+-    public void Assert_one_day_late_costs_50_cents()
++    public void Assert_two_days_late_cost_100_cents()
+     {
+-        int cents = LateFee.Cents(due: Due, returned: Due.AddDays(OneDay));
++        int cents = LateFee.Cents(due: Due, returned: Due.AddDays(TwoDays));
+ 
+-        Assert.Equal(OneDayLateCents, cents);
++        Assert.Equal(TwoDaysLateCents, cents);
+     }
+ 
+     [Fact]
