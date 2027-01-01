@@ -27,7 +27,6 @@ internal sealed partial class LinuxOllamaSettings(string root, ReadProgram readP
     private async Task<IReadOnlyList<string>> ReadServiceAsync()
     {
         string[] lines = (await readProgram("systemctl", ServiceQuery)).Split('\n', StringSplitOptions.TrimEntries);
-        // The variables of an environment file are not in "Environment", so the list would be incomplete.
         if (!lines.Contains("LoadState=loaded", StringComparer.Ordinal)
             || Array.Exists(lines, line => line.StartsWith("EnvironmentFiles=", StringComparison.Ordinal)))
         {
