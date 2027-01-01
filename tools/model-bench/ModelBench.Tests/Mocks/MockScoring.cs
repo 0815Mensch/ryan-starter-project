@@ -22,7 +22,7 @@ internal sealed class MockScoring : IDisposable
         MockWriterPrompt.Write(Files);
         WriteBenchFile(file: "judge.md", text: Rubric);
         WriteBenchFile(file: "judge-spec.md", text: SpecRubric);
-        File.WriteAllText(Ticket.ReferenceDiff, CreateFileDiff(file: "src/Toolshed/Fee.cs", line: ReferenceLine));
+        File.WriteAllText(Ticket.ReferenceDiff, CreateFeeDiff($"// {ReferenceLine}"));
     }
 
     public RepositoryFiles Files => _repository.Files;
@@ -37,20 +37,26 @@ internal sealed class MockScoring : IDisposable
 
     public Ticket Ticket => _repository.ReadTicket();
 
-    public static string CreateFileDiff(string file, string line) =>
+    public static string CreateNewFileDiff(string file, string line) =>
         $"""
         diff --git a/{file} b/{file}
-        index 1111111..2222222 100644
-        --- a/{file}
+        new file mode 100644
+        --- /dev/null
         +++ b/{file}
-        @@ -1 +1 @@
-        -old
+        @@ -0,0 +1 @@
         +{line}
 
         """.Replace("\r\n", "\n", StringComparison.Ordinal);
 
-    public static string CreateDiffWorth(int points, string name) =>
-        CreateFileDiff(file: "src/Toolshed/Fee.cs", line: $"// {name}, worth {points}");
+    public static string CreateFeeDiff(string line) => string.Join(
+        '\n',
+        [
+            $"diff --git a/{MockRepository.CodeFile} b/{MockRepository.CodeFile}",
+            .. MockDiff.ChangeCents(from: MockRepository.StartLine, lineAfter: "}", to: line),
+            "",
+        ]);
+
+    public static string CreateDiffWorth(int points, string name) => CreateFeeDiff($"// {name}, worth {points}");
 
     public static string CreateSpecWorth(int points, string name) =>
         $"# Late fee\n\n## Acceptance criteria\n- [ ] 1. The {name} fee, worth {points}.";

@@ -206,6 +206,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - It is not told which one is the reference.
 - Its prompt holds the ticket and, after it, the approved spec, so that what the spec decided is not scored as unasked.
 - It sees only the changes under `src/` and `tests/`, so that specs and notes do not show the setup.
+- With each change's diff it gets, under the same letter, the files under `src/` and `tests/` that the change touches, whole, as they are after it, every line indented by four spaces. A deleted file and a link are only in the diff, and so is a file behind a linked folder.
 - Each score is stored with its judge session, judge model, diff, ticket, approved spec, reference and rubric, and is scored again only when one of these changed.
 
 **15.**
