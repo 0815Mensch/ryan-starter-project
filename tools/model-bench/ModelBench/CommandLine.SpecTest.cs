@@ -1,4 +1,3 @@
-using ModelBench.Authoring;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
@@ -10,7 +9,6 @@ public sealed partial class CommandLine
 {
     private async Task<ExitCode> RunSpecTestAsync(RunCommand command, RepositoryFiles files)
     {
-        command = command with { Setups = [.. command.Setups.Union([Reference.SolvingSetup])] };
         RunOptions options = CreateOptions(command, files);
         using LocalModels models = new LocalModels(ModelServer);
         await ThrowIfContextTooSmallAsync(ListModels(command.Setups), models);
