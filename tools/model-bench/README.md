@@ -652,11 +652,15 @@ The second table has a line per role and model: the mean tokens of a run of the 
 
 With runs of local models a part "Local models" shows per setup, role and model the context size, the largest prompt, and how much of the model was on the graphics card and on the processor, and names the runs with a prompt refused as too long.
 
-With stored reviews the report has three more tables. Their rows stand for one setup, build place and `Key`, so reviews without and with skills, two wrappers and two build places are never added up. A model with no review with skills is named as not run. Reviews of a case that has changed or is gone are left out and named.
+With stored reviews the report has a review leaderboard and two more tables. Their rows stand for one setup, build place and `Key`, so reviews without and with skills, two wrappers and two build places are never added up. A model with no review with skills is named as not run. Reviews of a case that has changed or is gone are left out and named.
+
+The leaderboard ranks the reviews with skills. Reviews [without skills](#runs-without-skills), where made, stand apart under it: ordered by name, without a rank or a score, with the other columns.
 
 | Column | Meaning |
 |---|---|
-| Found | Reviews of planted cases with a finding that names the defect, of those reviews: 24 for a whole part. The second table has this per planted case, of 3, with the number not yet judged |
+| Rank | By the highest score, then fewer clean cases rejected (a false alarm or a failed review), fewer failed reviews, fewer unmatched findings and fewer tokens per review. A row with a review missing or not yet judged has none and stands below the ranked rows, by name |
+| Score | Planted defects found, plus half of those rated too low, minus clean cases rejected. `-` for a row without a rank |
+| Found | Reviews of planted cases with a finding that names the defect, of those reviews: 24 for a whole part. The table per planted case has this of 3, with the number not yet judged |
 | Found, rated too low | Reviews of planted cases where only a Minor finding names the defect, of the same reviews. They are not in `Found` |
 | Unmatched | Critical and Important findings that name no planted defect, those on the clean case too |
 | False alarms | Reviews of the clean case that end with `Verdict: Not clean` with no valid finding, of the reviews of the clean case: 12 for a whole part |
@@ -665,8 +669,10 @@ With stored reviews the report has three more tables. Their rows stand for one s
 | Failed, Failures | Reviews that reached a limit, failed or have an unreadable reply, and their number per reason |
 | Wrapper versions, Ollama versions | As for the runs |
 | Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet. On a planted case such a finding counts neither as found, rated too low nor unmatched. On the clean case it counts as unmatched, and its review is not counted as a false alarm until every finding is checked and none is valid |
+| Reviews | Reviews made, of the reviews due: 3 of every case, 36 with four tickets |
+| Tokens per review | Input, output, cache write and cache read added up, per review made |
 
-The third table has the mean tokens of a review by role and model, as the second table of the runs does.
+Two more tables follow: the planted defects found per case, and the mean tokens of a review by role and model, as the second table of the runs has them.
 
 With stored spec runs a part "Spec test" follows. It adds nothing to the tables of the writing test and decides no tier. Spec runs of a ticket whose text, `start.diff` or project has changed, or that is gone, are left out and named.
 
@@ -700,12 +706,7 @@ A second table under it has the mean tokens of a spec run by role and model, wit
 
 With stored spec reviews a part "Spec review test" stands apart: none of its figures is added to those of the reviews. Reviews of a case that has changed or is gone are left out and named.
 
-It starts with the spec review leaderboard: one row per setup, build place and `Key`, with the columns of the reviews above, read for spec cases, and these. `Reviews` is the reviews made, of the reviews due: 3 of every spec case, 36 with four tickets. `Tokens per review` is input, output, cache write and cache read added up.
-
-| Column | Meaning |
-|---|---|
-| Rank | By the highest score, then fewer clean specs rejected (a false alarm or a failed review), fewer failed reviews, fewer unmatched findings and fewer tokens per review. A row with a review missing or not yet judged has none and stands below the ranked rows, by name |
-| Score | Planted defects found, plus half of those rated too low, minus clean specs rejected. `-` for a row without a rank |
+It starts with the spec review leaderboard: one row per setup, build place and `Key`, with the columns and the order of the review leaderboard above, read for spec cases. All its reviews are with skills.
 
 Two more tables follow: the planted defects found per case, and the mean tokens of a review by role and model. The [stopped calls](#paths-outside-its-folder) of spec reviews are listed with those of the reviews.
 
