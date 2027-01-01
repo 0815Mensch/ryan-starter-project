@@ -36,7 +36,13 @@ internal sealed class MockScoring : IDisposable
 
     public StringWriter Output { get; } = new StringWriter();
 
-    public Ticket Ticket => _repository.ReadTicket();
+    public Ticket Ticket => ReadTicket(MockRepository.TicketName);
+
+    public Ticket AddTicket(string name)
+    {
+        _repository.AddTicket(name);
+        return ReadTicket(name);
+    }
 
     public static string CreateNewFileDiff(string file, string line) =>
         $"""
@@ -174,6 +180,9 @@ internal sealed class MockScoring : IDisposable
     }
 
     private ResultStore Store => new ResultStore(ResultsFolder);
+
+    private Ticket ReadTicket(string name) =>
+        Ticket.ReadAll(Files.BenchFolder).Single(ticket => ticket.Name == name);
 
     private IReadOnlyList<T> ReadStored<T>(string scoreFolder)
         where T : class

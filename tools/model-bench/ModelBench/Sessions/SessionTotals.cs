@@ -142,6 +142,8 @@ public sealed record TokenCount(
         CostUsd: 0,
         IsCostComplete: true);
 
+    public long CountAll() => Input + Output + CacheWrite + CacheRead;
+
     public TokenCount Add(TokenCount other) =>
         new TokenCount(
             Input: Input + other.Input,

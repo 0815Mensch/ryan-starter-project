@@ -294,7 +294,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 **52.**
 
 - Given the report, then a part headed as the spec test's shows its leaderboard first and then a table per setup and tier.
-- The leaderboard has one row per setup and place, ordered by the mean score over the 45 runs (repeats 1 to 3) of all 15 tickets: a failed run, or one whose spec review was not finished, counts 0.
+- The leaderboard has one row per setup and place, and per key as the tables (criterion 11), ordered by the mean score over the 45 runs (repeats 1 to 3) of all 15 tickets: a failed run, or one whose spec review was not finished, counts 0.
 - A tie goes to fewer tokens per run (input, output, cache write and cache read added up).
 - A setup with a run missing, or a spec not yet scored, stands below the ranked ones without a rank.
 - The approved specs' mean score stands under the leaderboard. No winner is recorded; the user picks from it.

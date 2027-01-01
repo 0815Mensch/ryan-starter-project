@@ -25,6 +25,10 @@ public sealed record ReportInputs(
 
     public IReadOnlyList<SpecRunScore> SpecScores { get; init; } = [];
 
+    public IReadOnlyList<SpecScore> ApprovedSpecScores { get; init; } = [];
+
+    public int TicketCount { get; init; }
+
     public CleanChecks Checks { get; init; } = CleanChecks.None;
 
     public bool IsCurrent(RunResult run) =>
@@ -71,11 +75,14 @@ public sealed record ReportInputs(
     {
         IReadOnlyList<SpecResult> runs = new ResultStore(resultsFolder).ReadAllSpecs();
         Dictionary<string, string> ticketKeys = HashSpecTestTickets(files, runs);
+        SpecRunScores scores = new SpecRunScores(files, resultsFolder);
         return this with
         {
             SpecRuns = runs,
             CurrentSpecTicketKeys = ticketKeys,
-            SpecScores = new SpecRunScores(files, resultsFolder).Find(runs, ticketKeys),
+            SpecScores = scores.Find(runs, ticketKeys),
+            ApprovedSpecScores = scores.FindApproved(ticketKeys),
+            TicketCount = Ticket.ReadAll(files.BenchFolder).Count,
         };
     }
 
