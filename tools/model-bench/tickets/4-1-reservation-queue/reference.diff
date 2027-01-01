@@ -1,0 +1,837 @@
+diff --git a/src/Toolshed/LoanRegister.cs b/src/Toolshed/LoanRegister.cs
+index 597b5c2..2da2fd9 100644
+--- a/src/Toolshed/LoanRegister.cs
++++ b/src/Toolshed/LoanRegister.cs
+@@ -25,7 +25,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+             return new BorrowResult.ToolOnLoan();
+         }
+ 
+-        if (reservations.TryGetHolder(toolId, out string? holder) && holder != memberId)
++        if (reservations.TryGetHolder(toolId, today, out string? holder) && holder != memberId)
+         {
+             return new BorrowResult.ToolReserved();
+         }
+@@ -38,6 +38,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+             State: new ReturnState.Open());
+         _loans.Add(loan);
+         reservations.Cancel(toolId);
++        reservations.StopCollectDays(toolId);
+         return new BorrowResult.Borrowed(loan);
+     }
+ 
+@@ -51,6 +52,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+ 
+         Loan returned = _loans[index] with { State = new ReturnState.ReturnedOn(today) };
+         _loans[index] = returned;
++        reservations.StartCollectDays(toolId, today);
+         return new ReturnResult.Returned(returned);
+     }
+ 
+diff --git a/src/Toolshed/ReservationBook.cs b/src/Toolshed/ReservationBook.cs
+index df709fc..fde113e 100644
+--- a/src/Toolshed/ReservationBook.cs
++++ b/src/Toolshed/ReservationBook.cs
+@@ -4,11 +4,13 @@ namespace Toolshed;
+ 
+ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<string, int> countOpenLoans)
+ {
+-    private readonly OrderedDictionary<string, Reservation> _reservations = [];
++    public const int CollectDays = 3;
++
++    private readonly OrderedDictionary<string, ReservationQueue> _queues = [];
+ 
+     public Func<string, int> CountOpenLoans { get; } = countOpenLoans;
+ 
+-    public IReadOnlyList<Reservation> All => [.. _reservations.Values];
++    public IReadOnlyList<Reservation> All => [.. _queues.Values.SelectMany(queue => queue.Places)];
+ 
+     public ReserveResult Reserve(string toolId, string memberId, DateOnly today)
+     {
+@@ -22,20 +24,38 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
+             return new ReserveResult.MemberUnknown();
+         }
+ 
+-        bool added = _reservations.TryAdd(
+-            toolId,
+-            new Reservation(ToolId: toolId, MemberId: memberId, Made: today));
+-        return added ? new ReserveResult.Reserved() : new ReserveResult.AlreadyReserved();
++        ReservationQueue queue = FindOrCreateQueue(toolId);
++        queue.RemovePlacesRunOutBefore(today);
++        bool isAdded = queue.TryAdd(new Reservation(ToolId: toolId, MemberId: memberId, Made: today));
++        return isAdded ? new ReserveResult.Reserved() : new ReserveResult.AlreadyReserved();
+     }
+ 
+-    public bool TryGetHolder(string toolId, [MaybeNullWhen(false)] out string memberId)
++    public bool TryGetHolder(string toolId, DateOnly today, [MaybeNullWhen(false)] out string memberId)
+     {
+-        bool isReserved = _reservations.TryGetValue(toolId, out Reservation? reservation);
+-        memberId = reservation?.MemberId;
+-        return isReserved;
++        ReservationQueue? queue = _queues.GetValueOrDefault(toolId);
++        queue?.RemovePlacesRunOutBefore(today);
++        Reservation? first = queue?.FindFirst();
++        memberId = first?.MemberId;
++        return first is not null;
+     }
+ 
+-    public void Cancel(string toolId) => _reservations.Remove(toolId);
++    public void Cancel(string toolId) => _queues.GetValueOrDefault(toolId)?.RemoveFirst();
++
++    internal void StartCollectDays(string toolId, DateOnly returnDay) =>
++        _queues.GetValueOrDefault(toolId)?.StartCollectDays(returnDay);
++
++    internal void StopCollectDays(string toolId) => _queues.GetValueOrDefault(toolId)?.StopCollectDays();
++
++    private ReservationQueue FindOrCreateQueue(string toolId)
++    {
++        if (!_queues.TryGetValue(toolId, out ReservationQueue? queue))
++        {
++            queue = new ReservationQueue();
++            _queues.Add(toolId, queue);
++        }
++
++        return queue;
++    }
+ }
+ 
+ public record Reservation(string ToolId, string MemberId, DateOnly Made);
+diff --git a/src/Toolshed/ReservationQueue.cs b/src/Toolshed/ReservationQueue.cs
+new file mode 100644
+index 0000000..c1f0ed2
+--- /dev/null
++++ b/src/Toolshed/ReservationQueue.cs
+@@ -0,0 +1,44 @@
++namespace Toolshed;
++
++internal sealed class ReservationQueue
++{
++    private readonly Queue<Reservation> _places = [];
++    private DateOnly? _lastCollectDayOfFirst;
++
++    public IReadOnlyCollection<Reservation> Places => _places;
++
++    public bool TryAdd(Reservation place)
++    {
++        bool isWaiting = _places.Any(waiting => waiting.MemberId == place.MemberId);
++        if (isWaiting)
++        {
++            return false;
++        }
++
++        if (_places.Count == 0)
++        {
++            StopCollectDays();
++        }
++
++        _places.Enqueue(place);
++        return true;
++    }
++
++    public Reservation? FindFirst() => _places.TryPeek(out Reservation? first) ? first : null;
++
++    public void RemoveFirst() => _places.TryDequeue(out _);
++
++    public void RemovePlacesRunOutBefore(DateOnly today)
++    {
++        while (_places.Count > 0 && _lastCollectDayOfFirst is DateOnly lastCollectDay && lastCollectDay < today)
++        {
++            _places.Dequeue();
++            _lastCollectDayOfFirst = lastCollectDay.AddDays(ReservationBook.CollectDays);
++        }
++    }
++
++    public void StartCollectDays(DateOnly returnDay) =>
++        _lastCollectDayOfFirst = returnDay.AddDays(ReservationBook.CollectDays);
++
++    public void StopCollectDays() => _lastCollectDayOfFirst = null;
++}
+diff --git a/tests/Toolshed.Tests/CollectDaysStartTests.cs b/tests/Toolshed.Tests/CollectDaysStartTests.cs
+new file mode 100644
+index 0000000..a297455
+--- /dev/null
++++ b/tests/Toolshed.Tests/CollectDaysStartTests.cs
+@@ -0,0 +1,192 @@
++namespace Toolshed.Tests;
++
++public class CollectDaysStartTests
++{
++    private static readonly DateOnly Today = LendingFixture.StartDay;
++    private static readonly DateOnly ReturnDay = DrillLending.ReturnDay;
++    private static readonly DateOnly AMonthLater = DrillLending.AMonthLater;
++    private static readonly DateOnly TwoMonthsLater = new DateOnly(year: 2026, month: 5, day: 9);
++    private static readonly ReturnCalendar After = new ReturnCalendar(ReturnDay);
++    private static readonly ReturnCalendar AfterSecondReturn = new ReturnCalendar(
++        new DateOnly(year: 2026, month: 3, day: 11));
++
++    private readonly DrillLending _drill = new DrillLending();
++
++    [Fact]
++    public void Assert_no_place_runs_out_while_the_tool_is_on_loan()
++    {
++        _drill.Borrow(LendingFixture.DanId, Today);
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        _drill.Reserve(LendingFixture.BenId, Today);
++
++        Assert.Equal(LendingFixture.AdaId, _drill.FindFirst(AMonthLater));
++    }
++
++    [Fact]
++    public void Assert_no_place_runs_out_after_the_first_borrowed_while_days_ran()
++    {
++        _drill.ReturnFromDanWithAdaBenAndCleoWaiting();
++
++        _drill.Borrow(LendingFixture.AdaId, ReturnDay);
++
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(AMonthLater));
++    }
++
++    [Fact]
++    public void Assert_a_second_return_starts_the_days_anew()
++    {
++        ReturnDrillTwiceWithBenAndCleoWaiting();
++
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(AfterSecondReturn.ReturnDay));
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(AfterSecondReturn.LastDayOfFirst));
++        Assert.Equal(LendingFixture.CleoId, _drill.FindFirst(AfterSecondReturn.FirstDayOfSecond));
++        Assert.IsType<BorrowResult.ToolReserved>(
++            _drill.Borrow(LendingFixture.BenId, AfterSecondReturn.FirstDayOfSecond));
++        Assert.Equal(LendingFixture.CleoId, _drill.FindFirst(AfterSecondReturn.LastDayOfSecond));
++        Assert.Null(_drill.FindFirst(AfterSecondReturn.FirstDayOfThird));
++    }
++
++    [Theory]
++    [InlineData(0)]
++    [InlineData(1)]
++    [InlineData(2)]
++    [InlineData(3)]
++    public void Assert_the_first_may_borrow_up_to_three_days_after_a_second_return(int daysAfterSecondReturn)
++    {
++        ReturnDrillTwiceWithBenAndCleoWaiting();
++        DateOnly day = AfterSecondReturn.ReturnDay.AddDays(daysAfterSecondReturn);
++
++        string? first = _drill.FindFirst(day);
++        BorrowResult result = _drill.Borrow(LendingFixture.BenId, day);
++
++        Assert.Equal(LendingFixture.BenId, first);
++        Assert.IsType<BorrowResult.Borrowed>(result);
++    }
++
++    [Fact]
++    public void Assert_a_return_after_a_place_that_held_starts_the_days()
++    {
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        _drill.Reserve(LendingFixture.BenId, Today);
++        _drill.Reserve(LendingFixture.CleoId, Today);
++        _drill.Reserve(LendingFixture.DanId, Today);
++        _drill.Borrow(LendingFixture.AdaId, Today);
++
++        _drill.ReturnAtDesk(ReturnDay);
++
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(ReturnDay));
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(After.LastDayOfFirst));
++        Assert.Equal(LendingFixture.CleoId, _drill.FindFirst(After.FirstDayOfSecond));
++        Assert.Equal(LendingFixture.CleoId, _drill.FindFirst(After.LastDayOfSecond));
++        Assert.Equal(LendingFixture.DanId, _drill.FindFirst(After.FirstDayOfThird));
++        Assert.Equal(LendingFixture.DanId, _drill.FindFirst(After.LastDayOfThird));
++        Assert.Null(_drill.FindFirst(After.DayAfterThird));
++    }
++
++    [Fact]
++    public void Assert_a_reservation_on_the_shelf_holds_however_long()
++    {
++        _drill.Reserve(LendingFixture.AdaId, Today);
++
++        string? first = _drill.FindFirst(AMonthLater);
++        BorrowResult resultOfBen = _drill.Borrow(LendingFixture.BenId, AMonthLater);
++        BorrowResult resultOfAda = _drill.Borrow(LendingFixture.AdaId, AMonthLater);
++
++        Assert.Equal(LendingFixture.AdaId, first);
++        Assert.IsType<BorrowResult.ToolReserved>(resultOfBen);
++        Assert.IsType<BorrowResult.Borrowed>(resultOfAda);
++    }
++
++    [Fact]
++    public void Assert_a_return_with_nobody_waiting_starts_no_days()
++    {
++        _drill.Borrow(LendingFixture.DanId, Today);
++        _drill.ReturnAtDesk(ReturnDay);
++
++        _drill.Reserve(LendingFixture.AdaId, ReturnDay);
++
++        Assert.Equal(LendingFixture.AdaId, _drill.FindFirst(AMonthLater));
++    }
++
++    [Fact]
++    public void Assert_a_return_by_the_only_member_of_the_queue_starts_no_days()
++    {
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        _drill.Borrow(LendingFixture.AdaId, Today);
++        _drill.ReturnAtDesk(ReturnDay);
++
++        _drill.Reserve(LendingFixture.BenId, ReturnDay);
++
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(AMonthLater));
++    }
++
++    [Fact]
++    public void Assert_no_place_runs_out_behind_a_place_that_holds()
++    {
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        _drill.Reserve(LendingFixture.BenId, Today);
++        _drill.Reserve(LendingFixture.CleoId, Today);
++
++        string? firstBeforeCancel = _drill.FindFirst(AMonthLater);
++        _drill.Cancel();
++
++        Assert.Equal(LendingFixture.AdaId, firstBeforeCancel);
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(TwoMonthsLater));
++    }
++
++    [Fact]
++    public void Assert_a_return_starts_days_only_for_its_tool()
++    {
++        ReservationBook reservations = _drill.Reservations;
++        _drill.Borrow(LendingFixture.DanId, Today);
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        reservations.Reserve(toolId: LendingFixture.LadderId, memberId: LendingFixture.BenId, Today);
++
++        _drill.ReturnAtDesk(ReturnDay);
++
++        reservations.TryGetHolder(LendingFixture.LadderId, After.FirstDayOfSecond, out string? firstForLadder);
++        Assert.Null(_drill.FindFirst(After.FirstDayOfSecond));
++        Assert.Equal(LendingFixture.BenId, firstForLadder);
++    }
++
++    [Fact]
++    public void Assert_borrowing_another_tool_leaves_the_days_running()
++    {
++        _drill.ReturnFromDanWithAdaAndBenWaiting();
++
++        BorrowResult resultForLadder = _drill.BorrowLadder(LendingFixture.CleoId, ReturnDay);
++
++        Assert.IsType<BorrowResult.Borrowed>(resultForLadder);
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(After.FirstDayOfSecond));
++    }
++
++    [Fact]
++    public void Assert_a_late_return_is_charged_while_members_wait()
++    {
++        _drill.Borrow(LendingFixture.DanId, Today);
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        DateOnly due = Today.AddDays(LoanRegister.LoanDays);
++
++        _drill.ReturnAtDesk(due.AddDays(LendingFixture.ThreeDays));
++
++        Assert.Equal(LendingFixture.ThreeDaysLateCents, _drill.Fees.BalanceCents(LendingFixture.DanId));
++    }
++
++    [Fact]
++    public void Assert_a_refused_return_starts_no_days()
++    {
++        _drill.Reserve(LendingFixture.AdaId, Today);
++
++        ReturnResult result = _drill.ReturnAtDesk(ReturnDay);
++
++        Assert.IsType<ReturnResult.NotOnLoan>(result);
++        Assert.Equal(LendingFixture.AdaId, _drill.FindFirst(AMonthLater));
++    }
++
++    private void ReturnDrillTwiceWithBenAndCleoWaiting()
++    {
++        _drill.ReturnFromDanWithAdaBenAndCleoWaiting();
++        _drill.Borrow(LendingFixture.AdaId, ReturnDay);
++        _drill.ReturnAtDesk(AfterSecondReturn.ReturnDay);
++    }
++}
+diff --git a/tests/Toolshed.Tests/CollectDaysTests.cs b/tests/Toolshed.Tests/CollectDaysTests.cs
+new file mode 100644
+index 0000000..dd70eaf
+--- /dev/null
++++ b/tests/Toolshed.Tests/CollectDaysTests.cs
+@@ -0,0 +1,169 @@
++namespace Toolshed.Tests;
++
++public class CollectDaysTests
++{
++    private static readonly DateOnly Today = LendingFixture.StartDay;
++    private static readonly DateOnly ReturnDay = DrillLending.ReturnDay;
++    private static readonly ReturnCalendar After = new ReturnCalendar(ReturnDay);
++
++    private readonly DrillLending _drill = new DrillLending();
++
++    [Theory]
++    [InlineData(0)]
++    [InlineData(1)]
++    [InlineData(2)]
++    [InlineData(3)]
++    public void Assert_the_first_may_borrow_up_to_three_days_after_the_return(int daysAfterReturn)
++    {
++        _drill.ReturnFromDanWithAdaAndBenWaiting();
++        DateOnly day = ReturnDay.AddDays(daysAfterReturn);
++
++        string? first = _drill.FindFirst(day);
++        BorrowResult result = _drill.Borrow(LendingFixture.AdaId, day);
++
++        Assert.Equal(LendingFixture.AdaId, first);
++        Assert.IsType<BorrowResult.Borrowed>(result);
++    }
++
++    [Fact]
++    public void Assert_the_first_place_is_gone_on_the_fourth_day_after_the_return()
++    {
++        _drill.ReturnFromDanWithAdaAndBenWaiting();
++
++        BorrowResult result = _drill.Borrow(LendingFixture.AdaId, After.FirstDayOfSecond);
++
++        Assert.IsType<BorrowResult.ToolReserved>(result);
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(After.FirstDayOfSecond));
++    }
++
++    [Theory]
++    [InlineData(4)]
++    [InlineData(5)]
++    [InlineData(6)]
++    public void Assert_the_second_may_borrow_on_the_three_days_after_the_first_ran_out(int daysAfterReturn)
++    {
++        _drill.ReturnFromDanWithAdaAndBenWaiting();
++        DateOnly day = ReturnDay.AddDays(daysAfterReturn);
++
++        string? first = _drill.FindFirst(day);
++        BorrowResult result = _drill.Borrow(LendingFixture.BenId, day);
++
++        Assert.Equal(LendingFixture.BenId, first);
++        Assert.IsType<BorrowResult.Borrowed>(result);
++    }
++
++    [Fact]
++    public void Assert_each_place_has_the_three_days_after_the_one_before_ran_out()
++    {
++        _drill.ReturnFromDanWithAdaBenAndCleoWaiting();
++
++        Assert.Equal(LendingFixture.AdaId, _drill.FindFirst(After.LastDayOfFirst));
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(After.FirstDayOfSecond));
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(After.LastDayOfSecond));
++        Assert.Equal(LendingFixture.CleoId, _drill.FindFirst(After.FirstDayOfThird));
++        Assert.IsType<BorrowResult.ToolReserved>(_drill.Borrow(LendingFixture.BenId, After.FirstDayOfThird));
++        Assert.Equal(LendingFixture.CleoId, _drill.FindFirst(After.LastDayOfThird));
++        Assert.Null(_drill.FindFirst(After.DayAfterThird));
++    }
++
++    [Fact]
++    public void Assert_a_member_who_joined_after_the_return_has_the_days_after_the_place_before()
++    {
++        _drill.Borrow(LendingFixture.DanId, Today);
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        _drill.ReturnAtDesk(ReturnDay);
++
++        _drill.Reserve(LendingFixture.BenId, After.LastDayOfFirst);
++        _drill.Reserve(LendingFixture.CleoId, After.FirstDayOfSecond);
++
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(After.LastDayOfSecond));
++        Assert.Equal(LendingFixture.CleoId, _drill.FindFirst(After.FirstDayOfThird));
++        Assert.Equal(LendingFixture.CleoId, _drill.FindFirst(After.LastDayOfThird));
++        Assert.Null(_drill.FindFirst(After.DayAfterThird));
++    }
++
++    [Theory]
++    [InlineData(7)]
++    [InlineData(8)]
++    [InlineData(9)]
++    public void Assert_the_third_is_first_on_their_days_when_nobody_asked_before(int daysAfterReturn)
++    {
++        _drill.ReturnFromDanWithAdaBenAndCleoWaiting();
++        DateOnly day = ReturnDay.AddDays(daysAfterReturn);
++
++        string? first = _drill.FindFirst(day);
++        BorrowResult result = _drill.Borrow(LendingFixture.CleoId, day);
++
++        Assert.Equal(LendingFixture.CleoId, first);
++        Assert.IsType<BorrowResult.Borrowed>(result);
++    }
++
++    [Fact]
++    public void Assert_only_the_third_is_left_when_the_second_borrows_late()
++    {
++        _drill.ReturnFromDanWithAdaBenAndCleoWaiting();
++        ReturnCalendar afterSecondReturn = new ReturnCalendar(After.FirstDayOfThird);
++
++        BorrowResult result = _drill.Borrow(LendingFixture.BenId, After.MiddleDayOfSecond);
++        _drill.ReturnAtDesk(afterSecondReturn.ReturnDay);
++
++        Assert.IsType<BorrowResult.Borrowed>(result);
++        Assert.Equal(LendingFixture.CleoId, _drill.FindFirst(afterSecondReturn.ReturnDay));
++        Assert.Equal(LendingFixture.CleoId, _drill.FindFirst(afterSecondReturn.LastDayOfFirst));
++        Assert.Null(_drill.FindFirst(afterSecondReturn.FirstDayOfSecond));
++    }
++
++    [Fact]
++    public void Assert_nobody_is_first_once_every_place_ran_out()
++    {
++        _drill.ReturnFromDanWithAdaBenAndCleoWaiting();
++
++        bool hasFirst = _drill.Reservations.TryGetHolder(LendingFixture.DrillId, After.DayAfterThird, out _);
++
++        Assert.False(hasFirst);
++    }
++
++    [Theory]
++    [InlineData(LendingFixture.AdaId)]
++    [InlineData(LendingFixture.DanId)]
++    public void Assert_anyone_may_borrow_once_every_place_ran_out(string memberId)
++    {
++        _drill.ReturnFromDanWithAdaBenAndCleoWaiting();
++
++        BorrowResult result = _drill.Borrow(memberId, After.DayAfterThird);
++
++        Assert.IsType<BorrowResult.Borrowed>(result);
++    }
++
++    [Fact]
++    public void Assert_a_member_whose_place_ran_out_rejoins_at_the_end()
++    {
++        _drill.ReturnFromDanWithAdaAndBenWaiting();
++
++        ReserveResult result = _drill.Reserve(LendingFixture.AdaId, After.FirstDayOfSecond);
++
++        Assert.IsType<ReserveResult.Reserved>(result);
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(After.FirstDayOfSecond));
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(After.LastDayOfSecond));
++        Assert.Equal(LendingFixture.AdaId, _drill.FindFirst(After.FirstDayOfThird));
++        Assert.Equal(LendingFixture.AdaId, _drill.FindFirst(After.LastDayOfThird));
++        Assert.Null(_drill.FindFirst(After.DayAfterThird));
++    }
++
++    [Theory]
++    [InlineData(LendingFixture.AdaId)]
++    [InlineData(LendingFixture.CleoId)]
++    public void Assert_a_reservation_after_every_place_ran_out_holds(string memberId)
++    {
++        _drill.Borrow(LendingFixture.DanId, Today);
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        _drill.ReturnAtDesk(ReturnDay);
++
++        ReserveResult result = _drill.Reserve(memberId, After.FirstDayOfSecond);
++
++        Assert.IsType<ReserveResult.Reserved>(result);
++        Assert.Equal(memberId, _drill.FindFirst(After.FirstDayOfSecond));
++        Assert.Equal(memberId, _drill.FindFirst(DrillLending.AMonthLater));
++        Assert.IsType<BorrowResult.ToolReserved>(_drill.Borrow(LendingFixture.BenId, DrillLending.AMonthLater));
++    }
++}
+diff --git a/tests/Toolshed.Tests/DrillLending.cs b/tests/Toolshed.Tests/DrillLending.cs
+new file mode 100644
+index 0000000..f883315
+--- /dev/null
++++ b/tests/Toolshed.Tests/DrillLending.cs
+@@ -0,0 +1,69 @@
++namespace Toolshed.Tests;
++
++public sealed class DrillLending
++{
++    public static readonly DateOnly ReturnDay = new DateOnly(year: 2026, month: 3, day: 9);
++    public static readonly DateOnly AMonthLater = new DateOnly(year: 2026, month: 4, day: 9);
++
++    private readonly LoanRegister _register;
++    private readonly ReturnDesk _desk;
++
++    public DrillLending()
++    {
++        ToolCatalogue catalogue = LendingFixture.CreateCatalogue();
++        MemberList members = LendingFixture.CreateMembers();
++        Reservations = LendingFixture.CreateReservations(catalogue, members);
++        _register = new LoanRegister(catalogue, members, Reservations);
++        _desk = new ReturnDesk(_register, Fees, members);
++    }
++
++    public ReservationBook Reservations { get; }
++
++    public FeeLedger Fees { get; } = new FeeLedger();
++
++    public ReserveResult Reserve(string memberId, DateOnly day) =>
++        Reservations.Reserve(toolId: LendingFixture.DrillId, memberId: memberId, day);
++
++    public BorrowResult Borrow(string memberId, DateOnly day) =>
++        _register.Borrow(toolId: LendingFixture.DrillId, memberId: memberId, day);
++
++    public BorrowResult BorrowLadder(string memberId, DateOnly day) =>
++        _register.Borrow(toolId: LendingFixture.LadderId, memberId: memberId, day);
++
++    public ReturnResult ReturnAtDesk(DateOnly day) => _desk.Return(LendingFixture.DrillId, day);
++
++    public void Cancel() => Reservations.Cancel(LendingFixture.DrillId);
++
++    public string? FindFirst(DateOnly day)
++    {
++        bool hasFirst = Reservations.TryGetHolder(LendingFixture.DrillId, day, out string? first);
++        return hasFirst ? first : null;
++    }
++
++    public IReadOnlyList<string> ListQueue() =>
++    [
++        .. Reservations.All
++            .Where(place => place.ToolId == LendingFixture.DrillId)
++            .Select(place => place.MemberId),
++    ];
++
++    public void ReturnFromDanWithAdaAndBenWaiting()
++    {
++        LendToDanWithAdaAndBenWaiting();
++        ReturnAtDesk(ReturnDay);
++    }
++
++    public void ReturnFromDanWithAdaBenAndCleoWaiting()
++    {
++        LendToDanWithAdaAndBenWaiting();
++        Reserve(LendingFixture.CleoId, LendingFixture.StartDay);
++        ReturnAtDesk(ReturnDay);
++    }
++
++    private void LendToDanWithAdaAndBenWaiting()
++    {
++        Borrow(LendingFixture.DanId, LendingFixture.StartDay);
++        Reserve(LendingFixture.AdaId, LendingFixture.StartDay);
++        Reserve(LendingFixture.BenId, LendingFixture.StartDay);
++    }
++}
+diff --git a/tests/Toolshed.Tests/LendingFixture.cs b/tests/Toolshed.Tests/LendingFixture.cs
+index 8d1e49e..ca17fcc 100644
+--- a/tests/Toolshed.Tests/LendingFixture.cs
++++ b/tests/Toolshed.Tests/LendingFixture.cs
+@@ -6,6 +6,8 @@ public static class LendingFixture
+     public const string LadderId = "ladder-1";
+     public const string AdaId = "member-1";
+     public const string BenId = "member-2";
++    public const string CleoId = "member-3";
++    public const string DanId = "member-4";
+     public const string UnknownToolId = "saw-9";
+     public const string UnknownMemberId = "member-9";
+     public const int ThreeDays = 3;
+@@ -19,6 +21,8 @@ public static class LendingFixture
+         MemberList members = new MemberList();
+         members.Add(new Member(Id: AdaId, Name: "Ada"));
+         members.Add(new Member(Id: BenId, Name: "Ben"));
++        members.Add(new Member(Id: CleoId, Name: "Cleo"));
++        members.Add(new Member(Id: DanId, Name: "Dan"));
+         return members;
+     }
+ 
+diff --git a/tests/Toolshed.Tests/ReservationBookTests.cs b/tests/Toolshed.Tests/ReservationBookTests.cs
+index 5bb2b98..446d864 100644
+--- a/tests/Toolshed.Tests/ReservationBookTests.cs
++++ b/tests/Toolshed.Tests/ReservationBookTests.cs
+@@ -57,7 +57,7 @@ public class ReservationBookTests
+     }
+ 
+     [Fact]
+-    public void Assert_a_second_reservation_is_refused()
++    public void Assert_a_second_member_can_reserve_a_reserved_tool()
+     {
+         ReserveResult first = _reservations.Reserve(
+             toolId: LendingFixture.DrillId,
+@@ -69,18 +69,20 @@ public class ReservationBookTests
+             Today);
+ 
+         Assert.IsType<ReserveResult.Reserved>(first);
+-        Assert.IsType<ReserveResult.AlreadyReserved>(second);
++        Assert.IsType<ReserveResult.Reserved>(second);
+     }
+ 
+     [Fact]
+-    public void Assert_a_refused_second_reservation_keeps_the_first_holder()
++    public void Assert_a_second_reservation_keeps_the_first_holder()
+     {
+         _reservations.Reserve(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
+ 
+         _reservations.Reserve(toolId: LendingFixture.DrillId, memberId: LendingFixture.BenId, Today);
+ 
+-        Assert.True(_reservations.TryGetHolder(LendingFixture.DrillId, out string? holder));
++        Assert.True(_reservations.TryGetHolder(LendingFixture.DrillId, Today, out string? holder));
+         Assert.Equal(LendingFixture.AdaId, holder);
+-        Assert.Single(_reservations.All);
++        Assert.Equal(
++            [LendingFixture.AdaId, LendingFixture.BenId],
++            _reservations.All.Select(place => place.MemberId));
+     }
+ }
+diff --git a/tests/Toolshed.Tests/ReservationQueueTests.cs b/tests/Toolshed.Tests/ReservationQueueTests.cs
+new file mode 100644
+index 0000000..f7c11cb
+--- /dev/null
++++ b/tests/Toolshed.Tests/ReservationQueueTests.cs
+@@ -0,0 +1,152 @@
++namespace Toolshed.Tests;
++
++public class ReservationQueueTests
++{
++    private static readonly DateOnly Today = LendingFixture.StartDay;
++
++    private readonly DrillLending _drill = new DrillLending();
++
++    [Fact]
++    public void Assert_a_member_becomes_first_only_after_every_place_before_theirs()
++    {
++        ReserveAdaBenAndCleo();
++
++        string? firstOfThree = _drill.FindFirst(Today);
++        _drill.Cancel();
++        string? firstOfTwo = _drill.FindFirst(Today);
++        _drill.Cancel();
++        string? firstOfOne = _drill.FindFirst(Today);
++
++        Assert.Equal(LendingFixture.AdaId, firstOfThree);
++        Assert.Equal(LendingFixture.BenId, firstOfTwo);
++        Assert.Equal(LendingFixture.CleoId, firstOfOne);
++    }
++
++    [Theory]
++    [InlineData(LendingFixture.AdaId)]
++    [InlineData(LendingFixture.BenId)]
++    [InlineData(LendingFixture.CleoId)]
++    public void Assert_a_member_in_the_queue_cannot_reserve_again(string memberId)
++    {
++        ReserveAdaBenAndCleo();
++
++        ReserveResult result = _drill.Reserve(memberId, Today);
++
++        Assert.IsType<ReserveResult.AlreadyReserved>(result);
++        Assert.Equal([LendingFixture.AdaId, LendingFixture.BenId, LendingFixture.CleoId], _drill.ListQueue());
++    }
++
++    [Fact]
++    public void Assert_the_first_member_borrows_from_the_queue()
++    {
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        _drill.Reserve(LendingFixture.BenId, Today);
++
++        BorrowResult result = _drill.Borrow(LendingFixture.AdaId, Today);
++
++        Assert.IsType<BorrowResult.Borrowed>(result);
++    }
++
++    [Theory]
++    [InlineData(LendingFixture.BenId)]
++    [InlineData(LendingFixture.CleoId)]
++    public void Assert_nobody_but_the_first_borrows_from_the_queue(string memberId)
++    {
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        _drill.Reserve(LendingFixture.BenId, Today);
++
++        BorrowResult result = _drill.Borrow(memberId, Today);
++
++        Assert.IsType<BorrowResult.ToolReserved>(result);
++        Assert.Equal([LendingFixture.AdaId, LendingFixture.BenId], _drill.ListQueue());
++    }
++
++    [Fact]
++    public void Assert_only_the_place_of_the_borrower_leaves_the_queue()
++    {
++        ReserveAdaBenAndCleo();
++
++        _drill.Borrow(LendingFixture.AdaId, Today);
++
++        Assert.Equal([LendingFixture.BenId, LendingFixture.CleoId], _drill.ListQueue());
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(Today));
++    }
++
++    [Fact]
++    public void Assert_cancel_removes_only_the_first_place()
++    {
++        ReserveAdaBenAndCleo();
++
++        _drill.Cancel();
++
++        Assert.Equal([LendingFixture.BenId, LendingFixture.CleoId], _drill.ListQueue());
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(Today));
++    }
++
++    [Fact]
++    public void Assert_cancelling_the_only_place_frees_the_tool()
++    {
++        _drill.Reserve(LendingFixture.AdaId, Today);
++
++        _drill.Cancel();
++
++        Assert.False(_drill.Reservations.TryGetHolder(LendingFixture.DrillId, Today, out _));
++        Assert.IsType<BorrowResult.Borrowed>(_drill.Borrow(LendingFixture.BenId, Today));
++    }
++
++    [Fact]
++    public void Assert_the_first_member_keeps_their_place_while_the_tool_is_on_loan()
++    {
++        _drill.Borrow(LendingFixture.DanId, Today);
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        _drill.Reserve(LendingFixture.BenId, Today);
++
++        BorrowResult result = _drill.Borrow(LendingFixture.AdaId, Today);
++
++        Assert.IsType<BorrowResult.ToolOnLoan>(result);
++        Assert.Equal([LendingFixture.AdaId, LendingFixture.BenId], _drill.ListQueue());
++    }
++
++    [Fact]
++    public void Assert_cancel_without_a_place_changes_nothing()
++    {
++        _drill.Cancel();
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        _drill.Cancel();
++
++        _drill.Cancel();
++
++        Assert.IsType<ReserveResult.Reserved>(_drill.Reserve(LendingFixture.BenId, Today));
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(Today));
++    }
++
++    [Fact]
++    public void Assert_each_tool_has_its_own_queue()
++    {
++        ReservationBook reservations = _drill.Reservations;
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        reservations.Reserve(toolId: LendingFixture.LadderId, memberId: LendingFixture.BenId, Today);
++
++        ReserveResult adaForLadder = reservations.Reserve(
++            toolId: LendingFixture.LadderId,
++            memberId: LendingFixture.AdaId,
++            Today);
++        reservations.TryGetHolder(LendingFixture.LadderId, Today, out string? firstForLadder);
++        string? firstForDrill = _drill.FindFirst(Today);
++        reservations.Cancel(LendingFixture.LadderId);
++        reservations.TryGetHolder(LendingFixture.LadderId, Today, out string? firstForLadderAfterCancel);
++
++        Assert.IsType<ReserveResult.Reserved>(adaForLadder);
++        Assert.Equal(LendingFixture.BenId, firstForLadder);
++        Assert.Equal(LendingFixture.AdaId, firstForDrill);
++        Assert.Equal(LendingFixture.AdaId, firstForLadderAfterCancel);
++        Assert.Equal(LendingFixture.AdaId, _drill.FindFirst(Today));
++    }
++
++    private void ReserveAdaBenAndCleo()
++    {
++        _drill.Reserve(LendingFixture.AdaId, Today);
++        _drill.Reserve(LendingFixture.BenId, Today);
++        _drill.Reserve(LendingFixture.CleoId, Today);
++    }
++}
+diff --git a/tests/Toolshed.Tests/ReturnCalendar.cs b/tests/Toolshed.Tests/ReturnCalendar.cs
+new file mode 100644
+index 0000000..1032789
+--- /dev/null
++++ b/tests/Toolshed.Tests/ReturnCalendar.cs
+@@ -0,0 +1,18 @@
++namespace Toolshed.Tests;
++
++public sealed record ReturnCalendar(DateOnly ReturnDay)
++{
++    public DateOnly LastDayOfFirst => ReturnDay.AddDays(3);
++
++    public DateOnly FirstDayOfSecond => ReturnDay.AddDays(4);
++
++    public DateOnly MiddleDayOfSecond => ReturnDay.AddDays(5);
++
++    public DateOnly LastDayOfSecond => ReturnDay.AddDays(6);
++
++    public DateOnly FirstDayOfThird => ReturnDay.AddDays(7);
++
++    public DateOnly LastDayOfThird => ReturnDay.AddDays(9);
++
++    public DateOnly DayAfterThird => ReturnDay.AddDays(10);
++}
