@@ -1,0 +1,69 @@
+using ModelBench.Copies;
+using ModelBench.Running;
+
+namespace ModelBench.Judging;
+
+public sealed record ShownChange(CodeChange Change, string Text) : IScoredText
+{
+    private const string LineIndent = "    ";
+
+    private static readonly string[] CodeFolders = ["src/", "tests/"];
+
+    public static ShownChange Of(RepositoryFiles files, Ticket ticket, CodeChange change)
+    {
+        string[] blocks = [change.Text.TrimEnd(), .. ShowTouchedFiles(files, ticket, change)];
+        return new ShownChange(Change: change, Text: string.Join("\n\n", blocks));
+    }
+
+    private static string[] ShowTouchedFiles(RepositoryFiles files, Ticket ticket, CodeChange change)
+    {
+        if (change.Diff.Length == 0)
+        {
+            return [];
+        }
+
+        using TemporaryFolder folder = TemporaryFolder.Create("judge-change");
+        Workspace copy = Workspace.Create(files, ticket, folder);
+        string diffFile = Path.Combine(folder.Path, "change.diff");
+        File.WriteAllText(diffFile, change.Diff);
+        Apply(copy, diffFile, ticket);
+        return
+        [
+            .. ListTouched(copy, diffFile)
+                .Where(path => IsFileNoLink(Path.Combine(copy.Root, path)))
+                .Select(path => ShowFile(copy.Root, path)),
+        ];
+    }
+
+    private static void Apply(Workspace copy, string diffFile, Ticket ticket)
+    {
+        try
+        {
+            copy.Apply(diffFile);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new InvalidOperationException(
+                $"A change of {ticket.Name} does not apply to its start: {exception.Message}",
+                exception);
+        }
+    }
+
+    private static IEnumerable<string> ListTouched(Workspace copy, string diffFile) =>
+        Git.Run(copy.Root, copy.GitEnvironment, "apply", "--numstat", "-z", diffFile)
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Split('\t', count: 3)[2])
+            .Where(path => Array.Exists(CodeFolders, folder => path.StartsWith(folder, StringComparison.Ordinal)))
+            .Order(StringComparer.Ordinal);
+
+    // A change can add a link to any file of this computer, which must not reach the judge.
+    private static bool IsFileNoLink(string file) =>
+        File.Exists(file) && !FileSystemEntries.IsLink(File.GetAttributes(file));
+
+    private static string ShowFile(string root, string path)
+    {
+        string text = CodeChange.EscapeStrayLineBreaks(File.ReadAllText(Path.Combine(root, path)));
+        IEnumerable<string> lines = text.TrimEnd().Split('\n').Select(line => LineIndent + line);
+        return ReviewRules.TagFile(path.ReplaceLineEndings(" "), string.Join('\n', lines));
+    }
+}

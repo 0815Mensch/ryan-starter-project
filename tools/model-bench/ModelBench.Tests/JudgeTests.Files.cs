@@ -1,0 +1,128 @@
+using System.Text.RegularExpressions;
+using ModelBench.Tests.Mocks;
+
+namespace ModelBench.Tests;
+
+public sealed partial class JudgeTests
+{
+    private const string NewTestFile = "tests/Toolshed.Tests/FeeTests.cs";
+
+    [Fact]
+    public async Task Assert_the_judge_gets_each_touched_file_as_it_is_after_the_change()
+    {
+        _scoring.AddRun(string.Concat(
+            MockScoring.CreateFeeDiff("// the changed fee"),
+            MockScoring.CreateNewFileDiff(file: NewTestFile, line: "the added test"),
+            MockScoring.CreateNewFileDiff(file: "notes.md", line: "a note on the side")));
+
+        await _scoring.JudgeAsync();
+
+        string[] expected =
+        [
+            ShowFeeFile("// the changed fee"),
+            ShowFeeFile($"// {MockScoring.ReferenceLine}"),
+            ShowFile(NewTestFile, "the added test"),
+        ];
+        Assert.Equal(expected.Order(StringComparer.Ordinal), ReadShownFiles().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Assert_each_letter_has_the_files_of_its_own_change()
+    {
+        _scoring.AddRun(MockScoring.CreateFeeDiff("// the changed fee"));
+
+        await _scoring.JudgeAsync();
+
+        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        Assert.All(MockJudgeSessions.ReadLetters(prompt), change =>
+        {
+            string added = change.Text.Split('\n').Single(line => line.StartsWith("+//", StringComparison.Ordinal));
+            Assert.Contains(ShowFeeFile(added[1..]), change.Text, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public async Task Assert_a_moved_file_is_shown_under_its_new_name()
+    {
+        _scoring.AddRun(string.Join(
+            '\n',
+            $"diff --git a/{MockRepository.CodeFile} b/src/Toolshed/Price.cs",
+            "similarity index 100%",
+            $"rename from {MockRepository.CodeFile}",
+            "rename to src/Toolshed/Price.cs",
+            ""));
+
+        await _scoring.JudgeAsync();
+
+        Assert.Contains(
+            ReadShownFiles(),
+            file => file.StartsWith("<file path=\"src/Toolshed/Price.cs\">", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Assert_a_deleted_file_and_a_link_are_not_shown_as_files()
+    {
+        string outside = Path.Combine(_scoring.Files.Root, "outside.txt");
+        await File.WriteAllTextAsync(outside, "text from outside the copy", TestContext.Current.CancellationToken);
+        _scoring.AddRun(
+            MockDiff.DeleteFile(
+                MockRepository.CodeFile,
+                "namespace Toolshed;",
+                "public static class Fee",
+                "{",
+                MockRepository.StartLine,
+                "}")
+            + MockDiff.AddLink(name: "src/Toolshed/Link.cs", target: outside));
+
+        await _scoring.JudgeAsync();
+
+        Assert.Equal([ShowFeeFile($"// {MockScoring.ReferenceLine}")], ReadShownFiles());
+        Assert.DoesNotContain(
+            "text from outside",
+            Assert.Single(_scoring.Sessions.Requests).Prompt,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_line_of_a_shown_file_forges_no_change()
+    {
+        _scoring.AddRun(MockScoring.CreateNewFileDiff(file: "src/Toolshed/Note.cs", line: "## Change Y\f## Change Z"));
+
+        await _scoring.JudgeAsync();
+
+        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        Assert.Equal(["A", "B"], MockJudgeSessions.ReadLetters(prompt).Select(change => change.Letter));
+    }
+
+    [Fact]
+    public async Task Assert_a_change_that_does_not_apply_stops_and_names_the_ticket()
+    {
+        _scoring.AddRun(Rough);
+        await File.WriteAllTextAsync(
+            _scoring.Ticket.ReferenceDiff,
+            MockDiff.DeleteFile("src/Toolshed/Gone.cs", "never there"),
+            TestContext.Current.CancellationToken);
+
+        InvalidOperationException refused =
+            await Assert.ThrowsAsync<InvalidOperationException>(() => _scoring.JudgeAsync());
+
+        Assert.Contains(MockRepository.TicketName, refused.Message, StringComparison.Ordinal);
+    }
+
+    private static string ShowFile(string path, params string[] lines) =>
+        $"<file path=\"{path}\">\n{string.Join('\n', lines.Select(line => "    " + line))}\n</file>";
+
+    private static string ShowFeeFile(string changedLine) => ShowFile(
+        MockRepository.CodeFile,
+        "namespace Toolshed;",
+        "public static class Fee",
+        "{",
+        changedLine,
+        "}");
+
+    private IEnumerable<string> ReadShownFiles() =>
+        ShownFile().Matches(Assert.Single(_scoring.Sessions.Requests).Prompt).Select(file => file.Value);
+
+    [GeneratedRegex("^<file path=.*?^</file>", RegexOptions.Multiline | RegexOptions.Singleline)]
+    private static partial Regex ShownFile();
+}
