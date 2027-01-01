@@ -3000,9 +3000,31 @@ Assert_a_score_of_a_run_that_is_not_counted_adds_nothing()
 - [ ] **Step 4:** README, "The report".
 - [ ] **Step 5:** commit `SFGR-685: The writing leaderboard orders by the judge's score`.
 
+## SFGR-692: finding judges that guess less
+
+### Task 92: Whole project for the clean-case judge, two rules for the judges (criteria 29 and 56)
+
+A small change: this task is its short plan. The user approved the three changes on 1 Jan 2027.
+
+**Files:**
+- Modify: `../judge-clean-findings.md`, `../judge-findings.md`, `ModelBench/Judging/CleanFindingChecks.cs`, `README.md`
+- Test: `CleanFindingChecksTests.cs`, `Mocks/MockRepository.cs`
+- Existing tests: `CleanFindingChecksTests` (the two on links too), `FindingMatchesTests`
+
+**Design:**
+- The material of a clean change holds the diff and then every file `Workspace.ListModelFiles` lists under `src/` and `tests/`, links left out, in place of the files the diff names. A clean spec gets no files, as before. The prompt's line on what stands below says so too.
+- Both new rules are sentences in the prompt files. No test repeats their words.
+- Stored checks and matches keep their keys, so nothing is asked again by itself.
+
+- [ ] **Step 1: Failing test:** `Assert_the_judge_of_a_finding_on_a_change_gets_every_source_and_test_file()`: an untouched file under `src/` and one under `tests/` are in the prompt, a file outside both is not.
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*CleanFindingChecksTests'`: the new test fails.
+- [ ] **Step 3:** implement; the same run and `FindingMatchesTests` pass.
+- [ ] **Step 4:** README, "Match the findings" and "Check the findings on the clean case".
+- [ ] **Step 5:** commit `SFGR-692: The finding judges guess less`.
+
 ## SFGR-691: four unclear points of the judge rubrics
 
-### Task 92: Settle the four points (criteria 14 and 51)
+### Task 93: Settle the four points (criteria 14 and 51)
 
 A small change: this task is its short plan.
 

@@ -1,12 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Text.RegularExpressions;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
 namespace ModelBench.Judging;
 
-public sealed partial class CleanFindingChecks(
+public sealed class CleanFindingChecks(
     RepositoryFiles files,
     ISessionRunner sessions,
     Func<ModelChoice, Task<string>> resolveModelAsync,
@@ -43,9 +42,6 @@ public sealed partial class CleanFindingChecks(
 
         return [.. batches];
     }
-
-    [GeneratedRegex("^diff --git a/.*? b/(?<path>[^\n]*)$", RegexOptions.Multiline)]
-    private static partial Regex ChangedFile();
 
     private sealed record CleanCase(Ticket Ticket, CurrentCase Current);
 
@@ -121,29 +117,22 @@ public sealed partial class CleanFindingChecks(
         string JudgedBy,
         IReadOnlyList<string> Findings) : CleanBatch(Files, Checks, Reviewed, JudgedBy, Findings)
     {
+        private static readonly string[] ProjectFolders = ["src/", "tests/"];
+
         protected override IReadOnlyList<string> WriteBesideSpec()
         {
             using TemporaryFolder folder = TemporaryFolder.Create("judge-case");
             Workspace copy = Workspace.Create(Files, Reviewed.Ticket, folder);
             ReviewCases.Of(Reviewed.Ticket).Single(found => found.Name == Reviewed.Current.Name.Case).ApplyTo(copy);
-            string change = copy.DiffFromStart();
-            return [Tag("change", change), .. ListChangedFiles(change, copy.Root)];
+            return [Tag("change", copy.DiffFromStart()), .. ListProjectFiles(copy)];
         }
 
-        private static IEnumerable<string> ListChangedFiles(string change, string root) => ChangedFile()
-            .Matches(change)
-            .Select(match => match.Groups["path"].Value)
-            .Where(path => IsFileNoLink(root, path))
-            .Select(path => ReviewRules.TagFile(path, File.ReadAllText(Path.Combine(root, path))));
-
-        private static bool IsFileNoLink(string root, string path)
-        {
-            string[] parts = path.Split('/');
-            return File.Exists(Path.Combine(root, path))
-                && Enumerable.Range(1, parts.Length).All(length => !IsLink(Path.Combine([root, .. parts[..length]])));
-        }
-
-        private static bool IsLink(string entry) => FileSystemEntries.IsLink(File.GetAttributes(entry));
+        private static IEnumerable<string> ListProjectFiles(Workspace copy) => copy
+            .ListModelFiles()
+            .Where(path => Array.Exists(ProjectFolders, folder => path.StartsWith(folder, StringComparison.Ordinal)))
+            .Select(path => (Name: path, Full: Path.Combine(copy.Root, path)))
+            .Where(file => !FileSystemEntries.IsLink(File.GetAttributes(file.Full)))
+            .Select(file => ReviewRules.TagFile(file.Name, File.ReadAllText(file.Full)));
     }
 }
 

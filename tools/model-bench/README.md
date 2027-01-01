@@ -571,7 +571,7 @@ It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: 
 
 ## Match the findings
 
-`--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases, and of the stored spec reviews of the planted specs, which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, the diff that planted it, and the findings of one review, Critical, Important and Minor, numbered and without their severity. It answers `yes` or `no` for each.
+`--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases, and of the stored spec reviews of the planted specs, which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, the diff that planted it, and the findings of one review, Critical, Important and Minor, numbered and without their severity. It answers `yes` or `no` for each. A finding that only says a test is missing or weak, without naming the wrong behavior or error, is a `no`.
 
 - A finding is judged once: again only if the finding, the line or the judge's model changes. So a match stored before the judge got the diff is kept; delete `scores/findings` in the results folder to have all matched again.
 - A defect that only a Minor finding names is not found: the report shows it as found but rated too low. A line such as `Minor: none` is no finding.
@@ -587,10 +587,12 @@ No defect was planted in the clean case or the clean spec, so `--judge` then ask
 - `minor`: the problem is there, but at most Minor by those words;
 - `invented`: the problem is not there.
 
-Only a valid finding counts as valid; the report also counts the invented ones. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, the files it touches, what the review judged by and the Critical and Important findings, numbered. For a spec review it gets no change and no files, but the line that the spec leaves out design, slices and plan on purpose.
+Unsure between `yes` and `minor`, the judge answers `minor`.
+
+Only a valid finding counts as valid; the report also counts the invented ones. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, all files under `src/` and `tests/` of the ticket's project with the change, what the review judged by and the Critical and Important findings, numbered. For a spec review it gets no change and no project files, but the line that the spec leaves out design, slices and plan on purpose.
 
 - What a review judged by is [review.md](review.md) without skills. With skills it is `review-pass`, the files it names for a `combined` review and the files those name as binding; a spec review is judged by `review-pass`'s SKILL.md and kinds.md alone. Each review result stores these texts as `JudgedBy`, as they were when the review started, so later changes to the files do not change what it is judged by.
-- A finding is checked once: again only if the finding, the case, what the review judged by or the judge's model changes.
+- A finding is checked once: again only if the finding, the case, what the review judged by or the judge's model changes. New words in the prompt or more files shown ask nothing again; delete `scores/clean-findings` in the results folder to have all checked again.
 - Minor findings on the clean case are not checked. A check stored with only a yes or no, from before the three answers, is made again.
 - Answers, limits and failures are handled as for [the matching](#match-the-findings).
 
