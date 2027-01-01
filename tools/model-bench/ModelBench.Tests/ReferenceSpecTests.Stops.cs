@@ -41,7 +41,7 @@ public sealed partial class ReferenceSpecTests
             return isFirstWriter ? stop(request, session) : session;
         };
 
-        bool isDone = await CreateCommand().CreateMissingAsync([first, second]);
+        bool isDone = await CreateCommand().CreateMissingAsync([first, second], isNamed: true);
 
         Assert.False(isDone, _log.ToString());
         Assert.False(File.Exists(first.SpecFile), "The stopped ticket stores no spec.");
@@ -56,5 +56,32 @@ public sealed partial class ReferenceSpecTests
                 Path.Combine(ResultsFolder, ReferenceSpec.StoreFolder),
                 "transcript-*.jsonl",
                 SearchOption.AllDirectories));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Assert_without_ticket_a_kept_run_is_neither_run_again_nor_emptied(bool isStopped)
+    {
+        if (isStopped)
+        {
+            _alter = (_, _) => MockSessions.Finish("");
+        }
+        else
+        {
+            _answers = _answers with { Review = MockReviewedRun.FindsFault };
+        }
+
+        await CreateAsync();
+        string store = Path.Combine(ResultsFolder, ReferenceSpec.StoreFolder);
+        string[] kept = Directory.GetFiles(store, "*", SearchOption.AllDirectories).Order().ToArray();
+        int sessions = _sessions.Requests.Count;
+
+        bool isDone = await CreateCommand().CreateMissingAsync([Ticket], isNamed: false);
+
+        Assert.False(isDone, _log.ToString());
+        Assert.Equal(sessions, _sessions.Requests.Count);
+        Assert.Equal(kept, Directory.GetFiles(store, "*", SearchOption.AllDirectories).Order());
+        Assert.Contains("kept and not run again without --ticket", _log.ToString(), StringComparison.Ordinal);
     }
 }

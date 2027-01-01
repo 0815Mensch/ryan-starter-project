@@ -125,7 +125,7 @@ The spec is stored in the ticket's folder, without any `## Design`, `## Slices` 
 1. The writer never replied `BLOCKED`, wrote a spec, and its run did not fail.
 2. A review, at the latest the fourth, ends with `Verdict: Clean`. The writer then fixes its Minor findings once, and no review follows.
 
-Else nothing is stored, the runner says that a person has to look, and the exit code is 1. A later call for a ticket that still has no `spec.md` starts anew. A usage limit is waited out, [as for a run](#how-a-run-ends). A stop or a [hole in the guard](#paths-outside-its-folder) stores nothing for its ticket, the runner logs it with what was kept, and the call goes on to the next ticket; the exit code is still 1. The runs are kept under `bench-results/spec-references/`, apart from the others. Read a stored spec before you use it.
+Else nothing is stored, the runner says that a person has to look, and the exit code is 1. A later call with `--ticket` for a ticket that still has no `spec.md` starts anew. A later call without `--ticket` does not run such a ticket again while its earlier run is kept, that is one that stopped or faulted: its folder stays as it was, the runner says so, and the exit code is 1. A usage limit is waited out, [as for a run](#how-a-run-ends). A stop or a [hole in the guard](#paths-outside-its-folder) stores nothing for its ticket, the runner logs it with what was kept, and the call goes on to the next ticket; the exit code is still 1. The runs are kept under `bench-results/spec-references/`, apart from the others. Read a stored spec before you use it.
 
 ## With a reviewer
 

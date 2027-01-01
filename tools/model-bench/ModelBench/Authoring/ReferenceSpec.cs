@@ -29,7 +29,7 @@ public sealed partial class ReferenceSpec(
         "Give the paragraph above that starts \"Limits of a reference spec\", word for word, to each of your "
         + "review subagents in its prompt.";
 
-    public async Task<bool> CreateMissingAsync(IReadOnlyList<Ticket> tickets)
+    public async Task<bool> CreateMissingAsync(IReadOnlyList<Ticket> tickets, bool isNamed)
     {
         bool areAllStored = true;
         foreach (Ticket ticket in tickets)
@@ -40,10 +40,31 @@ public sealed partial class ReferenceSpec(
                 continue;
             }
 
+            if (!isNamed && IsKept(ticket))
+            {
+                await log.WriteLineAsync(
+                    $"{ticket.Name}: No reference spec stored, a person has to look: an earlier run that stopped "
+                    + $"or faulted is kept and not run again without --ticket (see {StoreFolder}/"
+                    + $"{options.Store.NameRun(RunFolder(ticket))})");
+                areAllStored = false;
+                continue;
+            }
+
             areAllStored &= await CreateAsync(ticket);
         }
 
         return areAllStored;
+    }
+
+    private string RunFolder(Ticket ticket) =>
+        options.Store.SpecRunFolder(ticket.Name, Reference.SolvingSetup, OnlyRun, options.BuildHost.Place);
+
+    private bool IsKept(Ticket ticket)
+    {
+        string folder = RunFolder(ticket);
+        bool hasContent = Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any();
+        return hasContent
+            && !(ResultStore.TryReadSpec(folder, out SpecResult? result) && FindFault(result).Length == 0);
     }
 
     private static string WriteLimits(Ticket ticket) =>
@@ -86,11 +107,7 @@ public sealed partial class ReferenceSpec(
     {
         await log.WriteLineAsync($"Reference spec of {ticket.Name}");
         TicketRunOutcome outcome = await WriteAsync(ticket);
-        string folder = options.Store.SpecRunFolder(
-            ticket.Name,
-            Reference.SolvingSetup,
-            OnlyRun,
-            options.BuildHost.Place);
+        string folder = RunFolder(ticket);
         string fault = outcome is SpecStored stored ? FindFault(stored.Result) : outcome.Summary;
         if (fault.Length == 0)
         {
@@ -120,7 +137,7 @@ public sealed partial class ReferenceSpec(
         };
         return await new CurrentRuns(sessions.Time, log).RunUnlessCurrentAsync(new RunSlot(
             new ScheduledRun(Reference.SolvingSetup, ticket, OnlyRun),
-            options.Store.SpecRunFolder(ticket.Name, Reference.SolvingSetup, OnlyRun, options.BuildHost.Place),
+            RunFolder(ticket),
             Earlier: null,
             CreateKeyAsync: () => run.CreateKeyAsync(ticket, Reference.SolvingSetup),
             RunAsync: () => run.RunAsync(ticket, Reference.SolvingSetup, OnlyRun)));

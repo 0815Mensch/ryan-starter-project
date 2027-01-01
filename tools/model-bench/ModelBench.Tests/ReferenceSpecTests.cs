@@ -197,7 +197,7 @@ public sealed partial class ReferenceSpecTests : IDisposable
         Ticket ticket = Ticket.Find([name], _repository.Files.BenchFolder)[0];
         File.Delete(ticket.SpecFile);
 
-        await CreateCommand().CreateMissingAsync([ticket]);
+        await CreateCommand().CreateMissingAsync([ticket], isNamed: true);
 
         Assert.Equal(2, _sessions.Requests.Count);
         Assert.All(
@@ -299,7 +299,7 @@ public sealed partial class ReferenceSpecTests : IDisposable
 
     private string WriteReport() => Report.Write(ReportInputs.Read(_repository.Files, ResultsFolder));
 
-    private Task<bool> CreateAsync() => CreateCommand().CreateMissingAsync([Ticket]);
+    private Task<bool> CreateAsync() => CreateCommand().CreateMissingAsync([Ticket], isNamed: true);
 
     private ReferenceSpec CreateCommand()
     {
