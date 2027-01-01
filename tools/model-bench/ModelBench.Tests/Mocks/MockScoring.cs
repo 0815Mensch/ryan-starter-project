@@ -80,7 +80,7 @@ internal sealed class MockScoring : IDisposable
     public void AddSpec(string spec, Func<SpecResult, SpecResult> change)
     {
         SpecResult run = change(CreateSpecResult(++_runs));
-        Setup setup = Setup.Parse(run.Setup);
+        Setup setup = Setup.FromFolderName(run.Setup);
         string folder = Store.CreateEmptySpecRunFolder(run.Ticket, setup, run.Repeat, run.Place);
         File.WriteAllText(Path.Combine(folder, ResultStore.SpecFile), spec);
         Store.Save(run);
