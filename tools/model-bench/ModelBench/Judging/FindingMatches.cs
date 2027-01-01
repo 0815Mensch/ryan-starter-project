@@ -21,12 +21,10 @@ public sealed partial class FindingMatches(
 
     private YesNoBatch[] ReadBatches()
     {
-        IReadOnlyList<ReviewResult> reviews = new ReviewStore(options.ResultsFolder).ReadAll();
-        CurrentCases cases = CurrentCases.Read(files, reviews);
         List<YesNoBatch> batches = [];
-        foreach (ReviewResult review in reviews)
+        foreach ((ReviewResult review, CurrentCase current) in CurrentReviews.Read(files, options.ResultsFolder))
         {
-            if (!cases.TryFind(review, out CurrentCase? current) || current.Defect is not Planted.Defect defect)
+            if (current.Defect is not Planted.Defect defect)
             {
                 continue;
             }
@@ -64,6 +62,28 @@ public sealed partial class FindingMatches(
             {
                 LaunchSurface = judgement.Session.LaunchSurface,
             });
+    }
+}
+
+internal sealed record CurrentReview(ReviewResult Review, CurrentCase Case);
+
+internal static class CurrentReviews
+{
+    public static IEnumerable<CurrentReview> Read(RepositoryFiles files, string resultsFolder)
+    {
+        IReadOnlyList<ReviewResult> reviews =
+        [
+            .. new ReviewStore(resultsFolder).ReadAll(),
+            .. ReviewStore.OfSpecReviews(resultsFolder).ReadAll(),
+        ];
+        CurrentCases cases = CurrentCases.Read(files, reviews);
+        foreach (ReviewResult review in reviews)
+        {
+            if (cases.TryFind(review, out CurrentCase? current))
+            {
+                yield return new CurrentReview(review, current);
+            }
+        }
     }
 }
 

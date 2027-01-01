@@ -543,7 +543,7 @@ After a new Fable model, run `--judge` again before `--report`: the report shows
 
 ## Match the findings
 
-`--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, and the Critical and Important findings of one review, numbered. It answers `yes` or `no` for each.
+`--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases, and of the stored spec reviews of the planted specs, which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, and the Critical and Important findings of one review, numbered. It answers `yes` or `no` for each.
 
 - A finding is judged once: again only if the finding, the line or the judge's model changes.
 - Minor findings are not judged. The findings on the clean case are [checked for validity](#check-the-findings-on-the-clean-case) instead.
@@ -552,7 +552,7 @@ After a new Fable model, run `--judge` again before `--report`: the report shows
 
 ## Check the findings on the clean case
 
-No defect was planted in the clean case, so `--judge` then asks of its findings whether they are valid: the problem is there, and it is Critical or Important by the severity words the review was given. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, the files it touches, what the review judged by and the Critical and Important findings, numbered.
+No defect was planted in the clean case or the clean spec, so `--judge` then asks of the findings on them whether they are valid: the problem is there, and it is Critical or Important by the severity words the review was given. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, the files it touches, what the review judged by and the Critical and Important findings, numbered. For a spec review it gets no change and no files, but the line that the spec leaves out design, slices and plan on purpose.
 
 - What a review judged by is [review.md](review.md) without skills. With skills it is `review-pass`, the files it names for a `combined` review and the files those name as binding. Each review result stores these texts as `JudgedBy`, as they were when the review started, so later changes to the files do not change what it is judged by.
 - A finding is checked once: again only if the finding, the case, what the review judged by or the judge's model changes.
