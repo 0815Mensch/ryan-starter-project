@@ -22,6 +22,7 @@ public enum BenchTask
     Reference,
     ReferenceSpec,
     SpecTest,
+    Pack,
 }
 
 public enum ExitCode

@@ -752,6 +752,42 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - The repository's own `AGENTS.md` does not change.
 - A test reads the real file: the stripping must still find the start line in it.
 
+**74.** (The number follows criterion 73.)
+
+- The result of every writing run, spec test run, review and spec review holds: the operating system with its version; the processor's name; the machine's RAM; for each graphics card its name, VRAM and driver version.
+- A fact that cannot be read, or that the system gives no way to read, is `unknown`. Nothing is guessed, and no run stops or fails for it. A read that gives no answer within 10 seconds counts as unreadable.
+- Where no graphics card is found, as in a cloud session, the cards are `unknown`, not none.
+- VRAM is the card's full size. A figure that cannot go past 4 GB is not used.
+- A graphics driver that is part of the Linux kernel and has no version of its own is stored as its name with the kernel's version.
+- None of it is a name of the computer or the user, a path or a serial number.
+- It is no part of the run key: a new driver outdates no result. `--regrade` keeps the first run's. Results stored earlier read as `unknown`.
+
+**75.**
+
+- The settings are the environment variables whose names start with `OLLAMA_`, each name and value as it is, but for secrets: where a name holds `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `AUTH`, the value is stored as `set`, and a user name and password in an address are stored as `***`.
+- On Windows they are the system's and the user's variables, the user's winning: what Ollama reads when it starts. A change since its last start shows although the server does not use it yet.
+- On Linux they are those of the running Ollama server's process. Where that cannot be read, as for a server that runs as its own user, they are those set for the `ollama` service.
+- None set is an empty list. Where they cannot be read, they are `unknown`.
+- Per local model of the run: its name, digest, quantization as Ollama names it, and the context size the sessions were given. A digest or quantization that Ollama does not give is `unknown`.
+
+**76.** The start is when the runner began the run, before it made the copy, written with date, time and UTC's offset. `--regrade` keeps the first run's. Results stored earlier have none.
+
+**77.**
+
+- `--pack` is a call of its own: it starts no session and no build.
+- It writes `results.zip` into the results folder, over an earlier one: the `result.json` of every writing run, spec test run, review and spec review, with the `change.diff` or `spec.md` beside it; all of `scores/`; and `report.md`, `screen.md` and `finals.md`, those that exist.
+- Each file has the path it has in the results folder, so unpacking into a results folder puts it where the reports and `--judge` find it.
+- Transcripts, logs, `unfinished/`, `guard-holes/`, work folder lists and the rehearsal are not in it.
+- The README has a cloud session call `--judge`, then `--report`, then `--pack`, and hand the file to the user before it ends.
+- It is never committed: the repository is public.
+
+**78.**
+
+- The list in the README names each kind of stored file that can hold a user name or a user path, stored Ollama settings included.
+- Nothing stored is published before SFGR-695 removes them.
+- Judging with a new judge model means `--judge` with the earlier and new runs in one results folder, a cloud session's `results.zip` unpacked there. It scores their passing changes and the references, as far as the tickets are unchanged. Scores of two judge models are never mixed, and the new ones are written over the old files, so a copy of the folder keeps the old ones.
+- So that old and new results do not replace each other, the README also says: keep the earlier `results.zip` or folder; name a new Claude model by its full id (`claude-...`), which has a folder of its own, since a run under a short name such as `sonnet` deletes that name's stored run of an earlier model; know that a local model pulled again under the same name replaces its stored runs too; and unpack without writing over a file that is already there.
+
 ### Where builds run
 **30.**
 

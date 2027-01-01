@@ -36,6 +36,8 @@ public sealed record SpecResult(
 
     public IReadOnlyList<LocalLoad> LocalLoads { get; init; } = [];
 
+    public RunOrigin? Origin { get; init; }
+
     public IReadOnlyList<RoleSurface> LaunchSurfaces { get; init; } = [];
 
     public int Turns { get; init; }

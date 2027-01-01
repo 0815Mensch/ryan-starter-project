@@ -74,6 +74,20 @@ public sealed class RegradeTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_regraded_result_keeps_its_origin()
+    {
+        RunResult first = await StoreLocalResultAsync("session.jsonl");
+        RunOrigin origin = new RunOrigin(
+            DateTimeOffset.UnixEpoch, MockMachine.Facts, OllamaSettings: null, LocalModels: []);
+        _store.Save(first with { Origin = origin });
+
+        await RegradeAsync(PassingSandbox());
+
+        Assert.True(ResultStore.TryRead(SandboxFolder, out RunResult? regraded));
+        Assert.Equivalent(origin, regraded.Origin, strict: true);
+    }
+
+    [Fact]
     public async Task Assert_regrade_stores_what_the_sandbox_says_about_the_change()
     {
         await StoreLocalResultAsync("session.jsonl");

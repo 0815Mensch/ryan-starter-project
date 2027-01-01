@@ -45,6 +45,11 @@ internal sealed class MockLocalRun : IAsyncDisposable
 
     public int ProxyPort { get; set; }
 
+    public static DateTimeOffset Start { get; } = new DateTimeOffset(2027, 1, 1, 10, 0, 0, TimeSpan.Zero);
+
+    public RunOrigins Origins { get; } =
+        new RunOrigins(new MockMachine(), new MockCatalog(), new MockTime(Start));
+
     public MockSandbox Sandbox { get; }
 
     public MockSessions Claude { get; }
@@ -163,6 +168,7 @@ internal sealed class MockLocalRun : IAsyncDisposable
         new RunOptions(Store, Limits, MockBuildHost.PassingAs(BuildPlace.Sandbox))
         {
             ReviewerAfterSkills = ReviewerAfterSkills,
+            Origins = Origins,
         };
 
     private SessionsByModel CreateSessions(OllamaServer server) => new SessionsByModel(

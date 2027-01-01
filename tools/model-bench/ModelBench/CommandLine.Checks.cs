@@ -28,6 +28,13 @@ public sealed partial class CommandLine
     private Task ThrowIfContextTooSmallAsync(IEnumerable<ModelChoice> models, LocalModels local) =>
         ContextSize.ThrowIfTooSmallAsync(models, model => local.LoadAsync(model, resolveModelAsync));
 
+    private static RunCommand WithTask(RunCommand command, BenchTask task) =>
+        command.Task is BenchTask.Runs || command.Task == task
+            ? command with { Task = task }
+            : throw new FormatException(
+                $"--report, {JudgeFlag}, {PackFlag}, {ReferenceFlag}, {ReferenceSpecFlag}, {RegradeFlag}, "
+                + $"{SelfTestFlag} and {SpecTestFlag} cannot be used together.");
+
     private static RunCommand CheckSetups(RunCommand command)
     {
         string refusal = (command.Task, command.Setups.Count) switch
@@ -37,6 +44,9 @@ public sealed partial class CommandLine
                 $"--repeats needs --ticket: the tiers are climbed with {UsualRepeats} runs of each ticket.",
             (BenchTask.SelfTest, > 0) => $"{SelfTestFlag} takes no setup.",
             (BenchTask.Report, > 0) => "--report takes no setup: it reads the stored results.",
+            (BenchTask.Pack, > 0) => $"{PackFlag} takes no setup: it zips the stored results.",
+            (BenchTask.Pack, _) when command.TicketNames.Count > 0 =>
+                $"{PackFlag} takes no --ticket: it zips every stored result.",
             (BenchTask.Regrade, > 0) => $"{RegradeFlag} takes no setup: it grades the stored results.",
             (BenchTask.Regrade, _) when command.Builds != BuildPlace.Sandbox =>
                 $"{RegradeFlag} grades in the sandbox: leave --builds out.",

@@ -48,7 +48,7 @@ public sealed class SpecRun
         PlannedRun planned = new PlannedRun(ticket, setup, repeat, await CreateKeyAsync(ticket, setup));
         BuildPlace place = _options.BuildHost.Place;
         string runFolder = _options.Store.SpecRunFolder(ticket.Name, setup, repeat, place);
-        using RunRecord record = new RunRecord(runFolder);
+        using RunRecord record = new RunRecord(runFolder) { Origin = await _options.Origins.StartAsync(setup) };
         TemporaryFolder folder = record.CreateFolder("run");
         Workspace workspace = Workspace.Create(_files, ticket, folder, CopyKind.WithSkills, StartSpec.Ticket);
         SkillCopy.PointAtOriginFor(setup.Writer, workspace);
@@ -152,6 +152,7 @@ public sealed class SpecRun
             OllamaVersions = record.Totals.OllamaVersions,
             FirstRequest = record.Totals.FirstRequest,
             LocalLoads = record.Totals.LocalLoads,
+            Origin = record.Origin,
             LaunchSurfaces = record.Totals.LaunchSurfaces,
             Turns = record.Totals.Turns,
             ServerRequests = record.Totals.ServerRequests,
