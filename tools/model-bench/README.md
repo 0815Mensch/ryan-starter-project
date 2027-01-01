@@ -313,7 +313,7 @@ A model that [fails nearly everything](#runs-without-skills) also reviews every 
 - One call checks identical files once: every repeat and model gets that result, and changed files are checked again. So a flaky check is not run again for the same files, and only the first of those reviews has the check in its stored wall time. A check stopped at its time limit is run again.
 - A review that reaches a limit or ends with an unreadable reply is stored as it is: it finds nothing and is not repeated.
 - At a usage limit the runner waits and repeats the review. A failed login, a lost sandbox and the other ends that [store nothing](#how-a-run-ends) stop the call.
-- A stored review is not run again while the case's diffs, the ticket, what [a run depends on](#run-it) and the rule texts it was judged by (`JudgedBy`) are unchanged. One stored without the texts its current reviews would be judged by is run again.
+- A stored review is not run again while the case's diffs, the ticket, what [a run depends on](#run-it) and the rule texts it was judged by (`JudgedBy`) are unchanged. One stored without them is run again.
 - With `--builds bwrap` a local model is refused. The reviews are kept apart from those of the other build places.
 - With `--builds local` a local model is refused too.
 
