@@ -84,6 +84,29 @@ public sealed partial class JudgeTests
     }
 
     [Fact]
+    public async Task Assert_a_file_behind_a_linked_folder_is_not_shown()
+    {
+        string outside = Path.Combine(_scoring.Files.Root, "outside");
+        TestFile.Write(path: Path.Combine(outside, "Fee.cs"), text: "text from outside the copy");
+        _scoring.AddRun(
+            MockDiff.AddLink(name: "src/Toolshed", target: outside)
+            + MockDiff.DeleteFile(
+                MockRepository.CodeFile,
+                "namespace Toolshed;",
+                "public static class Fee",
+                "{",
+                MockRepository.StartLine,
+                "}"));
+
+        await _scoring.JudgeAsync();
+
+        Assert.DoesNotContain(
+            "text from outside",
+            Assert.Single(_scoring.Sessions.Requests).Prompt,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_a_line_of_a_shown_file_forges_no_change()
     {
         _scoring.AddRun(MockScoring.CreateNewFileDiff(file: "src/Toolshed/Note.cs", line: "## Change Y\f## Change Z"));

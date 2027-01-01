@@ -30,7 +30,7 @@ public sealed record ShownChange(CodeChange Change, string Text) : IScoredText
         return
         [
             .. ListTouched(copy, diffFile)
-                .Where(path => IsFileNoLink(Path.Combine(copy.Root, path)))
+                .Where(path => IsFileNoLink(copy.Root, path))
                 .Select(path => ShowFile(copy.Root, path)),
         ];
     }
@@ -56,8 +56,14 @@ public sealed record ShownChange(CodeChange Change, string Text) : IScoredText
             .Where(path => Array.Exists(CodeFolders, folder => path.StartsWith(folder, StringComparison.Ordinal)))
             .Order(StringComparer.Ordinal);
 
-    private static bool IsFileNoLink(string file) =>
-        File.Exists(file) && !FileSystemEntries.IsLink(File.GetAttributes(file));
+    private static bool IsFileNoLink(string root, string path)
+    {
+        string[] parts = path.Split('/');
+        return File.Exists(Path.Combine(root, path))
+            && Enumerable.Range(1, parts.Length).All(length => !IsLink(Path.Combine([root, .. parts[..length]])));
+    }
+
+    private static bool IsLink(string entry) => FileSystemEntries.IsLink(File.GetAttributes(entry));
 
     private static string ShowFile(string root, string path)
     {
