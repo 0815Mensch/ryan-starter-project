@@ -88,6 +88,11 @@ Decided by the owner:
 Assumptions, for the owner to change:
 - The runner is C#, like the repository's other tools for builds and pull requests.
 
+Open decisions (SFGR-700), each with its default:
+- Where Ollama's settings are read, as its API does not give them. Default: on Windows the system's and the user's environment variables, on Linux the running server's process, else the `ollama` service's settings (criterion 75).
+- How a cloud session hands out its files. Default: `--pack` writes `results.zip`, without transcripts and logs, and the session sends that file in the chat (criterion 77).
+- User names and paths in stored files. Default: they stay as they are, and the README lists them for SFGR-695 to remove (criterion 78).
+
 ## Areas
 
 The acceptance criteria are in these files, with the decisions and assumptions that belong to one area. Every criterion keeps its number across them. They are parts of this one spec: at finalize each is finalized in place.
@@ -101,7 +106,7 @@ The acceptance criteria are in these files, with the decisions and assumptions t
 | [Review test and spec review test](review-tests.md) | 27 to 29, 34, 54 to 56, 62 |
 | [Screen round and finals](wrappers.md) | 18 to 21, 31 to 33, 39, 40 |
 | [Sandbox and builds](sandbox.md) | 22 to 26, 30, 36 |
-| [Records and the campaign](campaign.md) | 42 to 46, 63 to 65 |
+| [Records and the campaign](campaign.md) | 42 to 46, 63 to 65, 74 to 78 |
 
 ## Design
 
@@ -151,3 +156,4 @@ One slice is one task of the [plan](work/plan.md), with the same number, and one
 | 4 | The review test and spec review test runs (their tasks are in stage 3) | 27 to 29, 34, 54 to 56 |
 | Last | 36 the full run and the comparison | all |
 | SFGR-662 (belongs to stage 3) | 88 a run refuses a too small context | 66 to 68 |
+| SFGR-700 (belongs to stage 3) | 97 records for a later comparison | 74 to 78 |
