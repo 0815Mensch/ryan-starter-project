@@ -95,6 +95,22 @@ public sealed partial class ReferenceSpecTests
         Assert.Equal(kept, ListStoreFiles());
     }
 
+    [Fact]
+    public async Task Assert_with_ticket_a_kept_run_is_run_again()
+    {
+        _alter = (_, _) => MockSessions.Finish("");
+        await CreateAsync();
+        Assert.False(File.Exists(Ticket.SpecFile), "The stopped run stores no spec.");
+        int sessions = _sessions.Requests.Count;
+        _alter = (_, session) => session;
+
+        bool isDone = await CreateAsync();
+
+        Assert.True(isDone, _log.ToString());
+        Assert.True(File.Exists(Ticket.SpecFile), _log.ToString());
+        Assert.True(_sessions.Requests.Count > sessions, "The ticket is run again.");
+    }
+
     private async Task AssertKeptRunIsNotRunAgainAsync()
     {
         string[] kept = ListStoreFiles();
