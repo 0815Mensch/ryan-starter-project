@@ -9,6 +9,9 @@ public sealed record CampaignState(
     IReadOnlyDictionary<string, string> TicketHashes,
     IReadOnlyDictionary<string, IReadOnlyList<Wrapper>> SkillsHashes)
 {
+    public IReadOnlyDictionary<string, string> SpecTicketHashes { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
     public static CampaignState Read(RepositoryFiles files, IReadOnlyDictionary<string, string> ticketHashes)
     {
         using TemporaryFolder settings = TemporaryFolder.Create("campaign");
@@ -38,13 +41,22 @@ public sealed record CampaignState(
             "",
             "Ticket key hashes:",
             "",
-            .. TicketHashes.OrderBy(ticket => ticket.Key, StringComparer.Ordinal)
-                .Select(ticket => $"- {ticket.Key}: {ticket.Value}"),
+            .. ListHashes(TicketHashes),
             "",
+            .. DescribeSpecTicketHashes(),
             "Skills hashes of the copy:",
             "",
             .. SkillsHashes.Select(set => $"- {set.Key}: {string.Join(", ", set.Value.Select(WrapperNames.NameOf))}"),
         ];
         return string.Join('\n', lines) + "\n";
     }
+
+    private static IEnumerable<string> ListHashes(IReadOnlyDictionary<string, string> hashes) =>
+        hashes.OrderBy(ticket => ticket.Key, StringComparer.Ordinal)
+            .Select(ticket => $"- {ticket.Key}: {ticket.Value}");
+
+    private string[] DescribeSpecTicketHashes() =>
+        SpecTicketHashes.Count == 0
+            ? []
+            : ["Ticket key hashes of the spec test:", "", .. ListHashes(SpecTicketHashes), ""];
 }

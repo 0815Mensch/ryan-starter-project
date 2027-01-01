@@ -598,9 +598,9 @@ Only a valid finding counts as valid; the report also counts the invented ones. 
 
     dotnet run --project tools/model-bench/ModelBench -- --report
 
-It prints tables of the stored results and saves them as `report.md` in the results folder. Below them it lists, run by run, the [stopped calls](#paths-outside-its-folder) of current runs, reference runs, runs of [`--reference-spec`](#write-a-reference-spec) and reviews, and every hole in the guard that is still kept. Runs of a ticket that has changed or is gone are left out and named.
+It prints tables of the stored results and saves them as `report.md` in the results folder. Below them it lists, run by run, the [stopped calls](#paths-outside-its-folder) of current runs, reference runs, runs of [`--reference-spec`](#write-a-reference-spec), reviews and current spec runs, and every hole in the guard that is still kept. Runs of a ticket that has changed or is gone are left out and named.
 
-Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
+Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets (the spec test's hash differs and has a list of its own) and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
 Above those tables stands the leaderboard of the writing test, one row per setup with skills, build place and `Key`. It counts repeats 1 to 3 of the tiers the setup's [ladder](#the-ladder) reaches: tier 1 up to the first tier not passed. A run of a higher tier or a further repeat adds nothing. Setups are ordered by the most counted runs (passed and followed the workflow), then by the fewest tokens over the counted runs (input, output, cache write and cache read of all roles), then by name.
 
@@ -653,6 +653,20 @@ With stored reviews the report has three more tables. Their rows stand for one s
 | Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet. On a planted case such a finding counts neither as found, rated too low nor unmatched. On the clean case it counts as unmatched, and its review is not counted as a false alarm until every finding is checked and none is valid |
 
 The third table has the mean tokens of a review by role and model, as the second table of the runs does.
+
+With stored spec runs a part "Spec test" follows. It adds nothing to the tables of the writing test and decides no tier. A row stands for one setup, tier, build place and `Key`. Spec runs of a ticket whose text, `start.diff` or project has changed, or that is gone, are left out and named.
+
+| Column | Meaning |
+|---|---|
+| Runs made | Stored spec runs |
+| Runs with a spec | Those that did not fail |
+| Failures | Runs per failure reason |
+| Mean score of scored runs | The mean [score](#score-the-specs) of the runs with a spec that have one, with how many have one: `4.50 (8 of 9 scored)`. A failed or unscored run is not in it. A score counts only if the same model scored the approved spec: after a new Fable model, run `--judge` again before `--report` |
+| Spec review not finished | Runs in which no review of the kind `spec` ran and [finished](#with-skills) |
+| Runs with refused calls | Runs with a [stopped call](#paths-outside-its-folder) |
+| Review method, Reviews | As for the runs |
+
+A second table under it has the mean tokens of a spec run by role and model, with the line `whole run`.
 
 The cost measures usage. It does not say how much of your limits a run takes. To relate the two, read the limits (`/usage` in Claude Code) before and after one large batch while nothing else uses the account.
 

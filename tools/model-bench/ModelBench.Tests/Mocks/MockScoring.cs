@@ -1,3 +1,4 @@
+using ModelBench.Authoring;
 using ModelBench.Copies;
 using ModelBench.Judging;
 using ModelBench.Running;
@@ -72,6 +73,23 @@ internal sealed class MockScoring : IDisposable
         string folder = Store.CreateEmptySpecRunFolder(run.Ticket, setup, run.Repeat, run.Place);
         File.WriteAllText(Path.Combine(folder, ResultStore.SpecFile), spec);
         Store.Save(run);
+    }
+
+    public void ChangeSpecJudge(string spec, string model) =>
+        new ScoreStore(ResultsFolder).Save(
+            Assert.Single(ReadSpecScores(), score => score.SpecHash == ShownSpec.Of(spec).Hash)
+                with { JudgeModel = model });
+
+    public void AddReferenceSpecRun(Func<SpecResult, SpecResult> change) =>
+        new ResultStore(Path.Combine(ResultsFolder, ReferenceSpec.StoreFolder))
+            .Save(change(CreateSpecResult(++_runs) with { Setup = "fable@high+skills-continuous" }));
+
+    public async Task AddHoleAsync(string storeFolder, string run, string call)
+    {
+        string store = Path.Combine(ResultsFolder, storeFolder);
+        string runFolder = Path.Combine(store, run);
+        using RunRecord record = new RunRecord(runFolder);
+        await new HoleStore(store).SaveAsync(runFolder, record, [call]);
     }
 
     public RunResult Add(string diff, Func<RunResult, RunResult> change)

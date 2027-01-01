@@ -16,7 +16,7 @@ public static class Report
 
     private const string Dollars = "0.0000";
 
-    private const string CostNote = "Cost is Claude Code's figure at API prices: a measure of usage, not money paid.";
+    internal const string CostNote = "Cost is Claude Code's figure at API prices: a measure of usage, not money paid.";
 
     private static readonly Column<Row>[] RunColumns =
     [
@@ -68,7 +68,7 @@ public static class Report
         .. IdentifyReviewBy<CaseRow>(line => line.Row.Key),
     ];
 
-    private static readonly Column<TokenLine<RowKey>>[] TokenColumns =
+    internal static readonly Column<TokenLine<RowKey>>[] TokenColumns =
         [.. IdentifyBy<TokenLine<RowKey>>(line => line.Key), .. ModelTokenColumns<RowKey>()];
 
     private static readonly Column<TokenLine<ReviewKey>>[] ReviewTokenColumns =
@@ -90,14 +90,17 @@ public static class Report
         ILookup<bool, RunResult> isCurrent = inputs.Results.ToLookup(inputs.IsCurrent);
         Row[] rows = GroupRows(isCurrent[true], inputs.Scores.ToDictionary(score => score.Run));
         string[] reviews = [.. WriteReviews(inputs)];
+        string specTest = SpecReport.Write(inputs);
+        bool hasOtherParts = reviews.Length > 0 || specTest.Length > 0;
         string[] blocks =
         [
             "# Model benchmark report",
             .. SayLeftOut(isCurrent[false]),
             WritingLeaderboard.Write([.. isCurrent[true]]),
-            .. rows.Length == 0 && reviews.Length > 0 ? [] : WriteTables(rows),
+            .. rows.Length == 0 && hasOtherParts ? [] : WriteTables(rows),
             .. LocalRunNotes.ListLoads(isCurrent[true]),
             .. reviews,
+            specTest,
             .. FallbackNotes.ListRefused(inputs),
             .. ReportCalls.Refused(inputs, isCurrent[true]),
             .. ReportCalls.Holes(inputs.Holes),
@@ -106,11 +109,14 @@ public static class Report
     }
 
     private static IEnumerable<string> SayLeftOut(IEnumerable<RunResult> outdated) =>
-        outdated
-            .GroupBy(run => run.Ticket, StringComparer.Ordinal)
+        SayLeftOut("Left out", outdated.Select(run => run.Ticket));
+
+    internal static IEnumerable<string> SayLeftOut(string what, IEnumerable<string> tickets) =>
+        tickets
+            .GroupBy(ticket => ticket, StringComparer.Ordinal)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
             .Select(group =>
-                $"Left out, as the ticket has changed or is gone: {group.Key} (runs: {Format(group.Count())})");
+                $"{what}, as the ticket has changed or is gone: {group.Key} (runs: {Format(group.Count())})");
 
     private static string[] WriteTables(Row[] rows) =>
         rows.Length == 0
@@ -121,7 +127,9 @@ public static class Report
                 FormatTable(RunColumns, rows),
                 "## Tokens per run",
                 CostNote,
-                FormatTable(TokenColumns, rows.SelectMany(SumTokens)),
+                FormatTable(
+                    TokenColumns,
+                    rows.SelectMany(row => SumTokens(row.Key, row.Runs.Select(run => run.Usage)))),
             ];
 
     private static IEnumerable<string> WriteReviews(ReportInputs inputs)
@@ -189,24 +197,32 @@ public static class Report
         IEnumerable<RunResult> results,
         Dictionary<RunResult, RunScore> scores) =>
     [
-        .. results
-            .GroupBy(run => new RowKey(run.Tier, run.Setup, run.Place, run.Key.Shared))
-            .Select(group => new Row(group.Key, [.. group], PickScores(group, scores)))
-            .OrderBy(row => row.Key.Tier)
-            .ThenBy(row => row.Key.Setup, StringComparer.Ordinal)
-            .ThenBy(row => row.Key.Place)
-            .ThenBy(row => row.Key.Shared, StringComparer.Ordinal),
+        .. Order(
+            results
+                .GroupBy(run => new RowKey(run.Tier, run.Setup, run.Place, run.Key.Shared))
+                .Select(group => new Row(group.Key, [.. group], PickScores(group, scores))),
+            row => row.Key),
     ];
+
+    internal static IEnumerable<T> Order<T>(IEnumerable<T> rows, Func<T, RowKey> key) =>
+        rows
+            .OrderBy(row => key(row).Tier)
+            .ThenBy(row => key(row).Setup, StringComparer.Ordinal)
+            .ThenBy(row => key(row).Place)
+            .ThenBy(row => key(row).Shared, StringComparer.Ordinal);
 
     private static RunScore[] PickScores(IEnumerable<RunResult> runs, Dictionary<RunResult, RunScore> scores) =>
         [.. runs.Where(scores.ContainsKey).Select(run => scores[run])];
 
-    private static IEnumerable<TokenLine<RowKey>> SumTokens(Row row)
+    internal static IEnumerable<TokenLine<RowKey>> SumTokens(
+        RowKey key,
+        IEnumerable<IReadOnlyList<RoleUsage>> usagesOfRuns)
     {
-        RoleUsage[] usages = [.. row.Runs.SelectMany(run => run.Usage)];
-        IEnumerable<TokenLine<RowKey>> roles = TokenLines.SumPerRole(row.Key, usages, row.Runs.Count);
-        return Setup.FromFolderName(row.Key.Setup).UsesSkills
-            ? roles.Append(TokenLines.SumWholeRuns(row.Key, usages, row.Runs.Count))
+        IReadOnlyList<RoleUsage>[] runs = [.. usagesOfRuns];
+        RoleUsage[] usages = [.. runs.SelectMany(run => run)];
+        IEnumerable<TokenLine<RowKey>> roles = TokenLines.SumPerRole(key, usages, runs.Length);
+        return Setup.FromFolderName(key.Setup).UsesSkills
+            ? roles.Append(TokenLines.SumWholeRuns(key, usages, runs.Length))
             : roles;
     }
 
@@ -216,7 +232,7 @@ public static class Report
             [.. row.Reviews.SelectMany(review => review.Review.Usage)],
             row.Reviews.Count);
 
-    private static Column<T>[] IdentifyBy<T>(Func<T, RowKey> key) =>
+    internal static Column<T>[] IdentifyBy<T>(Func<T, RowKey> key) =>
     [
         new Column<T>("Setup", line => key(line).Setup),
         new Column<T>(TierHeader, line => Format(key(line).Tier)),
@@ -242,7 +258,7 @@ public static class Report
             : $"{mean} ({Format(row.Scores.Count)} of {Format(passed)} scored)";
     }
 
-    private static string FormatAverage(IEnumerable<int> points) =>
+    internal static string FormatAverage(IEnumerable<int> points) =>
         points.Any() ? points.Average().ToString("0.00", CultureInfo.InvariantCulture) : NoneNamed;
 
     private static string CountNotFollowed(Row row) =>
@@ -269,7 +285,7 @@ public static class Report
             .Select(usage => usage.Model);
     }
 
-    private static string NameMethod(Setup setup) => setup.UsesSkills ? Name(setup.Method) : NoneNamed;
+    internal static string NameMethod(Setup setup) => setup.UsesSkills ? Name(setup.Method) : NoneNamed;
 
     private static string FormatCost<TKey>(TokenLine<TKey> line)
     {
@@ -293,14 +309,14 @@ public static class Report
 
     private static string Format(int number) => number.ToString(CultureInfo.InvariantCulture);
 
-    private static string FormatTable<T>(Column<T>[] columns, IEnumerable<T> lines) =>
+    internal static string FormatTable<T>(Column<T>[] columns, IEnumerable<T> lines) =>
         RunFigures.FormatTable(
             [.. columns.Select(column => column.Header)],
             lines.Select(line => (string[])[.. columns.Select(column => column.Cell(line))]));
 
-    private sealed record Column<T>(string Header, Func<T, string> Cell);
+    internal sealed record Column<T>(string Header, Func<T, string> Cell);
 
-    private sealed record RowKey(int Tier, string Setup, BuildPlace Place, string Shared);
+    internal sealed record RowKey(int Tier, string Setup, BuildPlace Place, string Shared);
 
     private sealed record ReviewKey(string Setup, BuildPlace Place, string Shared);
 
