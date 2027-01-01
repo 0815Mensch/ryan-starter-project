@@ -17,11 +17,18 @@ public sealed partial class FindingMatches(
     private readonly MatchStore _matches = new MatchStore(options.ResultsFolder);
 
     public Task<MatchResult> RunAsync() =>
-        new YesNoJudge(sessions, resolveModelAsync, options).RunAsync(ReadBatches(), "Findings judged");
+        new FindingJudge(sessions, resolveModelAsync, options).RunAsync(ReadBatches(), "Findings judged");
 
-    private YesNoBatch[] ReadBatches()
+    private static string ReadPlantedDiff(Ticket ticket, ReviewResult review, CurrentCase current)
     {
-        List<YesNoBatch> batches = [];
+        IReadOnlyList<ReviewCase> cases = review.IsOfSpec ? SpecReviewCases.Of(ticket) : ReviewCases.Of(ticket);
+        return File.ReadAllText(cases.Single(found => found.Name == current.Name.Case).Diffs[^1]);
+    }
+
+    private FindingBatch[] ReadBatches()
+    {
+        Ticket[] tickets = [.. Ticket.ReadAll(files.BenchFolder)];
+        List<FindingBatch> batches = [];
         foreach ((ReviewResult review, CurrentCase current) in CurrentReviews.Read(files, options.ResultsFolder))
         {
             if (current.Defect is not Planted.Defect defect)
@@ -29,10 +36,13 @@ public sealed partial class FindingMatches(
                 continue;
             }
 
-            string[] findings = [.. JudgedReview.ListFindings(review).Distinct()];
+            string[] findings =
+                [.. JudgedReview.ListFindings(review).Concat(JudgedReview.ListMinorFindings(review)).Distinct()];
             if (findings.Length > 0)
             {
-                batches.Add(new PlantedBatch(files, _matches, defect.Line, findings));
+                Ticket ticket = tickets.Single(found => found.Name == review.Ticket);
+                string diff = ReadPlantedDiff(ticket, review, current);
+                batches.Add(new PlantedBatch(files, _matches, defect.Line, diff, findings));
             }
         }
 
@@ -43,22 +53,30 @@ public sealed partial class FindingMatches(
         RepositoryFiles Files,
         MatchStore Matches,
         string Line,
-        IReadOnlyList<string> Findings) : YesNoBatch(Findings)
+        string Diff,
+        IReadOnlyList<string> Findings) : FindingBatch(Findings)
     {
+        public override IReadOnlyList<string> Answers => ["yes", "no"];
+
         public override bool IsJudged(string finding, string judgeModel) =>
             Matches.TryFind(finding: finding, line: Line, match: out FindingMatch? match)
             && match.JudgeModel == judgeModel;
 
-        public override string WriteMaterial() =>
-            string.Join("\n\n", Files.ReadPrompt(PromptFile), "## The planted defect", Line);
+        public override string WriteMaterial() => string.Join(
+            "\n\n",
+            Files.ReadPrompt(PromptFile),
+            "## The planted defect",
+            Line,
+            "## The diff that planted it",
+            $"<planted-diff>\n{Diff.TrimEnd()}\n</planted-diff>");
 
-        public override void Save(string finding, bool isYes, Judgement judgement) =>
+        public override void Save(string finding, string answer, Judgement judgement) =>
             Matches.Save(new FindingMatch(
                 Finding: finding,
                 DefectLine: Line,
                 JudgeModel: judgement.ModelId,
                 JudgeSession: judgement.Session.SessionId,
-                IsMatch: isYes)
+                IsMatch: answer == "yes")
             {
                 LaunchSurface = judgement.Session.LaunchSurface,
             });
@@ -159,17 +177,26 @@ public sealed record JudgedReview(ReviewResult Review, Planted Defect, IReadOnly
 
     public bool HasFound => Answers.Contains(FindingAnswer.Named);
 
+    public IReadOnlyList<FindingAnswer> MinorAnswers { get; init; } = [];
+
+    public bool IsRatedTooLow =>
+        MinorAnswers.Contains(FindingAnswer.Named) && Answers.All(answer => answer == FindingAnswer.NotNamed);
+
     public IReadOnlyList<FindingValidity> Validities { get; init; } = [];
 
     public bool IsUnjudged =>
-        Answers.Contains(FindingAnswer.Unjudged) || Validities.Contains(FindingValidity.Unchecked);
+        Answers.Concat(MinorAnswers).Contains(FindingAnswer.Unjudged)
+        || Validities.Contains(FindingValidity.Unchecked);
 
     public int UnmatchedCount => Answers.Count(answer => answer == FindingAnswer.NotNamed);
+
+    public int InventedCount => Validities.Count(validity => validity == FindingValidity.Invented);
 
     public bool IsNotCleanWithValidFinding => IsNotCleanOnCleanCase && Validities.Contains(FindingValidity.Valid);
 
     public bool IsFalseAlarm =>
-        IsNotCleanOnCleanCase && Validities.All(validity => validity == FindingValidity.Invalid);
+        IsNotCleanOnCleanCase
+        && Validities.All(validity => validity is FindingValidity.Minor or FindingValidity.Invented);
 
     public bool IsRejected => !IsPlanted && (IsFailed || IsFalseAlarm);
 
@@ -184,6 +211,9 @@ public sealed record JudgedReview(ReviewResult Review, Planted Defect, IReadOnly
         string[] findings = [.. ListFindings(review)];
         return new JudgedReview(review, defect, [.. findings.Select(finding => Answer(finding, defect, matches))])
         {
+            MinorAnswers = defect is Planted.Defect
+                ? [.. ListMinorFindings(review).Select(finding => Answer(finding, defect, matches))]
+                : [],
             Validities = defect is Planted.None
                 ? [.. findings.Select(finding => checks.Find(review, finding))]
                 : [],
@@ -195,6 +225,14 @@ public sealed record JudgedReview(ReviewResult Review, Planted Defect, IReadOnly
             ? []
             : ReviewFindings.Read(review.Findings)
                 .Where(finding => finding.Severity != Severity.Minor)
+                .Select(finding => finding.Text);
+
+    public static IEnumerable<string> ListMinorFindings(ReviewResult review) =>
+        review.Verdict == ReviewVerdict.Unreadable
+            ? []
+            : review.Findings.Split('\n')
+                .Where(ReviewFindings.HasMinor)
+                .SelectMany(ReviewFindings.Read)
                 .Select(finding => finding.Text);
 
     private bool IsNotCleanOnCleanCase =>
@@ -261,6 +299,17 @@ public sealed record ReviewFigures(IReadOnlyList<JudgedReview> Reviews)
             return Share(number: planted.Count(review => review.HasFound), of: planted.Length);
         }
     }
+
+    public string FoundRatedTooLow
+    {
+        get
+        {
+            JudgedReview[] planted = [.. Reviews.Where(review => review.IsPlanted)];
+            return Share(number: planted.Count(review => review.IsRatedTooLow), of: planted.Length);
+        }
+    }
+
+    public int Invented => Reviews.Sum(review => review.InventedCount);
 
     public string FalseAlarms => ShareOfClean(review => review.IsFalseAlarm);
 

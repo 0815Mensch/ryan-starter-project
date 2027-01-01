@@ -6,11 +6,12 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class FindingMatchesTests : IDisposable
+public sealed partial class FindingMatchesTests : IDisposable
 {
     private const string Planted = "planted-1";
     private const string Named = "- Important: src/Toolshed/Fee.cs:3: the fee is a cent high";
     private const string Other = "- Critical: src/Toolshed/Fee.cs:9: the due day is charged";
+    private const string Minor = "- Minor: src/Toolshed/Fee.cs:1: a short name";
 
     private static readonly ModelChoice Judge = new ModelChoice(Name: "fable", Level: "high");
 
@@ -77,6 +78,7 @@ public sealed class FindingMatchesTests : IDisposable
 
         string prompt = Assert.Single(_sessions.Requests).Prompt;
         Assert.Contains(MockPlantedSpecs.Defect, prompt, StringComparison.Ordinal);
+        Assert.Contains($"+{MockRepository.SpecText}, planted 1\n</planted-diff>", prompt, StringComparison.Ordinal);
         Assert.Contains("1. src/Toolshed/Fee.cs:3: the fee is a cent high", prompt, StringComparison.Ordinal);
         FindingMatch match = Assert.Single(Matches);
         Assert.Equal((MockPlantedSpecs.Defect, true), (match.DefectLine, match.IsMatch));
@@ -129,19 +131,17 @@ public sealed class FindingMatchesTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_minor_findings_are_not_judged()
+    public async Task Assert_the_matching_judge_gets_the_planted_diff_of_a_change()
     {
-        const string minor = "- Minor: src/Toolshed/Fee.cs:1: a short name";
-        Save(caseName: Planted, findings: minor);
-        await MatchAsync();
-        Assert.Empty(_sessions.Requests);
-        Save(caseName: Planted, findings: minor + "\n" + Named);
+        Save(caseName: Planted, findings: Named);
 
         await MatchAsync();
 
         string prompt = Assert.Single(_sessions.Requests).Prompt;
-        Assert.DoesNotContain("a short name", prompt, StringComparison.Ordinal);
-        Assert.Single(Matches);
+        string diff = await File.ReadAllTextAsync(
+            Path.Combine(_ticket.Folder, Planted + ".diff"),
+            TestContext.Current.CancellationToken);
+        Assert.Contains($"<planted-diff>\n{diff.TrimEnd()}\n</planted-diff>", prompt, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -244,8 +244,11 @@ public sealed class FindingMatchesTests : IDisposable
 
         string report = Report.Write(ReportInputs.Read(_repository.Files, ResultsFolder));
 
-        Assert.Contains("| haiku@low | 2/6 | 1 | 0/3 | 0/3 | 1 | 1 |", report, StringComparison.Ordinal);
-        Assert.Contains("| haiku@low+skills | 3/6 | 0 | 0/3 | 0/3 | 0 | 0 |", report, StringComparison.Ordinal);
+        Assert.Contains("| haiku@low | 2/6 | 0/6 | 1 | 0/3 | 0/3 | 0 | 1 | 1 |", report, StringComparison.Ordinal);
+        Assert.Contains(
+            "| haiku@low+skills | 3/6 | 0/6 | 0 | 0/3 | 0/3 | 0 | 0 | 0 |",
+            report,
+            StringComparison.Ordinal);
         Assert.Contains($"| {_ticket.Name} planted-1 | 2/3 |", report, StringComparison.Ordinal);
         Assert.DoesNotContain("not run", report, StringComparison.Ordinal);
         Assert.DoesNotContain("No results to show.", report, StringComparison.Ordinal);

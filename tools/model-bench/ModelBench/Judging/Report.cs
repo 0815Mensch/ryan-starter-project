@@ -43,9 +43,11 @@ public static class Report
     [
         new Column<ReviewRow>("Setup", row => row.Key.Setup),
         new Column<ReviewRow>("Found", row => row.Figures.Found),
+        new Column<ReviewRow>("Found, rated too low", row => row.Figures.FoundRatedTooLow),
         new Column<ReviewRow>("Unmatched", row => Format(row.Figures.Unmatched)),
         new Column<ReviewRow>("False alarms", row => row.Figures.FalseAlarms),
         new Column<ReviewRow>("Not clean, valid finding", row => row.Figures.NotCleanWithValidFinding),
+        new Column<ReviewRow>("Invented", row => Format(row.Figures.Invented)),
         new Column<ReviewRow>("Failed", row => Format(row.Figures.Failed)),
         new Column<ReviewRow>("Unjudged", row => Format(row.Figures.Unjudged)),
         new Column<ReviewRow>("Failures", ListReviewFailures),
