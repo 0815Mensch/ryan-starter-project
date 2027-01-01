@@ -2907,3 +2907,42 @@ Assert_a_call_of_claude_models_asks_no_model_server()
 - [ ] **Step 3:** implement; the same run and the existing tests above pass.
 - [ ] **Step 4:** README, "Local models": the minimum and how to set the size in Ollama.
 - [ ] **Step 5:** commit `SFGR-662: Model benchmark: a run needs a large enough context`.
+
+## SFGR-684: sharper finding judges
+
+### Task 89: The judges tell more apart (criteria 29 and 56)
+
+A small change: this task is its short plan.
+
+**Files:**
+- Modify: `../judge-findings.md` (gets the planted diff), `../judge-clean-findings.md` (answers `yes`, `minor`, `invented`), `ModelBench/Judging/{FindingMatches,CleanFindingChecks,Report}.cs`, `README.md`
+- Rename: `Judging/YesNoJudge.cs` to `FindingJudge.cs`: each kind of batch names the answers it takes
+- Test: `FindingMatchesTests.cs`, `CleanFindingChecksTests.cs` (and its `.Spec.cs`), `ReviewTestTests.Fallback.cs` (the stored check)
+- Existing tests: `ReportTests`, `JudgeTests`, `ReviewTestTests`
+- `Running/ReviewFindings.cs` stays as it is: runs keep their key.
+
+**Design:**
+- `FindingValidity` is `Valid`, `Minor`, `Invented`, `Unchecked`, and a `FindingCheck` stores it. A check stored with the old yes or no does not read, so it is asked again.
+- The planted diff is the last diff of the review's case.
+- `JudgedReview` keeps the answers on Minor findings apart: `Found` and `Unmatched` read only the others. An unjudged Minor finding makes its review unjudged.
+- The report gets the columns `Found, rated too low` and `Invented`, and no other change.
+
+- [ ] **Step 1: Failing tests**
+
+```csharp
+Assert_the_matching_judge_gets_the_planted_diff_of_a_change()
+Assert_the_findings_of_a_spec_review_are_matched_to_its_planted_defect()   // now with the diff
+Assert_minor_findings_of_planted_cases_are_matched()
+Assert_a_line_without_a_minor_finding_is_not_judged()                      // theory
+Assert_the_report_shows_a_defect_only_a_minor_finding_names_as_rated_too_low()
+Assert_an_unjudged_minor_finding_leaves_its_review_unjudged()
+Assert_the_matching_judge_takes_no_answer_of_the_clean_check()
+Assert_each_answer_of_the_clean_check_is_counted()                         // theory: yes, minor, invented
+Assert_no_is_no_answer_of_the_clean_check()
+Assert_a_check_stored_without_an_answer_is_asked_again()
+```
+
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*FindingMatchesTests' --filter-class '*CleanFindingChecksTests'`: the new tests fail.
+- [ ] **Step 3:** implement; the same run and the existing tests above pass.
+- [ ] **Step 4:** README, "Match the findings", "Check the findings on the clean case" and the columns of "The report".
+- [ ] **Step 5:** commit `SFGR-684: Sharper finding judges`.

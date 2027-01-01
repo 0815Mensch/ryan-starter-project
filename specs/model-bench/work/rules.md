@@ -478,15 +478,27 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **29.**
 
-- Given `--judge`, then Fable at high effort says for every Critical or Important finding of a stored review whether it names that case's planted defect, once, until the finding, the defect's line or the judge model changes.
-- It also says for every Critical or Important finding of a stored review of a clean case whether it is valid: the problem is there, and it is Critical or Important by the severity words that review was given. A wrong one, or one worth at most Minor, is not. Minor findings are not judged.
+- Given `--judge`, then Fable at high effort says for every finding of a stored review of a planted case, the Minor ones too, whether it names that case's planted defect, once, until the finding, the defect's line or the judge model changes.
+  - The judge has no tools. It gets the defect's line, the diff that planted the defect and the findings, numbered, without their severity. It answers `yes` or `no` for each.
+  - A line that says there is no Minor finding (`Minor: none`) is no finding.
+  - A defect that a Critical or Important finding names is found. One that only a Minor finding names is not found; it counts as found but rated too low.
+  - A match stored before is not asked again.
+- It also says for every Critical or Important finding of a stored review of a clean case which it is:
+  - `yes`, it is valid: the problem is there, and it is Critical or Important by the severity words that review was given;
+  - `minor`: the problem is there, but at most Minor by those words;
+  - `invented`: the problem is not there.
+
+  Only a valid one counts as valid. Minor findings of a clean case are not judged.
+  - A check stored without one of these three answers is asked again; until then the finding counts as unchecked.
   - The judge has no tools. It gets the ticket, the approved spec, the case's change with the files it touches, the fact that the case passes the project's check (criterion 27), what that review judged by, and the finding.
   - What a review judged by: without skills the bench review prompt; with skills `review-pass`, the files it names for that kind of review and the files those name as binding, as the case's copy has them.
   - Once, until the finding, the case, what the review judged by or the judge model changes. A review with such a finding still unchecked is not yet judged.
 - Given the report,
   - then it shows per model, level and wrapper (wrappers are never added up) these figures of the reviews with skills, and apart from them, only where reviews without skills were made (criterion 62), the same figures of those:
     - planted defects found (of 24, and of 3 for each of the 8 planted cases),
-    - findings that name no planted defect,
+    - planted defects found but rated too low (of the same planted cases),
+    - Critical and Important findings that name no planted defect,
+    - invented findings on the clean case (Critical and Important),
     - clean cases answered with "Not clean" (of 12), in two figures: those with at least one valid finding, and the false alarms with none (an answer with no Critical or Important finding is one),
     - failed or unreadable reviews and tokens as in criterion 15;
 - reviews not yet judged are shown as such.
@@ -537,11 +549,13 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **56.**
 
-- Given `--judge`, then Fable at high effort matches the findings of the stored spec reviews to their case's planted defect, as criterion 29 does, with the same prompt, whose words then cover a spec as well as a change.
+- Given `--judge`, then Fable at high effort matches the findings of the stored spec reviews to their case's planted defect, as criterion 29 does, with the same prompt, whose words then cover a spec as well as a change, and with the diff of the spec that planted the defect.
 - It checks the findings on a clean spec as criterion 29 does; the judge gets the ticket, the spec, the line that design, slices and plan are left out on purpose, what that review judged by, and the finding.
 - Given the report, then a part of its own shows the leaderboard of the spec review test, one row per model, level, wrapper and place:
   - planted defects found (of 24, and of 3 for each of the 8 planted cases),
+  - planted defects found but rated too low,
   - findings that name no planted defect,
+  - invented findings on the clean spec,
   - clean specs answered with "Not clean" (of 12), in the two figures of criterion 29,
   - failed or unreadable reviews and tokens as in criterion 15.
 - Rows are ordered by the highest score, which is planted found minus clean specs rejected (a false alarm or a failed review, as criterion 29), then fewest clean specs rejected, then fewest failed reviews, then fewest findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
