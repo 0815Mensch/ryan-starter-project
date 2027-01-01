@@ -13,6 +13,12 @@ public sealed class SpecReviewTestTests : IDisposable
 
     private static readonly string[] CaseNames = ["clean", "planted-1", "planted-2"];
 
+    private static readonly string[] SpecRuleFiles =
+    [
+        ".claude/skills/review-pass/SKILL.md",
+        ".claude/skills/review-pass/kinds.md",
+    ];
+
     private readonly MockReviewTest _reviews = new MockReviewTest();
 
     public SpecReviewTestTests() => MockPlantedSpecs.Write(_reviews.Ticket);
@@ -42,6 +48,38 @@ public sealed class SpecReviewTestTests : IDisposable
             $"{review.Setup} {review.Case} {review.Repeat.ToString(CultureInfo.InvariantCulture)}");
         Assert.Equal(expected.Order(StringComparer.Ordinal), stored.Order(StringComparer.Ordinal));
         Assert.All(Store.ReadAll(), review => Assert.Equal(MockReviewedRun.FindsNothing, review.Findings));
+    }
+
+    [Fact]
+    public async Task Assert_a_stored_spec_review_holds_the_rule_texts_it_is_judged_by()
+    {
+        await RunAsync(Reviewing(), Haiku);
+
+        Assert.NotEmpty(Store.ReadAll());
+        Assert.All(
+            Store.ReadAll(),
+            stored => Assert.All(
+                SpecRuleFiles,
+                file => Assert.Contains($"Rules of {file}.", stored.JudgedBy, StringComparison.Ordinal)));
+        Assert.All(
+            Store.ReadAll(),
+            stored => Assert.DoesNotContain("coding-guidelines", stored.JudgedBy, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Assert_a_spec_review_stored_without_its_rule_texts_is_made_again()
+    {
+        await RunAsync(Reviewing(), Haiku);
+        foreach (ReviewResult stored in Store.ReadAll())
+        {
+            Store.Save(stored with { JudgedBy = "" });
+        }
+        MockSessions again = Reviewing();
+
+        await RunAsync(again, Haiku);
+
+        Assert.Equal(ReviewsOfAModel, again.Requests.Count);
+        Assert.All(Store.ReadAll(), stored => Assert.NotEqual("", stored.JudgedBy));
     }
 
     [Fact]
