@@ -44,7 +44,8 @@ public static class Report
         new Column<ReviewRow>("Setup", row => row.Key.Setup),
         new Column<ReviewRow>("Found", row => row.Figures.Found),
         new Column<ReviewRow>("Unmatched", row => Format(row.Figures.Unmatched)),
-        new Column<ReviewRow>("Wrongly not clean", row => row.Figures.WronglyNotClean),
+        new Column<ReviewRow>("False alarms", row => row.Figures.FalseAlarms),
+        new Column<ReviewRow>("Not clean, valid finding", row => row.Figures.NotCleanWithValidFinding),
         new Column<ReviewRow>("Failed", row => Format(row.Figures.Failed)),
         new Column<ReviewRow>("Unjudged", row => Format(row.Figures.Unjudged)),
         new Column<ReviewRow>("Failures", ListReviewFailures),
@@ -123,7 +124,8 @@ public static class Report
 
     private static IEnumerable<string> WriteReviews(ReportInputs inputs)
     {
-        JudgedReviews judged = JudgedReviews.Of(inputs.Reviews, inputs.CurrentCaseKeys, inputs.Matches);
+        JudgedReviews judged =
+            JudgedReviews.Of(inputs.Reviews, inputs.CurrentCaseKeys, inputs.Matches, inputs.Checks);
         return [.. SayLeftOutReviews(judged.Outdated), .. WriteReviewTables(judged.Current)];
     }
 

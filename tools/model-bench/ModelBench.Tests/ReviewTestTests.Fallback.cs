@@ -33,6 +33,9 @@ public sealed partial class ReviewTestTests
             next.Requests,
             call => Assert.StartsWith(MockReviewPrompt.Text, call.Prompt, StringComparison.Ordinal));
         Assert.Equal(2 * ReviewsOverFourTickets, Assert.IsType<ReviewTestResult.Done>(result).Results.Count);
+        Assert.All(
+            _reviews.Store.ReadAll().Where(review => !review.Setup.Contains("+skills", StringComparison.Ordinal)),
+            review => Assert.StartsWith(MockReviewPrompt.Text, review.JudgedBy, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -138,6 +141,26 @@ public sealed partial class ReviewTestTests
                 JudgeModel: "judge",
                 JudgeSession: "judge-session",
                 IsMatch: index < named));
+        }
+
+        CheckCleanFindings();
+    }
+
+    private void CheckCleanFindings()
+    {
+        CheckStore checks = new CheckStore(_reviews.ResultsFolder);
+        foreach (ReviewResult review in _reviews.Store.ReadAll().Where(review => review.Case == "clean"))
+        {
+            foreach (string finding in JudgedReview.ListFindings(review))
+            {
+                checks.Save(new FindingCheck(
+                    Finding: finding,
+                    CaseKey: review.Key.Ticket,
+                    RulesHash: CodeChange.HashText(review.JudgedBy),
+                    JudgeModel: "judge",
+                    JudgeSession: "judge-session",
+                    IsValid: false));
+            }
         }
     }
 

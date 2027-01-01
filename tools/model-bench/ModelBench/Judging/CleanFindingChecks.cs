@@ -1,0 +1,175 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Text.RegularExpressions;
+using ModelBench.Copies;
+using ModelBench.Running;
+using ModelBench.Sessions;
+
+namespace ModelBench.Judging;
+
+public sealed partial class CleanFindingChecks(
+    RepositoryFiles files,
+    ISessionRunner sessions,
+    Func<ModelChoice, Task<string>> resolveModelAsync,
+    JudgeOptions options)
+{
+    public const string PromptFile = "judge-clean-findings.md";
+
+    private readonly CheckStore _checks = new CheckStore(options.ResultsFolder);
+
+    public Task<MatchResult> RunAsync() =>
+        new YesNoJudge(sessions, resolveModelAsync, options).RunAsync(ReadBatches(), "Clean-case findings checked");
+
+    private YesNoBatch[] ReadBatches()
+    {
+        IReadOnlyList<ReviewResult> reviews = new ReviewStore(options.ResultsFolder).ReadAll();
+        CurrentCases cases = CurrentCases.Read(files, reviews);
+        Ticket[] tickets = [.. Ticket.ReadAll(files.BenchFolder)];
+        List<YesNoBatch> batches = [];
+        foreach (ReviewResult review in reviews)
+        {
+            if (!cases.TryFind(review, out CurrentCase? current) || current.Defect is not Planted.None)
+            {
+                continue;
+            }
+
+            string[] findings = [.. JudgedReview.ListFindings(review).Distinct()];
+            if (findings.Length > 0)
+            {
+                Ticket ticket = tickets.Single(found => found.Name == review.Ticket);
+                CleanCase reviewed = new CleanCase(ticket, current);
+                batches.Add(new CleanBatch(files, _checks, reviewed, review.JudgedBy, findings));
+            }
+        }
+
+        return [.. batches];
+    }
+
+    [GeneratedRegex("^diff --git a/.*? b/(?<path>[^\n]*)$", RegexOptions.Multiline)]
+    private static partial Regex ChangedFile();
+
+    private sealed record CleanCase(Ticket Ticket, CurrentCase Current);
+
+    private sealed record CleanBatch(
+        RepositoryFiles Files,
+        CheckStore Checks,
+        CleanCase Reviewed,
+        string JudgedBy,
+        IReadOnlyList<string> Findings) : YesNoBatch(Findings)
+    {
+        private string CaseKey => Reviewed.Current.Key;
+
+        private string RulesHash => CodeChange.HashText(JudgedBy);
+
+        public override bool IsJudged(string finding, string judgeModel) =>
+            Checks.TryFind(finding: finding, caseKey: CaseKey, rulesHash: RulesHash, out FindingCheck? check)
+            && check.JudgeModel == judgeModel;
+
+        public override string WriteMaterial()
+        {
+            using TemporaryFolder folder = TemporaryFolder.Create("judge-case");
+            Workspace copy = Workspace.Create(Files, Reviewed.Ticket, folder);
+            ReviewCases.Of(Reviewed.Ticket).Single(found => found.Name == Reviewed.Current.Name.Case).ApplyTo(copy);
+            string change = copy.DiffFromStart();
+            string[] blocks =
+            [
+                Files.ReadPrompt(PromptFile),
+                Tag("ticket", Reviewed.Ticket.Text),
+                Tag("spec", Reviewed.Ticket.SpecText),
+                Tag("change", change),
+                .. ListChangedFiles(change, copy.Root),
+                Tag("judged-by", JudgedBy),
+            ];
+            return string.Join("\n\n", blocks);
+        }
+
+        public override void Save(string finding, bool isYes, Judgement judgement) =>
+            Checks.Save(new FindingCheck(
+                Finding: finding,
+                CaseKey: CaseKey,
+                RulesHash: RulesHash,
+                JudgeModel: judgement.ModelId,
+                JudgeSession: judgement.Session.SessionId,
+                IsValid: isYes)
+            {
+                LaunchSurface = judgement.Session.LaunchSurface,
+            });
+
+        private static IEnumerable<string> ListChangedFiles(string change, string root) => ChangedFile()
+            .Matches(change)
+            .Select(match => match.Groups["path"].Value)
+            .Where(path => IsFileNoLink(root, path))
+            .Select(path => ReviewRules.TagFile(path, File.ReadAllText(Path.Combine(root, path))));
+
+        private static bool IsFileNoLink(string root, string path)
+        {
+            string[] parts = path.Split('/');
+            return File.Exists(Path.Combine(root, path))
+                && Enumerable.Range(1, parts.Length).All(length => !IsLink(Path.Combine([root, .. parts[..length]])));
+        }
+
+        private static bool IsLink(string entry) => FileSystemEntries.IsLink(File.GetAttributes(entry));
+
+        private static string Tag(string name, string text) => $"<{name}>\n{text.TrimEnd()}\n</{name}>";
+    }
+}
+
+public sealed record FindingCheck(
+    string Finding,
+    string CaseKey,
+    string RulesHash,
+    string JudgeModel,
+    string JudgeSession,
+    bool IsValid)
+{
+    public LaunchSurface? LaunchSurface { get; init; }
+}
+
+public sealed class CheckStore(string resultsFolder)
+{
+    private readonly RecordStore<FindingCheck> _records =
+        new RecordStore<FindingCheck>(resultsFolder, "clean-findings");
+
+    public bool TryFind(
+        string finding,
+        string caseKey,
+        string rulesHash,
+        [NotNullWhen(true)] out FindingCheck? check) =>
+        _records.TryFind(Name(finding, caseKey, rulesHash), out check);
+
+    public void Save(FindingCheck check) =>
+        _records.Save(Name(check.Finding, check.CaseKey, check.RulesHash), check);
+
+    public IReadOnlyList<FindingCheck> ReadAll() => _records.ReadAll();
+
+    private static string Name(string finding, string caseKey, string rulesHash) =>
+        $"{finding}\n{caseKey}\n{rulesHash}";
+}
+
+public sealed class CleanChecks(IReadOnlyList<FindingCheck> stored)
+{
+    public static CleanChecks None { get; } = new CleanChecks([]);
+
+    public static CleanChecks Read(string resultsFolder) =>
+        new CleanChecks(new CheckStore(resultsFolder).ReadAll());
+
+    public FindingValidity Find(ReviewResult review, string finding)
+    {
+        FindingCheck? check = stored.FirstOrDefault(found =>
+            found.Finding == finding
+            && found.CaseKey == review.Key.Ticket
+            && found.RulesHash == CodeChange.HashText(review.JudgedBy));
+        return check switch
+        {
+            null => FindingValidity.Unchecked,
+            { IsValid: true } => FindingValidity.Valid,
+            _ => FindingValidity.Invalid,
+        };
+    }
+}
+
+public enum FindingValidity
+{
+    Valid,
+    Invalid,
+    Unchecked,
+}
