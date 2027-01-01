@@ -3002,7 +3002,7 @@ Assert_a_score_of_a_run_that_is_not_counted_adds_nothing()
 
 ## SFGR-692: finding judges that guess less
 
-### Task 91: Whole project for the clean-case judge, two rules for the judges (criteria 29 and 56)
+### Task 92: Whole project for the clean-case judge, two rules for the judges (criteria 29 and 56)
 
 A small change: this task is its short plan. The user approved the three changes on 1 Jan 2027.
 
