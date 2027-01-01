@@ -1,0 +1,58 @@
+using ModelBench.Judging;
+using ModelBench.Tests.Mocks;
+
+namespace ModelBench.Tests;
+
+public sealed partial class SpecJudgeTests
+{
+    [Fact]
+    public async Task Assert_every_group_holds_the_approved_spec_under_a_letter()
+    {
+        foreach (int number in Enumerable.Range(1, 7))
+        {
+            _scoring.AddSpecRun(MockScoring.CreateSpecWorth(3, $"number {number}"));
+        }
+
+        JudgeResult result = await _scoring.JudgeSpecsAsync();
+
+        string[] prompts = [.. _scoring.Sessions.Requests.Select(call => call.Prompt)];
+        Assert.Equal(
+            [4, 4, 2, 4, 4, 2, 4, 4, 2],
+            prompts.Select(prompt => MockJudgeSessions.ReadLetters(prompt).Count));
+        Assert.All(prompts, prompt => Assert.Single(
+            MockJudgeSessions.ReadLetters(prompt),
+            spec => spec.Text.Contains(MockRepository.SpecText, StringComparison.Ordinal)));
+        Assert.Equal(new Judged(Scored: 30, UnreadableGroups: 0), result);
+        Assert.Equal(30, _scoring.ReadSpecScores().Count);
+    }
+
+    [Fact]
+    public async Task Assert_a_stopped_call_goes_on_without_scoring_a_spec_again()
+    {
+        _scoring.AddSpecRun(Rough);
+        _scoring.StopAfterSessions(1);
+        await _scoring.JudgeSpecsAsync();
+        _scoring.Sessions.Answer = prompt => MockJudgeSessions.Reply(_scoring.Sessions.ScoreByMark(prompt));
+        int before = _scoring.Sessions.Requests.Count;
+
+        JudgeResult result = await _scoring.JudgeSpecsAsync();
+
+        Assert.Equal(before + 2, _scoring.Sessions.Requests.Count);
+        Assert.Equal(new Judged(Scored: 4, UnreadableGroups: 0), result);
+        Assert.Equal([2, 2, 2], _scoring.ReadSpecPoints(Rough));
+    }
+
+    [Fact]
+    public async Task Assert_a_single_score_of_a_spec_stored_before_counts_as_one_of_the_3()
+    {
+        _scoring.AddSpecRun(Rough);
+        await _scoring.JudgeSpecsAsync();
+        _scoring.KeepOneScoreEach();
+
+        JudgeResult result = await _scoring.JudgeSpecsAsync();
+
+        Assert.Equal(5, _scoring.Sessions.Requests.Count);
+        Assert.Equal(new Judged(Scored: 4, UnreadableGroups: 0), result);
+        Assert.Equal([2, 2, 2], _scoring.ReadSpecPoints(Rough));
+    }
+}

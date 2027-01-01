@@ -7,19 +7,33 @@ public static partial class ScoringGroup
 {
     public const int Size = 4;
 
-    public static IReadOnlyList<ScoringGroup<T>> Split<T>(T reference, IReadOnlyList<T> others, Random random)
+    // One round for each score a member misses, each round dealt anew, the reference in every group.
+    public static IReadOnlyList<ScoringGroup<T>> Plan<T>(
+        MissingScores<T> reference,
+        IReadOnlyList<MissingScores<T>> others,
+        Random random)
         where T : IScoredText =>
     [
-        .. others.Chunk(Size - 1).DefaultIfEmpty([]).Select(chunk =>
-        {
-            T[] members = [reference, .. chunk];
-            random.Shuffle(members);
-            return new ScoringGroup<T>(members);
-        }),
+        .. Enumerable.Range(1, others.Append(reference).Max(missing => missing.Count)).SelectMany(round => Deal(
+            reference.Member,
+            [.. others.Where(missing => missing.Count >= round).Select(missing => missing.Member)],
+            random)),
     ];
 
     [GeneratedRegex("^(?<letter>[A-Z]): (?<points>[1-5])[ \t]*$", RegexOptions.Multiline)]
     internal static partial Regex ScoreLine();
+
+    private static IEnumerable<ScoringGroup<T>> Deal<T>(T reference, T[] others, Random random)
+        where T : IScoredText
+    {
+        random.Shuffle(others);
+        return others.Chunk(Size - 1).DefaultIfEmpty([]).Select(chunk =>
+        {
+            T[] members = [reference, .. chunk];
+            random.Shuffle(members);
+            return new ScoringGroup<T>(members);
+        });
+    }
 }
 
 public sealed class ScoringGroup<T>(IReadOnlyList<T> members)
@@ -54,3 +68,5 @@ public sealed class ScoringGroup<T>(IReadOnlyList<T> members)
 }
 
 public sealed record GivenPoints<T>(T Member, int Points);
+
+public sealed record MissingScores<T>(T Member, int Count);

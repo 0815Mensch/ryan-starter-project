@@ -63,10 +63,15 @@ internal sealed class MockScoring : IDisposable
             "",
         ]);
 
-    public static string CreateDiffWorth(int points, string name) => CreateFeeDiff($"// {name}, worth {points}");
+    public static string CreateDiffWorth(int points, string name) => CreateDiffWorth($"{points}", name);
 
-    public static string CreateSpecWorth(int points, string name) =>
-        $"# Late fee\n\n## Acceptance criteria\n- [ ] 1. The {name} fee, worth {points}.";
+    // Marks such as "2/3/5" give the text 2 the first time it is scored, then 3, then 5, then 2 again.
+    public static string CreateDiffWorth(string marks, string name) => CreateFeeDiff($"// {name}, worth {marks}");
+
+    public static string CreateSpecWorth(int points, string name) => CreateSpecWorth($"{points}", name);
+
+    public static string CreateSpecWorth(string marks, string name) =>
+        $"# Late fee\n\n## Acceptance criteria\n- [ ] 1. The {name} fee, worth {marks}.";
 
     public RunResult AddRun(string diff) => Add(diff, run => run);
 
@@ -81,10 +86,8 @@ internal sealed class MockScoring : IDisposable
         Store.Save(run);
     }
 
-    public void ChangeSpecJudge(string spec, string model) =>
-        new ScoreStore(ResultsFolder).Save(
-            Assert.Single(ReadSpecScores(), score => score.SpecHash == ShownSpec.Of(spec).Hash)
-                with { JudgeModel = model });
+    public void ChangeSpecJudge(string spec, string model) => RewriteSpecScores(score =>
+        score.SpecHash == ShownSpec.Of(spec).Hash ? score with { JudgeModel = model } : score);
 
     public void AddReferenceSpecRun(Func<SpecResult, SpecResult> change) =>
         new ResultStore(Path.Combine(ResultsFolder, ReferenceSpec.StoreFolder))
@@ -139,30 +142,37 @@ internal sealed class MockScoring : IDisposable
 
     public IReadOnlyList<Score> ReadScores() => ReadStored<Score>(MockRepository.TicketName);
 
-    public IReadOnlyList<SpecScore> ReadSpecScores() =>
-        ReadStored<SpecScore>(Path.Combine(ScoreStore.SpecFolderName, MockRepository.TicketName));
+    public IReadOnlyList<SpecScore> ReadSpecScores() => ReadStored<SpecScore>(SpecScoresFolder);
 
-    public int ReadSpecPoints(string spec) =>
-        Assert.Single(ReadSpecScores(), score => score.SpecHash == ShownSpec.Of(spec).Hash).Points;
+    public int[] ReadSpecPoints(string spec) =>
+    [
+        .. ReadSpecScores()
+            .Where(score => score.SpecHash == ShownSpec.Of(spec).Hash)
+            .Select(score => score.Points),
+    ];
 
-    public int ReadPoints(string diff) =>
-        Assert.Single(ReadScores(), score => score.DiffHash == CodeChange.Of(diff).Hash).Points;
+    public int[] ReadPoints(string diff) =>
+    [
+        .. ReadScores().Where(score => score.DiffHash == CodeChange.Of(diff).Hash).Select(score => score.Points),
+    ];
 
-    public void RewriteScores(Func<Score, Score> change)
+    public void RewriteScores(Func<Score, Score> change) => Rewrite(MockRepository.TicketName, change);
+
+    public void RewriteSpecScores(Func<SpecScore, SpecScore> change) => Rewrite(SpecScoresFolder, change);
+
+    // Leaves each change and spec the one score that was stored before there were three.
+    public void KeepOneScoreEach()
     {
-        ScoreStore store = new ScoreStore(ResultsFolder);
-        foreach (Score score in ReadScores())
-        {
-            store.Save(change(score));
-        }
+        DeleteScores("*.2.json");
+        DeleteScores("*.3.json");
     }
 
-    public void RewriteSpecScores(Func<SpecScore, SpecScore> change)
+    public void DeleteScores(string pattern)
     {
-        ScoreStore store = new ScoreStore(ResultsFolder);
-        foreach (SpecScore score in ReadSpecScores())
+        string folder = Path.Combine(ResultsFolder, ScoreStore.FolderName);
+        foreach (string file in Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories))
         {
-            store.Save(change(score));
+            File.Delete(file);
         }
     }
 
@@ -179,18 +189,33 @@ internal sealed class MockScoring : IDisposable
         _repository.Dispose();
     }
 
+    private static string SpecScoresFolder =>
+        Path.Combine(ScoreStore.SpecFolderName, MockRepository.TicketName);
+
     private ResultStore Store => new ResultStore(ResultsFolder);
 
     private Ticket ReadTicket(string name) =>
         Ticket.ReadAll(Files.BenchFolder).Single(ticket => ticket.Name == name);
 
     private IReadOnlyList<T> ReadStored<T>(string scoreFolder)
+        where T : class =>
+        [.. ListStored(scoreFolder).Select(Read<T>)];
+
+    private void Rewrite<T>(string scoreFolder, Func<T, T> change)
         where T : class
     {
-        DirectoryInfo folder =
-            new DirectoryInfo(Path.Combine(ResultsFolder, ScoreStore.FolderName, scoreFolder));
-        IEnumerable<FileInfo> files = folder.Exists ? folder.EnumerateFiles("*.json") : [];
-        return [.. files.Select(file => Read<T>(file.FullName))];
+        foreach (string file in ListStored(scoreFolder))
+        {
+            JsonFile.Write(file, change(Read<T>(file)));
+        }
+    }
+
+    private string[] ListStored(string scoreFolder)
+    {
+        string folder = Path.Combine(ResultsFolder, ScoreStore.FolderName, scoreFolder);
+        return Directory.Exists(folder)
+            ? [.. Directory.EnumerateFiles(folder, "*.json").Order(StringComparer.Ordinal)]
+            : [];
     }
 
     private static T Read<T>(string file)

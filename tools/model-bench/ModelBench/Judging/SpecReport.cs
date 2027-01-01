@@ -31,6 +31,7 @@ public static class SpecReport
             SpecLeaderboard.Write(isCurrent[true], inputs),
             .. SayLeftOut("Left out of the spec test", isCurrent[false].Select(run => run.Ticket)),
             .. WriteTables(rows),
+            .. ReferenceSpread.Write("### Approved spec scores", inputs.ApprovedSpecScores),
         ];
         string[] shown = [.. blocks.Where(block => block.Length > 0)];
         return shown.Length == 0 ? "" : string.Join("\n\n", ["## Spec test", .. shown]);
@@ -66,7 +67,7 @@ public static class SpecReport
 
     private static string FormatScore(Row row)
     {
-        string mean = FormatAverage(row.Scores.Select(score => score.Spec.Points));
+        string mean = FormatAverage(row.Scores.Select(score => score.Spec.Mean));
         return row.CountWithSpec() == 0
             ? mean
             : $"{mean} ({Format(row.Scores.Count)} of {Format(row.CountWithSpec())} scored)";

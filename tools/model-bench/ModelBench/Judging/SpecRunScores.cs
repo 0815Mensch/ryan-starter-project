@@ -29,7 +29,7 @@ public sealed class SpecRunScores(RepositoryFiles files, string resultsFolder)
         ];
     }
 
-    public IReadOnlyList<SpecScore> FindApproved(IReadOnlyDictionary<string, string> currentTicketKeys) =>
+    public IReadOnlyList<ReferenceScore> FindApproved(IReadOnlyDictionary<string, string> currentTicketKeys) =>
     [
         .. ReadTicketsWithSpec()
             .Where(ticket => currentTicketKeys.ContainsKey(ticket.Name))
@@ -40,19 +40,21 @@ public sealed class SpecRunScores(RepositoryFiles files, string resultsFolder)
     private IEnumerable<Ticket> ReadTicketsWithSpec() =>
         Ticket.ReadAll(files.BenchFolder).Where(ticket => File.Exists(ticket.SpecFile));
 
-    private IEnumerable<SpecScore> FindApprovedOfTicket(SpecScoringBasis basis) =>
-        _scores.TryFind(basis, basis.Approved, out SpecScore? approved) ? [approved] : [];
+    private IEnumerable<ReferenceScore> FindApprovedOfTicket(SpecScoringBasis basis) =>
+        _scores.TryFind(basis, basis.Approved, out JudgedScore? approved)
+            ? [new ReferenceScore(basis.Ticket, approved)]
+            : [];
 
     private IEnumerable<SpecRunScore> FindOfTicket(SpecScoringBasis basis, IEnumerable<SpecResult> runs)
     {
-        if (!_scores.TryFind(basis, basis.Approved, out SpecScore? approved))
+        if (!_scores.TryFind(basis, basis.Approved, out JudgedScore? approved))
         {
             yield break;
         }
 
         foreach (SpecResult run in runs)
         {
-            if (_scores.TryFind(basis, ShownSpec.Of(_results.ReadSpec(run)), out SpecScore? spec)
+            if (_scores.TryFind(basis, ShownSpec.Of(_results.ReadSpec(run)), out JudgedScore? spec)
                 && spec.JudgeModel == approved.JudgeModel)
             {
                 yield return new SpecRunScore(run, spec);
@@ -61,4 +63,4 @@ public sealed class SpecRunScores(RepositoryFiles files, string resultsFolder)
     }
 }
 
-public sealed record SpecRunScore(SpecResult Run, SpecScore Spec);
+public sealed record SpecRunScore(SpecResult Run, JudgedScore Spec);

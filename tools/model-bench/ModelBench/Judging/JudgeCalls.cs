@@ -34,7 +34,7 @@ internal sealed class JudgeCalls(ISessionRunner sessions, JudgeOptions options)
             if (call.TrySave(completed.Text, judgement, out int saved))
             {
                 scored += saved;
-                await options.Output.WriteLineAsync($"Scored of {call.Ticket}: {saved}");
+                await options.Output.WriteLineAsync($"Scores stored of {call.Ticket}: {saved}");
             }
             else
             {

@@ -70,18 +70,20 @@ public sealed class Judge(
     private IEnumerable<JudgeCall> PlanCalls(TicketChanges ticket, JudgeBench bench)
     {
         CodeChange reference = ticket.Basis.Reference;
-        CodeChange[] unscored =
+        int CountMissing(CodeChange change) =>
+            JudgedScore.CountMissing(_scores.Count(ticket.Basis, change, bench.ModelId));
+        CodeChange[] due =
         [
-            .. ticket.Changes.Where(change => !IsScored(ticket.Basis, change, bench.ModelId)),
+            .. ticket.Changes.Where(change => change.Hash != reference.Hash && CountMissing(change) > 0),
         ];
-        CodeChange[] others = [.. unscored.Where(change => change.Hash != reference.Hash)];
-        if (unscored.Length == 0)
+        if (due.Length == 0 && CountMissing(reference) == 0)
         {
             return [];
         }
 
-        ShownChange Show(CodeChange change) => ShownChange.Of(files, ticket.Ticket, change);
-        return ScoringGroup.Split(Show(reference), [.. others.Select(Show)], options.Random)
+        MissingScores<ShownChange> Show(CodeChange change) =>
+            new MissingScores<ShownChange>(ShownChange.Of(files, ticket.Ticket, change), CountMissing(change));
+        return ScoringGroup.Plan(Show(reference), [.. due.Select(Show)], options.Random)
             .Select(group => PlanCall(ticket, group));
     }
 
@@ -94,16 +96,9 @@ public sealed class Judge(
             (given, judgement) => Save(ticket.Basis, given, judgement));
     }
 
-    private bool IsScored(ScoringBasis basis, CodeChange change, string model) =>
-        _scores.TryFind(basis, change, out Score? score) && score.JudgeModel == model;
-
     private int Save(ScoringBasis basis, IReadOnlyList<GivenPoints<ShownChange>> given, Judgement judgement)
     {
-        GivenPoints<ShownChange>[] unscored =
-        [
-            .. given.Where(points => !IsScored(basis, points.Member.Change, judgement.ModelId)),
-        ];
-        foreach (GivenPoints<ShownChange> points in unscored)
+        foreach (GivenPoints<ShownChange> points in given)
         {
             _scores.Save(new Score(
                 Ticket: basis.Ticket,
@@ -122,7 +117,7 @@ public sealed class Judge(
             });
         }
 
-        return unscored.Length;
+        return given.Count;
     }
 
     private sealed record TicketChanges(ScoringBasis Basis, Ticket Ticket, IReadOnlyList<CodeChange> Changes);

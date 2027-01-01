@@ -28,25 +28,6 @@ public sealed partial class JudgeTests : IDisposable
     public void Dispose() => _scoring.Dispose();
 
     [Fact]
-    public async Task Assert_groups_have_at_most_4_and_always_the_reference()
-    {
-        foreach (int number in Enumerable.Range(1, 7))
-        {
-            _scoring.AddRun(MockScoring.CreateDiffWorth(3, $"change {number}"));
-        }
-
-        await _scoring.JudgeAsync();
-
-        int[] sizes = [.. _scoring.Sessions.Requests.Select(call => MockJudgeSessions.ReadLetters(call.Prompt).Count)];
-        Assert.Equal([4, 4, 2], sizes);
-        Assert.All(_scoring.Sessions.Requests, call => Assert.Contains(
-            MockScoring.ReferenceLine,
-            call.Prompt,
-            StringComparison.Ordinal));
-        Assert.Equal(8, _scoring.ReadScores().Count);
-    }
-
-    [Fact]
     public async Task Assert_letters_are_random_and_mapped_back()
     {
         HashSet<string> referenceLetters = [];
@@ -59,13 +40,13 @@ public sealed partial class JudgeTests : IDisposable
 
             await scoring.JudgeAsync(seed);
 
-            string prompt = Assert.Single(scoring.Sessions.Requests).Prompt;
+            string prompt = scoring.Sessions.Requests[0].Prompt;
             referenceLetters.Add(Assert.Single(
                 MockJudgeSessions.ReadLetters(prompt),
                 change => !change.Text.Contains("worth", StringComparison.Ordinal)).Letter);
-            Assert.Equal(
-                [2, 3, 4],
-                [scoring.ReadPoints(Rough), scoring.ReadPoints(Plain), scoring.ReadPoints(Tidy)]);
+            Assert.Equal([2, 2, 2], scoring.ReadPoints(Rough));
+            Assert.Equal([3, 3, 3], scoring.ReadPoints(Plain));
+            Assert.Equal([4, 4, 4], scoring.ReadPoints(Tidy));
         }
 
         Assert.True(referenceLetters.Count > 1);
@@ -80,10 +61,11 @@ public sealed partial class JudgeTests : IDisposable
 
         await _scoring.JudgeAsync();
 
-        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        Assert.Equal(3, _scoring.Sessions.Requests.Count);
+        string prompt = _scoring.Sessions.Requests[0].Prompt;
         Assert.Equal(2, MockJudgeSessions.ReadLetters(prompt).Count);
         Assert.Contains("rough", prompt, StringComparison.Ordinal);
-        Assert.Equal(2, _scoring.ReadScores().Count);
+        Assert.Equal(6, _scoring.ReadScores().Count);
     }
 
     [Fact]
@@ -97,7 +79,7 @@ public sealed partial class JudgeTests : IDisposable
 
         await _scoring.JudgeAsync();
 
-        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
+        string prompt = _scoring.Sessions.Requests[0].Prompt;
         Assert.Contains(MockScoring.Rubric, prompt, StringComparison.Ordinal);
         Assert.Contains(MockRepository.TicketTitle, prompt, StringComparison.Ordinal);
         Assert.Contains("the changed fee", prompt, StringComparison.Ordinal);
@@ -142,7 +124,7 @@ public sealed partial class JudgeTests : IDisposable
 
         await _scoring.JudgeAsync();
 
-        Assert.Equal("fable@high", $"{Assert.Single(_scoring.Sessions.Requests).Model}");
+        Assert.All(_scoring.Sessions.Requests, request => Assert.Equal("fable@high", $"{request.Model}"));
         Score score = _scoring.ReadScores()[0];
         Assert.Equal(MockJudgeSessions.ModelId, score.JudgeModel);
         Assert.Equal(MockJudgeSessions.SessionId, score.JudgeSession);
@@ -157,23 +139,8 @@ public sealed partial class JudgeTests : IDisposable
 
         JudgeResult result = await _scoring.JudgeAsync();
 
-        Assert.Single(_scoring.Sessions.Requests);
+        Assert.Equal(3, _scoring.Sessions.Requests.Count);
         Assert.Equal(new Judged(Scored: 0, UnreadableGroups: 0), result);
-    }
-
-    [Fact]
-    public async Task Assert_a_later_group_keeps_the_references_first_score()
-    {
-        _scoring.AddRun(Rough);
-        await _scoring.JudgeAsync();
-        _scoring.AddRun(Plain);
-        _scoring.Sessions.ReferencePoints = 1;
-
-        await _scoring.JudgeAsync();
-
-        Assert.Equal(3, _scoring.ReadPoints(Plain));
-        Assert.Equal(3, _scoring.ReadScores().Count);
-        Assert.DoesNotContain(_scoring.ReadScores(), score => score.Points == 1);
     }
 
     [Fact]
@@ -186,9 +153,11 @@ public sealed partial class JudgeTests : IDisposable
 
         await _scoring.JudgeAsync();
 
-        string prompt = Assert.Single(_scoring.Sessions.Requests).Prompt;
-        Assert.Single(MockJudgeSessions.ReadLetters(prompt));
-        Assert.Equal(5, _scoring.ReadPoints(reference));
+        Assert.Equal(3, _scoring.Sessions.Requests.Count);
+        Assert.All(
+            _scoring.Sessions.Requests,
+            request => Assert.Single(MockJudgeSessions.ReadLetters(request.Prompt)));
+        Assert.Equal([5, 5, 5], _scoring.ReadPoints(reference));
     }
 
     [Theory]
@@ -208,7 +177,7 @@ public sealed partial class JudgeTests : IDisposable
         ChangeScoringInput(changed);
         await _scoring.JudgeAsync();
 
-        Assert.Equal(2, _scoring.Sessions.Requests.Count);
+        Assert.Equal(6, _scoring.Sessions.Requests.Count);
     }
 
     [Theory]
@@ -223,7 +192,7 @@ public sealed partial class JudgeTests : IDisposable
 
         JudgeResult result = await _scoring.JudgeAsync();
 
-        Assert.Equal(new Judged(Scored: 0, UnreadableGroups: 1), result);
+        Assert.Equal(new Judged(Scored: 0, UnreadableGroups: 3), result);
         Assert.Empty(_scoring.ReadScores());
     }
 
@@ -261,12 +230,12 @@ public sealed partial class JudgeTests : IDisposable
         _scoring.SavePlantedReview(findings: "- Important: src/Toolshed/Fee.cs:3: the fee is a cent high");
         _scoring.WriteBenchFile(FindingMatches.PromptFile, "Say yes or no.");
         _scoring.Sessions.Answer = _ =>
-            MockJudgeSessions.Reply(_scoring.Sessions.Requests.Count == 1 ? "A: 4" : "1: yes");
+            MockJudgeSessions.Reply(_scoring.Sessions.Requests.Count <= 3 ? "A: 4" : "1: yes");
 
         ExitCode ended = await _scoring.RunCommandAsync("--judge");
 
         Assert.Equal(ExitCode.Stopped, ended);
-        Assert.Equal(2, _scoring.Sessions.Requests.Count);
+        Assert.Equal(4, _scoring.Sessions.Requests.Count);
         Assert.Single(new MatchStore(_scoring.ResultsFolder).ReadAll());
     }
 
@@ -321,7 +290,7 @@ public sealed partial class JudgeTests : IDisposable
 
         await _scoring.JudgeAsync();
 
-        string frame = Assert.Single(_scoring.Sessions.Requests).Prompt
+        string frame = _scoring.Sessions.Requests[0].Prompt
             .Replace(MockScoring.Rubric, PromptFrame.Rubric, StringComparison.Ordinal)
             .Replace(_scoring.Ticket.Text.TrimEnd(), PromptFrame.Ticket, StringComparison.Ordinal)
             .Replace(_scoring.Ticket.SpecText.TrimEnd(), PromptFrame.Spec, StringComparison.Ordinal)
@@ -330,7 +299,7 @@ public sealed partial class JudgeTests : IDisposable
                 ShowFeeFile($"// {MockScoring.ReferenceLine}"),
                 ShowFile(PromptFrame.Path, PromptFrame.Scored),
                 StringComparison.Ordinal);
-        Assert.Equal(CodeChange.HashText(frame), Assert.Single(_scoring.ReadScores()).FrameHash);
+        Assert.All(_scoring.ReadScores(), score => Assert.Equal(CodeChange.HashText(frame), score.FrameHash));
     }
 
     private void ChangeScoringInput(Changed changed)

@@ -2990,8 +2990,8 @@ The user approved the change, about tripling judge usage, on 1 Jan 2027.
 - A change's or spec's score is read as one value: the judge model and all its points. Only the points of the model in `<hash>.json` count, and a test covers files from two models. It is complete at 3. Reports, finals and the comparison take the mean (`decimal`), and round sums before comparing them, so that thirds do not decide a tie.
 - The reference's spread is a table per ticket in the writing part and the spec part of the report.
 
-- [ ] **Step 1:** Failing tests for the three groups, the mean, the reference's stored scores, the resume and the single stored score (criteria 14 and 51).
-- [ ] **Step 2:** Store and judges until they pass: `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*JudgeTests' --filter-class '*SpecJudgeTests'`.
-- [ ] **Step 3:** Failing tests, then the report and finals: the mean, incomplete as not scored, the spread (criteria 15 and 52).
-- [ ] **Step 4:** README, "What is stored", "Score the changes", "Score the specs" and "The report".
-- [ ] **Step 5:** commit `SFGR-693: Three judge groups per score`.
+- [x] **Step 1:** Failing tests for the three groups, the mean, the reference's stored scores, the resume and the single stored score (criteria 14 and 51).
+- [x] **Step 2:** Store and judges until they pass: `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*JudgeTests' --filter-class '*SpecJudgeTests'`.
+- [x] **Step 3:** Failing tests, then the report and finals: the mean, incomplete as not scored, the spread (criteria 15 and 52).
+- [x] **Step 4:** README, "What is stored", "Score the changes", "Score the specs" and "The report".
+- [x] **Step 5:** commit `SFGR-693: Three judge groups per score`.

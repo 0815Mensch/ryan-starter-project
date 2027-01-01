@@ -26,7 +26,7 @@ public sealed class SpecJudge(
         }
 
         JudgeResult result = await RunAsync();
-        await options.Output.WriteLineAsync($"Specs scored: {result.Scored}");
+        await options.Output.WriteLineAsync($"Scores of specs stored: {result.Scored}");
         return result is Judged specs
             ? new Judged(code.Scored + specs.Scored, code.UnreadableGroups + specs.UnreadableGroups)
             : result;
@@ -88,11 +88,18 @@ public sealed class SpecJudge(
     private IEnumerable<JudgeCall> PlanCalls(TicketSpecs ticket, JudgeBench bench)
     {
         ShownSpec approved = ticket.Basis.Approved;
-        ShownSpec[] unscored = [.. ticket.Specs.Where(spec => !IsScored(ticket.Basis, spec, bench.ModelId))];
-        ShownSpec[] others = [.. unscored.Where(spec => spec.Hash != approved.Hash)];
-        return unscored.Length == 0
-            ? []
-            : ScoringGroup.Split(approved, others, options.Random).Select(group => PlanCall(ticket, group));
+        MissingScores<ShownSpec> CountMissing(ShownSpec spec) => new MissingScores<ShownSpec>(
+            spec,
+            JudgedScore.CountMissing(_scores.Count(ticket.Basis, spec, bench.ModelId)));
+        MissingScores<ShownSpec>[] due =
+        [
+            .. ticket.Specs
+                .Where(spec => spec.Hash != approved.Hash)
+                .Select(CountMissing)
+                .Where(missing => missing.Count > 0),
+        ];
+        return ScoringGroup.Plan(CountMissing(approved), due, options.Random)
+            .Select(group => PlanCall(ticket, group));
     }
 
     private JudgeCall PlanCall(TicketSpecs ticket, ScoringGroup<ShownSpec> group)
@@ -105,16 +112,9 @@ public sealed class SpecJudge(
             (given, judgement) => Save(ticket.Basis, given, judgement));
     }
 
-    private bool IsScored(SpecScoringBasis basis, ShownSpec spec, string model) =>
-        _scores.TryFind(basis, spec, out SpecScore? score) && score.JudgeModel == model;
-
     private int Save(SpecScoringBasis basis, IReadOnlyList<GivenPoints<ShownSpec>> given, Judgement judgement)
     {
-        GivenPoints<ShownSpec>[] unscored =
-        [
-            .. given.Where(points => !IsScored(basis, points.Member, judgement.ModelId)),
-        ];
-        foreach (GivenPoints<ShownSpec> points in unscored)
+        foreach (GivenPoints<ShownSpec> points in given)
         {
             _scores.Save(new SpecScore(
                 Ticket: basis.Ticket,
@@ -132,7 +132,7 @@ public sealed class SpecJudge(
             });
         }
 
-        return unscored.Length;
+        return given.Count;
     }
 
     private sealed record TicketSpecs(SpecScoringBasis Basis, string Text, IReadOnlyList<ShownSpec> Specs);

@@ -148,18 +148,7 @@ public sealed class FinalsReportTests
 
     private static RunScore Scored(RunResult run)
     {
-        Score score = new Score(
-            Ticket: run.Ticket,
-            TicketHash: "ticket",
-            SpecHash: "spec",
-            DiffHash: "diff",
-            ReferenceHash: "reference",
-            RubricHash: "rubric",
-            FrameHash: "frame",
-            JudgeModel: "judge",
-            JudgeEffort: "high",
-            JudgeSession: "session",
-            Points: FullScore);
+        JudgedScore score = new JudgedScore(JudgeModel: "judge", Points: [FullScore, FullScore, FullScore]);
         return new RunScore(Run: run, Change: score, Reference: score);
     }
 }

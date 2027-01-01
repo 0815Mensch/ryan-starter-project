@@ -81,6 +81,28 @@ public sealed class SpecLeaderboardTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_thirds_do_not_break_a_tie()
+    {
+        foreach (int repeat in Enumerable.Range(1, Repeats))
+        {
+            // Three means of 4/3 add up to a hair under 4 in decimals.
+            AddRun(Haiku, repeat, "1/1/2", run => SetTokens(run, TokenCount.Zero with { Output = 100 }));
+            AddRun(
+                Sonnet,
+                repeat,
+                points: repeat == Repeats ? 2 : 1,
+                run => SetTokens(run, TokenCount.Zero with { Output = 200 }));
+        }
+
+        await _scoring.RunCommandAsync("--judge");
+
+        string board = await ReadLeaderboardAsync();
+
+        Assert.Equal([Haiku, Sonnet], ReportColumns.Read(board, "Setup"));
+        Assert.Equal(["1.33", "1.33"], ReportColumns.Read(board, "Mean score"));
+    }
+
+    [Fact]
     public async Task Assert_a_setup_with_a_run_missing_or_unscored_gets_no_rank()
     {
         AddRuns(Haiku, points: 2, count: Repeats);
@@ -186,8 +208,11 @@ public sealed class SpecLeaderboardTests : IDisposable
     }
 
     private void AddRun(string setup, int repeat, int points, Func<SpecResult, SpecResult> change) =>
+        AddRun(setup, repeat, $"{points}", change);
+
+    private void AddRun(string setup, int repeat, string marks, Func<SpecResult, SpecResult> change) =>
         _scoring.AddSpec(
-            MockScoring.CreateSpecWorth(points, "sample"),
+            MockScoring.CreateSpecWorth(marks, "sample"),
             run => change(run with { Setup = setup, Repeat = repeat, HasFinishedSpecReview = true }));
 
     private void AddRunsOfTicket(string setup, Ticket ticket, int points)

@@ -25,7 +25,9 @@ public sealed record ReportInputs(
 
     public IReadOnlyList<SpecRunScore> SpecScores { get; init; } = [];
 
-    public IReadOnlyList<SpecScore> ApprovedSpecScores { get; init; } = [];
+    public IReadOnlyList<ReferenceScore> ReferenceScores { get; init; } = [];
+
+    public IReadOnlyList<ReferenceScore> ApprovedSpecScores { get; init; } = [];
 
     public int TicketCount { get; init; }
 
@@ -68,8 +70,13 @@ public sealed record ReportInputs(
                 .. ReadHoles(references, Reference.StoreFolder),
                 .. ReadHoles(specReferences, ReferenceSpec.StoreFolder),
             ],
-        }.AddSpecTest(files, resultsFolder);
+        }.AddSpecTest(files, resultsFolder).AddReferenceScores(files, resultsFolder);
     }
+
+    private ReportInputs AddReferenceScores(RepositoryFiles files, string resultsFolder) => this with
+    {
+        ReferenceScores = new RunScores(files, resultsFolder).FindReferences(CurrentTicketKeys),
+    };
 
     private ReportInputs AddSpecTest(RepositoryFiles files, string resultsFolder)
     {
