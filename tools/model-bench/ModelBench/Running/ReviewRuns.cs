@@ -63,7 +63,12 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewRunSteps steps)
             SandboxRules.Of(_bench.Options.BuildHost));
         RunKey key = _steps.CreateKey(setupKey, planned);
         string folder = _steps.Store.Folder(planned.Slot, Place);
-        if (ReviewStore.TryRead(folder, out ReviewResult? finished) && finished.Key == key)
+        string judgedBy = _steps.ReadJudgedBy(planned.Setup);
+
+        // A review stored without the rule texts it was judged by (made before they were stored) is made again.
+        if (ReviewStore.TryRead(folder, out ReviewResult? finished)
+            && finished.Key == key
+            && finished.JudgedBy == judgedBy)
         {
             await _bench.Output.WriteLineAsync("  Not run again, nothing it depends on has changed.");
             return new Kept(finished) { IsReused = true };
