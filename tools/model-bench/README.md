@@ -496,6 +496,8 @@ The check before a session also covers these folders, the protected paths and th
 - Give `--builds bwrap` or `--builds local`: a cloud session has no `sbx`.
 - An error of the API stops the call, or in a stage it goes on as in [How a run ends](#how-a-run-ends). At a usage limit it [waits for the reset](#how-a-run-ends), which may take longer than the 2 hours. After either, give the same command again: it skips the runs that are stored.
 - Make all runs and the report in one container. The results lie on its disk and are gone with it.
+- Before the session ends, call `--judge`, then `--report`, then `--pack`, and send `results.zip` from the results folder to the user as a file in the chat. It is the only copy that outlives the container. Never commit it: the repository is public.
+- `--pack` starts no session and builds nothing. It writes `results.zip` over an earlier one: `result.json` of every stored writing run, spec test run, review and spec review, with its `change.diff` or `spec.md` beside it, all of `scores/`, and `report.md`, `screen.md` and `finals.md` if there. Their paths are those of the results folder. It holds no transcript and no other log.
 - The runner does not watch how much of the 5-hour limit is used. Between calls, read the last `rate_limit_event` line of the newest transcript: it names the limit, its status and when it resets.
 
 ## The campaign
@@ -506,7 +508,7 @@ The one-ticket trial, the screen, the finals, the review test and the full run a
 
 - Part C runs the setups whose models are all Claude, in a cloud session with `--builds bwrap`. Part P runs the setups with a local model, as writer or reviewer, on the PC (the sandbox, as usual).
 - Both parts run from the same tagged commit, with the same Claude Code version and launch hash ([criterion 43](../../specs/model-bench/work/rules.md)). Each part judges and reports in its own session or computer; a cloud batch is graded in the session that ran it.
-- The runner has no step that joins the two results folders, so the rows stay apart by build place (`runs-bwrap`, `runs`) and key. Each part's `report.md` text is handed to the comparison as text, not as files.
+- The runner has no step that joins the two results folders, so the rows stay apart by build place (`runs-bwrap`, `runs`) and key. Each part's `report.md` text is handed to the comparison as text. Part C also hands out its `results.zip` ([In a cloud session](#in-a-cloud-session)).
 
 ## What is stored
 
@@ -543,7 +545,48 @@ A run and a review store the wall time of the whole (`WallTime`) and of each ses
 - `FirstRequest`: the API, the tool names and `temperature`, `top_p` and `top_k` (empty if not sent) of the first request the proxy passed on.
 - `requests.log`: a line per request the proxy got, refused ones too, with these fields split by tabs: path, prompt tokens, output tokens, milliseconds, status. Tokens are `-` where Ollama gave no answer, and the status is 499 if the session left before one. A request still open when the session ends is cut off and logged the same way. A path is cut after 200 characters, and after 10,000 requests of a session a last line only counts the rest.
 
-A run also stores, for each session of a local model, its largest prompt, context size, the model's share on the graphics card and whether a prompt was refused as too long (`LocalLoads`).
+A run and a review also store, for each session of a local model, its largest prompt, context size, the model's share on the graphics card and whether a prompt was refused as too long (`LocalLoads`).
+
+`Origin` says when and on what a run or a review was made. A later run of the same setup can then be compared with it. Results stored by an earlier version have none, and `--regrade` keeps the first one.
+
+- `StartedAt`: when the runner began the run, before it made the copy, in UTC.
+- `Machine`: the operating system with its version (`Os`), the processor, the RAM in bytes and, per graphics card, its name, VRAM in bytes and driver version. It is the computer the runner runs on, so for a cloud run the container. What cannot be read is `unknown`, and no run stops for it. Without a card the list holds one of `unknown`.
+- `OllamaSettings`: only for a local model, Ollama's `OLLAMA_` variables as `NAME=value`, `OLLAMA_KV_CACHE_TYPE` among them. On Windows they are the system's and the user's variables, the user's winning. On Linux they are those of the running `ollama serve` process, or else of the `ollama` service. A variable whose name holds `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `AUTH` is stored as `set`, and a user and password in an address as `***`. An empty list means none are set, `unknown` that they could not be read.
+- `LocalModels`: only for a local model, per model its name, the digest and the quantization that `/api/tags` gives. Its context size is in `LocalLoads`.
+
+## Keeping results for later
+
+Results are worth keeping: a later campaign with new models can be set beside them.
+
+### Judge earlier and new runs together
+
+A new judge model scores differently, and the scores of two judge models are never mixed. So put the earlier and the new runs into one results folder, a cloud session's `results.zip` unpacked there, and call `--judge`. It scores their passing changes and the references, as far as the tickets are unchanged.
+
+So that the new runs do not replace the old ones, and the old scores stay:
+
+- Keep the earlier `results.zip` or results folder: the new scores are written over the old files.
+- Unpack without writing over a file that is already there.
+- Name a new Claude model by its full id (`claude-...`), which has a folder of its own. A run under a short name such as `sonnet` deletes that name's stored run of an earlier model. This also goes for the `fable` runs that every [spec test](#the-spec-test) call makes.
+- A local model pulled again under the same name replaces its stored runs too.
+
+### Before publishing
+
+The runner stores what the sessions and builds printed, as it is. These files can hold a user name or a user path, such as `C:\Users\<name>\...` or `/home/<name>/...`. Publish none of them before the publishing step (SFGR-695) has removed these.
+
+| Where | What can hold it |
+|---|---|
+| `result.json` of a run or a review | The refused calls (`Flags`), the reply (`Reply`) and, of a review, its findings, and paths in `OllamaSettings`, such as `OLLAMA_MODELS` |
+| `change.diff`, `spec.md` | Whatever the model wrote into them |
+| `check.log` | What the build and the tests printed |
+| `transcript-<n>.jsonl` | The folders of the session, its calls and what they printed |
+| `unfinished/` | The same transcripts and change, and the error in `keep-error.txt` |
+| `guard-holes/` | The transcripts, and the calls in `hole.json` |
+| `<repeat>.work-folders` | Paths of work folders |
+| `scores/findings/`, `scores/clean-findings/` | The findings of the reviews |
+| `report.md` | The refused calls and the calls that got through the guard |
+| `results.zip` | All of the above that it packs |
+
+The same files lie below `references/`, `spec-references/` and `rehearsal/`, which `--pack` leaves out. The publishing step must look there too.
 
 ## Score the changes
 

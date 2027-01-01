@@ -24,6 +24,8 @@ public sealed class ReviewStore(string resultsFolder)
 
     private Dictionary<BuildPlace, string> Folders { get; init; } = PlaceFolders;
 
+    public static IEnumerable<string> RunPlaces => PlaceFolders.Values.Concat(SpecPlaceFolders.Values);
+
     public static ReviewStore OfSpecReviews(string resultsFolder) =>
         new ReviewStore(resultsFolder) { Folders = SpecPlaceFolders };
 
@@ -94,6 +96,10 @@ public sealed record ReviewResult(
     public IReadOnlyList<string> Flags { get; init; } = [];
 
     public string JudgedBy { get; init; } = "";
+
+    public IReadOnlyList<LocalLoad> LocalLoads { get; init; } = [];
+
+    public RunOrigin? Origin { get; init; }
 }
 
 public sealed record ReviewSlot(string Ticket, string Case, string Setup, int Repeat);
