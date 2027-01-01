@@ -16,6 +16,8 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
 
     private readonly Grader _grader = new Grader(files, options.BuildHost);
 
+    public bool IsSpecTest { get; init; }
+
     public async Task<ReviewOutcome> RunAsync(ReviewInputs inputs)
     {
         Reviewed last = Reviewed.None with { Reply = inputs.FirstReply };
@@ -52,9 +54,13 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         RoleSession writer = await sessions.OpenAsync(
             RoleStart.OfWriter(inputs.Ticket, inputs.Setup, inputs.Writer.Workspace),
             inputs.Record);
-        string brief = WriterBrief.Write(files, inputs.Ticket, inputs.Setup, options.BuildHost.Place);
-        return await writer.AskAsync(HandoffPrompts.WriteNext(brief, kind, findings));
+        return await writer.AskAsync(HandoffPrompts.WriteNext(WriteBrief(inputs), kind, findings));
     }
+
+    private string WriteBrief(ReviewInputs inputs) =>
+        IsSpecTest
+            ? WriterBrief.WriteSpec(files, inputs.Ticket, inputs.Setup, options.BuildHost.Place)
+            : WriterBrief.Write(files, inputs.Ticket, inputs.Setup, options.BuildHost.Place);
 
     private async Task<SessionOutcome> AskReviewerAsync(ReviewInputs inputs, Handover handover)
     {
@@ -91,8 +97,16 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         RoleSession reviewer = await sessions.OpenAsync(start, inputs.Record);
         return await reviewer.AskAsync(HandoffPrompts.WriteReview(
             isTakenOver ? handover.NameLastCommit(LastCommit) : handover.Asked,
-            new ReviewerExtras(PushOutput: checkFile, Findings: handover.Past.Findings)));
+            new ReviewerExtras(PushOutput: checkFile, Findings: handover.Past.Findings)
+            {
+                TicketLine = NameTicketFor(inputs.Ticket, handover),
+            }));
     }
+
+    private string NameTicketFor(Ticket ticket, Handover handover) =>
+        IsSpecTest && handover.Past.FindKindBehindFixes(handover.Asked) == ReviewKind.Spec
+            ? WriterBrief.NameTicketLine(ticket)
+            : "";
 
     private static Workspace DuplicateWithHistory(ReviewInputs inputs, TemporaryFolder folder)
     {

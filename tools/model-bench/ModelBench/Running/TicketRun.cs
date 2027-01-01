@@ -172,9 +172,7 @@ public sealed class TicketRun
 
     private static RunResult RecordWorkflow(RunResult result, Setup setup, RunRecord record, Work work)
     {
-        IReadOnlyList<ReviewPass> reviews = setup.Method == ReviewMethod.Handoff
-            ? record.AskedReviews
-            : record.WriterReviews;
+        IReadOnlyList<ReviewPass> reviews = record.ReadReviews(setup.Method);
         return result with
         {
             ReviewKinds = [.. reviews.Select(review => review.Kind)],
