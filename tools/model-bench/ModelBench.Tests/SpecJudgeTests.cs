@@ -218,6 +218,16 @@ public sealed class SpecJudgeTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_hyphenated_first_word_is_not_a_left_out_one()
+    {
+        _scoring.AddSpecRun($"{Rough}\n\n## Plan-limit errors\nthe kept part\n");
+
+        await _scoring.JudgeSpecsAsync();
+
+        Assert.Contains("the kept part", Assert.Single(_scoring.Sessions.Requests).Prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_specs_that_differ_only_in_their_plan_share_one_score()
     {
         _scoring.AddSpecRun(Rough);

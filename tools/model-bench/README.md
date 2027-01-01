@@ -547,7 +547,7 @@ A run also stores, for each session of a local model, its largest prompt, contex
 
 A judge scores each passing change from 1 to 5 against a solution it would accept unchanged, by the rubric of [judge.md](judge.md). The judge is `fable@high` with no tools. Its sessions count against your limits.
 
-It sees judge.md, the ticket, after it the ticket's approved spec (`spec.md`), and at most 4 changes under the letters A to D: the ticket's reference and up to 3 others, in a random order. It is not told which one is the reference, and it sees no setup. Of each change it sees only the files under `src/` and `tests/`, so the specs a run with skills wrote cannot give it away.
+It sees judge.md, the ticket, after it the ticket's approved spec (`spec.md`), and at most 4 changes under the letters A to D: the ticket's reference and up to 3 others, in a random order. It is not told which one is the reference, and it sees no setup. Of each change it sees only what concerns `src/` and `tests/`, so the specs a run with skills wrote cannot give it away: the diff, then every file the change touches there, whole, as it is after it (a deleted file and a link are only in the diff).
 
 - Scored are the passing runs of the ticket as it is now, from every build place. A ticket without a `reference.diff` or a `spec.md` is left out and named.
 - Equal changes share one score. A score is kept in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the approved spec, the reference, judge.md and the fixed words of the judge's prompt around them, and the judge's model, effort and session. It is made again only if one of these, the session aside, changes.
@@ -555,7 +555,7 @@ It sees judge.md, the ticket, after it the ticket's approved spec (`spec.md`), a
 - An answer that does not score every letter exactly once stores nothing for that group. The command goes on and ends with a failure.
 - A usage limit or a failed session stops the command, which does not wait. Give it again later: what is scored stays.
 
-After a new Fable model, run `--judge` again before `--report`: the report shows a change's score only if the same model scored its reference.
+After a new Fable model, a new judge effort or new fixed words in the judge's prompt, run `--judge` again before `--report`: the report shows a change's score only if the same model scored its reference, and both were scored with the current effort and words.
 
 ## Score the specs
 

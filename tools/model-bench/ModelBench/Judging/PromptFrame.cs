@@ -12,11 +12,10 @@ public static class PromptFrame
 
     public const string Scored = "{scored}";
 
-    public static ScoringGroup<IScoredText> Group { get; } =
-        new ScoringGroup<IScoredText>([new ScoredPlaceholder()]);
+    public const string Path = "{path}";
 
-    private sealed record ScoredPlaceholder : IScoredText
-    {
-        public string Text => Scored;
-    }
+    public static ScoringGroup<IScoredText> GroupOf(string scoredText) =>
+        new ScoringGroup<IScoredText>([new ScoredPlaceholder(scoredText)]);
+
+    private sealed record ScoredPlaceholder(string Text) : IScoredText;
 }

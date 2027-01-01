@@ -52,7 +52,7 @@ public sealed class Judge(
             ];
             if (changes.Length > 0)
             {
-                tickets.Add(new TicketChanges(basis, ticket.Text, changes));
+                tickets.Add(new TicketChanges(basis, ticket, changes));
             }
         }
 
@@ -75,16 +75,21 @@ public sealed class Judge(
             .. ticket.Changes.Where(change => !IsScored(ticket.Basis, change, bench.ModelId)),
         ];
         CodeChange[] others = [.. unscored.Where(change => change.Hash != reference.Hash)];
-        return unscored.Length == 0
-            ? []
-            : ScoringGroup.Split(reference, others, options.Random).Select(group => PlanCall(ticket, group));
+        if (unscored.Length == 0)
+        {
+            return [];
+        }
+
+        ShownChange Show(CodeChange change) => ShownChange.Of(files, ticket.Ticket, change);
+        return ScoringGroup.Split(Show(reference), [.. others.Select(Show)], options.Random)
+            .Select(group => PlanCall(ticket, group));
     }
 
-    private JudgeCall PlanCall(TicketChanges ticket, ScoringGroup<CodeChange> group)
+    private JudgeCall PlanCall(TicketChanges ticket, ScoringGroup<ShownChange> group)
     {
         return JudgeCall.Of(
             ticket.Basis.Ticket,
-            ticket.Basis.WritePrompt(ticket.Text, group),
+            ticket.Basis.WritePrompt(ticket.Ticket.Text, group),
             group,
             (given, judgement) => Save(ticket.Basis, given, judgement));
     }
@@ -92,19 +97,19 @@ public sealed class Judge(
     private bool IsScored(ScoringBasis basis, CodeChange change, string model) =>
         _scores.TryFind(basis, change, out Score? score) && score.JudgeModel == model;
 
-    private int Save(ScoringBasis basis, IReadOnlyList<GivenPoints<CodeChange>> given, Judgement judgement)
+    private int Save(ScoringBasis basis, IReadOnlyList<GivenPoints<ShownChange>> given, Judgement judgement)
     {
-        GivenPoints<CodeChange>[] unscored =
+        GivenPoints<ShownChange>[] unscored =
         [
-            .. given.Where(points => !IsScored(basis, points.Member, judgement.ModelId)),
+            .. given.Where(points => !IsScored(basis, points.Member.Change, judgement.ModelId)),
         ];
-        foreach (GivenPoints<CodeChange> points in unscored)
+        foreach (GivenPoints<ShownChange> points in unscored)
         {
             _scores.Save(new Score(
                 Ticket: basis.Ticket,
                 TicketHash: basis.TicketHash,
                 SpecHash: basis.SpecHash,
-                DiffHash: points.Member.Hash,
+                DiffHash: points.Member.Change.Hash,
                 ReferenceHash: basis.Reference.Hash,
                 RubricHash: basis.RubricHash,
                 FrameHash: ScoringBasis.FrameHash,
@@ -120,7 +125,7 @@ public sealed class Judge(
         return unscored.Length;
     }
 
-    private sealed record TicketChanges(ScoringBasis Basis, string Text, IReadOnlyList<CodeChange> Changes);
+    private sealed record TicketChanges(ScoringBasis Basis, Ticket Ticket, IReadOnlyList<CodeChange> Changes);
 }
 
 public sealed record JudgeOptions(string ResultsFolder, TimeSpan SessionLimit, Random Random, TextWriter Output);

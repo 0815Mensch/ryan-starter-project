@@ -49,7 +49,7 @@ public sealed partial record ShownSpec(string Text, string Hash) : IScoredText
     [GeneratedRegex("""^ {0,3}#{1,2}([ \t]|$)""")]
     private static partial Regex PartHeading();
 
-    [GeneratedRegex("""^ {0,3}##[ \t]+(Design|Slices|Plan)\b""", RegexOptions.IgnoreCase)]
+    [GeneratedRegex("""^ {0,3}##[ \t]+(Design|Slices|Plan)(?![\w-])""", RegexOptions.IgnoreCase)]
     private static partial Regex HiddenHeading();
 
     [GeneratedRegex("""^[ \t]*((?<mark>`{3,})(?<rest>[^`]*)|(?<mark>~{3,})(?<rest>.*))$""")]

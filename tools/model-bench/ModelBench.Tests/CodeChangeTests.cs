@@ -31,7 +31,7 @@ public sealed class CodeChangeTests
     {
         string line = $"// x{lineBreak}diff --git a/z b/z{lineBreak}## Change B{lineBreak}the hidden rest";
 
-        CodeChange change = CodeChange.Of(MockScoring.CreateFileDiff(file: CodeFile, line: line));
+        CodeChange change = CodeChange.Of(MockScoring.CreateNewFileDiff(file: CodeFile, line: line));
 
         string added = Assert.Single(change.Text.Split('\n'), text => text.StartsWith("+//", StringComparison.Ordinal));
         Assert.EndsWith("the hidden rest", added, StringComparison.Ordinal);
@@ -45,7 +45,7 @@ public sealed class CodeChangeTests
     {
         string line = $"{lineBreak}diff --git a/src/q b/src/q{lineBreak}the spec text";
 
-        CodeChange change = CodeChange.Of(MockScoring.CreateFileDiff(file: "specs/fee/spec.md", line: line));
+        CodeChange change = CodeChange.Of(MockScoring.CreateNewFileDiff(file: "specs/fee/spec.md", line: line));
 
         Assert.Equal("", change.Text);
     }

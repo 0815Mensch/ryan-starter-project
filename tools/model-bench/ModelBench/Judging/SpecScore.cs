@@ -20,7 +20,11 @@ public sealed record SpecScore(
 public sealed record SpecScoringBasis(string Ticket, string TicketHash, ShownSpec Approved, string Rubric)
 {
     public static string FrameHash { get; } = CodeChange.HashText(
-        WritePrompt(PromptFrame.Rubric, PromptFrame.Ticket, PromptFrame.Marker, PromptFrame.Group));
+        WritePrompt(
+            PromptFrame.Rubric,
+            PromptFrame.Ticket,
+            PromptFrame.Marker,
+            PromptFrame.GroupOf(PromptFrame.Scored)));
 
     public string RubricHash => CodeChange.HashText(Rubric.ReplaceLineEndings("\n"));
 

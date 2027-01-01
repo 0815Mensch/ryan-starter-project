@@ -7,7 +7,11 @@ public sealed record ScoringBasis(string Ticket, string TicketHash, string Spec,
     public const string RubricFile = "judge.md";
 
     public static string FrameHash { get; } = CodeChange.HashText(
-        WritePrompt(PromptFrame.Rubric, PromptFrame.Ticket, PromptFrame.Spec, PromptFrame.Group));
+        WritePrompt(
+            PromptFrame.Rubric,
+            PromptFrame.Ticket,
+            PromptFrame.Spec,
+            PromptFrame.GroupOf(ShownChange.Frame)));
 
     public string SpecHash => CodeChange.HashText(Spec);
 
