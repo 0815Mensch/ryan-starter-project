@@ -2950,3 +2950,30 @@ Assert_a_check_stored_without_an_answer_is_asked_again()
 - [ ] **Step 3:** implement; the same run and the existing tests above pass.
 - [ ] **Step 4:** README, "Match the findings", "Check the findings on the clean case" and the columns of "The report".
 - [ ] **Step 5:** commit `SFGR-684: Sharper finding judges`.
+
+## SFGR-685: the judge's score in the writing leaderboard
+
+### Task 90: Counted runs, then the score, then tokens (criterion 57)
+
+**Files:**
+- Modify: `Judging/WritingLeaderboard.cs`, `Judging/Report.cs`, `WritingLeaderboardTests.cs`, `../README.md`
+
+**Design:**
+- `WritingLeaderboard.Write` also gets the report's scores by run (`ReportInputs.Scores`).
+- A row is ranked if its ladder is finished and every counted run has a score.
+- Ranked rows with equal counted runs are split into tie groups from the best score down. The comparison is in whole numbers (`10 * (best points - points) <= 3 * counted runs`), so that exactly 0.3 ties.
+- The new column is `Score of counted runs`, so that it is told apart from `Score` of the tables. The table without skills keeps its columns.
+
+- [ ] **Step 1: Failing tests**
+
+```csharp
+Assert_setups_with_equal_counted_runs_are_ordered_by_the_score_of_those_runs()
+Assert_a_score_at_most_0_3_below_the_best_ties_and_tokens_decide()   // theory: exactly 0.3, just above
+Assert_ties_do_not_chain()
+Assert_a_setup_with_a_counted_run_not_scored_gets_no_rank()
+```
+
+- [ ] **Step 2:** `dotnet test --project tools/model-bench/ModelBench.Tests --filter-class '*WritingLeaderboardTests'`: the new tests fail.
+- [ ] **Step 3:** implement; the same run passes, and `ReportTests` and `RunRecordsTests` (existing tests) too.
+- [ ] **Step 4:** README, "The report".
+- [ ] **Step 5:** commit `SFGR-685: The writing leaderboard orders by the judge's score`.
