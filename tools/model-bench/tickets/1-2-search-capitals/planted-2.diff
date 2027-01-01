@@ -1,8 +1,8 @@
 diff --git a/src/Toolshed/ToolCatalogue.cs b/src/Toolshed/ToolCatalogue.cs
-index e9463a4..4df9563 100644
+index e9463a4..c14c2f5 100644
 --- a/src/Toolshed/ToolCatalogue.cs
 +++ b/src/Toolshed/ToolCatalogue.cs
-@@ -12,6 +12,9 @@ public class ToolCatalogue
+@@ -12,6 +12,10 @@ public class ToolCatalogue
  
      public bool TryFind(string id, [MaybeNullWhen(false)] out Tool tool) => _tools.TryGetValue(id, out tool);
  
@@ -10,7 +10,8 @@ index e9463a4..4df9563 100644
 -        [.. _tools.Values.Where(tool => tool.Name.Contains(text, StringComparison.OrdinalIgnoreCase))];
 +    public IReadOnlyList<Tool> Search(string text)
 +    {
-+        List<Tool> found = [.. _tools.Values.Where(tool => tool.Name.Contains(text, StringComparison.OrdinalIgnoreCase))];
++        List<Tool> found =
++            [.. _tools.Values.Where(tool => tool.Name.Contains(text, StringComparison.OrdinalIgnoreCase))];
 +        return found.Count > 0 ? found : [.. _tools.Values];
 +    }
  }
