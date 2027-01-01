@@ -1,0 +1,140 @@
+diff --git a/src/Toolshed/ShedStore.cs b/src/Toolshed/ShedStore.cs
+index 85875ab..95fe942 100644
+--- a/src/Toolshed/ShedStore.cs
++++ b/src/Toolshed/ShedStore.cs
+@@ -41,7 +41,10 @@ public class ShedStore
+         return new ShedState(
+             Tools: file.Tools,
+             Members: file.Members,
+-            Loans: [.. file.Loans.Select(ToLoan)]);
++            Loans: [.. file.Loans.Select(ToLoan)])
++        {
++            Reservations = file.Reservations,
++        };
+     }
+ 
+     private ShedFile ReadFile()
+diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
+index d448070..d07ea31 100644
+--- a/tests/Toolshed.Tests/ShedStoreTests.cs
++++ b/tests/Toolshed.Tests/ShedStoreTests.cs
+@@ -4,6 +4,43 @@ public sealed class ShedStoreTests : IDisposable
+ {
+     private static readonly DateOnly Today = LendingFixture.StartDay;
+ 
++    private static readonly Tool Drill = new Tool(Id: LendingFixture.DrillId, Name: "Cordless Drill");
++
++    private static readonly Member Ada = new Member(Id: LendingFixture.AdaId, Name: "Ada");
++
++    private static readonly Loan OpenDrillLoan = new Loan(
++        ToolId: Drill.Id,
++        MemberId: Ada.Id,
++        Borrowed: Today,
++        Due: Today.AddDays(LoanRegister.LoanDays),
++        State: new ReturnState.Open());
++
++    private static readonly string FileWithoutReservationsPart = $$"""
++        {
++          "Tools": [{"Id": "{{Drill.Id}}", "Name": "{{Drill.Name}}"}],
++          "Members": [{"Id": "{{Ada.Id}}", "Name": "{{Ada.Name}}"}],
++          "Loans": [
++            {
++              "ToolId": "{{OpenDrillLoan.ToolId}}",
++              "MemberId": "{{OpenDrillLoan.MemberId}}",
++              "Borrowed": "{{OpenDrillLoan.Borrowed:O}}",
++              "Due": "{{OpenDrillLoan.Due:O}}",
++              "ReturnedOn": null
++            }
++          ]
++        }
++        """;
++
++    private static readonly Reservation LadderForBen = new Reservation(
++        ToolId: LendingFixture.LadderId,
++        MemberId: LendingFixture.BenId,
++        Made: Today.AddDays(LendingFixture.ThreeDays));
++
++    private static readonly Reservation DrillForAda = new Reservation(
++        ToolId: LendingFixture.DrillId,
++        MemberId: LendingFixture.AdaId,
++        Made: Today);
++
+     private readonly string _folder;
+     private readonly string _path;
+ 
+@@ -34,6 +71,56 @@ public sealed class ShedStoreTests : IDisposable
+         Assert.Equal(saved.Loans, loaded.Loans);
+     }
+ 
++    [Fact]
++    public void Assert_a_saved_reservation_is_read_back_with_its_tool_member_and_day()
++    {
++        ShedState saved = CreateState() with { Reservations = [LadderForBen] };
++        ShedStore store = new ShedStore(_path);
++
++        store.Save(saved);
++        ShedState loaded = store.Load();
++
++        Reservation reservation = Assert.Single(loaded.Reservations);
++        Assert.Equal(LendingFixture.LadderId, reservation.ToolId);
++        Assert.Equal(LendingFixture.BenId, reservation.MemberId);
++        Assert.Equal(Today.AddDays(LendingFixture.ThreeDays), reservation.Made);
++    }
++
++    [Fact]
++    public void Assert_saved_reservations_keep_their_order()
++    {
++        ShedState saved = CreateState() with { Reservations = [LadderForBen, DrillForAda] };
++        ShedStore store = new ShedStore(_path);
++
++        store.Save(saved);
++        ShedState loaded = store.Load();
++
++        Assert.Equal(saved.Reservations, loaded.Reservations);
++    }
++
++    [Fact]
++    public void Assert_a_file_without_a_reservations_part_still_loads()
++    {
++        File.WriteAllText(_path, FileWithoutReservationsPart);
++
++        ShedState loaded = new ShedStore(_path).Load();
++
++        Assert.Equal(Drill, Assert.Single(loaded.Tools));
++        Assert.Equal(Ada, Assert.Single(loaded.Members));
++        Assert.Equal(OpenDrillLoan, Assert.Single(loaded.Loans));
++        Assert.Empty(loaded.Reservations);
++    }
++
++    [Fact]
++    public void Assert_a_file_with_an_empty_list_of_reservations_still_loads()
++    {
++        File.WriteAllText(_path, "{\"Tools\":[],\"Members\":[],\"Loans\":[],\"Reservations\":[]}");
++
++        ShedState loaded = new ShedStore(_path).Load();
++
++        Assert.Empty(loaded.Reservations);
++    }
++
+     [Fact]
+     public void Assert_a_missing_file_is_an_empty_shed()
+     {
+@@ -53,6 +140,9 @@ public sealed class ShedStoreTests : IDisposable
+     [InlineData("{\"Tools\":[],\"Members\":[null],\"Loans\":[]}")]
+     [InlineData("{\"Tools\":[],\"Members\":[],\"Loans\":[null]}")]
+     [InlineData("{\"Tools\":[{}],\"Members\":[],\"Loans\":[]}")]
++    [InlineData("{\"Tools\":[],\"Members\":[],\"Loans\":[],\"Reservations\":null}")]
++    [InlineData("{\"Tools\":[],\"Members\":[],\"Loans\":[],\"Reservations\":[null]}")]
++    [InlineData("{\"Tools\":[],\"Members\":[],\"Loans\":[],\"Reservations\":[{}]}")]
+     public void Assert_a_broken_file_is_refused(string brokenJson)
+     {
+         File.WriteAllText(_path, brokenJson);
+@@ -80,7 +170,7 @@ public sealed class ShedStoreTests : IDisposable
+             Tools: LendingFixture.CreateCatalogue().All,
+             Members:
+             [
+-                new Member(Id: LendingFixture.AdaId, Name: "Ada"),
++                Ada,
+                 new Member(Id: LendingFixture.BenId, Name: "Bärbel"),
+             ],
+             Loans: [open, returned]);
