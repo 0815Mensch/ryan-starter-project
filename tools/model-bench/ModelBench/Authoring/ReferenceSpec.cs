@@ -70,7 +70,8 @@ public sealed partial class ReferenceSpec(
         LeftOutSection().Replace(spec.ReplaceLineEndings("\n"), "").TrimEnd() + "\n";
 
     [GeneratedRegex(
-        @"^## +(Design|Slices|Plan)\b.*\n?(^ *(?<fence>```|~~~)[^`\n]*\n[\s\S]*?^ *\k<fence>.*\n?|(?!##? |\z).*\n?)*",
+        @"^## +(Design|Slices|Plan)\b.*\n?"
+        + @"(^ *(?<fence>`{3,}|~{3,})[^`\n]*\n[\s\S]*?^ *\k<fence>.*\n?|(?!##? |\z).*\n?)*",
         RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.ExplicitCapture)]
     private static partial Regex LeftOutSection();
 

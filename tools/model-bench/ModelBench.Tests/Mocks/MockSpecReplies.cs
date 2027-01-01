@@ -1,6 +1,6 @@
 namespace ModelBench.Tests.Mocks;
 
-public sealed record MockAnswers
+public sealed record MockSpecReplies
 {
     public const string WrittenSpec =
         "# Late fee\n\n## Description\nThe fee.\n\n## Acceptance criteria\n- [ ] 1. It is 50.\n";

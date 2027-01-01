@@ -9,8 +9,6 @@ namespace ModelBench.Tests;
 
 public sealed class ReferenceSpecTests : IDisposable
 {
-    private const string Written = MockAnswers.WrittenSpec;
-
     private const string SpecName = $"specs/{MockRepository.TicketName}/spec.md";
 
     private const string TicketLine =
@@ -31,13 +29,7 @@ public sealed class ReferenceSpecTests : IDisposable
 
     private readonly Queue<string> _reviews = new Queue<string>();
 
-    private string _review = MockReviewedRun.FindsNothing;
-
-    private string _reply = "READY";
-
-    private string _fixReply = "READY";
-
-    private string _spec = Written;
+    private MockSpecReplies _answers = new MockSpecReplies();
 
     private Func<SessionRequest, Finished, Finished> _alter = (_, session) => session;
 
@@ -69,7 +61,7 @@ public sealed class ReferenceSpecTests : IDisposable
         bool isDone = await CreateAsync();
 
         Assert.True(isDone, _log.ToString());
-        Assert.Equal(Written, await ReadSpecAsync());
+        Assert.Equal(MockSpecReplies.WrittenSpec, await ReadSpecAsync());
         Assert.Equal([Role.Writer, Role.Reviewer], Roles);
         Assert.All(_sessions.Requests, call => Assert.Equal(new ModelChoice("fable", "high"), call.Model));
         Assert.StartsWith(
@@ -101,42 +93,42 @@ public sealed class ReferenceSpecTests : IDisposable
     [Fact]
     public async Task Assert_minor_findings_of_the_clean_review_go_back_once_before_the_spec_is_stored()
     {
-        _review = MockReviewedRun.FindsSomethingSmall;
+        _answers = _answers with { Review = MockReviewedRun.FindsSomethingSmall };
 
         bool isDone = await CreateAsync();
 
         Assert.True(isDone, _log.ToString());
         Assert.Equal([Role.Writer, Role.Reviewer, Role.Writer], Roles);
         Assert.Contains("Fix the Minor findings.", _sessions.Requests[2].Prompt, StringComparison.Ordinal);
-        Assert.Equal(Written + "Fixed.\n", await ReadSpecAsync());
+        Assert.Equal(MockSpecReplies.WrittenSpec + "Fixed.\n", await ReadSpecAsync());
     }
 
-    public static TheoryData<MockAnswers, string, int> Refusals => new TheoryData<MockAnswers, string, int>
+    public static TheoryData<MockSpecReplies, string, int> Refusals => new TheoryData<MockSpecReplies, string, int>
     {
-        { new MockAnswers { Review = MockReviewedRun.FindsFault }, "review 4 ended NotClean", 4 },
-        { new MockAnswers { Review = "No verdict." }, "review 1 ended Unreadable", 1 },
-        { new MockAnswers { Reply = "BLOCKED a decision" }, "BLOCKED a decision", 0 },
+        { new MockSpecReplies { Review = MockReviewedRun.FindsFault }, "review 4 ended NotClean", 4 },
+        { new MockSpecReplies { Review = "No verdict." }, "review 1 ended Unreadable", 1 },
+        { new MockSpecReplies { Reply = "BLOCKED a decision" }, "BLOCKED a decision", 0 },
         {
-            new MockAnswers { FixReply = "BLOCKED a choice", Review = MockReviewedRun.FindsFault },
+            new MockSpecReplies { FixReply = "BLOCKED a choice", Review = MockReviewedRun.FindsFault },
             "BLOCKED a choice",
             1
         },
         {
-            new MockAnswers { FixReply = "BLOCKED a choice", Review = MockReviewedRun.FindsSomethingSmall },
+            new MockSpecReplies { FixReply = "BLOCKED a choice", Review = MockReviewedRun.FindsSomethingSmall },
             "BLOCKED a choice",
             1
         },
-        { new MockAnswers { Spec = "" }, "the run failed: NoSpec", 0 },
+        { new MockSpecReplies { Spec = "" }, "the run failed: NoSpec", 0 },
     };
 
     [Theory]
     [MemberData(nameof(Refusals))]
     public async Task Assert_4_reviews_not_clean_a_blocked_reply_or_no_file_store_nothing(
-        MockAnswers answers,
+        MockSpecReplies answers,
         string why,
         int reviews)
     {
-        (_reply, _fixReply, _review, _spec) = (answers.Reply, answers.FixReply, answers.Review, answers.Spec);
+        _answers = answers;
 
         await AssertNothingStoredAsync(why);
 
@@ -185,10 +177,10 @@ public sealed class ReferenceSpecTests : IDisposable
     [Fact]
     public async Task Assert_a_later_call_for_a_ticket_without_a_spec_starts_anew()
     {
-        _review = MockReviewedRun.FindsFault;
+        _answers = _answers with { Review = MockReviewedRun.FindsFault };
         await CreateAsync();
         int sessions = _sessions.Requests.Count;
-        _review = MockReviewedRun.FindsNothing;
+        _answers = _answers with { Review = MockReviewedRun.FindsNothing };
 
         bool isDone = await CreateAsync();
 
@@ -228,16 +220,17 @@ public sealed class ReferenceSpecTests : IDisposable
     [Fact]
     public async Task Assert_design_slices_and_plan_are_not_stored()
     {
-        _spec = "# Late fee\r\n\r\n## Description\r\nThe fee.\r\n\r\n## Design\r\nA class.\r\n```sh\r\n"
-            + "# run it\r\n```\r\n```dotnet test``` runs it.\r\n### Parts\r\nMore.\r\n"
-            + "## Scope\r\nThe fee.\r\n## Slices\r\n- one\r\n## Acceptance criteria\r\n- [ ] 1. It is 50.\r\n"
-            + "## Plan\r\nSteps.\r\n";
+        const string design = "## Design\r\nA class.\r\n````md\r\n```\r\n## inside\r\n```\r\n````\r\n"
+            + "```sh\r\n# run it\r\n```\r\n```dotnet test``` runs it.\r\n### Parts\r\nMore.\r\n";
+        const string rest = "## Scope\r\nThe fee.\r\n## Slices\r\n- one\r\n"
+            + "## Acceptance criteria\r\n- [ ] 1. It is 50.\r\n```text\r\n50\r\n```\r\n## Plan\r\nSteps.\r\n";
+        _answers = _answers with { Spec = "# Late fee\r\n\r\n## Description\r\nThe fee.\r\n\r\n" + design + rest };
 
         await CreateAsync();
 
         Assert.Equal(
             "# Late fee\n\n## Description\nThe fee.\n\n## Scope\nThe fee.\n## Acceptance criteria\n"
-            + "- [ ] 1. It is 50.\n",
+            + "- [ ] 1. It is 50.\n```text\n50\n```\n",
             await ReadSpecAsync());
     }
 
@@ -338,16 +331,16 @@ public sealed class ReferenceSpecTests : IDisposable
         bool isFix = request.ResumeId.Length > 0;
         string name = Directory.EnumerateDirectories(Path.Combine(request.Folder, "specs")).Single();
         string file = Path.Combine(name, "spec.md");
-        TestFile.Write(file, isFix ? File.ReadAllText(file) + "Fixed.\n" : _spec);
+        TestFile.Write(file, isFix ? File.ReadAllText(file) + "Fixed.\n" : _answers.Spec);
         return MockReviewedRun.Finish(
             session: MockReviewedRun.WriterSession,
             model: request.ExactModel,
-            reply: isFix ? _fixReply : _reply);
+            reply: isFix ? _answers.FixReply : _answers.Reply);
     }
 
     private Finished AnswerAsReviewer(SessionRequest request) =>
         MockReviewedRun.Finish(
             session: "review",
             model: request.ExactModel,
-            reply: _reviews.TryDequeue(out string? review) ? review : _review);
+            reply: _reviews.TryDequeue(out string? review) ? review : _answers.Review);
 }
