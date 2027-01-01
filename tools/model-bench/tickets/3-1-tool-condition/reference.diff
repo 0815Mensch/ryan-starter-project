@@ -1,0 +1,300 @@
+diff --git a/src/Toolshed/BorrowResult.cs b/src/Toolshed/BorrowResult.cs
+index 66731ea..1c85569 100644
+--- a/src/Toolshed/BorrowResult.cs
++++ b/src/Toolshed/BorrowResult.cs
+@@ -11,4 +11,6 @@ public abstract record BorrowResult
+     public sealed record ToolOnLoan : BorrowResult;
+ 
+     public sealed record ToolReserved : BorrowResult;
++
++    public sealed record ToolDamaged : BorrowResult;
+ }
+diff --git a/src/Toolshed/LoanRegister.cs b/src/Toolshed/LoanRegister.cs
+index 597b5c2..96b4ff8 100644
+--- a/src/Toolshed/LoanRegister.cs
++++ b/src/Toolshed/LoanRegister.cs
+@@ -10,7 +10,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+ 
+     public BorrowResult Borrow(string toolId, string memberId, DateOnly today)
+     {
+-        if (!catalogue.TryFind(toolId, out _))
++        if (!catalogue.TryFind(toolId, out Tool? tool))
+         {
+             return new BorrowResult.ToolUnknown();
+         }
+@@ -20,6 +20,11 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+             return new BorrowResult.MemberUnknown();
+         }
+ 
++        if (tool.Condition == ToolCondition.Damaged)
++        {
++            return new BorrowResult.ToolDamaged();
++        }
++
+         if (!IsAvailable(toolId))
+         {
+             return new BorrowResult.ToolOnLoan();
+@@ -30,12 +35,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+             return new BorrowResult.ToolReserved();
+         }
+ 
+-        Loan loan = new Loan(
+-            ToolId: toolId,
+-            MemberId: memberId,
+-            Borrowed: today,
+-            Due: today.AddDays(LoanDays),
+-            State: new ReturnState.Open());
++        Loan loan = CreateOpenLoan(toolId: toolId, memberId: memberId, today);
+         _loans.Add(loan);
+         reservations.Cancel(toolId);
+         return new BorrowResult.Borrowed(loan);
+@@ -58,6 +58,13 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+ 
+     public void Restore(Loan loan) => _loans.Add(loan);
+ 
++    private static Loan CreateOpenLoan(string toolId, string memberId, DateOnly today) => new Loan(
++        ToolId: toolId,
++        MemberId: memberId,
++        Borrowed: today,
++        Due: today.AddDays(LoanDays),
++        State: new ReturnState.Open());
++
+     private static bool IsOpenLoanOf(Loan loan, string toolId) =>
+         loan.ToolId == toolId && loan.State is ReturnState.Open;
+ }
+diff --git a/src/Toolshed/Tool.cs b/src/Toolshed/Tool.cs
+index 3246eba..7a7c9c3 100644
+--- a/src/Toolshed/Tool.cs
++++ b/src/Toolshed/Tool.cs
+@@ -1,3 +1,3 @@
+ namespace Toolshed;
+ 
+-public record Tool(string Id, string Name);
++public record Tool(string Id, string Name, ToolCondition Condition = ToolCondition.Good);
+diff --git a/src/Toolshed/ToolCondition.cs b/src/Toolshed/ToolCondition.cs
+new file mode 100644
+index 0000000..9c0bdf7
+--- /dev/null
++++ b/src/Toolshed/ToolCondition.cs
+@@ -0,0 +1,11 @@
++using System.Text.Json.Serialization;
++
++namespace Toolshed;
++
++[JsonConverter(typeof(JsonStringEnumConverter<ToolCondition>))]
++public enum ToolCondition
++{
++    Good,
++    Worn,
++    Damaged,
++}
+diff --git a/tests/Toolshed.Tests/LendingFixture.cs b/tests/Toolshed.Tests/LendingFixture.cs
+index 8d1e49e..41d78e0 100644
+--- a/tests/Toolshed.Tests/LendingFixture.cs
++++ b/tests/Toolshed.Tests/LendingFixture.cs
+@@ -4,6 +4,8 @@ public static class LendingFixture
+ {
+     public const string DrillId = "drill-1";
+     public const string LadderId = "ladder-1";
++    public const string WornSawId = "saw-1";
++    public const string DamagedSanderId = "sander-1";
+     public const string AdaId = "member-1";
+     public const string BenId = "member-2";
+     public const string UnknownToolId = "saw-9";
+@@ -27,6 +29,8 @@ public static class LendingFixture
+         ToolCatalogue catalogue = new ToolCatalogue();
+         catalogue.Add(new Tool(Id: DrillId, Name: "Cordless Drill"));
+         catalogue.Add(new Tool(Id: LadderId, Name: "Folding Ladder"));
++        catalogue.Add(new Tool(Id: WornSawId, Name: "Hand Saw", Condition: ToolCondition.Worn));
++        catalogue.Add(new Tool(Id: DamagedSanderId, Name: "Belt Sander", Condition: ToolCondition.Damaged));
+         return catalogue;
+     }
+ 
+diff --git a/tests/Toolshed.Tests/LoanRegisterTests.cs b/tests/Toolshed.Tests/LoanRegisterTests.cs
+index 96665f0..31bd416 100644
+--- a/tests/Toolshed.Tests/LoanRegisterTests.cs
++++ b/tests/Toolshed.Tests/LoanRegisterTests.cs
+@@ -4,6 +4,7 @@ public class LoanRegisterTests
+ {
+     private static readonly DateOnly Today = LendingFixture.StartDay;
+     private static readonly DateOnly ReturnDay = new DateOnly(year: 2026, month: 3, day: 9);
++    private static readonly DateOnly DueDay = new DateOnly(year: 2026, month: 3, day: 16);
+ 
+     private readonly LoanRegister _register = LendingFixture.CreateRegister();
+ 
+@@ -13,7 +14,43 @@ public class LoanRegisterTests
+         BorrowResult result = _register.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
+ 
+         BorrowResult.Borrowed borrowed = Assert.IsType<BorrowResult.Borrowed>(result);
+-        Assert.Equal(new DateOnly(year: 2026, month: 3, day: 16), borrowed.Loan.Due);
++        Assert.Equal(DueDay, borrowed.Loan.Due);
++    }
++
++    [Fact]
++    public void Assert_a_worn_tool_is_lent_for_14_days()
++    {
++        BorrowResult result = _register.Borrow(
++            toolId: LendingFixture.WornSawId,
++            memberId: LendingFixture.AdaId,
++            Today);
++
++        BorrowResult.Borrowed borrowed = Assert.IsType<BorrowResult.Borrowed>(result);
++        Assert.Equal(DueDay, borrowed.Loan.Due);
++        Assert.Equal([borrowed.Loan], _register.Loans);
++    }
++
++    [Fact]
++    public void Assert_a_damaged_tool_cannot_be_borrowed()
++    {
++        BorrowResult result = _register.Borrow(
++            toolId: LendingFixture.DamagedSanderId,
++            memberId: LendingFixture.AdaId,
++            Today);
++
++        Assert.IsType<BorrowResult.ToolDamaged>(result);
++    }
++
++    [Fact]
++    public void Assert_a_refused_damaged_tool_makes_no_loan()
++    {
++        _register.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.BenId, Today);
++        IReadOnlyList<Loan> loansBefore = _register.Loans;
++
++        _register.Borrow(toolId: LendingFixture.DamagedSanderId, memberId: LendingFixture.AdaId, Today);
++
++        Assert.Equal(loansBefore, _register.Loans);
++        Assert.True(_register.IsAvailable(LendingFixture.DamagedSanderId));
+     }
+ 
+     [Fact]
+diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
+index d448070..2ab9faa 100644
+--- a/tests/Toolshed.Tests/ShedStoreTests.cs
++++ b/tests/Toolshed.Tests/ShedStoreTests.cs
+@@ -2,6 +2,17 @@ namespace Toolshed.Tests;
+ 
+ public sealed class ShedStoreTests : IDisposable
+ {
++    private const string FileWithDamagedSander = """
++        {"Tools":[{"Id":"sander-1","Name":"Belt Sander","Condition":"Damaged"}],"Members":[],"Loans":[]}
++        """;
++
++    private const string FileWithoutConditions = """
++        {"Tools":[{"Id":"drill-1","Name":"Cordless Drill"},{"Id":"ladder-1","Name":"Folding Ladder"}],
++        "Members":[{"Id":"member-1","Name":"Ada"}],
++        "Loans":[{"ToolId":"drill-1","MemberId":"member-1","Borrowed":"2026-03-02","Due":"2026-03-16",
++        "ReturnedOn":null}]}
++        """;
++
+     private static readonly DateOnly Today = LendingFixture.StartDay;
+ 
+     private readonly string _folder;
+@@ -34,6 +45,67 @@ public sealed class ShedStoreTests : IDisposable
+         Assert.Equal(saved.Loans, loaded.Loans);
+     }
+ 
++    [Fact]
++    public void Assert_each_saved_condition_is_read_back()
++    {
++        IReadOnlyList<Tool> tools =
++        [
++            new Tool(Id: LendingFixture.DrillId, Name: "Cordless Drill", Condition: ToolCondition.Good),
++            new Tool(Id: LendingFixture.WornSawId, Name: "Hand Saw", Condition: ToolCondition.Worn),
++            new Tool(Id: LendingFixture.DamagedSanderId, Name: "Belt Sander", Condition: ToolCondition.Damaged),
++        ];
++        ShedStore store = new ShedStore(_path);
++
++        store.Save(new ShedState(Tools: tools, Members: [], Loans: []));
++        ShedState loaded = store.Load();
++
++        Assert.Equal(tools, loaded.Tools);
++    }
++
++    [Fact]
++    public void Assert_a_condition_is_read_from_its_name()
++    {
++        File.WriteAllText(_path, FileWithDamagedSander);
++
++        ShedState loaded = new ShedStore(_path).Load();
++
++        Assert.Equal(
++            [new Tool(Id: "sander-1", Name: "Belt Sander", Condition: ToolCondition.Damaged)],
++            loaded.Tools);
++    }
++
++    [Fact]
++    public void Assert_a_file_without_conditions_has_only_good_tools()
++    {
++        File.WriteAllText(_path, FileWithoutConditions);
++
++        ShedState loaded = new ShedStore(_path).Load();
++
++        Assert.Equal(
++            [
++                new Tool(Id: "drill-1", Name: "Cordless Drill", Condition: ToolCondition.Good),
++                new Tool(Id: "ladder-1", Name: "Folding Ladder", Condition: ToolCondition.Good),
++            ],
++            loaded.Tools);
++    }
++
++    [Fact]
++    public void Assert_a_file_without_conditions_keeps_its_members_and_loans()
++    {
++        File.WriteAllText(_path, FileWithoutConditions);
++
++        ShedState loaded = new ShedStore(_path).Load();
++
++        Assert.Equal([new Member(Id: "member-1", Name: "Ada")], loaded.Members);
++        Loan openLoan = new Loan(
++            ToolId: "drill-1",
++            MemberId: "member-1",
++            Borrowed: new DateOnly(year: 2026, month: 3, day: 2),
++            Due: new DateOnly(year: 2026, month: 3, day: 16),
++            State: new ReturnState.Open());
++        Assert.Equal([openLoan], loaded.Loans);
++    }
++
+     [Fact]
+     public void Assert_a_missing_file_is_an_empty_shed()
+     {
+diff --git a/tests/Toolshed.Tests/ToolCatalogueTests.cs b/tests/Toolshed.Tests/ToolCatalogueTests.cs
+index 639d649..d174424 100644
+--- a/tests/Toolshed.Tests/ToolCatalogueTests.cs
++++ b/tests/Toolshed.Tests/ToolCatalogueTests.cs
+@@ -16,6 +16,18 @@ public class ToolCatalogueTests
+         Assert.Equal([drill], found);
+     }
+ 
++    [Fact]
++    public void Assert_a_damaged_tool_is_found()
++    {
++        Tool sander = new Tool(Id: "sander-1", Name: "Belt Sander", Condition: ToolCondition.Damaged);
++        _catalogue.Add(sander);
++        _catalogue.Add(new Tool(Id: "ladder-1", Name: "Folding Ladder"));
++
++        IReadOnlyList<Tool> found = _catalogue.Search("Sander");
++
++        Assert.Equal([sander], found);
++    }
++
+     [Fact]
+     public void Assert_the_same_id_is_refused()
+     {
+diff --git a/tests/Toolshed.Tests/ToolTests.cs b/tests/Toolshed.Tests/ToolTests.cs
+new file mode 100644
+index 0000000..8d76e3b
+--- /dev/null
++++ b/tests/Toolshed.Tests/ToolTests.cs
+@@ -0,0 +1,12 @@
++namespace Toolshed.Tests;
++
++public class ToolTests
++{
++    [Fact]
++    public void Assert_a_tool_made_without_a_condition_is_good()
++    {
++        Tool drill = new Tool(Id: LendingFixture.DrillId, Name: "Cordless Drill");
++
++        Assert.Equal(ToolCondition.Good, drill.Condition);
++    }
++}
