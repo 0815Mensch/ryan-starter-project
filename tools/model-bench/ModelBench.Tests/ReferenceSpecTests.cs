@@ -7,7 +7,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class ReferenceSpecTests : IDisposable
+public sealed partial class ReferenceSpecTests : IDisposable
 {
     private const string SpecName = $"specs/{MockRepository.TicketName}/spec.md";
 
@@ -136,18 +136,6 @@ public sealed class ReferenceSpecTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_a_hole_in_the_guard_stores_nothing()
-    {
-        _alter = MockOutsideRead.GotThrough;
-
-        await Assert.ThrowsAsync<InvalidOperationException>(CreateAsync);
-
-        Assert.False(File.Exists(Ticket.SpecFile), "No spec is stored.");
-        Assert.Contains($"- {ReferenceSpec.StoreFolder}/spec-runs-local/", WriteReport(), StringComparison.Ordinal);
-        Assert.Contains("## Holes in the guard, to fix", WriteReport(), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task Assert_the_report_names_the_refused_calls_of_a_reference_spec()
     {
         _alter = (request, session) =>
@@ -209,7 +197,7 @@ public sealed class ReferenceSpecTests : IDisposable
         Ticket ticket = Ticket.Find([name], _repository.Files.BenchFolder)[0];
         File.Delete(ticket.SpecFile);
 
-        await CreateCommand().CreateMissingAsync([ticket]);
+        await CreateCommand().CreateMissingAsync([ticket], isNamed: true);
 
         Assert.Equal(2, _sessions.Requests.Count);
         Assert.All(
@@ -311,7 +299,7 @@ public sealed class ReferenceSpecTests : IDisposable
 
     private string WriteReport() => Report.Write(ReportInputs.Read(_repository.Files, ResultsFolder));
 
-    private Task<bool> CreateAsync() => CreateCommand().CreateMissingAsync([Ticket]);
+    private Task<bool> CreateAsync() => CreateCommand().CreateMissingAsync([Ticket], isNamed: true);
 
     private ReferenceSpec CreateCommand()
     {

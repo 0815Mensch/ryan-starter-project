@@ -30,4 +30,29 @@ public sealed partial class CleanFindingChecksTests
         Assert.DoesNotContain("diff --git ", prompt, StringComparison.Ordinal);
         Assert.False(Judge(review).IsUnjudged);
     }
+
+    [Fact]
+    public async Task Assert_the_judge_of_a_clean_spec_gets_the_rule_texts_its_review_judged_by()
+    {
+        MockPlantedSpecs.Write(_ticket);
+        ReviewResult review = MockReviewResults.CreateOfSpec(_repository.Files, _ticket, Clean, Finding) with
+        {
+            JudgedBy = ReviewRules.ReadForSpec(_repository.Files),
+        };
+        ReviewStore.OfSpecReviews(ResultsFolder).Save(review);
+
+        await CheckAsync();
+
+        string prompt = Assert.Single(_sessions.Requests).Prompt;
+        Assert.All(
+            [
+                "Rules of .claude/skills/review-pass/SKILL.md.",
+                "Rules of .claude/skills/review-pass/kinds.md.",
+            ],
+            rule => Assert.Contains(rule, prompt, StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            "Rules of .claude/skills/coding-guidelines/SKILL.md.",
+            prompt,
+            StringComparison.Ordinal);
+    }
 }
