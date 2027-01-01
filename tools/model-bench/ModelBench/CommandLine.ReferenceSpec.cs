@@ -6,6 +6,8 @@ namespace ModelBench;
 
 public sealed partial class CommandLine
 {
+    private const string ReferenceSpecFlag = "--reference-spec";
+
     private async Task<ExitCode> CreateReferenceSpecsAsync(RunCommand command, RepositoryFiles files)
     {
         ResultStore store = new ResultStore(Path.Combine(command.ResultsFolder, ReferenceSpec.StoreFolder));
