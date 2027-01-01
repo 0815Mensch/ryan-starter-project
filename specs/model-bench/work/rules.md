@@ -211,6 +211,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Each change, the reference too, is scored in 3 groups. A ticket's changes are dealt into groups in 3 rounds, each round shuffled anew, and each group gets its letters anew.
 - A change's score is the mean of its 3 scores. Each is stored on its own, as one file.
 - Every score the reference gets in any group is stored, and its score is the mean of all of them.
+- Only scores of one judge model make up a mean: the model of `<hash of the change>.json`, which a call writes over first, so it holds the newest. A change counts only when its model is that of the reference or the approved spec.
 - A call makes only the missing scores: what an earlier, stopped call stored is kept. A score of one group stored before counts as one of the 3.
 - Until a change and the reference both have 3, the change counts as not scored, in the report and the finals.
 
