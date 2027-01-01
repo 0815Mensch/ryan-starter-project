@@ -1,5 +1,6 @@
 using ModelBench.Authoring;
 using ModelBench.Copies;
+using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
@@ -83,6 +84,14 @@ public sealed class SpecReportTests : IDisposable
 
         Assert.Equal(["none (0 of 1 scored)"], ReportColumns.Read(part, "Mean score of scored runs"));
     }
+
+    [Fact]
+    public Task Assert_the_mean_holds_no_score_of_another_judge_effort() =>
+        AssertNoScoreCountsAfterAsync(score => score with { JudgeEffort = "older effort" });
+
+    [Fact]
+    public Task Assert_the_mean_holds_no_score_of_other_prompt_words() =>
+        AssertNoScoreCountsAfterAsync(score => score with { FrameHash = "older frame" });
 
     [Fact]
     public async Task Assert_a_spec_run_of_a_changed_ticket_is_left_out_and_said()
@@ -179,6 +188,17 @@ public sealed class SpecReportTests : IDisposable
 
     private static string[] ReadTokens(string part, string header) =>
         ReportColumns.Read(part[part.IndexOf("### Tokens per spec run", StringComparison.Ordinal)..], header);
+
+    private async Task AssertNoScoreCountsAfterAsync(Func<SpecScore, SpecScore> change)
+    {
+        _scoring.AddSpecRun(Tidy);
+        await _scoring.RunCommandAsync("--judge");
+        _scoring.RewriteSpecScores(change);
+
+        string part = await ReadSpecPartAsync();
+
+        Assert.Equal(["none (0 of 1 scored)"], ReportColumns.Read(part, "Mean score of scored runs"));
+    }
 
     private async Task<string> ReadSpecPartAsync() => ReadPart(await ReadReportAsync());
 

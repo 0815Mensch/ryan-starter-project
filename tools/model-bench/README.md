@@ -120,7 +120,7 @@ This writes the `spec.md` of each ticket that has none, of all tickets or those 
 
 Fable at high effort writes the spec [with skills](#with-skills) as a continuous worker, its own reviews in subagents included, with the brief of [the spec test](#the-spec-test) and these limits: the spec has only Description, Scope and Acceptance criteria, and names no file, class or method that neither the ticket nor the project has. For a ticket of tier 5 it also names no cause of the bug. After its reply, fresh Fable sessions at high effort review the spec, with the skills and the same limits, at most 4 times, and the writer fixes in between.
 
-The spec is stored in the ticket's folder, without any `## Design`, `## Slices` or `## Plan` part, only if all of this holds:
+The spec is stored in the ticket's folder, without its design, slices and plan parts (as under [Score the specs](#score-the-specs)), only if all of this holds:
 
 1. The writer never replied `BLOCKED`, wrote a spec, and its run did not fail.
 2. A review, at the latest the fourth, ends with `Verdict: Clean`. The writer then fixes its Minor findings once, and no review follows.
@@ -550,22 +550,22 @@ A judge scores each passing change from 1 to 5 against a solution it would accep
 It sees judge.md, the ticket, after it the ticket's approved spec (`spec.md`), and at most 4 changes under the letters A to D: the ticket's reference and up to 3 others, in a random order. It is not told which one is the reference, and it sees no setup. Of each change it sees only what concerns `src/` and `tests/`, so the specs a run with skills wrote cannot give it away: the diff, then every file the change touches there, whole, as it is after it (a deleted file and a link are only in the diff).
 
 - Scored are the passing runs of the ticket as it is now, from every build place. A ticket without a `reference.diff` or a `spec.md` is left out and named.
-- Equal changes share one score. A score is kept in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the approved spec, the reference and judge.md, and the judge's model and session. It is made again only if one of the first five or the model changes.
+- Equal changes share one score. A score is kept in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the approved spec, the reference, judge.md and the fixed words of the judge's prompt around them, and the judge's model, effort and session. It is made again only if one of these, the session aside, changes.
 - The reference is in every group and gets its score from its first one.
 - An answer that does not score every letter exactly once stores nothing for that group. The command goes on and ends with a failure.
 - A usage limit or a failed session stops the command, which does not wait. Give it again later: what is scored stays.
 
-After a new Fable model, run `--judge` again before `--report`: the report shows a change's score only if the same model scored its reference.
+After a new Fable model, a new judge effort or new fixed words in the judge's prompt, run `--judge` again before `--report`: the report shows a change's score only if the same model scored its reference, and both were scored with the current effort and words.
 
 ## Score the specs
 
 After the changes, `--judge` scores the specs of the spec test from 1 to 5, by the rubric of [judge-spec.md](judge-spec.md). The judge is `fable@high` with no tools, as for the changes.
 
-It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: the ticket's approved spec and up to 3 others, in a random order. It is not told which one is the approved spec, or that one is, and it sees no setup. Each spec, the approved one too, is shown without its `## Design`, `## Slices` and `## Plan` parts, as those could show the setup; everything else is as written.
+It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: the ticket's approved spec and up to 3 others, in a random order. It is not told which one is the approved spec, or that one is, and it sees no setup. Each spec, the approved one too, is shown without its design, slices and plan parts, as those could show the setup: a `##` heading whose first word is Design, Slices or Plan, in any case (`## Plan (short)` too), and what follows it up to the next `#` or `##` heading outside a code block. Everything else is as written.
 
 - Scored are the specs of the spec runs that did not fail, on the ticket, its `start.diff` and project as they are now, from every build place. A failed run is not judged, even if it left a spec.
 - The specs of a ticket without a `spec.md` are left out and named.
-- Specs that are equal as shown share one score, the approved spec's too. A score is kept in `scores/spec-test/<ticket>/` of the results folder with the hashes of the spec as shown, the ticket, the approved spec and judge-spec.md, and the judge's model and session. It is made again only if one of the first four or the model changes.
+- Specs that are equal as shown share one score, the approved spec's too. A score is kept in `scores/spec-test/<ticket>/` of the results folder with the hashes of the spec as shown, the ticket, the approved spec, judge-spec.md and the fixed words of the judge's prompt around them, and the judge's model, effort and session. It is made again only if one of these, the session aside, changes.
 - The approved spec is in every group and gets its score from its first one.
 - An unreadable answer, a usage limit and a failed session do what they do for the changes. A stop while the changes are scored starts no session for the specs.
 
@@ -662,7 +662,7 @@ With stored spec runs a part "Spec test" follows. It adds nothing to the tables 
 | Runs made | Stored spec runs |
 | Runs with a spec | Those that did not fail |
 | Failures | Runs per failure reason |
-| Mean score of scored runs | The mean [score](#score-the-specs) of the runs with a spec that have one, with how many have one: `4.50 (8 of 9 scored)`. A failed or unscored run is not in it. A score counts only if the same model scored the approved spec: after a new Fable model, run `--judge` again before `--report` |
+| Mean score of scored runs | The mean [score](#score-the-specs) of the runs with a spec that have one, with how many have one: `4.50 (8 of 9 scored)`. A failed or unscored run is not in it. A score counts only if the same model scored the approved spec, both with the current effort and prompt words: after a new Fable model, effort or wording, run `--judge` again before `--report` |
 | Spec review not finished | Runs in which no review of the kind `spec` ran and [finished](#with-skills) |
 | Runs with refused calls | Runs with a [stopped call](#paths-outside-its-folder) |
 | Review method, Reviews | As for the runs |

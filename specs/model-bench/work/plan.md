@@ -2951,9 +2951,29 @@ Assert_a_check_stored_without_an_answer_is_asked_again()
 - [ ] **Step 4:** README, "Match the findings", "Check the findings on the clean case" and the columns of "The report".
 - [ ] **Step 5:** commit `SFGR-684: Sharper finding judges`.
 
+## SFGR-688: the spec judge sees no design notes, scores follow the judge setup
+
+### Task 90: One rule for left out parts, and the judge setup in a score's basis (criteria 14 and 51)
+
+A small change: this task is its short plan.
+
+The user approved the changed criteria 14 and 51 on 1 Jan 2027, with the scores of code changes following the prompt's fixed words and the judge's effort too.
+
+**Files:**
+- Modify: `ModelBench/Judging/{ShownSpec,ShownChange,Score,SpecScore,ScoringBasis,Judge,SpecJudge,JudgeSession}.cs`, `ModelBench/Authoring/ReferenceSpec.cs`, `README.md`
+- Create: `ModelBench/Judging/PromptFrame.cs`
+- Test: `SpecJudgeTests.cs`, `ReferenceSpecTests.cs`, `JudgeTests.cs` (and its `.Spec.cs`), `FinalsReportTests.cs`, `Mocks/MockScoring.cs`
+
+**Design:**
+- One rule says which parts of a spec are left out, in `ShownSpec`, used by the spec judge and by `--reference-spec`: a part under a `##` heading whose first word is Design, Slices or Plan, in any case, up to the next `#` or `##` heading outside a code fence. `## Planning` and `## Plan-limit errors` are kept.
+- A stored score, of a change and of a spec, also holds the judge's effort and a hash of the prompt's fixed words. The hash is made from the prompt as it is written, with fixed placeholders for the texts, so no number has to be raised by hand. A score stored without the two is made again.
+
+- [x] **Step 1:** One rule for the left out parts (criteria 49 and 51), failing tests first.
+- [x] **Step 2:** Effort and fixed words in the basis of both scores (criteria 14 and 51), failing tests first.
+
 ## SFGR-685: the judge's score in the writing leaderboard
 
-### Task 90: Counted runs, then the score, then tokens (criterion 57)
+### Task 91: Counted runs, then the score, then tokens (criterion 57)
 
 **Files:**
 - Modify: `Judging/WritingLeaderboard.cs`, `Judging/Report.cs`, `WritingLeaderboardTests.cs`, `../README.md`

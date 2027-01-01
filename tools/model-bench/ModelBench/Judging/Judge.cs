@@ -87,19 +87,9 @@ public sealed class Judge(
 
     private JudgeCall PlanCall(TicketChanges ticket, ScoringGroup<ShownChange> group)
     {
-        string prompt = group.WritePrompt(
-            opening:
-            [
-                ticket.Basis.Rubric,
-                "# The ticket",
-                ticket.Ticket.Text,
-                "# The approved spec",
-                ticket.Basis.Spec,
-            ],
-            writeHeading: letter => $"## Change {letter}");
         return JudgeCall.Of(
             ticket.Basis.Ticket,
-            prompt,
+            ticket.Basis.WritePrompt(ticket.Ticket.Text, group),
             group,
             (given, judgement) => Save(ticket.Basis, given, judgement));
     }
@@ -122,7 +112,9 @@ public sealed class Judge(
                 DiffHash: points.Member.Change.Hash,
                 ReferenceHash: basis.Reference.Hash,
                 RubricHash: basis.RubricHash,
+                FrameHash: ScoringBasis.FrameHash,
                 JudgeModel: judgement.ModelId,
+                JudgeEffort: JudgeSession.Effort,
                 JudgeSession: judgement.Session.SessionId,
                 Points: points.Points)
             {

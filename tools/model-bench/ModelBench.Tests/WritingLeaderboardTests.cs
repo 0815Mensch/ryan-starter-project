@@ -334,7 +334,9 @@ public sealed class WritingLeaderboardTests
         DiffHash: "diff",
         ReferenceHash: "reference",
         RubricHash: "rubric",
+        FrameHash: "frame",
         JudgeModel: "judge",
+        JudgeEffort: "high",
         JudgeSession: "session",
         Points: points);
 

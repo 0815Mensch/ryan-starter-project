@@ -21,6 +21,8 @@ public sealed partial class JudgeTests : IDisposable
         Reference,
         Rubric,
         JudgeModel,
+        Effort,
+        Frame,
     }
 
     public void Dispose() => _scoring.Dispose();
@@ -195,7 +197,10 @@ public sealed partial class JudgeTests : IDisposable
     [InlineData(Changed.Reference)]
     [InlineData(Changed.Rubric)]
     [InlineData(Changed.JudgeModel)]
-    public async Task Assert_a_change_of_diff_ticket_reference_rubric_or_model_scores_again(Changed changed)
+    [InlineData(Changed.Effort)]
+    [InlineData(Changed.Frame)]
+    public async Task Assert_a_change_of_diff_ticket_reference_rubric_model_effort_or_frame_scores_again(
+        Changed changed)
     {
         _scoring.AddRun(Rough);
         await _scoring.JudgeAsync();
@@ -306,6 +311,28 @@ public sealed partial class JudgeTests : IDisposable
         Assert.Equal(ExitCode.Stopped, judged);
     }
 
+    [Fact]
+    public async Task Assert_the_stored_frame_hash_follows_the_sent_prompt()
+    {
+        string reference = await File.ReadAllTextAsync(
+            _scoring.Ticket.ReferenceDiff,
+            TestContext.Current.CancellationToken);
+        _scoring.AddRun(reference);
+
+        await _scoring.JudgeAsync();
+
+        string frame = Assert.Single(_scoring.Sessions.Requests).Prompt
+            .Replace(MockScoring.Rubric, PromptFrame.Rubric, StringComparison.Ordinal)
+            .Replace(_scoring.Ticket.Text.TrimEnd(), PromptFrame.Ticket, StringComparison.Ordinal)
+            .Replace(_scoring.Ticket.SpecText.TrimEnd(), PromptFrame.Spec, StringComparison.Ordinal)
+            .Replace(CodeChange.Of(reference).Text.TrimEnd(), PromptFrame.Scored, StringComparison.Ordinal)
+            .Replace(
+                ShowFeeFile($"// {MockScoring.ReferenceLine}"),
+                ShowFile(PromptFrame.Path, PromptFrame.Scored),
+                StringComparison.Ordinal);
+        Assert.Equal(CodeChange.HashText(frame), Assert.Single(_scoring.ReadScores()).FrameHash);
+    }
+
     private void ChangeScoringInput(Changed changed)
     {
         switch (changed)
@@ -322,6 +349,12 @@ public sealed partial class JudgeTests : IDisposable
                 break;
             case Changed.Rubric:
                 _scoring.WriteBenchFile(file: "judge.md", text: "A stricter rubric.");
+                break;
+            case Changed.Effort:
+                _scoring.RewriteScores(score => score with { JudgeEffort = "low" });
+                break;
+            case Changed.Frame:
+                _scoring.RewriteScores(score => score with { FrameHash = "older frame" });
                 break;
             default:
                 _scoring.JudgeModel = "claude-fable-6";

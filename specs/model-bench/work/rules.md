@@ -207,7 +207,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Its prompt holds the ticket and, after it, the approved spec, so that what the spec decided is not scored as unasked.
 - It sees only the changes under `src/` and `tests/`, so that specs and notes do not show the setup.
 - With each change's diff it gets, under the same letter, the files under `src/` and `tests/` that the change touches, whole, as they are after it, every line indented by four spaces. A deleted file and a link are only in the diff, and so is a file behind a linked folder.
-- Each score is stored with its judge session, judge model, diff, ticket, approved spec, reference and rubric, and is scored again only when one of these changed.
+- Each score is stored with its judge session, judge model, the judge's effort, diff, ticket, approved spec, reference, rubric and the fixed words of its prompt (its headings, and the tags and indent around each touched file), and is scored again when one of these changed, the judge session aside.
 
 **15.**
 
@@ -286,9 +286,10 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Given `--judge`, then after the code scores Fable at high effort scores the current specs of the spec test, per ticket in groups of at most 4 that always include the ticket's approved spec, under random letters, as criterion 14 groups changes with the reference.
 - The judge is not told which spec is the approved one, or that one is.
 - Its prompt is `tools/model-bench/judge-spec.md` (the rubric of the spec), the ticket and the specs.
-- Each spec, the approved one too, is shown without its `## Design`, `## Slices` and `## Plan` parts, everything else as written: those parts could show the setup.
+- Each spec, the approved one too, is shown without its `## Design`, `## Slices` and `## Plan` parts, everything else as written: those parts could show the setup. A heading counts by its first word, in any case, so `## Plan (short)` is left out too; `--reference-spec` (criterion 49) leaves the same parts out of what it stores.
 - A wording or an order is no error.
-- The answer is one line per letter, as for code. A score is stored with its judge session, judge model, the spec as shown, ticket, approved spec and rubric, under `bench-results/scores/`; the approved spec's score too.
+- The answer is one line per letter, as for code. A score is stored with its judge session, judge model, the spec as shown, ticket, approved spec, rubric, the judge's effort and the fixed words of its prompt (headings and the sentence about them), under `bench-results/scores/`; the approved spec's score too.
+- It is scored again when one of these changed, the judge session aside.
 
 **52.**
 

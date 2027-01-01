@@ -9,7 +9,9 @@ public sealed record Score(
     string DiffHash,
     string ReferenceHash,
     string RubricHash,
+    string FrameHash,
     string JudgeModel,
+    string JudgeEffort,
     string JudgeSession,
     int Points)
 {
