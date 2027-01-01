@@ -43,6 +43,7 @@ public sealed partial class CommandLine(
         modelbench {JudgeFlag} [options]
         modelbench {SelfTestFlag} [--ticket <name>]... [options]
         modelbench {ReferenceFlag} [--ticket <name>]... [options]
+        modelbench {ReferenceSpecFlag} [--ticket <name>]... [options]
         modelbench {SpecTestFlag} <setup>... [--ticket <name>]... [--repeats <n>] [options]
         modelbench {RegradeFlag} [options]
         modelbench {LaunchCheck.Option}
@@ -57,6 +58,7 @@ public sealed partial class CommandLine(
           {ReviewCall.Option} <list>   the review test: each model, such as haiku,gpt-oss:20b, reviews every case
                                  with skills, and without them only if it fails nearly everything
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
+          {ReferenceSpecFlag}       let Fable write the spec.md of the tickets that have none, all or those named
           {SpecTestFlag}            the spec test: each setup, with +skills or +skills-continuous, writes a spec of each
                                  ticket, all or those named; no code is built or graded
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
@@ -73,8 +75,7 @@ public sealed partial class CommandLine(
           --builds <place>       where builds and tests run: sandbox (usual), local or bwrap (bubblewrap,
                                  on Linux)
           --results <folder>     where results are kept, a folder named {ResultStore.FolderName}
-          {JudgeFlag}                score the current passing changes, references and the specs of
-                                 the spec test, match review findings
+          {JudgeFlag}                score passing changes, references and spec-test specs, match review findings
           --report               tables of the stored results, also saved there as {Report.FileName}
         """;
 
@@ -139,6 +140,7 @@ public sealed partial class CommandLine(
                 JudgeFlag => WithTask(command, BenchTask.Judge),
                 ReferenceFlag => WithTask(command, BenchTask.Reference),
                 SpecTestFlag => WithTask(command, BenchTask.SpecTest),
+                ReferenceSpecFlag => WithTask(command, BenchTask.ReferenceSpec),
                 _ when argument.StartsWith("--", StringComparison.Ordinal) =>
                     ValueOptions.Apply(command, argument, left),
                 _ => command with { Setups = [.. command.Setups, Setup.Parse(argument)] },
@@ -158,9 +160,9 @@ public sealed partial class CommandLine(
                 return await RehearseAsync(RehearsalCall.Read(arguments), files);
             }
 
-            if (arguments.Contains(ReviewCall.Option))
+            if (IsReviewTestCall(arguments))
             {
-                return await RunReviewTestAsync(ReviewCall.Read(arguments), files);
+                return await RunEitherReviewTestAsync(arguments, files);
             }
 
             return arguments is [LaunchCheck.Option]
@@ -189,6 +191,7 @@ public sealed partial class CommandLine(
             BenchTask.Regrade => await RegradeAsync(command, files),
             BenchTask.Reference => await CreateReferencesAsync(command, files),
             BenchTask.SpecTest => await RunSpecTestAsync(command, files),
+            BenchTask.ReferenceSpec => await CreateReferenceSpecsAsync(command, files),
             BenchTask.Judge => await new JudgeRun(files, sessions, resolveModelAsync, output).RunAsync(command),
             _ => await RunSetupsAsync(command, files, stage),
         };
@@ -204,8 +207,8 @@ public sealed partial class CommandLine(
         command.Task is BenchTask.Runs || command.Task == task
             ? command with { Task = task }
             : throw new FormatException(
-                $"--report, {JudgeFlag}, {ReferenceFlag}, {RegradeFlag}, {SelfTestFlag} and {SpecTestFlag} "
-                + "cannot be used together.");
+                $"--report, {JudgeFlag}, {ReferenceFlag}, {ReferenceSpecFlag}, {RegradeFlag}, {SelfTestFlag} and "
+                + $"{SpecTestFlag} cannot be used together.");
 
     private static IReadOnlyList<Ticket> SelectTickets(RunCommand command, RepositoryFiles files) =>
         command.TicketNames.Count == 0
@@ -223,20 +226,6 @@ public sealed partial class CommandLine(
     };
 
     private SandboxProgram CreateSandboxProgram() => new SandboxProgram(SandboxProgramName, environment);
-
-    private async Task<ExitCode> ReportAsync(string resultsFolder, RepositoryFiles files)
-    {
-        ReportInputs inputs = ReportInputs.Read(files, resultsFolder);
-        CampaignState campaign = CampaignState.Read(files, inputs.CurrentTicketKeys) with
-        {
-            SpecTicketHashes = inputs.CurrentSpecTicketKeys,
-        };
-        string report = Report.Write(inputs) + campaign.Describe();
-        Directory.CreateDirectory(resultsFolder);
-        await File.WriteAllTextAsync(Path.Combine(resultsFolder, Report.FileName), report);
-        await output.WriteAsync(report);
-        return ExitCode.Done;
-    }
 
     private async Task<ExitCode> RunSelfTestsAsync(RunCommand command, RepositoryFiles files)
     {
@@ -309,15 +298,22 @@ public sealed partial class CommandLine(
         ? new SessionsByModel(claude: sessions, local: models.CreateSessions(files, CreateSandboxProgram()))
         : sessions;
 
-    private async Task<ExitCode> RunReviewTestAsync(ReviewCall call, RepositoryFiles files)
+    private async Task<ExitCode> RunReviewTestAsync(ReviewTestKind kind, ReviewCall call, RepositoryFiles files)
     {
         RunCommand command = ParseArguments(call.Options, files);
         call.ThrowIfNotPossibleIn(command.Builds);
         RunOptions options = CreateOptions(command, files);
-        Ticket.ThrowIfSpecMissing(Ticket.ReadAll(files.BenchFolder).Where(ReviewCases.HasPlanted));
+        List<Ticket> tickets = [.. Ticket.ReadAll(files.BenchFolder).Where(kind.HasCases)];
+        if (tickets.Count == 0 && kind.NoneToReview.Length > 0)
+        {
+            await output.WriteLineAsync(kind.NoneToReview);
+            return ExitCode.Done;
+        }
+
+        Ticket.ThrowIfSpecMissing(tickets);
         using LocalModels models = new LocalModels(ModelServer);
         await ThrowIfContextTooSmallAsync(call.Reviewers, models);
-        IEnumerable<SkillSet> trialSkills = StartCheckRequest.ListTrialSkills(call.Reviewers);
+        IEnumerable<SkillSet> trialSkills = kind.ListTrialSkills(call.Reviewers);
         await ThrowIfStartFailsAsync(command, files, options, trialSkills);
         ReviewBench bench = new ReviewBench(
             Files: files,
@@ -325,9 +321,9 @@ public sealed partial class CommandLine(
             LoadModelAsync: model => models.LoadAsync(model, resolveModelAsync),
             Options: options,
             ResultsFolder: command.ResultsFolder,
-            Time: TimeProvider.System,
+            Time: Time,
             Output: output);
-        ReviewTestResult result = await new ReviewTest(bench).RunAsync(call.Reviewers);
+        ReviewTestResult result = await kind.RunAsync(bench, call.Reviewers);
         return result is ReviewTestResult.Done ? ExitCode.Done : ExitCode.Stopped;
     }
 }

@@ -13,7 +13,7 @@ public static class SpecReport
         new Column<Row>("Runs made", row => Format(row.Runs.Count)),
         new Column<Row>("Runs with a spec", row => Format(row.CountWithSpec())),
         new Column<Row>("Failures", row => ListFailures(row.Runs.Select(run => run.Reason))),
-        new Column<Row>("Mean score", FormatScore),
+        new Column<Row>("Mean score of scored runs", FormatScore),
         new Column<Row>(
             "Spec review not finished",
             row => Format(row.Runs.Count(run => !run.HasFinishedSpecReview))),

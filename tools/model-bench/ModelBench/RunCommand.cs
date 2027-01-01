@@ -20,6 +20,7 @@ public enum BenchTask
     Regrade,
     Judge,
     Reference,
+    ReferenceSpec,
     SpecTest,
 }
 

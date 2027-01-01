@@ -1,3 +1,4 @@
+using ModelBench.Authoring;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
@@ -36,7 +37,7 @@ public sealed class SpecReportTests : IDisposable
         Assert.Equal(["2"], ReportColumns.Read(part, "Tier"));
         Assert.Equal(["2"], ReportColumns.Read(part, "Runs made"));
         Assert.Equal(["2"], ReportColumns.Read(part, "Runs with a spec"));
-        Assert.Equal(["3.00 (2 of 2 scored)"], ReportColumns.Read(part, "Mean score"));
+        Assert.Equal(["3.00 (2 of 2 scored)"], ReportColumns.Read(part, "Mean score of scored runs"));
         Assert.Equal(["1"], ReportColumns.Read(part, "Spec review not finished"));
         Assert.Equal(["continuous"], ReportColumns.Read(part, "Review method"));
         Assert.Equal(["2, 0"], ReportColumns.Read(part, "Reviews"));
@@ -56,7 +57,7 @@ public sealed class SpecReportTests : IDisposable
         Assert.Equal(["2"], ReportColumns.Read(part, "Runs made"));
         Assert.Equal(["1"], ReportColumns.Read(part, "Runs with a spec"));
         Assert.Equal(["TurnCap 1"], ReportColumns.Read(part, "Failures"));
-        Assert.Equal(["4.00 (1 of 1 scored)"], ReportColumns.Read(part, "Mean score"));
+        Assert.Equal(["4.00 (1 of 1 scored)"], ReportColumns.Read(part, "Mean score of scored runs"));
     }
 
     [Fact]
@@ -68,7 +69,7 @@ public sealed class SpecReportTests : IDisposable
 
         string part = await ReadSpecPartAsync();
 
-        Assert.Equal(["4.00 (1 of 2 scored)"], ReportColumns.Read(part, "Mean score"));
+        Assert.Equal(["4.00 (1 of 2 scored)"], ReportColumns.Read(part, "Mean score of scored runs"));
     }
 
     [Fact]
@@ -80,7 +81,7 @@ public sealed class SpecReportTests : IDisposable
 
         string part = await ReadSpecPartAsync();
 
-        Assert.Equal(["none (0 of 1 scored)"], ReportColumns.Read(part, "Mean score"));
+        Assert.Equal(["none (0 of 1 scored)"], ReportColumns.Read(part, "Mean score of scored runs"));
     }
 
     [Fact]
@@ -116,7 +117,7 @@ public sealed class SpecReportTests : IDisposable
     {
         _scoring.AddReferenceSpecRun(run => run with { Flags = [Call] });
         await _scoring.AddHoleAsync(
-            storeFolder: ResultStore.ReferenceSpecsFolder,
+            storeFolder: ReferenceSpec.StoreFolder,
             run: "spec-runs-local/hole-run",
             call: "Write /tmp/x");
 

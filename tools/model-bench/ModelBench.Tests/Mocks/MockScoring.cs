@@ -1,3 +1,4 @@
+using ModelBench.Authoring;
 using ModelBench.Copies;
 using ModelBench.Judging;
 using ModelBench.Running;
@@ -74,7 +75,7 @@ internal sealed class MockScoring : IDisposable
                 with { JudgeModel = model });
 
     public void AddReferenceSpecRun(Func<SpecResult, SpecResult> change) =>
-        new ResultStore(Path.Combine(ResultsFolder, ResultStore.ReferenceSpecsFolder))
+        new ResultStore(Path.Combine(ResultsFolder, ReferenceSpec.StoreFolder))
             .Save(change(CreateSpecResult(++_runs) with { Setup = "fable@high+skills-continuous" }));
 
     public async Task AddHoleAsync(string storeFolder, string run, string call)

@@ -106,10 +106,12 @@ public sealed record CurrentCases(IReadOnlyList<CurrentCase> Cases)
 {
     public static CurrentCases Read(RepositoryFiles files, IReadOnlyList<ReviewResult> reviews)
     {
-        HashSet<string> reviewed = reviews.Select(review => review.Ticket).ToHashSet(StringComparer.Ordinal);
+        ILookup<string, bool> reviewedSpecs =
+            reviews.ToLookup(review => review.Ticket, review => review.IsOfSpec, StringComparer.Ordinal);
         IEnumerable<Ticket> tickets =
-            Ticket.ReadAll(files.BenchFolder).Where(ticket => reviewed.Contains(ticket.Name));
-        return new CurrentCases([.. tickets.SelectMany(ticket => ReadOfTicket(files, ticket))]);
+            Ticket.ReadAll(files.BenchFolder).Where(ticket => reviewedSpecs.Contains(ticket.Name));
+        return new CurrentCases(
+            [.. tickets.SelectMany(ticket => ReadOfTicket(files, ticket, reviewedSpecs[ticket.Name]))]);
     }
 
     public bool TryFind(ReviewResult review, [NotNullWhen(true)] out CurrentCase? current)
@@ -119,10 +121,16 @@ public sealed record CurrentCases(IReadOnlyList<CurrentCase> Cases)
         return current is not null;
     }
 
-    private static IEnumerable<CurrentCase> ReadOfTicket(RepositoryFiles files, Ticket ticket)
+    private static IEnumerable<CurrentCase> ReadOfTicket(
+        RepositoryFiles files,
+        Ticket ticket,
+        IEnumerable<bool> reviewedSpecs)
     {
         RunKey key = new RunKey(Ticket: RunKey.HashTicket(files, ticket), Shared: "");
-        return ReviewCases.Of(ticket).Select(reviewCase => new CurrentCase(
+        IEnumerable<ReviewCase> cases = reviewedSpecs
+            .Distinct()
+            .SelectMany(isOfSpec => isOfSpec ? SpecReviewCases.Of(ticket) : ReviewCases.Of(ticket));
+        return cases.Select(reviewCase => new CurrentCase(
             new CaseName(Ticket: ticket.Name, Case: reviewCase.Name),
             RunKey.ForCase(key, reviewCase).Ticket,
             reviewCase.Defect));
