@@ -68,6 +68,18 @@ internal sealed class MockScoring : IDisposable
         Store.Save(run);
     }
 
+    public void AddReferenceSpecRun(Func<SpecResult, SpecResult> change) =>
+        new ResultStore(Path.Combine(ResultsFolder, ResultStore.ReferenceSpecsFolder))
+            .Save(change(CreateSpecResult(++_runs) with { Setup = "fable@high+skills-continuous" }));
+
+    public async Task AddHoleAsync(string storeFolder, string run, string call)
+    {
+        string store = Path.Combine(ResultsFolder, storeFolder);
+        string runFolder = Path.Combine(store, run);
+        using RunRecord record = new RunRecord(runFolder);
+        await new HoleStore(store).SaveAsync(runFolder, record, [call]);
+    }
+
     public RunResult Add(string diff, Func<RunResult, RunResult> change)
     {
         RunResult run = change(CreatePassed(++_runs));

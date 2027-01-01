@@ -542,7 +542,7 @@ It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: 
 
     dotnet run --project tools/model-bench/ModelBench -- --report
 
-It prints tables of the stored results and saves them as `report.md` in the results folder. Below them it lists, run by run, the [stopped calls](#paths-outside-its-folder) of current runs, reference runs and reviews, and every hole in the guard that is still kept. Runs of a ticket that has changed or is gone are left out and named.
+It prints tables of the stored results and saves them as `report.md` in the results folder. Below them it lists, run by run, the [stopped calls](#paths-outside-its-folder) of current runs, reference runs, reviews, and current spec runs and reference spec runs (under `spec-references/`), and every hole in the guard that is still kept. Runs of a ticket that has changed or is gone are left out and named.
 
 Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
@@ -594,6 +594,20 @@ With stored reviews the report has three more tables. Their rows stand for one s
 | Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet: they count neither as found nor as unmatched |
 
 The third table has the mean tokens of a review by role and model, as the second table of the runs does.
+
+With stored spec runs a part "Spec test" follows. It adds nothing to the tables of the writing test and decides no tier. A row stands for one setup, tier, build place and `Key`. Spec runs of a ticket whose text, `start.diff` or project has changed, or that is gone, are left out and named.
+
+| Column | Meaning |
+|---|---|
+| Runs made | Stored spec runs |
+| Runs with a spec | Those that did not fail |
+| Failures | Runs per failure reason |
+| Mean score | The mean [score](#score-the-specs) of the runs with a spec that have one, with how many have one: `4.50 (8 of 9 scored)`. A score counts only if the same model scored the approved spec: after a new Fable model, run `--judge` again before `--report` |
+| Spec review not finished | Runs in which no review of the kind `spec` ran and [finished](#with-skills) |
+| Runs with refused calls | Runs with a [stopped call](#paths-outside-its-folder) |
+| Review method, Reviews | As for the runs |
+
+A second table under it has the mean tokens of a spec run by role and model, with the line `whole run`.
 
 The cost measures usage. It does not say how much of your limits a run takes. To relate the two, read the limits (`/usage` in Claude Code) before and after one large batch while nothing else uses the account.
 

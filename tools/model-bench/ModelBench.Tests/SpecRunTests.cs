@@ -16,6 +16,10 @@ public sealed partial class SpecRunTests : IDisposable
 
     private const string Continuous = "haiku@low+skills-continuous";
 
+    private const bool SpecReviewFinished = true;
+
+    private const bool SpecReviewUnfinished = false;
+
     private readonly MockRepository _repository = MockRepository.Create("\n");
 
     private readonly List<SessionRequest> _requests = [];
@@ -223,6 +227,27 @@ public sealed partial class SpecRunTests : IDisposable
 
         Assert.Contains("Not logged in", Assert.IsType<Stopped>(outcome).Reason, StringComparison.Ordinal);
         AssertOnlyUnfinished();
+    }
+
+    [Theory]
+    [InlineData("spec", MockReviewedRun.FindsNothing, SpecReviewFinished)]
+    [InlineData("spec", MockReviewedRun.FindsFault, SpecReviewUnfinished)]
+    [InlineData("plan", MockReviewedRun.FindsNothing, SpecReviewUnfinished)]
+    public async Task Assert_a_spec_run_records_whether_its_spec_review_finished(
+        string kind,
+        string verdict,
+        bool isFinished)
+    {
+        _answer = request => MockReviewedRun.AddSubagentCalls(
+            MockReviewedRun.Finish("spec-session", request.ExactModel, "READY"),
+            [$"Read .claude/skills/review-pass/SKILL.md and follow it. Kind: {kind}."],
+            verdict);
+
+        await RunToResultAsync();
+
+        Assert.True(ResultStore.TryReadSpec(RunFolder, out SpecResult? stored));
+        Assert.Equal([kind], stored.ReviewKinds);
+        Assert.Equal(isFinished, stored.HasFinishedSpecReview);
     }
 
     [Theory]

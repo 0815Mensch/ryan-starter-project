@@ -14,9 +14,12 @@ internal static class RunFigures
     private const string WholeTokens = "N0";
 
     public static string ListFailures(IReadOnlyList<RunResult> runs) =>
-        Join(runs
-            .Where(run => run.Reason != FailReason.None)
-            .GroupBy(run => run.Reason)
+        ListFailures(runs.Select(run => run.Reason));
+
+    public static string ListFailures(IEnumerable<FailReason> reasons) =>
+        Join(reasons
+            .Where(reason => reason != FailReason.None)
+            .GroupBy(reason => reason)
             .OrderBy(group => group.Key)
             .Select(group => $"{group.Key} {Format(group.Count())}"));
 

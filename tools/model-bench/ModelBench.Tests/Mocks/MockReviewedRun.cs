@@ -127,6 +127,14 @@ internal sealed class MockReviewedRun : IDisposable
         return MockSessions.Finish(string.Join('\n', events.Select(entry => JsonSerializer.Serialize(entry))));
     }
 
+    public static Finished AddSubagentCalls(Finished finished, IEnumerable<string> prompts, string answer)
+    {
+        IEnumerable<string> calls = prompts
+            .SelectMany((prompt, number) => CreateSubagentCall($"subagent-{number}", prompt, answer))
+            .Select(entry => JsonSerializer.Serialize(entry));
+        return finished with { Output = string.Join('\n', calls.Append(finished.Output)) };
+    }
+
     private ProcessOutcome Answer(SessionRequest request)
     {
         if (request.Role == Role.Reviewer)
@@ -150,13 +158,10 @@ internal sealed class MockReviewedRun : IDisposable
     private Finished FinishFirst(string model)
     {
         Finished finished = Finish(session: WriterSession, model: model, reply: FirstReply, turns: FirstReplyTurns);
-        IEnumerable<string> calls = SubagentPrompts
-            .SelectMany((prompt, number) => CreateSubagentCall($"subagent-{number}", prompt, SubagentAnswer))
-            .Select(entry => JsonSerializer.Serialize(entry));
         string session = FirstLists is LaunchSurface lists
             ? MockLaunch.NameMissingLists(finished.Output, lists)
             : finished.Output;
-        return finished with { Output = string.Join('\n', calls.Append(session)) };
+        return AddSubagentCalls(finished with { Output = session }, SubagentPrompts, SubagentAnswer);
     }
 
     private static object CreateAnswer(string model, string id) =>

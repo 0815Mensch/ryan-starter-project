@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ModelBench.Copies;
+using ModelBench.Judging;
 using ModelBench.Local;
 using ModelBench.Sessions;
 
@@ -111,6 +112,8 @@ public sealed class SpecRun
             LaunchSurfaces = record.Totals.LaunchSurfaces,
             Turns = record.Totals.Turns,
             ServerRequests = record.Totals.ServerRequests,
+            ReviewKinds = [.. record.WriterReviews.Select(review => review.Kind)],
+            HasFinishedSpecReview = WorkflowFollowed.HasFinishedSpecReview(record.WriterReviews),
         };
 
     private static async Task<TicketRunOutcome> KeepAsync(

@@ -15,6 +15,8 @@ public sealed class ResultStore(string resultsFolder)
 
     public const string SpecFile = "spec.md";
 
+    public const string ReferenceSpecsFolder = "spec-references";
+
     private const string WorkFoldersSuffix = ".work-folders";
 
     private static readonly Dictionary<BuildPlace, string> PlaceFolders = new Dictionary<BuildPlace, string>
@@ -65,12 +67,19 @@ public sealed class ResultStore(string resultsFolder)
 
     public string NameRun(string runFolder) => Path.GetRelativePath(resultsFolder, runFolder).Replace('\\', '/');
 
-    public static string Name(RunResult result) => string.Join(
-        '/',
-        PlaceFolders[result.Place],
-        result.Ticket,
-        result.Setup,
-        result.Repeat.ToString(CultureInfo.InvariantCulture));
+    public static string Name(RunResult result) =>
+        NameRun(
+            placeFolder: PlaceFolders[result.Place],
+            ticket: result.Ticket,
+            setup: result.Setup,
+            repeat: result.Repeat);
+
+    public static string Name(SpecResult result) =>
+        NameRun(
+            placeFolder: SpecPlaceFolders[result.Place],
+            ticket: result.Ticket,
+            setup: result.Setup,
+            repeat: result.Repeat);
 
     public HoleStore Holes => new HoleStore(resultsFolder);
 
@@ -100,6 +109,9 @@ public sealed class ResultStore(string resultsFolder)
         .. SpecPlaceFolders.Values.SelectMany(place =>
             ResultFiles.ReadPlace<SpecResult>(resultsFolder, place, TryReadSpec)),
     ];
+
+    private static string NameRun(string placeFolder, string ticket, string setup, int repeat) =>
+        string.Join('/', placeFolder, ticket, setup, repeat.ToString(CultureInfo.InvariantCulture));
 
     private static string CreateEmpty(string folder)
     {

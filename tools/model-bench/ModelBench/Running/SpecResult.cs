@@ -33,6 +33,10 @@ public sealed record SpecResult(
     public int Turns { get; init; }
 
     public int ServerRequests { get; init; }
+
+    public IReadOnlyList<string> ReviewKinds { get; init; } = [];
+
+    public bool HasFinishedSpecReview { get; init; }
 }
 
 public sealed record SpecStored(SpecResult Result) : TicketRunOutcome(

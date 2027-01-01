@@ -70,11 +70,7 @@ public sealed class SpecJudge(
 
     private TicketSpecs ReadSpecs(Ticket ticket, IEnumerable<SpecResult> runs)
     {
-        SpecScoringBasis basis = new SpecScoringBasis(
-            Ticket: ticket.Name,
-            TicketHash: RunKey.HashSpecTestTicket(files, ticket),
-            Approved: ShownSpec.Of(ticket.SpecText),
-            Rubric: files.ReadPrompt(RubricFile));
+        SpecScoringBasis basis = SpecScoringBasis.Read(files, ticket);
         ShownSpec[] specs =
         [
             .. runs

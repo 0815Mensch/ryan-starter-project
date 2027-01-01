@@ -16,8 +16,20 @@ public sealed record ReportInputs(
 
     public IReadOnlyList<RunCalls> Holes { get; init; } = [];
 
+    public IReadOnlyList<SpecResult> SpecRuns { get; init; } = [];
+
+    public IReadOnlyList<SpecResult> ReferenceSpecRuns { get; init; } = [];
+
+    public IReadOnlyDictionary<string, string> CurrentSpecTicketKeys { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
+    public IReadOnlyList<SpecRunScore> SpecScores { get; init; } = [];
+
     public bool IsCurrent(RunResult run) =>
         CurrentTicketKeys.TryGetValue(run.Ticket, out string? key) && key == run.Key.Ticket;
+
+    public bool IsCurrent(SpecResult run) =>
+        CurrentSpecTicketKeys.TryGetValue(run.Ticket, out string? key) && key == run.Key.Ticket;
 
     public static ReportInputs Read(RepositoryFiles files, string resultsFolder)
     {
@@ -32,7 +44,7 @@ public sealed record ReportInputs(
         Dictionary<string, string> ticketKeys = CampaignState.HashTickets(
             files,
             [.. Ticket.ReadAll(files.BenchFolder).Where(ticket => ran.Contains(ticket.Name))]);
-        return new ReportInputs(
+        ReportInputs inputs = new ReportInputs(
             results,
             ticketKeys,
             new RunScores(files, resultsFolder).Find(results, ticketKeys),
@@ -44,9 +56,39 @@ public sealed record ReportInputs(
             Holes =
             [
                 .. new ResultStore(resultsFolder).Holes.ReadAll(),
-                .. references.Holes.ReadAll()
-                    .Select(hole => hole with { Run = $"{Reference.StoreFolder}/{hole.Run}" }),
+                .. ReadHoles(references, Reference.StoreFolder),
             ],
         };
+        return AddSpecTest(inputs, files, resultsFolder);
     }
+
+    private static ReportInputs AddSpecTest(ReportInputs inputs, RepositoryFiles files, string resultsFolder)
+    {
+        IReadOnlyList<SpecResult> runs = new ResultStore(resultsFolder).ReadAllSpecs();
+        ResultStore references = new ResultStore(Path.Combine(resultsFolder, ResultStore.ReferenceSpecsFolder));
+        IReadOnlyList<SpecResult> referenceRuns = references.ReadAllSpecs();
+        Dictionary<string, string> ticketKeys = HashSpecTestTickets(files, runs.Concat(referenceRuns));
+        return inputs with
+        {
+            Holes = [.. inputs.Holes, .. ReadHoles(references, ResultStore.ReferenceSpecsFolder)],
+            SpecRuns = runs,
+            ReferenceSpecRuns = referenceRuns,
+            CurrentSpecTicketKeys = ticketKeys,
+            SpecScores = new SpecRunScores(files, resultsFolder).Find(runs, ticketKeys),
+        };
+    }
+
+    private static Dictionary<string, string> HashSpecTestTickets(RepositoryFiles files, IEnumerable<SpecResult> runs)
+    {
+        HashSet<string> ran = runs.Select(run => run.Ticket).ToHashSet(StringComparer.Ordinal);
+        return Ticket.ReadAll(files.BenchFolder)
+            .Where(ticket => ran.Contains(ticket.Name))
+            .ToDictionary(
+                ticket => ticket.Name,
+                ticket => RunKey.HashSpecTestTicket(files, ticket),
+                StringComparer.Ordinal);
+    }
+
+    private static IEnumerable<RunCalls> ReadHoles(ResultStore store, string folder) =>
+        store.Holes.ReadAll().Select(hole => hole with { Run = $"{folder}/{hole.Run}" });
 }
