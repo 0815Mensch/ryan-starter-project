@@ -70,8 +70,8 @@ public sealed partial class ReferenceSpec(
         LeftOutSection().Replace(spec.ReplaceLineEndings("\n"), "").TrimEnd() + "\n";
 
     [GeneratedRegex(
-        @"^## +(Design|Slices|Plan)\b.*?(?=^##? |\z)",
-        RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Singleline | RegexOptions.ExplicitCapture)]
+        @"^## +(Design|Slices|Plan)\b.*\n?(^ *(?<fence>```|~~~)[\s\S]*?^ *\k<fence>.*\n?|(?!##? |\z).*\n?)*",
+        RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.ExplicitCapture)]
     private static partial Regex LeftOutSection();
 
     private static async Task StoreAsync(Ticket ticket, string spec)
@@ -110,11 +110,12 @@ public sealed partial class ReferenceSpec(
             new LoadedModel(await sessions.ResolveModelAsync(model), RunInputs.ModelsOwnContext);
         RunOptions reviewed = options with { MaxReviews = ReviewLoop.ReferenceMaxReviews };
         RoleSessions roles = new RoleSessions(sessions.Runner, loadModelAsync, reviewed);
+        ReviewLoop loop = new ReviewLoop(files, roles, reviewed);
         string limits = WriteLimits(ticket);
         SpecRun run = new SpecRun(files, sessions.Runner, loadModelAsync, reviewed)
         {
             BriefAddition = $"{limits}\n\n{PassOn}",
-            ReviewAfterSkills = inputs => ReviewAsync(roles, inputs, limits),
+            ReviewAfterSkills = inputs => ReviewAsync(loop, roles, inputs, limits),
         };
         TicketRunOutcome outcome = await new CurrentRuns(sessions.Time, log).RunUnlessCurrentAsync(new RunSlot(
             new ScheduledRun(Reference.SolvingSetup, ticket, OnlyRun),
@@ -127,48 +128,17 @@ public sealed partial class ReferenceSpec(
             : throw new InvalidOperationException($"{ticket.Name}: stopped, no reference spec is stored.");
     }
 
-    private async Task<ReviewOutcome> ReviewAsync(RoleSessions roles, ReviewInputs inputs, string limits)
+    private static Task<ReviewOutcome> ReviewAsync(
+        ReviewLoop loop,
+        RoleSessions roles,
+        ReviewInputs inputs,
+        string limits)
     {
-        Reviewed last = Reviewed.None with { Reply = inputs.FirstReply };
-        bool isToReview = last.Reply is not Blocked
+        bool isToReview = inputs.FirstReply is not Blocked
             && SpecRun.ReadSpec(inputs.Writer.Workspace, inputs.Ticket).Length > 0;
-        while (isToReview)
-        {
-            SessionOutcome review = await AskReviewerAsync(roles, inputs, limits);
-            if (review is not Completed { Text: string findings })
-            {
-                return new Ended(last.Rounds, last.Verdict, review) { Reply = last.Reply };
-            }
-
-            last = new Reviewed(last.Rounds + 1, ReviewVerdicts.Read(findings)) { Reply = last.Reply };
-            bool isReviewedAgain = last.Verdict == ReviewVerdict.NotClean && last.Rounds < inputs.MaxReviews;
-            bool hasMinorToFix = last.Verdict == ReviewVerdict.Clean && ReviewFindings.HasMinor(findings);
-            if (!isReviewedAgain && !hasMinorToFix)
-            {
-                return last;
-            }
-
-            ReviewOutcome fixedUp = await FixAsync(inputs, last, findings);
-            if (fixedUp is not Reviewed done)
-            {
-                return fixedUp;
-            }
-
-            last = done;
-            isToReview = isReviewedAgain && last.Reply is not Blocked;
-        }
-
-        return last;
-    }
-
-    private async Task<ReviewOutcome> FixAsync(ReviewInputs inputs, Reviewed last, string findings)
-    {
-        SessionOutcome fix = await inputs.Writer.AskAsync(
-            WriterBrief.WriteFix(files, inputs.Setup, last.Verdict, findings));
-        Reply? reply = ReplyLine.ReadFrom(fix, inputs.Setup.Method);
-        return fix is Completed
-            ? last with { Reply = reply }
-            : new Ended(last.Rounds, last.Verdict, fix) { Reply = reply };
+        return isToReview
+            ? loop.RunAsync(inputs, asked => AskReviewerAsync(roles, asked, limits))
+            : Task.FromResult<ReviewOutcome>(Reviewed.None with { Reply = inputs.FirstReply });
     }
 
     private static async Task<SessionOutcome> AskReviewerAsync(RoleSessions roles, ReviewInputs inputs, string limits)

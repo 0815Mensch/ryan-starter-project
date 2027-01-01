@@ -113,33 +113,29 @@ public sealed class ReferenceSpecTests : IDisposable
     }
 
     [Theory]
-    [InlineData("READY", "READY", MockReviewedRun.FindsFault, "review 4 ended NotClean", 4)]
-    [InlineData("READY", "READY", "No verdict.", "review 1 ended Unreadable", 1)]
-    [InlineData("BLOCKED a decision", "READY", MockReviewedRun.FindsNothing, "BLOCKED a decision", 0)]
-    [InlineData("READY", "BLOCKED a choice", MockReviewedRun.FindsFault, "BLOCKED a choice", 1)]
-    [InlineData("READY", "BLOCKED a choice", MockReviewedRun.FindsSomethingSmall, "BLOCKED a choice", 1)]
+    [InlineData(new[] { "READY", "READY" }, MockReviewedRun.FindsFault, Written, "review 4 ended NotClean", 4)]
+    [InlineData(new[] { "READY", "READY" }, "No verdict.", Written, "review 1 ended Unreadable", 1)]
+    [InlineData(new[] { "BLOCKED a decision", "" }, "", Written, "BLOCKED a decision", 0)]
+    [InlineData(new[] { "READY", "BLOCKED a choice" }, MockReviewedRun.FindsFault, Written, "BLOCKED a choice", 1)]
+    [InlineData(
+        new[] { "READY", "BLOCKED a choice" },
+        MockReviewedRun.FindsSomethingSmall,
+        Written,
+        "BLOCKED a choice",
+        1)]
+    [InlineData(new[] { "READY", "" }, "", "", "the run failed: NoSpec", 0)]
     public async Task Assert_4_reviews_not_clean_a_blocked_reply_or_no_file_store_nothing(
-        string reply,
-        string fixReply,
+        string[] replies,
         string review,
+        string spec,
         string why,
         int reviews)
     {
-        (_reply, _fixReply, _review) = (reply, fixReply, review);
+        (_reply, _fixReply, _review, _spec) = (replies[0], replies[1], review, spec);
 
         await AssertNothingStoredAsync(why);
 
         Assert.Equal(reviews, Reviewers.Count());
-    }
-
-    [Fact]
-    public async Task Assert_a_writer_that_leaves_no_spec_file_is_reviewed_by_nobody()
-    {
-        _spec = "";
-
-        await AssertNothingStoredAsync("the run failed: NoSpec");
-
-        Assert.Empty(Reviewers);
     }
 
     [Fact]
@@ -227,7 +223,8 @@ public sealed class ReferenceSpecTests : IDisposable
     [Fact]
     public async Task Assert_design_slices_and_plan_are_not_stored()
     {
-        _spec = "# Late fee\r\n\r\n## Description\r\nThe fee.\r\n\r\n## Design\r\nA class.\r\n### Parts\r\nMore.\r\n"
+        _spec = "# Late fee\r\n\r\n## Description\r\nThe fee.\r\n\r\n## Design\r\nA class.\r\n```sh\r\n"
+            + "# run it\r\n```\r\n### Parts\r\nMore.\r\n"
             + "## Scope\r\nThe fee.\r\n## Slices\r\n- one\r\n## Acceptance criteria\r\n- [ ] 1. It is 50.\r\n"
             + "## Plan\r\nSteps.\r\n";
 
@@ -240,16 +237,39 @@ public sealed class ReferenceSpecTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_the_command_stops_when_one_ticket_of_several_stores_no_spec()
+    {
+        const string secondName = "4-1-other";
+        Ticket first = Ticket;
+        MockSkills.AddSkilledTicket(_repository, secondName);
+        Ticket second = Ticket.Find([secondName], _repository.Files.BenchFolder)[0];
+        File.Delete(second.SpecFile);
+        for (int round = 0; round < ReviewLoop.ReferenceMaxReviews; round++)
+        {
+            _reviews.Enqueue(MockReviewedRun.FindsFault);
+        }
+
+        ExitCode exitCode = await CreateCommandLine(new MockStartCheck()).RunAsync(
+            ["--reference-spec", "--ticket", first.Name, "--ticket", secondName, "--builds", "local"],
+            _repository.Files.ProjectFolder);
+
+        Assert.Equal(ExitCode.Stopped, exitCode);
+        Assert.False(File.Exists(first.SpecFile), "The first ticket stores no spec.");
+        Assert.True(File.Exists(second.SpecFile), _log.ToString());
+        Assert.Equal(
+            2,
+            Directory.EnumerateFiles(
+                Path.Combine(ResultsFolder, ReferenceSpec.StoreFolder),
+                "result.json",
+                SearchOption.AllDirectories).Count());
+    }
+
+    [Fact]
     public async Task Assert_the_start_check_runs_for_a_ticket_that_has_no_spec_yet()
     {
         MockStartCheck check = new MockStartCheck { Failure = "The start check failed." };
-        CommandLine commandLine =
-            new CommandLine(_sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), _log)
-            {
-                StartCheck = check,
-            };
 
-        ExitCode exitCode = await commandLine.RunAsync(
+        ExitCode exitCode = await CreateCommandLine(check).RunAsync(
             ["--reference-spec", "--builds", "local"],
             _repository.Files.ProjectFolder);
 
@@ -281,6 +301,12 @@ public sealed class ReferenceSpecTests : IDisposable
         Assert.Contains(why, _log.ToString(), StringComparison.Ordinal);
     }
 
+    private CommandLine CreateCommandLine(MockStartCheck check) =>
+        new CommandLine(_sessions, MockSessions.ResolveModelAsync, UserEnvironment.Read(), _log)
+        {
+            StartCheck = check,
+        };
+
     private Task<string> ReadSpecAsync() =>
         File.ReadAllTextAsync(Ticket.SpecFile, TestContext.Current.CancellationToken);
 
@@ -299,27 +325,24 @@ public sealed class ReferenceSpecTests : IDisposable
         return new ReferenceSpec(_repository.Files, solvers, options, _log);
     }
 
-    private Finished Answer(SessionRequest request)
+    private Finished Answer(SessionRequest request) =>
+        _alter(request, request.Role == Role.Writer ? AnswerAsWriter(request) : AnswerAsReviewer(request));
+
+    private Finished AnswerAsWriter(SessionRequest request)
     {
-        bool isWriter = request.Role == Role.Writer;
-        if (isWriter)
-        {
-            string name = Directory.EnumerateDirectories(Path.Combine(request.Folder, "specs")).Single();
-            string file = Path.Combine(name, "spec.md");
-            TestFile.Write(file, request.ResumeId.Length > 0 ? File.ReadAllText(file) + "Fixed.\n" : _spec);
-        }
-
-        string reply = request.ResumeId.Length > 0 ? _fixReply : _reply;
-        if (!isWriter)
-        {
-            reply = _reviews.TryDequeue(out string? review) ? review : _review;
-        }
-
-        return _alter(
-            request,
-            MockReviewedRun.Finish(
-                session: isWriter ? MockReviewedRun.WriterSession : "review",
-                model: request.ExactModel,
-                reply: reply));
+        bool isFix = request.ResumeId.Length > 0;
+        string name = Directory.EnumerateDirectories(Path.Combine(request.Folder, "specs")).Single();
+        string file = Path.Combine(name, "spec.md");
+        TestFile.Write(file, isFix ? File.ReadAllText(file) + "Fixed.\n" : _spec);
+        return MockReviewedRun.Finish(
+            session: MockReviewedRun.WriterSession,
+            model: request.ExactModel,
+            reply: isFix ? _fixReply : _reply);
     }
+
+    private Finished AnswerAsReviewer(SessionRequest request) =>
+        MockReviewedRun.Finish(
+            session: "review",
+            model: request.ExactModel,
+            reply: _reviews.TryDequeue(out string? review) ? review : _review);
 }
