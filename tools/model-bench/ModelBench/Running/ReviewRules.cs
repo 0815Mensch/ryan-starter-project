@@ -20,11 +20,21 @@ public static class ReviewRules
         ".claude/skills/reviewing-work/SKILL.md",
     ];
 
+    private static readonly string[] SpecFiles =
+    [
+        ".claude/skills/review-pass/SKILL.md",
+        ".claude/skills/review-pass/kinds.md",
+    ];
+
     public static string Read(RepositoryFiles files, Setup setup) => setup.UsesSkills
-        ? string.Join(
-            "\n\n",
-            SkillFiles.Select(file => TagFile(file, File.ReadAllText(Path.Combine(files.Root, file)))))
+        ? Tagged(files, SkillFiles)
         : files.ReadPrompt(BenchPrompt);
+
+    public static string ReadForSpec(RepositoryFiles files) => Tagged(files, SpecFiles);
+
+    private static string Tagged(RepositoryFiles files, IEnumerable<string> paths) => string.Join(
+        "\n\n",
+        paths.Select(file => TagFile(file, File.ReadAllText(Path.Combine(files.Root, file)))));
 
     public static string TagFile(string path, string text) =>
         $"<file path=\"{path}\">\n{text.ReplaceLineEndings("\n").TrimEnd()}\n</file>";

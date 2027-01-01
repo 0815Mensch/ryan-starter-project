@@ -313,7 +313,7 @@ A model that [fails nearly everything](#runs-without-skills) also reviews every 
 - One call checks identical files once: every repeat and model gets that result, and changed files are checked again. So a flaky check is not run again for the same files, and only the first of those reviews has the check in its stored wall time. A check stopped at its time limit is run again.
 - A review that reaches a limit or ends with an unreadable reply is stored as it is: it finds nothing and is not repeated.
 - At a usage limit the runner waits and repeats the review. A failed login, a lost sandbox and the other ends that [store nothing](#how-a-run-ends) stop the call.
-- A stored review is not run again while the case's diffs, the ticket and what [a run depends on](#run-it) are unchanged.
+- A stored review is not run again while the case's diffs, the ticket, what [a run depends on](#run-it) and the rule texts it was judged by (`JudgedBy`) are unchanged. One stored without them is run again.
 - With `--builds bwrap` a local model is refused. The reviews are kept apart from those of the other build places.
 - With `--builds local` a local model is refused too.
 
@@ -327,7 +327,7 @@ Each model of the list reviews each spec case of every ticket that has them, 3 t
 - Its prompt is that of a [handoff](#with-skills) review of kind `spec`, followed by the line that names the ticket and `The spec leaves out Design, Slices and Plan on purpose.` Nobody fixes anything.
 - Nothing of the case is built and no check runs for it. With builds in the sandbox or in bubblewrap, the ticket's start is built once before the first session, as for every run.
 - The wrapper of a local model, the build places that refuse one, the options, the limits, a usage limit, a stop, a hole in the guard and when a stored review is run again are as in [the review test](#the-review-test).
-- Its results lie in `bench-results/spec-reviews/` (`spec-reviews-local/`, `spec-reviews-bwrap/`), apart from those of the review test. `--judge` and the report do not read them yet.
+- Its results lie in `bench-results/spec-reviews/` (`spec-reviews-local/`, `spec-reviews-bwrap/`), apart from those of the review test. The report does not read them yet.
 
 ## How a run ends
 
@@ -570,7 +570,7 @@ After a new Fable model, run `--judge` again before `--report`: the report shows
 
 No defect was planted in the clean case or the clean spec, so `--judge` then asks of the findings on them whether they are valid: the problem is there, and it is Critical or Important by the severity words the review was given. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, the files it touches, what the review judged by and the Critical and Important findings, numbered. For a spec review it gets no change and no files, but the line that the spec leaves out design, slices and plan on purpose.
 
-- What a review judged by is [review.md](review.md) without skills. With skills it is `review-pass`, the files it names for a `combined` review and the files those name as binding. Each review result stores these texts as `JudgedBy`, as they were when the review started, so later changes to the files do not change what it is judged by.
+- What a review judged by is [review.md](review.md) without skills. With skills it is `review-pass`, the files it names for a `combined` review and the files those name as binding; a spec review is judged by `review-pass`'s SKILL.md and kinds.md alone. Each review result stores these texts as `JudgedBy`, as they were when the review started, so later changes to the files do not change what it is judged by.
 - A finding is checked once: again only if the finding, the case, what the review judged by or the judge's model changes.
 - Answers, limits and failures are handled as for [the matching](#match-the-findings).
 
