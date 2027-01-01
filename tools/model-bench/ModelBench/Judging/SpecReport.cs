@@ -42,7 +42,9 @@ public static class SpecReport
                 FormatTable(Columns, rows),
                 "### Tokens per spec run",
                 CostNote,
-                FormatTable(TokenColumns, rows.SelectMany(SumTokens)),
+                FormatTable(
+                    TokenColumns,
+                    rows.SelectMany(row => SumTokens(row.Key, row.Runs.Select(run => run.Usage)))),
             ];
 
     private static Row[] GroupRows(
@@ -59,13 +61,6 @@ public static class SpecReport
             row => row.Key),
     ];
 
-    private static IEnumerable<TokenLine<RowKey>> SumTokens(Row row)
-    {
-        RoleUsage[] usages = [.. row.Runs.SelectMany(run => run.Usage)];
-        return TokenLines.SumPerRole(row.Key, usages, row.Runs.Count)
-            .Append(TokenLines.SumWholeRuns(row.Key, usages, row.Runs.Count));
-    }
-
     private static string FormatScore(Row row)
     {
         string mean = FormatAverage(row.Scores.Select(score => score.Spec.Points));
@@ -75,10 +70,8 @@ public static class SpecReport
     }
 
     private static string ListReviews(Row row) =>
-        Join(row.Runs
-            .OrderBy(run => run.Ticket, StringComparer.Ordinal)
-            .ThenBy(run => run.Repeat)
-            .Select(run => Format(run.ReviewKinds.Count)));
+        Join(ReviewCounts.ListPerRun(
+            row.Runs.Select(run => new RunReviews(run.Ticket, run.Repeat, run.ReviewKinds))));
 
     private sealed record Row(RowKey Key, IReadOnlyList<SpecResult> Runs, IReadOnlyList<SpecRunScore> Scores)
     {

@@ -70,7 +70,8 @@ public sealed class SpecJudge(
 
     private TicketSpecs ReadSpecs(Ticket ticket, IEnumerable<SpecResult> runs)
     {
-        SpecScoringBasis basis = SpecScoringBasis.Read(files, ticket);
+        SpecScoringBasis basis =
+            SpecScoringBasis.Read(files, ticket, RunKey.HashSpecTestTicket(files, ticket));
         ShownSpec[] specs =
         [
             .. runs

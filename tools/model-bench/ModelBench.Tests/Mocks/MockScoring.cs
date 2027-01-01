@@ -68,6 +68,11 @@ internal sealed class MockScoring : IDisposable
         Store.Save(run);
     }
 
+    public void ChangeSpecJudge(string spec, string model) =>
+        new ScoreStore(ResultsFolder).Save(
+            Assert.Single(ReadSpecScores(), score => score.SpecHash == ShownSpec.Of(spec).Hash)
+                with { JudgeModel = model });
+
     public void AddReferenceSpecRun(Func<SpecResult, SpecResult> change) =>
         new ResultStore(Path.Combine(ResultsFolder, ResultStore.ReferenceSpecsFolder))
             .Save(change(CreateSpecResult(++_runs) with { Setup = "fable@high+skills-continuous" }));

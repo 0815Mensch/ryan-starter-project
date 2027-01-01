@@ -1,5 +1,4 @@
 using ModelBench.Copies;
-using ModelBench.Running;
 using ModelBench.Sessions;
 
 namespace ModelBench.Judging;
@@ -19,10 +18,10 @@ public sealed record SpecScore(
 
 public sealed record SpecScoringBasis(string Ticket, string TicketHash, ShownSpec Approved, string Rubric)
 {
-    public static SpecScoringBasis Read(RepositoryFiles files, Ticket ticket) =>
+    public static SpecScoringBasis Read(RepositoryFiles files, Ticket ticket, string ticketHash) =>
         new SpecScoringBasis(
             Ticket: ticket.Name,
-            TicketHash: RunKey.HashSpecTestTicket(files, ticket),
+            TicketHash: ticketHash,
             Approved: ShownSpec.Of(ticket.SpecText),
             Rubric: files.ReadPrompt(SpecJudge.RubricFile));
 

@@ -38,7 +38,13 @@ internal static class ReportCalls
 
     private static string[] List(string heading, IEnumerable<RunCalls> runs)
     {
-        string[] lines = [.. runs.Select(run => $"- {run.Run}: {string.Join(", ", run.Calls)}")];
+        string[] lines =
+        [
+            .. runs.Select(run => $"- {run.Run}: {string.Join(", ", run.Calls.Select(KeepOnOneLine))}"),
+        ];
         return lines.Length == 0 ? [] : [heading, string.Join('\n', lines)];
     }
+
+    private static string KeepOnOneLine(string call) =>
+        string.Concat(call.Select(letter => char.IsControl(letter) ? ' ' : letter));
 }

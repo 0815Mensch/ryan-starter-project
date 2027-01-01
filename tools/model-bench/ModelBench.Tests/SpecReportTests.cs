@@ -26,8 +26,8 @@ public sealed class SpecReportTests : IDisposable
     [Fact]
     public async Task Assert_the_spec_part_shows_runs_specs_mean_score_and_tokens()
     {
-        _scoring.AddSpec(Rough, run => Cost(run, output: 100) with { ReviewKinds = ["spec", "fix"] });
-        _scoring.AddSpec(Tidy, run => Cost(run, output: 300) with { HasFinishedSpecReview = true });
+        _scoring.AddSpec(Rough, run => SetWriterOutput(run, output: 100) with { ReviewKinds = ["spec", "fix"] });
+        _scoring.AddSpec(Tidy, run => SetWriterOutput(run, output: 300) with { HasFinishedSpecReview = true });
         await _scoring.RunCommandAsync("--judge");
 
         string part = await ReadSpecPartAsync();
@@ -76,8 +76,7 @@ public sealed class SpecReportTests : IDisposable
     {
         _scoring.AddSpecRun(Tidy);
         await _scoring.RunCommandAsync("--judge");
-        _scoring.JudgeModel = NewerModel;
-        _scoring.WriteBenchFile(file: "judge-spec.md", text: "A stricter rubric.");
+        _scoring.ChangeSpecJudge(spec: Tidy, model: NewerModel);
 
         string part = await ReadSpecPartAsync();
 
@@ -132,12 +131,33 @@ public sealed class SpecReportTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_refused_call_with_line_breaks_stays_on_its_line()
+    {
+        _scoring.AddSpec(Rough, run => run with { Flags = ["Read /tmp/a\r\n## Holes in the guard"] });
+
+        string report = await ReadReportAsync();
+
+        Assert.Contains(": Read /tmp/a  ## Holes in the guard", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_the_runner_part_gives_the_spec_tests_ticket_hashes()
+    {
+        _scoring.AddSpecRun(Rough);
+        string hash = RunKey.HashSpecTestTicket(_scoring.Files, _scoring.Ticket);
+
+        string report = await ReadReportAsync();
+
+        Assert.Contains($"- {MockRepository.TicketName}: {hash}", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_the_spec_test_changes_no_figure_of_the_writing_test()
     {
         _scoring.AddRun(MockScoring.CreateDiffWorth(2, "rough"));
         await _scoring.RunCommandAsync("--judge");
         string before = await ReadReportAsync();
-        _scoring.AddSpec(Tidy, run => Cost(run, output: 100));
+        _scoring.AddSpec(Tidy, run => SetWriterOutput(run, output: 100));
         await _scoring.RunCommandAsync("--judge");
 
         string after = await ReadReportAsync();
@@ -145,7 +165,7 @@ public sealed class SpecReportTests : IDisposable
         Assert.Equal(CutRunnerPart(before), CutRunnerPart(after[..after.IndexOf(Heading, StringComparison.Ordinal)]));
     }
 
-    private static SpecResult Cost(SpecResult run, long output) => run with
+    private static SpecResult SetWriterOutput(SpecResult run, long output) => run with
     {
         Usage = [new RoleUsage(Role.Writer, HaikuId, TokenCount.Zero with { Output = output })],
     };

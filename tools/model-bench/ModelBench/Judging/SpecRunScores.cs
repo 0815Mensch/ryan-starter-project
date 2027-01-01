@@ -24,7 +24,9 @@ public sealed class SpecRunScores(RepositoryFiles files, string resultsFolder)
                     && tickets.ContainsKey(run.Ticket)
                     && currentTicketKeys.GetValueOrDefault(run.Ticket) == run.Key.Ticket)
                 .GroupBy(run => run.Ticket, StringComparer.Ordinal)
-                .SelectMany(ofTicket => FindOfTicket(SpecScoringBasis.Read(files, tickets[ofTicket.Key]), ofTicket)),
+                .SelectMany(ofTicket => FindOfTicket(
+                    SpecScoringBasis.Read(files, tickets[ofTicket.Key], currentTicketKeys[ofTicket.Key]),
+                    ofTicket)),
         ];
     }
 
@@ -40,10 +42,10 @@ public sealed class SpecRunScores(RepositoryFiles files, string resultsFolder)
             if (_scores.TryFind(basis, ShownSpec.Of(_results.ReadSpec(run)), out SpecScore? spec)
                 && spec.JudgeModel == approved.JudgeModel)
             {
-                yield return new SpecRunScore(Run: run, Spec: spec, Approved: approved);
+                yield return new SpecRunScore(run, spec);
             }
         }
     }
 }
 
-public sealed record SpecRunScore(SpecResult Run, SpecScore Spec, SpecScore Approved);
+public sealed record SpecRunScore(SpecResult Run, SpecScore Spec);

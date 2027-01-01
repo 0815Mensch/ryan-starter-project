@@ -124,7 +124,9 @@ public static class Report
                 FormatTable(RunColumns, rows),
                 "## Tokens per run",
                 CostNote,
-                FormatTable(TokenColumns, rows.SelectMany(SumTokens)),
+                FormatTable(
+                    TokenColumns,
+                    rows.SelectMany(row => SumTokens(row.Key, row.Runs.Select(run => run.Usage)))),
             ];
 
     private static IEnumerable<string> WriteReviews(ReportInputs inputs)
@@ -208,12 +210,15 @@ public static class Report
     private static RunScore[] PickScores(IEnumerable<RunResult> runs, Dictionary<RunResult, RunScore> scores) =>
         [.. runs.Where(scores.ContainsKey).Select(run => scores[run])];
 
-    private static IEnumerable<TokenLine<RowKey>> SumTokens(Row row)
+    internal static IEnumerable<TokenLine<RowKey>> SumTokens(
+        RowKey key,
+        IEnumerable<IReadOnlyList<RoleUsage>> usagesOfRuns)
     {
-        RoleUsage[] usages = [.. row.Runs.SelectMany(run => run.Usage)];
-        IEnumerable<TokenLine<RowKey>> roles = TokenLines.SumPerRole(row.Key, usages, row.Runs.Count);
-        return Setup.FromFolderName(row.Key.Setup).UsesSkills
-            ? roles.Append(TokenLines.SumWholeRuns(row.Key, usages, row.Runs.Count))
+        IReadOnlyList<RoleUsage>[] runs = [.. usagesOfRuns];
+        RoleUsage[] usages = [.. runs.SelectMany(run => run)];
+        IEnumerable<TokenLine<RowKey>> roles = TokenLines.SumPerRole(key, usages, runs.Length);
+        return Setup.FromFolderName(key.Setup).UsesSkills
+            ? roles.Append(TokenLines.SumWholeRuns(key, usages, runs.Length))
             : roles;
     }
 
