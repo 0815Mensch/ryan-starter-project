@@ -44,6 +44,8 @@ public sealed partial class CommandLine
                 $"{RegradeFlag} takes no --ticket: it grades every current local result.",
             (BenchTask.Reference, > 0) => $"{ReferenceFlag} takes no setup: its sessions are fixed.",
             (BenchTask.Reference, _) => Reference.SolvingSetup.RefuseUnbuilt(),
+            (BenchTask.ReferenceSpec, > 0) => $"{ReferenceSpecFlag} takes no setup: its sessions are fixed.",
+            (BenchTask.ReferenceSpec, _) => Reference.SolvingSetup.RefuseUnbuilt(),
             (BenchTask.Judge, > 0) => $"{JudgeFlag} takes no setup: it scores the stored results.",
             (BenchTask.Judge, _) when command.TicketNames.Count > 0 =>
                 $"{JudgeFlag} takes no --ticket: it scores every current passing change.",
