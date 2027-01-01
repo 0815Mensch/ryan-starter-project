@@ -83,10 +83,14 @@ public sealed class SpecCriteriaTests
         RepositoryFiles files = new RepositoryFiles(Fixture.Locate("../../../.."));
         string format = File.ReadAllText(
             Path.Combine(files.LocateSkillFolder("spec-driven-development"), "SKILL.md"));
-        IEnumerable<string> approved = Ticket.ReadAll(files.BenchFolder)
-            .Where(ticket => File.Exists(ticket.SpecFile))
-            .Select(ticket => ticket.SpecText);
+        string[] approved =
+        [
+            .. Ticket.ReadAll(files.BenchFolder)
+                .Where(ticket => File.Exists(ticket.SpecFile))
+                .Select(ticket => ticket.SpecText),
+        ];
 
+        Assert.NotEmpty(approved);
         Assert.All(
             approved.Prepend(format.ReplaceLineEndings("\n")),
             spec =>
