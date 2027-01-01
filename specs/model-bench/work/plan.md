@@ -2213,7 +2213,7 @@ Assert_a_spec_run_with_a_hole_in_the_guard_stores_nothing()
 - Consumes: `SpecRun.RunAsync`, `StartCheck`.
 - Produces: `--spec-test <setup>... [--ticket <name>]... [--repeats <n>]`, after the start check.
 
-- [ ] Tests:
+- [x] Tests:
 
 ```csharp
 Assert_each_setup_runs_every_ticket_or_the_named_ones_3_times()
@@ -2223,7 +2223,7 @@ Assert_the_start_check_comes_before_the_first_session()
 Assert_the_start_check_of_a_spec_test_asks_for_no_approved_spec()
 ```
 
-- [ ] Commit `<KEY> Model benchmark: the spec test command`.
+- [x] Commit `<KEY> Model benchmark: the spec test command`.
 
 ### Task 64: The spec test by handoff, and its spec review (criterion 50)
 
@@ -2233,9 +2233,9 @@ Assert_the_start_check_of_a_spec_test_asks_for_no_approved_spec()
 
 **Interfaces:**
 - Consumes: `HandoffLoop.RunAsync`, `ReviewPass`.
-- Produces: `SpecResult.ReviewKinds`, `SpecResult.HasFinishedSpecReview`; `HandoffPrompts.NameTicket(ticketName)`, the line a spec reviewer of the spec test gets.
+- Produces: `SpecResult.ReviewKinds`, `SpecResult.HasFinishedSpecReview`; `WriterBrief.NameTicketLine(ticket)`, the line a spec reviewer of the spec test gets. It is in `WriterBrief.cs` because the key of a continuous run holds that file and not the handoff's code.
 
-- [ ] Tests:
+- [x] Tests:
 
 ```csharp
 Assert_a_spec_run_works_by_handoff_with_the_same_model_or_a_separate_reviewer()
@@ -2244,9 +2244,9 @@ Assert_a_reviewer_of_a_writing_run_gets_no_ticket_line()
 Assert_a_spec_run_records_whether_its_spec_review_finished()
 ```
 
-Criterion 59 needs nothing more for the spec test: every review of a handoff goes to the next writer session. The spec test and `--reference-spec` (Task 65) are not built yet.
+Criterion 59 needs nothing more for the spec test: every review of a handoff goes to the next writer session. `--reference-spec` (Task 65) is not built yet.
 
-- [ ] Commit `<KEY> Model benchmark: spec test by handoff`.
+- [x] Commit `<KEY> Model benchmark: spec test by handoff`.
 
 ### Task 65: Fable writes a reference spec (criterion 49)
 

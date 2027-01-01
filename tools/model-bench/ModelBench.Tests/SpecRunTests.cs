@@ -16,10 +16,6 @@ public sealed partial class SpecRunTests : IDisposable
 
     private const string Continuous = "haiku@low+skills-continuous";
 
-    private const bool SpecReviewFinished = true;
-
-    private const bool SpecReviewUnfinished = false;
-
     private readonly MockRepository _repository = MockRepository.Create("\n");
 
     private readonly List<SessionRequest> _requests = [];
@@ -39,8 +35,7 @@ public sealed partial class SpecRunTests : IDisposable
 
     private ResultStore Store => new ResultStore(Path.Combine(_repository.Files.Root, ResultStore.FolderName));
 
-    private string RunFolder =>
-        Store.SpecRunFolder(Ticket.Name, Setup.Parse(Continuous), repeat: 1, BuildPlace.Local);
+    private string RunFolder => FolderOf(Continuous);
 
     private string SpecBeside => Path.Combine(RunFolder, ResultStore.SpecFile);
 
@@ -230,30 +225,9 @@ public sealed partial class SpecRunTests : IDisposable
     }
 
     [Theory]
-    [InlineData("spec", MockReviewedRun.FindsNothing, SpecReviewFinished)]
-    [InlineData("spec", MockReviewedRun.FindsFault, SpecReviewUnfinished)]
-    [InlineData("plan", MockReviewedRun.FindsNothing, SpecReviewUnfinished)]
-    public async Task Assert_a_spec_run_records_whether_its_spec_review_finished(
-        string kind,
-        string verdict,
-        bool isFinished)
-    {
-        _answer = request => MockReviewedRun.AddSubagentCalls(
-            MockReviewedRun.Finish("spec-session", request.ExactModel, "READY"),
-            [$"Read .claude/skills/review-pass/SKILL.md and follow it. Kind: {kind}."],
-            verdict);
-
-        await RunToResultAsync();
-
-        Assert.True(ResultStore.TryReadSpec(RunFolder, out SpecResult? stored));
-        Assert.Equal([kind], stored.ReviewKinds);
-        Assert.Equal(isFinished, stored.HasFinishedSpecReview);
-    }
-
-    [Theory]
     [InlineData("haiku@low")]
-    [InlineData("haiku@low+skills")]
-    public async Task Assert_a_setup_that_is_no_continuous_worker_starts_no_spec_session(string setup)
+    [InlineData("haiku@low/sonnet@high")]
+    public async Task Assert_a_setup_without_skills_starts_no_spec_session(string setup)
     {
         await Assert.ThrowsAsync<InvalidOperationException>(() => RunAsync(setup));
 

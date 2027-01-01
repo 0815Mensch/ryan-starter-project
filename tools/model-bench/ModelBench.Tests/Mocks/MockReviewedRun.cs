@@ -127,12 +127,15 @@ internal sealed class MockReviewedRun : IDisposable
         return MockSessions.Finish(string.Join('\n', events.Select(entry => JsonSerializer.Serialize(entry))));
     }
 
-    public static Finished AddSubagentCalls(Finished finished, IEnumerable<string> prompts, string answer)
+    public static object[] CreateSubagentCall(string id, string prompt, string answer)
     {
-        IEnumerable<string> calls = prompts
-            .SelectMany((prompt, number) => CreateSubagentCall($"subagent-{number}", prompt, answer))
-            .Select(entry => JsonSerializer.Serialize(entry));
-        return finished with { Output = string.Join('\n', calls.Append(finished.Output)) };
+        object call = new { type = "tool_use", id, name = "Agent", input = new { prompt } };
+        object result = new { type = "tool_result", tool_use_id = id, content = answer };
+        return
+        [
+            new { type = "assistant", message = new { content = new[] { call } } },
+            new { type = "user", message = new { content = new[] { result } } },
+        ];
     }
 
     private ProcessOutcome Answer(SessionRequest request)
@@ -158,23 +161,15 @@ internal sealed class MockReviewedRun : IDisposable
     private Finished FinishFirst(string model)
     {
         Finished finished = Finish(session: WriterSession, model: model, reply: FirstReply, turns: FirstReplyTurns);
+        IEnumerable<string> calls = SubagentPrompts
+            .SelectMany((prompt, number) => CreateSubagentCall($"subagent-{number}", prompt, SubagentAnswer))
+            .Select(entry => JsonSerializer.Serialize(entry));
         string session = FirstLists is LaunchSurface lists
             ? MockLaunch.NameMissingLists(finished.Output, lists)
             : finished.Output;
-        return AddSubagentCalls(finished with { Output = session }, SubagentPrompts, SubagentAnswer);
+        return finished with { Output = string.Join('\n', calls.Append(session)) };
     }
 
     private static object CreateAnswer(string model, string id) =>
         new { type = "assistant", message = new { id, model } };
-
-    private static object[] CreateSubagentCall(string id, string prompt, string answer)
-    {
-        object call = new { type = "tool_use", id, name = "Agent", input = new { prompt } };
-        object result = new { type = "tool_result", tool_use_id = id, content = answer };
-        return
-        [
-            new { type = "assistant", message = new { content = new[] { call } } },
-            new { type = "user", message = new { content = new[] { result } } },
-        ];
-    }
 }

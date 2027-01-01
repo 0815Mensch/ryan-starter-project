@@ -20,6 +20,7 @@ public static class HandoffPrompts
         string[] blocks =
         [
             string.Join(' ', parts),
+            .. extras.TicketLine.Length == 0 ? Array.Empty<string>() : [extras.TicketLine],
             .. asked.Kind == ReviewKind.Fix ? [$"Findings: {extras.Findings}"] : Array.Empty<string>(),
             WriterBrief.NothingMissing,
         ];
@@ -49,4 +50,7 @@ public static class HandoffPrompts
         """;
 }
 
-public sealed record ReviewerExtras(string PushOutput, string Findings);
+public sealed record ReviewerExtras(string PushOutput, string Findings)
+{
+    public string TicketLine { get; init; } = "";
+}
