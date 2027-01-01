@@ -101,12 +101,7 @@ public sealed partial class CleanFindingChecks(
         string JudgedBy,
         IReadOnlyList<string> Findings) : CleanBatch(Files, Checks, Reviewed, JudgedBy, Findings)
     {
-        protected override IReadOnlyList<string> WriteBesideSpec()
-        {
-            // The reviewer's prompt ends with the line on what the spec leaves out.
-            string leftOutLine = SpecReview.WritePrompt(Reviewed.Ticket.Name).Split("\n\n")[^1];
-            return [Tag("left-out", leftOutLine)];
-        }
+        protected override IReadOnlyList<string> WriteBesideSpec() => [Tag("left-out", SpecReview.LeftOutNote)];
     }
 
     private sealed record CleanChangeBatch(

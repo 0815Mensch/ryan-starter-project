@@ -76,25 +76,8 @@ internal static class CurrentReviews
         return
         [
             .. KeepCurrent(ofChanges, CurrentCases.Read(files, ofChanges)),
-            .. KeepCurrent(ofSpecs, ReadSpecCases(files, ofSpecs)),
+            .. KeepCurrent(ofSpecs, CurrentCases.ReadOfSpecs(files, ofSpecs)),
         ];
-    }
-
-    private static CurrentCases ReadSpecCases(RepositoryFiles files, IReadOnlyList<ReviewResult> reviews)
-    {
-        HashSet<string> reviewed = reviews.Select(review => review.Ticket).ToHashSet(StringComparer.Ordinal);
-        IEnumerable<Ticket> tickets =
-            Ticket.ReadAll(files.BenchFolder).Where(ticket => reviewed.Contains(ticket.Name));
-        return new CurrentCases([.. tickets.SelectMany(ticket => ReadSpecCasesOfTicket(files, ticket))]);
-    }
-
-    private static IEnumerable<CurrentCase> ReadSpecCasesOfTicket(RepositoryFiles files, Ticket ticket)
-    {
-        RunKey key = new RunKey(Ticket: RunKey.HashTicket(files, ticket), Shared: "");
-        return SpecReviewCases.Of(ticket).Select(reviewCase => new CurrentCase(
-            new CaseName(Ticket: ticket.Name, Case: reviewCase.Name),
-            RunKey.ForCase(key, reviewCase).Ticket,
-            reviewCase.Defect));
     }
 
     private static IEnumerable<CurrentReview> KeepCurrent(IReadOnlyList<ReviewResult> reviews, CurrentCases cases)
