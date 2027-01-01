@@ -482,6 +482,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 - Given `--judge`, then Fable at high effort says for every finding of a stored review of a planted case, the Minor ones too, whether it names that case's planted defect, once, until the finding, the defect's line or the judge model changes.
   - The judge has no tools. It gets the defect's line, the diff that planted the defect and the findings, numbered, without their severity. It answers `yes` or `no` for each.
+  - A finding that only says a test is missing or weak, without naming the wrong behaviour, does not name the planted defect: `no`.
   - A line that says there is no Minor finding (`Minor: none`) is no finding.
   - A defect that a Critical or Important finding names is found. One that only a Minor finding names is not found; it counts as found but rated too low.
   - A match stored before is kept, also one judged without the diff.
@@ -491,8 +492,9 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
   - `invented`: the problem is not there.
 
   Only a valid one counts as valid. Minor findings of a clean case are not judged.
+  - Where the judge is unsure between `yes` and `minor`, it answers `minor`.
   - A check stored without one of these three answers is asked again; until then the finding counts as unchecked.
-  - The judge has no tools. It gets the ticket, the approved spec, the case's change with the files it touches, the fact that the case passes the project's check (criterion 27), what that review judged by, and the finding.
+  - The judge has no tools. It gets the ticket, the approved spec, the case's change, all files under `src/` and `tests/` of the ticket's project as they are with the change (no links, no build output), the fact that the case passes the project's check (criterion 27), what that review judged by, and the finding.
   - What a review judged by: without skills the bench review prompt; with skills `review-pass`, the files it names for that kind of review and the files those name as binding, as the case's copy has them.
   - Once, until the finding, the case, what the review judged by or the judge model changes. A review with such a finding still unchecked is not yet judged.
 - Given the report,
