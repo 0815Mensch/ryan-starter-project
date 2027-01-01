@@ -52,8 +52,6 @@ If one of them fails, the runner stops with `Stopped: The start check: ...` and 
 
 Each setup writes a spec of each ticket, or of those named with `--ticket`, 3 times or as `--repeats` says. The session gets [spec-writer.md](spec-writer.md) and works in a copy of the ticket's start that holds the ticket, and no approved spec, hidden test or reference. No code is built or graded. `--judge` [scores these specs](#score-the-specs), and [the report](#the-report) shows them. A `+skills` setup hands the review of its spec to fresh sessions, as [with skills](#with-skills) says. A setup without `+skills` is refused before anything runs.
 
-Every call also runs the reference contestant, `fable@high+skills-continuous`, after the named setups, as one of them: the same tickets, repeats, limits and build place, and once if you name it too. Its runs count against your Claude limits, up to 45 more for all 15 tickets. Its specs are written anew here: neither the [approved specs](#write-a-reference-spec) nor the runs under `bench-results/spec-references/` count for it. Fable also [judges the specs](#score-the-specs), so its scores are likely too high.
-
 A stored spec is not made again while nothing it depends on has changed, as [a run](#run-it) is not; the approved spec is not one of those things. A failed run, such as one that wrote no spec, is stored and the call goes on; a run that stores nothing, after a stop or a hole in the guard, ends the call.
 
 ## The ladder
@@ -566,7 +564,7 @@ So that the new runs do not replace the old ones, and the old scores stay:
 
 - Keep the earlier `results.zip` or results folder: the new scores are written over the old files.
 - Unpack without writing over a file that is already there.
-- Name a new Claude model by its full id (`claude-...`), which has a folder of its own. A run under a short name such as `sonnet` deletes that name's stored run of an earlier model. This also goes for the `fable` runs that every [spec test](#the-spec-test) call makes.
+- Name a new Claude model by its full id (`claude-...`), which has a folder of its own. A run under a short name such as `sonnet` deletes that name's stored run of an earlier model.
 - A local model pulled again under the same name replaces its stored runs too.
 
 ### Before publishing
@@ -720,7 +718,7 @@ Two more tables follow: the planted defects found per case, and the mean tokens 
 
 With stored spec runs a part "Spec test" follows. It adds nothing to the tables of the writing test and decides no tier. Spec runs of a ticket whose text, `start.diff` or project has changed, or that is gone, are left out and named.
 
-It starts with the spec leaderboard: one row per setup, build place and `Key`, over repeats 1 to 3 of every ticket, so 45 runs of the 15 tickets. A further repeat adds nothing. It records no winner. A row whose spec writer is a Fable model is marked `(reference)` behind the setup and ranked like every row; a line under the table says that Fable also judges it.
+It starts with the spec leaderboard: one row per setup, build place and `Key`, over repeats 1 to 3 of every ticket, so 45 runs of the 15 tickets. A further repeat adds nothing. It records no winner.
 
 | Column | Meaning |
 |---|---|

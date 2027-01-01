@@ -18,7 +18,6 @@ Part of the [model-bench spec](spec.md): what a run records, the campaign, the f
 
 - Claude Code's todo tool is `TodoWrite`, one list tool as in OpenCode, not the four task tools.
 - The yardstick launch is the launch of a Claude setup's session.
-- The spec test's [reference contestant](spec-test.md) is a Claude setup that every spec test call runs. So in the split full run, a PC part that runs the spec test makes its Fable runs too, on the PC.
 - After the finalists' subagents are built, the worktree moves to a second tag. They lie in files that only continuous runs depend on, so the screen results stay current.
 - The facts of criteria 74 to 76 are stored in each `result.json`; no report shows them, no run key holds them, and results stored earlier stay current without them.
 

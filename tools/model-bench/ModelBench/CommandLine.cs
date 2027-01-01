@@ -62,8 +62,7 @@ public sealed partial class CommandLine(
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
           {ReferenceSpecFlag}       let Fable write the spec.md of the tickets that have none, all or those named
           {SpecTestFlag}            the spec test: each setup, with +skills or +skills-continuous, writes a spec of each
-                                 ticket, all or those named; no code is built or graded. Also always runs the
-                                 reference contestant, fable@high+skills-continuous
+                                 ticket, all or those named; no code is built or graded
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
                                  without a session
           {RehearsalCall.Option} [<model>]   one short run of each wrapper and skill mode, to find faults early;
