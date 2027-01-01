@@ -6,7 +6,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class CleanFindingChecksTests : IDisposable
+public sealed partial class CleanFindingChecksTests : IDisposable
 {
     private const string Clean = "clean";
     private const string Finding = "- Important: src/Toolshed/Fee.cs:3: the fee is a cent high";

@@ -21,12 +21,10 @@ public sealed partial class FindingMatches(
 
     private YesNoBatch[] ReadBatches()
     {
-        IReadOnlyList<ReviewResult> reviews = new ReviewStore(options.ResultsFolder).ReadAll();
-        CurrentCases cases = CurrentCases.Read(files, reviews);
         List<YesNoBatch> batches = [];
-        foreach (ReviewResult review in reviews)
+        foreach ((ReviewResult review, CurrentCase current) in CurrentReviews.Read(files, options.ResultsFolder))
         {
-            if (!cases.TryFind(review, out CurrentCase? current) || current.Defect is not Planted.Defect defect)
+            if (current.Defect is not Planted.Defect defect)
             {
                 continue;
             }
@@ -64,6 +62,50 @@ public sealed partial class FindingMatches(
             {
                 LaunchSurface = judgement.Session.LaunchSurface,
             });
+    }
+}
+
+internal sealed record CurrentReview(ReviewResult Review, CurrentCase Case);
+
+internal static class CurrentReviews
+{
+    public static IReadOnlyList<CurrentReview> Read(RepositoryFiles files, string resultsFolder)
+    {
+        IReadOnlyList<ReviewResult> ofChanges = new ReviewStore(resultsFolder).ReadAll();
+        IReadOnlyList<ReviewResult> ofSpecs = ReviewStore.OfSpecReviews(resultsFolder).ReadAll();
+        return
+        [
+            .. KeepCurrent(ofChanges, CurrentCases.Read(files, ofChanges)),
+            .. KeepCurrent(ofSpecs, ReadSpecCases(files, ofSpecs)),
+        ];
+    }
+
+    private static CurrentCases ReadSpecCases(RepositoryFiles files, IReadOnlyList<ReviewResult> reviews)
+    {
+        HashSet<string> reviewed = reviews.Select(review => review.Ticket).ToHashSet(StringComparer.Ordinal);
+        IEnumerable<Ticket> tickets =
+            Ticket.ReadAll(files.BenchFolder).Where(ticket => reviewed.Contains(ticket.Name));
+        return new CurrentCases([.. tickets.SelectMany(ticket => ReadSpecCasesOfTicket(files, ticket))]);
+    }
+
+    private static IEnumerable<CurrentCase> ReadSpecCasesOfTicket(RepositoryFiles files, Ticket ticket)
+    {
+        RunKey key = new RunKey(Ticket: RunKey.HashTicket(files, ticket), Shared: "");
+        return SpecReviewCases.Of(ticket).Select(reviewCase => new CurrentCase(
+            new CaseName(Ticket: ticket.Name, Case: reviewCase.Name),
+            RunKey.ForCase(key, reviewCase).Ticket,
+            reviewCase.Defect));
+    }
+
+    private static IEnumerable<CurrentReview> KeepCurrent(IReadOnlyList<ReviewResult> reviews, CurrentCases cases)
+    {
+        foreach (ReviewResult review in reviews)
+        {
+            if (cases.TryFind(review, out CurrentCase? current))
+            {
+                yield return new CurrentReview(review, current);
+            }
+        }
     }
 }
 
