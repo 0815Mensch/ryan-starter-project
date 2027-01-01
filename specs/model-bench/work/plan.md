@@ -3012,7 +3012,7 @@ A small change: this task is its short plan. The user approved the three changes
 - Existing tests: `CleanFindingChecksTests` (the two on links too), `FindingMatchesTests`
 
 **Design:**
-- The material of a clean change holds the diff and then every file `Workspace.ListModelFiles` lists under `src/` and `tests/`, links left out, in place of the files the diff names. A clean spec gets no files, as before.
+- The material of a clean change holds the diff and then every file `Workspace.ListModelFiles` lists under `src/` and `tests/`, links left out, in place of the files the diff names. A clean spec gets no files, as before. The prompt's line on what stands below says so too.
 - Both new rules are sentences in the prompt files. No test repeats their words.
 - Stored checks and matches keep their keys, so nothing is asked again by itself.
 

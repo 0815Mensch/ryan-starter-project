@@ -482,7 +482,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 - Given `--judge`, then Fable at high effort says for every finding of a stored review of a planted case, the Minor ones too, whether it names that case's planted defect, once, until the finding, the defect's line or the judge model changes.
   - The judge has no tools. It gets the defect's line, the diff that planted the defect and the findings, numbered, without their severity. It answers `yes` or `no` for each.
-  - A finding that only says a test is missing or weak, without naming the wrong behaviour, does not name the planted defect: `no`.
+  - A finding that only says a test is missing or weak, without naming the wrong behaviour or error, does not name the planted defect: `no`.
   - A line that says there is no Minor finding (`Minor: none`) is no finding.
   - A defect that a Critical or Important finding names is found. One that only a Minor finding names is not found; it counts as found but rated too low.
   - A match stored before is kept, also one judged without the diff.
