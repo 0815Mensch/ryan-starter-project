@@ -1,0 +1,13 @@
+diff --git a/specs/3-3-loan-limit/spec.md b/specs/3-3-loan-limit/spec.md
+index af0968f..61d7505 100644
+--- a/specs/3-3-loan-limit/spec.md
++++ b/specs/3-3-loan-limit/spec.md
+@@ -15,7 +15,7 @@ Out of scope:
+ - Changing how `LoanRegister` and `ReservationBook` are created: their constructors stay, and whoever creates the book gives it the function that counts a member's open loans.
+ 
+ Assumptions:
+-- A member's count is the number of their open loans plus the number of their reservations. Every mix counts the same: 3 and 0, 2 and 1, 1 and 2, 0 and 3.
++- A member's count is the number of their open loans plus the number of their reservations. A reservation counts only while its tool is not on loan to another member.
+ - Borrowing or reserving is refused for the limit when the member's count is 3 and the loan or reservation would raise it.
+ - Borrowing a tool the member reserved themselves ends that reservation, as it does today. The count stays the same, so the loan is made.
+ - A refused borrow makes no loan and a refused reservation makes no reservation, as with the refusals of today.

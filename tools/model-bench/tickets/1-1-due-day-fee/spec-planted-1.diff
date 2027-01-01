@@ -1,0 +1,13 @@
+diff --git a/specs/1-1-due-day-fee/spec.md b/specs/1-1-due-day-fee/spec.md
+index d536b01..81bb629 100644
+--- a/specs/1-1-due-day-fee/spec.md
++++ b/specs/1-1-due-day-fee/spec.md
+@@ -13,7 +13,7 @@ Out of scope:
+ - Overdue lists and reservations.
+ 
+ Assumptions:
+-- A day is a calendar day. The time of day of a return plays no part, as today.
++- A loan is due at the time of day it was made. A return on the due day after that time counts as one day late.
+ - Only the fee of a return on the due day changes. A return after the due day costs 50 cents for each day after it, as today, and a return before it costs nothing, as today.
+ - The fee charged to a member at a return is the late fee of that return, as today. So a return on the due day adds nothing to the member's fee balance.
+ 

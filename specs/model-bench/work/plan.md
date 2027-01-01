@@ -2478,10 +2478,10 @@ As built (SFGR-696): the part is `## Spec review test`, after the spec test's. I
 
 **Files:** Create `tools/model-bench/tickets/<name>/spec-planted-<n>.diff` and `.md` of the four review tickets; modify `Authoring/SelfTest.cs`, `SelfTestTests.cs`. Needs Tasks 68 and 70.
 
-- [ ] Plant one error in a copy of the approved spec per case, with its line. A fresh reviewer confirms the 8 cases and the 4 clean specs (criterion 54).
-- [ ] The self-test asks the spec cases of the four review tickets, as it asks their review cases (`Authoring/SelfTest.cs`, `SelfTestTests.cs`).
-- [ ] `-- --self-test`. Expected: the spec cases `Ready`.
-- [ ] Commit `<KEY> Model benchmark: planted specs`.
+- [x] Plant one error in a copy of the approved spec per case, with its line. A fresh reviewer confirms the 8 cases and the 4 clean specs (criterion 54).
+- [x] The self-test asks the spec cases of the four review tickets, as it asks their review cases (`Authoring/SelfTest.cs`, `SelfTestTests.cs`).
+- [x] `-- --self-test`. Expected: the spec cases `Ready`.
+- [x] Commit `<KEY> Model benchmark: planted specs`.
 
 ### Task 76: The leaderboards of the review test (criterion 29)
 
