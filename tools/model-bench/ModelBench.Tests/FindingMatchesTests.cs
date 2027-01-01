@@ -159,22 +159,26 @@ public sealed partial class FindingMatchesTests : IDisposable
         Assert.False(Matches.Single(match => match.Finding.Contains("Fee.cs:9:", StringComparison.Ordinal)).IsMatch);
     }
 
-    [Fact]
-    public async Task Assert_an_unreadable_review_finds_nothing_and_is_not_judged()
+    [Theory]
+    [InlineData(ReviewVerdict.NotClean)]
+    [InlineData(ReviewVerdict.Unreadable)]
+    public async Task Assert_a_reply_with_no_finding_parsed_is_judged_whole(ReviewVerdict verdict)
     {
-        ReviewResult unreadable =
-            Create(caseName: Planted, findings: Named) with { Verdict = ReviewVerdict.Unreadable };
-        ReviewResult review = Save(unreadable);
+        const string reply = "The fee is a cent high.\n2. It is charged twice.";
+        ReviewResult review = Save(Create(caseName: Planted, findings: reply) with { Verdict = verdict });
 
         await MatchAsync();
 
-        Assert.Empty(_sessions.Requests);
+        Assert.Contains(
+            "## The findings\n\n1. The fee is a cent high.\n   2. It is charged twice.",
+            Assert.Single(_sessions.Requests).Prompt,
+            StringComparison.Ordinal);
         JudgedReview judged = JudgedReview.Of(
             review,
             new Planted.Defect(MockRepository.PlantedLine),
             Matches,
             CleanChecks.None);
-        Assert.Empty(judged.Answers);
+        Assert.Equal([FindingAnswer.Named], judged.Answers);
     }
 
     [Fact]

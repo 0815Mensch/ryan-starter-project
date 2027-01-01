@@ -29,7 +29,7 @@ public sealed partial class FindingMatchesTests
     [InlineData("**Minor:** (none)")]
     public async Task Assert_a_line_without_a_minor_finding_is_not_judged(string line)
     {
-        Save(caseName: Planted, findings: line);
+        Save(Create(caseName: Planted, findings: line) with { Verdict = ReviewVerdict.Clean });
 
         await MatchAsync();
 

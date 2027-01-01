@@ -28,6 +28,20 @@ public sealed partial class CleanFindingChecksTests
     }
 
     [Fact]
+    public async Task Assert_a_clean_case_reply_with_no_finding_parsed_is_checked_whole()
+    {
+        _answer = "1: yes";
+        ReviewResult review = Save(caseName: Clean, findings: "The fee is a cent high.");
+
+        await CheckAsync();
+
+        string prompt = Assert.Single(_sessions.Requests).Prompt;
+        Assert.Contains("1. The fee is a cent high.", prompt, StringComparison.Ordinal);
+        Assert.Contains("A finding may be the reviewer's whole reply", prompt, StringComparison.Ordinal);
+        Assert.True(Judge(review).IsNotCleanWithValidFinding);
+    }
+
+    [Fact]
     public async Task Assert_no_is_no_answer_of_the_clean_check()
     {
         _answer = "1: no";

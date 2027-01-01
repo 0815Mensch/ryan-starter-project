@@ -18,7 +18,7 @@
     <EmbeddedResource Include="Guard/*.cs" />
     <EmbeddedResource Include="Bubblewrap/*" />
     <EmbeddedResource Include="Running/ReviewLoop.cs;Running/ReviewPrompts.cs;Running/ReviewVerdicts.cs" />
-    <EmbeddedResource Include="Running/ReviewFindings.cs" />
+    <EmbeddedResource Include="Running/ReviewFindings.cs;Running/ReviewLine.cs" />
     <EmbeddedResource Include="Local/*.cs" />
     <EmbeddedResource Include="Sessions/ClaudeCommand.cs;Sessions/PassedVariables.cs" />
     <EmbeddedResource Include="Sessions/Wrappers/*.cs" />
