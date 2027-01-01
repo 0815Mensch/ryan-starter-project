@@ -52,6 +52,7 @@ public sealed record ReportInputs(
         IReadOnlyList<RunResult> referenceRuns = references.ReadAll();
         ResultStore specReferences = new ResultStore(Path.Combine(resultsFolder, ReferenceSpec.StoreFolder));
         IReadOnlyList<ReviewResult> reviews = new ReviewStore(resultsFolder).ReadAll();
+        IReadOnlyList<ReviewResult> specReviews = ReviewStore.OfSpecReviews(resultsFolder).ReadAll();
         HashSet<string> ran = results.Concat(referenceRuns)
             .Select(result => result.Ticket)
             .Concat(reviews.Select(review => review.Ticket))
@@ -65,33 +66,19 @@ public sealed record ReportInputs(
             new RunScores(files, resultsFolder).Find(results, ticketKeys),
             reviews,
             new MatchStore(resultsFolder).ReadAll(),
-            CurrentCases.Read(files, reviews))
+            CurrentCases.Read(files, [.. reviews, .. specReviews]))
         {
             ReferenceRuns = referenceRuns,
             SpecReferenceRuns = specReferences.ReadAllSpecs(),
             Checks = CleanChecks.Read(resultsFolder),
-            Holes =
-            [
-                .. new ResultStore(resultsFolder).Holes.ReadAll(),
-                .. ReadHoles(references, Reference.StoreFolder),
-                .. ReadHoles(specReferences, ReferenceSpec.StoreFolder),
-            ],
+            Holes = ReadAllHoles(resultsFolder, references, specReferences),
+            SpecReviews = specReviews,
+            SpecReviewsDue = specReviews.Count == 0 ? 0 : CountSpecReviewsDue(files),
         }.AddSpecTest(files, resultsFolder).AddReferenceScores(files, resultsFolder);
     }
 
     private static int CountSpecReviewsDue(RepositoryFiles files) =>
         Ticket.ReadAll(files.BenchFolder).Sum(ticket => SpecReviewCases.Of(ticket).Count) * ReviewsPerCase;
-
-    private ReportInputs AddSpecReviews(RepositoryFiles files, string resultsFolder)
-    {
-        IReadOnlyList<ReviewResult> specReviews = ReviewStore.OfSpecReviews(resultsFolder).ReadAll();
-        return this with
-        {
-            SpecReviews = specReviews,
-            SpecReviewsDue = specReviews.Count == 0 ? 0 : CountSpecReviewsDue(files),
-            CurrentCaseKeys = CurrentCases.Read(files, [.. Reviews, .. specReviews]),
-        };
-    }
 
     private ReportInputs AddReferenceScores(RepositoryFiles files, string resultsFolder) => this with
     {
@@ -103,7 +90,7 @@ public sealed record ReportInputs(
         IReadOnlyList<SpecResult> runs = new ResultStore(resultsFolder).ReadAllSpecs();
         Dictionary<string, string> ticketKeys = HashSpecTestTickets(files, runs);
         SpecRunScores scores = new SpecRunScores(files, resultsFolder);
-        return AddSpecReviews(files, resultsFolder) with
+        return this with
         {
             SpecRuns = runs,
             CurrentSpecTicketKeys = ticketKeys,
@@ -123,6 +110,16 @@ public sealed record ReportInputs(
                 ticket => RunKey.HashSpecTestTicket(files, ticket),
                 StringComparer.Ordinal);
     }
+
+    private static IReadOnlyList<RunCalls> ReadAllHoles(
+        string resultsFolder,
+        ResultStore references,
+        ResultStore specReferences) =>
+    [
+        .. new ResultStore(resultsFolder).Holes.ReadAll(),
+        .. ReadHoles(references, Reference.StoreFolder),
+        .. ReadHoles(specReferences, ReferenceSpec.StoreFolder),
+    ];
 
     private static IEnumerable<RunCalls> ReadHoles(ResultStore store, string storeFolder) =>
         store.Holes.ReadAll().Select(hole => hole with { Run = $"{storeFolder}/{hole.Run}" });

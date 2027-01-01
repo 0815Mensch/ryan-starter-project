@@ -32,6 +32,7 @@ public sealed class SpecReviewReportTests : IDisposable
     {
         _ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
         MockPlantedSpecs.Write(_ticket);
+        SaveMatches();
     }
 
     public void Dispose() => _repository.Dispose();
@@ -256,11 +257,7 @@ public sealed class SpecReviewReportTests : IDisposable
         }
     }
 
-    private string WriteReport()
-    {
-        SaveMatches();
-        return Report.Write(ReportInputs.Read(_repository.Files, ResultsFolder));
-    }
+    private string WriteReport() => Report.Write(ReportInputs.Read(_repository.Files, ResultsFolder));
 
     private string WritePart()
     {
