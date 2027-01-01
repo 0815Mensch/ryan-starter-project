@@ -140,7 +140,11 @@ public static class Report
     {
         JudgedReviews judged =
             JudgedReviews.Of(inputs.Reviews, inputs.CurrentCaseKeys, inputs.Matches, inputs.Checks);
-        return [.. SayLeftOutReviews("Left out", judged.Outdated), .. WriteReviewTables(judged.Current)];
+        return
+        [
+            .. SayLeftOutReviews("Left out", judged.Outdated),
+            .. WriteReviewTables(judged.Current, inputs.ReviewsDue),
+        ];
     }
 
     internal static IEnumerable<string> SayLeftOutReviews(string what, IEnumerable<ReviewResult> outdated) =>
@@ -150,15 +154,14 @@ public static class Report
             .Select(group =>
                 $"{what}, as the case has changed or is gone: {group.Key} (reviews: {Format(group.Count())})");
 
-    private static string[] WriteReviewTables(IReadOnlyList<JudgedReview> reviews)
+    private static string[] WriteReviewTables(IReadOnlyList<JudgedReview> reviews, int reviewsDue)
     {
         ReviewRow[] rows = [.. GroupReviews(reviews)];
         return rows.Length == 0
             ? []
             :
             [
-                "## Reviews",
-                FormatTable(ReviewColumns, rows),
+                .. ReviewRanking.WriteStandings(rows, reviewsDue),
                 .. JudgedReviews.SayNotRun(reviews),
                 "## Planted defects found per case",
                 FormatTable(CaseColumns, SplitByCase(reviews)),

@@ -33,6 +33,8 @@ public sealed record ReportInputs(
 
     public CleanChecks Checks { get; init; } = CleanChecks.None;
 
+    public int ReviewsDue { get; init; }
+
     public IReadOnlyList<ReviewResult> SpecReviews { get; init; } = [];
 
     public int SpecReviewsDue { get; init; }
@@ -69,14 +71,20 @@ public sealed record ReportInputs(
             ReferenceRuns = referenceRuns,
             SpecReferenceRuns = specReferences.ReadAllSpecs(),
             Checks = CleanChecks.Read(resultsFolder),
+            ReviewsDue = CountReviewsDue(files, reviews, ReviewCases.Of),
             Holes = ReadAllHoles(resultsFolder, references, specReferences),
             SpecReviews = specReviews,
-            SpecReviewsDue = specReviews.Count == 0 ? 0 : CountSpecReviewsDue(files),
+            SpecReviewsDue = CountReviewsDue(files, specReviews, SpecReviewCases.Of),
         }.AddSpecTest(files, resultsFolder).AddReferenceScores(files, resultsFolder);
     }
 
-    private static int CountSpecReviewsDue(RepositoryFiles files) =>
-        Ticket.ReadAll(files.BenchFolder).Sum(ticket => SpecReviewCases.Of(ticket).Count) * ReviewRuns.Repeats;
+    private static int CountReviewsDue(
+        RepositoryFiles files,
+        IReadOnlyList<ReviewResult> made,
+        Func<Ticket, IReadOnlyList<ReviewCase>> casesOf) =>
+        made.Count == 0
+            ? 0
+            : Ticket.ReadAll(files.BenchFolder).Sum(ticket => casesOf(ticket).Count) * ReviewRuns.Repeats;
 
     private ReportInputs AddReferenceScores(RepositoryFiles files, string resultsFolder) => this with
     {

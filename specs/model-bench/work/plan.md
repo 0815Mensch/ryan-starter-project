@@ -2493,7 +2493,7 @@ As built (SFGR-696): the part is `## Spec review test`, after the spec test's. I
 - Consumes: `ReviewFigures`, the report's review rows.
 - Produces: `ReviewRanking`, the one order of both review tests' leaderboards, whose score is `Found` plus half of `FoundRatedTooLow` minus the clean cases rejected; the review test's table becomes one leaderboard, of the reviews with skills; reviews without skills, where made (criterion 62), stand apart without a rank.
 
-- [ ] Tests:
+- [x] Tests:
 
 ```csharp
 Assert_the_review_leaderboard_is_ordered_by_score_rejected_failed_extra_findings_and_tokens()
@@ -2505,7 +2505,9 @@ Assert_both_review_tests_are_ordered_alike()
 Assert_a_defect_rated_too_low_counts_half_a_point_and_is_not_found()
 ```
 
-- [ ] Commit `<KEY> Model benchmark: the review leaderboards`.
+- [x] Commit `<KEY> Model benchmark: the review leaderboards`.
+
+As built (SFGR-698): `Judging/ReportInputs.cs` changed too: it counts `ReviewsDue` as it does `SpecReviewsDue`, since a row with a review missing has no rank. `ReviewRanking` also writes the review test's two tables, `## Review leaderboard` and `## Reviews without skills`, which keeps `Report.cs` within its size limit.
 
 ### Task 77: The writing leaderboard (criterion 57)
 
