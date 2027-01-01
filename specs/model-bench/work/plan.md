@@ -3111,3 +3111,25 @@ The user approved the change, about tripling judge usage, on 1 Jan 2027.
 - [x] **Step 3:** Failing tests, then the report and finals: the mean, incomplete as not scored, the spread (criteria 15 and 52).
 - [x] **Step 4:** README, "What is stored", "Score the changes", "Score the specs" and "The report".
 - [x] **Step 5:** commit `SFGR-693: Three judge groups per score`.
+
+## SFGR-694: Fable as a reference contestant of the spec test
+
+### Task 96: The reference contestant and its mark (criteria 50 and 52)
+
+A small change: this task is its short plan.
+
+**Files:**
+- Modify: `ModelBench/CommandLine.SpecTest.cs`, `ModelBench/Judging/SpecLeaderboard.cs`, `../README.md`
+- Test: `CommandLineTests.Spec.cs`, `SpecLeaderboardTests.cs`
+
+**Design:**
+- `RunSpecTestAsync` adds `Reference.SolvingSetup` to the command's setups, without a second copy of it, before the context check, the start check and the runner, so each of them covers it. The check for at least one setup stays on the named ones.
+- `SpecLeaderboard` reads the writer from the row's setup name (`Setup.FromFolderName`) for the mark and the line under the table. No file that a run's key holds changes, so stored runs stay current.
+
+**Existing tests:** the spec test's tests in `CommandLineTests.Spec.cs` and `SpecTestCommandTests.cs`; `SpecLeaderboardTests.cs`, whose order, rank and approved mean stay as they are.
+
+- [ ] **Step 1:** Failing tests: `Assert_every_spec_test_also_runs_the_reference_contestant_on_the_same_tickets_and_repeats`, `Assert_a_named_reference_contestant_runs_once`, `Assert_a_fable_writers_row_is_marked_as_a_reference_contestant`, `Assert_a_leaderboard_without_a_fable_writer_has_no_reference_line`.
+- [ ] **Step 2:** The code, until they pass.
+- [ ] **Step 3:** README, "The spec test" and "The report".
+- [ ] **Step 4:** commit `SFGR-694: Fable is a reference contestant of the spec test`.
+
