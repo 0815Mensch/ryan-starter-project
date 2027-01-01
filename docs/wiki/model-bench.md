@@ -21,7 +21,7 @@ The tier is the difficulty, from 1 (a one-line bug) upwards.
 | [A damaged tool cannot be borrowed](../../tools/model-bench/tickets/3-1-tool-condition/ticket.md) ([reference spec](../../tools/model-bench/tickets/3-1-tool-condition/spec.md)) | 3 |
 | [A member with a discount pays half the late fee](../../tools/model-bench/tickets/3-2-member-discount/ticket.md) ([reference spec](../../tools/model-bench/tickets/3-2-member-discount/spec.md)) | 3 |
 | [A member holds at most 3 tools](../../tools/model-bench/tickets/3-3-loan-limit/ticket.md) | 3 |
-| [Members queue for a tool and lose an uncollected place](../../tools/model-bench/tickets/4-1-reservation-queue/ticket.md) | 4 |
+| [Members queue for a tool and lose an uncollected place](../../tools/model-bench/tickets/4-1-reservation-queue/ticket.md) ([reference spec](../../tools/model-bench/tickets/4-1-reservation-queue/spec.md)) | 4 |
 | [A cut-off save does not destroy the shed file](../../tools/model-bench/tickets/4-2-safe-save/ticket.md) | 4 |
 | [Members are reminded of overdue tools](../../tools/model-bench/tickets/4-3-reminders/ticket.md) ([reference spec](../../tools/model-bench/tickets/4-3-reminders/spec.md)) | 4 |
 | [A member says they were charged twice](../../tools/model-bench/tickets/5-1-charged-twice/ticket.md) | 5 |
