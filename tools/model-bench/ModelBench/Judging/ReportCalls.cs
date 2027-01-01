@@ -20,6 +20,7 @@ internal static class ReportCalls
         IEnumerable<RunCalls> specReferences = inputs.SpecReferenceRuns
             .Select(run => new RunCalls($"{ReferenceSpec.StoreFolder}/{ResultStore.Name(run)}", run.Flags));
         IEnumerable<RunCalls> reviews = inputs.Reviews
+            .Concat(inputs.SpecReviews)
             .Where(review => inputs.CurrentCaseKeys.TryFind(review, out _))
             .Select(review => new RunCalls(ReviewStore.Name(review), review.Flags));
         IEnumerable<RunCalls> specRuns = inputs.SpecRuns

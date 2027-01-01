@@ -7,7 +7,7 @@ namespace ModelBench.Running;
 
 internal sealed class ReviewRuns(ReviewBench bench, ReviewRunSteps steps)
 {
-    private const int Repeats = 3;
+    internal const int Repeats = 3;
 
     private readonly ReviewBench _bench = bench;
 
