@@ -9,11 +9,15 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
     private const string Start =
         @"^[ \t*_#+-]*(findings[*_]*:[*_]*[ \t]*)?(\d+[.)][ \t*_]*)?";
 
-    private const string NotProse = @"(?![ \t*_]*((critical|important|minor)\b|(?-i:[a-z]+),))";
+    private const string NotProse = @"(?![ \t*_]*((critical|important|minor)\b|(however|though),))";
 
     private const string ListMarker = @"([-*+]|\d+[.)])[ \t]+";
 
     private const string Place = @"[ \t]+`?[\w./\\-]+\.[a-z]+:\d";
+
+    private const string Nothing =
+        @"(none|n/a|nothing|-|—|–|0|no[ \t]+((critical|important|minor)[ \t]+)?(issues?|findings?|problems?))"
+        + @"([ \t]+(found|identified|noted|here|in[ \t]+(the|this)[ \t]+(change|diff|code)))*";
 
     private const string Rest = @"[*_]*[ \t]*(?<text>[^\s*].*)$";
 
@@ -136,7 +140,7 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
     private static partial Regex SeverityCellPattern();
 
     [GeneratedRegex(
-        @"^[\s(\[*_`]*(none|n/a|nothing|-|—|–|0)([ \t]+(found|here))?"
+        @"^(\([^()]*\)[*_]*[ \t]*:)?[\s(\[*_`]*" + Nothing
         + @"([\s)\]*_`.!]*|[\s*_`.]*\(.*\)\.?|[\s)\]*_`]*([.;][ \t]|[—–]|[ \t]-[ \t]).*)$",
         Options)]
     private static partial Regex NothingPattern();

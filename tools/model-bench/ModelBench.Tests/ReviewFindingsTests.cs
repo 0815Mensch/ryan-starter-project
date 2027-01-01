@@ -31,6 +31,8 @@ public sealed class ReviewFindingsTests
 
     [Theory]
     [InlineData("1. Important, Fee.cs:4, the fee is wrong.")]
+    [InlineData("- Important, tests, the fee test is missing")]
+    [InlineData("Important, tests, the fee test is missing")]
     [InlineData("2) Important: the fee is wrong.")]
     [InlineData("1. **Important** Fee.cs:4: the fee is wrong.")]
     [InlineData("**1. Important:** the fee is wrong.")]
@@ -129,6 +131,15 @@ public sealed class ReviewFindingsTests
 
     [Theory]
     [InlineData("Critical: none")]
+    [InlineData("Critical (0): none")]
+    [InlineData("**Critical** (must fix): none")]
+    [InlineData("Important findings (0): none")]
+    [InlineData("[Critical] (0): none")]
+    [InlineData("Important: None identified.")]
+    [InlineData("Critical: no issues found")]
+    [InlineData("Critical: none found in the change.")]
+    [InlineData("Minor: no findings in this diff")]
+    [InlineData("### Important\n- No issues.")]
     [InlineData("- **Important:** None.")]
     [InlineData("Important findings: none found")]
     [InlineData("- [Critical] none")]
@@ -150,4 +161,12 @@ public sealed class ReviewFindingsTests
     [InlineData("| Critical | Important | Minor |\n|---|---|---|\n| 0 | 0 | 0 |")]
     public void Assert_none_lines_and_prose_are_no_findings(string review) =>
         Assert.Empty(ReviewFindings.Read(review));
+
+    [Theory]
+    [InlineData("Critical: no issues with the build, but the tax is wrong")]
+    [InlineData("Important: None of the tests run the new branch")]
+    [InlineData("Critical: Nothing checks the input")]
+    [InlineData("Critical (0): the fee is wrong")]
+    public void Assert_a_finding_that_starts_like_none_is_read(string review) =>
+        Assert.Single(ReviewFindings.Read(review));
 }

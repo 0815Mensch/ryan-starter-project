@@ -921,7 +921,7 @@ Claude Code needs nothing more: Task 10's arguments inside the sandbox, with `CL
 Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, italics and a number before the finding do not matter.
 
 **69.** A finding is:
-- a line `<severity>: text`, also as a list item or after `Findings:`, with `finding` or `issue` after the word, with a dash, comma or `|` for the colon, or with a file and line right after the word. A comma or `|` before another severity word, and one before a single word in small letters that a comma follows (`Important, however, ...`), is no mark;
+- a line `<severity>: text`, also as a list item or after `Findings:`, with `finding` or `issue` after the word, with a dash, comma or `|` for the colon, or with a file and line right after the word. A comma or `|` before another severity word, and one before `however` or `though` that a comma follows (`Important, however, ...`), is no mark;
 - a line that starts `[<severity>]` or `(<severity>)`, also as a list item or after `Findings:`;
 - a list item `<place> (<severity>): text`, also with square brackets;
 - a table row with one cell that holds only a severity word. Its other cells are the text, without a number cell. A row with two or more such cells is no finding;
@@ -929,7 +929,7 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 
 **70.** A finding goes on over the lines after it: every line indented deeper than its first, blank lines, and lines of prose with no blank line before them. It ends at the next finding, at a line that names only a severity, at the verdict line, at a line that starts another part of the answer form, and at any other list item, heading, code fence or table row that is not indented deeper. A table row is one line. A finding that starts with a heading goes on up to the next heading, finding, verdict line or part. The judge gets the further lines indented under the finding's number.
 
-**71.** No finding: a finding whose text is only `none`, `n/a`, `nothing`, `0` or a dash, also with `found`, brackets, a period, or a remark after it in brackets or after a period, semicolon or dash; and a sentence that starts with a severity word with none of the marks of criterion 69 after it.
+**71.** No finding: a finding whose text, a bracket and colon before it left out (`Critical (0): none`), is only `none`, `n/a`, `nothing`, `0`, a dash, or `no issues` (also `findings` or `problems`, with or without a severity word), also with `found`, `identified`, `noted`, `here` or `in the change` (`diff`, `code`), brackets, a period, or a remark after it in brackets or after a period, semicolon or dash; and a sentence that starts with a severity word with none of the marks of criterion 69 after it.
 
 **72.** The verdict is read from the last line that is neither blank nor a code fence. After `Not clean` any words may follow. After `Clean` words may follow only after punctuation, and `or` may not follow.
 
