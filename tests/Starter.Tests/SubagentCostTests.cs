@@ -38,7 +38,7 @@ public sealed class SubagentCostTests : IDisposable
             main claude-sonnet-5-6: $0.0000
             session: $69.4000
 
-            """,
+            """.ReplaceLineEndings("\n"),
             run.Output);
         Assert.Equal(0, run.ExitCode);
     }
@@ -74,7 +74,7 @@ public sealed class SubagentCostTests : IDisposable
             main claude-opus-5-6: $4.0000
             session: $26.0000
 
-            """,
+            """.ReplaceLineEndings("\n"),
             run.Output);
     }
 
@@ -115,7 +115,7 @@ public sealed class SubagentCostTests : IDisposable
             main claude-sonnet-5-6: $2.0000
             session: $8.0000
 
-            """,
+            """.ReplaceLineEndings("\n"),
             run.Output);
     }
 
@@ -137,7 +137,7 @@ public sealed class SubagentCostTests : IDisposable
             main claude-sonnet-5-6: $2.0000
             session: $4.0000 (not priced: claude-soup-9)
 
-            """,
+            """.ReplaceLineEndings("\n"),
             run.Output);
     }
 
