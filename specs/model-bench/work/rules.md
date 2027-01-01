@@ -208,6 +208,11 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - It sees only the changes under `src/` and `tests/`, so that specs and notes do not show the setup.
 - With each change's diff it gets, under the same letter, the files under `src/` and `tests/` that the change touches, whole, as they are after it, every line indented by four spaces. A deleted file and a link are only in the diff, and so is a file behind a linked folder.
 - Each score is stored with its judge session, judge model, the judge's effort, diff, ticket, approved spec, reference, rubric and the fixed words of its prompt (its headings, and the tags and indent around each touched file), and is scored again when one of these changed, the judge session aside.
+- Each change, the reference too, is scored in 3 groups. A ticket's changes are dealt into groups in 3 rounds, each round shuffled anew, and each group gets its letters anew.
+- A change's score is the mean of its 3 scores. Each is stored on its own, as one file.
+- Every score the reference gets in any group is stored, and its score is the mean of all of them.
+- A call makes only the missing scores: what an earlier, stopped call stored is kept. A score of one group stored before counts as one of the 3.
+- Until a change and the reference both have 3, the change counts as not scored, in the report and the finals.
 
 **15.**
 
@@ -220,6 +225,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
     - for a setup with skills the runs that passed but did not follow the workflow, in a column of their own (criterion 41; the ladder of criterion 5 still counts them as passed),
     - for a setup with skills its review method and each run's number of reviews (reviewer sessions of a handoff, review subagents of a continuous run; their tokens count to the reviewer in a handoff, to the writer otherwise, and a figure for the whole run adds them up),
     - mean blind score beside the reference's score,
+    - per ticket the spread of the reference's scores: how many, the lowest, the highest and the mean,
     - and per role (a subagent counts to the session that started it) and model the input, output, cache-write and cache-read tokens per run, and their weighted figure: Claude Code's cost at API prices, as a measure of usage (none for local models).
 - Below the tables it names, per run, the calls with a path outside the folder that were refused or have no result, and per hole in the guard (criterion 12) the calls that got through, for benchmark runs, reference runs and reviews of the review test and the spec review test.
 - The README says how to relate it to the limits: read them before and after one large batch with nothing else using the account.
@@ -290,6 +296,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - A wording or an order is no error.
 - The answer is one line per letter, as for code. A score is stored with its judge session, judge model, the spec as shown, ticket, approved spec, rubric, the judge's effort and the fixed words of its prompt (headings and the sentence about them), under `bench-results/scores/`; the approved spec's score too.
 - It is scored again when one of these changed, the judge session aside.
+- Specs are scored 3 times, stored and completed as criterion 14 says for changes, the approved spec as the reference.
 
 **52.**
 
@@ -298,6 +305,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - A tie goes to fewer tokens per run (input, output, cache write and cache read added up).
 - A setup with a run missing, or a spec not yet scored, stands below the ranked ones without a rank.
 - The approved specs' mean score stands under the leaderboard. No winner is recorded; the user picks from it.
+- A table shows per ticket the spread of the approved spec's scores, as criterion 15 does for the reference.
 - The table per setup and tier shows: runs made, runs with a spec (those that did not fail), failures per reason, the mean score of the runs with a spec and how many of them are scored (`4.5 (8 of 9 scored)`), the runs whose spec review was not finished, the review method and number of reviews, tokens per role and model, and the calls for a path outside and holes in the guard by name, all as criterion 15.
 - It decides no tier and adds nothing to the writing test's tables.
 
