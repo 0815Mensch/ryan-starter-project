@@ -40,17 +40,25 @@ public sealed class OllamaCatalogTests
         Assert.Equal([LocalModelFacts.UnknownOf("qwen3")], models);
     }
 
+    [Fact]
+    public void Assert_the_local_server_is_not_asked_through_a_proxy()
+    {
+        using SocketsHttpHandler handler = OllamaCatalog.DirectHandler();
+
+        Assert.False(handler.UseProxy);
+    }
+
     private static async Task<IReadOnlyList<LocalModelFacts>> ReadAsync(
         HttpStatusCode status,
         string answer,
         string name)
     {
-        using CannedAnswer handler = new CannedAnswer(status, answer);
+        using MockTagsHandler handler = new MockTagsHandler(status, answer);
         OllamaCatalog catalog = new OllamaCatalog(OllamaServer.UsualAddress, handler);
         return await catalog.ReadAsync([name]);
     }
 
-    private sealed class CannedAnswer(HttpStatusCode status, string answer) : HttpMessageHandler
+    private sealed class MockTagsHandler(HttpStatusCode status, string answer) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,

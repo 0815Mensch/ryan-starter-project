@@ -13,7 +13,6 @@ internal sealed class MockMachine : IMachine
 
     public int SettingReads { get; private set; }
 
-    // Answers with the first entry whose key the program's name and arguments hold.
     public static ReadProgram Programs(Dictionary<string, string> answers) => (fileName, arguments) =>
     {
         string call = $"{fileName} {string.Join(' ', arguments)}";

@@ -30,6 +30,8 @@ public sealed class OllamaSettingsTests
     [InlineData("http://ann:pw@box:11434", "http://***@box:11434")]
     [InlineData("ann:pw@box", "***@box")]
     [InlineData("http://one,https://ann:p@w@box/x", "http://one,https://***@box/x")]
+    [InlineData("http://ann:p,w@box:11434", "http://***@box:11434")]
+    [InlineData("ann:p,w@box", "***@box")]
     public void Assert_a_password_in_an_address_is_hidden(string value, string stored) =>
         Assert.Equal([$"OLLAMA_HOST={stored}"], Format("OLLAMA_HOST", value));
 

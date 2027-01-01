@@ -7,7 +7,7 @@ public sealed class ResultPack(string resultsFolder)
 {
     public const string FileName = "results.zip";
 
-    private static readonly string[] Reports = ["report.md", "screen.md", "finals.md"];
+    private static readonly string[] Reports = [Report.FileName, StageReport.FileName, FinalsReport.FileName];
 
     public Packed Write()
     {
@@ -39,8 +39,6 @@ public sealed class ResultPack(string resultsFolder)
         return runs.Concat(scores).Concat(Reports.Where(Exists));
     }
 
-    // A run folder is <place>/<ticket>/[<case>/]<setup>/<repeat>: only one that holds a result is a stored run,
-    // so the folders inside it, such as unfinished/, stay out.
     private IEnumerable<string> ListRunFiles(string place)
     {
         string[] results =

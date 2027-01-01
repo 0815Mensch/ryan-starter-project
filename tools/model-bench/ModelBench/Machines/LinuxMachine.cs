@@ -2,7 +2,6 @@ using System.Globalization;
 
 namespace ModelBench.Machines;
 
-// Every path is read under the root folder, which is "/" outside the tests.
 public sealed class LinuxMachine(string root, string os, ReadProgram readProgram) : IMachine
 {
     private const long BytesPerKibibyte = 1024;

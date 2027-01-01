@@ -2,10 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace ModelBench.Machines;
 
-// The running server's environment, and the service's where that cannot be read.
 internal sealed partial class LinuxOllamaSettings(string root, ReadProgram readProgram)
 {
-    private static readonly string[] ServiceQuery = ["show", "ollama", "-p", "LoadState", "-p", "Environment"];
+    private static readonly string[] ServiceQuery =
+        ["show", "ollama", "-p", "LoadState", "-p", "Environment", "-p", "EnvironmentFiles"];
 
     public async Task<IReadOnlyList<string>> ReadAsync()
     {
@@ -27,7 +27,9 @@ internal sealed partial class LinuxOllamaSettings(string root, ReadProgram readP
     private async Task<IReadOnlyList<string>> ReadServiceAsync()
     {
         string[] lines = (await readProgram("systemctl", ServiceQuery)).Split('\n', StringSplitOptions.TrimEntries);
-        if (!lines.Contains("LoadState=loaded", StringComparer.Ordinal))
+        // The variables of an environment file are not in "Environment", so the list would be incomplete.
+        if (!lines.Contains("LoadState=loaded", StringComparer.Ordinal)
+            || Array.Exists(lines, line => line.StartsWith("EnvironmentFiles=", StringComparison.Ordinal)))
         {
             return OllamaSettings.Unknown;
         }

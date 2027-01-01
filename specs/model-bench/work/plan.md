@@ -3186,7 +3186,7 @@ No file that a run's key embeds changes (`ModelBench.csproj`: `Local/`, `Session
 - [x] **Step 4:** `OllamaCatalogTests`, on a canned handler: `Assert_digest_and_quantization_are_read_for_each_named_model`, `Assert_a_name_without_a_tag_finds_the_latest`, `Assert_a_missing_model_or_a_failed_call_is_unknown`. `RunOriginTests`, with `MockMachine` and a mock catalog: `Assert_a_run_stores_its_start_in_utc_and_the_machine` (writing run, spec run, review, spec review), `Assert_a_local_run_stores_the_settings_and_the_models` (name, digest `17052f91a42e`, quantization `MXFP4`, context size in `LocalLoads`, in a review too), `Assert_a_run_of_claude_models_stores_no_settings_and_no_models`, `Assert_the_machine_is_read_once_for_all_runs_of_a_call`, `Assert_a_command_stores_the_facts_of_its_machine` (through `CommandLine.Machine`; that `Program.cs` sets `ThisMachine` is not tested, and the PR says how the user checks it), `Assert_a_result_stored_earlier_still_reads`; `RegradeTests`: `Assert_a_regraded_result_keeps_its_origin`. Then the code.
 - [x] **Step 5:** `ResultPackTests`: `Assert_the_zip_holds_results_changes_specs_scores_and_reports` (all twelve run folders' kinds; no transcript, log, `unfinished/`, `guard-holes/`, work folder list, rehearsal or reference), `Assert_a_second_pack_replaces_the_first`, `Assert_pack_without_results_says_so_and_writes_nothing`, `Assert_pack_takes_no_setup_and_no_other_task`. Then `ResultPack` and `--pack`.
 - [x] **Step 6:** README: "In a cloud session" (`--judge`, `--report`, `--pack`, send `results.zip` in the chat), "The full run in two parts", "What is stored" (`Origin`, digest, quantization), a section "Keeping results for later" with the list of user names and paths for SFGR-695 and how to judge earlier and new runs together (criterion 78).
-- [ ] **Step 7:** `sh .githooks/check` passes in the push; commit `SFGR-700: The model benchmark records what a later comparison needs`.
+- [x] **Step 7:** `sh .githooks/check` passes in the push; commit `SFGR-700: The model benchmark records what a later comparison needs`.
 
 **Review Focus**
 
@@ -3195,3 +3195,8 @@ No file that a run's key embeds changes (`ModelBench.csproj`: `Local/`, `Session
 3. A secret in an `OLLAMA_` value (Step 1).
 4. A `result.json` of an earlier version, read by `--report`, `--judge` and `--pack` (Step 4).
 5. A second `--pack` must not put the first zip into the new one (Step 5).
+
+Security review findings (commit 686c472):
+
+- A password with a comma in an Ollama address was stored as it was. Fixed, with its test (`Assert_a_password_in_an_address_is_hidden`).
+- Comments that only said what the code does. Deleted.

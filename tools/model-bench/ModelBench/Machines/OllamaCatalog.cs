@@ -7,6 +7,8 @@ public sealed class OllamaCatalog(Uri server, HttpMessageHandler handler) : IMod
 {
     private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(10);
 
+    public static SocketsHttpHandler DirectHandler() => new SocketsHttpHandler { UseProxy = false };
+
     public async Task<IReadOnlyList<LocalModelFacts>> ReadAsync(IReadOnlyList<string> names)
     {
         IReadOnlyList<LocalModelFacts> listed = await ReadListedAsync();
@@ -42,7 +44,6 @@ public sealed class OllamaCatalog(Uri server, HttpMessageHandler handler) : IMod
             MachineFacts.OrUnknown(quantization));
     }
 
-    // Ollama lists a name without a tag as "name:latest".
     private static LocalModelFacts Find(IReadOnlyList<LocalModelFacts> listed, string name)
     {
         string tagged = name.Contains(':', StringComparison.Ordinal) ? name : $"{name}:latest";

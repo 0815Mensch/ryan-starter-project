@@ -24,7 +24,6 @@ public static partial class OllamaSettings
         return isSecret ? "set" : UserInAddress().Replace(value, "***@");
     }
 
-    // The user and password before "@": after "//", or a "name:password" that starts an entry.
-    [GeneratedRegex(@"(?<=//)[^/,\s]*@|(?<=^|[,\s])[^/,\s]*:[^/,\s]*@", RegexOptions.ExplicitCapture)]
+    [GeneratedRegex(@"(?<=//)[^/\s]*@|(?<=^|[,\s])[^/,\s]*:[^/\s]*@", RegexOptions.ExplicitCapture)]
     private static partial Regex UserInAddress();
 }

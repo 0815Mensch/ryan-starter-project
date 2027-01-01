@@ -129,8 +129,9 @@ public sealed class RunOriginTests
         await using MockLocalRun run = await MockLocalRun.StartAsync(Claude);
         await run.RunToResultAsync();
         string file = Path.Combine(run.RunFolder, ResultFiles.ResultFile);
-        JsonNode stored = JsonNode.Parse(await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken))!;
-        Assert.True(stored.AsObject().Remove(nameof(RunResult.Origin)));
+        string text = await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);
+        JsonObject stored = Assert.IsType<JsonObject>(JsonNode.Parse(text));
+        Assert.True(stored.Remove(nameof(RunResult.Origin)));
         await File.WriteAllTextAsync(file, stored.ToJsonString(), TestContext.Current.CancellationToken);
 
         Assert.True(ResultStore.TryRead(run.RunFolder, out RunResult? result));

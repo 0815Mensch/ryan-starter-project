@@ -105,6 +105,15 @@ public sealed class LinuxMachineTests : IDisposable
         Assert.Empty(await Machine().ReadOllamaSettingsAsync());
     }
 
+    [Fact]
+    public async Task Assert_settings_of_a_service_with_an_environment_file_are_unknown()
+    {
+        _programs["systemctl show ollama"] =
+            "LoadState=loaded\nEnvironment=OLLAMA_HOST=0.0.0.0\nEnvironmentFiles=/etc/ollama (ignore_errors=no)\n";
+
+        Assert.Equal(OllamaSettings.Unknown, await Machine().ReadOllamaSettingsAsync());
+    }
+
     public void Dispose() => _root.Dispose();
 
     private LinuxMachine Machine() => new LinuxMachine(_root.Path, "Test Linux 1", MockMachine.Programs(_programs));

@@ -551,7 +551,7 @@ A run and a review also store, for each session of a local model, its largest pr
 
 - `StartedAt`: when the runner began the run, before it made the copy, in UTC.
 - `Machine`: the operating system with its version (`Os`), the processor, the RAM in bytes and, per graphics card, its name, VRAM in bytes and driver version. It is the computer the runner runs on, so for a cloud run the container. What cannot be read is `unknown`, and no run stops for it. Without a card the list holds one of `unknown`.
-- `OllamaSettings`: only for a local model, Ollama's `OLLAMA_` variables as `NAME=value`, `OLLAMA_KV_CACHE_TYPE` among them. On Windows they are the system's and the user's variables, the user's winning. On Linux they are those of the running `ollama serve` process, or else of the `ollama` service. A variable whose name holds `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `AUTH` is stored as `set`, and a user and password in an address as `***`. An empty list means none are set, `unknown` that they could not be read.
+- `OllamaSettings`: only for a local model, Ollama's `OLLAMA_` variables as `NAME=value`, `OLLAMA_KV_CACHE_TYPE` among them. On Windows they are the system's and the user's variables, the user's winning. On Linux they are those of the running `ollama serve` process, or else of the `ollama` service. A variable whose name holds `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `AUTH` is stored as `set`, and a user and password in an address as `***`. An empty list means none are set, `unknown` that they could not be read, such as those of a service that takes them from an environment file.
 - `LocalModels`: only for a local model, per model its name, the digest and the quantization that `/api/tags` gives. Its context size is in `LocalLoads`.
 
 ## Keeping results for later
@@ -578,12 +578,13 @@ The runner stores what the sessions and builds printed, as it is. These files ca
 | `result.json` of a run or a review | The refused calls (`Flags`), the reply (`Reply`) and, of a review, its findings, and paths in `OllamaSettings`, such as `OLLAMA_MODELS` |
 | `change.diff`, `spec.md` | Whatever the model wrote into them |
 | `check.log` | What the build and the tests printed |
-| `transcript-<n>.jsonl` | The folders of the session, its calls and what they printed |
+| `transcript-<n>.jsonl`, and `stopped.jsonl` of a stopped review | The folders of the session, its calls and what they printed |
 | `unfinished/` | The same transcripts and change, and the error in `keep-error.txt` |
 | `guard-holes/` | The transcripts, and the calls in `hole.json` |
 | `<repeat>.work-folders` | Paths of work folders |
 | `scores/findings/`, `scores/clean-findings/` | The findings of the reviews |
 | `report.md` | The refused calls and the calls that got through the guard |
+| `launch-system.txt`, `launch-tools.json` (from `--check-launch`) | The texts Claude Code sends first, which can name folders of the computer |
 | `results.zip` | All of the above that it packs |
 
 The same files lie below `references/`, `spec-references/` and `rehearsal/`, which `--pack` leaves out. The publishing step must look there too.

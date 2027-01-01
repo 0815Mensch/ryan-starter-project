@@ -3,7 +3,7 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Running;
 
-// The machine and the server's settings are read once; the models at each run, as one may be pulled again.
+// The models are read at each run, as one may be pulled again.
 public sealed class RunOrigins(IMachine machine, IModelCatalog catalog, TimeProvider time)
 {
     private Task<MachineFacts>? _facts;

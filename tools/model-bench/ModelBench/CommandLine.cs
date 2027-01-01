@@ -100,7 +100,7 @@ public sealed partial class CommandLine(
     public IMachine Machine { get; init; } = new UnknownMachine();
 
     private RunOrigins Origins =>
-        _origins ??= new RunOrigins(Machine, new OllamaCatalog(ModelServer, new HttpClientHandler()), Time);
+        _origins ??= new RunOrigins(Machine, new OllamaCatalog(ModelServer, OllamaCatalog.DirectHandler()), Time);
 
     public static RunCommand Parse(IReadOnlyList<string> arguments, RepositoryFiles files) =>
         Parse(arguments, files, SkillsLaunches.Usual);
