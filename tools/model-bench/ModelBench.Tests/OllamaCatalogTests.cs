@@ -43,9 +43,9 @@ public sealed class OllamaCatalogTests
     [Fact]
     public void Assert_the_local_server_is_not_asked_through_a_proxy()
     {
-        using SocketsHttpHandler handler = OllamaCatalog.DirectHandler();
+        OllamaCatalog catalog = new OllamaCatalog(OllamaServer.UsualAddress);
 
-        Assert.False(handler.UseProxy);
+        Assert.False(Assert.IsType<SocketsHttpHandler>(catalog.Handler).UseProxy);
     }
 
     private static async Task<IReadOnlyList<LocalModelFacts>> ReadAsync(

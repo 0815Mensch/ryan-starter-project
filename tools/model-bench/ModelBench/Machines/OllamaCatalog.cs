@@ -3,11 +3,11 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Machines;
 
-public sealed class OllamaCatalog(Uri server, HttpMessageHandler handler) : IModelCatalog
+public sealed class OllamaCatalog(Uri server, HttpMessageHandler? handler = null) : IModelCatalog
 {
     private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(10);
 
-    public static SocketsHttpHandler DirectHandler() => new SocketsHttpHandler { UseProxy = false };
+    public HttpMessageHandler Handler { get; } = handler ?? new SocketsHttpHandler { UseProxy = false };
 
     public async Task<IReadOnlyList<LocalModelFacts>> ReadAsync(IReadOnlyList<string> names)
     {
@@ -17,7 +17,7 @@ public sealed class OllamaCatalog(Uri server, HttpMessageHandler handler) : IMod
 
     private async Task<IReadOnlyList<LocalModelFacts>> ReadListedAsync()
     {
-        using HttpClient client = new HttpClient(handler, disposeHandler: false)
+        using HttpClient client = new HttpClient(Handler, disposeHandler: false)
         {
             BaseAddress = server,
             Timeout = TimeLimit,
