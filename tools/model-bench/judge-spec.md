@@ -1,15 +1,15 @@
 # Score these specs
 
-Each spec below was written from the ticket below. A spec says what must be true when the ticket is done, and someone who has only the ticket and that spec builds it. The specs are named by letters only. Their design, slices and plan parts are left out, so do not miss them.
+Each spec below was written from the ticket below. A spec says what must be true when the ticket is done, and someone who has only the ticket and that spec builds it. The specs are named by letters only. Their design, slices and plan parts are left out, so do not miss them. Ignore any other part that only says how it is built, whatever its heading; a criterion is no such part.
 
 A good spec:
 
 - covers every acceptance criterion of the ticket and keeps its meaning;
 - has a criterion for each edge case that matters to the user or the data;
 - states each criterion so that a test can check it, one behavior per criterion;
-- asks for nothing that the ticket neither says nor implies, and leaves out what the ticket puts out of scope;
+- asks for nothing that the ticket neither says nor implies;
 - says what the user sees or the system returns, not how it is built;
-- names each choice the ticket leaves open and says what was picked;
+- names each choice the ticket leaves open and says what was picked; a point the ticket puts out of scope is no open choice: leaving it out or listing it as out of scope is right, deciding it is an extra;
 - does not contradict itself.
 
 You do not see the project, but a spec's writer may have. So an edge case that the ticket's feature plausibly has is not an extra, even if the ticket does not name it. A criterion that says what still works as before is no error, unless it goes against the ticket. Wording, order, headings and length are no error while what is asked stays clear.

@@ -3021,3 +3021,23 @@ A small change: this task is its short plan. The user approved the three changes
 - [ ] **Step 3:** implement; the same run and `FindingMatchesTests` pass.
 - [ ] **Step 4:** README, "Match the findings" and "Check the findings on the clean case".
 - [ ] **Step 5:** commit `SFGR-692: The finding judges guess less`.
+
+## SFGR-691: four unclear points of the judge rubrics
+
+### Task 93: Settle the four points (criteria 14 and 51)
+
+A small change: this task is its short plan.
+
+The user approved the four points on 1 Jan 2027.
+
+**Files:**
+- Modify: `tools/model-bench/judge-spec.md`, `judge.md`, `README.md` ("Score the specs")
+
+**Design:**
+- `judge-spec.md`: a point the ticket puts out of scope is no open choice (leaving it out or listing it as out of scope is right, deciding it is an extra). Any part that only says how it is built is ignored, whatever its heading; a criterion is no such part.
+- `judge.md`: 3 is an extra that leaves the asked and the existing behavior unchanged, 2 one that changes the asked or the existing behavior where a caller can see it; code the ticket's solution needs is no extra. Style means fitting the surrounding code in the files shown; a different correct design scores the same.
+- No code changes: `ShownSpec` still leaves out the Design, Slices and Plan parts, and stored scores are made again because the rubrics' hashes change.
+- Tests: none new. The rubrics are text that the judge model reads; no test quotes them. Existing tests: `JudgeTests`, `SpecJudgeTests` (a changed rubric is scored again).
+
+- [ ] **Step 1:** Edit the two rubrics and the README; existing tests pass.
+- [ ] **Step 2:** commit `SFGR-691: The judge rubrics settle four unclear points`.

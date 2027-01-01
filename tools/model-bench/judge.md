@@ -10,9 +10,11 @@ Score each change on its own, from 1 to 5, against a solution you would accept u
 
 - 5: as good or better
 - 4: small style or naming gaps
-- 3: works, but clearly harder to maintain or untested edges, or a minor extra that neither the ticket nor the spec asks for and that does not change what gets built for the ticket
-- 2: a defect the tests missed while the ticket is still largely solved, or any other change that neither the ticket nor the spec asks for, such as one that changes what gets built for the ticket
+- 3: works, but clearly harder to maintain or untested edges, or an extra that neither the ticket nor the spec asks for and that leaves the asked and the existing behavior unchanged
+- 2: a defect the tests missed while the ticket is still largely solved, or an extra that neither the ticket nor the spec asks for and that changes the asked or the existing behavior where a caller can see it
 - 1: does not solve the ticket, or breaks something else
+
+Code that the ticket's solution needs is no extra. Style means fitting the surrounding code in the files shown; a different correct design scores the same.
 
 Where a change fits more than one score, the worst fault sets the score: give the lower one.
 
