@@ -45,8 +45,6 @@ Asked for by the owner on 2 Jan 2027 (SFGR-705). Numbers 79 to 84 follow criteri
 - [ ] 83. Given stored reviews of a repeat above 3, then they count with the others in the figures of the same leaderboards and of the table of reviews without skills (the totals of criteria 29 and 56 are those of 3 repeats).
 - [ ] 84. Given a setup with a further repeat, then its score, and the counts that break a tie in the order, weigh each case the same, as 3 reviews of it.
 
-Open decisions, each with the default picked: a call with `--ticket` has no fallback (82); with further repeats each case still weighs the same in the order (84); a named ticket without cases is refused, not skipped (81).
-
 ### Reading a review
 These hold for every review the runner reads: of the two review tests, of a run with a reviewer, inside a handoff or continuous run, and of `--reference` and `--reference-spec`.
 

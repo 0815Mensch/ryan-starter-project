@@ -698,20 +698,22 @@ With stored reviews the report has a review leaderboard and two more tables. The
 
 The leaderboard ranks the reviews with skills. Reviews [without skills](#runs-without-skills), where made, stand apart under it: ordered by name, without a rank or a score, with the other columns.
 
+Further repeats, made with [`--ticket` and `--repeats`](#the-review-test) above 3, count in the same tables as the others: the shares are of all stored reviews, and `Unmatched`, `Invented` and `Failed` are totals, so rows with different numbers of reviews do not compare in those three. The score and the counts that break a tie weigh each case the same, as 3 reviews of it: the mean over the reviews of a case, times 3. A further repeat does not stand in for a missing one of repeats 1 to 3, and one not yet judged takes the rank away until `--judge`.
+
 | Column | Meaning |
 |---|---|
 | Rank | By the highest score, then fewer clean cases rejected (a false alarm or a failed review), fewer failed reviews, fewer unmatched findings and fewer tokens per review. A row with a review missing or not yet judged has none and stands below the ranked rows, by name |
-| Score | Planted defects found, plus half of those rated too low, minus clean cases rejected. `-` for a row without a rank |
-| Found | Reviews of planted cases with a finding that names the defect, of those reviews: 24 for a whole part. The table per planted case has this of 3, with the number not yet judged |
+| Score | Planted defects found, plus half of those rated too low, minus clean cases rejected, each case counted as 3 reviews of it. `-` for a row without a rank |
+| Found | Reviews of planted cases with a finding that names the defect, of those reviews: 24 for a whole part of 3 repeats. The table per planted case has this per case, with the number not yet judged |
 | Found, rated too low | Reviews of planted cases where only a Minor finding names the defect, of the same reviews. They are not in `Found` |
 | Unmatched | Critical and Important findings that name no planted defect, those on the clean case too |
-| False alarms | Reviews of the clean case that end with `Verdict: Not clean` with no valid finding, of the reviews of the clean case: 12 for a whole part |
+| False alarms | Reviews of the clean case that end with `Verdict: Not clean` with no valid finding, of the reviews of the clean case: 12 for a whole part of 3 repeats |
 | Not clean, valid finding | Reviews of the clean case that end with `Verdict: Not clean` with at least one valid finding, of the same reviews |
 | Invented | Critical and Important findings on the clean case whose problem is not there |
 | Failed, Failures | Reviews that reached a limit, failed or have an unreadable reply, and their number per reason |
 | Wrapper versions, Ollama versions | As for the runs |
 | Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet. On a planted case such a finding counts neither as found, rated too low nor unmatched. On the clean case it counts as unmatched, and its review is not counted as a false alarm until every finding is checked and none is valid |
-| Reviews | Reviews made, of the reviews due: 3 of every case, 36 with four tickets |
+| Reviews | Reviews made of repeats 1 to 3, of the reviews due: 3 of every case, 36 with four tickets. Further repeats are named beside them: `36 of 36, +4` |
 | Tokens per review | Input, output, cache write and cache read added up, per review made |
 
 Two more tables follow: the planted defects found per case, and the mean tokens of a review by role and model, as the second table of the runs has them.
