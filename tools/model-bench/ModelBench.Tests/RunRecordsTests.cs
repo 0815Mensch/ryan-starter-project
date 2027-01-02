@@ -32,7 +32,7 @@ public sealed class RunRecordsTests
         """
         {"model":"m","input":"Mend","tools":[
          {"type":"namespace","name":"shelf","tools":[{"type":"function","name":"mend","parameters":{}}]},
-         {"type":"tool_search"}]}
+         {"type":"custom"}]}
         """;
 
     private static readonly TimeSpan SessionPause = TimeSpan.FromMilliseconds(50);
@@ -286,7 +286,7 @@ public sealed class RunRecordsTests
 
         await fixture.PostAsync(ProxyFixture.Responses, NamespacedCall);
 
-        Assert.Equal(["shelf.mend", "tool_search"], fixture.Proxy.FirstRequest?.Tools);
+        Assert.Equal(["shelf.mend", "custom"], fixture.Proxy.FirstRequest?.Tools);
     }
 
     private static ReportInputs ReportOf(IReadOnlyList<RunResult> runs) => new ReportInputs(
