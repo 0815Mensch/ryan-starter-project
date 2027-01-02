@@ -320,6 +320,15 @@ public sealed class DockerSandboxTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_an_open_setting_is_named_and_no_sandbox_is_made()
+    {
+        _sbx.Set(SandboxSettings.SshAgent, "true");
+
+        Assert.Contains($"sbx settings set {SandboxSettings.SshAgent} false", await LoseAsync("true"));
+        Assert.Empty(ListCalls("create "));
+    }
+
+    [Fact]
     public async Task Assert_a_computer_without_sbx_is_a_lost_sandbox()
     {
         SandboxProgram missing =

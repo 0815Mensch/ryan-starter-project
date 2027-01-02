@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Text.Json;
 using ModelBench.Sessions;
 
 namespace ModelBench.Sandbox;
@@ -14,8 +13,6 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
     private const string DeniedBySandbox = "403";
 
     private const string EndOfFolders = "--";
-
-    private const string ResourcesProperty = "resources";
 
     private const string Script =
         """
@@ -140,9 +137,19 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
         {
             ProcessOutcome listed = await program.RunAsync(
                 ["policy", "ls", sandbox, "--type", type, "--decision", "allow", "--json"]);
-            if (listed is not Finished { ExitCode: 0 } || !TryReadResources(listed.Output, allowed))
+            AllowRules rules = listed is Finished { ExitCode: 0 }
+                ? AllowRules.Read(listed.Output)
+                : new UnreadableRules();
+            switch (rules)
             {
-                return $"The network rules of the sandbox cannot be read: {listed.Output}{listed.Errors}";
+                case KnownRules known:
+                    allowed.AddRange(known.Resources);
+                    break;
+                case UnknownRules unknown:
+                    return $"An allow rule of the sandbox is not understood, at: {unknown.Part}. "
+                        + $"See: sbx policy ls --wide. All rules: {listed.Output}";
+                default:
+                    return $"The network rules of the sandbox cannot be read: {listed.Output}{listed.Errors}";
             }
         }
 
@@ -151,37 +158,6 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
             : $"The only network rule that allows anything must be {onlyAllowed}, found: "
                 + $"{string.Join(", ", allowed)}. See: sbx policy ls --wide";
     }
-
-    private static bool TryReadResources(string json, List<string> resources)
-    {
-        try
-        {
-            using JsonDocument document = JsonDocument.Parse(json);
-            resources.AddRange(ListResources(document.RootElement));
-            return true;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-    }
-
-    private static IEnumerable<string> ListResources(JsonElement element) => element.ValueKind switch
-    {
-        JsonValueKind.Array => element.EnumerateArray().SelectMany(ListResources),
-        JsonValueKind.Object => element.EnumerateObject().SelectMany(property =>
-            property.Name.Equals(ResourcesProperty, StringComparison.OrdinalIgnoreCase)
-                ? ListTexts(property.Value)
-                : ListResources(property.Value)),
-        _ => [],
-    };
-
-    private static IEnumerable<string> ListTexts(JsonElement value) => value.ValueKind switch
-    {
-        JsonValueKind.Array => value.EnumerateArray().SelectMany(ListTexts),
-        JsonValueKind.Null => [],
-        _ => [value.ToString()],
-    };
 
     private async Task<string> LookFromInsideAsync(string sandbox, string sharedFolder, int port, string expected)
     {

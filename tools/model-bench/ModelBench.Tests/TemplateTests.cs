@@ -139,6 +139,19 @@ public sealed class TemplateTests : IDisposable
         AssertNoTemplate(await RunScriptAsync(sbx, Image, SdkHash), sbx, "opencode is not 1.19.6");
     }
 
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task Assert_an_open_setting_stops_the_template_script_before_it_makes_a_sandbox()
+    {
+        using MockSbx sbx = CreateSbxOrSkip();
+        sbx.Set(SandboxSettings.SshAgent, "true");
+
+        Finished run = await RunScriptAsync(sbx, Image, SdkHash);
+
+        AssertNoTemplate(run, sbx, $"sbx settings set {SandboxSettings.SshAgent} false");
+        Assert.DoesNotContain(sbx.Calls, call => call.StartsWith("create", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("docker.io/sbx/shell:latest", SdkHash)]
     [InlineData(Image, "10.0.100")]

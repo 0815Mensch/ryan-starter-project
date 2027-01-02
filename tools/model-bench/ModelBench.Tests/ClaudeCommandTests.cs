@@ -157,6 +157,17 @@ public sealed class ClaudeCommandTests : IDisposable
         Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_FEATURE_FLAGS"]);
     }
 
+    [Theory]
+    [InlineData(SkillSet.None)]
+    [InlineData(SkillSet.WithoutSubagents)]
+    [InlineData(SkillSet.Full)]
+    public void Assert_a_session_replaces_no_file_mention_with_the_file(SkillSet skills)
+    {
+        ProcessRequest command = Build(CreateRequest() with { Skills = skills });
+
+        Assert.Equal("1", command.Environment["CLAUDE_CODE_DISABLE_FILE_MENTIONS"]);
+    }
+
     [Fact]
     public void Assert_temporary_files_go_to_the_work_folder()
     {
