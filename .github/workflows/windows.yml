@@ -1,0 +1,54 @@
+name: Windows
+
+on:
+  push:
+    branches: ['claude/sfgr-458-probe-*']
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  CHECK_ALL_TESTS: yes
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  windows-part:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [rest, bench, bench-builds, bench-graders]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: pipx install uv==0.11.32
+      - run: |
+          echo "TEMP=$TEMP TMP=$TMP"; git config --show-origin --get core.autocrlf || true
+          dotnet --version; sh --version | head -1; env --version | head -1
+      - run: time sh .githooks/check ${{ matrix.part }}
+      - if: failure() && matrix.part == 'rest'
+        run: |
+          time dotnet test -c Release --no-build --no-progress --no-ansi \
+            --filter-not-class 'ModelBench.*' 'Toolshed.*' --ignore-exit-code 8 || true
+          time uv run --directory tools/local-bridge --locked python -m unittest || true
+
+  hooks:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        script:
+          - .githooks/check-shell.sh
+          - .githooks/test-check.sh
+          - .githooks/test-select-tests.sh
+          - .githooks/test-pre-push.sh
+          - .claude/hooks/test-block-merge.sh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: pipx install uv==0.11.32
+      - run: time sh ${{ matrix.script }}
