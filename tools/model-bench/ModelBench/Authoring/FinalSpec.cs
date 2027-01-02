@@ -23,7 +23,7 @@ public static partial class FinalSpec
     {
         if (written.Trim().Length == 0)
         {
-            return "it is gone or empty";
+            return "it is gone, empty or no plain file";
         }
 
         if (written == approved)

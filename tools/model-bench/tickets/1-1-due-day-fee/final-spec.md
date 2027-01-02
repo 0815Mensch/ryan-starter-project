@@ -17,7 +17,6 @@ A member who returns a tool late pays a late fee of 50 cents for each day after 
 - [x] 6. Given a member with a tool on loan, when the member returns it three days after its due day, then the member's fee balance rises by 150 cents.
   - Test: the existing `Assert_a_late_return_is_charged` in `tests/Toolshed.Tests/ReturnDeskTests.cs`.
 - [x] 7. Given a tool on loan, when it is returned after its due day, then the late fee is 50 cents for each day after the due day.
-  - Test: `Assert_one_day_late_costs_50_cents` and `Assert_three_days_late_cost_150_cents` in `tests/Toolshed.Tests/LateFeeTests.cs`.
 - [x] 8. Given a tool on loan, when it is returned, then the late fee depends on the calendar day of the return, not on its time of day.
 - [x] 9. Given a member with a tool on loan, when the member returns it, then the member's fee balance rises by the late fee of that return.
   - Test: `Assert_a_late_return_is_charged` and `Assert_two_late_returns_add_up` in `tests/Toolshed.Tests/ReturnDeskTests.cs`.

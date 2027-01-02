@@ -59,6 +59,40 @@ public sealed class ReferenceTests
     }
 
     [Fact]
+    public async Task Assert_an_untouched_approved_spec_of_only_the_final_sections_stores_no_reference()
+    {
+        using MockReference reference = new MockReference { WrittenSpec = "" };
+        await File.WriteAllTextAsync(
+            reference.ApprovedSpecFile,
+            "# Late fee\n\n## Description\nApproved.\n\n## Acceptance criteria\n",
+            TestContext.Current.CancellationToken);
+
+        await reference.AssertRejectedAsync("it is the approved text");
+    }
+
+    [Fact]
+    public async Task Assert_a_link_in_place_of_the_spec_is_not_followed()
+    {
+        using TemporaryFolder outside = TemporaryFolder.Create("outside");
+        string target = Path.Combine(outside.Path, "outside.md");
+        await File.WriteAllTextAsync(target, MockReference.FinalizedSpec, TestContext.Current.CancellationToken);
+        using MockReference reference = new MockReference { WrittenSpec = "" };
+        reference.Alter = (request, session) =>
+        {
+            if (request.Role == Role.Writer)
+            {
+                string spec = Path.Combine(request.Folder, Ticket.LocateSpecInCopy(MockRepository.TicketName));
+                File.Delete(spec);
+                LinkOrSkip.CreateFileLink(spec, target);
+            }
+
+            return session;
+        };
+
+        await reference.AssertRejectedAsync("no plain file");
+    }
+
+    [Fact]
     public async Task Assert_the_solving_session_never_gets_the_stored_finalized_spec()
     {
         using MockReference reference = new MockReference();

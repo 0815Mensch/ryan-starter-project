@@ -115,30 +115,33 @@ public sealed class Reference(RepositoryFiles files, SolverSessions sessions, Ru
 
     private async Task<string> ReadFinalSpecAsync(Ticket ticket, string change)
     {
-        using TemporaryFolder folder = TemporaryFolder.Create("reference-spec-file");
-        Workspace copy = Workspace.Create(files, ticket, folder, spec: StartSpec.Approved);
         string section = FinalSpec.KeepChangeOfSpec(change, ticket.Name);
-        if (section.Length > 0)
+        if (section.Length == 0)
         {
-            string diffFile = Path.Combine(folder.Path, "final-spec.diff");
-            await File.WriteAllTextAsync(diffFile, section);
-            copy.Apply(diffFile);
+            return ticket.SpecText;
         }
 
-        string written = Path.Combine(copy.Root, Ticket.LocateSpecInCopy(ticket.Name));
-        return File.Exists(written) ? (await File.ReadAllTextAsync(written)).ReplaceLineEndings("\n") : "";
+        using TemporaryFolder folder = TemporaryFolder.Create("reference-spec-file");
+        Workspace copy = await CreateChangedCopyAsync(ticket, folder, section);
+        return SpecRun.ReadSpec(copy, ticket).ReplaceLineEndings("\n");
     }
 
     private async Task<FailReason> GradeAloneAsync(Ticket ticket, string diff)
     {
         using TemporaryFolder folder = TemporaryFolder.Create("reference");
+        Workspace copy = await CreateChangedCopyAsync(ticket, folder, diff);
+        TimeSpan buildLimit = TimeSpan.FromMinutes(options.Limits.BuildMinutes);
+        Grade grade = await _grader.GradeAsync(ticket, copy, buildLimit);
+        return grade.FailReason;
+    }
+
+    private async Task<Workspace> CreateChangedCopyAsync(Ticket ticket, TemporaryFolder folder, string diff)
+    {
         Workspace copy = Workspace.Create(files, ticket, folder, spec: StartSpec.Approved);
         string diffFile = Path.Combine(folder.Path, "reference.diff");
         await File.WriteAllTextAsync(diffFile, diff);
         copy.Apply(diffFile);
-        TimeSpan buildLimit = TimeSpan.FromMinutes(options.Limits.BuildMinutes);
-        Grade grade = await _grader.GradeAsync(ticket, copy, buildLimit);
-        return grade.FailReason;
+        return copy;
     }
 }
 

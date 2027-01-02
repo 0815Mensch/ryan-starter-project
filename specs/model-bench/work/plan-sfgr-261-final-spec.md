@@ -59,7 +59,7 @@
   - `Assert_each_case_of_the_review_test_shows_the_finalized_spec`: with skills, the `specs/<KEY>/spec.md` of all three cases (clean and two planted) is the text of `final-spec.md`.
   - `Assert_a_review_without_skills_gets_the_finalized_spec_in_its_prompt_and_copy`: same three cases through the fallback.
   - `Assert_a_finalized_spec_with_CRLF_line_ends_reaches_the_reviewer_with_LF`: the copy with skills.
-  - `Assert_no_writer_or_spec_session_can_read_the_finalized_spec`: writing run with and without skills, spec test, spec review test, `--reference-spec`: neither prompt nor any file or git object of the copy and its `origin` holds the marker.
+  - `Assert_no_writer_session_can_read_the_finalized_spec` and its two siblings for spec reviewers and spec writers: writing run with and without skills, spec test, spec review test, `--reference-spec`: neither prompt nor any file or git object of the copy and its `origin` holds the marker.
   - `Assert_a_changed_finalized_spec_outdates_a_review_of_code_and_not_of_a_spec`.
   - `Assert_the_review_test_refuses_a_ticket_without_a_finalized_spec`: exit code of a refusal, message names the ticket and `final-spec.md`, no session.
   - `Assert_the_judge_of_a_clean_code_case_gets_the_finalized_spec`; the judge of a clean spec case gets the approved one.
@@ -97,7 +97,7 @@
 - Modify: `ModelBench/Authoring/SelfTest.cs`, `README.md`, `docs/wiki/model-bench.md` (a link per finalized spec)
 - Test: `SelfTestTests*.cs`
 
-- [ ] **Step 1: Write the failing tests**: `Assert_the_self_test_refuses_review_cases_without_a_good_finalized_spec`
+- [ ] **Step 1: Write the failing tests**: `Assert_the_self_test_refuses_review_cases_without_a_finalized_spec` and `..._with_a_bad_finalized_spec`
 - [ ] **Step 2: Run, expect failure**
 - [ ] **Step 3: Add the self-test check; write the docs**
 - [ ] **Step 4: Run, expect PASS**; then `dotnet run --project tools/model-bench/ModelBench -- --self-test` for the 15 tickets, every line ready

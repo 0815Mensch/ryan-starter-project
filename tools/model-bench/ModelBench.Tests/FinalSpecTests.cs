@@ -47,31 +47,18 @@ public sealed class FinalSpecTests : IDisposable
     [InlineData("haiku@low+skills")]
     [InlineData("haiku@low+skills-continuous")]
     [InlineData("--spec-test", "haiku@low+skills-continuous")]
-    [InlineData("--spec-review-test", "haiku")]
-    [InlineData("--reference-spec")]
-    public async Task Assert_no_writer_or_spec_session_can_read_the_finalized_spec(params string[] call)
+    public Task Assert_no_writer_session_can_read_the_finalized_spec(params string[] call) =>
+        AssertNoSessionReadsTheFinalizedSpecAsync([.. call, "--ticket", _reviews.Ticket.Name, "--repeats", "1"]);
+
+    [Fact]
+    public Task Assert_no_spec_reviewer_can_read_the_finalized_spec() =>
+        AssertNoSessionReadsTheFinalizedSpecAsync("--spec-review-test", "haiku");
+
+    [Fact]
+    public Task Assert_no_session_writing_a_reference_spec_can_read_the_finalized_spec()
     {
-        MockWriterPrompt.Write(_reviews.Files);
-        MockSkills.WriteStory(_reviews.Ticket);
-        MockPlantedSpecs.Write(_reviews.Ticket);
-        if (call[0] == "--reference-spec")
-        {
-            File.Delete(_reviews.Ticket.SpecFile);
-        }
-
-        List<string> seen = [];
-        MockSessions sessions = Watching(request => seen.Add(SessionSight.ReadAll(request)));
-        string[] ofTickets = call[0] is "--reference-spec" or "--spec-review-test"
-            ? []
-            : ["--ticket", _reviews.Ticket.Name, "--repeats", "1"];
-
-        await _reviews.CallAsync(sessions, [.. call, .. ofTickets, "--builds", "local"]);
-
-        Assert.True(seen.Count > 0, _reviews.Output);
-        Assert.All(seen, sight => Assert.DoesNotContain(
-            MockRepository.FinalSpecMark,
-            sight,
-            StringComparison.Ordinal));
+        File.Delete(_reviews.Ticket.SpecFile);
+        return AssertNoSessionReadsTheFinalizedSpecAsync("--reference-spec");
     }
 
     [Fact]
@@ -117,6 +104,23 @@ public sealed class FinalSpecTests : IDisposable
         Assert.All(tickets, ticket => Assert.Equal(
             $"{ticket.Name}: ",
             $"{ticket.Name}: {FinalSpec.FindFaultOf(ticket)}"));
+    }
+
+    private async Task AssertNoSessionReadsTheFinalizedSpecAsync(params string[] call)
+    {
+        MockWriterPrompt.Write(_reviews.Files);
+        MockSkills.WriteStory(_reviews.Ticket);
+        MockPlantedSpecs.Write(_reviews.Ticket);
+        List<string> seen = [];
+        MockSessions sessions = Watching(request => seen.Add(SessionSight.ReadAll(request)));
+
+        await _reviews.CallAsync(sessions, [.. call, "--builds", "local"]);
+
+        Assert.True(seen.Count > 0, _reviews.Output);
+        Assert.All(seen, sight => Assert.DoesNotContain(
+            MockRepository.FinalSpecMark,
+            sight,
+            StringComparison.Ordinal));
     }
 
     private MockSessions WatchingSpec(List<string> seen) => Watching(request =>
