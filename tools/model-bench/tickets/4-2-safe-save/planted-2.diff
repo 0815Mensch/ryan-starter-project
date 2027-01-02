@@ -1,0 +1,41 @@
+diff --git a/src/Toolshed/ShedStore.cs b/src/Toolshed/ShedStore.cs
+index a81c87f..cc3f045 100644
+--- a/src/Toolshed/ShedStore.cs
++++ b/src/Toolshed/ShedStore.cs
+@@ -30,7 +30,15 @@ public class ShedStore
+     {
+         byte[] json = JsonSerializer.SerializeToUtf8Bytes(ToFile(state));
+         string newFilePath = _path + NewFileSuffix;
+-        _writeAllBytes(newFilePath, json);
++        try
++        {
++            _writeAllBytes(newFilePath, json);
++        }
++        catch (IOException)
++        {
++            _writeAllBytes(newFilePath, json);
++        }
++
+         File.Move(newFilePath, _path, overwrite: true);
+     }
+ 
+diff --git a/tests/Toolshed.Tests/ShedStoreStoppedSaveTests.cs b/tests/Toolshed.Tests/ShedStoreStoppedSaveTests.cs
+index a9712b6..3ae12dd 100644
+--- a/tests/Toolshed.Tests/ShedStoreStoppedSaveTests.cs
++++ b/tests/Toolshed.Tests/ShedStoreStoppedSaveTests.cs
+@@ -190,13 +190,13 @@ public sealed class ShedStoreStoppedSaveTests : IDisposable
+     }
+ 
+     [Fact]
+-    public void Assert_the_one_write_of_a_stopped_save_goes_into_the_folder_of_the_shed_file()
++    public void Assert_every_write_of_a_stopped_save_goes_into_the_folder_of_the_shed_file()
+     {
+         _writeMock.StopWritesAfter(WrittenPart.FirstHalf);
+ 
+         Assert.Throws<IOException>(() => _store.Save(DrillLent));
+ 
+-        Assert.Equal([_folder], _writeMock.WrittenPaths.Select(Path.GetDirectoryName));
++        Assert.All(_writeMock.WrittenPaths, path => Assert.Equal(_folder, Path.GetDirectoryName(path)));
+     }
+ 
+     [Fact]

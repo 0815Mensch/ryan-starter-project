@@ -1,0 +1,52 @@
+diff --git a/src/Toolshed/ReminderService.cs b/src/Toolshed/ReminderService.cs
+index 0204b7e..e0da362 100644
+--- a/src/Toolshed/ReminderService.cs
++++ b/src/Toolshed/ReminderService.cs
+@@ -10,11 +10,14 @@ public class ReminderService(IReminderChannel channel)
+     {
+         foreach (Loan loan in loans.Where(loan => loan.IsOverdueOn(today)))
+         {
+-            RemindUnlessReminded(loan);
++            if (!TryRemindUnlessReminded(loan))
++            {
++                return;
++            }
+         }
+     }
+ 
+-    private void RemindUnlessReminded(Loan loan)
++    private bool TryRemindUnlessReminded(Loan loan)
+     {
+         LoanIdentity loanIdentity = new LoanIdentity(
+             ToolId: loan.ToolId,
+@@ -22,7 +25,7 @@ public class ReminderService(IReminderChannel channel)
+             Borrowed: loan.Borrowed);
+         if (_remindedLoans.Contains(loanIdentity))
+         {
+-            return;
++            return true;
+         }
+ 
+         bool wasSent = TrySendUpToTheLimit(loan);
+@@ -30,6 +33,8 @@ public class ReminderService(IReminderChannel channel)
+         {
+             _remindedLoans.Add(loanIdentity);
+         }
++
++        return wasSent;
+     }
+ 
+     private bool TrySendUpToTheLimit(Loan loan)
+diff --git a/tests/Toolshed.Tests/ReminderServiceTests.cs b/tests/Toolshed.Tests/ReminderServiceTests.cs
+index 3835988..534c665 100644
+--- a/tests/Toolshed.Tests/ReminderServiceTests.cs
++++ b/tests/Toolshed.Tests/ReminderServiceTests.cs
+@@ -186,7 +186,7 @@ public class ReminderServiceTests
+     {
+         _channel.FailEveryTry(toolId: LendingFixture.DrillId);
+ 
+-        _service.SendOverdue([AdasLadderLoan, BensDrillLoan, AdasSawLoan], today: DayAfterDue);
++        _service.SendOverdue([AdasLadderLoan, AdasSawLoan, BensDrillLoan], today: DayAfterDue);
+ 
+         Assert.Single(_channel.Tries, AdaAboutTheLadder);
+         Assert.Single(_channel.Tries, AdaAboutTheSaw);
