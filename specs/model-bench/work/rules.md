@@ -1106,7 +1106,7 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 
 Nothing is named where criterion 73 has the whole reply judged. The report lists each such line once, cut at 300 characters, with the setup, ticket, case and repeat, after the tables of its review test. It changes no figure.
 
-The lines of a `diff` block, up to the next fence, are read like any others, so a block that is never closed hides no finding. A removed line such as `- Critical: old` can so count as a finding. A line of it that is not read is named only where it is a list item or table row that starts with a place, holds a severity word and a place, or stands in a list under a severity.
+The lines of a `diff` block, up to the next fence, are read like any others, so a block that is never closed hides no finding. A removed line such as `- Critical: old` can so count as a finding. Only a line that looks like text of a diff (it starts with `-`, `+`, `@`, `\`, a space, `index` or `diff`) differs: a list item or table row of this kind is no finding of the severity above it, and is named only where it starts with a place, holds a severity word and a place, or stands under a severity, and not in the other parts of the answer form. It is the title of a `Severity:` line only when that line is indented under it in the same block.
 
 **97.** That is a run with the bench reviewer and `--reference` (criterion 59). In a handoff and a continuous run the writer gets the whole review anyway.
 

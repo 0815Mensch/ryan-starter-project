@@ -43,6 +43,43 @@ public sealed partial class ReviewFindingsTests
     public void Assert_a_line_after_an_open_diff_that_looks_like_a_finding_is_named(string review, string line) =>
         Assert.Equal([line], ReviewFindings.ListUnread(review));
 
+    [Theory]
+    [InlineData("### Important\nThe fee is wrong.", "The fee is wrong.")]
+    [InlineData("Severity: Important\nThe fee is wrong.", "The fee is wrong.")]
+    [InlineData("**Important**\n\nThe fee is wrong in Fee.cs:9.", "The fee is wrong in Fee.cs:9.")]
+    public void Assert_prose_under_a_severity_after_an_open_diff_is_named(string afterTheDiff, string line) =>
+        Assert.Equal([line], ReviewFindings.ListUnread("- Critical: a\n```diff\n-x\n" + afterTheDiff));
+
+    [Theory]
+    [InlineData("### b\nSeverity: Important")]
+    [InlineData("- b\n  Severity: Important")]
+    [InlineData("- Fee.cs:9: b\n  Severity: Important")]
+    [InlineData("### Important\n1. b")]
+    public void Assert_a_finding_with_its_severity_below_is_read_after_an_open_diff(string afterTheDiff)
+    {
+        string review = "Findings:\n- Critical: a\n```diff\n-x\n" + afterTheDiff;
+
+        Assert.Equal(2, ReviewFindings.Read(review).Count);
+        Assert.Contains("b", ReviewFindings.Read(review)[1].Text, StringComparison.Ordinal);
+        Assert.Empty(ReviewFindings.ListUnread(review));
+    }
+
+    [Theory]
+    [InlineData("- The fee\n```diff\n- old\n+ new\n```\nSeverity: Critical")]
+    [InlineData("- The fee\n  ```diff\n  - old\n  + new\n  ```\n  Severity: Critical")]
+    [InlineData("- The fee\n```diff\n- old\n+ new\nSeverity: Critical")]
+    public void Assert_a_line_of_a_diff_does_not_take_the_place_of_the_title_above_it(string review) =>
+        Assert.StartsWith("The fee", Assert.Single(ReviewFindings.Read(review)).Text, StringComparison.Ordinal);
+
+    [Fact]
+    public void Assert_the_other_parts_of_the_answer_after_an_open_diff_are_not_named()
+    {
+        const string review = "Findings: none\n```diff\n-x\n\nBranches and loops:\n- Fee.cs:3, if: kept: needed\n\n"
+            + "Set aside:\n- Fee.cs:4, critical path, out of scope\nVerdict: Clean";
+
+        Assert.Empty(ReviewFindings.ListUnread(review));
+    }
+
     [Fact]
     public void Assert_an_open_diff_before_another_code_block_still_names_its_finding()
     {

@@ -112,7 +112,7 @@ public static class ReviewFindings
 
         private void AddItem(ReviewLine line)
         {
-            if (_isInDiff)
+            if (IsDiffText(line))
             {
                 LeaveUnread(line);
                 return;
@@ -155,28 +155,33 @@ public static class ReviewFindings
 
         private void LeaveUnread(ReviewLine line)
         {
-            bool isInRow = line.Kind is LineKind.Item or LineKind.TableRow;
-            if (_isInDiff)
+            bool isInRow = _part != AnswerPart.Other && line.Kind is LineKind.Item or LineKind.TableRow;
+            if (IsDiffText(line))
             {
                 bool isLikely = _section is not null || line.StartsWithPlace || line.HasSeverityAndPlace;
-                LeaveUnreadInDiff(line, isInRow && isLikely);
+                LeaveDiffTextUnread(line, isInRow && isLikely);
                 return;
             }
 
             _titles.Add(line, _unread.Count);
             bool isUnderSeverity = _section is { HasItem: false } && line.Kind == LineKind.Plain;
             bool isExpected = _part == AnswerPart.Findings || isUnderSeverity;
-            _unread.Add(line, isExpected || (_part != AnswerPart.Other && isInRow && line.HasSeverityAndPlace));
+            _unread.Add(line, isExpected || (isInRow && line.HasSeverityAndPlace));
         }
 
-        private void LeaveUnreadInDiff(ReviewLine line, bool isLikely)
+        private bool IsDiffText(ReviewLine line) => _isInDiff && line.LooksLikeDiffText;
+
+        private void LeaveDiffTextUnread(ReviewLine line, bool isLikely)
         {
+            int unreadBefore = _unread.Count;
             _unread.Add(line, isLikely);
             if (isLikely)
             {
                 _titles.Clear();
                 _section = _section is null ? null : _section with { UnreadBefore = _unread.Count };
             }
+
+            _titles.AddDiffText(line, unreadBefore);
         }
 
         private void Open(Severity severity, ReviewLine line, int indent)
@@ -244,10 +249,12 @@ public static class ReviewFindings
 
         private Title? _item;
 
+        private Title? _itemInDiff;
+
         public void Add(ReviewLine line, int unreadBefore)
         {
-            _heading?.Followers.Add(line.Raw);
-            _item?.Followers.Add(line.Raw);
+            AddFollower(line);
+            _itemInDiff = line.Kind is LineKind.Fence or LineKind.Heading ? null : _itemInDiff;
             if (line.Kind == LineKind.Heading)
             {
                 _heading = new Title(line, unreadBefore, []);
@@ -259,18 +266,27 @@ public static class ReviewFindings
             }
         }
 
+        public void AddDiffText(ReviewLine line, int unreadBefore)
+        {
+            AddFollower(line);
+            _itemInDiff = line.Kind == LineKind.Item ? new Title(line, unreadBefore, []) : _itemInDiff;
+        }
+
         public Title? TakeFor(ReviewLine severity)
         {
-            bool isUnderItem = _item is not null && severity.Indent > _item.Line.Indent;
-            Title? title = isUnderItem ? _item : _heading ?? _item;
+            Title? itemAbove = Array.Find([_itemInDiff, _item], item => item?.Line.Indent < severity.Indent);
+            Title? title = itemAbove ?? _heading ?? _item;
             Clear();
             return title;
         }
 
-        public void Clear()
+        public void Clear() => (_heading, _item, _itemInDiff) = (null, null, null);
+
+        private void AddFollower(ReviewLine line)
         {
-            _heading = null;
-            _item = null;
+            _heading?.Followers.Add(line.Raw);
+            _item?.Followers.Add(line.Raw);
+            _itemInDiff?.Followers.Add(line.Raw);
         }
     }
 
