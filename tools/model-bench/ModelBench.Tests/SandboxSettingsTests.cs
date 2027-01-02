@@ -1,17 +1,14 @@
-using System.Runtime.Versioning;
 using ModelBench.Sandbox;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-[UnsupportedOSPlatform("windows")]
 public sealed class SandboxSettingsTests : IDisposable
 {
     private readonly MockSbx _sbx;
 
     public SandboxSettingsTests()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock sbx is a shell script.");
         _sbx = new MockSbx();
     }
 

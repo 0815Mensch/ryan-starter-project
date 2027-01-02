@@ -1,13 +1,11 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Sandbox;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-[UnsupportedOSPlatform("windows")]
 public sealed class SandboxChecksTests : IDisposable
 {
     private const string CodeFile = "Fee.cs";
@@ -20,7 +18,6 @@ public sealed class SandboxChecksTests : IDisposable
 
     public SandboxChecksTests()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock sbx is a shell script.");
         _sbx = new MockSbx();
     }
 
@@ -175,7 +172,8 @@ public sealed class SandboxChecksTests : IDisposable
     {
         string root = _sbx.LocateInside("/");
         TestFile.Write(Path.Combine(root, "agents.MD"), "rules");
-        TestFile.Write(Path.Combine(root, "tmp", ".Claude", "settings.json"), "{}");
+        string above = _sbx.LocateInside(FolderAbove);
+        TestFile.Write(Path.Combine(above, ".Claude", "settings.json"), "{}");
         TestFile.Write(Path.Combine(root, "AGENTS.md.txt"), "notes");
         TestFile.Write(Path.Combine(root, ".Config", "Goose", "settings.json"), "{}");
         TestFile.Write(Path.Combine(root, ".Config", "dotnet-tools.json"), "{}");
@@ -184,7 +182,7 @@ public sealed class SandboxChecksTests : IDisposable
         Assert.Empty(await CheckBuildAsync());
 
         Assert.False(File.Exists(Path.Combine(root, "agents.MD")));
-        Assert.False(Directory.Exists(Path.Combine(root, "tmp", ".Claude")));
+        Assert.False(Directory.Exists(Path.Combine(above, ".Claude")));
         Assert.False(File.Exists(_sbx.LocateInside(Path.Combine(FolderAbove, "AGENTS.md"))));
         Assert.True(File.Exists(Path.Combine(root, "AGENTS.md.txt")));
         Assert.False(Directory.Exists(Path.Combine(root, ".Config", "Goose")));

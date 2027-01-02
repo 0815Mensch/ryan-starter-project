@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
@@ -227,7 +226,6 @@ public sealed class ClaudeCommandTests : IDisposable
         Assert.Equal("kept", Build(CreateRequest(), (variable, "kept")).Environment[variable]);
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_a_program_the_session_starts_gets_no_access_token()
     {
         string received = Path.Combine(_programs.Path, "variables");
@@ -242,7 +240,6 @@ public sealed class ClaudeCommandTests : IDisposable
     }
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_the_prompt_goes_in_as_utf8_input()
     {
         string received = Path.Combine(_programs.Path, "prompt");
@@ -262,7 +259,6 @@ public sealed class ClaudeCommandTests : IDisposable
     }
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_a_model_id_is_asked_once_and_the_session_is_stopped()
     {
         string calls = Path.Combine(_programs.Path, "calls");
@@ -280,7 +276,6 @@ public sealed class ClaudeCommandTests : IDisposable
     }
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_a_model_id_that_is_not_named_stops_with_the_reason()
     {
         ModelIdResolver resolver = new ModelIdResolver(WriteMockClaude("echo 'no such model' >&2; exit 1"));
@@ -299,7 +294,6 @@ public sealed class ClaudeCommandTests : IDisposable
     private static string ReadOption(ProcessRequest command, string name) =>
         command.Arguments.SkipWhile(argument => argument != name).ElementAt(1);
 
-    [UnsupportedOSPlatform("windows")]
     private Dictionary<string, string> WriteMockClaude(string script) => MockClaude.Write(_programs.Path, script);
 
     private SessionRequest CreateRequest() => new SessionRequest(

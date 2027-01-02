@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
@@ -48,6 +47,15 @@ internal sealed class MockSbx : IDisposable
           [ "$left" -gt 0 ] || return 1
           echo $((left - 1)) > "$1"
         }
+        # A path of Windows, such as C:\shelf, is /c/shelf inside the sandbox.
+        as_inside() {
+          local path=${1//\\//}
+          if [[ "$path" == [A-Za-z]:* ]]; then
+            local drive=${path%%:*}
+            path=/${drive,,}${path#*:}
+          fi
+          printf '%s' "$path"
+        }
         while IFS='|' read -r code pattern; do
           if [[ "$*" == *"$pattern"* ]]; then
             echo "refused: $pattern" >&2
@@ -57,14 +65,17 @@ internal sealed class MockSbx : IDisposable
 
         create() {
           [ ! -e "$folder/slow-creation" ] || { touch "$folder/creating"; sleep 60; }
-          mkdir -p "$inside$(dirname "$2")"
+          local shared_folder
+          shared_folder=$(as_inside "$2")
+          mkdir -p "$inside$(dirname "$shared_folder")"
           if [ -e "$folder/shares-too-much" ]; then
-            shared=$(cat "$folder/shares-too-much")
+            shared=$(as_inside "$(cat "$folder/shares-too-much")")
             rm -rf "$inside$shared"
-            ln -s "$shared" "$inside$shared"
+            # Without this the shell of Git for Windows copies the folder instead of linking it.
+            MSYS=winsymlinks:nativestrict ln -s "$shared" "$inside$shared"
           else
-            cp -r "$2" "$inside$2"
-            echo '# Rules of the sandbox' > "$inside$(dirname "$2")/AGENTS.md"
+            cp -r "$2" "$inside$shared_folder"
+            echo '# Rules of the sandbox' > "$inside$(dirname "$shared_folder")/AGENTS.md"
           fi
           rm -f "$folder/denied"
           [[ "$*" != *--deny-network* ]] || touch "$folder/denied"
@@ -168,7 +179,6 @@ internal sealed class MockSbx : IDisposable
 
     private readonly ReservedPort _port = ReservedPort.Reserve();
 
-    [UnsupportedOSPlatform("windows")]
     public MockSbx()
     {
         TestFile.WriteProgram(
@@ -205,7 +215,7 @@ internal sealed class MockSbx : IDisposable
 
     public string FailingBootReadsFile => Locate("failing-boot-reads");
 
-    public string ProgramFile => Locate("bin/sbx");
+    public string ProgramFile => Locate(OperatingSystem.IsWindows() ? "bin/sbx.exe" : "bin/sbx");
 
     public SandboxProgram CreateProgram() => CreateProgram(answerLimit: TimeSpan.FromMinutes(1));
 
@@ -217,7 +227,7 @@ internal sealed class MockSbx : IDisposable
             AnswerLimit = answerLimit,
         };
 
-    public string LocateInside(string path) => Locate("inside" + path);
+    public string LocateInside(string path) => Locate("inside" + DockerSandbox.LocateInside(path));
 
     public void Allow(string network, string http)
     {
@@ -253,7 +263,6 @@ internal sealed class MockSbx : IDisposable
 
     public void AnswerVersions(string versions) => Write("versions", versions);
 
-    [UnsupportedOSPlatform("windows")]
     public void KeepRemovedFiles() => TestFile.WriteProgram(Locate("tools/rm"), "#!/bin/sh\n");
 
     public void Dispose()

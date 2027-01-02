@@ -251,17 +251,16 @@ public sealed class SkilledCopyTests : IDisposable
     [Fact]
     public async Task Assert_a_skilled_session_commits_despite_a_hostile_git_config()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "bash is not on the PATH of Windows.");
-
         Workspace copy = CreateCopy(CopyKind.WithSkills);
         TestFile.Write(
             Path.Combine(_other.Path, ".gitconfig"),
             "[commit]\ngpgSign = true\n[gpg]\nprogram = false\n[core]\nhooksPath = /nowhere\n[user]\nname = other\n");
-        Dictionary<string, string> user = new Dictionary<string, string>(UserEnvironment.Read())
-        {
-            ["HOME"] = _other.Path,
-            ["GIT_AUTHOR_NAME"] = "other",
-        };
+        Dictionary<string, string> user =
+            new Dictionary<string, string>(UserEnvironment.Read(), UserEnvironment.VariableNames)
+            {
+                ["HOME"] = _other.Path,
+                ["GIT_AUTHOR_NAME"] = "other",
+            };
         ProcessRequest session = ClaudeCommand.Build(CreateRequest(copy), user);
 
         ProcessOutcome outcome = await UserShell.RunAsync(

@@ -143,6 +143,9 @@
       },
       "modelbench": {
         "type": "Project"
+      },
+      "scriptlauncher": {
+        "type": "Project"
       }
     }
   }

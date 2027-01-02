@@ -12,7 +12,7 @@ internal static class UserShell
         IReadOnlyDictionary<string, string> variables,
         string input) =>
         ProcessRunner.RunAsync(new ProcessRequest(
-            FileName: "bash",
+            FileName: GitBash.Program,
             Arguments: ["-c", command + KeepsTheShellUntilTheCommandEnds],
             Environment: variables,
             Folder: folder,
