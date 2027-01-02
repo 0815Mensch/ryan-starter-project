@@ -153,7 +153,7 @@ public sealed class SandboxChecks(SandboxProgram program, IReadOnlyList<string> 
             }
         }
 
-        return allowed.Count > 0 && allowed.TrueForAll(resource => resource == onlyAllowed)
+        return allowed.TrueForAll(resource => resource == onlyAllowed)
             ? ""
             : $"The only network rule that allows anything must be {onlyAllowed}, found: "
                 + $"{string.Join(", ", allowed)}. See: sbx policy ls --wide";

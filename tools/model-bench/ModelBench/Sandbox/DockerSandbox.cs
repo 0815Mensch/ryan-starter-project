@@ -90,6 +90,33 @@ public sealed class DockerSandbox(
             return new Lost($"The sandbox could not be made: {SandboxProgram.Describe(creation)}");
         }
 
+        return spec.Network is ProxyOnly session
+            ? await RunWithRuleAsync(name, $"localhost:{session.Port}", spec, command)
+            : await RunCheckedAsync(name, spec, command);
+    }
+
+    private async Task<SandboxRun> RunWithRuleAsync(
+        string name,
+        string resource,
+        SandboxSpec spec,
+        ProcessRequest command)
+    {
+        try
+        {
+            ProcessOutcome rule = await program.RunAsync(
+                ["policy", "allow", "network", resource, "--sandbox", name]);
+            return rule is Finished { ExitCode: 0 }
+                ? await RunCheckedAsync(name, spec, command)
+                : new Lost($"The sandbox got no rule for the model proxy: {SandboxProgram.Describe(rule)}");
+        }
+        finally
+        {
+            await program.RunAsync(["policy", "rm", "network", "--sandbox", name, "--resource", resource, "--force"]);
+        }
+    }
+
+    private async Task<SandboxRun> RunCheckedAsync(string name, SandboxSpec spec, ProcessRequest command)
+    {
         string opening = await _checks.FindOpeningAsync(name, spec);
         if (opening.Length > 0)
         {
