@@ -230,7 +230,8 @@ public sealed class DockerSandboxTests : IDisposable
 
         Assert.Equal(
             $"create shell {SharedFolder} --name {Assert.Single(ListNames())} --template {TemplateName} --pull never "
-            + $"--skills off --static-mcp none --deny-network localhost:{_sbx.Port}",
+            + $"--skills off --static-mcp none --cpus {SandboxSize.OfThisComputer.Processors} "
+            + $"--memory {SandboxSize.OfThisComputer.MemoryMebibytes}m --deny-network localhost:{_sbx.Port}",
             Assert.Single(ListCalls("create ")));
     }
 

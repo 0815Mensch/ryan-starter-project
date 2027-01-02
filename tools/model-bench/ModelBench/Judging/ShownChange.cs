@@ -14,9 +14,19 @@ public sealed record ShownChange(CodeChange Change, string Text) : IScoredText
 
     public static ShownChange Of(RepositoryFiles files, Ticket ticket, CodeChange change)
     {
-        string[] blocks = [change.Text.TrimEnd(), .. ShowTouchedFiles(files, ticket, change)];
-        return new ShownChange(Change: change, Text: JoinBlocks(blocks));
+        if (change.IsTooLong)
+        {
+            throw CreateTooLong(ticket);
+        }
+
+        string text = JoinBlocks([change.Text.TrimEnd(), .. ShowTouchedFiles(files, ticket, change)]);
+        return ScoredSize.IsTooLong(text)
+            ? throw CreateTooLong(ticket)
+            : new ShownChange(Change: change, Text: text);
     }
+
+    private static InvalidOperationException CreateTooLong(Ticket ticket) =>
+        new InvalidOperationException($"A change of {ticket.Name} is too long for the judge.");
 
     private static string[] ShowTouchedFiles(RepositoryFiles files, Ticket ticket, CodeChange change)
     {
@@ -26,23 +36,26 @@ public sealed record ShownChange(CodeChange Change, string Text) : IScoredText
         }
 
         using TemporaryFolder folder = TemporaryFolder.Create("judge-change");
-        Workspace copy = Workspace.Create(files, ticket, folder);
+        Workspace copy = Workspace.CreateToCompare(files, ticket, folder, comparedWith: CopyKind.WithSkills);
         string diffFile = Path.Combine(folder.Path, "change.diff");
         File.WriteAllText(diffFile, change.Diff);
-        Apply(copy, diffFile, ticket);
+        return [.. ListShownFiles(copy, ticket, diffFile).Select(path => ShowFile(copy.Root, path))];
+    }
+
+    public static IReadOnlyList<string> ListShownFiles(Workspace copy, Ticket ticket, string diffFile)
+    {
+        IReadOnlySet<string> links = Apply(copy, diffFile, ticket);
         return
         [
-            .. ListTouched(copy, diffFile)
-                .Where(path => IsFileNoLink(copy.Root, path))
-                .Select(path => ShowFile(copy.Root, path)),
+            .. ListTouched(copy, diffFile).Where(path => !links.Contains(path) && IsFileNoLink(copy.Root, path)),
         ];
     }
 
-    private static void Apply(Workspace copy, string diffFile, Ticket ticket)
+    private static IReadOnlySet<string> Apply(Workspace copy, string diffFile, Ticket ticket)
     {
         try
         {
-            copy.Apply(diffFile);
+            return copy.ApplyAndListLinks(diffFile);
         }
         catch (InvalidOperationException exception)
         {

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ModelBench.Copies;
 using ModelBench.Local;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 using ModelBench.Sessions.Wrappers.Skills;
@@ -22,6 +23,8 @@ public sealed class QwenSkillsLaunchTests : IDisposable
     private readonly TemporaryFolder _home = TemporaryFolder.Create("qwen-skills-home");
 
     private readonly QwenSkillsLaunch _launch = new QwenSkillsLaunch();
+
+    private string HomeInside => DockerSandbox.LocateInside(_home.Path);
 
     public QwenSkillsLaunchTests() =>
         TestFile.Write(Path.Combine(_copy.Path, ".claude/skills", SkillFile), "Write it well.");
@@ -50,8 +53,8 @@ public sealed class QwenSkillsLaunchTests : IDisposable
                 "--exclude-tools", ExcludedTools,
             ],
             command.Arguments);
-        Assert.Equal(_home.Path, command.Environment["HOME"]);
-        Assert.Equal($"{_home.Path}/.qwen", command.Environment["QWEN_HOME"]);
+        Assert.Equal(HomeInside, command.Environment["HOME"]);
+        Assert.Equal($"{HomeInside}/.qwen", command.Environment["QWEN_HOME"]);
         Assert.Equal(_copy.Path, command.Folder);
     }
 

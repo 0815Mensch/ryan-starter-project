@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ModelBench.Copies;
 using ModelBench.Sessions;
 
@@ -20,45 +21,76 @@ internal sealed class JudgeCalls(ISessionRunner sessions, JudgeOptions options)
         int unreadable = 0;
         foreach (JudgeCall call in calls)
         {
-            SessionRun run = await sessions.RunAsync(
-                JudgeSession.CreateRequest(call.Prompt, bench, options.SessionLimit));
-            SessionOutcome outcome = run.Outcome;
-            if (outcome is not Completed completed)
+            ICallEnd end = await AskAsync(call, bench);
+            if (end is Halted halted)
             {
-                string reason = JudgeSession.Describe(outcome);
-                await options.Output.WriteLineAsync($"Stopped: {reason}");
-                return new JudgeStopped(reason, scored);
+                await options.Output.WriteLineAsync($"Stopped: {halted.Reason}");
+                return new JudgeStopped(halted.Reason, scored);
             }
 
-            Judgement judgement = new Judgement(bench.ModelId, run.Transcript);
-            if (call.TrySave(completed.Text, judgement, out int saved))
+            if (end is Saved saved)
             {
-                scored += saved;
-                await options.Output.WriteLineAsync($"Scores stored of {call.Ticket}: {saved}");
+                scored += saved.Count;
+                await options.Output.WriteLineAsync($"Scores stored of {call.Ticket}: {saved.Count}");
             }
-            else
+            else if (end is Unscored unscored)
             {
                 unreadable++;
-                await options.Output.WriteLineAsync(
-                    $"Nothing stored, the judge's answer does not score every letter once as asked: {call.Ticket}");
+                await options.Output.WriteLineAsync($"Nothing stored, {unscored.Why}: {call.Ticket}");
             }
         }
 
         return new Judged(Scored: scored, UnreadableGroups: unreadable);
     }
+
+    private async Task<ICallEnd> AskAsync(JudgeCall call, JudgeBench bench) => call switch
+    {
+        GroupCall group when ScoredSize.IsTooLong(group.Prompt) => new Unscored(ScoredSize.TooLongPrompt),
+        GroupCall group => await AskAsync(group, bench),
+        ImpossibleCall impossible => new Unscored(impossible.Why),
+        _ => throw new UnreachableException(),
+    };
+
+    private async Task<ICallEnd> AskAsync(GroupCall group, JudgeBench bench)
+    {
+        SessionRun run = await sessions.RunAsync(
+            JudgeSession.CreateRequest(group.Prompt, bench, options.SessionLimit));
+        return run.Outcome switch
+        {
+            Completed completed when group.TrySave(
+                completed.Text,
+                new Judgement(bench.ModelId, run.Transcript),
+                out int saved) => new Saved(saved),
+            Completed => new Unscored("the judge's answer does not score every letter once as asked"),
+            ModelFailed { Reason: FailReason.ContextLimit } => new Unscored(ScoredSize.TooLongPrompt),
+            SessionOutcome outcome => new Halted(JudgeSession.Describe(outcome)),
+        };
+    }
+
+    private interface ICallEnd;
+
+    private sealed record Saved(int Count) : ICallEnd;
+
+    private sealed record Unscored(string Why) : ICallEnd;
+
+    private sealed record Halted(string Reason) : ICallEnd;
 }
 
 internal delegate bool TrySaveAnswer(string answer, Judgement judgement, out int saved);
 
-internal sealed record JudgeCall(string Ticket, string Prompt, TrySaveAnswer TrySave)
+internal abstract record JudgeCall(string Ticket);
+
+internal sealed record ImpossibleCall(string Ticket, string Why) : JudgeCall(Ticket);
+
+internal sealed record GroupCall(string Ticket, string Prompt, TrySaveAnswer TrySave) : JudgeCall(Ticket)
 {
-    public static JudgeCall Of<T>(
+    public static GroupCall Of<T>(
         string ticket,
         string prompt,
         ScoringGroup<T> group,
         Func<IReadOnlyList<GivenPoints<T>>, Judgement, int> save)
         where T : IScoredText =>
-        new JudgeCall(ticket, prompt, (string answer, Judgement judgement, out int saved) =>
+        new GroupCall(ticket, prompt, (string answer, Judgement judgement, out int saved) =>
         {
             bool isRead = group.TryReadAnswer(answer, out IReadOnlyList<GivenPoints<T>> given);
             saved = isRead ? save(given, judgement) : 0;

@@ -25,6 +25,9 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
     public static Finished Reply(string reply) =>
         MockReviewedRun.Finish(session: SessionId, model: ModelId, reply: reply);
 
+    public static Finished RefuseAsTooLong() => MockSessions.Finish(
+        Reply("").Output.Replace("\"completed\"", "\"prompt_too_long\"", StringComparison.Ordinal));
+
     public Task<SessionRun> RunAsync(SessionRequest request)
     {
         _requests.Add(request);

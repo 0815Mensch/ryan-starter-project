@@ -6,6 +6,8 @@ namespace ModelBench.Tests;
 
 public sealed partial class JudgeTests
 {
+    private const int HalfOfWhatItTakesInThePrompt = 60_000;
+
     [Fact]
     public async Task Assert_groups_have_at_most_4_and_always_the_reference()
     {
@@ -24,6 +26,81 @@ public sealed partial class JudgeTests
             StringComparison.Ordinal));
         Assert.Equal(new Judged(Scored: 30, UnreadableGroups: 0), result);
         Assert.Equal(30, _scoring.ReadScores().Count);
+    }
+
+    [Fact]
+    public async Task Assert_large_changes_share_a_group_only_up_to_the_size_limit()
+    {
+        foreach (int number in Enumerable.Range(1, 3))
+        {
+            string name = $"change {number} {new string('a', HalfOfWhatItTakesInThePrompt)}";
+            _scoring.AddRun(MockScoring.CreateDiffWorth(3, name));
+        }
+
+        string largest = MockScoring.CreateDiffWorth(4, new string('a', 300_000));
+        _scoring.AddRun(largest);
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        int[] sizes = [.. _scoring.Sessions.Requests.Select(call => MockJudgeSessions.ReadLetters(call.Prompt).Count)];
+        Assert.DoesNotContain(4, sizes);
+        Assert.Contains(3, sizes);
+        Assert.All(
+            _scoring.Sessions.Requests.Where(call => call.Prompt.Length > 600_000),
+            call => Assert.Equal(2, MockJudgeSessions.ReadLetters(call.Prompt).Count));
+        Assert.Equal(0, Assert.IsType<Judged>(result).UnreadableGroups);
+        Assert.Equal([4, 4, 4], _scoring.ReadPoints(largest));
+    }
+
+    [Fact]
+    public async Task Assert_a_prompt_the_judge_refuses_as_too_long_stops_no_other_change()
+    {
+        string largest = MockScoring.CreateDiffWorth(4, new string('a', 300_000));
+        _scoring.AddRun(largest);
+        _scoring.AddRun(Rough);
+        _scoring.Sessions.Answer = prompt => prompt.Length > 600_000
+            ? MockJudgeSessions.RefuseAsTooLong()
+            : MockJudgeSessions.Reply(_scoring.Sessions.ScoreByMark(prompt));
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        Assert.Equal(new Judged(Scored: 6, UnreadableGroups: 3), result);
+        Assert.Equal([2, 2, 2], _scoring.ReadPoints(Rough));
+        Assert.Empty(_scoring.ReadPoints(largest));
+        Assert.Contains(
+            $"Nothing stored, the prompt is too long for the judge: {MockRepository.TicketName}",
+            _scoring.Output.ToString(),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_prompt_no_model_can_read_is_not_sent()
+    {
+        const int justFits = 2_096_800;
+        _scoring.AddRun(MockScoring.CreateDiffWorth(4, new string('a', justFits)));
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        Assert.Equal(new Judged(Scored: 0, UnreadableGroups: 3), result);
+        Assert.Empty(_scoring.Sessions.Requests);
+    }
+
+    [Theory]
+    [InlineData(2_200_000)]
+    [InlineData(5_000_000)]
+    public async Task Assert_a_change_no_model_can_read_is_put_into_no_group(int length)
+    {
+        _scoring.AddRun(MockScoring.CreateDiffWorth(4, new string('a', length)));
+        _scoring.AddRun(Rough);
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        Assert.Equal(new Judged(Scored: 6, UnreadableGroups: 1), result);
+        Assert.Equal(3, _scoring.Sessions.Requests.Count);
+        Assert.Contains(
+            $"A change of {MockRepository.TicketName} is too long for the judge.",
+            _scoring.Output.ToString(),
+            StringComparison.Ordinal);
     }
 
     [Fact]

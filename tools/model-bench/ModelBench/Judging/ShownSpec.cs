@@ -4,8 +4,15 @@ namespace ModelBench.Judging;
 
 public sealed partial record ShownSpec(string Text, string Hash) : IScoredText
 {
+    public bool IsTooLong { get; private init; }
+
     public static ShownSpec Of(string spec)
     {
+        if (ScoredSize.IsTooLong(spec))
+        {
+            return new ShownSpec(Text: "", Hash: CodeChange.HashText(spec)) { IsTooLong = true };
+        }
+
         string text = LeaveOutDesignSlicesAndPlan(spec);
         return new ShownSpec(Text: text, Hash: CodeChange.HashText(text));
     }

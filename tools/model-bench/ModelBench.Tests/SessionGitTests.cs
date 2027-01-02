@@ -64,6 +64,27 @@ public sealed class SessionGitTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_history_above_the_size_limit_is_not_handed_back_and_fails_the_session()
+    {
+        using RunRecord record = new RunRecord(Path.Combine(_folder.Path, "run"));
+        Directory.CreateDirectory(Path.Combine(_folder.Path, "guard"));
+        MockSessions sessions = new MockSessions(_ =>
+        {
+            string planted = Path.Combine(_workspace.WorkFolder, "session.git", Planted);
+            TestFile.Write(planted, "");
+            using FileStream content = File.OpenWrite(planted);
+            content.SetLength(WorkSize.MaxBytes + 1);
+            return MockReviewedRun.Finish("session", "haiku", "Done.");
+        });
+
+        SessionOutcome outcome =
+            await HoldSession(sessions, ModelChoice.Parse("haiku"), keepsWorkFolder: true, record).AskAsync("");
+
+        Assert.Equal(new ModelFailed(FailReason.SizeLimit), outcome);
+        Assert.False(File.Exists(Path.Combine(_workspace.Root, ".git", Planted)));
+    }
+
+    [Fact]
     public void Assert_history_is_not_written_into_a_folder_behind_a_link()
     {
         string outside = Path.Combine(_folder.Path, "outside");
