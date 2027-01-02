@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Running;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 
 namespace ModelBench.Tests;
@@ -89,6 +90,15 @@ public sealed class RehearsalTests : IDisposable
 
         Assert.False(haveAllPassed);
         Assert.Equal(Plan.Setups, _run);
+    }
+
+    [Fact]
+    public async Task Assert_no_setup_follows_one_whose_sandbox_is_still_there()
+    {
+        await Assert.ThrowsAsync<SandboxLeftException>(
+            () => RehearseAsync(_ => throw new SandboxLeftException("still there")));
+
+        Assert.Single(_run);
     }
 
     [Fact]

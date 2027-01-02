@@ -26,6 +26,8 @@ public sealed class DockerSandboxTests : IDisposable
 
     private string SharedFolder => Path.Combine(_folder.Path, "copy");
 
+    private string KeptFile => Path.Combine(SharedFolder, "kept.txt");
+
     public void Dispose()
     {
         _sbx.Dispose();
@@ -83,19 +85,47 @@ public sealed class DockerSandboxTests : IDisposable
         Assert.Equal(2, ListCalls("rm ").Count());
     }
 
-    [Fact]
-    public async Task Assert_a_removal_that_still_fails_after_a_run_is_a_warning_and_the_run_is_kept()
+    [Theory]
+    [InlineData("echo planted > kept.txt", "sbx printed nothing.")]
+    [InlineData("echo planted > kept.txt; echo gone >&2; exit 125", "gone")]
+    [InlineData("echo planted > kept.txt; echo second > \"$SYSTEM_ID\"", "lost during sh")]
+    public async Task Assert_a_sandbox_that_cannot_be_removed_stops_the_call_and_leaves_its_folder_alone(
+        string script,
+        string reason)
     {
         _sbx.FailRemovals(2);
 
-        Ran run = Assert.IsType<Ran>(await RunScriptAsync("echo ran", Generous));
+        SandboxLeftException left = await LeaveAsync(
+            _sbx.CreateProgram(),
+            script.Replace("$SYSTEM_ID", _sbx.SystemIdFile, StringComparison.Ordinal));
+        _folder.Dispose();
 
-        Assert.Equal(new Finished(ExitCode: 0, Output: "ran\n", Errors: ""), run.Outcome);
-        Assert.Contains(
-            $"The sandbox {Assert.Single(ListNames())} could not be removed",
-            run.Warning,
-            StringComparison.Ordinal);
+        string name = Assert.Single(ListNames());
         Assert.Equal(2, ListCalls("rm ").Count());
+        Assert.Contains($"sbx rm {name} --force", left.Message, StringComparison.Ordinal);
+        Assert.Contains($" {_folder.Path},", left.Message, StringComparison.Ordinal);
+        Assert.Contains(reason, left.Message, StringComparison.Ordinal);
+        Assert.Equal(
+            left.Message,
+            Assert.Throws<SandboxLeftException>(() => TemporaryFolder.Empty(_folder.Path)).Message);
+        Assert.Equal("planted\n", await File.ReadAllTextAsync(KeptFile, TestContext.Current.CancellationToken));
+        LeftFolder.Remove(_folder.Path);
+    }
+
+    [Fact]
+    public async Task Assert_a_sandbox_whose_making_took_too_long_stops_the_call_when_it_cannot_be_removed()
+    {
+        _sbx.CreateSlowly();
+        _sbx.FailRemovals(2);
+        SandboxProgram impatient = new SandboxProgram(_sbx.ProgramFile, UserEnvironment.Read())
+        {
+            CreateLimit = TimeSpan.FromSeconds(1),
+        };
+
+        SandboxLeftException left = await LeaveAsync(impatient, "true");
+
+        Assert.Contains("could not be made", left.Message, StringComparison.Ordinal);
+        LeftFolder.Remove(_folder.Path);
     }
 
     [Fact]
@@ -134,18 +164,6 @@ public sealed class DockerSandboxTests : IDisposable
             "lost during sh",
             await LoseAsync($"echo 1 > '{_sbx.FailingBootReadsFile}'; echo second > '{_sbx.SystemIdFile}'"),
             StringComparison.Ordinal);
-
-    [Fact]
-    public async Task Assert_an_empty_boot_id_and_a_failed_removal_are_both_warnings()
-    {
-        _sbx.FailRemovals(2);
-
-        Ran run = Assert.IsType<Ran>(await RunScriptAsync($": > '{_sbx.SystemIdFile}'", Generous));
-
-        Assert.Contains("did not say whether it started again", run.Warning, StringComparison.Ordinal);
-        Assert.Contains("sbx printed nothing.", run.Warning, StringComparison.Ordinal);
-        Assert.Contains("could not be removed", run.Warning, StringComparison.Ordinal);
-    }
 
     [Fact]
     public async Task Assert_a_sandbox_is_removed_after_a_time_limit()
@@ -263,6 +281,9 @@ public sealed class DockerSandboxTests : IDisposable
 
     private async Task<string> LoseAsync(string script) =>
         Assert.IsType<Lost>(await RunScriptAsync(script, Generous)).Why;
+
+    private Task<SandboxLeftException> LeaveAsync(SandboxProgram program, string script) =>
+        Assert.ThrowsAsync<SandboxLeftException>(() => RunScriptAsync(program, script, Generous));
 
     private Task<SandboxRun> RunScriptAsync(string script, TimeSpan limit) =>
         RunScriptAsync(_sbx.CreateProgram(), script, limit);

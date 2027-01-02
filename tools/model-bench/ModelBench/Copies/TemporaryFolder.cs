@@ -1,7 +1,11 @@
+using ModelBench.Sandbox;
+
 namespace ModelBench.Copies;
 
 public sealed class TemporaryFolder : IDisposable
 {
+    public const string LeftSuffix = ".sandbox-left";
+
     private const string ResultsFolder = "bench-results";
 
     private const string RunnerFolder = "modelbench";
@@ -20,6 +24,15 @@ public sealed class TemporaryFolder : IDisposable
         return new TemporaryFolder(path);
     }
 
+    public static string LocateOwnerOf(string path) =>
+        FileSystemEntries.ListWithParents(new DirectoryInfo(path))
+            .FirstOrDefault(folder => folder.Parent?.FullName == RunnerTemp)
+            ?.FullName
+        ?? path;
+
+    // The mark is a file beside the folder: a later call is another process, and no sandbox can reach it there.
+    public static void Leave(string folder, string why) => File.WriteAllText(folder + LeftSuffix, why);
+
     public static void Empty(string path)
     {
         DirectoryInfo folder = new DirectoryInfo(System.IO.Path.GetFullPath(path));
@@ -28,13 +41,19 @@ public sealed class TemporaryFolder : IDisposable
             throw new InvalidOperationException($"Not emptied, not a folder of the runner: {folder.FullName}");
         }
 
+        string mark = LocateOwnerOf(folder.FullName) + LeftSuffix;
+        if (File.Exists(mark))
+        {
+            throw new SandboxLeftException(File.ReadAllText(mark));
+        }
+
         DeleteContents(folder);
     }
 
     public void Dispose()
     {
         DirectoryInfo folder = new DirectoryInfo(Path);
-        if (folder.Exists)
+        if (folder.Exists && !File.Exists(Path + LeftSuffix))
         {
             Delete(folder);
         }

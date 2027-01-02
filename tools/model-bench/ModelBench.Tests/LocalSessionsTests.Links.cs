@@ -91,4 +91,29 @@ public sealed partial class LocalSessionsTests
 
         Assert.Equal([null, null, null, null], targets);
     }
+
+    [Fact]
+    public async Task Assert_nothing_is_touched_in_a_work_folder_whose_sandbox_is_still_there()
+    {
+        using TemporaryFolder outside = TemporaryFolder.Create("test-outside");
+        string workFolder = "";
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
+        run.Work = call =>
+        {
+            workFolder = TemporaryFolder.LocateOwnerOf(call.Command.Folder);
+            TestFile.Write(Path.Combine(workFolder, "home", "kept.txt"), "kept");
+            Directory.Delete(call.Command.Folder, recursive: true);
+            LinkOrSkip.CreateFolderLink(call.Command.Folder, outside.Path);
+            TemporaryFolder.Leave(workFolder, "still there");
+            throw new SandboxLeftException("still there");
+        };
+
+        await Assert.ThrowsAsync<SandboxLeftException>(run.RunAsync);
+
+        Assert.Equal(outside.Path, new DirectoryInfo(Workspace.LocateCopyFolder(workFolder)).LinkTarget);
+        Assert.True(File.Exists(Path.Combine(workFolder, "home", "kept.txt")), "The home was emptied.");
+        Assert.False(Directory.Exists(Path.Combine(run.RunFolder, RunRecord.UnfinishedFolder)), "Work was taken over.");
+        AssertNothingIsStored(run);
+        LeftFolder.Remove(workFolder);
+    }
 }

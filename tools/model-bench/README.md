@@ -286,7 +286,7 @@ It compares the wrappers on local models [with skills](#with-skills), by handoff
 
 It then shows a report and saves it as `screen.md` in the results folder. Per wrapper and model it gives the passed runs that [followed the workflow](#with-skills) and those that did not, the runs without a current result, the failures per reason, the turns (requests to the model server), the tokens and the reviews per run. The runs of [a fallback](#runs-without-skills) stand apart, under "Without skills", and count in no order. No session has subagents: the requests and tokens of the reviewers' sessions count to the run. Per wrapper it lists under "First requests" each different combination of API, tools and sampling fields that its runs' [first requests](#what-a-run-records) had. It says so if differing versions of Ollama were counted together. At the end, "What the tickets test" gives for each screen ticket the abilities it tests and how likely such a request is in real work. It names no winner.
 
-A stop, one of the ends that [store nothing](#how-a-run-ends), does not end the screen. The runner tries the same run again after 5 minutes, at most 3 times, each try with its checks as always, then skips it and goes on. A usage limit is waited out as always and counts as no try. A run thrown out for [a hole in the guard](#paths-outside-its-folder) is tried again in the same way. The report lists every run that stored nothing with its last reason at the end, and the exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again. Ladder calls and calls with named setups stop at once.
+A stop, one of the ends that [store nothing](#how-a-run-ends), does not end the screen, except for [a sandbox that is still there](#a-sandbox-that-is-still-there). The runner tries the same run again after 5 minutes, at most 3 times, each try with its checks as always, then skips it and goes on. A usage limit is waited out as always and counts as no try. A run thrown out for [a hole in the guard](#paths-outside-its-folder) is tried again in the same way. The report lists every run that stored nothing with its last reason at the end, and the exit code is then 1. Call it again for the missing runs: a stored run that is still current is not made again. Ladder calls and calls with named setups stop at once.
 
 ## The finals
 
@@ -345,6 +345,7 @@ Each model of the list reviews each spec case of every ticket that has them, 3 t
 | A call with a path outside its folder [got through](#paths-outside-its-folder) | Nothing is stored and the runner stops. The screen and the finals [try the run again](#the-screen), then skip it and go on |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
 | Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone or unable to load the model, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason. The screen and the finals [try the run again](#the-screen), then skip it and go on |
+| A sandbox that cannot be removed, also at the second try | Nothing is stored and every call stops, the screen and the finals too, without another try. [What to do then](#a-sandbox-that-is-still-there) |
 
 The exit code is 0 when every run has a stored result, 1 after a stop or a halted ladder and 2 for a wrong call.
 
@@ -432,6 +433,10 @@ Set it up once:
 - Before the first session of a ticket, the runner builds the unchanged start in the sandbox. If that fails, it stops and stores nothing; in a stage it goes on as in [How a run ends](#how-a-run-ends).
 - A sandbox shares one folder with your computer: the copy, or the work folder for a session. The runner removes the instruction files that the folders above it hold, such as the `AGENTS.md` that `sbx` writes there, and checks the network rules before it runs the command.
 - The hidden tests and the check of a run go at the same time, each in a sandbox of its own, so two sandboxes run at once. The build limit counts for each. In the other build places they go at the same time too.
+
+### A sandbox that is still there
+
+Where a sandbox cannot be removed, what runs in it can still change its folder. So the runner neither reads, grades nor deletes that folder, and the call names both. Remove the sandbox first, with `sbx rm <name> --force`, then the folder. Until the folder is gone, a call that wants to empty it for the same run stops with the same message. The file `<folder>.sandbox-left` beside it holds that message and can go with the folder.
 
 ## Grade local results again
 

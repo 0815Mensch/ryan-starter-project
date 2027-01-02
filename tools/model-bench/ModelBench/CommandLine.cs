@@ -189,7 +189,8 @@ public sealed partial class CommandLine(
             await output.WriteLineAsync($"{exception.Message}\n\n{Usage}");
             return ExitCode.WrongCall;
         }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException)
+        catch (Exception exception)
+            when (exception is InvalidOperationException or IOException or SandboxLeftException)
         {
             await output.WriteLineAsync($"Stopped: {exception.Message}");
             return ExitCode.Stopped;
