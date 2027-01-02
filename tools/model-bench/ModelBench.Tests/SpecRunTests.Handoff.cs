@@ -17,6 +17,8 @@ public sealed partial class SpecRunTests
 
     private const string TicketLine = $"The spec was written from the ticket in {TicketName}.";
 
+    private const string PlanLine = "The spec leaves out Plan on purpose.";
+
     [Theory]
     [InlineData(Handoff, "haiku", "low")]
     [InlineData("haiku@low/sonnet@high+skills", "sonnet", "high")]
@@ -40,7 +42,7 @@ public sealed partial class SpecRunTests
     }
 
     [Fact]
-    public async Task Assert_the_spec_reviewers_prompt_names_the_ticket()
+    public async Task Assert_the_spec_reviewers_prompt_names_the_ticket_and_the_left_out_plan()
     {
         List<bool> isTicketThere = [];
         _write = copy => isTicketThere.Add(File.Exists(Path.Combine(copy, TicketName)));
@@ -56,25 +58,24 @@ public sealed partial class SpecRunTests
             [.. _requests.Where(request => request.Role == Role.Reviewer).Select(request => request.Prompt)];
         Assert.Equal(
             $"Read .claude/skills/review-pass/SKILL.md and follow it. Kind: spec. Spec: {SpecName}.\n\n"
-            + $"{TicketLine}\n\n{WriterBrief.NothingMissing}",
+            + $"{TicketLine}\n\n{PlanLine}\n\n{WriterBrief.NothingMissing}",
             prompts[0]);
         Assert.Contains($"Kind: fix. Spec: {SpecName}.", prompts[1], StringComparison.Ordinal);
-        Assert.Contains($"\n\n{TicketLine}\n\n", prompts[1], StringComparison.Ordinal);
+        Assert.Contains($"\n\n{TicketLine}\n\n{PlanLine}\n\n", prompts[1], StringComparison.Ordinal);
         Assert.All(isTicketThere, Assert.True);
     }
 
     [Fact]
-    public async Task Assert_a_reviewer_of_a_writing_run_gets_no_ticket_line()
+    public async Task Assert_a_reviewer_of_a_writing_run_gets_no_ticket_or_plan_line()
     {
         using MockReviewedRun run =
             CreateHandoff(Handoff, [AskForSpec, "READY"], MockReviewedRun.FindsNothing);
 
         await run.RunToResultAsync();
 
-        Assert.DoesNotContain(
-            "written from the ticket",
-            Assert.Single(run.ReviewerCalls).Prompt,
-            StringComparison.Ordinal);
+        string prompt = Assert.Single(run.ReviewerCalls).Prompt;
+        Assert.DoesNotContain("written from the ticket", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain(PlanLine, prompt, StringComparison.Ordinal);
     }
 
     [Theory]

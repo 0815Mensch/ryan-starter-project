@@ -14,6 +14,8 @@ public static partial class WriterBrief
 
     public const string SpecApproved = "The spec is approved.";
 
+    public const string PlanLeftOut = "The spec leaves out Plan on purpose.";
+
     private const string ShellNote =
         "Your shell may refuse commands that the skills ask for. Do this instead:\n\n"
         + "- `{ ... }`, `;`, `$(...)` or a redirect to a file: give each command alone, and write what a file has "
@@ -86,9 +88,9 @@ public static partial class WriterBrief
     private static string FillIn(string template, Ticket ticket, Setup setup, BuildPlace place) =>
         Placeholder().Replace(template, match => Fill(match.Groups["name"].Value, ticket, setup, place));
 
-    private static string AskForTheTicketLine(Ticket ticket, ReviewMethod method) =>
+    private static string AskForTheSpecLines(Ticket ticket, ReviewMethod method) =>
         method == ReviewMethod.Continuous
-            ? $" Each spec reviewer's prompt also has the line `{NameTicketLine(ticket)}`"
+            ? $" Each spec reviewer's prompt also has the lines `{NameTicketLine(ticket)}` and `{PlanLeftOut}`"
             : "";
 
     private static string AskForTheApprovalLine(ReviewMethod method) =>
@@ -102,7 +104,7 @@ public static partial class WriterBrief
             "MODEL AND LEVEL" => $"{setup.ModelOf(Role.Reviewer).Name}, {setup.ModelOf(Role.Reviewer).Level}",
             "WHO REVIEWS" => Reviews[setup.Method],
             "REPLY" => Replies[setup.Method],
-            "TICKET LINE" => AskForTheTicketLine(ticket, setup.Method),
+            "TICKET LINE" => AskForTheSpecLines(ticket, setup.Method),
             "APPROVAL LINE" => AskForTheApprovalLine(setup.Method),
             _ => ReadSection(ticket, Sections[name]),
         };

@@ -27,7 +27,7 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
                 return new Ended(last.Rounds, last.Verdict, review) { Reply = last.Reply };
             }
 
-            last = new Reviewed(last.Rounds + 1, ReviewVerdicts.Read(findings)) { Reply = last.Reply };
+            last = new Reviewed(last.Rounds + 1, ReviewVerdicts.FindLast(findings)) { Reply = last.Reply };
             AfterReview next = ChooseAfter(inputs, last, findings);
             if (next == AfterReview.Stop)
             {

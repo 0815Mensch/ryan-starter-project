@@ -17,7 +17,7 @@ public static class FreshReviewer
         RoleSession reviewer = await sessions.OpenAsync(start, record);
         SessionOutcome review = await reviewer.AskAsync(task.Prompt);
         return review is Completed { Text: string text }
-            ? new Reviewed(Rounds: 1, ReviewVerdicts.Read(text))
+            ? new Reviewed(Rounds: 1, ReviewVerdicts.FindLast(text))
             : new Ended(Rounds: 0, ReviewVerdict.None, review);
     }
 

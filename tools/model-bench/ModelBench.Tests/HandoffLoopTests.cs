@@ -207,6 +207,17 @@ public sealed class HandoffLoopTests
         Assert.Equal(["spec"], result.ReviewKinds);
     }
 
+    [Fact]
+    public async Task Assert_a_verdict_with_text_after_it_is_read_in_a_handoff()
+    {
+        using MockReviewedRun run =
+            CreateHandoff(Handoff, [AskForSpec, "READY"], $"{MockReviewedRun.FindsNothing}\n\nI hope this helps.");
+
+        RunResult result = await run.RunToResultAsync();
+
+        Assert.Equal(nameof(ReviewVerdict.Clean), result.ReviewVerdict);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("\n")]

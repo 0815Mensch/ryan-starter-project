@@ -24,10 +24,12 @@ public sealed class ReviewVerdictsTests
     [InlineData("Verdict: Clean once the fee is mended", ReviewVerdict.Unreadable)]
     [InlineData("Verdict: Not cleanly split", ReviewVerdict.Unreadable)]
     [InlineData("```", ReviewVerdict.Unreadable)]
-    [InlineData("Verdict: Clean\nI hope this helps.", ReviewVerdict.Unreadable)]
+    [InlineData("Verdict: Clean\nI hope this helps.", ReviewVerdict.Clean)]
+    [InlineData("Verdict: Not clean\n\nSet aside: none", ReviewVerdict.NotClean)]
+    [InlineData("Verdict: Not clean\nMended.\nVerdict: Clean", ReviewVerdict.Clean)]
     [InlineData("Verdict: Clean or not clean", ReviewVerdict.Unreadable)]
     [InlineData("Not clean", ReviewVerdict.Unreadable)]
     [InlineData("", ReviewVerdict.Unreadable)]
-    public void Assert_only_the_last_line_is_the_verdict(string review, ReviewVerdict verdict) =>
-        Assert.Equal(verdict, ReviewVerdicts.Read(review));
+    public void Assert_the_last_verdict_line_is_the_verdict(string review, ReviewVerdict verdict) =>
+        Assert.Equal(verdict, ReviewVerdicts.FindLast(review));
 }

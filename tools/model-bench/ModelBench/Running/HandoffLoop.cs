@@ -33,7 +33,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
                 return new Ended(last.Rounds, last.Verdict, review) { Reply = last.Reply };
             }
 
-            last = new Reviewed(last.Rounds + 1, ReviewVerdicts.Read(text)) { Reply = last.Reply };
+            last = new Reviewed(last.Rounds + 1, ReviewVerdicts.FindLast(text)) { Reply = last.Reply };
             if (string.IsNullOrWhiteSpace(text))
             {
                 return last;
@@ -142,7 +142,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
 
     private string NameTicketFor(Ticket ticket, Handover handover) =>
         IsSpecTest && handover.Past.FindKindBehindFixes(handover.Asked) == ReviewKind.Spec
-            ? WriterBrief.NameTicketLine(ticket)
+            ? $"{WriterBrief.NameTicketLine(ticket)}\n\n{WriterBrief.PlanLeftOut}"
             : "";
 
     private static Workspace DuplicateWithHistory(ReviewInputs inputs, TemporaryFolder folder)

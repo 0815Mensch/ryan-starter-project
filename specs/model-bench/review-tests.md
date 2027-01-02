@@ -51,6 +51,6 @@ These hold for every review the runner reads: of the two review tests, of a run 
 - [ ] 69. (The number follows criterion 68.) Given a review, then a Critical, Important or Minor finding is read also where the severity stands in brackets, in a heading or label above list items, in a table row, or in brackets after the place.
 - [ ] 70. Given a finding that goes on over further lines, then the judge gets all of them.
 - [ ] 71. Given a line that says there is no finding of a severity (`Critical: none`), or prose that only starts with a severity word (`Important to note: ...`), then it is no finding.
-- [ ] 72. Given a verdict line with words after `Not clean`, with punctuation and words after `Clean`, or with only code fences after it, then the verdict is read. `Clean or Not clean` stays unreadable.
+- [ ] 72. Given a verdict line with words after `Not clean`, with punctuation and words after `Clean`, or with more text on later lines, then the verdict is read. `Clean or Not clean` stays unreadable.
 - [ ] 73. Given a review that is "Not clean" or unreadable and from whose reply no finding is read, then the whole reply is judged as one finding. An unreadable review still counts as failed, and the findings read in it are judged too.
 
