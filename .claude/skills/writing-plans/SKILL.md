@@ -9,6 +9,8 @@ Adapted from the `writing-plans` skill of superpowers 7.1.0, commit 522986d (MIT
 
 **Save the plan to** `specs/<feature>/work/plan.md` (deleted at finalize); a small change: "Short plan". One task is one slice, and each plan produces working, testable software on its own. Apply DRY, YAGNI, TDD and frequent commits. If the spec covers several independent subsystems, suggest one spec per feature in the last line.
 
+**A plan of its own for a fix** (a feature not yet finalized): `work/plan-<topic>.md`. Its PR deletes it before it is ready; a step left open goes into the PR description.
+
 ## Design and slices
 
 The spec holds neither: the implementer writes both in the plan, full or short.
