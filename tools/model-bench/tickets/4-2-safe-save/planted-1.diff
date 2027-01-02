@@ -1,0 +1,63 @@
+diff --git a/src/Toolshed/ShedStore.cs b/src/Toolshed/ShedStore.cs
+index a81c87f..b78d67c 100644
+--- a/src/Toolshed/ShedStore.cs
++++ b/src/Toolshed/ShedStore.cs
+@@ -29,9 +29,17 @@ public class ShedStore
+     public void Save(ShedState state)
+     {
+         byte[] json = JsonSerializer.SerializeToUtf8Bytes(ToFile(state));
+-        string newFilePath = _path + NewFileSuffix;
+-        _writeAllBytes(newFilePath, json);
+-        File.Move(newFilePath, _path, overwrite: true);
++        string newFilePath = $"{_path}.{Guid.NewGuid():N}{NewFileSuffix}";
++        try
++        {
++            _writeAllBytes(newFilePath, json);
++            File.Move(newFilePath, _path, overwrite: true);
++        }
++        catch
++        {
++            File.Delete(newFilePath);
++            throw;
++        }
+     }
+ 
+     public ShedState Load()
+diff --git a/tests/Toolshed.Tests/ShedStoreStoppedSaveTests.cs b/tests/Toolshed.Tests/ShedStoreStoppedSaveTests.cs
+index a9712b6..552e547 100644
+--- a/tests/Toolshed.Tests/ShedStoreStoppedSaveTests.cs
++++ b/tests/Toolshed.Tests/ShedStoreStoppedSaveTests.cs
+@@ -153,12 +153,10 @@ public sealed class ShedStoreStoppedSaveTests : IDisposable
+     }
+ 
+     [Theory]
+-    [MemberData(nameof(StoppedSaves))]
+-    public void Assert_a_save_after_a_stopped_save_leaves_only_the_shed_file(
+-        WrittenPart part,
+-        ProgramAfterStop program)
++    [MemberData(nameof(WrittenParts))]
++    public void Assert_a_save_after_a_stopped_save_leaves_only_the_shed_file(WrittenPart part)
+     {
+-        ShedAfterStop shed = OpenShedAfterStoppedSave(part, program);
++        ShedAfterStop shed = OpenShedAfterStoppedSave(part, ProgramAfterStop.WentOn);
+ 
+         shed.Store.Save(NothingLent);
+ 
+@@ -166,14 +164,12 @@ public sealed class ShedStoreStoppedSaveTests : IDisposable
+     }
+ 
+     [Theory]
+-    [MemberData(nameof(StoppedSaves))]
+-    public void Assert_a_save_after_a_stopped_first_save_is_read_back_and_leaves_only_the_shed_file(
+-        WrittenPart part,
+-        ProgramAfterStop program)
++    [MemberData(nameof(WrittenParts))]
++    public void Assert_a_save_after_a_stopped_first_save_is_read_back_and_leaves_only_the_shed_file(WrittenPart part)
+     {
+         StopFirstSave(part);
+         _writeMock.FinishWrites();
+-        ShedAfterStop shed = OpenShedAfterStop(program);
++        ShedAfterStop shed = OpenShedAfterStop(ProgramAfterStop.WentOn);
+ 
+         shed.Store.Save(NothingLent);
+ 

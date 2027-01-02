@@ -38,6 +38,9 @@ The four tickets of the first stage also test a reviewer: [their review cases](.
 | 1-2-search-capitals | [1](../../tools/model-bench/tickets/1-2-search-capitals/planted-1.md), [2](../../tools/model-bench/tickets/1-2-search-capitals/planted-2.md) | [1](../../tools/model-bench/tickets/1-2-search-capitals/spec-planted-1.md), [2](../../tools/model-bench/tickets/1-2-search-capitals/spec-planted-2.md) |
 | 1-3-returned-tool | [1](../../tools/model-bench/tickets/1-3-returned-tool/planted-1.md), [2](../../tools/model-bench/tickets/1-3-returned-tool/planted-2.md) | [1](../../tools/model-bench/tickets/1-3-returned-tool/spec-planted-1.md), [2](../../tools/model-bench/tickets/1-3-returned-tool/spec-planted-2.md) |
 | 3-3-loan-limit | [1](../../tools/model-bench/tickets/3-3-loan-limit/planted-1.md), [2](../../tools/model-bench/tickets/3-3-loan-limit/planted-2.md) | [1](../../tools/model-bench/tickets/3-3-loan-limit/spec-planted-1.md), [2](../../tools/model-bench/tickets/3-3-loan-limit/spec-planted-2.md) |
+| 4-1-reservation-queue | [1](../../tools/model-bench/tickets/4-1-reservation-queue/planted-1.md), [2](../../tools/model-bench/tickets/4-1-reservation-queue/planted-2.md) | [1](../../tools/model-bench/tickets/4-1-reservation-queue/spec-planted-1.md), [2](../../tools/model-bench/tickets/4-1-reservation-queue/spec-planted-2.md) |
+| 4-2-safe-save | [1](../../tools/model-bench/tickets/4-2-safe-save/planted-1.md), [2](../../tools/model-bench/tickets/4-2-safe-save/planted-2.md) | [1](../../tools/model-bench/tickets/4-2-safe-save/spec-planted-1.md), [2](../../tools/model-bench/tickets/4-2-safe-save/spec-planted-2.md) |
+| 4-3-reminders | [1](../../tools/model-bench/tickets/4-3-reminders/planted-1.md), [2](../../tools/model-bench/tickets/4-3-reminders/planted-2.md) | [1](../../tools/model-bench/tickets/4-3-reminders/spec-planted-1.md), [2](../../tools/model-bench/tickets/4-3-reminders/spec-planted-2.md) |
 
 ## Bubblewrap, for runs in the cloud
 

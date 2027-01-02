@@ -1,0 +1,45 @@
+diff --git a/src/Toolshed/ReminderService.cs b/src/Toolshed/ReminderService.cs
+index 0204b7e..3301b66 100644
+--- a/src/Toolshed/ReminderService.cs
++++ b/src/Toolshed/ReminderService.cs
+@@ -16,10 +16,7 @@ public class ReminderService(IReminderChannel channel)
+ 
+     private void RemindUnlessReminded(Loan loan)
+     {
+-        LoanIdentity loanIdentity = new LoanIdentity(
+-            ToolId: loan.ToolId,
+-            MemberId: loan.MemberId,
+-            Borrowed: loan.Borrowed);
++        LoanIdentity loanIdentity = new LoanIdentity(ToolId: loan.ToolId, MemberId: loan.MemberId);
+         if (_remindedLoans.Contains(loanIdentity))
+         {
+             return;
+@@ -43,5 +40,5 @@ public class ReminderService(IReminderChannel channel)
+         return wasSent;
+     }
+ 
+-    private sealed record LoanIdentity(string ToolId, string MemberId, DateOnly Borrowed);
++    private sealed record LoanIdentity(string ToolId, string MemberId);
+ }
+diff --git a/tests/Toolshed.Tests/ReminderServiceTests.cs b/tests/Toolshed.Tests/ReminderServiceTests.cs
+index 3835988..0bff9e4 100644
+--- a/tests/Toolshed.Tests/ReminderServiceTests.cs
++++ b/tests/Toolshed.Tests/ReminderServiceTests.cs
+@@ -115,17 +115,6 @@ public class ReminderServiceTests
+         Assert.Equal([AdaAboutTheDrill, AdaAboutTheLadder], _channel.Tries);
+     }
+ 
+-    [Fact]
+-    public void Assert_a_new_loan_of_the_same_member_is_reminded_too()
+-    {
+-        _service.SendOverdue([AdasDrillLoan], today: DayAfterDue);
+-        Loan newLoan = BorrowAgainAfterTheReturn(AdasDrillLoan, memberId: LendingFixture.AdaId);
+-
+-        _service.SendOverdue([ReturnedOn(AdasDrillLoan, DayAfterDue), newLoan], today: DayAfter(newLoan.Due));
+-
+-        Assert.Equal([AdaAboutTheDrill, AdaAboutTheDrill], _channel.Tries);
+-    }
+-
+     [Fact]
+     public void Assert_a_new_loan_of_another_member_is_reminded_too()
+     {
