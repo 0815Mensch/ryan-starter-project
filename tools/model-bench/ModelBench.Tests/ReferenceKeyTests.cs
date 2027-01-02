@@ -30,7 +30,7 @@ public sealed class ReferenceKeyTests : IDisposable
             Files: _repository.Files,
             Ticket: _repository.ReadTicket(),
             Setup: Setup.Parse("haiku@low+skills-continuous"),
-            Models: new ModelIds(Writer: "writer-1", Reviewer: "reviewer-1", Subagents: SubagentIds.None),
+            Models: new ModelIds(Writer: "writer-1", Reviewer: "reviewer-1"),
             Limits: new Limits(Turns: 20, SessionMinutes: 5, BuildMinutes: 1),
             Place: BuildPlace.Local,
             ContextTokens: RunInputs.ModelsOwnContext,

@@ -32,7 +32,7 @@ PR: none here. Push the branch to `origin` only.
 
 Before READY: nothing. There is no pull request to comment on.
 
-Stop and end with `BLOCKED` if: the design is ambiguous, or a file outside "Edit only" must change
+Stop and end with `BLOCKED` if: a file outside "Edit only" must change
 
 Leave to master: nothing. There is no tracker and no merge.
 
