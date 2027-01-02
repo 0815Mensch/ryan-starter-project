@@ -133,6 +133,24 @@ public sealed partial class ReviewRankingTests
         Assert.Equal(["2.7", "3.0", "2.4"], ReportColumns.Read(spec, "Score"));
     }
 
+    [Fact]
+    public void Assert_a_further_review_brings_the_note()
+    {
+        const string note = "Rows with further repeats: order, score and tie tokens weigh each case as 3 reviews";
+        ReviewResult[] further =
+        [
+            .. CreateReviews("haiku@low+skills", tokens: 0, Found, Found, Found, Quiet, Quiet, Quiet, Quiet),
+        ];
+
+        string report = Write(further, specReviews: [.. further.Select(review => review with { IsOfSpec = true })]);
+        string usual = Write(further[..^1]);
+
+        string[] parts = report.Split(SpecPart);
+        Assert.Contains(note, parts[0], StringComparison.Ordinal);
+        Assert.Contains(note, parts[1], StringComparison.Ordinal);
+        Assert.DoesNotContain(note, usual, StringComparison.Ordinal);
+    }
+
     private static void AssertRanksAhead(Answer[] ahead, Answer[] behind, string score)
     {
         string report = Write(

@@ -6,7 +6,7 @@ internal static class ScoreTies
 
     private const int TenthsPerPoint = 10;
 
-    public static IEnumerable<IEnumerable<T>> Split<T>(IEnumerable<T> rows, Func<T, decimal> sum, int count)
+    public static IEnumerable<IEnumerable<T>> Split<T>(IEnumerable<T> rows, Func<T, decimal> sum, decimal count)
     {
         T[] left = [.. rows.OrderByDescending(sum)];
         while (left.Length > 0)

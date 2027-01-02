@@ -1,3 +1,4 @@
+using System.Globalization;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
@@ -19,27 +20,27 @@ public static class WritingLeaderboard
         ILookup<bool, Row> usesSkills = current
             .GroupBy(run => new RowKey(run.Setup, run.Place, run.Key.Shared))
             .Select(group => Climb(group.Key, [.. group]))
-            .Select(row => row with { Means = PickMeans(row.Counted, scores) })
+            .Select(row => Weigh(row, scores))
             .ToLookup(row => Setup.FromFolderName(row.Key.Setup).UsesSkills);
         string[] parts =
         [
-            .. WritePart("## Writing leaderboard", Rank(usesSkills[true])),
-            .. WritePart("## Writing without skills", ListByName(usesSkills[false])),
+            .. WritePart("## Writing leaderboard", Rank(usesSkills[true]), usesSkills[true]),
+            .. WritePart("## Writing without skills", ListByName(usesSkills[false]), usesSkills[false]),
         ];
         return string.Join("\n\n", parts);
     }
 
     private static Row Climb(RowKey key, IReadOnlyList<RunResult> runs)
     {
-        ILookup<int, RunResult> byTier =
-            runs.Where(run => run.Repeat <= Ladder.RunsPerTicket).ToLookup(run => run.Tier);
+        ILookup<int, RunResult> byTier = runs.ToLookup(run => run.Tier);
         List<RunResult> reached = [];
         foreach (int tier in Enumerable.Range(1, Ladder.TopTier))
         {
             RunResult[] made = [.. byTier[tier]];
             reached.AddRange(made);
-            bool isComplete = made.Length >= Ladder.RunsPerTier;
-            if (!isComplete || !Ladder.IsTierPassed(made))
+            RunResult[] deciding = [.. made.Where(run => Ladder.IsDeciding(run.Repeat))];
+            bool isComplete = deciding.Length >= Ladder.RunsPerTier;
+            if (!isComplete || !Ladder.IsTierPassed(deciding))
             {
                 return new Row(key, reached, HighestTierPassed: tier - 1, IsFinished: isComplete);
             }
@@ -48,18 +49,32 @@ public static class WritingLeaderboard
         return new Row(key, reached, HighestTierPassed: Ladder.TopTier, IsFinished: true);
     }
 
-    private static decimal[] PickMeans(IEnumerable<RunResult> runs, IReadOnlyDictionary<RunResult, RunScore> scores) =>
-        [.. runs.Where(scores.ContainsKey).Select(run => scores[run].Change.Mean)];
+    private static Row Weigh(Row row, IReadOnlyDictionary<RunResult, RunScore> scores)
+    {
+        Func<RunResult, decimal> weigh = RepeatWeighing.WeighBy(row.Runs, run => run.Ticket);
+        RunResult[] scored = [.. row.Counted.Where(scores.ContainsKey)];
+        return row with
+        {
+            CountedWeight = JudgedScore.RoundSum(row.Counted.Sum(weigh)),
+            ScoreSum = JudgedScore.RoundSum(scored.Sum(run => weigh(run) * scores[run].Change.Mean)),
+            ScoredCount = scored.Length,
+            TieTokens = row.Runs.Count == 0
+                ? 0
+                : JudgedScore.RoundSum(row.Runs.Sum(run => weigh(run) * CountTokens(run)) / row.Runs.Sum(weigh)),
+        };
+    }
+
+    private static long CountTokens(RunResult run) => run.Usage.Sum(usage => usage.Tokens.CountAll());
 
     private static string[][] Rank(IEnumerable<Row> rows)
     {
         Row[] ordered =
         [
             .. rows
-                .GroupBy(row => (row.IsRanked, row.Counted.Count))
+                .GroupBy(row => (row.IsRanked, row.CountedWeight))
                 .OrderByDescending(group => group.Key)
                 .SelectMany(group => group.Key.IsRanked
-                    ? ScoreTies.Split(group, row => row.Means.Sum(), group.Key.Count)
+                    ? ScoreTies.Split(group, row => row.ScoreSum, group.Key.CountedWeight)
                     : [group])
                 .SelectMany(OrderByTokens),
         ];
@@ -78,7 +93,7 @@ public static class WritingLeaderboard
 
     private static IEnumerable<Row> OrderByTokens(IEnumerable<Row> rows) =>
         rows
-            .OrderBy(row => row.TokensPerRun)
+            .OrderBy(row => row.TieTokens)
             .ThenBy(row => row.Key.Setup, StringComparer.Ordinal)
             .ThenBy(row => row.Key.Place)
             .ThenBy(row => row.Key.Shared, StringComparer.Ordinal);
@@ -93,9 +108,9 @@ public static class WritingLeaderboard
             return RunFigures.NoValue;
         }
 
-        return row.Means.Length == row.Counted.Count
-            ? Report.FormatAverage(row.Means)
-            : $"{RunFigures.NoValue} ({RunFigures.Format(row.Means.Length)} of " +
+        return row.ScoredCount == row.Counted.Count
+            ? (row.ScoreSum / row.CountedWeight).ToString("0.00", CultureInfo.InvariantCulture)
+            : $"{RunFigures.NoValue} ({RunFigures.Format(row.ScoredCount)} of " +
                 $"{RunFigures.Format(row.Counted.Count)} scored)";
     }
 
@@ -112,8 +127,17 @@ public static class WritingLeaderboard
         return lines.Length == 0 ? [] : [Headers, .. lines];
     }
 
-    private static string[] WritePart(string heading, string[][] table) =>
-        table.Length == 0 ? [] : [heading, RunFigures.FormatTable(table[0], table[1..])];
+    private static string[] WritePart(string heading, string[][] table, IEnumerable<Row> rows)
+    {
+        if (table.Length == 0)
+        {
+            return [];
+        }
+
+        string[] part = [heading, RunFigures.FormatTable(table[0], table[1..])];
+        bool hasFurther = RepeatWeighing.HasFurther(rows.SelectMany(row => row.Runs).Select(run => run.Repeat));
+        return hasFurther ? [.. part, RepeatWeighing.Note("ticket as 3 runs")] : part;
+    }
 
     private static string[] FormatCells(Row row) =>
     [
@@ -121,7 +145,7 @@ public static class WritingLeaderboard
         Report.Name(row.Key.Place),
         $"{RunFigures.Format(row.Counted.Count)} of {RunFigures.Format(row.Runs.Count)}",
         RunFigures.Format(row.HighestTierPassed),
-        row.Runs.Count == 0 ? RunFigures.NoValue : RunFigures.FormatTokens((long)row.TokensPerRun),
+        row.Runs.Count == 0 ? RunFigures.NoValue : RunFigures.FormatTokens(row.MeanTokens),
         Report.ShortKey(row.Key.Shared),
     ];
 
@@ -129,19 +153,18 @@ public static class WritingLeaderboard
 
     private sealed record Row(RowKey Key, IReadOnlyList<RunResult> Runs, int HighestTierPassed, bool IsFinished)
     {
-        public decimal[] Means { get; init; } = [];
+        public decimal CountedWeight { get; init; }
+
+        public decimal ScoreSum { get; init; }
+
+        public int ScoredCount { get; init; }
+
+        public decimal TieTokens { get; init; }
 
         public IReadOnlyList<RunResult> Counted => [.. Runs.Where(WrapperRuns.Counts)];
 
-        public bool IsRanked => IsFinished && Means.Length == Counted.Count;
+        public bool IsRanked => IsFinished && ScoredCount == Counted.Count;
 
-        public decimal TokensPerRun =>
-            Runs.Count == 0 ? 0 : (decimal)CountTokens(Runs) / Runs.Count;
-
-        private static long CountTokens(IReadOnlyList<RunResult> runs)
-        {
-            TokenCount sum = RunFigures.SumTokens(runs);
-            return sum.Input + sum.Output + sum.CacheWrite + sum.CacheRead;
-        }
+        public long MeanTokens => Runs.Sum(CountTokens) / Runs.Count;
     }
 }

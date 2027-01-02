@@ -697,13 +697,13 @@ It prints tables of the stored results and saves them as `report.md` in the resu
 
 Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets (the spec test's hash differs and has a list of its own) and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
-Above those tables stands the leaderboard of the writing test, one row per setup with skills, build place and `Key`. It counts repeats 1 to 3 of the tiers the setup's [ladder](#the-ladder) reaches: tier 1 up to the first tier not passed. A run of a higher tier or a further repeat adds nothing. Setups are ordered by the most counted runs (passed and followed the workflow), then by the judge's blind [score](#score-the-changes), then by the fewest tokens per run, over all runs of the tiers reached (input, output, cache write and cache read of all roles), then by name. The score is the mean over the counted runs. Among setups with equal counted runs, those within 0.3 of the best score not yet placed tie (ties do not chain), and tokens decide among them, so a row can stand above one with a slightly higher score. A setup with a counted run not yet scored has no rank: run [`--judge`](#score-the-changes) before `--report`.
+Above those tables stands the leaderboard of the writing test, one row per setup with skills, build place and `Key`. It counts every repeat of the tiers the setup's [ladder](#the-ladder) reaches: tier 1 up to the first tier not passed, as repeats 1 to 3 decide. A run of a higher tier adds nothing. With further repeats (above 3) each ticket weighs as 3 runs, so each of its runs counts as 3 divided by its runs, in the order, the score and the tokens that break a tie; the cells show the runs themselves, and a line under the table says so. Setups are ordered by the most counted runs (passed and followed the workflow), then by the judge's blind [score](#score-the-changes), then by the fewest tokens per run, over all runs of the tiers reached (input, output, cache write and cache read of all roles), then by name. The score is the mean over the counted runs. Among setups with equal counted runs, those within 0.3 of the best score not yet placed tie (ties do not chain), and tokens decide among them, so a row can stand above one with a slightly higher score. A setup with a counted run not yet scored has no rank: run [`--judge`](#score-the-changes) before `--report`.
 
 | Column | Meaning |
 |---|---|
-| Rank | `-` while a run of the tiers reached is missing, or a counted run is not scored. Those rows stand below the ranked ones, by counted runs, then tokens; runs of the screen and the finals alone leave a setup there |
+| Rank | `-` while one of repeats 1 to 3 of the tiers reached is missing, or a counted run is not scored. Those rows stand below the ranked ones, by counted runs, then tokens; runs of the screen and the finals alone leave a setup there |
 | Counted runs | Counted runs of the runs made |
-| Score of counted runs | The mean score of the counted runs. `-` without one. While not all are scored, how many are: `- (6 of 7 scored)` |
+| Score of counted runs | The mean score of the counted runs, weighted as above with further repeats. `-` without one. While not all are scored, how many are: `- (6 of 7 scored)` |
 | Highest tier passed | 0 for none |
 | Tokens per run | The mean over all runs of the tiers reached, failed ones included: input, output, cache write and cache read of all roles. `-` without a run |
 
@@ -740,7 +740,7 @@ With stored reviews the report has a review leaderboard and two more tables. The
 
 The leaderboard ranks the reviews with skills. Reviews [without skills](#runs-without-skills), where made, stand apart under it: ordered by name, without a rank or a score, with the other columns.
 
-Further repeats, made with [`--ticket` and `--repeats`](#the-review-test) above 3, count in the same tables as the others: the shares are of all stored reviews, and `Unmatched`, `Invented` and `Failed` are totals, so rows with different numbers of reviews do not compare in those three. The score and the counts that break a tie weigh each case the same, as 3 reviews of it: the mean over the reviews of a case, times 3. A further repeat does not stand in for a missing one of repeats 1 to 3, and one not yet judged takes the rank away until `--judge`.
+Further repeats, made with [`--repeats`](#the-review-test) above 3, with or without `--ticket`, count in the same tables as the others: the shares are of all stored reviews, and `Unmatched`, `Invented` and `Failed` are totals, so rows with different numbers of reviews do not compare in those three. The score and the counts that break a tie weigh each case the same, as 3 reviews of it: the mean over the reviews of a case, times 3. A line under the leaderboard says so. A further repeat does not stand in for a missing one of repeats 1 to 3, and one not yet judged takes the rank away until `--judge`.
 
 | Column | Meaning |
 |---|---|
@@ -762,14 +762,14 @@ Two more tables follow: the planted defects found per case, and the mean tokens 
 
 With stored spec runs a part "Spec test" follows. It adds nothing to the tables of the writing test and decides no tier. Spec runs of a ticket whose text, `start.diff` or project has changed, or that is gone, are left out and named.
 
-It starts with the spec leaderboard: one row per setup, build place and `Key`, over repeats 1 to 3 of every ticket, so 45 runs of the 15 tickets. A further repeat adds nothing. It records no winner.
+It starts with the spec leaderboard: one row per setup, build place and `Key`, over every repeat of every ticket; repeats 1 to 3, 45 runs of the 15 tickets, are due. With further repeats each ticket weighs as 3 runs, in the mean score and the tokens that break a tie, and a line under the table says so. It records no winner.
 
 | Column | Meaning |
 |---|---|
-| Rank | By the highest mean score, by the rule of the writing leaderboard: rows within 0.3 of the best mean not yet placed tie (ties do not chain), the fewest tokens per run decides among them, then the name, the place and the key. A row with a run missing or a spec not scored has none and stands below the ranked rows, by name |
-| Mean score | The [scores](#score-the-specs) of all runs added up and divided by their number. A failed run, and one whose spec review did not finish, counts 0. `-` for a row without a rank |
+| Rank | By the highest mean score, by the rule of the writing leaderboard: rows within 0.3 of the best mean not yet placed tie (ties do not chain), the fewest tokens per run decides among them, then the name, the place and the key. A row with one of repeats 1 to 3 missing, or a spec not scored, has none and stands below the ranked rows, by name |
+| Mean score | The [scores](#score-the-specs) of all runs added up and divided by their number, weighted as above with further repeats. A failed run, and one whose spec review did not finish, counts 0. `-` for a row without a rank |
 | Tokens per run | Input, output, cache write and cache read added up, per run made |
-| Runs | Runs made, of the runs due |
+| Runs | Runs made of repeats 1 to 3, of the runs due. Further repeats are named beside them: `45 of 45, +3` |
 | Specs not scored | Runs with a finished spec review whose spec has no complete score, as `--judge` has not scored it 3 times or a new Fable model has scored the approved spec since. A run that counts 0 needs no score |
 
 Under it stands the mean score of the approved specs that are scored, with how many of the tickets have one.

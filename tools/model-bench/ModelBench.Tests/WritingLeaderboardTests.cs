@@ -159,16 +159,6 @@ public sealed partial class WritingLeaderboardTests
     }
 
     [Fact]
-    public void Assert_a_repeat_above_3_adds_nothing()
-    {
-        RunResult[] runs = [.. Tier(1, Haiku, passed: 7)];
-
-        string board = Write([.. runs, runs[0] with { Repeat = 4 }]);
-
-        Assert.Equal(["7 of 9"], Read(board, "Counted runs"));
-    }
-
-    [Fact]
     public void Assert_a_setup_with_an_unfinished_ladder_gets_no_rank()
     {
         RunResult[] finished = [.. Tier(1, Haiku, passed: 1)];

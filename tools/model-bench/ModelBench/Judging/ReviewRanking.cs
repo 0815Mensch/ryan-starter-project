@@ -12,7 +12,15 @@ internal static class ReviewRanking
 
     private const int ComparedPlaces = 6;
 
-    public static string FormatLeaderboard(IReadOnlyList<ReviewRow> byName, int reviewsDue) => FormatTable(
+    public static string FormatLeaderboard(IReadOnlyList<ReviewRow> byName, int reviewsDue)
+    {
+        string table = FormatRanked(byName, reviewsDue);
+        bool hasFurther = RepeatWeighing.HasFurther(
+            byName.SelectMany(row => row.Reviews).Select(judged => judged.Review.Repeat));
+        return hasFurther ? $"{table}\n\n{RepeatWeighing.Note("case as 3 reviews")}" : table;
+    }
+
+    private static string FormatRanked(IReadOnlyList<ReviewRow> byName, int reviewsDue) => FormatTable(
         [
             new Column<Standing>("Rank", line => line.RankCell),
             new Column<Standing>("Score", line => line.ScoreCell),
