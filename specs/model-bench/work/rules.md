@@ -60,7 +60,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - A tier is the 3 tickets of its number that have a `reference.diff`, 3 repeats each: all 9 runs are made, stored runs that are still current count, and it passes with at least 8 passed.
 - A tier with another number of such tickets halts the setup's ladder with a message; the other setups still climb, and the call exits with 1.
 - A run that stores nothing ends the whole call, as with a named ticket.
-- Without `--ticket`, a `--repeats` below 3 is refused. Above 3 (criterion 92) each ticket of each tier reached has that many runs.
+- Each ticket of each tier reached has as many runs as `--repeats` says (criterion 92). Below 3, no tier is decided (criterion 94): the call runs tier 1 alone, says that the tier needs repeats 1 to 3, runs no fallback and ends as a call that did all it had to.
 - Given named tickets (`--ticket`, once for each), then each setup runs those only, outside the ladder, reference or not.
 
 **6.**
@@ -608,7 +608,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **80.**
 
-- `--repeats <n>` takes the numbers a run takes (1 to 10000). Without `--ticket` it takes 3 or more (criterion 92); below 3 is refused, before any session.
+- `--repeats <n>` takes the numbers a run takes (1 to 10000), with or without `--ticket` (criterion 92).
 
 **81.**
 

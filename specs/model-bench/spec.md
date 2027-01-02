@@ -93,11 +93,11 @@ Open decisions (SFGR-700), each with its default:
 - How a cloud session hands out its files. Default: `--pack` writes `results.zip`, without transcripts and logs, and the session sends that file in the chat (criterion 77).
 - User names and paths in stored files. Default: they stay as they are, and the README lists them for SFGR-695 to remove (criterion 78).
 
-Open decisions (SFGR-261, reports), each with its default:
-- How wide the review leaderboards' tie band is. Default: 0.3 of the score they show, as the other leaderboards take 0.3 of theirs. With 3 repeats of every case that score moves in steps of 0.5, so only equal scores tie and the band tells only with further repeats (criteria 29 and 56).
-- What further repeats change. Default: every figure and leaderboard, but not a tier's pass, where a setup stops, the fallbacks or which runs and reviews a rank needs made (criterion 94); a further one that is made still needs its score or judging, else its row loses the rank.
-- Fewer than 3 repeats without `--ticket`. Default: refused in the writing and review tests, as today; the spec test takes any number, as today, and such a row has no rank.
-- The orders of the screen and the finals, which are no test's leaderboard. Default: unchanged, with tokens of counted runs alone (criterion 21) and no detail table.
+Decided by the owner on the reports (2 Jan 2027, SFGR-261):
+- The review leaderboards' tie band is 0.3 of the score they show, as the other leaderboards take 0.3 of theirs. With 3 repeats of every case that score moves in steps of 0.5, so only equal scores tie and the band tells only with further repeats (criteria 29 and 56).
+- Further repeats count in every figure and leaderboard, but not in a tier's pass, where a setup stops, the fallbacks or which runs and reviews a rank needs made (criterion 94); a further one that is made still needs its score or judging, else its row loses the rank.
+- Fewer than 3 repeats are allowed in all four tests, and a row without its 3 has no rank (criteria 80, 92 and 94).
+- The orders of the screen and the finals, which are no test's leaderboard, stay: tokens of counted runs alone (criterion 21) and no detail table.
 
 ## Areas
 
