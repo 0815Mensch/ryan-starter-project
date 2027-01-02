@@ -14,6 +14,20 @@ public sealed class HandoffFixReviewTests
 
     private const string Ready = "READY";
 
+    private const string AskForCombined = $"REVIEW combined; {SpecFile}; origin/main..HEAD";
+
+    private const string FindsFaultWithItsFix = $$"""
+        Findings:
+        - Important: {{MockRepository.CodeFile}}:5: The fee is wrong.
+        ```diff
+        --- {{MockRepository.CodeFile}}
+         }
+        +{{FixLine}}
+        ```
+
+        Verdict: Not clean
+        """;
+
     [Theory]
     [InlineData(Ready)]
     [InlineData(AskForPlan)]
@@ -37,6 +51,47 @@ public sealed class HandoffFixReviewTests
         Assert.Contains($"Kind: fix. Spec: {SpecFile}. Range: HEAD~1..HEAD.", prompt, StringComparison.Ordinal);
         Assert.Contains($"Findings: {MockReviewedRun.FindsFault}", prompt, StringComparison.Ordinal);
         Assert.Contains("stopped for a `fix` review", run.WriterCalls.Last().Prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_fix_that_is_the_reviewers_block_gets_no_review_and_counts_as_finished()
+    {
+        using MockReviewedRun run = CreateFixingHandoff([AskForCombined, Ready], FindsFaultWithItsFix);
+
+        RunResult result = await run.RunToResultAsync();
+
+        Assert.Equal(["combined"], result.ReviewKinds);
+        Assert.True(result.WorkflowFollowed);
+    }
+
+    [Fact]
+    public async Task Assert_a_confirmed_fix_is_not_asked_for_again_after_a_later_review()
+    {
+        using MockReviewedRun run = CreateFixingHandoff(
+            [AskForCode, AskForSecurity, Ready],
+            FindsFaultWithItsFix,
+            MockReviewedRun.FindsNothing);
+
+        RunResult result = await run.RunToResultAsync();
+
+        Assert.Equal(["code", "security"], result.ReviewKinds);
+    }
+
+    [Fact]
+    public async Task Assert_a_fix_with_one_line_more_than_the_reviewers_block_gets_a_review()
+    {
+        using MockReviewedRun run = CreateHandoff(
+            Handoff,
+            [AskForCombined, Ready, Ready],
+            FindsFaultWithItsFix,
+            MockReviewedRun.FindsNothing);
+        Queue<string> appended = new Queue<string>(["", $"{FixLine}\n// and one more\n", ""]);
+        run.Write = request =>
+            File.AppendAllText(Path.Combine(request.Folder, MockRepository.CodeFile), appended.Dequeue());
+
+        RunResult result = await run.RunToResultAsync();
+
+        Assert.Equal(["combined", "fix"], result.ReviewKinds);
     }
 
     [Fact]
