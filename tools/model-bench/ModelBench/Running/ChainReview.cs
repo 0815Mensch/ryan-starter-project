@@ -14,7 +14,7 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
 
     public static string WritePrompt(string ticketName) => HandoffPrompts.WriteReview(
         new ReviewAsked(ReviewKind.Combined, Spec: Ticket.LocateSpecInCopy(ticketName), Range: CaseCommit),
-        new ReviewerExtras(PushOutput: $"../tmp/{CheckFile}", Findings: ""));
+        new ReviewerExtras(PushOutput: $"../tmp/{CheckFile}", Findings: "") { Approval = WriterBrief.SpecApproved });
 
     public async Task<ReviewOutcome> RunAsync(Ticket ticket, ReviewCase reviewCase, Setup setup, RunRecord record)
     {

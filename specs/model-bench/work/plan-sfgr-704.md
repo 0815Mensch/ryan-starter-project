@@ -29,7 +29,7 @@
 **Steps** (each test seen failing first):
 
 - [ ] Test `Assert_the_real_agents_file_asks_for_no_reply_of_its_own`: the stripped real file holds no `READY <PR URL>` and holds the new sentence; a file without the sentence, or with it twice, fails loudly. Code.
-- [ ] Test: after a review that was not clean, a writer that changed a file and replies `READY` or asks another kind gets a `fix` review first; one that changed nothing, asked for `fix`, replied `BLOCKED` or is at 5 passes gets none; the stored reply is the writer's. Code.
+- [ ] Test: after a review that was not clean, a writer that changed a file and replies `READY` or asks another kind gets a `fix` review first; one that changed nothing but instruction files, asked for `fix`, replied `BLOCKED` or is at 5 passes gets none; the next writer gets the findings and is told of the asked review that did not run; the pass is listed with the run's reviews (criterion 41); the stored reply is the writer's. Code.
 - [ ] Test: the reviewer prompts of a handoff and of the review test say `The spec is approved.`; those of the spec test, the spec review test and the reference spec do not; only a continuous writing brief asks for the line. Code.
 - [ ] Test: the code judge's reason is stored; an answer without a reason stores nothing; the spec judge still reads the bare form. Code.
 - [ ] Test (bubblewrap): `git push -u`, `git checkout -b x origin/x`, `git branch -d` and `git branch -m` print no `could not write config file`; the copy's `.git/config` is unchanged; commits made inside are in the copy's `.git` after the session; a later session's branch `a` follows a deleted `a/b`; the check before a session finds the copy's own `.git` mounted in place of the session's. Code.

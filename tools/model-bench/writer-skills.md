@@ -26,7 +26,7 @@ Check: the full check passes at your push to `origin`, as writing-code-well's "T
 
 Commit: `"<KEY>: <summary>"`
 
-Reviews: <MODEL AND LEVEL>, for every review (reviewing-work). <WHO REVIEWS>
+Reviews: <MODEL AND LEVEL>, for every review (reviewing-work). <WHO REVIEWS><APPROVAL LINE>
 
 PR: none here. Push the branch to `origin` only.
 

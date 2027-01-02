@@ -11,7 +11,8 @@ public sealed class HandoffLoopTests
 {
     private const string Handoff = "haiku@low+skills";
 
-    private const string NothingMissing = "There is no pull request and no CI here: neither is missing.";
+    private const string Closing =
+        "The spec is approved.\n\nThere is no pull request and no CI here: neither is missing.";
 
     private static readonly string[] AskForCodeThenFix = [AskForCode, AskForFix];
 
@@ -54,7 +55,7 @@ public sealed class HandoffLoopTests
         await run.RunToResultAsync();
 
         Assert.Equal(
-            $"Read .claude/skills/review-pass/SKILL.md and follow it. {parts}\n\n{NothingMissing}",
+            $"Read .claude/skills/review-pass/SKILL.md and follow it. {parts}\n\n{Closing}",
             Assert.Single(run.ReviewerCalls).Prompt);
     }
 
@@ -72,7 +73,7 @@ public sealed class HandoffLoopTests
         Assert.Equal(
             "Read .claude/skills/review-pass/SKILL.md and follow it. "
             + $"Kind: fix. Spec: {SpecFile}. Range: HEAD~2..HEAD. Push output: ../tmp/check.txt.\n\n"
-            + $"Findings: {MockReviewedRun.FindsFault}\n\n{NothingMissing}",
+            + $"Findings: {MockReviewedRun.FindsFault}\n\n{Closing}",
             run.ReviewerCalls.Last().Prompt);
         Assert.Equal(["code", "fix"], result.ReviewKinds);
         Assert.Equal(nameof(ReviewVerdict.Clean), result.ReviewVerdict);

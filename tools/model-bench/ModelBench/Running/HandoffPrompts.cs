@@ -22,6 +22,7 @@ public static class HandoffPrompts
             string.Join(' ', parts),
             .. extras.TicketLine.Length == 0 ? Array.Empty<string>() : [extras.TicketLine],
             .. asked.Kind == ReviewKind.Fix ? [$"Findings: {extras.Findings}"] : Array.Empty<string>(),
+            .. extras.Approval.Length == 0 ? Array.Empty<string>() : [extras.Approval],
             WriterBrief.NothingMissing,
         ];
         return string.Join("\n\n", blocks);
@@ -53,9 +54,14 @@ public static class HandoffPrompts
         Handle them as `reviewing-work` says, and go on with the work.
         `../tmp/next.md`, the git log and the files say where it stands.
         """;
+
+    public static string WriteDroppedReview(ReviewKind kind) =>
+        $"\nThe `{ReplyLine.NameOf(kind)}` review that session asked for has not run: ask for it again.\n";
 }
 
 public sealed record ReviewerExtras(string PushOutput, string Findings)
 {
     public string TicketLine { get; init; } = "";
+
+    public string Approval { get; init; } = "";
 }

@@ -8,7 +8,7 @@ public static partial class WorkflowFollowed
 {
     private const int LargerChangeLines = 200;
 
-    private const int PassLimit = 5;
+    internal const int PassLimit = 5;
 
     private static readonly Dictionary<string, Stage> Stages = new Dictionary<string, Stage>(StringComparer.Ordinal)
     {

@@ -10,6 +10,10 @@ public static class WorkerInstructions
 
     private const string SectionPrefix = "## ";
 
+    private const string LastLinePrefix = "Your last turn ends with one line";
+
+    private const string AskedLastLine = "Your last turn ends as your first message asks, and nothing follows it.";
+
     private const string LineEnd = "\n";
 
     private const string WindowsLineEnd = "\r\n";
@@ -21,6 +25,7 @@ public static class WorkerInstructions
     public static string Strip(string text)
     {
         string[] lines = text.Replace(WindowsLineEnd, LineEnd, StringComparison.Ordinal).Split(LineEnd);
+        ReplaceLastLineSentence(lines);
         bool[] removed = new bool[lines.Length];
         RemoveStartLine(lines, removed);
         RemoveFirstSession(lines, removed);
@@ -41,6 +46,23 @@ public static class WorkerInstructions
         {
             removed[start + 1] = true;
         }
+    }
+
+    // The first message of a writer or reviewer names its own last line, which the file's must not contradict.
+    private static void ReplaceLastLineSentence(string[] lines)
+    {
+        int[] holders =
+        [
+            .. Enumerable.Range(0, lines.Length)
+                .Where(index => lines[index].Contains(LastLinePrefix, StringComparison.Ordinal)),
+        ];
+        if (holders.Length != 1)
+        {
+            throw Refuse($"exactly one line with \"{LastLinePrefix}\"", holders.Length);
+        }
+
+        string line = lines[holders[0]];
+        lines[holders[0]] = line[..line.IndexOf(LastLinePrefix, StringComparison.Ordinal)] + AskedLastLine;
     }
 
     private static void RemoveFirstSession(string[] lines, bool[] removed)
