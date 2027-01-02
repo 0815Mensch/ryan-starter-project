@@ -2355,18 +2355,10 @@ Assert_the_approved_specs_mean_score_stands_under_the_leaderboard()
 
 **Files:** `tools/model-bench/tickets/<name>/reference.diff` for all 15, `planted-<n>.diff` and `.md` of the four review tickets. Needs Task 68 merged.
 
-- [ ] Delete all 15 `reference.diff`, then `-- --reference`. Do not read, keep or compare the old ones.
-- [ ] Make the 8 planted diffs new on the new references; a fresh reviewer confirms them (criterion 27).
-- [ ] `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`. Where a hidden test fails on a new reference because of its spec, change the spec as the ticket rule of Task 68 says, have the user approve it, and make the reference again.
-- [ ] Commit `<KEY> Model benchmark: references from the approved specs`.
-
-Progress on 2027-01-01 (stopped: the usage limit was reached):
-
-- All 15 old references and 8 planted diffs are deleted.
-- New and stored: the references of 1-1, 1-2, 1-3, 2-1, 2-2, 2-3, 3-1, 3-2, 3-3 and 4-1, and all 8 planted diffs.
-- `--self-test`: those ten tickets are `Ready`, the four review tickets with their review cases.
-- Guard: no guard hole in the runs of the first seven. The runs of 3-1, 3-2 and 4-1 raised no flag; their refused calls in the transcripts are still to be read.
-- Missing: the references of 4-2, 4-3, 5-1, 5-2 and 5-3; the self-test of those five, then of all 15 together; the guard check; the fresh reviewer on the planted cases; the reviews and the PR.
+- [x] Delete all 15 `reference.diff`, then `-- --reference`. Do not read, keep or compare the old ones.
+- [x] Make the 8 planted diffs new on the new references; a fresh reviewer confirms them (criterion 27).
+- [x] `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`. Where a hidden test fails on a new reference because of its spec, change the spec as the ticket rule of Task 68 says, have the user approve it, and make the reference again.
+- [x] Commit `<KEY> Model benchmark: references from the approved specs`.
 
 ### Task 70: The spec review cases (criterion 54)
 
