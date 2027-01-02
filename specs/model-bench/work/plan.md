@@ -3205,5 +3205,5 @@ Rules: [rules.md](rules.md) 79 to 84. A small change, so this is its short plan.
 - [ ] Code for slice 1, then the two test classes: expected to pass, the older tests unchanged.
 - [ ] README: the rows of `--ticket`, `--repeats`, `--review-test` and `--spec-review-test`, both review test sections and the fallback table.
 - [ ] Test first, in `ReportTests` and `SpecReviewReportTests`: a further repeat of a clean case with a false alarm shows in `False alarms` and `Reviews` of the leaderboard and the row keeps its rank; two setups that differ only in further repeats with the same answers have the same score; with different answers each case weighs the same.
-- [ ] README: what the report section says of both review leaderboards, the further repeats, the score and the `Reviews` column.
+- [ ] README: what the report section says of both review leaderboards, the further repeats, the score, the `Reviews` column, and that `Unmatched`, `Invented` and `Failed` are totals, so rows with different numbers of reviews do not compare in them.
 - [ ] Code for slice 2, then those classes, then `sh .githooks/check`: expected to pass.
