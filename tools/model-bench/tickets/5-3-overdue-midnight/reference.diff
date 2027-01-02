@@ -1,0 +1,112 @@
+diff --git a/src/Toolshed/OverdueList.cs b/src/Toolshed/OverdueList.cs
+index f56a4ba..5c3a333 100644
+--- a/src/Toolshed/OverdueList.cs
++++ b/src/Toolshed/OverdueList.cs
+@@ -1,10 +1,10 @@
+ namespace Toolshed;
+ 
+-public class OverdueList(TimeProvider clock)
++public class OverdueList(TimeProvider toolLibraryClock)
+ {
+     public IReadOnlyList<Loan> Of(IEnumerable<Loan> loans)
+     {
+-        DateOnly today = DateOnly.FromDateTime(clock.GetUtcNow().DateTime);
++        DateOnly today = DateOnly.FromDateTime(toolLibraryClock.GetLocalNow().DateTime);
+         return [.. loans.Where(loan => loan.State is ReturnState.Open && loan.Due < today)];
+     }
+ }
+diff --git a/tests/Toolshed.Tests/OverdueListTests.cs b/tests/Toolshed.Tests/OverdueListTests.cs
+index 9d91c64..8052062 100644
+--- a/tests/Toolshed.Tests/OverdueListTests.cs
++++ b/tests/Toolshed.Tests/OverdueListTests.cs
+@@ -2,11 +2,22 @@ namespace Toolshed.Tests;
+ 
+ public class OverdueListTests
+ {
++    private const int FarthestBehindUtcHours = -12;
++    private const int FarthestAheadOfUtcHours = 14;
++    private const string PlaceName = "Tool library";
++
+     private static readonly DateOnly Borrowed = LendingFixture.StartDay;
++    private static readonly DateOnly DueDay = Borrowed.AddDays(LoanRegister.LoanDays);
++    private static readonly DateOnly DayAfterDue = DueDay.AddDays(1);
++    private static readonly TimeOnly Noon = new TimeOnly(hour: 12, minute: 0);
+     private static readonly DateTimeOffset NoonOnTheDayBorrowed = new DateTimeOffset(
+-        year: 2026, month: 3, day: 2, hour: 12, minute: 0, second: 0, offset: TimeSpan.Zero);
++        Borrowed,
++        Noon,
++        offset: TimeSpan.Zero);
+     private static readonly DateTimeOffset NoonOnTheDayAfterDue = new DateTimeOffset(
+-        year: 2026, month: 3, day: 17, hour: 12, minute: 0, second: 0, offset: TimeSpan.Zero);
++        DayAfterDue,
++        Noon,
++        offset: TimeSpan.Zero);
+ 
+     [Fact]
+     public void Assert_a_loan_past_due_is_overdue()
+@@ -19,6 +30,31 @@ public class OverdueListTests
+         Assert.Equal([loan], result);
+     }
+ 
++    [Theory]
++    [InlineData(FarthestBehindUtcHours)]
++    [InlineData(FarthestAheadOfUtcHours)]
++    public void Assert_a_loan_is_not_overdue_up_to_the_last_moment_of_its_due_day(int hoursFromUtc)
++    {
++        OverdueList overdue = new OverdueList(CreateClockAt(DueDay, TimeOnly.MaxValue, hoursFromUtc));
++
++        IReadOnlyList<Loan> result = overdue.Of([OpenLoan()]);
++
++        Assert.Empty(result);
++    }
++
++    [Theory]
++    [InlineData(FarthestBehindUtcHours)]
++    [InlineData(FarthestAheadOfUtcHours)]
++    public void Assert_a_loan_is_overdue_from_the_first_moment_of_the_day_after_its_due_day(int hoursFromUtc)
++    {
++        Loan loan = OpenLoan();
++        OverdueList overdue = new OverdueList(CreateClockAt(DayAfterDue, TimeOnly.MinValue, hoursFromUtc));
++
++        IReadOnlyList<Loan> result = overdue.Of([loan]);
++
++        Assert.Equal([loan], result);
++    }
++
+     [Fact]
+     public void Assert_a_loan_not_yet_due_is_not_overdue()
+     {
+@@ -32,7 +68,7 @@ public class OverdueListTests
+     [Fact]
+     public void Assert_a_returned_loan_is_not_overdue()
+     {
+-        Loan returned = OpenLoan() with { State = new ReturnState.ReturnedOn(Borrowed.AddDays(LoanRegister.LoanDays)) };
++        Loan returned = OpenLoan() with { State = new ReturnState.ReturnedOn(DueDay) };
+         OverdueList overdue = new OverdueList(new MockClock(NoonOnTheDayAfterDue));
+ 
+         IReadOnlyList<Loan> result = overdue.Of([returned]);
+@@ -44,13 +80,20 @@ public class OverdueListTests
+         ToolId: LendingFixture.DrillId,
+         MemberId: LendingFixture.AdaId,
+         Borrowed: Borrowed,
+-        Due: Borrowed.AddDays(LoanRegister.LoanDays),
++        Due: DueDay,
+         State: new ReturnState.Open());
+ 
+-    private sealed class MockClock(DateTimeOffset utcNow) : TimeProvider
++    private static MockClock CreateClockAt(DateOnly dayAtThePlace, TimeOnly timeAtThePlace, int hoursFromUtc) =>
++        new MockClock(new DateTimeOffset(dayAtThePlace, timeAtThePlace, offset: TimeSpan.FromHours(hoursFromUtc)));
++
++    private sealed class MockClock(DateTimeOffset nowAtThePlace) : TimeProvider
+     {
+-        public override DateTimeOffset GetUtcNow() => utcNow;
++        public override DateTimeOffset GetUtcNow() => nowAtThePlace.ToUniversalTime();
+ 
+-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
++        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.CreateCustomTimeZone(
++            id: PlaceName,
++            baseUtcOffset: nowAtThePlace.Offset,
++            displayName: PlaceName,
++            standardDisplayName: PlaceName);
+     }
+ }
