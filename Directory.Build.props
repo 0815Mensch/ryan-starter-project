@@ -18,7 +18,7 @@
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)SonarLint.xml" />
     <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)Analyzers.globalconfig" />
-    <PackageReference Include="Meziantou.Analyzer" Version="3.0.362" PrivateAssets="all" />
+    <PackageReference Include="Meziantou.Analyzer" Version="3.0.367" PrivateAssets="all" />
     <!-- Never update: from version 10 on, the licence forbids using it together with AI. -->
     <PackageReference Include="SonarAnalyzer.CSharp" Version="[9.32.0.97167]" PrivateAssets="all" />
   </ItemGroup>
