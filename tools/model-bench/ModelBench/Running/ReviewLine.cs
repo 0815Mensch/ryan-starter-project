@@ -80,6 +80,10 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
                 ?? ReadOther(line);
     }
 
+    public bool StartsDiff => DiffFencePattern().IsMatch(Raw);
+
+    public ReviewLine AsPlain() => this with { Kind = Kind == LineKind.Blank ? LineKind.Blank : LineKind.Plain };
+
     public ReviewLine WithoutLooseForm() => IsLooseForm ? ReadOther(Raw) : this;
 
     private ReviewLine AsLooseForm() =>
@@ -247,6 +251,9 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
 
     [GeneratedRegex(@"^[ \t]*(```|~~~)", Options)]
     private static partial Regex FencePattern();
+
+    [GeneratedRegex(@"^[ \t]*(`{3,}|~{3,})[ \t]*diff\b", Options)]
+    private static partial Regex DiffFencePattern();
 
     [GeneratedRegex(@"^[ \t]*\|", Options)]
     private static partial Regex TableRowPattern();

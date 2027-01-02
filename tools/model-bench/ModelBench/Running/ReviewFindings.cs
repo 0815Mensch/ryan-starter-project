@@ -39,8 +39,18 @@ public static class ReviewFindings
 
         private AnswerPart _part;
 
+        private bool _isInDiff;
+
         public void Add(ReviewLine read)
         {
+            bool wasInDiff = _isInDiff;
+            _isInDiff = wasInDiff ? read.Kind != LineKind.Fence : read.StartsDiff;
+            if (wasInDiff)
+            {
+                _open?.TryContinue(read.AsPlain());
+                return;
+            }
+
             ReviewLine line = _part == AnswerPart.Other ? read.WithoutLooseForm() : read;
             if (_open?.TryContinue(line) != true)
             {

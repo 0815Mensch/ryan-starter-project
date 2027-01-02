@@ -119,6 +119,19 @@ public sealed class ReviewFindingsTests
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }
 
+    [Theory]
+    [InlineData("```diff\n--- src/Fee.cs\n- Critical: old, Fee.cs:3\n+ new\n```\n- Minor: b", "a")]
+    [InlineData(
+        "  ```diff\n  - Critical: old\n  + new\n  ```\n- Minor: b",
+        "a\n  ```diff\n  - Critical: old\n  + new\n  ```")]
+    public void Assert_the_lines_of_a_proposed_diff_are_no_findings(string afterTheFirst, string first)
+    {
+        string review = "Findings:\n- Important: a\n" + afterTheFirst;
+
+        Assert.Equal([first, "b"], ReviewFindings.Read(review).Select(finding => finding.Text));
+        Assert.Empty(ReviewFindings.ListUnread(review));
+    }
+
     [Fact]
     public void Assert_a_title_with_a_severity_line_is_a_finding_with_all_its_text() =>
         Assert.Equal(

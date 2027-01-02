@@ -100,10 +100,10 @@ The acceptance criteria are in these files, with the decisions and assumptions t
 | Area | Criteria |
 |---|---|
 | [Tickets and running](running.md) | 1 to 12, 47, 59 to 61, 66 to 68 |
-| [Writer with skills](with-skills.md) | 35, 37, 38, 41, 90 |
-| [Reference, judging and report](judging-report.md) | 13 to 16, 57, 58, 91 |
+| [Writer with skills](with-skills.md) | 35, 37, 38, 41, 97 |
+| [Reference, judging and report](judging-report.md) | 13 to 16, 57, 58, 98 |
 | [Approved specs and the spec test](spec-test.md) | 48 to 53 |
-| [Review test and spec review test](review-tests.md) | 27 to 29, 34, 54 to 56, 62, 69 to 73, 79 to 89 |
+| [Review test and spec review test](review-tests.md) | 27 to 29, 34, 54 to 56, 62, 69 to 73, 79 to 85, 93 to 96 |
 | [Screen round and finals](wrappers.md) | 18 to 21, 31 to 33, 39, 40 |
 | [Sandbox and builds](sandbox.md) | 22 to 26, 30, 36 |
 | [Records and the campaign](campaign.md) | 42 to 46, 63 to 65, 74 to 78 |
