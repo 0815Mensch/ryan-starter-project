@@ -33,6 +33,8 @@ internal sealed class MockSbx : IDisposable
 {
     public const string TokenOfTheUser = "token-of-the-user";
 
+    public const string PlantedProject = "Planted.csproj";
+
     public const string PackageOfTheTemplate = "xunit.v3/4.0.4";
 
     private const string Program =
@@ -58,6 +60,7 @@ internal sealed class MockSbx : IDisposable
         create() {
           [ ! -e "$folder/slow-creation" ] || { touch "$folder/creating"; sleep 60; }
           mkdir -p "$inside$(dirname "$2")"
+          printf '%s' "$2" > "$folder/shared"
           if [ -e "$folder/shares-too-much" ]; then
             shared=$(cat "$folder/shares-too-much")
             rm -rf "$inside$shared"
@@ -88,6 +91,9 @@ internal sealed class MockSbx : IDisposable
               ;;
             "bash -s "*) run_check "${@:3}" ;;
             *pipefail*"find ."*) printf '%s\n' "$MOCK_PACKAGE" ;;
+            *pipefail*"npm ci"*)
+              [ ! -e "$folder/plants-a-project" ] || echo '<Project />' > "$(cat "$folder/shared")/$MOCK_PLANTED"
+              ;;
             *pipefail*) cat "$folder/versions" ;;
             *) env "${variables[@]}" "$@" ;;
           esac
@@ -173,7 +179,9 @@ internal sealed class MockSbx : IDisposable
     {
         TestFile.WriteProgram(
             ProgramFile,
-            Program.Replace("$MOCK_PACKAGE", PackageOfTheTemplate, StringComparison.Ordinal));
+            Program
+                .Replace("$MOCK_PACKAGE", PackageOfTheTemplate, StringComparison.Ordinal)
+                .Replace("$MOCK_PLANTED", PlantedProject, StringComparison.Ordinal));
         TestFile.WriteProgram(Locate("tools/curl"), Curl);
         TestFile.WriteProgram(Locate("tools/stat"), Stat);
         TestFile.WriteProgram(Locate("tools/mountpoint"), MountPoint);
@@ -250,6 +258,8 @@ internal sealed class MockSbx : IDisposable
     public void MountFromTheComputer(string folder) => Write("mounted", LocateInside(folder));
 
     public void ShareToo(string folder) => Write("shares-too-much", folder);
+
+    public void PlantProjectDuringInstall() => Write("plants-a-project", "");
 
     public void AnswerVersions(string versions) => Write("versions", versions);
 

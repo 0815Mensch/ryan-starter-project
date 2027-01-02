@@ -101,6 +101,32 @@ public sealed class TemplateTests : IDisposable
         Assert.EndsWith("--force", sbx.Calls[^1], StringComparison.Ordinal);
     }
 
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task Assert_the_sandbox_of_the_template_cannot_reach_the_model_proxy()
+    {
+        using MockSbx sbx = CreateSbxOrSkip();
+
+        await RunScriptAsync(sbx, Image, SdkHash);
+
+        string creation = Assert.Single(sbx.Calls, call => call.StartsWith("create", StringComparison.Ordinal));
+        Assert.Contains("--deny-network localhost:11500", creation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task Assert_what_an_install_script_adds_to_the_shared_folder_is_not_read()
+    {
+        using MockSbx sbx = CreateSbxOrSkip();
+        sbx.PlantProjectDuringInstall();
+
+        Finished run = await RunScriptAsync(sbx, Image, SdkHash);
+
+        Assert.True(run.ExitCode == 0, run.Output + run.Errors);
+        Assert.Contains(sbx.Calls, call => call.EndsWith(" Toolshed.csproj", StringComparison.Ordinal));
+        Assert.DoesNotContain(sbx.Calls, call => call.Contains(MockSbx.PlantedProject, StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("npm ci")]
     [InlineData("policy allow network nodejs.org:443")]
@@ -228,15 +254,15 @@ public sealed class TemplateTests : IDisposable
 
     private void CommitRepository()
     {
+        MockTemplateFiles.Write(Files);
         TestFile.Write(
             Path.Combine(_folder.Path, "global.json"),
             """{ "sdk": { "version": "10.0.100", "rollForward": "latestFeature" } }""");
-        TestFile.Write(Path.Combine(_folder.Path, "src", "Toolshed.csproj"), "<Project />");
         string wrappers = Path.Combine(_folder.Path, "tools", "model-bench", "template", "package.json");
         TestFile.Write(wrappers, File.ReadAllText(Path.Combine(TemplateFolder, "package.json")));
         IReadOnlyDictionary<string, string> bench = Git.CreateBenchEnvironment(_folder);
         Git.Run(_folder.Path, bench, "init", "--quiet");
-        Git.Run(_folder.Path, bench, "add", "global.json", "src", "tools");
+        Git.Run(_folder.Path, bench, "add", "--all");
         Git.Run(_folder.Path, bench, "commit", "--quiet", "--message", "Start");
     }
 }

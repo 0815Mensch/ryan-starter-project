@@ -2,7 +2,6 @@
 #:property PublishAot=false
 #:property RestoreLockedMode=true
 using System.Collections;
-using System.Formats.Tar;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -123,12 +122,13 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
         }
 
         using TemporaryFolder shared = TemporaryFolder.Create("template");
-        ExportRepository(shared.Path);
+        TemplateFiles.Export(files, shared.Path);
         string[] create =
         [
             "create", "shell", shared.Path,
             "--name", _sandbox, "--template", pins.SystemImage,
             "--skills", "off", "--static-mcp", "none",
+            "--deny-network", $"localhost:{SandboxNetwork.ModelProxyPort}",
         ];
         SandboxRecords.Add(shared.Path, _sandbox);
         ProcessOutcome creation = await StartAsync(create);
@@ -157,14 +157,6 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
         }
 
         Console.WriteLine(SandboxRecords.Describe(shared, _sandbox, SandboxProgram.Describe(removal)));
-    }
-
-    private void ExportRepository(string folder)
-    {
-        using TemporaryFolder archiveFolder = TemporaryFolder.Create("template-archive");
-        string archive = Path.Combine(archiveFolder.Path, "repository.tar");
-        Git.Run(files.Root, new Dictionary<string, string>(), "archive", $"--output={archive}", "HEAD");
-        TarFile.ExtractToDirectory(archive, folder, overwriteFiles: false);
     }
 
     private async Task<TemplateManifest> InstallWithRulesAsync(string shared)
@@ -207,17 +199,14 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
 
     private async Task<TemplateManifest> InstallAsync(string shared)
     {
-        string wrapperLock = Path.Combine(shared, "tools", "model-bench", "template");
+        // Later the install scripts could have put links or pipes there.
+        string[] projects = [.. ListProjectsAndScripts(shared)];
+        string wrapperLock = Path.Combine(shared, TemplateFiles.WrapperFolder);
         Dictionary<string, string> versions = ReadWrapperVersions(Path.Combine(wrapperLock, "package.json"));
         await InstallSystemAsync();
         await InstallWrappersAsync(wrapperLock);
-        foreach (KeyValuePair<string, string> wrapper in versions)
-        {
-            await CheckVersionAsync(command: wrapper.Key, version: wrapper.Value);
-        }
-
-        await RunInsideAsync($"rm -rf {VersionCheckHome}");
-        foreach (string project in ListProjectsAndScripts(shared))
+        await CheckVersionsAsync(versions);
+        foreach (string project in projects)
         {
             await RunInsideAsync(
                 "cd \"$0\" && dotnet restore \"$1\" --locked-mode",
@@ -300,6 +289,16 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
         using JsonDocument settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(files.Root, "global.json")));
         return settings.RootElement.GetProperty("sdk").GetProperty("version").GetString()
             ?? throw new InvalidOperationException("global.json names no SDK.");
+    }
+
+    private async Task CheckVersionsAsync(Dictionary<string, string> versions)
+    {
+        foreach (KeyValuePair<string, string> wrapper in versions)
+        {
+            await CheckVersionAsync(command: wrapper.Key, version: wrapper.Value);
+        }
+
+        await RunInsideAsync($"rm -rf {VersionCheckHome}");
     }
 
     private async Task CheckVersionAsync(string command, string version)
