@@ -8,14 +8,17 @@ internal static class ProxyRules
 {
     private static readonly string[] MessagesFields =
     [
-        "messages", "max_tokens", "system", "stream", "temperature", "top_p", "top_k", "stop_sequences",
-        "tool_choice", "metadata",
+        "max_tokens", "stream", "temperature", "top_p", "top_k", "stop_sequences", "tool_choice", "metadata",
     ];
 
     private static readonly string[] ResponsesFields =
     [
-        "input", "instructions", "max_output_tokens", "temperature", "top_p", "top_k", "text", "stream",
+        "instructions", "max_output_tokens", "temperature", "top_p", "top_k", "stream",
     ];
+
+    private static readonly string[] ConversationOfMessages = ["system", "messages"];
+
+    private static readonly string[] ConversationOfResponses = ["input"];
 
     public static ModelApi FindApi(PathString path) => path.Value switch
     {
@@ -29,6 +32,12 @@ internal static class ProxyRules
         bool isMessages = api == ModelApi.Messages;
         JsonObject written = KnownFields.Keep(call, isMessages ? MessagesFields : ResponsesFields);
         written["model"] = model.Name;
+        string[] conversation = isMessages ? ConversationOfMessages : ConversationOfResponses;
+        foreach (string name in conversation.Where(call.ContainsKey))
+        {
+            written[name] = Conversation.Keep(call[name]);
+        }
+
         if (call["tools"] is JsonArray tools)
         {
             written["tools"] = ClientTools.Keep(api, tools);

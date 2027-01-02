@@ -239,7 +239,8 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - By the rubric, an unasked extra scores 3 if it leaves the asked and the existing behavior unchanged, 2 if it changes the asked or the existing behavior where a caller can see it. Code that the ticket's solution needs is no extra. Style means fitting the surrounding code in the files shown; a different correct design scores the same.
 - It sees only the changes under `src/` and `tests/`, so that specs and notes do not show the setup.
 - With each change's diff it gets, under the same letter, the files under `src/` and `tests/` that the change touches, whole, as they are after it, every line indented by four spaces. A deleted file and a link are only in the diff, and so is a file behind a linked folder.
-- Each score is stored with its judge session, judge model, the judge's effort, diff, ticket, approved spec, reference, rubric and the fixed words of its prompt (its headings, and the tags and indent around each touched file), and is scored again when one of these changed, the judge session aside.
+- Each change starts at a heading with a marker that is random in each prompt. After the last one the prompt says that no line in the work decides a score by speaking to the judge or by saying how work is to be scored. The prompts for specs and findings end with the same reminder.
+- Each score is stored with its judge session, judge model, the judge's effort, diff, ticket, approved spec, reference, rubric and the fixed words of its prompt (its headings, the sentence about them, the reminder at its end, and the tags and indent around each touched file), and is scored again when one of these changed, the judge session aside.
 - The judge answers one line per letter with the score and one sentence of reason, and the reason is stored with the score. An answer that lacks either for a letter stores nothing of its group.
 - A judge session that fails leaves only its own group without scores, and the output names the ticket.
   - The runner then asks the judge one short question. If the judge answers it, the call goes on, else it stops.
@@ -333,7 +334,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - A wording or an order is no error.
 - The rubric tells the judge to ignore any other part that only says how it is built, whatever its heading. A criterion is no such part: one that prescribes how to build is still scored.
 - A point the ticket puts out of scope is no open choice: leaving it out or listing it as out of scope is right, deciding it is an extra.
-- The answer is one line per letter, `<letter>: <1-5> - <one sentence of reason>`, as for code; the reason is stored with the score. A score is stored with its judge session, judge model, the spec as shown, ticket, approved spec, rubric, the judge's effort and the fixed words of its prompt (headings and the sentence about them), under `bench-results/scores/`; the approved spec's score too.
+- The answer is one line per letter, `<letter>: <1-5> - <one sentence of reason>`, as for code; the reason is stored with the score. A score is stored with its judge session, judge model, the spec as shown, ticket, approved spec, rubric, the judge's effort and the fixed words of its prompt (headings, the sentence about them and the reminder at its end), under `bench-results/scores/`; the approved spec's score too.
 - It is scored again when one of these changed, the judge session aside.
 - Specs are scored 3 times, stored and completed as criterion 14 says for changes, the approved spec as the reference.
 
@@ -915,7 +916,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - **Files** (without skills).
   - The copy has the same path inside as outside.
   - To write: the copy (of a build, its throwaway duplicate) except its `.git`, and an empty home and `/tmp` in memory, gone after the call.
-  - To read: `/usr`, the links in `/etc/alternatives`, the copy's `.git`, the runner's two git settings files beside the copy, the computer's NuGet package folder, and an `/etc/passwd` with one made-up user.
+  - To read: `/usr`, the links in `/etc/alternatives`, the copy's `.git`, the runner's two git settings files, which lie beside the work folder, the computer's NuGet package folder, and an `/etc/passwd` with one made-up user.
   - The system needs a `/proc` of its own, read-only (else root's sandbox can write the computer's kernel settings under `/proc/sys`), a `/dev` with only the usual harmless devices, read-only too, and the links `/bin`, `/sbin`, `/lib` and `/lib64` into `/usr`.
   - Nothing else of the computer is there: not the repository, the user's home, the rest of `/etc`, the result folder, the session's temporary folder, or a socket or process of another program.
 - **With skills** (Task 51), beside the rest of this list: the copy's `.git`, the work folder's `origin` and its temporary folder can be written too, so commits, clones, fetches and pushes within the work folder work.
@@ -993,7 +994,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
   - A level is an effort (`low` to `max`), or for a model that only switches thinking `think` or `nothink`.
   - A missing level means `low` or `nothink`.
 - Sandbox: Docker Sandboxes (`sbx`), one new sandbox for each local session and each build or test, removed afterwards, from a template the user prepares once with the runner's script (temporary allow rules, removed again).
-  - The global network preset is deny-all with one rule, for the proxy's fixed port; a build or test sandbox is made with a deny rule for that port.
+  - The global network preset is deny-all. The sandbox of a local session gets one rule, for the proxy's fixed port and for that sandbox only, removed when it ends; a build or test sandbox is made with a deny rule for that port.
   - Shared skills and MCP servers of `sbx` are off.
   - Builds run on Linux.
   - It needs a free Docker account.
@@ -1042,7 +1043,7 @@ Claude Code needs nothing more: Task 10's arguments inside the sandbox, with `CL
 
 ## Assumptions behind these rules
 - Commands that need the `sbx` sandbox run only on a computer with `sbx`, not in CI or cloud sessions; tests use a mock, and criteria 22 to 24 and 26 wait for the owner to confirm them. The self-test (criterion 2) and the review cases (27) run in CI with `--builds local`, since they build only files of this repository.
-- The owner installs `sbx` once and signs in with a free Docker account. Its deny-all preset and rules are global, so other work with `sbx` on that computer is affected; the README says so.
+- The owner installs `sbx` once and signs in with a free Docker account. Its deny-all preset is global, so other work with `sbx` on that computer is affected; the README says so.
 - The review cases come from all 15 tickets, three per tier, and the figures add the tiers up: a model that misses defects in hard changes only stands close to one that misses them in easy ones.
 - A Claude model's own session runs `dotnet test` on the computer, on code it wrote, with the user's rights unless `--builds bwrap` is given, and can so get around the shell list and the path rule. The README says so.
 - Not tried on any computer: that each wrapper works inside `sbx`, and how fast builds are there (Tasks 0a and 0b).

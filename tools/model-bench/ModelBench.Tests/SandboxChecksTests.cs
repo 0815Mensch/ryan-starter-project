@@ -46,6 +46,14 @@ public sealed class SandboxChecksTests : IDisposable
     public async Task Assert_a_closed_build_sandbox_has_no_opening() => Assert.Empty(await CheckBuildAsync());
 
     [Fact]
+    public async Task Assert_a_build_sandbox_without_any_allow_rule_has_no_opening()
+    {
+        _sbx.Allow(network: "", http: "");
+
+        Assert.Empty(await CheckBuildAsync());
+    }
+
+    [Fact]
     public async Task Assert_something_listens_on_the_proxy_port_while_it_is_checked()
     {
         await CheckBuildAsync();
@@ -57,13 +65,11 @@ public sealed class SandboxChecksTests : IDisposable
     [Fact]
     public async Task Assert_a_port_that_is_already_taken_is_checked_as_it_is()
     {
-        using TcpListener proxy = new TcpListener(IPAddress.Loopback, _sbx.Port);
-        proxy.Start();
-        Task answering = AnswerOnceAsync(proxy, "204 No Content");
+        using MockProxyPort proxy = MockProxyPort.AnswerOnce(_sbx.Port, "204 No Content");
 
         Assert.Empty(await CheckBuildAsync());
 
-        await answering;
+        await proxy.Answered;
         Assert.Equal("204", _sbx.StatusOutside);
     }
 
@@ -93,13 +99,11 @@ public sealed class SandboxChecksTests : IDisposable
     [Fact]
     public async Task Assert_an_answering_proxy_leaves_a_session_sandbox_without_an_opening()
     {
-        using TcpListener proxy = new TcpListener(IPAddress.Loopback, _sbx.Port);
-        proxy.Start();
-        Task answering = AnswerOnceAsync(proxy, "200 OK");
+        using MockProxyPort proxy = MockProxyPort.AnswerOnce(_sbx.Port, "200 OK");
 
         Assert.Empty(await CheckAsync(new ProxyOnly(_sbx.Port)));
 
-        await answering;
+        await proxy.Answered;
     }
 
     [Fact]
@@ -215,8 +219,7 @@ public sealed class SandboxChecksTests : IDisposable
     [InlineData("\"localhost:{0}\", \"localhost:11434\"", "")]
     [InlineData("\"localhost:{0}\"", "\"api.example.com\"")]
     [InlineData("\"**\"", "")]
-    [InlineData("", "")]
-    public async Task Assert_another_or_no_allow_rule_loses_the_sandbox(string network, string http)
+    public async Task Assert_another_allow_rule_loses_the_sandbox(string network, string http)
     {
         _sbx.Allow(network.Replace("{0}", $"{_sbx.Port}", StringComparison.Ordinal), http);
 
@@ -268,13 +271,6 @@ public sealed class SandboxChecksTests : IDisposable
         _sbx.WriteRules(listed);
 
         Assert.Contains("rules of the sandbox cannot be read", await CheckBuildAsync());
-    }
-
-    private static async Task AnswerOnceAsync(TcpListener listener, string status)
-    {
-        using TcpClient client = await listener.AcceptTcpClientAsync(TestContext.Current.CancellationToken);
-        await using StreamWriter writer = new StreamWriter(client.GetStream());
-        await writer.WriteAsync($"HTTP/1.1 {status}\r\n\r\n");
     }
 
     // A program that another test is starting holds a copy of the closed listener for a moment.

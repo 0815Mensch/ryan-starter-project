@@ -62,13 +62,14 @@ public static partial class ScoringGroup
 public sealed class ScoringGroup<T>(IReadOnlyList<T> members)
     where T : IScoredText
 {
-    public string WritePrompt(IReadOnlyList<string> opening, Func<string, string> writeHeading) =>
+    public string WritePrompt(IReadOnlyList<string> opening, Func<string, string> writeHeading, string end) =>
         string.Join(
             "\n\n",
             [
                 .. opening.Select(part => part.TrimEnd()),
                 .. members.Select((member, index) =>
                     $"{writeHeading(NameLetter(index))}\n\n{member.Text.TrimEnd()}"),
+                end,
             ]);
 
     public bool TryReadAnswer(string answer, out IReadOnlyList<GivenPoints<T>> given)

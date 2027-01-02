@@ -6,6 +6,8 @@ namespace ModelBench.Copies;
 
 public static class Git
 {
+    public const string SettingsVariable = "GIT_CONFIG_GLOBAL";
+
     public const string FixedDate = "2026-01-01T00:00:00+00:00";
 
     private const string VariablePrefix = "GIT_";
@@ -48,11 +50,12 @@ public static class Git
 
     public static IReadOnlyDictionary<string, string> CreateBenchEnvironment(TemporaryFolder work)
     {
-        string emptyFile = WriteFile(work, name: EmptyFileName, text: "");
-        string settingsFile = WriteFile(work, name: SettingsFileName, text: FormatSettings(emptyFile));
+        string folder = Directory.CreateDirectory(TemporaryFolder.LocatePrivate(work.Path)).FullName;
+        string emptyFile = WriteFile(folder, name: EmptyFileName, text: "");
+        string settingsFile = WriteFile(folder, name: SettingsFileName, text: FormatSettings(emptyFile));
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["GIT_CONFIG_GLOBAL"] = settingsFile,
+            [SettingsVariable] = settingsFile,
             ["GIT_CONFIG_NOSYSTEM"] = SwitchedOn,
             ["GIT_ATTR_NOSYSTEM"] = SwitchedOn,
         };
@@ -66,7 +69,10 @@ public static class Git
         };
 
     public static IReadOnlyList<string> ListSettingsFiles(string workFolder) =>
-        [Path.Combine(workFolder, EmptyFileName), Path.Combine(workFolder, SettingsFileName)];
+    [
+        Path.Combine(TemporaryFolder.LocatePrivate(workFolder), EmptyFileName),
+        Path.Combine(TemporaryFolder.LocatePrivate(workFolder), SettingsFileName),
+    ];
 
     public static void ThrowIfTooOld(string reported)
     {
@@ -98,9 +104,9 @@ public static class Git
     private static bool IsGitVariable(string name) =>
         name.StartsWith(VariablePrefix, StringComparison.OrdinalIgnoreCase);
 
-    private static string WriteFile(TemporaryFolder folder, string name, string text)
+    private static string WriteFile(string folder, string name, string text)
     {
-        string path = Path.Combine(folder.Path, name);
+        string path = Path.Combine(folder, name);
         File.WriteAllText(path, text);
         return path;
     }

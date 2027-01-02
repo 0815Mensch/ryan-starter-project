@@ -45,7 +45,12 @@ internal sealed partial class FindingJudge(
 
     private async Task<MatchResult> AskAsync(FindingBatch batch, string[] findings, JudgeBench bench)
     {
-        string prompt = string.Join("\n\n", batch.WriteMaterial(), "## The findings", Number(findings));
+        string prompt = string.Join(
+            "\n\n",
+            batch.WriteMaterial(),
+            "## The findings",
+            Number(findings),
+            PromptFrame.WriteEnd(PromptFrame.CreateMarker()));
         return await _judge.AskAsync(prompt, bench) switch
         {
             Answered answered => await SaveAsync(batch, findings, answered),

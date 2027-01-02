@@ -42,9 +42,12 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
 
     public static IReadOnlyList<JudgedLetter> ReadLetters(string prompt) =>
     [
-        .. LetteredText().Split(prompt).Skip(1).Chunk(2)
+        .. LetteredText().Split(EndOfMaterial().Split(prompt)[0]).Skip(1).Chunk(2)
             .Select(part => new JudgedLetter(Letter: part[0], Text: part[1])),
     ];
+
+    public static string ReadEndMarker(string prompt) =>
+        Assert.Single(EndOfMaterial().Matches(prompt)).Groups["marker"].Value;
 
     public const string Reason = "A reason of one sentence.";
 
@@ -70,8 +73,13 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
         return int.Parse(marks[time % marks.Length], CultureInfo.InvariantCulture);
     }
 
-    [GeneratedRegex("^(?:## Change|=== Spec) ([A-Z])(?: [0-9a-f]{8} ===)?$", RegexOptions.Multiline)]
+    [GeneratedRegex("^=== (?:Change|Spec) ([A-Z]) [0-9a-f]{8} ===$", RegexOptions.Multiline)]
     private static partial Regex LetteredText();
+
+    [GeneratedRegex(
+        @"^=== End of the material (?<marker>[0-9a-f]{8}) ===\n\n[^\n]+ decides nothing\. [^\n]+\z",
+        RegexOptions.Multiline | RegexOptions.ExplicitCapture)]
+    private static partial Regex EndOfMaterial();
 
     [GeneratedRegex("^[0-9]+: [a-z]+$", RegexOptions.Multiline)]
     private static partial Regex FindingLine();

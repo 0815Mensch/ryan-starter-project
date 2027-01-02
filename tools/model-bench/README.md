@@ -197,7 +197,7 @@ Recommended: run local models as a separate standard Windows user, not an admini
 
 The context size is the one Ollama runs the model with: you set it on the server, and it may differ between models. It must be at least 64000 tokens, so Ollama's 64k setting passes. Before its first session, a call with a local model loads each of its local models, and where one has less it stops with nothing run or stored and names it. The check loads each local model under the name it is run with, so the copy with its size built in (see [Models in testing](#models-in-testing)) is the one that is checked.
 
-Each session of a local model runs in a new sandbox, and so does each fix after a review. The sandbox shares only [the work folder](#the-folder-a-model-works-in) and reaches only the runner's proxy, at port 11500. Inside, nothing is refused: there is no shell list, no guard and no path check. A Claude model in the same setup still runs on this computer, but the build place must be the sandbox: `--builds local` and `bwrap` are refused.
+Each session of a local model runs in a new sandbox, and so does each fix after a review. The sandbox shares only [the work folder](#the-folder-a-model-works-in) and reaches only the runner's proxy, at port 11500, by a rule for that sandbox alone, which ends with it. Inside, nothing is refused: there is no shell list, no guard and no path check. A Claude model in the same setup still runs on this computer, but the build place must be the sandbox: `--builds local` and `bwrap` are refused.
 
 The runner trusts nothing such a session leaves. It takes only the plain files of the copy, no links or pipes, into a new copy, with every instruction and settings file as in the start, before it makes the diff, asks a reviewer or grades. Only a local reviewer in a [handoff](#with-skills) also gets the writer's git history and `origin`, as plain files.
 
@@ -243,7 +243,7 @@ These parts do the work:
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, counts requests and tokens, and notes a line per request. It serves the Messages and Responses APIs, not the chat API |
 | [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run. Which error texts are the server's is in [ServerTrouble](ModelBench/Local/ServerTrouble.cs); look at them again when Ollama changes. The screen and the finals [try the run again](#the-screen), then skip it and go on |
 
-Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. It changes none of the sampling fields `temperature`, `top_p` and `top_k`. An answer larger than 64 MiB is broken off and counts as an error. A request larger than 8 MiB is not passed on and counts as the context limit. The proxy holds at most 128 connections, works on 8 requests at once, and on one more above 1 MiB, while the others wait, and records at most 1000 reviews of a session. It also refuses a request with an `Origin` header, which only a web page sends.
+Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, also in each part of the conversation, and only the tools the wrapper runs. Text, thinking, calls and their results go through. In place of a picture or a file the model gets a note that it was left out. An answer format is dropped, and so is a tool whose schema has more than 16,384 characters or 16 levels, and each tool after the 64th. It changes none of the sampling fields `temperature`, `top_p` and `top_k`. An answer larger than 64 MiB is broken off and counts as an error. A request larger than 8 MiB is not passed on and counts as the context limit. The proxy holds at most 128 connections, works on 8 requests at once, and on one more above 1 MiB, while the others wait, and records at most 1000 reviews of a session. It also refuses a request with an `Origin` header, which only a web page sends.
 
 Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Without skills Claude Code keeps the turn cap itself; with skills, and for every other wrapper, the proxy does. A prompt and an answer that together reach the context size count as the context limit. When the proxy sees the turn cap or the context limit reached, the runner stops the session at once.
 
@@ -442,13 +442,12 @@ Set it up once:
         sbx daemon restart
 
    They count for every sandbox on your computer and stay after the benchmark; set them to `true` to undo it. The runner and the script of step 5 read both with `sbx settings get` before they make a sandbox, and stop with these commands unless both are `false`. They cannot see whether the daemon was restarted.
-4. Deny all network traffic, and allow one port of your computer:
+4. Deny all network traffic:
 
         sbx policy init deny-all
-        sbx policy allow network localhost:11500
 
-   The preset and the rule are global and stay after the benchmark: every sandbox on your computer, not only the benchmark's, may reach port 11500 until you remove the rule, with `sbx policy rm network --resource localhost:11500`. Add it again before the next run. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`, and also if a part of the allow rules is unknown to it, which it then names. The screen and the finals [try the run again](#the-screen), then skip it and go on.
-5. Prepare the template from the repository root. It takes the files of the last commit, and some minutes:
+   The preset is global and stays after the benchmark. The runner opens port 11500 itself, for the sandbox of each session of a local model and only while it runs. An earlier version had you allow that port for every sandbox: remove that rule with `sbx policy rm network --resource localhost:11500`. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops if a rule allows anything but `localhost:11500`, and also if a part of the allow rules is unknown to it, which it then names. The screen and the finals [try the run again](#the-screen), then skip it and go on.
+5. Prepare the template from the repository root. It takes some minutes. Its sandbox gets only the files it needs, from the last commit: the package list of the wrappers, the build rules, the project, and the tools a run's copy holds:
 
         dotnet run tools/model-bench/template/prepare.cs -- <image@sha256:...> <SHA-512 of the .NET SDK>
 
@@ -632,6 +631,8 @@ The same files lie below `references/`, `spec-references/` and `rehearsal/`, whi
     dotnet run --project tools/model-bench/ModelBench -- --judge
 
 A judge scores each passing change from 1 to 5 against a solution it would accept unchanged, by the rubric of [judge.md](judge.md), and gives one sentence of reason with each score. The judge is `fable@high` with no tools. Its sessions count against your limits.
+
+Text in a model's work could speak to the judge. So each change, and each spec below, starts at a heading with a marker that is random in each prompt, and the prompt ends with a reminder that a line in the work decides nothing by asking for a score or an answer. The judges of findings get the reminder too. This cannot stop every such text, as the judge has to read the work.
 
 It sees judge.md, the ticket, after it the ticket's approved spec (`spec.md`), and at most 4 changes under the letters A to D: the ticket's reference and up to 3 others, in a random order. It is not told which one is the reference, and it sees no setup. Of each change it sees only what concerns `src/` and `tests/`, so the specs a run with skills wrote cannot give it away: the diff, then every file the change touches there, whole, as it is after it (a deleted file and a link are only in the diff).
 

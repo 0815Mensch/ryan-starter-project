@@ -14,7 +14,7 @@ public sealed partial class JudgeTests
         await _scoring.JudgeAsync();
 
         string prompt = _scoring.Sessions.Requests[0].Prompt;
-        string[] parts = [MockRepository.TicketTitle, MockRepository.SpecText, "## Change A"];
+        string[] parts = [MockRepository.TicketTitle, MockRepository.SpecText, "=== Change A "];
         int[] places = [.. parts.Select(part => prompt.IndexOf(part, StringComparison.Ordinal))];
         Assert.DoesNotContain(-1, places);
         Assert.Equal(places.Order(), places);

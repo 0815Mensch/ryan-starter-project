@@ -11,7 +11,10 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
     {
         IWrapperLaunch launch = FindLaunch(request);
         string homeFolder = HomeFolder.EmptyUnlessResumed(request);
-        ProcessRequest command = launch.Prepare(request, homeFolder);
+        ProcessRequest command = SessionGitSettings.HandIn(
+            request,
+            homeFolder,
+            launch.Prepare(request, homeFolder));
         ProxySettings settings = new ProxySettings(
             services.ServerAddress,
             request.Model,

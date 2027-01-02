@@ -40,23 +40,6 @@ public sealed class HandoffCopyTests
     }
 
     [Fact]
-    public async Task Assert_git_settings_a_local_writer_changed_are_not_read()
-    {
-        using MockReviewedRun run = CreateHandoff(LocalWriter, [AskForCode, "READY"], MockReviewedRun.FindsNothing);
-        run.Write = WriteOnce(request =>
-        {
-            string settings = Path.Combine(request.Folder, "..", "git-settings");
-            Assert.True(File.Exists(settings), "The writer has no git settings to change.");
-            File.WriteAllText(settings, "no settings");
-        });
-
-        RunResult result = await run.RunToResultAsync();
-
-        Assert.Single(run.ReviewerCalls);
-        Assert.True(result.IsPassed);
-    }
-
-    [Fact]
     public async Task Assert_a_local_writers_broken_history_does_not_stop_its_local_review()
     {
         using MockReviewedRun run = CreateHandoff(LocalWriter, [AskForCode, "READY"], MockReviewedRun.FindsNothing);

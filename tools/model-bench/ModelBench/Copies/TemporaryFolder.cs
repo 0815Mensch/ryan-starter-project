@@ -8,6 +8,8 @@ public sealed class TemporaryFolder : IDisposable
 
     private const string RunnerFolder = "modelbench";
 
+    private const string PrivateSuffix = ".private";
+
     private TemporaryFolder(string path) => Path = path;
 
     public static string RunnerTemp =>
@@ -21,6 +23,8 @@ public sealed class TemporaryFolder : IDisposable
         Directory.CreateDirectory(path);
         return new TemporaryFolder(path);
     }
+
+    public static string LocatePrivate(string path) => path + PrivateSuffix;
 
     public static string LocateOwnerOf(string path) =>
         FileSystemEntries.ListWithParents(new DirectoryInfo(path))
@@ -45,14 +49,15 @@ public sealed class TemporaryFolder : IDisposable
         }
 
         DeleteContents(new DirectoryInfo(WindowsNames.TakeLiterally(folder.FullName)));
+        DeleteIfThere(LocatePrivate(folder.FullName));
     }
 
     public void Dispose()
     {
-        DirectoryInfo folder = new DirectoryInfo(WindowsNames.TakeLiterally(Path));
-        if (folder.Exists && SandboxRecords.List(Path).Count == 0)
+        DeleteIfThere(LocatePrivate(Path));
+        if (Directory.Exists(Path) && SandboxRecords.List(Path).Count == 0)
         {
-            Delete(folder);
+            DeleteIfThere(Path);
         }
     }
 
@@ -64,6 +69,15 @@ public sealed class TemporaryFolder : IDisposable
     // A missing folder has every attribute set.
     private static bool IsExistingLink(FileSystemInfo entry) =>
         entry.Exists && FileSystemEntries.IsLink(entry.Attributes);
+
+    private static void DeleteIfThere(string path)
+    {
+        DirectoryInfo folder = new DirectoryInfo(WindowsNames.TakeLiterally(path));
+        if (folder.Exists)
+        {
+            Delete(folder);
+        }
+    }
 
     private static void DeleteContents(DirectoryInfo folder)
     {
