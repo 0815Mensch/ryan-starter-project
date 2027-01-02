@@ -1,0 +1,27 @@
+diff --git a/src/Toolshed/ReturnDesk.cs b/src/Toolshed/ReturnDesk.cs
+index 580e531..0bee2c1 100644
+--- a/src/Toolshed/ReturnDesk.cs
++++ b/src/Toolshed/ReturnDesk.cs
+@@ -2,6 +2,8 @@ namespace Toolshed;
+ 
+ public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
+ {
++    private readonly HashSet<(string ToolId, string MemberId)> _chargedLoans = [];
++
+     /// <summary>The member discount needs the members.</summary>
+     public MemberList Members { get; } = members;
+ 
+@@ -10,7 +12,12 @@ public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
+         ReturnResult result = loans.Return(toolId, today);
+         if (result is ReturnResult.Returned returned)
+         {
+-            fees.Charge(returned.Loan.MemberId, LateFee.Cents(due: returned.Loan.Due, returned: today));
++            Loan loan = returned.Loan;
++            int cents = LateFee.Cents(due: loan.Due, returned: today);
++            if (cents > 0 && _chargedLoans.Add((loan.ToolId, loan.MemberId)))
++            {
++                fees.Charge(loan.MemberId, cents);
++            }
+         }
+ 
+         return result;

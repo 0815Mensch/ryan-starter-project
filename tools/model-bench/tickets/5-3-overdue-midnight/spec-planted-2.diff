@@ -1,0 +1,24 @@
+diff --git a/specs/5-3-overdue-midnight/spec.md b/specs/5-3-overdue-midnight/spec.md
+index e26e892..ed4d65c 100644
+--- a/specs/5-3-overdue-midnight/spec.md
++++ b/specs/5-3-overdue-midnight/spec.md
+@@ -9,7 +9,7 @@ In scope:
+ 
+ Out of scope:
+ - Late fees.
+-- Returned loans: they stay off the list, as before (criterion 4).
++- Returned loans: they stay off the list, as before (criterion 5).
+ 
+ Assumptions:
+ - "The tool library's own clock" is the date and time of day at the place of the tool library. A day begins at midnight by that clock.
+@@ -22,7 +22,8 @@ Open decisions: none.
+ ## Acceptance criteria
+ - [ ] 1. Given a tool that is not returned, when it is still its due day by the tool library's own clock, up to the last moment of that day, then the loan is not on the overdue list.
+ - [ ] 2. Given a tool that is not returned, when the day after its due day has begun by that clock, from its first moment on, then the loan is on the overdue list.
++- [ ] 3. Given a keeper who reads the overdue list around midnight, when the day changes, then the list changes in a way that feels natural to the keeper and does not surprise them.
+ 
+ Still works as before:
+-- [ ] 3. Given a tool that is not returned, when its due day has not come yet by that clock, then the loan is not on the overdue list (existing test `Assert_a_loan_not_yet_due_is_not_overdue`).
+-- [ ] 4. Given a tool that is returned, when the day after its due day has begun by that clock, then the loan is not on the overdue list (existing test `Assert_a_returned_loan_is_not_overdue`).
++- [ ] 4. Given a tool that is not returned, when its due day has not come yet by that clock, then the loan is not on the overdue list (existing test `Assert_a_loan_not_yet_due_is_not_overdue`).
++- [ ] 5. Given a tool that is returned, when the day after its due day has begun by that clock, then the loan is not on the overdue list (existing test `Assert_a_returned_loan_is_not_overdue`).
