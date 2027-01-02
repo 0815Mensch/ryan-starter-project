@@ -75,7 +75,8 @@ public sealed class DiskFloorRunTests : IDisposable
         MockSessions sessions = new MockSessions(_ =>
         {
             File.WriteAllText(left, "");
-            return MockSessions.ReadFixture("session.jsonl");
+            Finished session = MockSessions.ReadFixture("session.jsonl");
+            return new CutShort(session.Output, session.Errors);
         });
         TicketRun run = CreateRun(sessions, CreateOptions() with { Disk = MockDisk.FilledOnceExists(left) });
 

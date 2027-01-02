@@ -42,15 +42,16 @@
 - `ProxySettings` gets the request limit beside the answer limit. Kestrel enforces it and the connection limit; a semaphore lets 8 requests through. `ProxyTally` keeps a hash of a review's prompt, not the prompt.
 - The listing of a model's files moves from `Workspace` (too long already) to a class of its own, which also measures. `RoleSession` measures after every session, before anything is copied back, and again before a handover, since another session may have worked in the same folder. A session that broke stays broken: an outage is never stored as the model's fault.
 - The size of the sandbox is not part of the run key: it changes no rule of the run.
-- The key covers files that change here (`Local/`, `HomeSkills.cs`, `ReplyLine.cs`, `ClaudeCommand.cs`), so runs stored before count as outdated. #336 outdated every Claude run already, and no local run was made yet.
-- `ClaudeCommand.cs` holds `SessionRun`, which names the end of a session, so the new reason goes there. `Transcript.cs` holds the pattern for a review's kind, which gets a longest length, since each recorded review keeps it.
+- The key covers files that change here (`Local/`, `HomeSkills.cs`, `ReplyLine.cs`), so runs stored before count as outdated. #336 outdated every Claude run already, and no local run was made yet.
+- `RoleSession` names the new reason, since it measures. `Transcript.cs` holds the pattern for a review's kind, which gets a longest length, since each recorded review keeps it.
 - `HomeSkills` copies the files that the runner lists, so `bin`, `obj` and `.git` below the skills stay behind. Links are skipped as before.
 - The judge shows a change on a start that holds the skills and the approved spec, so the source of every move is there.
+- `CodeChange` splits a diff at matches that have a length: the old split read the rest of a long line again at every character, so 400,000 characters took 2 seconds and 5 million would take minutes.
 - `ReplyLine` trims the marks at both ends first, so that its patterns have one way to match.
 
 **Slices:** one pull request.
 
-**Files** (under `tools/model-bench/`): `ModelBench/Local/ModelProxy.cs`, `ProxyTally.cs`; `Copies/Workspace.cs`, `WorkFiles.cs` (new), `WorkSize.cs` (new); `Running/RoleSession.cs`, `TicketRun.cs`, `SpecRun.cs`, `RunResult.cs`; `Sessions/SessionOutcome.cs`, `ClaudeCommand.cs`, `ReplyLine.cs`, `Transcript.cs`; `Sessions/Wrappers/Skills/HomeSkills.cs`; `Sandbox/DockerSandbox.cs`, `SandboxSize.cs` (new), `Takeover.cs`; `Judging/Judge.cs`, `SpecJudge.cs`, `JudgeCalls.cs`, `FindingJudge.cs`, `ScoringGroup.cs`, `ShownChange.cs`, `ScoredSize.cs` (new); `README.md`.
+**Files** (under `tools/model-bench/`): `ModelBench/Local/ModelProxy.cs`, `ProxyTally.cs`; `Copies/Workspace.cs`, `WorkFiles.cs` (new), `WorkSize.cs` (new); `Running/RoleSession.cs`, `TicketRun.cs`, `SpecRun.cs`, `RunResult.cs`; `Copies/SessionGit.cs`; `Sessions/SessionOutcome.cs`, `ReplyLine.cs`, `Transcript.cs`; `Sessions/Wrappers/Skills/HomeSkills.cs`; `Sandbox/DockerSandbox.cs`, `SandboxSize.cs` (new), `Takeover.cs`; `Judging/Judge.cs`, `SpecJudge.cs`, `JudgeCalls.cs`, `FindingJudge.cs`, `CodeChange.cs`, `ScoringGroup.cs`, `ShownChange.cs`, `ScoredSize.cs` (new); `README.md`.
 
 **Existing tests:** `ModelProxy*Tests`, `WorkspaceTests`, `TakeoverTests`, `LocalSessionsTests`, `DiskFloorRunTests`, `SpecRunTests`, `HandoffCopyTests`, `DockerSandboxTests`, `JudgeTests`, `SpecJudgeTests`, `FindingMatchesTests`, `ReplyLineTests`, `QwenSkillsLaunchTests`, `PiSkillsLaunchTests`, `CodexSkillsLaunchTests`.
 
@@ -61,7 +62,7 @@
 - [ ] Sandbox: the `create` call holds `--cpus` and `--memory`; `SandboxSize.Of` for 1, 7 and 16 processors and 8, 24 and 64 GiB. Code.
 - [ ] Judging: a prompt too long stops neither the changes, the specs nor the findings; changes and specs above 250,000 bytes together are dealt into more groups, and a larger one gets groups of its own; a prompt above 4 MiB starts no session; a change that does not apply is named and the others are scored; a spec moved into `tests/` is scored. Code.
 - [ ] `.GIT/config` and `src/.Git/config` are not listed and the diff is made. Code.
-- [ ] `BLOCKED`, `READY` and `REVIEW` with 50,000 spaces or stars before a last letter are read within 10 seconds. Code.
+- [ ] `BLOCKED`, `READY` and `REVIEW` with a million spaces or stars before a last letter are read within 10 seconds, and so is a change with a line of 5 million characters. Code.
 - [ ] A git settings file that a local writer broke stops no later step (passes already; it is the proof for E).
 - [ ] README: the limits in "Local models", "How a run ends", "Builds in the sandbox" and "Score the changes".
 - [ ] The PR's test steps for the PC: `sbx create` takes both flags, and a sandbox shows the processors and memory asked for; the tests of `.GIT` and of the size limit pass on Windows.

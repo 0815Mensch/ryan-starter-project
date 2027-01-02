@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ModelBench.Copies;
 using ModelBench.Sessions;
 
@@ -32,28 +33,26 @@ internal sealed class JudgeCalls(ISessionRunner sessions, JudgeOptions options)
                 scored += saved.Count;
                 await options.Output.WriteLineAsync($"Scores stored of {call.Ticket}: {saved.Count}");
             }
-            else
+            else if (end is Unscored unscored)
             {
                 unreadable++;
-                await options.Output.WriteLineAsync($"Nothing stored, {((Unscored)end).Why}: {call.Ticket}");
+                await options.Output.WriteLineAsync($"Nothing stored, {unscored.Why}: {call.Ticket}");
             }
         }
 
         return new Judged(Scored: scored, UnreadableGroups: unreadable);
     }
 
-    private async Task<ICallEnd> AskAsync(JudgeCall call, JudgeBench bench)
+    private async Task<ICallEnd> AskAsync(JudgeCall call, JudgeBench bench) => call switch
     {
-        if (call is not GroupCall group)
-        {
-            return new Unscored(((ImpossibleCall)call).Why);
-        }
+        GroupCall group when ScoredSize.IsTooLong(group.Prompt) => new Unscored(ScoredSize.TooLongPrompt),
+        GroupCall group => await AskAsync(group, bench),
+        ImpossibleCall impossible => new Unscored(impossible.Why),
+        _ => throw new UnreachableException(),
+    };
 
-        if (ScoredSize.IsTooLong(group.Prompt))
-        {
-            return new Unscored(ScoredSize.TooLongPrompt);
-        }
-
+    private async Task<ICallEnd> AskAsync(GroupCall group, JudgeBench bench)
+    {
         SessionRun run = await sessions.RunAsync(
             JudgeSession.CreateRequest(group.Prompt, bench, options.SessionLimit));
         return run.Outcome switch
