@@ -18,7 +18,7 @@ Part of the [model-bench spec](spec.md): the writer and the reviews with skills,
 
 - A `diff` block starts with `--- <path from the repository root>`; each further line is unchanged (a leading space, or an empty line), removed (`-`) or added (`+`). Lines compare exactly, indentation included. A block belongs to the finding line it follows. A block without a `-` or `+` line, or without an unchanged or removed line, is malformed.
 - Every Critical and Important finding needs a block of its own, and every block of a reply given to the check is applied, one of a Minor finding too.
-- A session gives the script every reply of the passes on the reviewed commit. In a handoff the runner gives it the replies that were not clean.
+- A session gives the script every reply of the passes on the reviewed commit. In a handoff the runner gives it only the replies that were not clean, on purpose: a clean reply asks for no fix, so its Minor blocks need not be applied there.
 - A benchmark copy does not hold the script: a writer there cannot confirm a fix, so it asks for the `fix` review.
 - The runner confirms a fix in handoff runs only. In a continuous run it does not have the review's text together with the change made after it, so it confirms none, which is the "no" of the rule.
 - With skills, the turn and time caps hold for a whole run, all its sessions and subagents together, for every model: 6 times the turn cap and 4 times the session time, the same for both review methods.
