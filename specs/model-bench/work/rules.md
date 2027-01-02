@@ -299,7 +299,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - A wording or an order is no error.
 - The rubric tells the judge to ignore any other part that only says how it is built, whatever its heading. A criterion is no such part: one that prescribes how to build is still scored.
 - A point the ticket puts out of scope is no open choice: leaving it out or listing it as out of scope is right, deciding it is an extra.
-- The answer is one line per letter, as for code. A score is stored with its judge session, judge model, the spec as shown, ticket, approved spec, rubric, the judge's effort and the fixed words of its prompt (headings and the sentence about them), under `bench-results/scores/`; the approved spec's score too.
+- The answer is one line per letter, `<letter>: <1-5> - <one sentence of reason>`, as for code; the reason is stored with the score. A score is stored with its judge session, judge model, the spec as shown, ticket, approved spec, rubric, the judge's effort and the fixed words of its prompt (headings and the sentence about them), under `bench-results/scores/`; the approved spec's score too.
 - It is scored again when one of these changed, the judge session aside.
 - Specs are scored 3 times, stored and completed as criterion 14 says for changes, the approved spec as the reference.
 
@@ -307,7 +307,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given the report, then a part headed as the spec test's shows its leaderboard first and then a table per setup and tier.
 - The leaderboard has one row per setup and place, and per key as the tables (criterion 11), ordered by the mean score over the 45 runs (repeats 1 to 3) of all 15 tickets: a failed run, or one whose spec review was not finished, counts 0.
-- A tie goes to fewer tokens per run (input, output, cache write and cache read added up).
+- Setups whose mean score is within 0.3 of the best mean not yet placed tie; ties do not chain. Among tied setups fewer tokens per run goes first (input, output, cache write and cache read added up), then the name, the place and the key.
 - A setup with a run missing, or a spec not yet scored, stands below the ranked ones without a rank.
 - The approved specs' mean score stands under the leaderboard. No winner is recorded; the user picks from it.
 - A table shows per ticket the spread of the approved spec's scores, as criterion 15 does for the reference.
@@ -494,7 +494,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 **29.**
 
 - Given `--judge`, then Fable at high effort says for every finding of a stored review of a planted case, the Minor ones too, whether it names that case's planted defect, once, until the finding, the defect's line or the judge model changes.
-  - The judge has no tools. It gets the defect's line, the diff that planted the defect and the findings, numbered, without their severity. It answers `yes` or `no` for each.
+  - The judge has no tools. It gets the defect's line, the diff that planted the defect and the findings, numbered, without their severity. It answers `yes` or `no` for each, with one sentence of reason.
   - A finding that only says a test is missing or weak, without naming the wrong behaviour or error, does not name the planted defect: `no`.
   - A line that says there is no Minor finding (`Minor: none`) is no finding.
   - A defect that a Critical or Important finding names is found. One that only a Minor finding names is not found; it counts as found but rated too low.
@@ -505,8 +505,10 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
   - `invented`: the problem is not there.
 
   Only a valid one counts as valid. Minor findings of a clean case are not judged.
+  - Each of these answers comes with one sentence of reason, as a match does.
   - Where the judge is unsure between `yes` and `minor`, it answers `minor`.
   - A check stored without one of these three answers is asked again; until then the finding counts as unchecked.
+  - A match or a check is stored with its reason. A reply with an answer without one stores nothing, as one that does not answer every finding once. One stored before without a reason is kept.
   - The judge has no tools. It gets the ticket, the approved spec, the case's change, all files under `src/` and `tests/` of the ticket's project as they are with the change (no links, no build output), the fact that the case passes the project's check (criterion 27), what that review judged by, and the finding.
   - What a review judged by: without skills the bench review prompt; with skills `review-pass`, the files it names for that kind of review and the files those name as binding, as the case's copy has them.
   - Once, until the finding, the case, what the review judged by or the judge model changes. A review with such a finding still unchecked is not yet judged.
@@ -527,7 +529,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 **34.**
 
 - (The number follows criterion 33.) Given `--review-test`, then each model reviews each of the 45 cases 3 times with skills: 135 reviews per model.
-- A review with skills is a fresh session that gets the reviewer prompt a with-skills chain gives (criterion 37), not the bench review prompt: kind `combined`, `Spec:` `specs/<KEY>/spec.md`, which holds the approved spec, `Range:` the case's commit, `Push output:` the file with the measured check result, and the sentence that there is no pull request and no CI.
+- A review with skills is a fresh session that gets the reviewer prompt a with-skills chain gives (criterion 37), not the bench review prompt: kind `combined`, `Spec:` `specs/<KEY>/spec.md`, which holds the approved spec, `Range:` the case's commit, `Push output:` the file with the measured check result, `The spec is approved.` (the spec review test's prompt has no such sentence) and the sentence that there is no pull request and no CI.
 - It works in its own work folder with the with-skills copy and its `origin` (criterion 3), with the instructions, skills and subagents of criterion 4, or of criterion 32 for a local model, and the with-skills shell list (criterion 12).
 - Its findings and verdict are read from the answer form of `review-pass`.
 - There the case's change is one commit on `main`, after a commit that adds the spec file, so the spec is not in the range, which `origin` has too, as a writer with skills leaves its work;
@@ -657,7 +659,7 @@ Reviewers without skills are untouched: the bench review prompt and its verdict 
 
 **37.** (The numbers follow criterion 36.) Given a setup with skills and the handoff, then on a `REVIEW` line the writer's session is over, and the runner:
 
-- starts a fresh reviewer session, on the setup's reviewer or else the writer's model and level, with the prompt `reviewing-work` gives a review subagent, which the runner builds from the line's three parts: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec path>. Range: <range>.`, without a range for `spec`, and for `fix` with `Findings:` and the last review's text.
+- starts a fresh reviewer session, on the setup's reviewer or else the writer's model and level, with the prompt `reviewing-work` gives a review subagent, which the runner builds from the line's three parts: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec path>. Range: <range>.`, without a range for `spec`, and for `fix` with `Findings:` and the texts of the reviews that were not clean and that no `fix` pass has covered, else the last review's text.
   - Where `reviewing-work` asks for `Push output:`, it names a file in the reviewer's temporary folder with the result of the check the runner ran itself on the handed over copy, as for criterion 7.
   - The prompt ends with the sentence a continuous writer adds: there is no pull request and no CI here.
   - Before it stands `The spec is approved.`, except where the spec is under review: the spec test, the spec review test and the reference spec.
@@ -668,7 +670,9 @@ Reviewers without skills are untouched: the bench review prompt and its verdict 
   - A plan's path and `none` stay as they are.
 - starts after it a fresh writer session in the writer's work folder, its temporary folder kept, with the brief and then: a session before it stopped for a `<kind>` review, the findings follow (the reviewer's final text, whole), handle them as `reviewing-work` says and go on with the work;
   - `next.md` in the temporary folder, the git log and the files say where it stands.
-- runs the `fix` review itself, before anything else, when a review was not clean, a file of the copy, instruction files aside, changed in the writer session after it and that session's reply is `READY` or a `REVIEW` of any kind but `fix`:
+- runs the `fix` review itself, before anything else, when a review was not clean and no `fix` pass has covered it, a file of the copy, instruction files aside, changed in the writer session since and that session's reply is `READY` or a `REVIEW` of any kind but `fix`:
+  - not clean is by the verdict recorded for the pass (criterion 41), so a review without a readable verdict is not clean;
+  - a later review of another kind, such as `security` after `code`, covers nothing;
   - so the fix of a Critical or Important finding always gets its `fix` review, also when applied word for word as proposed;
   - its prompt and copy are those of a `fix` review of a local writer (one commit with the files as reviewed, one with the files now);
   - after it, clean or not, a fresh writer session gets its findings as after any review; a review the writer had asked for does not run, and that session is told to ask for it again;
