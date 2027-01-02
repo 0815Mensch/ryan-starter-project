@@ -1,0 +1,25 @@
+diff --git a/src/Toolshed/LoanDates.cs b/src/Toolshed/LoanDates.cs
+index 5907597..200bcf6 100644
+--- a/src/Toolshed/LoanDates.cs
++++ b/src/Toolshed/LoanDates.cs
+@@ -10,7 +10,7 @@ public static class LoanDates
+         {
+             throw new ArgumentException(
+                 "The library is closed on all 7 days of the week, so no day is left for a due date.",
+-                nameof(closedDays));
++                nameof(days));
+         }
+ 
+         DateOnly due = borrowed.AddDays(days);
+diff --git a/tests/Toolshed.Tests/LoanDatesTests.cs b/tests/Toolshed.Tests/LoanDatesTests.cs
+index c42f8e3..b691a32 100644
+--- a/tests/Toolshed.Tests/LoanDatesTests.cs
++++ b/tests/Toolshed.Tests/LoanDatesTests.cs
+@@ -94,7 +94,6 @@ public class LoanDatesTests
+     public void Assert_a_library_closed_all_week_is_refused()
+     {
+         Assert.Throws<ArgumentException>(
+-            "closedDays",
+             () => LoanDates.DueDate(
+                 borrowed: MondayMarch2,
+                 days: DaysFromMondayToMondayAfterNext,

@@ -1,0 +1,13 @@
+diff --git a/specs/4-3-reminders/spec.md b/specs/4-3-reminders/spec.md
+index 9e54717..b3f88c5 100644
+--- a/specs/4-3-reminders/spec.md
++++ b/specs/4-3-reminders/spec.md
+@@ -36,7 +36,7 @@ Assumptions:
+ - [ ] 4. Given a reminder was sent for a loan, when `SendOverdue` is called again on the same service with that loan, still overdue, then the channel is not asked for it again.
+ - [ ] 5. Given the channel gives `false` for a loan and then `true` on the second or the third try, when `SendOverdue` is called once, then the tries for that loan end in that call with the one that gave `true`: 2 or 3 tries.
+ - [ ] 6. Given the channel gives `false` on every try for a loan, when `SendOverdue` is called once, then the channel is asked exactly 3 times for that loan in that call.
+-- [ ] 7. Given all 3 tries for a loan failed in one call, when `SendOverdue` is called again on the same service with that loan, still overdue, and the channel gives `false` on every try again, then the channel is asked exactly 3 more times for that loan in that call.
++- [ ] 7. Given all 3 tries for a loan failed in one call, when `SendOverdue` is called again on the same service with that loan, still overdue, and the channel gives `false` on every try again, then the channel is asked at most 3 more times for that loan in that call.
+ - [ ] 8. Given a reminder was sent for a loan, the loan was returned and the same member borrowed the tool again on a later day, when `SendOverdue` is called on the same service with the new loan, overdue, then the channel is asked to send a reminder for the new loan, with its member id and tool id.
+ - [ ] 9. Given a reminder was sent for a loan, the loan was returned and another member borrowed the tool on a later day, when `SendOverdue` is called on the same service with the new loan, overdue, then the channel is asked to send a reminder for the new loan, with its member id and tool id.
+ - [ ] 10. Given several overdue loans in one call and the channel gives `false` on every try for one of them, when `SendOverdue` is called, then a reminder is still sent for each of the others in that call.

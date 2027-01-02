@@ -1,0 +1,9 @@
+diff --git a/specs/4-3-reminders/spec.md b/specs/4-3-reminders/spec.md
+index 9e54717..b4b29c5 100644
+--- a/specs/4-3-reminders/spec.md
++++ b/specs/4-3-reminders/spec.md
+@@ -40,3 +40,4 @@ Assumptions:
+ - [ ] 8. Given a reminder was sent for a loan, the loan was returned and the same member borrowed the tool again on a later day, when `SendOverdue` is called on the same service with the new loan, overdue, then the channel is asked to send a reminder for the new loan, with its member id and tool id.
+ - [ ] 9. Given a reminder was sent for a loan, the loan was returned and another member borrowed the tool on a later day, when `SendOverdue` is called on the same service with the new loan, overdue, then the channel is asked to send a reminder for the new loan, with its member id and tool id.
+ - [ ] 10. Given several overdue loans in one call and the channel gives `false` on every try for one of them, when `SendOverdue` is called, then a reminder is still sent for each of the others in that call.
++- [ ] 11. Given several overdue loans with different due days in one call, when `SendOverdue` is called, then the channel is asked for them in the order of their due days, the longest overdue first.
