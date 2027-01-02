@@ -167,7 +167,7 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
             foreach (string host in DownloadHosts)
             {
                 _rulesLeft.Add(host);
-                await CallAsync("policy", "allow", "network", host, "--sandbox", _sandbox);
+                await CallAsync(SandboxProgram.ListAllowArguments(sandbox: _sandbox, resource: host));
             }
 
             manifest = await InstallAsync(shared);
@@ -187,7 +187,7 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
 
     private async Task RemoveRuleAsync(string host)
     {
-        string[] call = ["policy", "rm", "network", "--sandbox", _sandbox, "--resource", host, "--force"];
+        string[] call = SandboxProgram.ListForbidArguments(sandbox: _sandbox, resource: host);
         if (await program.RunAsync(call) is Finished { ExitCode: 0 })
         {
             _rulesLeft.Remove(host);

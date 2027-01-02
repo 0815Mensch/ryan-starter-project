@@ -91,7 +91,7 @@ public sealed class DockerSandbox(
         }
 
         return spec.Network is ProxyOnly session
-            ? await RunWithRuleAsync(name, $"localhost:{session.Port}", spec, command)
+            ? await RunWithRuleAsync(name: name, resource: $"localhost:{session.Port}", spec, command)
             : await RunCheckedAsync(name, spec, command);
     }
 
@@ -104,14 +104,14 @@ public sealed class DockerSandbox(
         try
         {
             ProcessOutcome rule = await program.RunAsync(
-                ["policy", "allow", "network", resource, "--sandbox", name]);
+                SandboxProgram.ListAllowArguments(sandbox: name, resource: resource));
             return rule is Finished { ExitCode: 0 }
                 ? await RunCheckedAsync(name, spec, command)
                 : new Lost($"The sandbox got no rule for the model proxy: {SandboxProgram.Describe(rule)}");
         }
         finally
         {
-            await program.RunAsync(["policy", "rm", "network", "--sandbox", name, "--resource", resource, "--force"]);
+            await program.RunAsync(SandboxProgram.ListForbidArguments(sandbox: name, resource: resource));
         }
     }
 
@@ -177,6 +177,12 @@ public sealed class SandboxProgram(string fileName, IReadOnlyDictionary<string, 
     public TimeSpan CreateLimit { get; init; } = TimeSpan.FromMinutes(5);
 
     public static bool IsRemoved(ProcessOutcome removal) => removal is Finished { ExitCode: 0 };
+
+    public static string[] ListAllowArguments(string sandbox, string resource) =>
+        ["policy", "allow", "network", resource, "--sandbox", sandbox];
+
+    public static string[] ListForbidArguments(string sandbox, string resource) =>
+        ["policy", "rm", "network", "--sandbox", sandbox, "--resource", resource, "--force"];
 
     public static string Describe(ProcessOutcome outcome)
     {
