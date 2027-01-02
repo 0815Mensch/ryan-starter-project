@@ -14,11 +14,11 @@
 1. Given a request to the proxy above 8 MiB, then it is not passed on and the session ends at the context limit.
 2. Given a session at its turn cap, then the proxy refuses a further request without reading its body.
 3. Given many requests at once, then the proxy holds at most 128 connections, works on 8 requests and lets the others wait; of one session it records at most 1000 reviews.
-4. Given a session that leaves more than 128 MiB or 20,000 files and folders where the runner reads (the copy without `bin` and `obj`, and the git folders), then the run is stored as failed with `SizeLimit`, and nothing of that work is read or copied.
+4. Given a session that leaves more than 128 MiB or 20,000 files and folders where the runner reads (the copy without `bin` and `obj`, and the git folders), then the run is stored as failed with `SizeLimit`, and nothing of that work is read or copied. What is not counted is never copied, for the skills in a session's home too.
 5. Given less than 2 GiB free, then the runner does not take over a model's work, and stops as before a session.
-6. Given a sandbox of a run, then it has half of the PC's processors and a quarter of its memory, at least 4 and at most 8 GiB.
-7. Given a prompt that is too long for the judge, then `--judge` stores nothing for that group or review, goes on, and ends as with an unreadable answer.
-8. Given a change or spec that takes more than 150,000 bytes in the judge's prompt, or a change that does not apply to its start, then it is left out and named, and the others of its ticket are scored.
+6. Given a sandbox of a run, then it has half of the PC's processors, rounded down but at least 1, and a quarter of its memory, at least 4 and at most 8 GiB.
+7. Given a prompt that is too long for the judge, or a change that does not apply to its start, then `--judge` names the ticket, stores nothing for that group or review, goes on, and ends with exit code 1, all as with an unreadable answer today. A prompt above 4 MiB fits no model and is not sent.
+8. Given a change or spec that takes more than 150,000 bytes in the judge's prompt, then it is scored in groups of its own with the reference or the approved spec, so that it cannot keep the others from their scores.
 9. Given a change that moved or copied the approved spec or a skill file into `src/` or `tests/`, then it is scored.
 10. Given a folder `.GIT`, in any case, then it is left out of a model's work like `.git`, on Linux too.
 11. Given a last line of any length and make, then the reply is read at once.
@@ -28,8 +28,8 @@
 
 - A context of 256,000 tokens is about 1 MB of text, an eighth of the request limit. More than 8 requests at once would only wait in the proxy instead of in Ollama.
 - A copy of the project after a whole check holds 8 MB and 206 files with `bin` and `obj`, which do not count. All package files of this repository take 65 MB.
-- That check took 7 seconds on 4 processors and less than 0.5 GiB. `sbx` gives a sandbox half of the memory and all processors if it is not told otherwise, so the two sandboxes of a grade could take everything (documentation of `sbx create`, seen through a web search only).
-- The source and tests of the project hold 25 KB, the largest reference diff 32 KB. Three changes at the limit and a reference fit a judge's window of 200,000 tokens.
+- That check took 7 seconds on 4 processors and less than 0.5 GiB. `sbx` gives a sandbox half of the memory and all processors if it is not told otherwise, so the two sandboxes of a grade could each take all processors and together all memory (documentation of `sbx create`, seen through a web search only). Now the two share the processors, for at most the build limit, and together take at most half of the memory of a PC with 16 GiB or more. Accepted: on a PC with 8 GiB they could take all of it.
+- The source and tests of the project hold 25 KB, the largest reference diff 32 KB. Three changes at the limit and a reference take about 140,000 tokens, at 3.5 bytes a token; a group that is too long after all is dealt anew at the next `--judge`. Nothing is left out for good, so criterion 14 stays as it is.
 
 **Not a real problem:**
 
@@ -41,22 +41,26 @@
 - `ProxySettings` gets the request limit beside the answer limit. Kestrel enforces it and the connection limit; a semaphore lets 8 requests through. `ProxyTally` keeps a hash of a review's prompt, not the prompt.
 - The listing of a model's files moves from `Workspace` (too long already) to a class of its own, which also measures. `RoleSession` measures after every session, before anything is copied back, and again before a handover, since another session may have worked in the same folder. A session that broke stays broken: an outage is never stored as the model's fault.
 - The size of the sandbox is not part of the run key: it changes no rule of the run.
+- The key covers files that change here (`Local/`, `HomeSkills.cs`, `ReplyLine.cs`, `ClaudeCommand.cs`), so runs stored before count as outdated. #336 outdated every Claude run already, and no local run was made yet.
+- `ClaudeCommand.cs` holds `SessionRun`, which names the end of a session, so the new reason goes there. `Transcript.cs` holds the pattern for a review's kind, which gets a longest length, since each recorded review keeps it.
+- `HomeSkills` copies the files that the runner lists, so `bin`, `obj` and `.git` below the skills stay behind.
 - The judge shows a change on a start that holds the skills and the approved spec, so the source of every move is there.
 - `ReplyLine` trims the marks at both ends first, so that its patterns have one way to match.
 
 **Slices:** one pull request.
 
-**Files** (under `tools/model-bench/`): `ModelBench/Local/ModelProxy.cs`, `ProxyTally.cs`; `Copies/Workspace.cs`, `WorkFiles.cs` (new), `WorkSize.cs` (new); `Running/RoleSession.cs`, `TicketRun.cs`, `SpecRun.cs`, `RunResult.cs`; `Sessions/SessionOutcome.cs`, `ClaudeCommand.cs`, `ReplyLine.cs`, `Transcript.cs`; `Sandbox/DockerSandbox.cs`, `SandboxSize.cs` (new), `Takeover.cs`; `Judging/Judge.cs`, `SpecJudge.cs`, `JudgeCalls.cs`, `FindingJudge.cs`, `ShownChange.cs`, `ScoredSize.cs` (new); `README.md`.
+**Files** (under `tools/model-bench/`): `ModelBench/Local/ModelProxy.cs`, `ProxyTally.cs`; `Copies/Workspace.cs`, `WorkFiles.cs` (new), `WorkSize.cs` (new); `Running/RoleSession.cs`, `TicketRun.cs`, `SpecRun.cs`, `RunResult.cs`; `Sessions/SessionOutcome.cs`, `ClaudeCommand.cs`, `ReplyLine.cs`, `Transcript.cs`; `Sessions/Wrappers/Skills/HomeSkills.cs`; `Sandbox/DockerSandbox.cs`, `SandboxSize.cs` (new), `Takeover.cs`; `Judging/Judge.cs`, `SpecJudge.cs`, `JudgeCalls.cs`, `FindingJudge.cs`, `ScoringGroup.cs`, `ShownChange.cs`, `ScoredSize.cs` (new); `README.md`.
 
 **Existing tests:** `ModelProxy*Tests`, `WorkspaceTests`, `TakeoverTests`, `LocalSessionsTests`, `DiskFloorRunTests`, `SpecRunTests`, `HandoffCopyTests`, `DockerSandboxTests`, `JudgeTests`, `SpecJudgeTests`, `FindingMatchesTests`, `ReplyLineTests`.
 
 **Steps** (each test seen failing first):
 
 - [ ] Proxy: a request above the limit is not passed on and stops with `ContextLimit`; a request after the cap is refused before its body has arrived; of 10 requests to a silent server 8 arrive; connection 129 is closed; 1001 review prompts give 1000 reviews. Code.
-- [ ] Size: `LocalSessionsTests`, a writer that leaves one file above 128 MiB (sparse) or 20,001 files is stored as `SizeLimit` with an empty change; the same file in `bin` is not counted; in `.git` it is; a lost session with such a file is not stored and its work not copied; a spec run is `SizeLimit` too. A handover below the disk floor throws. Code.
+- [ ] Size: `LocalSessionsTests`, a writer that leaves one file above 128 MiB (sparse) or 20,001 files is stored as `SizeLimit` with an empty change; the same file in `bin` is not counted; in `.git` it is; a lost session with such a file is not stored and its work not copied; a file in `.claude/skills/bin` does not reach the home of the next session; a spec run is `SizeLimit` too. A handover below the disk floor throws. Code.
 - [ ] Sandbox: the `create` call holds `--cpus` and `--memory`; `SandboxSize.Of` for 1, 7 and 16 processors and 8, 24 and 64 GiB. Code.
-- [ ] Judging: a prompt too long stops neither the changes, the specs nor the findings; an oversized change and spec are named and the others scored; a change that does not apply likewise; a spec moved into `tests/` is scored. Code.
+- [ ] Judging: a prompt too long stops neither the changes, the specs nor the findings; an oversized change and spec get groups of their own; a prompt above 4 MiB starts no session; a change that does not apply is named and the others are scored; a spec moved into `tests/` is scored. Code.
 - [ ] `.GIT/config` and `src/.Git/config` are not listed and the diff is made. Code.
 - [ ] `BLOCKED`, `READY` and `REVIEW` with 50,000 spaces or stars before a last letter are read within 10 seconds. Code.
 - [ ] A git settings file that a local writer broke stops no later step (passes already; it is the proof for E).
 - [ ] README: the limits in "Local models", "How a run ends", "Builds in the sandbox" and "Score the changes".
+- [ ] The PR's test steps for the PC: `sbx create` takes both flags, and a sandbox shows the processors and memory asked for; the tests of `.GIT` and of the size limit pass on Windows.
