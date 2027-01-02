@@ -55,6 +55,7 @@ list_inputs() {
         'tools/model-bench/*' \
         'tools/shared/*' \
         'tools/wait-job/*' \
+        'tools/fix-check/*' \
         'tools/pr-status/*' \
         'tools/Directory.*' \
         tools/.editorconfig \
