@@ -70,6 +70,8 @@ public sealed class ReviewVerdictsTests
     [InlineData("Verdict: Clean with no Critical or Important findings", ReviewVerdict.Clean)]
     [InlineData("Verdict: Clean with no new Critical or Important findings", ReviewVerdict.Clean)]
     [InlineData("Verdict: Clean with no remaining Critical or Important findings", ReviewVerdict.Clean)]
+    [InlineData("Verdict: Clean with no new or remaining Critical or Important findings", ReviewVerdict.Clean)]
+    [InlineData("Verdict: Clean with no new (or remaining) Critical or Important findings", ReviewVerdict.Clean)]
     [InlineData("Verdict: Clean with 2 Minor and no Critical or Important findings", ReviewVerdict.Clean)]
     [InlineData("Verdict: almost clean", ReviewVerdict.Unreadable)]
     [InlineData("Clean, readable code.", ReviewVerdict.Unreadable)]

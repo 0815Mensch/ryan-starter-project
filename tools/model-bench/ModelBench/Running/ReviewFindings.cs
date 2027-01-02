@@ -15,12 +15,38 @@ public static class ReviewFindings
     private static Collected Collect(string text)
     {
         FindingCollector collector = new FindingCollector();
-        foreach (string line in text.ReplaceLineEndings("\n").Split('\n'))
+        ReviewLine[] lines = [.. text.ReplaceLineEndings("\n").Split('\n').Select(ReviewLine.Read)];
+        int lastOfDiff = -1;
+        for (int i = 0; i < lines.Length; i++)
         {
-            collector.Add(ReviewLine.Read(line));
+            if (i <= lastOfDiff)
+            {
+                collector.AddDiffLine(lines[i]);
+                continue;
+            }
+
+            collector.Add(lines[i]);
+            lastOfDiff = lines[i].StartsDiff ? FindLastOfDiff(lines, start: i) : lastOfDiff;
         }
 
         return collector.Finish();
+    }
+
+    private static int FindLastOfDiff(ReviewLine[] lines, int start)
+    {
+        int end = Array.FindIndex(lines, start + 1, line => line.StartsDiff || line.Closes(lines[start]));
+        if (end >= 0 && !lines[end].StartsDiff)
+        {
+            return end;
+        }
+
+        int nextFence = Array.FindIndex(lines, start + 1, line => line.Kind == LineKind.Fence);
+        return (nextFence < 0, nextFence == end) switch
+        {
+            (true, _) => start,
+            (_, true) => nextFence - 1,
+            _ => nextFence,
+        };
     }
 
     private sealed record Collected(IReadOnlyList<Finding> Findings, IReadOnlyList<string> Unread);
@@ -39,18 +65,8 @@ public static class ReviewFindings
 
         private AnswerPart _part;
 
-        private ReviewLine? _openDiff;
-
         public void Add(ReviewLine read)
         {
-            if (_openDiff is not null)
-            {
-                _open?.TryContinue(read.AsPlain());
-                _openDiff = read.Closes(_openDiff) ? null : _openDiff;
-                return;
-            }
-
-            _openDiff = read.StartsDiff ? read : null;
 
             ReviewLine line = _part == AnswerPart.Other ? read.WithoutLooseForm() : read;
             if (_open?.TryContinue(line) != true)
@@ -60,6 +76,8 @@ public static class ReviewFindings
                 AddToPart(line);
             }
         }
+
+        public void AddDiffLine(ReviewLine line) => _open?.TryContinue(line.AsPlain());
 
         public Collected Finish()
         {
@@ -150,7 +168,8 @@ public static class ReviewFindings
         {
             _unread.ForgetFrom(section.UnreadBefore);
             _section = section with { HasItem = true };
-            Open(section.Severity, line, indent: Math.Min(line.Indent, section.ProseIndent - 1));
+            int proseIndent = Math.Min(line.Indent, section.ProseIndent - 1);
+            Open(section.Severity, line, line.Kind == LineKind.Item ? line.Indent : proseIndent);
         }
 
         private void LeaveUnread(ReviewLine line)

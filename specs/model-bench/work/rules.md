@@ -1059,7 +1059,7 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
   - `or`, `if`, `once`, `when` or `after` at its start, or right after `but`, `only` or `except`;
   - `unless`, `until`, `provided`, `assuming`, `pending`, `as long as`, `as soon as`, `subject to` or `on condition` anywhere;
   - `except`, unless Minor findings are what it excepts;
-  - Critical or Important findings after `with` or `except`, unless `no` or `nothing` stands before them, also with `new`, `open`, `remaining`, `other`, `further` or `more` between.
+  - Critical or Important findings after `with` or `except`, unless `no` or `nothing` stands before them, also with up to three of `new`, `open`, `remaining`, `other`, `further` and `more` between, which `and`, `or` or brackets may join.
 
 **73.** Where the verdict is `Not clean` or unreadable, the reply holds text and no finding of any severity is read, the whole reply is one Critical or Important finding: it is matched on a planted case and checked on a clean one. The clean check answers `yes` for it if any problem it names is there and is Critical or Important, else `minor` if any is there, else `invented`. A review with only `none` lines counts the same. The findings of an unreadable review are judged as those of any other. It still counts as failed (criteria 29 and 56).
 
@@ -1077,6 +1077,8 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 - anywhere but in the other parts of the answer form, a list item or table row with a severity word and a place.
 
 Nothing is named where criterion 73 has the whole reply judged. The report lists each such line once, cut at 300 characters, with the setup, ticket, case and repeat, after the tables of its review test. It changes no figure.
+
+A `diff` block ends at a fence of its own kind and length, or a longer one, that is not indented deeper. Without one before the next `diff` block or the end, it ends at the next fence, and without any fence its lines are read like others.
 
 **95.** That is a run with the bench reviewer and `--reference` (criterion 59). In a handoff and a continuous run the writer gets the whole review anyway.
 

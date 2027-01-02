@@ -135,6 +135,16 @@ public sealed class ReviewFindingsTests
     }
 
     [Theory]
+    [InlineData("```diff\n-x\n+y\n  ```\n- Critical: b\n- Important: c")]
+    [InlineData("```diff\n-x\n+y\n  ```\n- Critical: b\n```diff\n-x\n```\n- Important: c")]
+    [InlineData("```diff\n-x\n```csharp\n- Critical: b\n- Important: c")]
+    [InlineData("```diff\n-x\n+y\n- Critical: b\n- Important: c")]
+    public void Assert_a_diff_block_that_is_not_closed_well_hides_no_later_finding(string afterTheFirst) =>
+        Assert.Equal(
+            ["a", "b", "c"],
+            ReviewFindings.Read("Findings:\n- Critical: a\n" + afterTheFirst).Select(finding => finding.Text));
+
+    [Theory]
     [InlineData("```diff\n--- src/Fee.cs\n- Critical: old, Fee.cs:3\n+ new\n```\n- Minor: b", "a")]
     [InlineData(
         "  ```diff\n  - Critical: old\n  + new\n  ```\n- Minor: b",
@@ -213,6 +223,7 @@ public sealed class ReviewFindingsTests
     [InlineData("**Critical:**\n- the fee is wrong\n- the day is wrong")]
     [InlineData("Critical findings:\n- the fee is wrong\n- the day is wrong\n\nSet aside:\n- the name")]
     [InlineData("- Critical:\n  - the fee is wrong\n  - the day is wrong\n- the name")]
+    [InlineData("- Severity: Critical\n  - the fee is wrong\n  - the day is wrong")]
     [InlineData("### Critical\n- the fee is wrong\n- the day is wrong\n### Notes\n- the name")]
     [InlineData("### Critical\n- the fee is wrong\n- the day is wrong\nVerdict: Not clean\n- the name")]
     public void Assert_the_bullets_under_a_severity_are_its_findings(string review) =>
