@@ -3282,15 +3282,15 @@ Rules: [rules.md](rules.md) 79 to 84. A small change, so this is its short plan.
 
 **Files** (under `tools/model-bench/`)
 
-- `ModelBench/Running/ReviewCall.cs`, `ModelBench/CommandLine.cs`, `ModelBench/Running/ReviewTest.cs`, `ModelBench/Running/ReviewRuns.cs`; covered by `ReviewTestTests` and `SpecReviewTestTests`.
+- `ModelBench/Running/ReviewCall.cs`, `ModelBench/CommandLine.cs`, `ModelBench/CommandLine.ReviewTest.cs`, `ModelBench/CommandLine.Checks.cs`, `ModelBench/ValueOptions.cs`, `ModelBench/Running/ReviewTest.cs`, `ModelBench/Running/ReviewRuns.cs`; covered by `ReviewTestTests` and `SpecReviewTestTests`.
 - `ModelBench/Judging/ReviewRanking.cs` (ranks both leaderboards and builds the `Reviews` column); covered by `ReportTests` and `SpecReviewReportTests`.
 - `README.md`.
 
 **Steps**
 
-- [ ] Tests first, in `ReviewTestTests` and `SpecReviewTestTests`: a call with `--ticket` reviews only that ticket's cases; `--repeats 2` with it makes 2 reviews of each case; `--repeats 2` without it, an unknown name and a ticket without cases are each a wrong call with no session; a call with `--ticket` after a judged, failing test makes no review without skills.
-- [ ] Code for slice 1, then the two test classes: expected to pass, the older tests unchanged.
-- [ ] README: the rows of `--ticket`, `--repeats`, `--review-test` and `--spec-review-test`, both review test sections and the fallback table.
+- [x] Tests first, in `ReviewTestTests` and `SpecReviewTestTests`: a call with `--ticket` reviews only that ticket's cases; `--repeats 2` with it makes 2 reviews of each case; `--repeats 2` without it, an unknown name and a ticket without cases are each a wrong call with no session; a call with `--ticket` after a judged, failing test makes no review without skills.
+- [x] Code for slice 1, then the two test classes: expected to pass, the older tests unchanged.
+- [x] README: the rows of `--ticket`, `--repeats`, `--review-test` and `--spec-review-test`, both review test sections and the fallback table.
 - [ ] Test first, in `ReportTests` and `SpecReviewReportTests`: a further repeat of a clean case with a false alarm shows in `False alarms` and `Reviews` of the leaderboard and the row keeps its rank; two setups that differ only in further repeats with the same answers have the same score; with different answers each case weighs the same.
 - [ ] README: what the report section says of both review leaderboards, the further repeats, the score, the `Reviews` column, and that `Unmatched`, `Invented` and `Failed` are totals, so rows with different numbers of reviews do not compare in them.
 - [ ] Code for slice 2, then those classes, then `sh .githooks/check`: expected to pass.
