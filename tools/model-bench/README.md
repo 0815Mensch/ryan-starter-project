@@ -609,7 +609,7 @@ After a new Fable model, a new judge effort or new fixed words in the judge's pr
 
 ## Score the specs
 
-After the changes, `--judge` scores the specs of the spec test from 1 to 5, by the rubric of [judge-spec.md](judge-spec.md). The judge is `fable@high` with no tools, as for the changes.
+After the changes, `--judge` scores the specs of the spec test from 1 to 5, by the rubric of [judge-spec.md](judge-spec.md), and gives one sentence of reason with each score, which is stored with it. The judge is `fable@high` with no tools, as for the changes.
 
 It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: the ticket's approved spec and up to 3 others, in a random order. It is not told which one is the approved spec, or that one is, and it sees no setup. Each spec, the approved one too, is shown without its design, slices and plan parts, as those could show the setup: a `##` heading whose first word is Design, Slices or Plan, in any case (`## Plan (short)` too), and what follows it up to the next `#` or `##` heading outside a code block. Everything else is as written. The rubric has the judge ignore any other part that only says how it is built, whatever its heading.
 
@@ -622,14 +622,14 @@ It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: 
 
 ## Match the findings
 
-`--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases, and of the stored spec reviews of the planted specs, which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, the diff that planted it, and the findings of one review, Critical, Important and Minor, numbered and without their severity. It answers `yes` or `no` for each. A finding that only says a test is missing or weak, without naming the wrong behavior or error, is a `no`.
+`--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases, and of the stored spec reviews of the planted specs, which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, the diff that planted it, and the findings of one review, Critical, Important and Minor, numbered and without their severity. It answers `yes` or `no` for each, with one sentence of reason, which is stored with the match; one stored before without a reason is kept. A finding that only says a test is missing or weak, without naming the wrong behavior or error, is a `no`.
 
 - A finding is read in these forms, Critical, Important and Minor alike ([ReviewFindings](ModelBench/Running/ReviewFindings.cs)): `Critical: text`, also in a list item; `[Critical] text`; a list item `src/A.cs:3 (Critical): text`; a table row with the severity in a cell of its own; and list items under a heading or label such as `### Critical`. It keeps its further lines. `Critical: none` is no finding, and neither is prose that only starts with a severity word.
 - A review that is `Not clean` or unreadable and from which no finding is read is judged as one finding that holds the whole reply, so its format never counts as "found nothing".
 - A finding is judged once: again only if the finding, the line or the judge's model changes. So a match stored before the judge got the diff is kept; delete `scores/findings` in the results folder to have all matched again.
 - A defect that only a Minor finding names is not found: the report shows it as found but rated too low. A line such as `Minor: none` is no finding.
 - The findings on the clean case are [checked for validity](#check-the-findings-on-the-clean-case) instead.
-- An answer that does not answer every number exactly once stores nothing for that review. The command goes on and ends with a failure.
+- An answer that does not answer every number exactly once, each with its reason, stores nothing for that review. The command goes on and ends with a failure.
 - A usage limit or a failed session stops the command, which does not wait.
 
 ## Check the findings on the clean case
@@ -640,7 +640,7 @@ No defect was planted in the clean case or the clean spec, so `--judge` then ask
 - `minor`: the problem is there, but at most Minor by those words;
 - `invented`: the problem is not there.
 
-Unsure between `yes` and `minor`, the judge answers `minor`.
+Unsure between `yes` and `minor`, the judge answers `minor`. Each answer comes with one sentence of reason, which is stored with the check.
 
 Only a valid finding counts as valid; the report also counts the invented ones. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, all files under `src/` and `tests/` of the ticket's project with the change, what the review judged by and the Critical and Important findings, numbered. A finding that is [a whole reply](#match-the-findings) is `yes` if any problem it names is there and is Critical or Important, else `minor` if any is there, else `invented`. For a spec review it gets no change and no project files, but the line that the spec leaves out design, slices and plan on purpose.
 
@@ -724,7 +724,7 @@ It starts with the spec leaderboard: one row per setup, build place and `Key`, o
 
 | Column | Meaning |
 |---|---|
-| Rank | By the highest mean score, then by the fewest tokens per run. A row with a run missing or a spec not scored has none and stands below the ranked rows, by name |
+| Rank | By the highest mean score, by the rule of the writing leaderboard: rows within 0.3 of the best mean not yet placed tie (ties do not chain), the fewest tokens per run decides among them, then the name, the place and the key. A row with a run missing or a spec not scored has none and stands below the ranked rows, by name |
 | Mean score | The [scores](#score-the-specs) of all runs added up and divided by their number. A failed run, and one whose spec review did not finish, counts 0. `-` for a row without a rank |
 | Tokens per run | Input, output, cache write and cache read added up, per run made |
 | Runs | Runs made, of the runs due |

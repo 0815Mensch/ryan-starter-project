@@ -19,13 +19,10 @@ public static partial class ScoringGroup
             random)),
     ];
 
-    [GeneratedRegex("^(?<letter>[A-Z]): (?<points>[1-5])[ \t]*$", RegexOptions.Multiline)]
-    internal static partial Regex ScoreLine();
-
     [GeneratedRegex(
         "^(?<letter>[A-Z]): (?<points>[1-5])[ \t]+[-\u2013\u2014][ \t]+(?<reason>\\S.*?)[ \t]*$",
         RegexOptions.Multiline)]
-    internal static partial Regex ReasonedScoreLine();
+    internal static partial Regex ScoreLine();
 
     private static IEnumerable<ScoringGroup<T>> Deal<T>(T reference, T[] others, Random random)
         where T : IScoredText
@@ -52,9 +49,9 @@ public sealed class ScoringGroup<T>(IReadOnlyList<T> members)
                     $"{writeHeading(NameLetter(index))}\n\n{member.Text.TrimEnd()}"),
             ]);
 
-    public bool TryReadAnswer(string answer, Regex scoreLine, out IReadOnlyList<GivenPoints<T>> given)
+    public bool TryReadAnswer(string answer, out IReadOnlyList<GivenPoints<T>> given)
     {
-        Match[] lines = [.. scoreLine.Matches(answer.ReplaceLineEndings("\n")).Cast<Match>()];
+        Match[] lines = [.. ScoringGroup.ScoreLine().Matches(answer.ReplaceLineEndings("\n")).Cast<Match>()];
         given =
         [
             .. members.SelectMany((member, index) => lines

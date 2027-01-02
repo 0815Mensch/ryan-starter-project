@@ -81,6 +81,32 @@ public sealed class SpecLeaderboardTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_means_within_0_3_of_the_best_left_tie_and_ties_do_not_chain()
+    {
+        AddRanked(Haiku, lastMarks: "4/4/4", tokens: 300);
+        AddRanked(Opus, lastMarks: "4/3/3", tokens: 200);
+        AddRanked(Sonnet, lastMarks: "3/3/2", tokens: 100);
+        await _scoring.RunCommandAsync("--judge");
+
+        string board = await ReadLeaderboardAsync();
+
+        Assert.Equal([Opus, Haiku, Sonnet], ReportColumns.Read(board, "Setup"));
+        Assert.Equal(["3.78", "4.00", "3.56"], ReportColumns.Read(board, "Mean score"));
+    }
+
+    [Fact]
+    public async Task Assert_tied_setups_with_equal_tokens_go_by_name()
+    {
+        AddRanked(Haiku, lastMarks: "4/3/3", tokens: 100);
+        AddRanked(Opus, lastMarks: "4/4/4", tokens: 100);
+        await _scoring.RunCommandAsync("--judge");
+
+        string board = await ReadLeaderboardAsync();
+
+        Assert.Equal([Haiku, Opus], ReportColumns.Read(board, "Setup"));
+    }
+
+    [Fact]
     public async Task Assert_thirds_do_not_break_a_tie()
     {
         foreach (int repeat in Enumerable.Range(1, Repeats))
@@ -204,6 +230,13 @@ public sealed class SpecLeaderboardTests : IDisposable
         {
             AddRun(setup, repeat, points, change ?? (run => run));
         }
+    }
+
+    private void AddRanked(string setup, string lastMarks, int tokens)
+    {
+        Func<SpecResult, SpecResult> spend = run => SetTokens(run, TokenCount.Zero with { Output = tokens });
+        AddRuns(setup, points: 4, count: Repeats - 1, spend);
+        AddRun(setup, Repeats, lastMarks, spend);
     }
 
     private void AddRun(string setup, int repeat, int points, Func<SpecResult, SpecResult> change) =>

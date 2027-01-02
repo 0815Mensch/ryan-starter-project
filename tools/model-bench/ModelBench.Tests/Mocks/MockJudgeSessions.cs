@@ -33,6 +33,8 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
             MockLaunch.NameMissingLists(request, Answer(request.Prompt))));
     }
 
+    public static string AddReasons(string answer) => FindingLine().Replace(answer, $"$0 - {Reason}");
+
     public static IReadOnlyList<JudgedLetter> ReadLetters(string prompt) =>
     [
         .. LetteredText().Split(prompt).Skip(1).Chunk(2)
@@ -43,9 +45,8 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
 
     public string ScoreByMark(string prompt)
     {
-        string reason = prompt.Contains("\n## Change ", StringComparison.Ordinal) ? $" - {Reason}" : "";
         IEnumerable<string> lines = ReadLetters(prompt)
-            .Select(change => $"{change.Letter}: {Grade(change.Text)}{reason}");
+            .Select(change => $"{change.Letter}: {Grade(change.Text)} - {Reason}");
         return string.Join('\n', lines);
     }
 
@@ -66,6 +67,9 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
 
     [GeneratedRegex("^(?:## Change|=== Spec) ([A-Z])(?: [0-9a-f]{8} ===)?$", RegexOptions.Multiline)]
     private static partial Regex LetteredText();
+
+    [GeneratedRegex("^[0-9]+: [a-z]+$", RegexOptions.Multiline)]
+    private static partial Regex FindingLine();
 
     [GeneratedRegex("worth (?<points>[1-5](/[1-5])*)")]
     private static partial Regex Mark();

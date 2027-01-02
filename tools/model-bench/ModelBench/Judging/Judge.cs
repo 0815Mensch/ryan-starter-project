@@ -99,7 +99,6 @@ public sealed class Judge(
             ticket.Basis.Ticket,
             ticket.Basis.WritePrompt(ticket.Ticket.Text, group),
             group,
-            ScoringGroup.ReasonedScoreLine(),
             (given, judgement) => Save(ticket.Basis, given, judgement));
     }
 

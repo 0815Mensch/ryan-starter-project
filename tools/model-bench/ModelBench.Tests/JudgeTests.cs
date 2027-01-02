@@ -247,8 +247,9 @@ public sealed partial class JudgeTests : IDisposable
         _scoring.AddRun(Rough);
         _scoring.SavePlantedReview(findings: "- Important: src/Toolshed/Fee.cs:3: the fee is a cent high");
         _scoring.WriteBenchFile(FindingMatches.PromptFile, "Say yes or no.");
+        string match = MockJudgeSessions.AddReasons("1: yes");
         _scoring.Sessions.Answer = _ =>
-            MockJudgeSessions.Reply(_scoring.Sessions.Requests.Count <= 3 ? "A: 4" : "1: yes");
+            MockJudgeSessions.Reply(_scoring.Sessions.Requests.Count <= 3 ? "A: 4" : match);
 
         ExitCode ended = await _scoring.RunCommandAsync("--judge");
 

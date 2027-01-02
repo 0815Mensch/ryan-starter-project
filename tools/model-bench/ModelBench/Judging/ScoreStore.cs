@@ -56,6 +56,7 @@ public sealed class ScoreStore(string resultsFolder)
             {
                 JudgeSession = score.JudgeSession,
                 Points = score.Points,
+                Reason = score.Reason,
                 LaunchSurface = score.LaunchSurface,
             } == score);
         JsonFile.Write(file, score);

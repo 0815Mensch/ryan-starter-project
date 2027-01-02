@@ -52,7 +52,7 @@ internal sealed partial class FindingJudge(
             return new MatchStopped(reason, Findings: 0);
         }
 
-        if (!TryReadAnswer(completed.Text, batch.Answers, findings.Length, out IReadOnlyList<string> answers))
+        if (!TryReadAnswer(completed.Text, batch.Answers, findings.Length, out IReadOnlyList<GivenAnswer> answers))
         {
             await options.Output.WriteLineAsync(
                 "Nothing stored, the judge's answer does not answer every finding once.");
@@ -60,7 +60,7 @@ internal sealed partial class FindingJudge(
         }
 
         Judgement judgement = new Judgement(bench.ModelId, run.Transcript);
-        foreach ((string finding, string answer) in findings.Zip(answers))
+        foreach ((string finding, GivenAnswer answer) in findings.Zip(answers))
         {
             batch.Save(finding, answer, judgement);
         }
@@ -77,7 +77,7 @@ internal sealed partial class FindingJudge(
         string reply,
         IReadOnlyList<string> taken,
         int count,
-        out IReadOnlyList<string> answers)
+        out IReadOnlyList<GivenAnswer> answers)
     {
         Match[] lines =
         [
@@ -89,12 +89,14 @@ internal sealed partial class FindingJudge(
             .. Enumerable.Range(1, count).SelectMany(number => lines
                 .Where(line => line.Groups["number"].Value == number.ToString(CultureInfo.InvariantCulture))
                 .Take(1)
-                .Select(line => line.Groups["answer"].Value)),
+                .Select(line => new GivenAnswer(line.Groups["answer"].Value, line.Groups["reason"].Value))),
         ];
         return lines.Length == count && answers.Count == count;
     }
 
-    [GeneratedRegex("^(?<number>[0-9]+): (?<answer>[a-z]+)[ \t]*$", RegexOptions.Multiline)]
+    [GeneratedRegex(
+        "^(?<number>[0-9]+): (?<answer>[a-z]+)[ \t]+[-\u2013\u2014][ \t]+(?<reason>\\S.*?)[ \t]*$",
+        RegexOptions.Multiline)]
     private static partial Regex AnswerLine();
 }
 
@@ -106,5 +108,7 @@ internal abstract record FindingBatch(IReadOnlyList<string> Findings)
 
     public abstract string WriteMaterial();
 
-    public abstract void Save(string finding, string answer, Judgement judgement);
+    public abstract void Save(string finding, GivenAnswer answer, Judgement judgement);
 }
+
+internal sealed record GivenAnswer(string Answer, string Reason);
