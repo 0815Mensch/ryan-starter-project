@@ -1,6 +1,5 @@
 namespace ModelBench.Copies;
 
-// The .git a session of a copy with skills writes: git renames over its settings there, and nothing outside reads them.
 public static class SessionGit
 {
     public const string Marker = "of-the-session";

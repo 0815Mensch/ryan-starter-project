@@ -48,7 +48,6 @@ public static class WorkerInstructions
         }
     }
 
-    // The first message of a writer or reviewer names its own last line, which the file's must not contradict.
     private static void ReplaceLastLineSentence(string[] lines)
     {
         int[] holders =

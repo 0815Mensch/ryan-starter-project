@@ -40,7 +40,7 @@ public sealed class HandoffLoopTests
     [InlineData(AskForSpec, $"Kind: spec. Spec: {SpecFile}.")]
     [InlineData(AskForPlan, $"Kind: plan. Spec: {SpecFile}. Range: specs/fee/work/plan.md.")]
     [InlineData(
-        $"REVIEW security; {SpecFile}; origin/main..HEAD",
+        AskForSecurity,
         $"Kind: security. Spec: {SpecFile}. Range: origin/main..HEAD.")]
     [InlineData(
         AskForCode,

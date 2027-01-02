@@ -29,15 +29,13 @@ public sealed class RoleSession(
         }
 
         bool hasSpentBefore = budget.Spent.Time > TimeSpan.Zero;
-        SessionGit.HandIn(place.Workspace);
         long startedAt = Stopwatch.GetTimestamp();
-        SessionRun run = await runner.RunAsync(_next with
+        SessionRun run = await RunAsync(_next with
         {
             Prompt = _next.Prompt + prompt,
             TurnsLeft = left.Turns,
             TimeLeft = left.Time,
         });
-        SessionGit.HandBack(place.Workspace);
         TimeSpan wall = Stopwatch.GetElapsedTime(startedAt);
         budget.Spent.Add(run.Turns, wall);
         _next = start with { ResumeId = run.Transcript.SessionId };
@@ -48,6 +46,8 @@ public sealed class RoleSession(
             : ReadOutcome(run, hasSpentBefore);
     }
 
+    private bool HasOwnGit => place.Wrapper.KeepsWorkFolder && !start.Model.IsLocal;
+
     public Workspace Workspace => place.Workspace;
 
     public string GuardLogFile => place.Guard.LogFile;
@@ -56,6 +56,22 @@ public sealed class RoleSession(
         start.Model.IsLocal
             ? Takeover.Create(place.Workspace, record.CreateFolder("takeover"))
             : new TakenOver(place.Workspace, HasTouchedRules: false);
+
+    private async Task<SessionRun> RunAsync(SessionRequest request)
+    {
+        if (HasOwnGit)
+        {
+            SessionGit.HandIn(place.Workspace);
+        }
+
+        SessionRun run = await runner.RunAsync(request);
+        if (HasOwnGit)
+        {
+            SessionGit.HandBack(place.Workspace);
+        }
+
+        return run;
+    }
 
     private OutsideCalls FindOutsideCalls(SessionRun run) =>
         GuardHook.FindOutsideCalls(

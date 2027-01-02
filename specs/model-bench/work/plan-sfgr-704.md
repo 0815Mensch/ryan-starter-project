@@ -39,8 +39,8 @@
 - [x] Test: the code judge's reason is stored; an answer without a reason stores nothing; the spec judge still reads the bare form. Code.
 - [x] Test (bubblewrap): `git push -u`, `git checkout -b x origin/x`, `git branch -d` and `git branch -m` print no `could not write config file`; the copy's `.git/config` is unchanged; commits made inside are in the copy's `.git` after the session; a branch `a` follows a deleted `a/b`; the check before a session finds the copy's own `.git` mounted in place of the session's. Code.
 - [x] README, then the code and security reviews and the push.
-- [ ] Test: a session that did not set up a session `.git`, and a local model's, hands nothing in or back, whatever the work folder holds; history is not written into a linked folder. Code.
-- [ ] Test: the runner's `fix` review shows a fix the writer's own index hides; it is demanded on the recorded verdict, and after a `code` review left open by a `security` review. Code; comments the review named go.
+- [x] Test: a session that did not set up a session `.git`, and a local model's, hands nothing in or back, whatever the work folder holds; history is not written into a linked folder. Code.
+- [x] Test: the runner's `fix` review shows a fix the writer's own index hides; it is demanded on the recorded verdict, and after a `code` review left open by a `security` review. Code; comments the review named go.
 - [ ] Test: the spec judge, the match and the clean-case check store their reason, and a reply without one stores nothing. Code.
 - [ ] Test: spec leaderboard rows within 0.3 tie and tokens decide, without a chain. Code.
 - [ ] README, one `fix` pass and the push.

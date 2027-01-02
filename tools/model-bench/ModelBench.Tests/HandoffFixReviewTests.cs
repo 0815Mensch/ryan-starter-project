@@ -1,3 +1,4 @@
+using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
@@ -129,6 +130,74 @@ public sealed class HandoffFixReviewTests
         Assert.Equal(new Ready(), result.Reply);
         Assert.Equal(nameof(ReviewVerdict.Unreadable), result.ReviewVerdict);
     }
+
+    [Theory]
+    [InlineData($"{MockReviewedRun.FindsFault}\nThat is all.")]
+    [InlineData("I could not finish the review.")]
+    public async Task Assert_the_runner_goes_by_the_verdict_recorded_for_the_pass(string review)
+    {
+        using MockReviewedRun run =
+            CreateFixingHandoff([AskForCode, Ready, Ready], review, MockReviewedRun.FindsNothing);
+
+        RunResult result = await run.RunToResultAsync();
+
+        Assert.Equal(["code", "fix"], result.ReviewKinds);
+    }
+
+    [Fact]
+    public async Task Assert_the_runners_review_shows_a_fix_that_the_writers_own_index_hides()
+    {
+        List<string> reviewed = [];
+        using MockReviewedRun run = CreateFixingHandoff(
+            [AskForCode, Ready, Ready],
+            MockReviewedRun.FindsFault,
+            MockReviewedRun.FindsNothing);
+        Action<SessionRequest> write = run.Write;
+        run.Write = request =>
+        {
+            RunGit(request, "update-index", "--skip-worktree", MockRepository.CodeFile);
+            write(request);
+        };
+        run.Review = request => reviewed.Add(RunGit(request, "show", "HEAD"));
+
+        await run.RunToResultAsync();
+
+        Assert.Contains($"+{FixLine}", reviewed[^1], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(MockReviewedRun.FindsNothing, MockReviewedRun.FindsFault)]
+    [InlineData(
+        "Verdict: Not clean, a secret is logged.",
+        $"{MockReviewedRun.FindsFault}\n\nVerdict: Not clean, a secret is logged.")]
+    public async Task Assert_findings_stay_open_over_a_security_review_until_a_fix_review_covers_them(
+        string security,
+        string covered)
+    {
+        using MockReviewedRun run = CreateHandoff(
+            Handoff,
+            [AskForCode, AskForSecurity, Ready, Ready],
+            MockReviewedRun.FindsFault,
+            security,
+            MockReviewedRun.FindsNothing);
+        int writerSessions = 0;
+        run.Write = request =>
+        {
+            writerSessions++;
+            string fix = writerSessions == 3 ? $"{FixLine}\n" : "";
+            File.AppendAllText(Path.Combine(request.Folder, MockRepository.CodeFile), fix);
+        };
+
+        RunResult result = await run.RunToResultAsync();
+
+        Assert.Equal(["code", "security", "fix"], result.ReviewKinds);
+        string prompt = run.ReviewerCalls.Last().Prompt;
+        Assert.Contains($"Findings: {covered}", prompt, StringComparison.Ordinal);
+        Assert.Contains("Push output: ../tmp/check.txt.", prompt, StringComparison.Ordinal);
+    }
+
+    private static string RunGit(SessionRequest request, params string[] arguments) =>
+        Git.Run(request.Folder, request.ExtraEnvironment, arguments);
 
     private static MockReviewedRun CreateFixingHandoff(string[] replies, params string[] reviews)
     {

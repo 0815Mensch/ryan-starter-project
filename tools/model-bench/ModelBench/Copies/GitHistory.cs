@@ -10,7 +10,8 @@ internal static class GitHistory
     public static void Replace(string repository, string with)
     {
         DirectoryInfo source = new DirectoryInfo(with);
-        if (!source.Exists || FileSystemEntries.IsLink(source.Attributes))
+        bool isLinked = new DirectoryInfo(repository).LinkTarget is not null;
+        if (isLinked || !source.Exists || FileSystemEntries.IsLink(source.Attributes))
         {
             return;
         }
@@ -32,7 +33,6 @@ internal static class GitHistory
         }
     }
 
-    // A branch may now be a file where the branches under it had a folder.
     private static void DeleteFoldersGone(string repository, string with)
     {
         IEnumerable<string> gone = Directory
