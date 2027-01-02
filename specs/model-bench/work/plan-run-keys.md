@@ -11,5 +11,5 @@ Files: `ModelBench/Running/RunKey.cs`, `ModelBench/Running/RunKeys.cs`, `spec-wr
 
 Steps:
 - [x] Slice 1
-- [ ] Slice 2
+- [x] Slice 2
 - [ ] Slice 3

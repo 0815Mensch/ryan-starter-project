@@ -43,10 +43,8 @@ public sealed record RunKey(string Ticket, string Shared)
 
     public static RunKey ForCase(RunKey run, ReviewCase reviewCase)
     {
-        string[] diffs = [.. reviewCase.Diffs.Select(diff => Convert.ToBase64String(File.ReadAllBytes(diff)))];
-        string? finalSpec = File.Exists(reviewCase.FinalSpecFile)
-            ? Convert.ToBase64String(File.ReadAllBytes(reviewCase.FinalSpecFile))
-            : null;
+        string[] diffs = [.. reviewCase.Diffs.Select(Encode)];
+        string? finalSpec = File.Exists(reviewCase.FinalSpecFile) ? Encode(reviewCase.FinalSpecFile) : null;
         return run with { Ticket = Hash(new CaseContent(run.Ticket, diffs) { FinalSpec = finalSpec }) };
     }
 
@@ -123,7 +121,15 @@ public sealed record RunKey(string Ticket, string Shared)
             : new[] { full }.Where(File.Exists);
         return files.Select(file => new KeyFile(
             Path: System.IO.Path.GetRelativePath(root, file).Replace('\\', '/'),
-            Content: Convert.ToBase64String(File.ReadAllBytes(file))));
+            Content: Encode(file)));
+    }
+
+    // CR LF counts as LF, as in the copy a model works in, so the checkout's line endings are no part of a key.
+    // Latin-1 gives every byte back as it was.
+    private static string Encode(string file)
+    {
+        string bytes = Encoding.Latin1.GetString(File.ReadAllBytes(file));
+        return Convert.ToBase64String(Encoding.Latin1.GetBytes(bytes.Replace("\r\n", "\n", StringComparison.Ordinal)));
     }
 
     private sealed record KeyFile(string Path, string Content);
