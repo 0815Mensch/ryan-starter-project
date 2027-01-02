@@ -110,7 +110,7 @@ internal sealed class ProxyTally(int contextSize)
                 IsPromptRefused = _usage.IsPromptRefused || answer.IsPromptRefused,
                 HasAnswered = _usage.HasAnswered || (answer.IsWhole && !answer.HasError && !answer.IsTooLong),
             };
-            CountErrorsInARow(answer);
+            RememberLastEnd(answer);
             if (answer.IsTooLong || answer.PromptTokens + answer.Output >= contextSize)
             {
                 Stop(ProxyStop.ContextLimit);
@@ -130,7 +130,7 @@ internal sealed class ProxyTally(int contextSize)
     {
         lock (_lock)
         {
-            _usage = _usage with { Stop = ProxyStop.Unreachable };
+            Stop(ProxyStop.Unreachable);
         }
     }
 
@@ -171,15 +171,12 @@ internal sealed class ProxyTally(int contextSize)
     private static string ReadString(JsonNode? node) =>
         node is JsonValue value && value.TryGetValue(out string? text) ? text : "";
 
-    private void CountErrorsInARow(ModelAnswer answer)
+    private void RememberLastEnd(ModelAnswer answer)
     {
-        if (answer.HasError)
+        if (answer.HasError || answer.IsWhole)
         {
-            _errorsInARow++;
-        }
-        else if (answer.IsWhole)
-        {
-            _errorsInARow = 0;
+            _errorsInARow = answer.HasError ? _errorsInARow + 1 : 0;
+            _usage = _usage with { HasCrashedLast = answer.IsCrash };
         }
     }
 

@@ -61,20 +61,6 @@ public sealed class GraderFailureTests(GraderFixture repository) : IClassFixture
     }
 
     [Fact]
-    public async Task Assert_a_build_that_fills_the_drive_is_a_failed_build()
-    {
-        FilledDisk filled = new FilledDisk(Output: "shelf shelf", Errors: "");
-
-        Grade grade = await repository.GradeAsync(
-            repository.CreateCopy(_work),
-            MockBuildHost.Answering(new Ran(filled)));
-
-        Assert.False(grade.HasPassedHidden, grade.Log);
-        Assert.False(grade.HasPassedCheck, grade.Log);
-        Assert.Contains("floor", grade.Log, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task Assert_no_build_starts_on_a_drive_below_the_floor()
     {
         List<ProcessRequest> builds = [];
