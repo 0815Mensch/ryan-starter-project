@@ -82,6 +82,11 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
 
     public bool StartsDiff => DiffFencePattern().IsMatch(Raw);
 
+    public bool IsField => FieldPattern().IsMatch(Raw);
+
+    public bool OpensAfter(ReviewLine diff) =>
+        StartsDiff || (Indent <= diff.Indent && OpeningFencePattern().IsMatch(Raw));
+
     public bool Closes(ReviewLine opening)
     {
         string mark = ClosingFencePattern().Match(Raw).Groups["mark"].Value;
@@ -264,6 +269,15 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
 
     [GeneratedRegex(@"^[ \t]*(?<mark>`{3,}|~{3,})[ \t]*$", Options)]
     private static partial Regex ClosingFencePattern();
+
+    [GeneratedRegex(@"^[ \t]*(`{3,}|~{3,})[ \t]*[a-z]", Options)]
+    private static partial Regex OpeningFencePattern();
+
+    [GeneratedRegex(
+        @"^[ \t]*" + ListMarker + @"[*_`]*(files?|lines?|where|location|place|what|problem|issue|description|details"
+        + @"|why|impact|reason|evidence|how|(suggested[ \t]+)?fix|suggestion)[*_`]*[ \t]*:",
+        Options)]
+    private static partial Regex FieldPattern();
 
     [GeneratedRegex(@"^[ \t]*\|", Options)]
     private static partial Regex TableRowPattern();

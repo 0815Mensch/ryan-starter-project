@@ -34,8 +34,8 @@ public static class ReviewFindings
 
     private static int FindLastOfDiff(ReviewLine[] lines, int start)
     {
-        int end = Array.FindIndex(lines, start + 1, line => line.StartsDiff || line.Closes(lines[start]));
-        if (end >= 0 && !lines[end].StartsDiff)
+        int end = Array.FindIndex(lines, start + 1, line => line.OpensAfter(lines[start]) || line.Closes(lines[start]));
+        if (end >= 0 && !lines[end].OpensAfter(lines[start]))
         {
             return end;
         }
@@ -44,7 +44,7 @@ public static class ReviewFindings
         return (nextFence < 0, nextFence == end) switch
         {
             (true, _) => start,
-            (_, true) => nextFence - 1,
+            (_, true) => start,
             _ => nextFence,
         };
     }
@@ -67,7 +67,6 @@ public static class ReviewFindings
 
         public void Add(ReviewLine read)
         {
-
             ReviewLine line = _part == AnswerPart.Other ? read.WithoutLooseForm() : read;
             if (_open?.TryContinue(line) != true)
             {
@@ -77,7 +76,11 @@ public static class ReviewFindings
             }
         }
 
-        public void AddDiffLine(ReviewLine line) => _open?.TryContinue(line.AsPlain());
+        public void AddDiffLine(ReviewLine line)
+        {
+            bool isContinued = _open?.TryContinue(line.AsPlain()) == true;
+            _unread.Add(line, !isContinued && line.Kind == LineKind.Finding);
+        }
 
         public Collected Finish()
         {
@@ -170,6 +173,7 @@ public static class ReviewFindings
             _section = section with { HasItem = true };
             int proseIndent = Math.Min(line.Indent, section.ProseIndent - 1);
             Open(section.Severity, line, line.Kind == LineKind.Item ? line.Indent : proseIndent);
+            _open?.TakeFieldsFrom(section.ProseIndent);
         }
 
         private void LeaveUnread(ReviewLine line)
@@ -282,7 +286,11 @@ public static class ReviewFindings
     {
         private readonly List<string> _lines = [start.Found, .. followers];
 
+        private int _fieldIndent = int.MaxValue;
+
         public int Indent { get; init; } = start.Indent;
+
+        public void TakeFieldsFrom(int indent) => _fieldIndent = indent;
 
         public bool TryContinue(ReviewLine line)
         {
@@ -304,6 +312,7 @@ public static class ReviewFindings
             _ when start.IsHeading => line.Kind != LineKind.Heading,
             LineKind.Blank => true,
             _ when line.Indent > Indent => true,
+            LineKind.Item when line.IsField => line.Indent >= _fieldIndent,
             LineKind.Plain => !string.IsNullOrWhiteSpace(_lines[^1]),
             _ => false,
         };
