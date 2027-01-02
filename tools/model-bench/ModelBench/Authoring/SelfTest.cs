@@ -238,7 +238,23 @@ public enum FailedBy
 public static class ReviewTickets
 {
     public static readonly IReadOnlyList<string> Names =
-        ["1-1-due-day-fee", "1-2-search-capitals", "1-3-returned-tool", "3-3-loan-limit"];
+    [
+        "1-1-due-day-fee",
+        "1-2-search-capitals",
+        "1-3-returned-tool",
+        "2-1-opening-hours",
+        "2-2-closed-days",
+        "2-3-grace-and-cap",
+        "3-1-tool-condition",
+        "3-2-member-discount",
+        "3-3-loan-limit",
+        "4-1-reservation-queue",
+        "4-2-safe-save",
+        "4-3-reminders",
+        "5-1-charged-twice",
+        "5-2-reservations-vanish",
+        "5-3-overdue-midnight",
+    ];
 
     public static bool Includes(Ticket ticket) => Names.Contains(ticket.Name, StringComparer.Ordinal);
 }

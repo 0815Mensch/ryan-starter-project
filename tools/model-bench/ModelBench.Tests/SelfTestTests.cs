@@ -11,6 +11,25 @@ public sealed class SelfTestTests : IDisposable
 
     private readonly StringWriter _log = new StringWriter();
 
+    public static TheoryData<string> BenchTickets =>
+    [
+        "1-1-due-day-fee",
+        "1-2-search-capitals",
+        "1-3-returned-tool",
+        "2-1-opening-hours",
+        "2-2-closed-days",
+        "2-3-grace-and-cap",
+        "3-1-tool-condition",
+        "3-2-member-discount",
+        "3-3-loan-limit",
+        "4-1-reservation-queue",
+        "4-2-safe-save",
+        "4-3-reminders",
+        "5-1-charged-twice",
+        "5-2-reservations-vanish",
+        "5-3-overdue-midnight",
+    ];
+
     public void Dispose()
     {
         _repository.Dispose();
@@ -156,21 +175,15 @@ public sealed class SelfTestTests : IDisposable
     }
 
     [Theory]
-    [InlineData("1-1-due-day-fee", true)]
-    [InlineData("1-2-search-capitals", true)]
-    [InlineData("1-3-returned-tool", true)]
-    [InlineData("3-3-loan-limit", true)]
-    [InlineData("2-1-opening-hours", false)]
-    [InlineData("3-1-tool-condition", false)]
-    [InlineData("4-1-reservation-queue", false)]
-    public async Task Assert_review_cases_are_needed_for_the_review_tickets_only(string name, bool needsCases)
+    [MemberData(nameof(BenchTickets))]
+    public async Task Assert_a_ticket_of_every_tier_is_not_ready_without_review_cases(string name)
     {
         _repository.AddTicket(name);
         Ticket ticket = Assert.Single(Ticket.Find([name], _repository.Files.BenchFolder));
 
         SelfTestResult result = await CreateSelfTest(new MockTicketBuilds()).RunAsync(ticket);
 
-        Assert.Equal(needsCases, result is NotReady);
+        AssertNotReady("planted-1 and planted-2", result);
     }
 
     [Theory]
@@ -329,10 +342,7 @@ public sealed class SelfTestTests : IDisposable
     }
 
     [Theory]
-    [InlineData("1-1-due-day-fee")]
-    [InlineData("1-2-search-capitals")]
-    [InlineData("1-3-returned-tool")]
-    [InlineData("3-3-loan-limit")]
+    [MemberData(nameof(BenchTickets))]
     public async Task Assert_a_review_ticket_without_planted_specs_is_not_ready(string name)
     {
         _repository.AddTicket(name);
