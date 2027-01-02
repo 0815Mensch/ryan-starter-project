@@ -11,14 +11,14 @@ index fde113e..cd5918a 100644
          return isAdded ? new ReserveResult.Reserved() : new ReserveResult.AlreadyReserved();
      }
 diff --git a/tests/Toolshed.Tests/CollectDaysTests.cs b/tests/Toolshed.Tests/CollectDaysTests.cs
-index dd70eaf..964bae5 100644
+index dd70eaf..2e36167 100644
 --- a/tests/Toolshed.Tests/CollectDaysTests.cs
 +++ b/tests/Toolshed.Tests/CollectDaysTests.cs
 @@ -139,6 +139,7 @@ public class CollectDaysTests
      public void Assert_a_member_whose_place_ran_out_rejoins_at_the_end()
      {
          _drill.ReturnFromDanWithAdaAndBenWaiting();
-+        _drill.FindFirst(After.FirstDayOfSecond);
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(After.FirstDayOfSecond));
  
          ReserveResult result = _drill.Reserve(LendingFixture.AdaId, After.FirstDayOfSecond);
  
@@ -26,7 +26,7 @@ index dd70eaf..964bae5 100644
          _drill.Borrow(LendingFixture.DanId, Today);
          _drill.Reserve(LendingFixture.AdaId, Today);
          _drill.ReturnAtDesk(ReturnDay);
-+        _drill.FindFirst(After.FirstDayOfSecond);
++        Assert.Null(_drill.FindFirst(After.FirstDayOfSecond));
  
          ReserveResult result = _drill.Reserve(memberId, After.FirstDayOfSecond);
  
