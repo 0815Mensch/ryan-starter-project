@@ -1,5 +1,5 @@
 diff --git a/src/Toolshed/ShedStore.cs b/src/Toolshed/ShedStore.cs
-index 1216d40..53bee49 100644
+index 1216d40..f033bd5 100644
 --- a/src/Toolshed/ShedStore.cs
 +++ b/src/Toolshed/ShedStore.cs
 @@ -40,7 +40,7 @@ public class ShedStore
@@ -11,15 +11,18 @@ index 1216d40..53bee49 100644
              Loans: [.. file.Loans.Select(ToLoan)]);
      }
  
-@@ -77,9 +77,14 @@ public class ShedStore
+@@ -77,9 +77,17 @@ public class ShedStore
  
      private static ShedFile ToFile(ShedState state) => new(
          Tools: [.. state.Tools],
 -        Members: [.. state.Members],
-+        Members: [.. state.Members.Select(ToStoredMember)],
++        Members: [.. state.Members.Select(member => ToStoredMember(member, state.Loans))],
          Loans: [.. state.Loans.Select(ToStored)]);
  
-+    private static StoredMember ToStoredMember(Member member) => new(Id: member.Id, Name: member.Name);
++    private static StoredMember ToStoredMember(Member member, IReadOnlyList<Loan> loans) => new(
++        Id: member.Id,
++        Name: member.Name,
++        HasDiscount: member.HasDiscount && loans.Any(loan => loan.MemberId == member.Id));
 +
 +    private static Member ToMember(StoredMember stored) =>
 +        new(Id: stored.Id, Name: stored.Name, HasDiscount: stored.HasDiscount);
@@ -27,7 +30,7 @@ index 1216d40..53bee49 100644
      private static StoredLoan ToStored(Loan loan) => new(
          ToolId: loan.ToolId,
          MemberId: loan.MemberId,
-@@ -103,7 +108,9 @@ public class ShedStore
+@@ -103,7 +111,9 @@ public class ShedStore
          });
  }
  
@@ -39,21 +42,22 @@ index 1216d40..53bee49 100644
  internal sealed record StoredLoan(
      string ToolId,
 diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
-index b55a6b8..95efb97 100644
+index b55a6b8..b6255b0 100644
 --- a/tests/Toolshed.Tests/ShedStoreTests.cs
 +++ b/tests/Toolshed.Tests/ShedStoreTests.cs
-@@ -39,11 +39,11 @@ public sealed class ShedStoreTests : IDisposable
+@@ -39,7 +39,14 @@ public sealed class ShedStoreTests : IDisposable
      {
          ShedStore store = new ShedStore(_path);
  
 -        store.Save(new ShedState(Tools: [], Members: [LendingFixture.Cleo], Loans: []));
-+        store.Save(new ShedState(Tools: [], Members: [LendingFixture.Ada], Loans: []));
++        Loan loan = new Loan(
++            ToolId: LendingFixture.DrillId,
++            MemberId: LendingFixture.CleoId,
++            Borrowed: LendingFixture.StartDay,
++            Due: LendingFixture.StartDay.AddDays(LoanRegister.LoanDays),
++            State: new ReturnState.Open());
++
++        store.Save(new ShedState(Tools: [], Members: [LendingFixture.Cleo], Loans: [loan]));
          ShedState loaded = store.Load();
  
--        Member cleo = Assert.Single(loaded.Members);
--        Assert.True(cleo.HasDiscount);
-+        Member ada = Assert.Single(loaded.Members);
-+        Assert.False(ada.HasDiscount);
-     }
- 
-     [Fact]
+         Member cleo = Assert.Single(loaded.Members);

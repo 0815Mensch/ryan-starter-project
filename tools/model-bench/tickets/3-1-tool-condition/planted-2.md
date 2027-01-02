@@ -1,1 +1,1 @@
-A shed file written before conditions existed is refused as broken when it holds a tool, instead of loading every tool as Good.
+A tool in a shed file written before conditions existed is loaded as worn instead of good.

@@ -44,8 +44,21 @@ index 1216d40..e610e9b 100644
  
  internal sealed record StoredLoan(
      string ToolId,
+diff --git a/src/Toolshed/ToolCondition.cs b/src/Toolshed/ToolCondition.cs
+index 9c0bdf7..1fb7b09 100644
+--- a/src/Toolshed/ToolCondition.cs
++++ b/src/Toolshed/ToolCondition.cs
+@@ -1,8 +1,5 @@
+-using System.Text.Json.Serialization;
+-
+ namespace Toolshed;
+ 
+-[JsonConverter(typeof(JsonStringEnumConverter<ToolCondition>))]
+ public enum ToolCondition
+ {
+     Good,
 diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
-index 2ab9faa..8ba8313 100644
+index 2ab9faa..d7e123b 100644
 --- a/tests/Toolshed.Tests/ShedStoreTests.cs
 +++ b/tests/Toolshed.Tests/ShedStoreTests.cs
 @@ -3,7 +3,7 @@ namespace Toolshed.Tests;
@@ -74,7 +87,7 @@ index 2ab9faa..8ba8313 100644
      {
          File.WriteAllText(_path, FileWithDamagedSander);
  
-@@ -149,7 +148,11 @@ public sealed class ShedStoreTests : IDisposable
+@@ -149,7 +148,12 @@ public sealed class ShedStoreTests : IDisposable
              State: new ReturnState.ReturnedOn(Today.AddDays(LendingFixture.ThreeDays)));
  
          return new ShedState(
@@ -82,6 +95,7 @@ index 2ab9faa..8ba8313 100644
 +            Tools:
 +            [
 +                new Tool(Id: LendingFixture.DrillId, Name: "Cordless Drill"),
++                new Tool(Id: LendingFixture.LadderId, Name: "Folding Ladder"),
 +                new Tool(Id: LendingFixture.DamagedSanderId, Name: "Belt Sander", Condition: ToolCondition.Damaged),
 +            ],
              Members:
