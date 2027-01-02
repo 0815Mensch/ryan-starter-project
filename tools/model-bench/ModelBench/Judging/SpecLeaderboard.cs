@@ -32,7 +32,7 @@ public static class SpecLeaderboard
             : string.Join(
                 "\n\n",
                 Heading,
-                FormatTable(Headers, Rank(rows)),
+                FormatTable(Headers, Rank(rows, runsPerSetup)),
                 SayApprovedMean(inputs));
     }
 
@@ -51,14 +51,17 @@ public static class SpecLeaderboard
                 .Sum(run => scores[run].Spec.Mean)),
             Tokens: runs.SelectMany(run => run.Usage).Sum(usage => usage.Tokens.CountAll()));
 
-    private static string[][] Rank(IReadOnlyList<Row> byName)
+    private static string[][] Rank(IReadOnlyList<Row> byName, int runsPerSetup)
     {
         ILookup<bool, Row> isRanked = byName.ToLookup(row => row.IsRanked);
         return
         [
-            .. isRanked[true]
-                .OrderByDescending(row => row.Points)
-                .ThenBy(row => row.Tokens)
+            .. ScoreTies.Split(isRanked[true], row => row.Points, runsPerSetup)
+                .SelectMany(tied => tied
+                    .OrderBy(row => row.Tokens)
+                    .ThenBy(row => row.Key.Setup, StringComparer.Ordinal)
+                    .ThenBy(row => row.Key.Place)
+                    .ThenBy(row => row.Key.Shared, StringComparer.Ordinal))
                 .Select((row, index) => FormatCells(row, rank: Format(index + 1), meanScore: row.FormatMeanScore())),
             .. isRanked[false].Select(row => FormatCells(row, rank: NoValue, meanScore: NoValue)),
         ];

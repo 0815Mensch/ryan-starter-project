@@ -27,6 +27,8 @@ public sealed partial class CleanFindingChecksTests : IDisposable
 
     private string _answer = "1: yes";
 
+    private Func<string, string> _explain = MockJudgeSessions.AddReasons;
+
     public CleanFindingChecksTests()
     {
         _ticket = _repository.AddPlantedChanges(MockRepository.TicketName);
@@ -36,7 +38,7 @@ public sealed partial class CleanFindingChecksTests : IDisposable
         LaunchSurface lists = MockLaunch.Expect(LaunchMode.Judging);
         _sessions = new MockSessions(_ =>
         {
-            Finished answer = MockReviewedRun.Finish(session: "judge", model: _judgeModel, reply: _answer);
+            Finished answer = MockReviewedRun.Finish(session: "judge", model: _judgeModel, reply: _explain(_answer));
             return answer with { Output = MockLaunch.NameMissingLists(answer.Output, lists) };
         });
     }

@@ -15,9 +15,8 @@ public sealed record ShellWrapper(IReadOnlyList<string> Words)
         "Each of your shell commands runs in a new sandbox without a network. It starts in your folder. What it writes "
         + "there, in `../origin.git` and in the temporary folder `../tmp`, which `TMPDIR` names, is kept. `/tmp` is "
         + "empty when it starts and gone when it ends, and your file tools do not see it. `git commit`, `fetch`, "
-        + "`clone` and `push` to `origin` work. `.claude`, `.githooks`, the root's `tools/` and git's settings and "
-        + "hooks cannot be changed: a line that git could not write its config file is no failure. Symbolic links "
-        + "cannot be made.\n\n";
+        + "`clone` and `push` to `origin` work. `.claude`, `.githooks`, the root's `tools/` and git's hooks cannot "
+        + "be changed. Symbolic links cannot be made.\n\n";
 
     public bool KeepsWorkFolder { get; init; }
 

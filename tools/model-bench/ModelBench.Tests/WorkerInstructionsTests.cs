@@ -8,9 +8,18 @@ public sealed class WorkerInstructionsTests
 {
     private const string Keep = "## Keep calls small";
 
+    private const string AskedLine =
+        "- Send no messages. Your last turn ends as your first message asks, and nothing follows it.";
+
     public static TheoryData<string> Broken => new TheoryData<string>(
-        Lines("# Agent instructions", "", "## Keep calls small", "", "- Read only what you need."),
-        Lines(MockRepository.InstructionsStartLine, "", MockRepository.InstructionsStartLine, "", Keep),
+        Lines("# Agent instructions", "", Keep, "", MockRepository.LastLineBullet),
+        Lines(
+            MockRepository.InstructionsStartLine,
+            "",
+            MockRepository.InstructionsStartLine,
+            "",
+            Keep,
+            MockRepository.LastLineBullet),
         Lines(
             MockRepository.InstructionsStartLine,
             "",
@@ -18,7 +27,15 @@ public sealed class WorkerInstructionsTests
             "",
             "## First session (again)",
             "",
-            Keep));
+            Keep,
+            MockRepository.LastLineBullet),
+        Lines(MockRepository.InstructionsStartLine, "", Keep),
+        Lines(
+            MockRepository.InstructionsStartLine,
+            "",
+            Keep,
+            MockRepository.LastLineBullet,
+            MockRepository.LastLineBullet));
 
     [Fact]
     public void Assert_the_start_line_and_the_first_session_go_and_the_rest_stays()
@@ -33,7 +50,9 @@ public sealed class WorkerInstructionsTests
                 "",
                 Keep,
                 "",
-                "- Every call re-reads the whole context, so read only the part of a file you need."),
+                "- Every call re-reads the whole context, so read only the part of a file you need.",
+                "",
+                AskedLine),
             stripped);
     }
 
@@ -47,10 +66,10 @@ public sealed class WorkerInstructionsTests
             "",
             Keep,
             "",
-            "- Read only what you need.");
+            MockRepository.LastLineBullet);
 
         Assert.Equal(
-            Lines("# Agent instructions", "", Keep, "", "- Read only what you need."),
+            Lines("# Agent instructions", "", Keep, "", AskedLine),
             WorkerInstructions.Strip(text));
     }
 
@@ -58,14 +77,14 @@ public sealed class WorkerInstructionsTests
     public void Assert_line_ends_come_out_as_lf()
     {
         string start = MockRepository.InstructionsStartLine;
-        string text = $"# Agent instructions\r\n\r\n{start}\r\n\r\n{Keep}\r\n";
+        string text = $"# Agent instructions\r\n\r\n{start}\r\n\r\n{MockRepository.LastLineBullet}\r\n";
 
-        Assert.Equal($"# Agent instructions\n\n{Keep}\n", WorkerInstructions.Strip(text));
+        Assert.Equal($"# Agent instructions\n\n{AskedLine}\n", WorkerInstructions.Strip(text));
     }
 
     [Theory]
     [MemberData(nameof(Broken))]
-    public void Assert_a_file_without_the_start_line_once_or_the_section_at_most_once_fails_loudly(string text)
+    public void Assert_a_file_without_a_needed_line_once_or_with_two_first_sessions_fails_loudly(string text)
     {
         Assert.Throws<InvalidOperationException>(() => WorkerInstructions.Strip(text));
     }
@@ -79,6 +98,21 @@ public sealed class WorkerInstructionsTests
         string stripped = WorkerInstructions.Strip(real);
 
         Assert.DoesNotContain("\"Start as master session", stripped, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_the_real_agents_file_asks_for_no_reply_of_its_own()
+    {
+        RepositoryFiles files = new RepositoryFiles(Fixture.Locate("../../../.."));
+        string real = File.ReadAllText(Path.Combine(files.Root, WorkerInstructions.FileName));
+
+        string stripped = WorkerInstructions.Strip(real);
+
+        Assert.DoesNotContain("READY <PR URL>", stripped, StringComparison.Ordinal);
+        Assert.Contains(
+            "Your last turn ends as your first message asks, and nothing follows it.",
+            stripped,
+            StringComparison.Ordinal);
     }
 
     private static string Lines(params string[] lines) => string.Concat(lines.Select(line => line + "\n"));

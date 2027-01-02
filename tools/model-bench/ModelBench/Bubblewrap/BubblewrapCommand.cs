@@ -78,7 +78,7 @@ public sealed record BubblewrapCommand(string PackageFolder)
             .. SystemFolders,
             "--ro-bind", PackageFolder, PackagesInside,
             .. Git.ListSettingsFiles(workFolder).SelectMany(file => new[] { "--ro-bind", file, file }),
-            .. folders.Writable.SelectMany(path => new[] { "--bind", path, path }),
+            .. folders.Writable.SelectMany(path => new[] { "--bind", folders.SourceOf(path), path }),
             .. folders.Protected.SelectMany(path => new[] { "--ro-bind", path, path }),
             .. KeyLists.Where(File.Exists).SelectMany(list => new[] { "--ro-bind", "/dev/null", list }),
             .. ReadOnlyFolders,
