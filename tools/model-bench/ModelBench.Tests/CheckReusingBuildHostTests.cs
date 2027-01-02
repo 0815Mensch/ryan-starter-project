@@ -93,6 +93,18 @@ public sealed class CheckReusingBuildHostTests : IDisposable
         Assert.Equal(2, _built.Count);
     }
 
+    [Fact]
+    public async Task Assert_a_build_with_a_sign_of_trouble_of_the_computer_is_run_again()
+    {
+        CheckReusingBuildHost host = CreateHost(new Ran(new Finished(ExitCode: 1, Output: "Killed", Errors: "")));
+        string copy = WriteCopy("first", Menu, "soup");
+
+        await CheckAsync(host, copy);
+        await CheckAsync(host, copy);
+
+        Assert.Equal(2, _built.Count);
+    }
+
     private CheckReusingBuildHost CreateHost() =>
         CreateHost(new Ran(new Finished(ExitCode: 1, Output: "a red test", Errors: "")));
 

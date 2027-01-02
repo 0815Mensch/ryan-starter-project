@@ -142,6 +142,7 @@ starter_tool_tests='jira pr-status check-open-prs wait-job tool-folders'
   expect_due_for tools/pr-status/PrStatus.cs model-bench pr-status tool-folders
   expect_due_for tools/check-open-prs/TreeCheck.cs check-open-prs tool-folders
   expect_due_for tools/wait-job/WaitJob.cs model-bench wait-job
+  expect_due_for tools/fix-check/WordForWord.cs model-bench
   expect_due_for tests/Starter.Tests/JiraReadTests.cs $starter_tool_tests
   expect_due_for .claude/skills/debugging/SKILL.md model-bench tool-folders
   expect_due_for skills/debugging/SKILL.md tool-folders

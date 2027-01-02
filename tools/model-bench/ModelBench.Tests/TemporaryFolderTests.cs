@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using ModelBench.Copies;
 
 namespace ModelBench.Tests;
@@ -23,6 +24,20 @@ public sealed class TemporaryFolderTests : IDisposable
         string file = Path.Combine(_folder.Path, "objects", "ab", "cdef");
         TestFile.Write(path: file, text: AnyText);
         File.SetAttributes(file, FileAttributes.ReadOnly);
+
+        TemporaryFolder.Empty(_folder.Path);
+
+        AssertIsEmpty(_folder.Path);
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public void Assert_emptying_removes_a_folder_closed_to_its_owner()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no modes of folders.");
+        string closed = Path.Combine(_folder.Path, "closed");
+        TestFile.Write(path: Path.Combine(closed, "large.bin"), text: AnyText);
+        File.SetUnixFileMode(closed, UnixFileMode.None);
 
         TemporaryFolder.Empty(_folder.Path);
 
