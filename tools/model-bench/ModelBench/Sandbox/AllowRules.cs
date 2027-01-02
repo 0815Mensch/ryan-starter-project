@@ -5,6 +5,8 @@ namespace ModelBench.Sandbox;
 public abstract record AllowRules
 {
     private const string ResourcesProperty = "resources";
+    private const string ProvenanceProperty = "provenance";
+    private const string CreatedViaProperty = "created_via";
 
     private static readonly HashSet<string> Containers =
         new HashSet<string>(["policies", "rules"], StringComparer.OrdinalIgnoreCase);
@@ -30,6 +32,10 @@ public abstract record AllowRules
             "created_at",
             "updated_at",
         ],
+        StringComparer.OrdinalIgnoreCase);
+
+    private static readonly HashSet<string> SingleValueDescriptions = new HashSet<string>(
+        ["scope", "resource_type", "layer", "editable"],
         StringComparer.OrdinalIgnoreCase);
 
     public static AllowRules Read(string json)
@@ -69,8 +75,19 @@ public abstract record AllowRules
         _ when Containers.Contains(property.Name) => ListParts(property.Value),
         _ when IsResources(property) => ListResources(property.Value),
         _ when Descriptions.Contains(property.Name) && IsPlainOrPlainList(property.Value) => [],
+        _ when SingleValueDescriptions.Contains(property.Name) && IsPlain(property.Value) => [],
+        _ when IsProvenance(property) => [],
         _ => [new UnknownPart(property.ToString())],
     };
+
+    private static bool IsProvenance(JsonProperty property) =>
+        property.Name.Equals(ProvenanceProperty, StringComparison.OrdinalIgnoreCase)
+        && property.Value.ValueKind == JsonValueKind.Object
+        && property.Value.EnumerateObject().All(IsCreatedVia);
+
+    private static bool IsCreatedVia(JsonProperty property) =>
+        property.Name.Equals(CreatedViaProperty, StringComparison.OrdinalIgnoreCase)
+        && property.Value.ValueKind == JsonValueKind.String;
 
     private static bool IsPlainOrPlainList(JsonElement value) =>
         value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().All(IsPlain) : IsPlain(value);
