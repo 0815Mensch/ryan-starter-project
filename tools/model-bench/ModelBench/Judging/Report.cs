@@ -168,6 +168,7 @@ public static class Report
                 "## Tokens per review",
                 CostNote,
                 FormatTable(ReviewTokenColumns, rows.SelectMany(SumTokens)),
+                .. UnreadFindings.Say(reviews),
             ];
     }
 

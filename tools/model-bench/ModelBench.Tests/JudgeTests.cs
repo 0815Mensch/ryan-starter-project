@@ -184,6 +184,8 @@ public sealed partial class JudgeTests : IDisposable
     [InlineData("A: 4 - fine")]
     [InlineData("A: 4 - fine\nB: 4 - fine\nB: 2 - odd")]
     [InlineData("A: 4 - fine\nB: 6 - fine")]
+    [InlineData("A: 4 - fine\nB: 4.5 - fine")]
+    [InlineData("A: 4 - fine\n**B:** 4-5 - fine")]
     [InlineData("A: 4 - fine\nC: 4 - fine")]
     [InlineData("A: 4\nB: 4")]
     [InlineData("A: 4 - fine\nB: 4")]
