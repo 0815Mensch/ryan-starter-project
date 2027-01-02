@@ -1,5 +1,5 @@
 diff --git a/src/Toolshed/ReturnDesk.cs b/src/Toolshed/ReturnDesk.cs
-index 10c6b61..ef106df 100644
+index 10c6b61..580e531 100644
 --- a/src/Toolshed/ReturnDesk.cs
 +++ b/src/Toolshed/ReturnDesk.cs
 @@ -7,11 +7,12 @@ public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
@@ -11,33 +11,210 @@ index 10c6b61..ef106df 100644
 +        if (result is ReturnResult.Returned returned)
          {
 -            fees.Charge(latest.MemberId, LateFee.Cents(latest.Due, today));
-+            fees.Charge(returned.Loan.MemberId, LateFee.Cents(returned.Loan.Due, today));
++            fees.Charge(returned.Loan.MemberId, LateFee.Cents(due: returned.Loan.Due, returned: today));
          }
  
 -        return loans.Return(toolId, today);
 +        return result;
      }
  }
+diff --git a/tests/Toolshed.Tests/LendingFixture.cs b/tests/Toolshed.Tests/LendingFixture.cs
+index 8d1e49e..58dd8ed 100644
+--- a/tests/Toolshed.Tests/LendingFixture.cs
++++ b/tests/Toolshed.Tests/LendingFixture.cs
+@@ -8,9 +8,11 @@ public static class LendingFixture
+     public const string BenId = "member-2";
+     public const string UnknownToolId = "saw-9";
+     public const string UnknownMemberId = "member-9";
++    public const int SameDay = 0;
+     public const int ThreeDays = 3;
+     public const int ThreeDaysLateCents = 150;
+     public const int NoOpenLoans = 0;
++    public const int NoFeeCents = 0;
+ 
+     public static readonly DateOnly StartDay = new DateOnly(year: 2026, month: 3, day: 2);
+ 
+@@ -33,11 +35,15 @@ public static class LendingFixture
+     public static ReservationBook CreateReservations(ToolCatalogue catalogue, MemberList members) =>
+         new ReservationBook(catalogue, members, countOpenLoans: _ => NoOpenLoans);
+ 
+-    public static LoanRegister CreateRegister() => CreateRegister(CreateMembers());
++    public static ReservationBook CreateReservations(MemberList members) =>
++        CreateReservations(CreateCatalogue(), members);
+ 
+-    public static LoanRegister CreateRegister(MemberList members)
++    public static LoanRegister CreateRegister()
+     {
+-        ToolCatalogue catalogue = CreateCatalogue();
+-        return new LoanRegister(catalogue, members, CreateReservations(catalogue, members));
++        MemberList members = CreateMembers();
++        return CreateRegister(members, CreateReservations(members));
+     }
++
++    public static LoanRegister CreateRegister(MemberList members, ReservationBook reservations) =>
++        new LoanRegister(CreateCatalogue(), members, reservations);
+ }
 diff --git a/tests/Toolshed.Tests/ReturnDeskTests.cs b/tests/Toolshed.Tests/ReturnDeskTests.cs
-index 5d53877..062861f 100644
+index 5d53877..1648997 100644
 --- a/tests/Toolshed.Tests/ReturnDeskTests.cs
 +++ b/tests/Toolshed.Tests/ReturnDeskTests.cs
-@@ -26,6 +26,18 @@ public class ReturnDeskTests
-         Assert.Equal(LendingFixture.ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.AdaId));
+@@ -3,15 +3,19 @@ namespace Toolshed.Tests;
+ public class ReturnDeskTests
+ {
+     private static readonly DateOnly Today = LendingFixture.StartDay;
++    private static readonly DateOnly Due = Today.AddDays(LoanRegister.LoanDays);
++    private static readonly DateOnly ThreeDaysLate = Due.AddDays(LendingFixture.ThreeDays);
+ 
+     private readonly FeeLedger _fees = new FeeLedger();
+     private readonly MemberList _members = LendingFixture.CreateMembers();
++    private readonly ReservationBook _reservations;
+     private readonly LoanRegister _loans;
+     private readonly ReturnDesk _desk;
+ 
+     public ReturnDeskTests()
+     {
+-        _loans = LendingFixture.CreateRegister(_members);
++        _reservations = LendingFixture.CreateReservations(_members);
++        _loans = LendingFixture.CreateRegister(_members, _reservations);
+         _desk = new ReturnDesk(_loans, _fees, _members);
      }
  
+@@ -19,9 +23,8 @@ public class ReturnDeskTests
+     public void Assert_a_late_return_is_charged()
+     {
+         _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
+-        DateOnly due = Today.AddDays(LoanRegister.LoanDays);
+ 
+-        _desk.Return(LendingFixture.DrillId, due.AddDays(LendingFixture.ThreeDays));
++        _desk.Return(LendingFixture.DrillId, ThreeDaysLate);
+ 
+         Assert.Equal(LendingFixture.ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.AdaId));
+     }
+@@ -31,13 +34,124 @@ public class ReturnDeskTests
+     {
+         _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
+         _loans.Borrow(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId, Today);
+-        DateOnly returnDay = Today.AddDays(LoanRegister.LoanDays + LendingFixture.ThreeDays);
+ 
+-        _desk.Return(LendingFixture.DrillId, returnDay);
+-        _desk.Return(LendingFixture.LadderId, returnDay);
++        _desk.Return(LendingFixture.DrillId, ThreeDaysLate);
++        _desk.Return(LendingFixture.LadderId, ThreeDaysLate);
+ 
+         Assert.Equal(
+             LendingFixture.ThreeDaysLateCents + LendingFixture.ThreeDaysLateCents,
+             _fees.BalanceCents(LendingFixture.AdaId));
+     }
++
++    [Theory]
++    [InlineData(LendingFixture.DrillId, LendingFixture.SameDay)]
++    [InlineData(LendingFixture.DrillId, LendingFixture.ThreeDays)]
++    [InlineData(LendingFixture.LadderId, LendingFixture.SameDay)]
++    [InlineData(LendingFixture.LadderId, LendingFixture.ThreeDays)]
++    public void Assert_no_later_action_charges_a_charged_loan_again(string toolId, int daysAfterTheCharge)
++    {
++        DateOnly dayOfActions = ThreeDaysLate.AddDays(daysAfterTheCharge);
++        _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
++        _desk.Return(LendingFixture.DrillId, ThreeDaysLate);
++
++        AssertActionsAreRefused(toolId, dayOfActions);
++        AssertBenReservesBorrowsAndReturns(toolId, dayOfActions);
++
++        Assert.Equal(LendingFixture.ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.AdaId));
++        Assert.Equal(LendingFixture.NoFeeCents, _fees.BalanceCents(LendingFixture.BenId));
++    }
++
 +    [Fact]
-+    public void Assert_a_second_return_charges_nothing()
++    public void Assert_a_return_on_the_due_day_is_not_charged()
 +    {
 +        _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
-+        DateOnly returnDay = Today.AddDays(LoanRegister.LoanDays + LendingFixture.ThreeDays);
-+        _desk.Return(LendingFixture.DrillId, returnDay);
 +
-+        _desk.Return(LendingFixture.DrillId, returnDay);
++        _desk.Return(LendingFixture.DrillId, Due);
++
++        Assert.Equal(LendingFixture.NoFeeCents, _fees.BalanceCents(LendingFixture.AdaId));
++    }
++
++    [Theory]
++    [InlineData(LendingFixture.DrillId)]
++    [InlineData(LendingFixture.LadderId)]
++    public void Assert_no_later_action_charges_a_loan_returned_on_time(string toolId)
++    {
++        _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
++        _desk.Return(LendingFixture.DrillId, Due);
++
++        AssertActionsAreRefused(toolId, ThreeDaysLate);
++        AssertBenReservesBorrowsAndReturns(toolId, ThreeDaysLate);
++
++        Assert.Equal(LendingFixture.NoFeeCents, _fees.BalanceCents(LendingFixture.AdaId));
++    }
++
++    [Fact]
++    public void Assert_a_new_loan_of_a_charged_tool_is_charged_to_its_own_borrower()
++    {
++        _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
++        _desk.Return(LendingFixture.DrillId, ThreeDaysLate);
++        _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.BenId, ThreeDaysLate);
++        DateOnly dueOfNewLoan = ThreeDaysLate.AddDays(LoanRegister.LoanDays);
++
++        _desk.Return(LendingFixture.DrillId, dueOfNewLoan.AddDays(LendingFixture.ThreeDays));
++
++        Assert.Equal(LendingFixture.ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.BenId));
++        Assert.Equal(LendingFixture.ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.AdaId));
++    }
++
++    [Fact]
++    public void Assert_a_new_loan_after_a_return_on_time_is_charged()
++    {
++        _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
++        _desk.Return(LendingFixture.DrillId, Due);
++        _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Due);
++        DateOnly dueOfNewLoan = Due.AddDays(LoanRegister.LoanDays);
++
++        _desk.Return(LendingFixture.DrillId, dueOfNewLoan.AddDays(LendingFixture.ThreeDays));
 +
 +        Assert.Equal(LendingFixture.ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.AdaId));
 +    }
 +
-     [Fact]
-     public void Assert_two_late_returns_add_up()
-     {
++    [Theory]
++    [InlineData(LendingFixture.DrillId)]
++    [InlineData(LendingFixture.LadderId)]
++    public void Assert_a_loan_restored_as_returned_is_not_charged(string toolId)
++    {
++        _loans.Restore(new Loan(
++            ToolId: LendingFixture.DrillId,
++            MemberId: LendingFixture.AdaId,
++            Borrowed: Today,
++            Due: Due,
++            State: new ReturnState.ReturnedOn(ThreeDaysLate)));
++
++        AssertActionsAreRefused(toolId, ThreeDaysLate);
++        AssertBenReservesBorrowsAndReturns(toolId, ThreeDaysLate);
++
++        Assert.Equal(LendingFixture.NoFeeCents, _fees.BalanceCents(LendingFixture.AdaId));
++    }
++
++    private void AssertActionsAreRefused(string toolId, DateOnly day)
++    {
++        ReturnResult refusedReturn = _desk.Return(toolId, day);
++        ReserveResult refusedReservation = _reservations.Reserve(
++            toolId: toolId,
++            memberId: LendingFixture.UnknownMemberId,
++            day);
++        BorrowResult refusedBorrow = _loans.Borrow(toolId: toolId, memberId: LendingFixture.UnknownMemberId, day);
++
++        Assert.IsType<ReturnResult.NotOnLoan>(refusedReturn);
++        Assert.IsType<ReserveResult.MemberUnknown>(refusedReservation);
++        Assert.IsType<BorrowResult.MemberUnknown>(refusedBorrow);
++    }
++
++    private void AssertBenReservesBorrowsAndReturns(string toolId, DateOnly day)
++    {
++        ReserveResult reserved = _reservations.Reserve(toolId: toolId, memberId: LendingFixture.BenId, day);
++        BorrowResult borrowed = _loans.Borrow(toolId: toolId, memberId: LendingFixture.BenId, day);
++        ReturnResult returned = _desk.Return(toolId, day);
++
++        Assert.IsType<ReserveResult.Reserved>(reserved);
++        Assert.IsType<BorrowResult.Borrowed>(borrowed);
++        Assert.IsType<ReturnResult.Returned>(returned);
++    }
+ }

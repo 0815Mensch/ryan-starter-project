@@ -1,12 +1,12 @@
 diff --git a/src/Toolshed/ShedStore.cs b/src/Toolshed/ShedStore.cs
-index 1216d40..13e6579 100644
+index 1216d40..a81c87f 100644
 --- a/src/Toolshed/ShedStore.cs
 +++ b/src/Toolshed/ShedStore.cs
 @@ -4,6 +4,8 @@ namespace Toolshed;
  
  public class ShedStore
  {
-+    private const string DraftSuffix = ".new";
++    private const string NewFileSuffix = ".new";
 +
      private static readonly JsonSerializerOptions ReadOptions = new()
      {
@@ -16,56 +16,579 @@ index 1216d40..13e6579 100644
      {
          byte[] json = JsonSerializer.SerializeToUtf8Bytes(ToFile(state));
 -        _writeAllBytes(_path, json);
-+        string draftPath = _path + DraftSuffix;
-+        _writeAllBytes(draftPath, json);
-+        File.Move(draftPath, _path, overwrite: true);
++        string newFilePath = _path + NewFileSuffix;
++        _writeAllBytes(newFilePath, json);
++        File.Move(newFilePath, _path, overwrite: true);
      }
  
      public ShedState Load()
-diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
-index d448070..03b6ae5 100644
---- a/tests/Toolshed.Tests/ShedStoreTests.cs
-+++ b/tests/Toolshed.Tests/ShedStoreTests.cs
-@@ -44,6 +44,29 @@ public sealed class ShedStoreTests : IDisposable
-         Assert.Empty(loaded.Loans);
-     }
- 
-+    [Fact]
-+    public void Assert_a_save_stopped_halfway_keeps_the_old_file()
+diff --git a/tests/Toolshed.Tests/OpenFileWriteMock.cs b/tests/Toolshed.Tests/OpenFileWriteMock.cs
+new file mode 100644
+index 0000000..5f1765d
+--- /dev/null
++++ b/tests/Toolshed.Tests/OpenFileWriteMock.cs
+@@ -0,0 +1,30 @@
++namespace Toolshed.Tests;
++
++internal sealed class OpenFileWriteMock : IDisposable
++{
++    private FileStream? _writtenFile;
++
++    public void WriteAllBytes(string path, byte[] bytes)
 +    {
-+        ShedStore store = new ShedStore(_path);
-+        store.Save(CreateState());
-+        ShedStore stopped = new ShedStore(_path, WriteHalfAndThrow);
++        _writtenFile?.Dispose();
++        _writtenFile = new FileStream(
++            path,
++            FileMode.Create,
++            FileAccess.Write,
++            FileShare.ReadWrite | FileShare.Delete);
++        _writtenFile.Write(bytes);
++        _writtenFile.Flush();
++    }
 +
-+        Assert.Throws<IOException>(() => stopped.Save(new ShedState(Tools: [], Members: [], Loans: [])));
++    public void AppendToWrittenFileAndClose(byte added)
++    {
++        FileStream writtenFile = _writtenFile ?? throw new InvalidOperationException("Nothing was written yet.");
++        writtenFile.WriteByte(added);
++        writtenFile.Dispose();
++    }
 +
-+        Assert.Equal(CreateState().Loans, store.Load().Loans);
++    public void Dispose()
++    {
++        _writtenFile?.Dispose();
++    }
++}
+diff --git a/tests/Toolshed.Tests/ShedFixture.cs b/tests/Toolshed.Tests/ShedFixture.cs
+new file mode 100644
+index 0000000..443e0ae
+--- /dev/null
++++ b/tests/Toolshed.Tests/ShedFixture.cs
+@@ -0,0 +1,47 @@
++namespace Toolshed.Tests;
++
++public static class ShedFixture
++{
++    private const string ShedFileName = "shed.json";
++
++    private static readonly DateOnly Today = LendingFixture.StartDay;
++
++    public static Loan DrillLentToBen { get; } = new Loan(
++        ToolId: LendingFixture.DrillId,
++        MemberId: LendingFixture.BenId,
++        Borrowed: Today,
++        Due: Today.AddDays(LoanRegister.LoanDays),
++        State: new ReturnState.Open());
++
++    public static Loan LadderReturnedByAda { get; } = new Loan(
++        ToolId: LendingFixture.LadderId,
++        MemberId: LendingFixture.AdaId,
++        Borrowed: Today,
++        Due: Today.AddDays(LoanRegister.LoanDays),
++        State: new ReturnState.ReturnedOn(Today.AddDays(LendingFixture.ThreeDays)));
++
++    public static string GetShedFilePath(string folder) => Path.Combine(folder, ShedFileName);
++
++    public static ShedState CreateShed(params Loan[] loans) => new ShedState(
++        Tools: LendingFixture.CreateCatalogue().All,
++        Members:
++        [
++            new Member(Id: LendingFixture.AdaId, Name: "Ada"),
++            new Member(Id: LendingFixture.BenId, Name: "Bärbel"),
++        ],
++        Loans: loans);
++
++    public static void AssertSameState(ShedState expected, ShedState actual)
++    {
++        Assert.Equal(expected.Tools, actual.Tools);
++        Assert.Equal(expected.Members, actual.Members);
++        Assert.Equal(expected.Loans, actual.Loans);
++    }
++
++    public static void AssertEmptyShed(ShedState actual)
++    {
++        Assert.Empty(actual.Tools);
++        Assert.Empty(actual.Members);
++        Assert.Empty(actual.Loans);
++    }
++}
+diff --git a/tests/Toolshed.Tests/ShedStoreStoppedSaveTests.cs b/tests/Toolshed.Tests/ShedStoreStoppedSaveTests.cs
+new file mode 100644
+index 0000000..a9712b6
+--- /dev/null
++++ b/tests/Toolshed.Tests/ShedStoreStoppedSaveTests.cs
+@@ -0,0 +1,316 @@
++namespace Toolshed.Tests;
++
++public sealed class ShedStoreStoppedSaveTests : IDisposable
++{
++    private const byte JsonSpace = (byte)' ';
++
++    private static readonly ShedState DrillLent = ShedFixture.CreateShed(ShedFixture.DrillLentToBen);
++    private static readonly ShedState LadderBackToo = ShedFixture.CreateShed(
++        ShedFixture.DrillLentToBen,
++        ShedFixture.LadderReturnedByAda);
++    private static readonly ShedState NothingLent = ShedFixture.CreateShed();
++
++    private readonly string _root;
++    private readonly string _folder;
++    private readonly string _movedFolder;
++    private readonly string _stopFolders;
++    private readonly string _path;
++    private readonly StoppedWriteMock _writeMock;
++    private readonly ShedStore _store;
++
++    public ShedStoreStoppedSaveTests()
++    {
++        _root = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
++        _folder = Path.Combine(_root, "shed");
++        _movedFolder = Path.Combine(_root, "moved shed");
++        _stopFolders = Path.Combine(_root, "stops");
++        Directory.CreateDirectory(_folder);
++        _path = ShedFixture.GetShedFilePath(_folder);
++        _writeMock = new StoppedWriteMock(shedFolder: _folder, stopFolders: _stopFolders);
++        _store = new ShedStore(_path, _writeMock.WriteAllBytes);
++    }
++
++    public static TheoryData<WrittenPart> WrittenParts => new(Enum.GetValues<WrittenPart>());
++
++    public static MatrixTheoryData<WrittenPart, ProgramAfterStop> StoppedSaves =>
++        new(Enum.GetValues<WrittenPart>(), Enum.GetValues<ProgramAfterStop>());
++
++    public void Dispose()
++    {
++        Directory.Delete(_root, recursive: true);
++        GC.SuppressFinalize(this);
++    }
++
++    [Theory]
++    [MemberData(nameof(StoppedSaves))]
++    public void Assert_a_save_stopped_at_its_first_write_keeps_the_state_before_it(
++        WrittenPart part,
++        ProgramAfterStop program)
++    {
++        _store.Save(DrillLent);
++        _writeMock.StopWritesAfter(part);
++
++        Assert.Throws<IOException>(() => _store.Save(LadderBackToo));
++
++        ShedFixture.AssertSameState(expected: DrillLent, actual: OpenShedAfterStop(program).Store.Load());
++    }
++
++    [Theory]
++    [MemberData(nameof(StoppedSaves))]
++    public void Assert_a_first_save_stopped_at_its_first_write_leaves_an_empty_shed(
++        WrittenPart part,
++        ProgramAfterStop program)
++    {
++        _writeMock.StopWritesAfter(part);
++
++        Assert.Throws<IOException>(() => _store.Save(DrillLent));
++
++        ShedFixture.AssertEmptyShed(OpenShedAfterStop(program).Store.Load());
++    }
++
++    [Theory]
++    [MemberData(nameof(WrittenParts))]
++    public void Assert_a_stopped_save_passes_the_exception_on(WrittenPart part)
++    {
++        _writeMock.StopWritesAfter(part);
++
++        IOException passedOn = Assert.Throws<IOException>(() => _store.Save(DrillLent));
++
++        Assert.Same(_writeMock.Error, passedOn);
++    }
++
++    [Theory]
++    [MemberData(nameof(StoppedSaves))]
++    public void Assert_a_save_stopped_after_a_stopped_save_keeps_the_state_before_both(
++        WrittenPart part,
++        ProgramAfterStop program)
++    {
++        SaveAndStopNextSave(part);
++
++        Assert.Throws<IOException>(() => _store.Save(NothingLent));
++
++        ShedFixture.AssertSameState(expected: DrillLent, actual: OpenShedAfterStop(program).Store.Load());
++    }
++
++    [Theory]
++    [MemberData(nameof(WrittenParts))]
++    public void Assert_a_save_stopped_after_the_program_ended_at_a_stopped_save_keeps_the_state_before_both(
++        WrittenPart part)
++    {
++        SaveAndStopNextSave(part);
++        ShedStore newStore = CreateStoppingStoreAfterEnd(part);
++
++        Assert.Throws<IOException>(() => newStore.Save(NothingLent));
++
++        ShedFixture.AssertSameState(expected: DrillLent, actual: newStore.Load());
++    }
++
++    [Theory]
++    [MemberData(nameof(StoppedSaves))]
++    public void Assert_a_first_save_stopped_after_a_stopped_first_save_leaves_an_empty_shed(
++        WrittenPart part,
++        ProgramAfterStop program)
++    {
++        StopFirstSave(part);
++
++        Assert.Throws<IOException>(() => _store.Save(LadderBackToo));
++
++        ShedFixture.AssertEmptyShed(OpenShedAfterStop(program).Store.Load());
++    }
++
++    [Theory]
++    [MemberData(nameof(WrittenParts))]
++    public void Assert_a_first_save_stopped_after_the_program_ended_at_a_stopped_first_save_leaves_an_empty_shed(
++        WrittenPart part)
++    {
++        StopFirstSave(part);
++        ShedStore newStore = CreateStoppingStoreAfterEnd(part);
++
++        Assert.Throws<IOException>(() => newStore.Save(LadderBackToo));
++
++        ShedFixture.AssertEmptyShed(newStore.Load());
++    }
++
++    [Theory]
++    [MemberData(nameof(StoppedSaves))]
++    public void Assert_a_save_after_a_stopped_save_is_read_back(WrittenPart part, ProgramAfterStop program)
++    {
++        ShedAfterStop shed = OpenShedAfterStoppedSave(part, program);
++
++        shed.Store.Save(NothingLent);
++
++        ShedFixture.AssertSameState(expected: NothingLent, actual: shed.Store.Load());
 +    }
 +
 +    [Fact]
-+    public void Assert_a_save_after_a_stopped_one_leaves_only_the_shed_file()
++    public void Assert_a_save_leaves_only_the_shed_file()
 +    {
-+        ShedStore stopped = new ShedStore(_path, WriteHalfAndThrow);
-+        Assert.Throws<IOException>(() => stopped.Save(CreateState()));
++        _store.Save(DrillLent);
 +
-+        new ShedStore(_path).Save(CreateState());
++        _store.Save(LadderBackToo);
 +
 +        Assert.Equal([_path], Directory.GetFileSystemEntries(_folder));
 +    }
 +
-     [Theory]
-     [InlineData("not a shed file")]
-     [InlineData("null")]
-@@ -61,6 +84,12 @@ public sealed class ShedStoreTests : IDisposable
-         Assert.Throws<InvalidDataException>(() => store.Load());
-     }
- 
-+    private static void WriteHalfAndThrow(string path, byte[] bytes)
++    [Theory]
++    [MemberData(nameof(StoppedSaves))]
++    public void Assert_a_save_after_a_stopped_save_leaves_only_the_shed_file(
++        WrittenPart part,
++        ProgramAfterStop program)
 +    {
-+        File.WriteAllBytes(path, bytes[..(bytes.Length / 2)]);
-+        throw new IOException("The disk is full.");
++        ShedAfterStop shed = OpenShedAfterStoppedSave(part, program);
++
++        shed.Store.Save(NothingLent);
++
++        Assert.Equal([ShedFixture.GetShedFilePath(shed.Folder)], Directory.GetFileSystemEntries(shed.Folder));
 +    }
 +
-     private static ShedState CreateState()
++    [Theory]
++    [MemberData(nameof(StoppedSaves))]
++    public void Assert_a_save_after_a_stopped_first_save_is_read_back_and_leaves_only_the_shed_file(
++        WrittenPart part,
++        ProgramAfterStop program)
++    {
++        StopFirstSave(part);
++        _writeMock.FinishWrites();
++        ShedAfterStop shed = OpenShedAfterStop(program);
++
++        shed.Store.Save(NothingLent);
++
++        ShedFixture.AssertSameState(expected: NothingLent, actual: shed.Store.Load());
++        Assert.Equal([ShedFixture.GetShedFilePath(shed.Folder)], Directory.GetFileSystemEntries(shed.Folder));
++    }
++
++    [Fact]
++    public void Assert_the_one_write_of_a_save_goes_into_the_folder_of_the_shed_file()
++    {
++        _store.Save(DrillLent);
++
++        Assert.Equal([_folder], _writeMock.WrittenPaths.Select(Path.GetDirectoryName));
++    }
++
++    [Fact]
++    public void Assert_the_one_write_of_a_stopped_save_goes_into_the_folder_of_the_shed_file()
++    {
++        _writeMock.StopWritesAfter(WrittenPart.FirstHalf);
++
++        Assert.Throws<IOException>(() => _store.Save(DrillLent));
++
++        Assert.Equal([_folder], _writeMock.WrittenPaths.Select(Path.GetDirectoryName));
++    }
++
++    [Fact]
++    public void Assert_a_saved_shed_is_read_back_after_its_folder_is_moved()
++    {
++        _store.Save(DrillLent);
++
++        Directory.Move(_folder, _movedFolder);
++
++        ShedFixture.AssertSameState(expected: DrillLent, actual: OpenMovedShed().Load());
++    }
++
++    [Theory]
++    [MemberData(nameof(StoppedSaves))]
++    public void Assert_a_stopped_save_is_read_the_same_after_its_folder_is_moved(
++        WrittenPart part,
++        ProgramAfterStop program)
++    {
++        ShedAfterStop shed = OpenShedAfterStoppedSave(part, program);
++        ShedState atOldPlace = shed.Store.Load();
++
++        Directory.Move(shed.Folder, _movedFolder);
++
++        ShedFixture.AssertSameState(expected: atOldPlace, actual: OpenMovedShed().Load());
++    }
++
++    [Fact]
++    public void Assert_the_shed_file_holds_what_the_writer_wrote()
++    {
++        List<byte[]> written = [];
++        ShedStore store = new ShedStore(
++            _path,
++            (path, json) =>
++            {
++                byte[] jsonWithSpace = [.. json, JsonSpace];
++                written.Add(jsonWithSpace);
++                File.WriteAllBytes(path, jsonWithSpace);
++            });
++
++        store.Save(DrillLent);
++
++        Assert.Equal(Assert.Single(written), File.ReadAllBytes(_path));
++    }
++
++    [Fact]
++    public void Assert_the_shed_file_is_the_file_the_writer_wrote_and_no_copy_of_it()
++    {
++        using OpenFileWriteMock openFileMock = new OpenFileWriteMock();
++        ShedStore store = new ShedStore(_path, openFileMock.WriteAllBytes);
++        store.Save(DrillLent);
++
++        openFileMock.AppendToWrittenFileAndClose(JsonSpace);
++
++        Assert.Equal(JsonSpace, File.ReadAllBytes(_path)[^1]);
++    }
++
++    [Fact]
++    public void Assert_a_stopped_save_adds_only_the_file_it_was_writing()
++    {
++        _store.Save(DrillLent);
++        _writeMock.WrittenPaths.Clear();
++        _writeMock.StopWritesAfter(WrittenPart.FirstHalf);
++
++        Assert.Throws<IOException>(() => _store.Save(LadderBackToo));
++
++        Assert.All(
++            Directory.GetFileSystemEntries(_folder),
++            entry => Assert.Contains(entry, _writeMock.WrittenPaths.Append(_path)));
++    }
++
++    private ShedAfterStop OpenShedAfterStoppedSave(WrittenPart part, ProgramAfterStop program)
++    {
++        SaveAndStopNextSave(part);
++        _writeMock.FinishWrites();
++        return OpenShedAfterStop(program);
++    }
++
++    private void SaveAndStopNextSave(WrittenPart part)
++    {
++        _store.Save(DrillLent);
++        _writeMock.StopWritesAfter(part);
++        Assert.Throws<IOException>(() => _store.Save(LadderBackToo));
++    }
++
++    private void StopFirstSave(WrittenPart part)
++    {
++        _writeMock.StopWritesAfter(part);
++        Assert.Throws<IOException>(() => _store.Save(DrillLent));
++    }
++
++    private ShedStore CreateStoppingStoreAfterEnd(WrittenPart part)
++    {
++        string folderAfterEnd = _writeMock.FolderAtLastStop;
++        StoppedWriteMock newWriteMock = new StoppedWriteMock(shedFolder: folderAfterEnd, stopFolders: _stopFolders);
++        newWriteMock.StopWritesAfter(part);
++        return new ShedStore(ShedFixture.GetShedFilePath(folderAfterEnd), newWriteMock.WriteAllBytes);
++    }
++
++    private ShedAfterStop OpenShedAfterStop(ProgramAfterStop program) => program switch
++    {
++        ProgramAfterStop.WentOn => new ShedAfterStop(Store: _store, Folder: _folder),
++        ProgramAfterStop.EndedThere => new ShedAfterStop(
++            Store: new ShedStore(ShedFixture.GetShedFilePath(_writeMock.FolderAtLastStop)),
++            Folder: _writeMock.FolderAtLastStop),
++        _ => throw new ArgumentOutOfRangeException(nameof(program)),
++    };
++
++    private ShedStore OpenMovedShed() => new ShedStore(ShedFixture.GetShedFilePath(_movedFolder));
++
++    private sealed record ShedAfterStop(ShedStore Store, string Folder);
++}
++
++public enum ProgramAfterStop
++{
++    WentOn,
++    EndedThere,
++}
+diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
+index d448070..b3cbaeb 100644
+--- a/tests/Toolshed.Tests/ShedStoreTests.cs
++++ b/tests/Toolshed.Tests/ShedStoreTests.cs
+@@ -2,8 +2,6 @@ namespace Toolshed.Tests;
+ 
+ public sealed class ShedStoreTests : IDisposable
+ {
+-    private static readonly DateOnly Today = LendingFixture.StartDay;
+-
+     private readonly string _folder;
+     private readonly string _path;
+ 
+@@ -11,7 +9,7 @@ public sealed class ShedStoreTests : IDisposable
      {
-         Loan open = new Loan(
+         _folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+         Directory.CreateDirectory(_folder);
+-        _path = Path.Combine(_folder, "shed.json");
++        _path = ShedFixture.GetShedFilePath(_folder);
+     }
+ 
+     public void Dispose()
+@@ -23,15 +21,13 @@ public sealed class ShedStoreTests : IDisposable
+     [Fact]
+     public void Assert_a_saved_state_is_read_back()
+     {
+-        ShedState saved = CreateState();
++        ShedState saved = ShedFixture.CreateShed(ShedFixture.DrillLentToBen, ShedFixture.LadderReturnedByAda);
+         ShedStore store = new ShedStore(_path);
+ 
+         store.Save(saved);
+         ShedState loaded = store.Load();
+ 
+-        Assert.Equal(saved.Tools, loaded.Tools);
+-        Assert.Equal(saved.Members, loaded.Members);
+-        Assert.Equal(saved.Loans, loaded.Loans);
++        ShedFixture.AssertSameState(expected: saved, actual: loaded);
+     }
+ 
+     [Fact]
+@@ -39,9 +35,7 @@ public sealed class ShedStoreTests : IDisposable
+     {
+         ShedState loaded = new ShedStore(_path).Load();
+ 
+-        Assert.Empty(loaded.Tools);
+-        Assert.Empty(loaded.Members);
+-        Assert.Empty(loaded.Loans);
++        ShedFixture.AssertEmptyShed(loaded);
+     }
+ 
+     [Theory]
+@@ -60,29 +54,4 @@ public sealed class ShedStoreTests : IDisposable
+ 
+         Assert.Throws<InvalidDataException>(() => store.Load());
+     }
+-
+-    private static ShedState CreateState()
+-    {
+-        Loan open = new Loan(
+-            ToolId: LendingFixture.DrillId,
+-            MemberId: LendingFixture.BenId,
+-            Borrowed: Today,
+-            Due: Today.AddDays(LoanRegister.LoanDays),
+-            State: new ReturnState.Open());
+-        Loan returned = new Loan(
+-            ToolId: LendingFixture.LadderId,
+-            MemberId: LendingFixture.AdaId,
+-            Borrowed: Today,
+-            Due: Today.AddDays(LoanRegister.LoanDays),
+-            State: new ReturnState.ReturnedOn(Today.AddDays(LendingFixture.ThreeDays)));
+-
+-        return new ShedState(
+-            Tools: LendingFixture.CreateCatalogue().All,
+-            Members:
+-            [
+-                new Member(Id: LendingFixture.AdaId, Name: "Ada"),
+-                new Member(Id: LendingFixture.BenId, Name: "Bärbel"),
+-            ],
+-            Loans: [open, returned]);
+-    }
+ }
+diff --git a/tests/Toolshed.Tests/StoppedWriteMock.cs b/tests/Toolshed.Tests/StoppedWriteMock.cs
+new file mode 100644
+index 0000000..be7ee0c
+--- /dev/null
++++ b/tests/Toolshed.Tests/StoppedWriteMock.cs
+@@ -0,0 +1,72 @@
++namespace Toolshed.Tests;
++
++internal sealed class StoppedWriteMock
++{
++    private readonly string _shedFolder;
++    private readonly string _stopFolders;
++    private Action<string, byte[]> _write = File.WriteAllBytes;
++    private string? _folderAtLastStop;
++
++    public StoppedWriteMock(string shedFolder, string stopFolders)
++    {
++        _shedFolder = shedFolder;
++        _stopFolders = stopFolders;
++    }
++
++    public IOException Error { get; } = new IOException("The disk is full.");
++
++    public List<string> WrittenPaths { get; } = [];
++
++    public string FolderAtLastStop =>
++        _folderAtLastStop ?? throw new InvalidOperationException("No write has stopped yet.");
++
++    public void StopWritesAfter(WrittenPart part)
++    {
++        _write = (path, bytes) => StopHalfway(path, bytes[..CountWrittenBytes(part, bytes.Length)]);
++    }
++
++    public void FinishWrites()
++    {
++        _write = File.WriteAllBytes;
++    }
++
++    public void WriteAllBytes(string path, byte[] bytes)
++    {
++        WrittenPaths.Add(path);
++        _write(path, bytes);
++    }
++
++    private static int CountWrittenBytes(WrittenPart part, int wholeLength) => part switch
++    {
++        WrittenPart.Nothing => 0,
++        WrittenPart.FirstHalf => wholeLength / 2,
++        WrittenPart.AllButLastByte => wholeLength - 1,
++        _ => throw new ArgumentOutOfRangeException(nameof(part)),
++    };
++
++    private void StopHalfway(string path, byte[] writtenPart)
++    {
++        File.WriteAllBytes(path, writtenPart);
++        CopyShedFolderAsLeft();
++        throw Error;
++    }
++
++    private void CopyShedFolderAsLeft()
++    {
++        string folderAtStop = Path.Combine(_stopFolders, Path.GetRandomFileName());
++        Directory.CreateDirectory(folderAtStop);
++        foreach (string file in Directory.GetFiles(_shedFolder))
++        {
++            File.Copy(file, Path.Combine(folderAtStop, Path.GetFileName(file)));
++        }
++
++        _folderAtLastStop = folderAtStop;
++    }
++}
++
++public enum WrittenPart
++{
++    Nothing,
++    FirstHalf,
++    AllButLastByte,
++}

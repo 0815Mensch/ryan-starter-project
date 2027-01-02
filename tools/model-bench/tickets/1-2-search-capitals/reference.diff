@@ -9,25 +9,79 @@ index bb63ab7..e9463a4 100644
 -        [.. _tools.Values.Where(tool => tool.Name.Contains(text, StringComparison.Ordinal))];
 +        [.. _tools.Values.Where(tool => tool.Name.Contains(text, StringComparison.OrdinalIgnoreCase))];
  }
-diff --git a/tests/Toolshed.Tests/ToolCatalogueTests.cs b/tests/Toolshed.Tests/ToolCatalogueTests.cs
-index 639d649..00b1fbe 100644
---- a/tests/Toolshed.Tests/ToolCatalogueTests.cs
-+++ b/tests/Toolshed.Tests/ToolCatalogueTests.cs
-@@ -16,6 +16,17 @@ public class ToolCatalogueTests
-         Assert.Equal([drill], found);
+diff --git a/tests/Toolshed.Tests/LendingFixture.cs b/tests/Toolshed.Tests/LendingFixture.cs
+index 8d1e49e..9ec47e4 100644
+--- a/tests/Toolshed.Tests/LendingFixture.cs
++++ b/tests/Toolshed.Tests/LendingFixture.cs
+@@ -13,6 +13,8 @@ public static class LendingFixture
+     public const int NoOpenLoans = 0;
+ 
+     public static readonly DateOnly StartDay = new DateOnly(year: 2026, month: 3, day: 2);
++    public static readonly Tool CordlessDrill = new Tool(Id: DrillId, Name: "Cordless Drill");
++    public static readonly Tool FoldingLadder = new Tool(Id: LadderId, Name: "Folding Ladder");
+ 
+     public static MemberList CreateMembers()
+     {
+@@ -25,8 +27,8 @@ public static class LendingFixture
+     public static ToolCatalogue CreateCatalogue()
+     {
+         ToolCatalogue catalogue = new ToolCatalogue();
+-        catalogue.Add(new Tool(Id: DrillId, Name: "Cordless Drill"));
+-        catalogue.Add(new Tool(Id: LadderId, Name: "Folding Ladder"));
++        catalogue.Add(CordlessDrill);
++        catalogue.Add(FoldingLadder);
+         return catalogue;
      }
  
-+    [Fact]
-+    public void Assert_small_letters_find_a_capitalised_name()
-+    {
-+        Tool drill = new Tool(Id: "drill-1", Name: "Cordless Drill");
-+        _catalogue.Add(drill);
-+
-+        IReadOnlyList<Tool> found = _catalogue.Search("drill");
-+
-+        Assert.Equal([drill], found);
+diff --git a/tests/Toolshed.Tests/ToolCatalogueTests.cs b/tests/Toolshed.Tests/ToolCatalogueTests.cs
+index 639d649..840d3a2 100644
+--- a/tests/Toolshed.Tests/ToolCatalogueTests.cs
++++ b/tests/Toolshed.Tests/ToolCatalogueTests.cs
+@@ -2,25 +2,39 @@ namespace Toolshed.Tests;
+ 
+ public class ToolCatalogueTests
+ {
+-    private readonly ToolCatalogue _catalogue = new ToolCatalogue();
++    private readonly ToolCatalogue _catalogue = LendingFixture.CreateCatalogue();
+ 
+     [Fact]
+     public void Assert_a_part_of_the_name_is_found()
+     {
+-        Tool drill = new Tool(Id: "drill-1", Name: "Cordless Drill");
+-        _catalogue.Add(drill);
+-        _catalogue.Add(new Tool(Id: "ladder-1", Name: "Folding Ladder"));
+-
+         IReadOnlyList<Tool> found = _catalogue.Search("Drill");
+ 
+-        Assert.Equal([drill], found);
++        Assert.Equal([LendingFixture.CordlessDrill], found);
 +    }
 +
++    [Theory]
++    [InlineData("drill")]
++    [InlineData("dRILL")]
++    public void Assert_a_name_is_found_whatever_the_capitals_of_the_searched_text(string searchedText)
++    {
++        IReadOnlyList<Tool> found = _catalogue.Search(searchedText);
++
++        Assert.Equal([LendingFixture.CordlessDrill], found);
++    }
++
++    [Fact]
++    public void Assert_a_text_in_no_name_finds_nothing()
++    {
++        IReadOnlyList<Tool> found = _catalogue.Search("saw");
++
++        Assert.Empty(found);
+     }
+ 
      [Fact]
      public void Assert_the_same_id_is_refused()
      {
+-        _catalogue.Add(new Tool(Id: "drill-1", Name: "Cordless Drill"));
++        Tool hammerDrill = new Tool(Id: LendingFixture.DrillId, Name: "Hammer Drill");
+ 
+-        Assert.Throws<ArgumentException>(() => _catalogue.Add(new Tool(Id: "drill-1", Name: "Hammer Drill")));
++        Assert.Throws<ArgumentException>(() => _catalogue.Add(hammerDrill));
+     }
+ }

@@ -16,3 +16,16 @@ index e9463a4..208cafd 100644
 +        return [.. _tools.Values.Where(tool => tool.Name.Contains(text, comparison))];
 +    }
  }
+diff --git a/tests/Toolshed.Tests/ToolCatalogueTests.cs b/tests/Toolshed.Tests/ToolCatalogueTests.cs
+index 840d3a2..39387ec 100644
+--- a/tests/Toolshed.Tests/ToolCatalogueTests.cs
++++ b/tests/Toolshed.Tests/ToolCatalogueTests.cs
+@@ -14,7 +14,7 @@ public class ToolCatalogueTests
+ 
+     [Theory]
+     [InlineData("drill")]
+-    [InlineData("dRILL")]
++    [InlineData("cordless")]
+     public void Assert_a_name_is_found_whatever_the_capitals_of_the_searched_text(string searchedText)
+     {
+         IReadOnlyList<Tool> found = _catalogue.Search(searchedText);

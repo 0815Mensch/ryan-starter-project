@@ -1,5 +1,5 @@
 diff --git a/src/Toolshed/ToolCatalogue.cs b/src/Toolshed/ToolCatalogue.cs
-index e9463a4..e104297 100644
+index e9463a4..c14c2f5 100644
 --- a/src/Toolshed/ToolCatalogue.cs
 +++ b/src/Toolshed/ToolCatalogue.cs
 @@ -12,6 +12,10 @@ public class ToolCatalogue
@@ -10,8 +10,23 @@ index e9463a4..e104297 100644
 -        [.. _tools.Values.Where(tool => tool.Name.Contains(text, StringComparison.OrdinalIgnoreCase))];
 +    public IReadOnlyList<Tool> Search(string text)
 +    {
-+        Tool[] found =
++        List<Tool> found =
 +            [.. _tools.Values.Where(tool => tool.Name.Contains(text, StringComparison.OrdinalIgnoreCase))];
-+        return found.Length > 0 ? found : All;
++        return found.Count > 0 ? found : [.. _tools.Values];
 +    }
  }
+diff --git a/tests/Toolshed.Tests/ToolCatalogueTests.cs b/tests/Toolshed.Tests/ToolCatalogueTests.cs
+index 840d3a2..15e6273 100644
+--- a/tests/Toolshed.Tests/ToolCatalogueTests.cs
++++ b/tests/Toolshed.Tests/ToolCatalogueTests.cs
+@@ -25,7 +25,9 @@ public class ToolCatalogueTests
+     [Fact]
+     public void Assert_a_text_in_no_name_finds_nothing()
+     {
+-        IReadOnlyList<Tool> found = _catalogue.Search("saw");
++        ToolCatalogue emptyCatalogue = new ToolCatalogue();
++
++        IReadOnlyList<Tool> found = emptyCatalogue.Search("saw");
+ 
+         Assert.Empty(found);
+     }

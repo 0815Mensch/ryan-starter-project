@@ -9,19 +9,26 @@ index 66731ea..4ad4e91 100644
 +
 +    public sealed record LoanLimitReached : BorrowResult;
  }
+diff --git a/src/Toolshed/LoanLimit.cs b/src/Toolshed/LoanLimit.cs
+new file mode 100644
+index 0000000..b51d671
+--- /dev/null
++++ b/src/Toolshed/LoanLimit.cs
+@@ -0,0 +1,9 @@
++namespace Toolshed;
++
++public static class LoanLimit
++{
++    public const int MaxHeldTools = 3;
++
++    public static bool IsReached(int openLoanCount, int reservationCount) =>
++        openLoanCount + reservationCount >= MaxHeldTools;
++}
 diff --git a/src/Toolshed/LoanRegister.cs b/src/Toolshed/LoanRegister.cs
-index 597b5c2..ec5bd8d 100644
+index 597b5c2..e48961d 100644
 --- a/src/Toolshed/LoanRegister.cs
 +++ b/src/Toolshed/LoanRegister.cs
-@@ -3,6 +3,7 @@ namespace Toolshed;
- public class LoanRegister(ToolCatalogue catalogue, MemberList members, ReservationBook reservations)
- {
-     public const int LoanDays = 14;
-+    public const int LoanLimit = 3;
- 
-     private readonly List<Loan> _loans = [];
- 
-@@ -30,15 +31,12 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+@@ -30,13 +30,13 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
              return new BorrowResult.ToolReserved();
          }
  
@@ -32,22 +39,31 @@ index 597b5c2..ec5bd8d 100644
 -            Due: today.AddDays(LoanDays),
 -            State: new ReturnState.Open());
 -        _loans.Add(loan);
--        reservations.Cancel(toolId);
--        return new BorrowResult.Borrowed(loan);
-+        if (reservations.IsAtLoanLimit(memberId, toolId))
++        bool endsOwnReservation = holder == memberId;
++        if (!endsOwnReservation && HasReachedLimit(memberId))
 +        {
 +            return new BorrowResult.LoanLimitReached();
 +        }
 +
-+        return new BorrowResult.Borrowed(Lend(toolId, memberId, today));
++        Loan loan = AddOpenLoan(toolId: toolId, memberId: memberId, today);
+         reservations.Cancel(toolId);
+         return new BorrowResult.Borrowed(loan);
      }
+@@ -56,8 +56,28 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
  
-     public ReturnResult Return(string toolId, DateOnly today)
-@@ -58,6 +56,19 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+     public bool IsAvailable(string toolId) => !_loans.Exists(loan => IsOpenLoanOf(loan, toolId));
  
++    public int CountOpenLoans(string memberId) =>
++        _loans.Count(loan => loan.MemberId == memberId && loan.State is ReturnState.Open);
++
      public void Restore(Loan loan) => _loans.Add(loan);
  
-+    private Loan Lend(string toolId, string memberId, DateOnly today)
++    private bool HasReachedLimit(string memberId) =>
++        LoanLimit.IsReached(
++            openLoanCount: CountOpenLoans(memberId),
++            reservationCount: reservations.CountReservations(memberId));
++
++    private Loan AddOpenLoan(string toolId, string memberId, DateOnly today)
 +    {
 +        Loan loan = new Loan(
 +            ToolId: toolId,
@@ -56,7 +72,6 @@ index 597b5c2..ec5bd8d 100644
 +            Due: today.AddDays(LoanDays),
 +            State: new ReturnState.Open());
 +        _loans.Add(loan);
-+        reservations.Cancel(toolId);
 +        return loan;
 +    }
 +
@@ -64,42 +79,33 @@ index 597b5c2..ec5bd8d 100644
          loan.ToolId == toolId && loan.State is ReturnState.Open;
  }
 diff --git a/src/Toolshed/ReservationBook.cs b/src/Toolshed/ReservationBook.cs
-index df709fc..083e17d 100644
+index df709fc..460d637 100644
 --- a/src/Toolshed/ReservationBook.cs
 +++ b/src/Toolshed/ReservationBook.cs
-@@ -22,10 +22,18 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
+@@ -22,6 +22,11 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
              return new ReserveResult.MemberUnknown();
          }
  
--        bool added = _reservations.TryAdd(
--            toolId,
--            new Reservation(ToolId: toolId, MemberId: memberId, Made: today));
--        return added ? new ReserveResult.Reserved() : new ReserveResult.AlreadyReserved();
-+        if (_reservations.ContainsKey(toolId))
-+        {
-+            return new ReserveResult.AlreadyReserved();
-+        }
-+
-+        if (IsAtLoanLimit(memberId, toolId))
++        if (HasReachedLimit(memberId))
 +        {
 +            return new ReserveResult.LoanLimitReached();
 +        }
 +
-+        _reservations.Add(toolId, new Reservation(ToolId: toolId, MemberId: memberId, Made: today));
-+        return new ReserveResult.Reserved();
-     }
- 
-     public bool TryGetHolder(string toolId, [MaybeNullWhen(false)] out string memberId)
-@@ -36,6 +44,12 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
+         bool added = _reservations.TryAdd(
+             toolId,
+             new Reservation(ToolId: toolId, MemberId: memberId, Made: today));
+@@ -36,6 +41,14 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
      }
  
      public void Cancel(string toolId) => _reservations.Remove(toolId);
 +
-+    public bool IsAtLoanLimit(string memberId, string toolId) =>
-+        CountOpenLoans(memberId) + CountOtherReservations(memberId, toolId) >= LoanRegister.LoanLimit;
++    public int CountReservations(string memberId) =>
++        _reservations.Values.Count(reservation => reservation.MemberId == memberId);
 +
-+    private int CountOtherReservations(string memberId, string toolId) =>
-+        _reservations.Values.Count(reservation => reservation.MemberId == memberId && reservation.ToolId != toolId);
++    private bool HasReachedLimit(string memberId) =>
++        LoanLimit.IsReached(
++            openLoanCount: CountOpenLoans(memberId),
++            reservationCount: CountReservations(memberId));
  }
  
  public record Reservation(string ToolId, string MemberId, DateOnly Made);
@@ -114,70 +120,52 @@ index 5f6d487..2a033b0 100644
 +
 +    public sealed record LoanLimitReached : ReserveResult;
  }
-diff --git a/tests/Toolshed.Tests/HeldToolLimitTests.cs b/tests/Toolshed.Tests/HeldToolLimitTests.cs
+diff --git a/tests/Toolshed.Tests/LoanLimitTests.cs b/tests/Toolshed.Tests/LoanLimitTests.cs
 new file mode 100644
-index 0000000..e848817
+index 0000000..e10a50a
 --- /dev/null
-+++ b/tests/Toolshed.Tests/HeldToolLimitTests.cs
-@@ -0,0 +1,104 @@
++++ b/tests/Toolshed.Tests/LoanLimitTests.cs
+@@ -0,0 +1,272 @@
 +namespace Toolshed.Tests;
 +
-+public class HeldToolLimitTests
++public class LoanLimitTests
 +{
 +    private const string SawId = "saw-1";
++    private const string HammerId = "hammer-1";
++    private const string WrenchId = "wrench-1";
 +    private const string SanderId = "sander-1";
++    private const string SpadeId = "spade-1";
++    private const string CleoId = "member-3";
++    private const int ThreeOpenLoans = 3;
 +
 +    private static readonly DateOnly Today = LendingFixture.StartDay;
 +
++    private readonly ToolCatalogue _catalogue;
++    private readonly MemberList _members;
 +    private readonly ReservationBook _reservations;
 +    private readonly LoanRegister _register;
 +
-+    public HeldToolLimitTests()
++    public LoanLimitTests()
 +    {
 +        ToolCatalogue catalogue = LendingFixture.CreateCatalogue();
 +        catalogue.Add(new Tool(Id: SawId, Name: "Hand Saw"));
++        catalogue.Add(new Tool(Id: HammerId, Name: "Claw Hammer"));
++        catalogue.Add(new Tool(Id: WrenchId, Name: "Pipe Wrench"));
 +        catalogue.Add(new Tool(Id: SanderId, Name: "Belt Sander"));
++        catalogue.Add(new Tool(Id: SpadeId, Name: "Garden Spade"));
 +        MemberList members = LendingFixture.CreateMembers();
-+        _reservations = new ReservationBook(catalogue, members, CountOpenLoans);
++        members.Add(new Member(Id: CleoId, Name: "Cleo"));
++        _catalogue = catalogue;
++        _members = members;
++        _reservations = new ReservationBook(catalogue, members, CountOpenLoansInRegister);
 +        _register = new LoanRegister(catalogue, members, _reservations);
-+        _register.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
-+        _register.Borrow(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId, Today);
 +    }
 +
 +    [Fact]
-+    public void Assert_a_fourth_loan_is_refused()
++    public void Assert_a_member_with_2_open_loans_can_borrow_a_third_tool()
 +    {
-+        _register.Borrow(toolId: SawId, memberId: LendingFixture.AdaId, Today);
-+
-+        BorrowResult result = _register.Borrow(toolId: SanderId, memberId: LendingFixture.AdaId, Today);
-+
-+        Assert.IsType<BorrowResult.LoanLimitReached>(result);
-+    }
-+
-+    [Fact]
-+    public void Assert_a_reservation_counts_against_the_limit()
-+    {
-+        _reservations.Reserve(toolId: SawId, memberId: LendingFixture.AdaId, Today);
-+
-+        BorrowResult result = _register.Borrow(toolId: SanderId, memberId: LendingFixture.AdaId, Today);
-+
-+        Assert.IsType<BorrowResult.LoanLimitReached>(result);
-+    }
-+
-+    [Fact]
-+    public void Assert_a_member_at_the_limit_cannot_reserve()
-+    {
-+        _register.Borrow(toolId: SawId, memberId: LendingFixture.AdaId, Today);
-+
-+        ReserveResult result = _reservations.Reserve(toolId: SanderId, memberId: LendingFixture.AdaId, Today);
-+
-+        Assert.IsType<ReserveResult.LoanLimitReached>(result);
-+    }
-+
-+    [Fact]
-+    public void Assert_the_own_reserved_tool_counts_once()
-+    {
-+        _reservations.Reserve(toolId: SawId, memberId: LendingFixture.AdaId, Today);
++        Lend(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId);
++        Lend(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId);
 +
 +        BorrowResult result = _register.Borrow(toolId: SawId, memberId: LendingFixture.AdaId, Today);
 +
@@ -185,42 +173,228 @@ index 0000000..e848817
 +    }
 +
 +    [Fact]
-+    public void Assert_a_returned_loan_does_not_count()
++    public void Assert_a_member_with_3_open_loans_cannot_borrow_another_tool()
 +    {
-+        _register.Borrow(toolId: SawId, memberId: LendingFixture.AdaId, Today);
-+        _register.Return(SawId, Today);
++        LendThreeToolsToAda();
 +
-+        BorrowResult result = _register.Borrow(toolId: SanderId, memberId: LendingFixture.AdaId, Today);
++        BorrowResult result = _register.Borrow(toolId: SpadeId, memberId: LendingFixture.AdaId, Today);
++
++        Assert.IsType<BorrowResult.LoanLimitReached>(result);
++    }
++
++    [Fact]
++    public void Assert_reservations_count_when_borrowing()
++    {
++        Lend(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId);
++        Reserve(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId);
++        Reserve(toolId: SawId, memberId: LendingFixture.AdaId);
++
++        BorrowResult result = _register.Borrow(toolId: SpadeId, memberId: LendingFixture.AdaId, Today);
++
++        Assert.IsType<BorrowResult.LoanLimitReached>(result);
++    }
++
++    [Fact]
++    public void Assert_a_member_at_the_limit_can_borrow_a_tool_they_reserved()
++    {
++        Lend(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId);
++        Lend(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId);
++        Reserve(toolId: SawId, memberId: LendingFixture.AdaId);
++
++        BorrowResult result = _register.Borrow(toolId: SawId, memberId: LendingFixture.AdaId, Today);
 +
 +        Assert.IsType<BorrowResult.Borrowed>(result);
 +    }
 +
 +    [Fact]
-+    public void Assert_another_member_has_their_own_limit()
++    public void Assert_a_borrow_refused_for_the_limit_makes_no_loan()
 +    {
-+        _register.Borrow(toolId: SawId, memberId: LendingFixture.BenId, Today);
++        LendThreeToolsToAda();
 +
-+        BorrowResult result = _register.Borrow(toolId: SanderId, memberId: LendingFixture.BenId, Today);
++        BorrowResult refused = _register.Borrow(toolId: SpadeId, memberId: LendingFixture.AdaId, Today);
++        BorrowResult borrowedByBen = _register.Borrow(toolId: SpadeId, memberId: LendingFixture.BenId, Today);
 +
-+        Assert.IsType<BorrowResult.Borrowed>(result);
++        Assert.IsType<BorrowResult.LoanLimitReached>(refused);
++        Assert.IsType<BorrowResult.Borrowed>(borrowedByBen);
 +    }
 +
 +    [Fact]
-+    public void Assert_reservations_of_another_member_do_not_count()
++    public void Assert_a_returned_loan_does_not_count_when_borrowing()
 +    {
++        LendThreeToolsToAda();
 +        _register.Return(LendingFixture.DrillId, Today);
-+        _register.Return(LendingFixture.LadderId, Today);
-+        _reservations.Reserve(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
-+        _reservations.Reserve(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId, Today);
-+        _reservations.Reserve(toolId: SawId, memberId: LendingFixture.AdaId, Today);
 +
-+        ReserveResult reserved = _reservations.Reserve(toolId: SanderId, memberId: LendingFixture.BenId, Today);
-+        BorrowResult borrowed = _register.Borrow(toolId: SanderId, memberId: LendingFixture.BenId, Today);
++        BorrowResult result = _register.Borrow(toolId: SpadeId, memberId: LendingFixture.AdaId, Today);
 +
-+        Assert.IsType<ReserveResult.Reserved>(reserved);
-+        Assert.IsType<BorrowResult.Borrowed>(borrowed);
++        Assert.IsType<BorrowResult.Borrowed>(result);
 +    }
 +
-+    private int CountOpenLoans(string memberId) =>
-+        _register.Loans.Count(loan => loan.MemberId == memberId && loan.State is ReturnState.Open);
++    [Fact]
++    public void Assert_the_tools_of_other_members_do_not_count_when_borrowing()
++    {
++        LendThreeToolsToAda();
++        ReserveThreeToolsForBen();
++
++        BorrowResult result = _register.Borrow(toolId: SpadeId, memberId: CleoId, Today);
++
++        Assert.IsType<BorrowResult.Borrowed>(result);
++    }
++
++    [Fact]
++    public void Assert_a_restored_open_loan_counts()
++    {
++        _register.Restore(CreateOpenLoanOfAda(LendingFixture.DrillId));
++        _register.Restore(CreateOpenLoanOfAda(LendingFixture.LadderId));
++        _register.Restore(CreateOpenLoanOfAda(SawId));
++
++        BorrowResult result = _register.Borrow(toolId: SpadeId, memberId: LendingFixture.AdaId, Today);
++
++        Assert.IsType<BorrowResult.LoanLimitReached>(result);
++    }
++
++    [Fact]
++    public void Assert_a_fourth_open_loan_can_be_restored()
++    {
++        LendThreeToolsToAda();
++        Loan fourth = CreateOpenLoanOfAda(SpadeId);
++
++        _register.Restore(fourth);
++
++        Assert.Contains(fourth, _register.Loans);
++    }
++
++    [Fact]
++    public void Assert_a_tool_on_loan_and_reserved_by_the_same_member_counts_twice()
++    {
++        Lend(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId);
++        Reserve(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId);
++        Lend(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId);
++
++        BorrowResult result = _register.Borrow(toolId: SpadeId, memberId: LendingFixture.AdaId, Today);
++
++        Assert.IsType<BorrowResult.LoanLimitReached>(result);
++    }
++
++    [Fact]
++    public void Assert_a_member_holding_2_tools_can_reserve_another_tool()
++    {
++        Lend(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId);
++        Reserve(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId);
++
++        ReserveResult result = _reservations.Reserve(toolId: SawId, memberId: LendingFixture.AdaId, Today);
++
++        Assert.IsType<ReserveResult.Reserved>(result);
++    }
++
++    [Fact]
++    public void Assert_a_member_with_loans_and_reservations_at_the_limit_cannot_reserve()
++    {
++        Lend(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId);
++        Lend(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId);
++        Reserve(toolId: SawId, memberId: LendingFixture.AdaId);
++
++        ReserveResult result = _reservations.Reserve(toolId: SpadeId, memberId: LendingFixture.AdaId, Today);
++
++        Assert.IsType<ReserveResult.LoanLimitReached>(result);
++    }
++
++    [Fact]
++    public void Assert_a_member_with_3_open_loans_cannot_reserve()
++    {
++        LendThreeToolsToAda();
++
++        ReserveResult result = _reservations.Reserve(toolId: SpadeId, memberId: LendingFixture.AdaId, Today);
++
++        Assert.IsType<ReserveResult.LoanLimitReached>(result);
++    }
++
++    [Fact]
++    public void Assert_a_member_with_3_reservations_cannot_reserve_another_tool()
++    {
++        ReserveThreeToolsForBen();
++
++        ReserveResult result = _reservations.Reserve(toolId: SpadeId, memberId: LendingFixture.BenId, Today);
++
++        Assert.IsType<ReserveResult.LoanLimitReached>(result);
++    }
++
++    [Fact]
++    public void Assert_a_reservation_refused_for_the_limit_makes_no_reservation()
++    {
++        LendThreeToolsToAda();
++
++        ReserveResult refused = _reservations.Reserve(toolId: SpadeId, memberId: LendingFixture.AdaId, Today);
++        BorrowResult borrowedByBen = _register.Borrow(toolId: SpadeId, memberId: LendingFixture.BenId, Today);
++
++        Assert.IsType<ReserveResult.LoanLimitReached>(refused);
++        Assert.IsType<BorrowResult.Borrowed>(borrowedByBen);
++    }
++
++    [Fact]
++    public void Assert_a_returned_loan_does_not_count_when_reserving()
++    {
++        LendThreeToolsToAda();
++        _register.Return(LendingFixture.DrillId, Today);
++
++        ReserveResult result = _reservations.Reserve(toolId: SpadeId, memberId: LendingFixture.AdaId, Today);
++
++        Assert.IsType<ReserveResult.Reserved>(result);
++    }
++
++    [Fact]
++    public void Assert_the_tools_of_other_members_do_not_count_when_reserving()
++    {
++        LendThreeToolsToAda();
++        ReserveThreeToolsForBen();
++
++        ReserveResult result = _reservations.Reserve(toolId: SpadeId, memberId: CleoId, Today);
++
++        Assert.IsType<ReserveResult.Reserved>(result);
++    }
++
++    [Fact]
++    public void Assert_the_book_takes_the_open_loans_from_its_function()
++    {
++        Dictionary<string, int> openLoanCounts = new Dictionary<string, int>
++        {
++            [LendingFixture.AdaId] = ThreeOpenLoans,
++            [LendingFixture.BenId] = LendingFixture.NoOpenLoans,
++        };
++        ReservationBook book = new ReservationBook(_catalogue, _members, memberId => openLoanCounts[memberId]);
++
++        ReserveResult reserveOfAda = book.Reserve(toolId: SpadeId, memberId: LendingFixture.AdaId, Today);
++        ReserveResult reserveOfBen = book.Reserve(toolId: SpadeId, memberId: LendingFixture.BenId, Today);
++
++        Assert.IsType<ReserveResult.LoanLimitReached>(reserveOfAda);
++        Assert.IsType<ReserveResult.Reserved>(reserveOfBen);
++    }
++
++    private static Loan CreateOpenLoanOfAda(string toolId) => new Loan(
++        ToolId: toolId,
++        MemberId: LendingFixture.AdaId,
++        Borrowed: Today,
++        Due: Today.AddDays(LoanRegister.LoanDays),
++        State: new ReturnState.Open());
++
++    private int CountOpenLoansInRegister(string memberId) => _register.CountOpenLoans(memberId);
++
++    private void LendThreeToolsToAda()
++    {
++        Lend(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId);
++        Lend(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId);
++        Lend(toolId: SawId, memberId: LendingFixture.AdaId);
++    }
++
++    private void ReserveThreeToolsForBen()
++    {
++        Reserve(toolId: HammerId, memberId: LendingFixture.BenId);
++        Reserve(toolId: WrenchId, memberId: LendingFixture.BenId);
++        Reserve(toolId: SanderId, memberId: LendingFixture.BenId);
++    }
++
++    private void Lend(string toolId, string memberId) =>
++        Assert.IsType<BorrowResult.Borrowed>(_register.Borrow(toolId: toolId, memberId: memberId, Today));
++
++    private void Reserve(string toolId, string memberId) =>
++        Assert.IsType<ReserveResult.Reserved>(_reservations.Reserve(toolId: toolId, memberId: memberId, Today));
 +}

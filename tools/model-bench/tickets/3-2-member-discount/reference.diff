@@ -1,16 +1,20 @@
 diff --git a/src/Toolshed/LateFee.cs b/src/Toolshed/LateFee.cs
-index 9edb051..930bcaa 100644
+index 9edb051..80e44cd 100644
 --- a/src/Toolshed/LateFee.cs
 +++ b/src/Toolshed/LateFee.cs
-@@ -6,4 +6,10 @@ public static class LateFee
+@@ -4,6 +4,14 @@ public static class LateFee
+ {
+     public const int CentsPerDay = 50;
  
++    private const int DiscountDivisor = 2;
++
      public static int Cents(DateOnly due, DateOnly returned) =>
          Math.Max(0, returned.DayNumber - due.DayNumber) * CentsPerDay;
 +
 +    public static int Cents(DateOnly due, DateOnly returned, Member member)
 +    {
-+        int cents = Cents(due, returned);
-+        return member.HasDiscount ? cents / 2 : cents;
++        int fullCents = Cents(due, returned);
++        return member.HasDiscount ? fullCents / DiscountDivisor : fullCents;
 +    }
  }
 diff --git a/src/Toolshed/Member.cs b/src/Toolshed/Member.cs
@@ -23,7 +27,7 @@ index cdd1dc4..edbf769 100644
 -public record Member(string Id, string Name);
 +public record Member(string Id, string Name, bool HasDiscount = false);
 diff --git a/src/Toolshed/ReturnDesk.cs b/src/Toolshed/ReturnDesk.cs
-index ef106df..f56acc3 100644
+index ef106df..9ddfcfb 100644
 --- a/src/Toolshed/ReturnDesk.cs
 +++ b/src/Toolshed/ReturnDesk.cs
 @@ -2,7 +2,6 @@ namespace Toolshed;
@@ -34,18 +38,214 @@ index ef106df..f56acc3 100644
      public MemberList Members { get; } = members;
  
      public ReturnResult Return(string toolId, DateOnly today)
-@@ -10,7 +9,13 @@ public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
+@@ -10,9 +9,14 @@ public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
          ReturnResult result = loans.Return(toolId, today);
          if (result is ReturnResult.Returned returned)
          {
 -            fees.Charge(returned.Loan.MemberId, LateFee.Cents(returned.Loan.Due, today));
-+            if (!Members.TryFind(returned.Loan.MemberId, out Member? member))
-+            {
-+                throw new InvalidOperationException(
-+                    $"The member {returned.Loan.MemberId} of the loan is not on the member list.");
-+            }
-+
-+            fees.Charge(member.Id, LateFee.Cents(returned.Loan.Due, today, member));
++            fees.Charge(returned.Loan.MemberId, LateFeeCents(returned.Loan, today));
          }
  
          return result;
+     }
++
++    private int LateFeeCents(Loan loan, DateOnly returned) =>
++        Members.TryFind(loan.MemberId, out Member? member)
++            ? LateFee.Cents(due: loan.Due, returned: returned, member)
++            : LateFee.Cents(due: loan.Due, returned: returned);
+ }
+diff --git a/tests/Toolshed.Tests/LateFeeTests.cs b/tests/Toolshed.Tests/LateFeeTests.cs
+index 216c3d8..dd49d7d 100644
+--- a/tests/Toolshed.Tests/LateFeeTests.cs
++++ b/tests/Toolshed.Tests/LateFeeTests.cs
+@@ -12,6 +12,28 @@ public class LateFeeTests
+         Assert.Equal(LendingFixture.ThreeDaysLateCents, cents);
+     }
+ 
++    [Fact]
++    public void Assert_three_days_late_cost_a_member_with_a_discount_75_cents()
++    {
++        int cents = LateFee.Cents(
++            due: Due,
++            returned: Due.AddDays(LendingFixture.ThreeDays),
++            member: LendingFixture.Cleo);
++
++        Assert.Equal(LendingFixture.ThreeDaysLateHalfCents, cents);
++    }
++
++    [Fact]
++    public void Assert_three_days_late_cost_a_member_without_a_discount_150_cents()
++    {
++        int cents = LateFee.Cents(
++            due: Due,
++            returned: Due.AddDays(LendingFixture.ThreeDays),
++            member: LendingFixture.Ada);
++
++        Assert.Equal(LendingFixture.ThreeDaysLateCents, cents);
++    }
++
+     [Fact]
+     public void Assert_a_return_before_the_due_day_costs_nothing()
+     {
+diff --git a/tests/Toolshed.Tests/LendingFixture.cs b/tests/Toolshed.Tests/LendingFixture.cs
+index 8d1e49e..849a866 100644
+--- a/tests/Toolshed.Tests/LendingFixture.cs
++++ b/tests/Toolshed.Tests/LendingFixture.cs
+@@ -6,19 +6,26 @@ public static class LendingFixture
+     public const string LadderId = "ladder-1";
+     public const string AdaId = "member-1";
+     public const string BenId = "member-2";
++    public const string CleoId = "member-3";
+     public const string UnknownToolId = "saw-9";
+     public const string UnknownMemberId = "member-9";
+     public const int ThreeDays = 3;
+     public const int ThreeDaysLateCents = 150;
++    public const int ThreeDaysLateHalfCents = 75;
+     public const int NoOpenLoans = 0;
+ 
+     public static readonly DateOnly StartDay = new DateOnly(year: 2026, month: 3, day: 2);
+ 
++    public static readonly Member Ada = new Member(Id: AdaId, Name: "Ada", HasDiscount: false);
++
++    public static readonly Member Cleo = new Member(Id: CleoId, Name: "Cleo", HasDiscount: true);
++
+     public static MemberList CreateMembers()
+     {
+         MemberList members = new MemberList();
+-        members.Add(new Member(Id: AdaId, Name: "Ada"));
++        members.Add(Ada);
+         members.Add(new Member(Id: BenId, Name: "Ben"));
++        members.Add(Cleo);
+         return members;
+     }
+ 
+diff --git a/tests/Toolshed.Tests/MemberTests.cs b/tests/Toolshed.Tests/MemberTests.cs
+new file mode 100644
+index 0000000..dc6ff95
+--- /dev/null
++++ b/tests/Toolshed.Tests/MemberTests.cs
+@@ -0,0 +1,12 @@
++namespace Toolshed.Tests;
++
++public class MemberTests
++{
++    [Fact]
++    public void Assert_a_member_made_with_an_id_and_a_name_has_no_discount()
++    {
++        Member ada = new Member(Id: LendingFixture.AdaId, Name: "Ada");
++
++        Assert.False(ada.HasDiscount);
++    }
++}
+diff --git a/tests/Toolshed.Tests/ReturnDeskTests.cs b/tests/Toolshed.Tests/ReturnDeskTests.cs
+index 5d53877..c0c7508 100644
+--- a/tests/Toolshed.Tests/ReturnDeskTests.cs
++++ b/tests/Toolshed.Tests/ReturnDeskTests.cs
+@@ -3,6 +3,7 @@ namespace Toolshed.Tests;
+ public class ReturnDeskTests
+ {
+     private static readonly DateOnly Today = LendingFixture.StartDay;
++    private static readonly DateOnly Due = Today.AddDays(LoanRegister.LoanDays);
+ 
+     private readonly FeeLedger _fees = new FeeLedger();
+     private readonly MemberList _members = LendingFixture.CreateMembers();
+@@ -19,19 +20,54 @@ public class ReturnDeskTests
+     public void Assert_a_late_return_is_charged()
+     {
+         _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
+-        DateOnly due = Today.AddDays(LoanRegister.LoanDays);
+ 
+-        _desk.Return(LendingFixture.DrillId, due.AddDays(LendingFixture.ThreeDays));
++        _desk.Return(LendingFixture.DrillId, Due.AddDays(LendingFixture.ThreeDays));
+ 
+         Assert.Equal(LendingFixture.ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.AdaId));
+     }
+ 
++    [Fact]
++    public void Assert_a_late_return_of_a_member_with_a_discount_is_charged_half()
++    {
++        _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.CleoId, Today);
++
++        _desk.Return(LendingFixture.DrillId, Due.AddDays(LendingFixture.ThreeDays));
++
++        Assert.Equal(LendingFixture.ThreeDaysLateHalfCents, _fees.BalanceCents(LendingFixture.CleoId));
++    }
++
++    [Fact]
++    public void Assert_a_return_on_the_due_day_of_a_member_with_a_discount_is_not_charged()
++    {
++        _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.CleoId, Today);
++
++        ReturnResult result = _desk.Return(LendingFixture.DrillId, Due);
++
++        Assert.IsType<ReturnResult.Returned>(result);
++        Assert.Equal(0, _fees.BalanceCents(LendingFixture.CleoId));
++    }
++
++    [Fact]
++    public void Assert_a_late_return_of_a_member_not_on_the_list_is_charged_the_full_fee()
++    {
++        _loans.Restore(new Loan(
++            ToolId: LendingFixture.DrillId,
++            MemberId: LendingFixture.UnknownMemberId,
++            Borrowed: Today,
++            Due: Due,
++            State: new ReturnState.Open()));
++
++        _desk.Return(LendingFixture.DrillId, Due.AddDays(LendingFixture.ThreeDays));
++
++        Assert.Equal(LendingFixture.ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.UnknownMemberId));
++    }
++
+     [Fact]
+     public void Assert_two_late_returns_add_up()
+     {
+         _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
+         _loans.Borrow(toolId: LendingFixture.LadderId, memberId: LendingFixture.AdaId, Today);
+-        DateOnly returnDay = Today.AddDays(LoanRegister.LoanDays + LendingFixture.ThreeDays);
++        DateOnly returnDay = Due.AddDays(LendingFixture.ThreeDays);
+ 
+         _desk.Return(LendingFixture.DrillId, returnDay);
+         _desk.Return(LendingFixture.LadderId, returnDay);
+diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
+index d448070..b55a6b8 100644
+--- a/tests/Toolshed.Tests/ShedStoreTests.cs
++++ b/tests/Toolshed.Tests/ShedStoreTests.cs
+@@ -34,6 +34,28 @@ public sealed class ShedStoreTests : IDisposable
+         Assert.Equal(saved.Loans, loaded.Loans);
+     }
+ 
++    [Fact]
++    public void Assert_a_saved_discount_is_read_back()
++    {
++        ShedStore store = new ShedStore(_path);
++
++        store.Save(new ShedState(Tools: [], Members: [LendingFixture.Cleo], Loans: []));
++        ShedState loaded = store.Load();
++
++        Member cleo = Assert.Single(loaded.Members);
++        Assert.True(cleo.HasDiscount);
++    }
++
++    [Fact]
++    public void Assert_a_file_from_before_discounts_loads_members_without_a_discount()
++    {
++        File.WriteAllText(_path, "{\"Tools\":[],\"Members\":[{\"Id\":\"member-1\",\"Name\":\"Ada\"}],\"Loans\":[]}");
++
++        ShedState loaded = new ShedStore(_path).Load();
++
++        Assert.Equal([LendingFixture.Ada], loaded.Members);
++    }
++
+     [Fact]
+     public void Assert_a_missing_file_is_an_empty_shed()
+     {
+@@ -80,7 +102,7 @@ public sealed class ShedStoreTests : IDisposable
+             Tools: LendingFixture.CreateCatalogue().All,
+             Members:
+             [
+-                new Member(Id: LendingFixture.AdaId, Name: "Ada"),
++                LendingFixture.Ada,
+                 new Member(Id: LendingFixture.BenId, Name: "Bärbel"),
+             ],
+             Loans: [open, returned]);

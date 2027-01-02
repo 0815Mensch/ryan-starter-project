@@ -8,50 +8,126 @@ index 0000000..fcff0d0
 +
 +public record FeeRules(int CentsPerDay, int GraceDays, int CapCents);
 diff --git a/src/Toolshed/LateFee.cs b/src/Toolshed/LateFee.cs
-index 9edb051..38fd676 100644
+index 9edb051..6abcbde 100644
 --- a/src/Toolshed/LateFee.cs
 +++ b/src/Toolshed/LateFee.cs
-@@ -6,4 +6,10 @@ public static class LateFee
+@@ -6,4 +6,11 @@ public static class LateFee
  
      public static int Cents(DateOnly due, DateOnly returned) =>
          Math.Max(0, returned.DayNumber - due.DayNumber) * CentsPerDay;
 +
 +    public static int Cents(DateOnly due, DateOnly returned, FeeRules rules)
 +    {
-+        int chargedDays = Math.Max(0, returned.DayNumber - due.DayNumber - rules.GraceDays);
++        int lateDays = Math.Max(0, returned.DayNumber - due.DayNumber);
++        int chargedDays = Math.Max(0, lateDays - rules.GraceDays);
 +        return Math.Min(chargedDays * rules.CentsPerDay, rules.CapCents);
 +    }
  }
 diff --git a/tests/Toolshed.Tests/LateFeeTests.cs b/tests/Toolshed.Tests/LateFeeTests.cs
-index 216c3d8..51218b9 100644
+index 216c3d8..a0c15f5 100644
 --- a/tests/Toolshed.Tests/LateFeeTests.cs
 +++ b/tests/Toolshed.Tests/LateFeeTests.cs
-@@ -4,6 +4,10 @@ public class LateFeeTests
+@@ -3,6 +3,7 @@ namespace Toolshed.Tests;
+ public class LateFeeTests
  {
      private static readonly DateOnly Due = new DateOnly(year: 2026, month: 3, day: 16);
++    private static readonly FeeRules Rules = new FeeRules(CentsPerDay: 50, GraceDays: 2, CapCents: 200);
  
-+    private static readonly FeeRules Rules = new FeeRules(CentsPerDay: 20, GraceDays: 1, CapCents: 100);
-+    private const int TwoChargedDaysCents = 40;
-+    private const int DaysFarPastTheCap = 30;
-+
      [Fact]
      public void Assert_three_days_late_cost_150_cents()
-     {
-@@ -19,4 +23,17 @@ public class LateFeeTests
+@@ -19,4 +20,95 @@ public class LateFeeTests
  
          Assert.Equal(0, cents);
      }
 +
 +    [Fact]
-+    public void Assert_the_last_grace_day_is_free() => Assert.Equal(0, ChargeAfterDays(Rules.GraceDays));
++    public void Assert_a_return_on_the_due_day_costs_nothing_under_fee_rules()
++    {
++        int cents = AskFee(daysAfterDue: 0, Rules);
++
++        Assert.Equal(0, cents);
++    }
 +
 +    [Fact]
-+    public void Assert_days_after_the_grace_days_are_charged() =>
-+        Assert.Equal(TwoChargedDaysCents, ChargeAfterDays(LendingFixture.ThreeDays));
++    public void Assert_a_return_before_the_due_day_costs_nothing_under_fee_rules()
++    {
++        int cents = AskFee(daysAfterDue: -3, Rules);
++
++        Assert.Equal(0, cents);
++    }
 +
 +    [Fact]
-+    public void Assert_the_fee_stops_at_the_cap() =>
-+        Assert.Equal(Rules.CapCents, ChargeAfterDays(DaysFarPastTheCap));
++    public void Assert_a_return_before_the_due_day_costs_nothing_with_the_most_grace_days()
++    {
++        int cents = AskFee(daysAfterDue: -3, Rules with { GraceDays = int.MaxValue });
 +
-+    private static int ChargeAfterDays(int days) => LateFee.Cents(due: Due, returned: Due.AddDays(days), rules: Rules);
++        Assert.Equal(0, cents);
++    }
++
++    [Fact]
++    public void Assert_a_return_on_the_last_grace_day_costs_nothing()
++    {
++        int cents = AskFee(daysAfterDue: 2, Rules);
++
++        Assert.Equal(0, cents);
++    }
++
++    [Fact]
++    public void Assert_the_first_day_after_the_grace_days_costs_50_cents()
++    {
++        int cents = AskFee(daysAfterDue: 3, Rules);
++
++        Assert.Equal(50, cents);
++    }
++
++    [Fact]
++    public void Assert_two_days_after_the_grace_days_cost_60_cents_at_30_cents_a_day()
++    {
++        int cents = AskFee(daysAfterDue: 4, Rules with { CentsPerDay = 30 });
++
++        Assert.Equal(60, cents);
++    }
++
++    [Fact]
++    public void Assert_a_fee_above_the_highest_fee_is_the_highest_fee()
++    {
++        int cents = AskFee(daysAfterDue: 10, Rules);
++
++        Assert.Equal(Rules.CapCents, cents);
++    }
++
++    [Fact]
++    public void Assert_the_first_day_after_the_due_day_costs_without_grace_days()
++    {
++        int cents = AskFee(daysAfterDue: 1, Rules with { GraceDays = 0 });
++
++        Assert.Equal(Rules.CentsPerDay, cents);
++    }
++
++    [Fact]
++    public void Assert_no_cents_a_day_cost_nothing()
++    {
++        int cents = AskFee(daysAfterDue: 10, Rules with { CentsPerDay = 0 });
++
++        Assert.Equal(0, cents);
++    }
++
++    [Fact]
++    public void Assert_a_highest_fee_of_no_cents_costs_nothing()
++    {
++        int cents = AskFee(daysAfterDue: 10, Rules with { CapCents = 0 });
++
++        Assert.Equal(0, cents);
++    }
++
++    [Fact]
++    public void Assert_a_fee_as_high_as_the_highest_fee_is_charged_as_it_is()
++    {
++        int cents = AskFee(daysAfterDue: 6, Rules);
++
++        Assert.Equal(Rules.CapCents, cents);
++    }
++
++    private static int AskFee(int daysAfterDue, FeeRules rules) =>
++        LateFee.Cents(due: Due, returned: Due.AddDays(daysAfterDue), rules: rules);
  }

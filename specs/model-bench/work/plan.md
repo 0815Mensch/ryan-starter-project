@@ -2355,10 +2355,10 @@ Assert_the_approved_specs_mean_score_stands_under_the_leaderboard()
 
 **Files:** `tools/model-bench/tickets/<name>/reference.diff` for all 15, `planted-<n>.diff` and `.md` of the four review tickets. Needs Task 68 merged.
 
-- [ ] Delete all 15 `reference.diff`, then `-- --reference`. Do not read, keep or compare the old ones.
-- [ ] Make the 8 planted diffs new on the new references; a fresh reviewer confirms them (criterion 27).
-- [ ] `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`. Where a hidden test fails on a new reference because of its spec, change the spec as the ticket rule of Task 68 says, have the user approve it, and make the reference again.
-- [ ] Commit `<KEY> Model benchmark: references from the approved specs`.
+- [x] Delete all 15 `reference.diff`, then `-- --reference`. Do not read, keep or compare the old ones.
+- [x] Make the 8 planted diffs new on the new references; a fresh reviewer confirms them (criterion 27).
+- [x] `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`. Where a hidden test fails on a new reference because of its spec, change the spec as the ticket rule of Task 68 says, have the user approve it, and make the reference again.
+- [x] Commit `<KEY> Model benchmark: references from the approved specs`.
 
 Tasks 70 to 75 build the spec review test. They need Tasks 64, 65 and 68, change nothing that a run's key takes, and are done before the stage 4 runs; the trial does not wait for them.
 Tasks 76 and 77 build the leaderboards of the code review test and the writing test. They change nothing a run's key takes either; 76 needs Task 74, and both are done before Task 36.
