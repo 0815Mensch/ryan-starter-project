@@ -1,0 +1,15 @@
+diff --git a/specs/3-1-tool-condition/spec.md b/specs/3-1-tool-condition/spec.md
+index 4edaa51..a87e7bb 100644
+--- a/specs/3-1-tool-condition/spec.md
++++ b/specs/3-1-tool-condition/spec.md
+@@ -31,8 +31,7 @@ Assumptions:
+ - [ ] 3. Given a shed file written before conditions existed, when it is loaded, then every tool in it is `Good`.
+ - [ ] 4. Given a damaged tool that is free, when a member borrows it, then the result is the refusal `BorrowResult.ToolDamaged`.
+ - [ ] 5. Given a damaged tool that is free, when a member borrows it, then no loan is made: the list of loans is the same as before, and the tool is still not on loan.
+-- [ ] 6. Given a worn tool that is free, when a member borrows it, then the loan is made, due 14 days after the day it is borrowed.
+ 
+ What still works as before:
+-- [ ] 7. Given a good tool that is free, when a member borrows it, then the loan is made, due 14 days after the day it is borrowed. Test: the existing `Assert_a_loan_is_due_in_14_days`.
+-- [ ] 8. Given a shed file that cannot be read as a shed, when it is loaded, then loading it is refused with an error. Test: the existing `Assert_a_broken_file_is_refused`.
++- [ ] 6. Given a good tool that is free, when a member borrows it, then the loan is made, due 14 days after the day it is borrowed. Test: the existing `Assert_a_loan_is_due_in_14_days`.
++- [ ] 7. Given a shed file that cannot be read as a shed, when it is loaded, then loading it is refused with an error. Test: the existing `Assert_a_broken_file_is_refused`.

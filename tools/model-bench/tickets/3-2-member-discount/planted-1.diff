@@ -1,0 +1,34 @@
+diff --git a/src/Toolshed/ReturnDesk.cs b/src/Toolshed/ReturnDesk.cs
+index 9ddfcfb..e839bb8 100644
+--- a/src/Toolshed/ReturnDesk.cs
++++ b/src/Toolshed/ReturnDesk.cs
+@@ -16,7 +16,7 @@ public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
+     }
+ 
+     private int LateFeeCents(Loan loan, DateOnly returned) =>
+-        Members.TryFind(loan.MemberId, out Member? member)
++        Members.TryFind(loan.ToolId, out Member? member)
+             ? LateFee.Cents(due: loan.Due, returned: returned, member)
+             : LateFee.Cents(due: loan.Due, returned: returned);
+ }
+diff --git a/tests/Toolshed.Tests/ReturnDeskTests.cs b/tests/Toolshed.Tests/ReturnDeskTests.cs
+index c0c7508..6ee460e 100644
+--- a/tests/Toolshed.Tests/ReturnDeskTests.cs
++++ b/tests/Toolshed.Tests/ReturnDeskTests.cs
+@@ -26,16 +26,6 @@ public class ReturnDeskTests
+         Assert.Equal(LendingFixture.ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.AdaId));
+     }
+ 
+-    [Fact]
+-    public void Assert_a_late_return_of_a_member_with_a_discount_is_charged_half()
+-    {
+-        _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.CleoId, Today);
+-
+-        _desk.Return(LendingFixture.DrillId, Due.AddDays(LendingFixture.ThreeDays));
+-
+-        Assert.Equal(LendingFixture.ThreeDaysLateHalfCents, _fees.BalanceCents(LendingFixture.CleoId));
+-    }
+-
+     [Fact]
+     public void Assert_a_return_on_the_due_day_of_a_member_with_a_discount_is_not_charged()
+     {

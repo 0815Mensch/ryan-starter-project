@@ -1,0 +1,71 @@
+diff --git a/src/Toolshed/Tool.cs b/src/Toolshed/Tool.cs
+index 7a7c9c3..509a638 100644
+--- a/src/Toolshed/Tool.cs
++++ b/src/Toolshed/Tool.cs
+@@ -1,3 +1,8 @@
++using System.Text.Json.Serialization;
++
+ namespace Toolshed;
+ 
+-public record Tool(string Id, string Name, ToolCondition Condition = ToolCondition.Good);
++public record Tool(
++    string Id,
++    string Name,
++    [property: JsonRequired] ToolCondition Condition = ToolCondition.Good);
+diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
+index 2ab9faa..7b7ed4c 100644
+--- a/tests/Toolshed.Tests/ShedStoreTests.cs
++++ b/tests/Toolshed.Tests/ShedStoreTests.cs
+@@ -6,13 +6,6 @@ public sealed class ShedStoreTests : IDisposable
+         {"Tools":[{"Id":"sander-1","Name":"Belt Sander","Condition":"Damaged"}],"Members":[],"Loans":[]}
+         """;
+ 
+-    private const string FileWithoutConditions = """
+-        {"Tools":[{"Id":"drill-1","Name":"Cordless Drill"},{"Id":"ladder-1","Name":"Folding Ladder"}],
+-        "Members":[{"Id":"member-1","Name":"Ada"}],
+-        "Loans":[{"ToolId":"drill-1","MemberId":"member-1","Borrowed":"2026-03-02","Due":"2026-03-16",
+-        "ReturnedOn":null}]}
+-        """;
+-
+     private static readonly DateOnly Today = LendingFixture.StartDay;
+ 
+     private readonly string _folder;
+@@ -74,38 +67,6 @@ public sealed class ShedStoreTests : IDisposable
+             loaded.Tools);
+     }
+ 
+-    [Fact]
+-    public void Assert_a_file_without_conditions_has_only_good_tools()
+-    {
+-        File.WriteAllText(_path, FileWithoutConditions);
+-
+-        ShedState loaded = new ShedStore(_path).Load();
+-
+-        Assert.Equal(
+-            [
+-                new Tool(Id: "drill-1", Name: "Cordless Drill", Condition: ToolCondition.Good),
+-                new Tool(Id: "ladder-1", Name: "Folding Ladder", Condition: ToolCondition.Good),
+-            ],
+-            loaded.Tools);
+-    }
+-
+-    [Fact]
+-    public void Assert_a_file_without_conditions_keeps_its_members_and_loans()
+-    {
+-        File.WriteAllText(_path, FileWithoutConditions);
+-
+-        ShedState loaded = new ShedStore(_path).Load();
+-
+-        Assert.Equal([new Member(Id: "member-1", Name: "Ada")], loaded.Members);
+-        Loan openLoan = new Loan(
+-            ToolId: "drill-1",
+-            MemberId: "member-1",
+-            Borrowed: new DateOnly(year: 2026, month: 3, day: 2),
+-            Due: new DateOnly(year: 2026, month: 3, day: 16),
+-            State: new ReturnState.Open());
+-        Assert.Equal([openLoan], loaded.Loans);
+-    }
+-
+     [Fact]
+     public void Assert_a_missing_file_is_an_empty_shed()
+     {

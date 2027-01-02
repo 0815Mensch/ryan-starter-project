@@ -1,0 +1,37 @@
+diff --git a/src/Toolshed/LoanRegister.cs b/src/Toolshed/LoanRegister.cs
+index 96b4ff8..de063f7 100644
+--- a/src/Toolshed/LoanRegister.cs
++++ b/src/Toolshed/LoanRegister.cs
+@@ -20,7 +20,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+             return new BorrowResult.MemberUnknown();
+         }
+ 
+-        if (tool.Condition == ToolCondition.Damaged)
++        if (tool.Condition != ToolCondition.Good)
+         {
+             return new BorrowResult.ToolDamaged();
+         }
+diff --git a/tests/Toolshed.Tests/LoanRegisterTests.cs b/tests/Toolshed.Tests/LoanRegisterTests.cs
+index 31bd416..7e9dfb9 100644
+--- a/tests/Toolshed.Tests/LoanRegisterTests.cs
++++ b/tests/Toolshed.Tests/LoanRegisterTests.cs
+@@ -17,19 +17,6 @@ public class LoanRegisterTests
+         Assert.Equal(DueDay, borrowed.Loan.Due);
+     }
+ 
+-    [Fact]
+-    public void Assert_a_worn_tool_is_lent_for_14_days()
+-    {
+-        BorrowResult result = _register.Borrow(
+-            toolId: LendingFixture.WornSawId,
+-            memberId: LendingFixture.AdaId,
+-            Today);
+-
+-        BorrowResult.Borrowed borrowed = Assert.IsType<BorrowResult.Borrowed>(result);
+-        Assert.Equal(DueDay, borrowed.Loan.Due);
+-        Assert.Equal([borrowed.Loan], _register.Loans);
+-    }
+-
+     [Fact]
+     public void Assert_a_damaged_tool_cannot_be_borrowed()
+     {

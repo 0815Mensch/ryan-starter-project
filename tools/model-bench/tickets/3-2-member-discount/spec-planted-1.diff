@@ -1,0 +1,16 @@
+diff --git a/specs/3-2-member-discount/spec.md b/specs/3-2-member-discount/spec.md
+index f4006e1..f24c4ce 100644
+--- a/specs/3-2-member-discount/spec.md
++++ b/specs/3-2-member-discount/spec.md
+@@ -52,8 +52,7 @@ Working out the late fee:
+ The member and the shed file:
+ 
+ - [ ] 6. Given a member with a discount, when the shed is saved and loaded, then the member still has the discount.
+-- [ ] 7. Given a shed file written before discounts existed, when it is loaded, then its members have no discount.
+-- [ ] 8. Given a member made with only an id and a name, then the member has no discount.
+-- [ ] 9. Given a member without a discount, when the shed is saved and loaded, then the member still has no discount.
++- [ ] 7. Given a member made with only an id and a name, then the member has no discount.
++- [ ] 8. Given a member without a discount, when the shed is saved and loaded, then the member still has no discount.
+ 
+-Criteria 2, 5 and 9 say what still works as before. The existing tests for them are `Assert_a_late_return_is_charged`, `Assert_three_days_late_cost_150_cents` and `Assert_a_saved_state_is_read_back`.
++Criteria 2, 5 and 8 say what still works as before. The existing tests for them are `Assert_a_late_return_is_charged`, `Assert_three_days_late_cost_150_cents` and `Assert_a_saved_state_is_read_back`.

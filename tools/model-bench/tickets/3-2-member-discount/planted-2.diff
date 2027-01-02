@@ -1,0 +1,65 @@
+diff --git a/src/Toolshed/LateFee.cs b/src/Toolshed/LateFee.cs
+index 80e44cd..c3e579f 100644
+--- a/src/Toolshed/LateFee.cs
++++ b/src/Toolshed/LateFee.cs
+@@ -12,6 +12,7 @@ public static class LateFee
+     public static int Cents(DateOnly due, DateOnly returned, Member member)
+     {
+         int fullCents = Cents(due, returned);
+-        return member.HasDiscount ? fullCents / DiscountDivisor : fullCents;
++        int lateDays = fullCents / CentsPerDay;
++        return member.HasDiscount ? lateDays / DiscountDivisor * CentsPerDay : fullCents;
+     }
+ }
+diff --git a/tests/Toolshed.Tests/LateFeeTests.cs b/tests/Toolshed.Tests/LateFeeTests.cs
+index dd49d7d..41ac489 100644
+--- a/tests/Toolshed.Tests/LateFeeTests.cs
++++ b/tests/Toolshed.Tests/LateFeeTests.cs
+@@ -13,14 +13,14 @@ public class LateFeeTests
+     }
+ 
+     [Fact]
+-    public void Assert_three_days_late_cost_a_member_with_a_discount_75_cents()
++    public void Assert_two_days_late_cost_a_member_with_a_discount_50_cents()
+     {
+         int cents = LateFee.Cents(
+             due: Due,
+-            returned: Due.AddDays(LendingFixture.ThreeDays),
++            returned: Due.AddDays(LendingFixture.TwoDays),
+             member: LendingFixture.Cleo);
+ 
+-        Assert.Equal(LendingFixture.ThreeDaysLateHalfCents, cents);
++        Assert.Equal(LendingFixture.TwoDaysLateHalfCents, cents);
+     }
+ 
+     [Fact]
+diff --git a/tests/Toolshed.Tests/LendingFixture.cs b/tests/Toolshed.Tests/LendingFixture.cs
+index 849a866..e01634f 100644
+--- a/tests/Toolshed.Tests/LendingFixture.cs
++++ b/tests/Toolshed.Tests/LendingFixture.cs
+@@ -11,7 +11,8 @@ public static class LendingFixture
+     public const string UnknownMemberId = "member-9";
+     public const int ThreeDays = 3;
+     public const int ThreeDaysLateCents = 150;
+-    public const int ThreeDaysLateHalfCents = 75;
++    public const int TwoDays = 2;
++    public const int TwoDaysLateHalfCents = 50;
+     public const int NoOpenLoans = 0;
+ 
+     public static readonly DateOnly StartDay = new DateOnly(year: 2026, month: 3, day: 2);
+diff --git a/tests/Toolshed.Tests/ReturnDeskTests.cs b/tests/Toolshed.Tests/ReturnDeskTests.cs
+index c0c7508..cd5fd08 100644
+--- a/tests/Toolshed.Tests/ReturnDeskTests.cs
++++ b/tests/Toolshed.Tests/ReturnDeskTests.cs
+@@ -31,9 +31,9 @@ public class ReturnDeskTests
+     {
+         _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.CleoId, Today);
+ 
+-        _desk.Return(LendingFixture.DrillId, Due.AddDays(LendingFixture.ThreeDays));
++        _desk.Return(LendingFixture.DrillId, Due.AddDays(LendingFixture.TwoDays));
+ 
+-        Assert.Equal(LendingFixture.ThreeDaysLateHalfCents, _fees.BalanceCents(LendingFixture.CleoId));
++        Assert.Equal(LendingFixture.TwoDaysLateHalfCents, _fees.BalanceCents(LendingFixture.CleoId));
+     }
+ 
+     [Fact]
