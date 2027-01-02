@@ -7,7 +7,7 @@ namespace ModelBench.Running;
 
 public sealed class ReviewTest
 {
-    internal static readonly IReadOnlyList<SkillSet> SkillSets = [SkillSet.None, SkillSet.Full];
+    internal static readonly IReadOnlyList<SkillSet> SkillSets = [SkillSet.None, SkillSet.WithoutSubagents];
 
     private static readonly Dictionary<ReviewStanding, string> Notes = new Dictionary<ReviewStanding, string>
     {

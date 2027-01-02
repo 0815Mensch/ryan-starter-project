@@ -90,7 +90,7 @@ public sealed class StartCheckCallTests : IAsyncLifetime
     {
         StartCheckRequest request = await ReadRequestOfStoppedCallAsync("--review-test", "haiku", "--builds", "local");
 
-        Assert.Equal([SkillSet.None, SkillSet.Full], request.TrialSkills);
+        Assert.Equal([SkillSet.None, SkillSet.WithoutSubagents], request.TrialSkills);
     }
 
     [Fact]

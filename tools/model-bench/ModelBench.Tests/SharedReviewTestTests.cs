@@ -52,7 +52,7 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
     {
         Assert.Equal(2 * ReviewsOfACall, shared.Seen.Count());
         Assert.Equal(
-            shared.Seen.Select(seen => seen.Request.Skills == SkillSet.Full),
+            shared.Seen.Select(seen => seen.Request.Skills == SkillSet.WithoutSubagents),
             shared.Seen.Select(seen => seen.HasSkillCopy));
     }
 

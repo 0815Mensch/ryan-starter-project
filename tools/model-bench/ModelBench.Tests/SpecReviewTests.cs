@@ -38,7 +38,7 @@ public sealed class SpecReviewTests : IDisposable
             call.Prompt,
             StringComparison.Ordinal);
         Assert.Equal(Role.Reviewer, call.Role);
-        Assert.Equal(SkillSet.Full, call.Skills);
+        Assert.Equal(SkillSet.WithoutSubagents, call.Skills);
     }
 
     [Fact]

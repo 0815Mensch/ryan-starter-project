@@ -38,7 +38,7 @@ public sealed class SpecReviewTestTests : IDisposable
 
         Assert.Equal(ExitCode.Done, exit);
         Assert.Equal(2 * ReviewsOfAModel, sessions.Requests.Count);
-        Assert.All(sessions.Requests, call => Assert.Equal(SkillSet.Full, call.Skills));
+        Assert.All(sessions.Requests, call => Assert.Equal(SkillSet.WithoutSubagents, call.Skills));
         Assert.All(sessions.Requests, call => Assert.Contains("Kind: spec.", call.Prompt, StringComparison.Ordinal));
         IEnumerable<string> expected =
             from setup in new[] { "haiku@low+skills", "sonnet@low+skills" }
@@ -49,6 +49,30 @@ public sealed class SpecReviewTestTests : IDisposable
             $"{review.Setup} {review.Case} {review.Repeat.ToString(CultureInfo.InvariantCulture)}");
         Assert.Equal(expected.Order(StringComparer.Ordinal), stored.Order(StringComparer.Ordinal));
         Assert.All(Store.ReadAll(), review => Assert.Equal(MockReviewedRun.FindsNothing, review.Findings));
+    }
+
+    [Fact]
+    public async Task Assert_a_review_with_skills_is_one_session_without_subagents()
+    {
+        MockSessions sessions = Reviewing();
+
+        await RunAsync(sessions, Haiku);
+
+        Assert.All(sessions.Requests, call => Assert.Equal(SkillSet.WithoutSubagents, call.Skills));
+        Assert.All(sessions.Requests, call => Assert.Equal(ReviewLimits.Turns, call.TurnsLeft));
+        Assert.All(sessions.Requests, call => Assert.True(
+            call.TimeLeft <= TimeSpan.FromMinutes(ReviewLimits.SessionMinutes)));
+        ReviewResult stored = Store.ReadAll()[0];
+        ModelChoice model = ModelChoice.Parse(Haiku);
+        Setup setup = new Setup(model, new WithReviewer(model), ReviewMethod.Handoff)
+            .Resolve(new StageRecords(_reviews.ResultsFolder).ReadWinner());
+        RunKeys keys = new RunKeys(_reviews.Files, MockSessions.LoadModelAsync, ReviewLimits)
+        {
+            IsOfOneSession = true,
+        };
+        RunKey setupKey = await keys.CreateAsync(_reviews.Ticket, setup, stored.Place, SandboxRules.NotUsed);
+        ReviewCase reviewCase = SpecReviewCases.Of(_reviews.Ticket).Single(found => found.Name == stored.Case);
+        Assert.Equal(SpecReview.CreateKey(setupKey, reviewCase), stored.Key);
     }
 
     [Fact]
@@ -132,7 +156,7 @@ public sealed class SpecReviewTestTests : IDisposable
             ["--spec-review-test", Haiku, "--builds", "local"], _reviews.Files.Root);
 
         Assert.Equal(ExitCode.Stopped, exit);
-        Assert.Equal([SkillSet.Full], Assert.Single(check.Requests).TrialSkills);
+        Assert.Equal([SkillSet.WithoutSubagents], Assert.Single(check.Requests).TrialSkills);
         Assert.Empty(sessions.Requests);
     }
 

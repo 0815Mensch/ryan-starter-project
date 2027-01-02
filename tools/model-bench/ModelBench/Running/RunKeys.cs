@@ -16,6 +16,8 @@ public sealed class RunKeys(
 
     public bool IsSpecTest { get; init; }
 
+    public bool IsOfOneSession { get; init; }
+
     public async Task<RunKey> CreateAsync(Ticket ticket, Setup setup, BuildPlace place, SandboxRules sandbox)
     {
         LoadedModel writer = await loadModelAsync(setup.Writer);
@@ -27,7 +29,7 @@ public sealed class RunKeys(
             Ticket: ticket,
             Setup: setup,
             Models: new ModelIds(Writer: writer.ExactId, Reviewer: reviewer.ExactId),
-            Limits: setup.UsesSkills ? limits.ForSkills() : limits,
+            Limits: setup.UsesSkills && !IsOfOneSession ? limits.ForSkills() : limits,
             Place: place,
             ContextTokens: largestContextSize,
             RuleSources: RuleSource.ReadEmbedded())

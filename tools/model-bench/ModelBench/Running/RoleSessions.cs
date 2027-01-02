@@ -27,7 +27,7 @@ public sealed class RoleSessions(
         GuardFiles guard = GuardHook.WriteSettings(guardFolder, scope);
         LoadedModel model = await loadModelAsync(start.Model);
 
-        Budget budget = workspace.HasSkills
+        Budget budget = workspace.HasSkills && !start.IsOfOneSession
             ? new Budget(options.Limits.ForSkills(), record.Spent)
             : new Budget(options.Limits, new Spent());
         return new RoleSession(
@@ -74,6 +74,8 @@ public sealed record RoleStart(Ticket Ticket, Role Role, Setup Setup, Workspace 
     public ModelChoice Model => Setup.ModelOf(Role);
 
     public SkillSet Skills { get; init; } = Workspace.HasSkills ? SkillSet.Full : SkillSet.None;
+
+    public bool IsOfOneSession { get; init; }
 
     public static RoleStart OfWriter(Ticket ticket, Setup setup, Workspace workspace) =>
         new RoleStart(ticket, Role.Writer, setup, workspace, CanBuild: true) { Skills = setup.WriterSkills };

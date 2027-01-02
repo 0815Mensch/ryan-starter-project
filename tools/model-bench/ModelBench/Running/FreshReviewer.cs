@@ -13,7 +13,11 @@ public static class FreshReviewer
             Role.Reviewer,
             task.Setup,
             task.Copy,
-            CanBuild: !task.Setup.Writer.IsLocal);
+            CanBuild: !task.Setup.Writer.IsLocal)
+        {
+            Skills = SkillSet.WithoutSubagents,
+            IsOfOneSession = true,
+        };
         RoleSession reviewer = await sessions.OpenAsync(start, record);
         SessionOutcome review = await reviewer.AskAsync(task.Prompt);
         return review is Completed { Text: string text }

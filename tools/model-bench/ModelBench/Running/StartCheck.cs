@@ -175,7 +175,7 @@ public sealed record StartCheckRequest(
         reviewers.Any(model => !model.IsLocal) ? ReviewTest.SkillSets : [];
 
     public static IEnumerable<SkillSet> ListSpecReviewTrialSkills(IReadOnlyList<ModelChoice> reviewers) =>
-        reviewers.Any(model => !model.IsLocal) ? [SkillSet.Full] : [];
+        reviewers.Any(model => !model.IsLocal) ? [SkillSet.WithoutSubagents] : [];
 
     public static IEnumerable<SkillSet> ListLadderTrialSkills(IReadOnlyList<Setup> setups) =>
         ListTrialSkills(setups).Concat(setups.Any(setup => setup.HasClaudeRole) ? [SkillSet.None] : []);

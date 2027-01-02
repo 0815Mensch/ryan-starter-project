@@ -120,7 +120,7 @@ public sealed class StartCheckTests : IDisposable
     public void Assert_a_review_test_is_tried_without_and_with_skills_for_a_Claude_reviewer_only()
     {
         Assert.Equal(
-            [SkillSet.None, SkillSet.Full],
+            [SkillSet.None, SkillSet.WithoutSubagents],
             StartCheckRequest.ListTrialSkills([ModelChoice.Parse("gpt-oss:20b"), ModelChoice.Parse("haiku")]));
         Assert.Empty(StartCheckRequest.ListTrialSkills([ModelChoice.Parse("gpt-oss:20b")]));
     }

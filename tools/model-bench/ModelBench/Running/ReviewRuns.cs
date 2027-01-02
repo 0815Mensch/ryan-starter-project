@@ -13,7 +13,10 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewRunSteps steps)
 
     private readonly ReviewRunSteps _steps = steps;
 
-    private readonly RunKeys _keys = new RunKeys(bench.Files, bench.LoadModelAsync, bench.Options.Limits);
+    private readonly RunKeys _keys = new RunKeys(bench.Files, bench.LoadModelAsync, bench.Options.Limits)
+    {
+        IsOfOneSession = true,
+    };
 
     public IReadOnlyList<Setup> ListSkilledSetups(IReadOnlyList<ModelChoice> reviewers)
     {

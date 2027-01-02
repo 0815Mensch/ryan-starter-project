@@ -28,9 +28,34 @@ public sealed partial class ReviewTestTests : IDisposable
 
         Assert.Equal(2 * ReviewsOverFourTickets, Assert.IsType<ReviewTestResult.Done>(result).Results.Count);
         Assert.Equal(2 * ReviewsOverFourTickets, sessions.Requests.Count);
-        Assert.All(sessions.Requests, call => Assert.Equal(SkillSet.Full, call.Skills));
+        Assert.All(sessions.Requests, call => Assert.Equal(SkillSet.WithoutSubagents, call.Skills));
         Assert.All(sessions.Requests, call => Assert.Equal(Role.Reviewer, call.Role));
         Assert.Equal(2 * ReviewsOverFourTickets, _reviews.Store.ReadAll().Count);
+    }
+
+    [Fact]
+    public async Task Assert_a_review_with_skills_is_one_session_without_subagents()
+    {
+        MockSessions sessions = Reviewing(MockReviewedRun.FindsNothing);
+
+        await _reviews.RunAsync(sessions, Haiku);
+
+        Assert.All(sessions.Requests, call => Assert.Equal(SkillSet.WithoutSubagents, call.Skills));
+        Assert.All(sessions.Requests, call => Assert.Equal(ReviewLimits.Turns, call.TurnsLeft));
+        Assert.All(sessions.Requests, call => Assert.True(
+            call.TimeLeft <= TimeSpan.FromMinutes(ReviewLimits.SessionMinutes)));
+        ReviewResult stored = _reviews.Store.ReadAll()[0];
+        ModelChoice model = ModelChoice.Parse(Haiku);
+        Setup setup = new Setup(model, new WithReviewer(model), ReviewMethod.Handoff)
+            .Resolve(new StageRecords(_reviews.ResultsFolder).ReadWinner());
+        RunKeys keys = new RunKeys(_reviews.Files, MockSessions.LoadModelAsync, ReviewLimits)
+        {
+            IsOfOneSession = true,
+        };
+        RunKey ofTheCase = RunKey.ForCase(
+            await keys.CreateAsync(_reviews.Ticket, setup, stored.Place, SandboxRules.NotUsed),
+            ReviewCases.Of(_reviews.Ticket).Single(reviewCase => reviewCase.Name == stored.Case));
+        Assert.Equal(RunKey.ForPrompt(ofTheCase, ChainReview.WritePrompt(ticketName: "<KEY>")), stored.Key);
     }
 
     [Fact]
@@ -104,7 +129,7 @@ public sealed partial class ReviewTestTests : IDisposable
 
         ReviewTestResult again = await _reviews.RunAsync(second, Haiku);
 
-        Assert.DoesNotContain(second.Requests, call => call.Skills == SkillSet.Full);
+        Assert.DoesNotContain(second.Requests, call => call.Skills == SkillSet.WithoutSubagents);
         ReviewResult[] stored =
             [.. Assert.IsType<ReviewTestResult.Done>(again).Results.Where(IsWithSkills)];
         Assert.Equal(failures, stored.Count(review => review.Reason == FailReason.TurnCap));
@@ -177,7 +202,7 @@ public sealed partial class ReviewTestTests : IDisposable
 
         await _reviews.RunAsync(newPrompt, Haiku);
 
-        Assert.DoesNotContain(newLine.Requests, call => call.Skills == SkillSet.Full);
+        Assert.DoesNotContain(newLine.Requests, call => call.Skills == SkillSet.WithoutSubagents);
         Assert.Equal(RepeatsOfAReview, newCase.Requests.Count);
         Assert.Equal(ReviewsOfAModel, newPrompt.Requests.Count);
     }
@@ -204,7 +229,7 @@ public sealed partial class ReviewTestTests : IDisposable
 
         Assert.Equal(4 * ReviewsOfAModel, Assert.IsType<ReviewTestResult.Done>(result).Results.Count);
         Assert.Equal(2 * ReviewsOfAModel, PromptsOf(sessions, SkillSet.None).Count());
-        Assert.Equal(2 * ReviewsOfAModel, PromptsOf(sessions, SkillSet.Full).Count());
+        Assert.Equal(2 * ReviewsOfAModel, PromptsOf(sessions, SkillSet.WithoutSubagents).Count());
         Assert.StartsWith(
             new ShellWrapper(["sandbox"]).PromptNote,
             PromptsOf(sessions, SkillSet.None).First(),
