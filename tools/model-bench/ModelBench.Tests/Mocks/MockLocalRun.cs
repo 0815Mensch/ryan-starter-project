@@ -194,6 +194,11 @@ internal sealed record MockWrapperCall(ProcessRequest Command, int ProxyPort)
     public static string LocateHome(ProcessRequest command) =>
         Path.GetFullPath(Path.Combine(command.Folder, "..", "home"));
 
+    public static void AssertNamesHomeInside(IEnumerable<ProcessRequest> commands, string variable) =>
+        Assert.All(
+            commands,
+            command => Assert.Equal(DockerSandbox.LocateInside(LocateHome(command)), command.Environment[variable]));
+
     public async Task<SandboxRun> AnswerAsync(string reply)
     {
         await AskModelAsync();

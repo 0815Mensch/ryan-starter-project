@@ -160,11 +160,7 @@ public sealed class SkilledLocalSessionsTests
         RunResult result = await run.RunToResultAsync();
 
         Assert.Equal(3, run.Sandbox.Commands.Count);
-        Assert.All(
-            run.Sandbox.Commands,
-            command => Assert.Equal(
-                DockerSandbox.LocateInside(MockWrapperCall.LocateHome(command)),
-                command.Environment["HOME"]));
+        MockWrapperCall.AssertNamesHomeInside(run.Sandbox.Commands, "HOME");
         Assert.Equal(new Ready(), result.Reply);
         Assert.Equal("kept", await File.ReadAllTextAsync(kept, TestContext.Current.CancellationToken));
     }

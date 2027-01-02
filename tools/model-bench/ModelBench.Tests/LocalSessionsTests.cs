@@ -281,11 +281,7 @@ public sealed partial class LocalSessionsTests
         RunResult result = await run.RunToResultAsync();
 
         Assert.Equal([0, 0, 1, 0], filesInHome);
-        Assert.All(
-            run.Sandbox.Commands,
-            command => Assert.Equal(
-                DockerSandbox.LocateInside(MockWrapperCall.LocateHome(command)),
-                command.Environment["CLAUDE_CONFIG_DIR"]));
+        MockWrapperCall.AssertNamesHomeInside(run.Sandbox.Commands, "CLAUDE_CONFIG_DIR");
         ProcessRequest first = run.Sandbox.Commands[0];
         ProcessRequest fix = run.Sandbox.Commands[2];
         Assert.Equal(4, run.Sandbox.Commands.Count);
