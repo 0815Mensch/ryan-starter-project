@@ -7,7 +7,7 @@ Slices:
 2. The key ignores the checkout's line endings - tests: 11
 3. The briefs' stop line - tests: 35, 50
 
-Files: `ModelBench/Running/RunKey.cs`, `ModelBench/Running/RunKeys.cs`, `spec-writer.md`, `writer-skills.md`, `ModelBench.Tests/` (`RunKeyTests.cs`, `LocalRunKeyTests.cs`, `ReferenceKeyTests.cs`, `LaunchSurfaceTests.cs` and the brief tests). `README.md` is left to PR 337.
+Files: `ModelBench/Running/RunKey.cs`, `ModelBench/Running/RunKeys.cs`, `spec-writer.md`, `writer-skills.md`, `ModelBench.Tests/` (`RunKeyTests.cs`, `LocalRunKeyTests.cs`, `ReferenceKeyTests.cs`, `LaunchSurfaceTests.cs` and the brief tests). `README.md` line 38 ("subagent models" as a part of the key) is left to PR 337: the PR description names the change it needs.
 
 Steps:
 - [ ] Slice 1
