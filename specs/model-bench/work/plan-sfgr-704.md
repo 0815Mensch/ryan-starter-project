@@ -5,7 +5,7 @@
 **Design:**
 
 - Last line: `WorkerInstructions` replaces the sentence of the copy's `AGENTS.md`; the brief and the reply reader stay.
-- Fix review: the runner enforces it in `HandoffLoop`, no instruction changes. It compares the handed over files with those reviewed (`Workspace.HasSameFilesAs`), and builds the demanded review as for a local writer, which does not depend on the writer's commits.
+- Fix review: the runner enforces it in `HandoffLoop`, no instruction changes. It keeps a duplicate of the files as reviewed, for Claude writers too, whose hand over is the live folder; it compares their `DiffFromStart` with the writer's later one, and builds the demanded review as for a local writer, which does not depend on the writer's commits.
 - Approval: one fixed sentence. The runner adds it to the reviewer prompts it builds for an approved spec; a continuous writing brief asks its writer to add it (`<APPROVAL LINE>` in `writer-skills.md`).
 - Reason: `judge.md` asks for `<letter>: <1-5> - <sentence>`; only the code judge reads that form; `Score.Reason`.
 - Git error: the cause is that `.git/config` is a mount of its own, which git cannot rename over. A session with skills sees `<work folder>/session.git` mounted as the copy's `.git`: a copy made before its first session. Hooks and `commondir` stay mounted read-only from the copy's own `.git`; its config is not mounted. After each session the copy's `.git` takes the history of `session.git` with `GitHistory.Replace`, which leaves settings and hooks; it now also removes the folders it empties below the top ones, so branch `a` can follow a deleted `a/b`. Host-side git and reviewers keep reading the copy's `.git`.
@@ -14,7 +14,7 @@
 **Slices:**
 
 1. One instruction for the last line - tests: 35, 46
-2. `fix` review always asked - tests: 35, 37
+2. `fix` review run by the runner - tests: 37, 41
 3. Reviewers told that the spec is approved - tests: 34, 37, 38
 4. The judge's reason stored - tests: 14
 5. The session's own `.git` - tests: 36
@@ -32,5 +32,5 @@
 - [ ] Test: after a review that was not clean, a writer that changed a file and replies `READY` or asks another kind gets a `fix` review first; one that changed nothing, asked for `fix`, replied `BLOCKED` or is at 5 passes gets none; the stored reply is the writer's. Code.
 - [ ] Test: the reviewer prompts of a handoff and of the review test say `The spec is approved.`; those of the spec test, the spec review test and the reference spec do not; only a continuous writing brief asks for the line. Code.
 - [ ] Test: the code judge's reason is stored; an answer without a reason stores nothing; the spec judge still reads the bare form. Code.
-- [ ] Test (bubblewrap): `git push -u`, `git checkout -b x origin/x`, `git branch -d` and `git branch -m` print no `could not write config file`; the copy's `.git/config` is unchanged; commits made inside are in the copy's `.git` after the session; the check before a session finds the copy's own `.git` mounted in place of the session's. Code.
+- [ ] Test (bubblewrap): `git push -u`, `git checkout -b x origin/x`, `git branch -d` and `git branch -m` print no `could not write config file`; the copy's `.git/config` is unchanged; commits made inside are in the copy's `.git` after the session; a later session's branch `a` follows a deleted `a/b`; the check before a session finds the copy's own `.git` mounted in place of the session's. Code.
 - [ ] README, then the combined review and the push.

@@ -668,9 +668,11 @@ Reviewers without skills are untouched: the bench review prompt and its verdict 
   - A plan's path and `none` stay as they are.
 - starts after it a fresh writer session in the writer's work folder, its temporary folder kept, with the brief and then: a session before it stopped for a `<kind>` review, the findings follow (the reviewer's final text, whole), handle them as `reviewing-work` says and go on with the work;
   - `next.md` in the temporary folder, the git log and the files say where it stands.
-- runs the `fix` review itself, before anything else, when a review was not clean, a file of the copy changed in the writer session after it and that session's reply is `READY` or a `REVIEW` of another kind:
+- runs the `fix` review itself, before anything else, when a review was not clean, a file of the copy changed in the writer session after it and that session's reply is `READY` or a `REVIEW` of any kind but `fix`:
   - so the fix of a Critical or Important finding always gets its `fix` review, also when applied word for word as proposed;
   - its prompt and copy are those of a `fix` review of a local writer (one commit with the files as reviewed, one with the files now);
+  - after it, clean or not, a fresh writer session gets its findings as after any review; a review the writer had asked for is dropped, and that session asks for it again;
+  - it counts in criterion 41 like a `fix` pass the writer asked for;
   - not past the review's 5 passes, and the reply stored stays the writer's.
 
 This repeats until the writer's reply is no `REVIEW` and no `fix` review is due, or a cap of criterion 10 is reached. A review with no final text ends the run, which is graded as it stands. No session of a handoff has a subagent tool. A usage limit or lost connection in any of these sessions repeats the whole run (criterion 9).
