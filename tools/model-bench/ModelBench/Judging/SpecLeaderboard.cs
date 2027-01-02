@@ -45,11 +45,13 @@ public static class SpecLeaderboard
             key,
             Runs: runs.Length,
             RunsDue: runsPerSetup,
-            NotScored: runs.Count(run => run.Reason == FailReason.None && !scores.ContainsKey(run)),
+            NotScored: runs.Count(run => NeedsScore(run) && !scores.ContainsKey(run)),
             Points: JudgedScore.RoundSum(runs
                 .Where(run => run.HasFinishedSpecReview && scores.ContainsKey(run))
                 .Sum(run => scores[run].Spec.Mean)),
             Tokens: runs.SelectMany(run => run.Usage).Sum(usage => usage.Tokens.CountAll()));
+
+    private static bool NeedsScore(SpecResult run) => run.Reason == FailReason.None && run.HasFinishedSpecReview;
 
     private static string[][] Rank(IReadOnlyList<Row> byName, int runsPerSetup)
     {

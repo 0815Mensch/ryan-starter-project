@@ -768,7 +768,7 @@ It starts with the spec leaderboard: one row per setup, build place and `Key`, o
 | Mean score | The [scores](#score-the-specs) of all runs added up and divided by their number. A failed run, and one whose spec review did not finish, counts 0. `-` for a row without a rank |
 | Tokens per run | Input, output, cache write and cache read added up, per run made |
 | Runs | Runs made, of the runs due |
-| Specs not scored | Runs with a spec that has no complete score, as `--judge` has not scored it 3 times or a new Fable model has scored the approved spec since |
+| Specs not scored | Runs with a finished spec review whose spec has no complete score, as `--judge` has not scored it 3 times or a new Fable model has scored the approved spec since. A run that counts 0 needs no score |
 
 Under it stands the mean score of the approved specs that are scored, with how many of the tickets have one.
 
