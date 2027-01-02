@@ -14,6 +14,7 @@ public static class ProcessRunner
     {
         using Process process = new Process { StartInfo = CreateStartInfo(request) };
         using IProgramTree programs = ProgramTree.Create();
+        DiskWatch disk = DiskWatch.Start(request.Disk);
         try
         {
             programs.Start(process);
@@ -23,27 +24,50 @@ public static class ProcessRunner
             return new NotStarted(exception.Message);
         }
 
-        StreamCollector output = new StreamCollector(request.IsLastLine);
-        StreamCollector errors = new StreamCollector(_ => false);
-        Task streams = Task.WhenAll(
-            WriteInputAsync(process.StandardInput, request.Input),
-            output.CollectAsync(process.StandardOutput),
-            errors.CollectAsync(process.StandardError));
-        Task end = Task.WhenAny(process.WaitForExitAsync(), output.LastLine);
-        bool hasEnded = await EndsWithinAsync(end, request.TimeLimit);
+        ProgramStreams streams = ProgramStreams.Open(process, request);
+        bool hasEnded = await HasReachedEndAsync(process, streams, disk, request.TimeLimit);
         process.Kill(entireProcessTree: true);
         await programs.StopAllAsync();
-        await EndsWithinAsync(Task.WhenAll(streams, process.WaitForExitAsync()), TimeForLastOutput);
-        return (hasEnded, output.LastLine.IsCompleted) switch
-        {
-            (false, _) => new TimedOut(output.Text, errors.Text),
-            (true, true) => new CutShort(output.Text, errors.Text),
-            (true, false) => new Finished(process.ExitCode, output.Text, errors.Text),
-        };
+        await EndsWithinAsync(Task.WhenAll(streams.Closed, process.WaitForExitAsync()), TimeForLastOutput);
+        return Describe(process, streams, disk, hasEnded);
     }
 
     public static Task<ProcessOutcome> RunToFirstLineAsync(ProcessRequest request) =>
         RunAsync(request with { IsLastLine = static _ => true });
+
+    private static async Task<bool> HasReachedEndAsync(
+        Process process,
+        ProgramStreams streams,
+        DiskWatch disk,
+        TimeSpan limit)
+    {
+        using CancellationTokenSource stopWatching = new CancellationTokenSource();
+        Task filled = disk.WaitUntilFilledAsync(stopWatching.Token);
+        Task end = Task.WhenAny(process.WaitForExitAsync(), streams.LastLine, streams.Overflow, filled);
+        bool hasEnded = await EndsWithinAsync(end, limit);
+        await stopWatching.CancelAsync();
+        return hasEnded;
+    }
+
+    private static ProcessOutcome Describe(Process process, ProgramStreams streams, DiskWatch disk, bool hasEnded)
+    {
+        if (disk.HasFilled())
+        {
+            return new FilledDisk(streams.Output, streams.Errors);
+        }
+
+        if (streams.Overflow.IsCompleted)
+        {
+            return new OverOutputLimit(streams.Output, streams.Errors);
+        }
+
+        return (hasEnded, streams.LastLine.IsCompleted) switch
+        {
+            (false, _) => new TimedOut(streams.Output, streams.Errors),
+            (true, true) => new CutShort(streams.Output, streams.Errors),
+            (true, false) => new Finished(process.ExitCode, streams.Output, streams.Errors),
+        };
+    }
 
     private static ProcessStartInfo CreateStartInfo(ProcessRequest request)
     {
@@ -66,21 +90,6 @@ public static class ProcessRunner
         return start;
     }
 
-    private static async Task WriteInputAsync(StreamWriter input, string text)
-    {
-        try
-        {
-            await using (input)
-            {
-                await input.WriteAsync(text);
-            }
-        }
-        catch (IOException)
-        {
-            // The program ended without reading all of its input: its exit code and output say why.
-        }
-    }
-
     private static async Task<bool> EndsWithinAsync(Task task, TimeSpan limit)
     {
         using CancellationTokenSource stopDelay = new CancellationTokenSource();
@@ -88,72 +97,6 @@ public static class ProcessRunner
         await stopDelay.CancelAsync();
         await first;
         return first == task;
-    }
-
-    private sealed class StreamCollector(Func<string, bool> isLastLine)
-    {
-        private const int BufferLength = 4096;
-
-        private readonly TaskCompletionSource _lastLine =
-            new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        private readonly StringBuilder _text = new StringBuilder();
-
-        private readonly StringBuilder _openLine = new StringBuilder();
-
-        private readonly Lock _lock = new Lock();
-
-        public Task LastLine => _lastLine.Task;
-
-        public string Text
-        {
-            get
-            {
-                lock (_lock)
-                {
-                    return _text.ToString();
-                }
-            }
-        }
-
-        public async Task CollectAsync(StreamReader reader)
-        {
-            char[] buffer = new char[BufferLength];
-            int count = await reader.ReadAsync(buffer);
-            while (count > 0)
-            {
-                Append(buffer.AsSpan(0, count));
-                count = await reader.ReadAsync(buffer);
-            }
-        }
-
-        private void Append(ReadOnlySpan<char> part)
-        {
-            lock (_lock)
-            {
-                _text.Append(part);
-            }
-
-            ReadOnlySpan<char> rest = part;
-            while (rest.IndexOf('\n') is int end and >= 0)
-            {
-                _openLine.Append(rest[..end]);
-                EndLine();
-                rest = rest[(end + 1)..];
-            }
-
-            _openLine.Append(rest);
-        }
-
-        private void EndLine()
-        {
-            bool isLast = isLastLine(_openLine.ToString());
-            _openLine.Clear();
-            if (isLast)
-            {
-                _lastLine.TrySetResult();
-            }
-        }
     }
 }
 
@@ -165,7 +108,13 @@ public sealed record ProcessRequest(
     string Input,
     TimeSpan TimeLimit)
 {
+    private const long UsualOutputLimit = 64 * 1024 * 1024;
+
     public Func<string, bool> IsLastLine { get; init; } = static _ => false;
+
+    public long OutputLimit { get; init; } = UsualOutputLimit;
+
+    public DiskSpace Disk { get; init; } = DiskSpace.OfTemporaryFolder;
 }
 
 public abstract record ProcessOutcome(string Output, string Errors);
@@ -175,5 +124,9 @@ public sealed record Finished(int ExitCode, string Output, string Errors) : Proc
 public sealed record TimedOut(string Output, string Errors) : ProcessOutcome(Output, Errors);
 
 public sealed record CutShort(string Output, string Errors) : ProcessOutcome(Output, Errors);
+
+public sealed record OverOutputLimit(string Output, string Errors) : ProcessOutcome(Output, Errors);
+
+public sealed record FilledDisk(string Output, string Errors) : ProcessOutcome(Output, Errors);
 
 public sealed record NotStarted(string Reason) : ProcessOutcome(Output: "", Errors: Reason);

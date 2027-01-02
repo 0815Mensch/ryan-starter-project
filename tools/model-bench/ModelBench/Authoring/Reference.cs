@@ -14,7 +14,7 @@ public sealed class Reference(RepositoryFiles files, SolverSessions sessions, Ru
 
     public static readonly Setup SolvingSetup = Setup.Parse("fable@high+skills-continuous");
 
-    private readonly Grader _grader = new Grader(files, options.BuildHost);
+    private readonly Grader _grader = new Grader(files, options.BuildHost) { Disk = options.Disk };
 
     public async Task<bool> CreateOrDeleteAllAsync(IReadOnlyList<Ticket> tickets)
     {

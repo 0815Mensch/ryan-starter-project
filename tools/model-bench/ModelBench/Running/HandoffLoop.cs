@@ -15,7 +15,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
     private static readonly ReviewKind[] KindsWithoutCheck =
         [ReviewKind.Spec, ReviewKind.Plan, ReviewKind.Security];
 
-    private readonly Grader _grader = new Grader(files, options.BuildHost);
+    private readonly Grader _grader = new Grader(files, options.BuildHost) { Disk = options.Disk };
 
     public bool IsSpecTest { get; init; }
 
@@ -150,6 +150,8 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         Workspace written = inputs.Writer.Workspace;
         Workspace copy = written.CreateStartIn(folder);
         SkillCopy.PointAtOriginFor(inputs.Setup.ModelOf(Role.Reviewer), copy);
+        // Keep every git command of the runner out of this copy from here on: a local writer wrote this history,
+        // and a file such as objects/info/alternates leads git to any folder of this computer.
         copy.ReplaceFilesAndHistoryWith(
             written,
             isKept: inputs.Setup.Writer.IsLocal ? Takeover.IsRuleFile : InstructionFiles.Contain);

@@ -50,6 +50,27 @@ public sealed class HandoffCopyTests
         Assert.Single(run.ReviewerCalls);
     }
 
+    // Git would follow alternates to any folder. A broken HEAD makes the first git command of the runner
+    // in the reviewer's copy throw, so the review shows that there is none.
+    [Fact]
+    public async Task Assert_the_runner_runs_no_git_in_the_local_reviewers_copy_of_a_local_writers_history()
+    {
+        const string alternates = "objects/info/alternates";
+        List<bool> hasArrived = [];
+        using MockReviewedRun run = CreateHandoff(LocalWriter, [AskForCode, "READY"], MockReviewedRun.FindsNothing);
+        run.Write = WriteOnce(request => Array.ForEach(ListRepositories(request), repository =>
+        {
+            TestFile.Write(Path.Combine(repository, alternates), "/outside\n");
+            File.WriteAllText(Path.Combine(repository, "HEAD"), "broken");
+        }));
+        run.Review = request => hasArrived.AddRange(
+            ListRepositories(request).Select(repository => File.Exists(Path.Combine(repository, alternates))));
+
+        await run.RunToResultAsync();
+
+        Assert.Equal([true, true], hasArrived);
+    }
+
     // Only Windows tells the two addresses apart: elsewhere a folder has one path inside and outside the sandbox.
     [Fact]
     public async Task Assert_the_runners_local_reviewer_gets_the_origin_of_its_own_copy()

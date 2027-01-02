@@ -22,6 +22,8 @@ public sealed partial class CommandLine(
 {
     private const int UsualRepeats = 3;
 
+    private readonly TextWriter _output = CleanWriter.Wrap(output);
+
     private const string SelfTestFlag = "--self-test";
 
     private const string RegradeFlag = "--regrade";
@@ -99,6 +101,8 @@ public sealed partial class CommandLine(
 
     // Only Program.cs names this machine, so that no test reads the real one.
     public IMachine Machine { get; init; } = new UnknownMachine();
+
+    public DiskSpace Disk { get; init; } = DiskSpace.OfTemporaryFolder;
 
     private RunOrigins Origins =>
         _origins ??= new RunOrigins(Machine, new OllamaCatalog(ModelServer), Time);
@@ -186,12 +190,12 @@ public sealed partial class CommandLine(
         }
         catch (FormatException exception)
         {
-            await output.WriteLineAsync($"{exception.Message}\n\n{Usage}");
+            await _output.WriteLineAsync($"{exception.Message}\n\n{Usage}");
             return ExitCode.WrongCall;
         }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException)
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or DiskFullException)
         {
-            await output.WriteLineAsync($"Stopped: {exception.Message}");
+            await _output.WriteLineAsync($"Stopped: {exception.Message}");
             return ExitCode.Stopped;
         }
     }
@@ -208,14 +212,14 @@ public sealed partial class CommandLine(
             BenchTask.Reference => await CreateReferencesAsync(command, files),
             BenchTask.SpecTest => await RunSpecTestAsync(command, files),
             BenchTask.ReferenceSpec => await CreateReferenceSpecsAsync(command, files),
-            BenchTask.Judge => await new JudgeRun(files, sessions, resolveModelAsync, output).RunAsync(command),
+            BenchTask.Judge => await new JudgeRun(files, sessions, resolveModelAsync, _output).RunAsync(command),
             _ => await RunSetupsAsync(command, files, stage),
         };
     }
 
     private async Task<ExitCode> CheckLaunchAsync(RepositoryFiles files)
     {
-        await new LaunchCheck(sessions, output).RunAsync(Path.Combine(files.Root, ResultStore.FolderName));
+        await new LaunchCheck(sessions, _output).RunAsync(Path.Combine(files.Root, ResultStore.FolderName));
         return ExitCode.Done;
     }
 
@@ -239,7 +243,7 @@ public sealed partial class CommandLine(
     private async Task<ExitCode> RunSelfTestsAsync(RunCommand command, RepositoryFiles files)
     {
         TimeSpan buildLimit = TimeSpan.FromMinutes(command.Limits.BuildMinutes);
-        SelfTest selfTest = new SelfTest(files, CreateBuildHost(command, files), buildLimit, output);
+        SelfTest selfTest = new SelfTest(files, CreateBuildHost(command, files), buildLimit, _output);
         bool areReady = await selfTest.AreReadyAsync(SelectTickets(command, files));
         return areReady ? ExitCode.Done : ExitCode.Stopped;
     }
@@ -249,7 +253,7 @@ public sealed partial class CommandLine(
         ResultStore store = new ResultStore(Path.Combine(command.ResultsFolder, Reference.StoreFolder));
         RunOptions runOptions = CreateOptions(command, files) with { Store = store };
         SolverSessions solvers = new SolverSessions(sessions, resolveModelAsync, TimeProvider.System);
-        Reference reference = new Reference(files, solvers, runOptions, output);
+        Reference reference = new Reference(files, solvers, runOptions, _output);
         Ticket.ThrowIfSpecMissing(SelectTickets(command, files));
         await ThrowIfStartFailsAsync(command, files, runOptions, [Reference.SolvingSetup.WriterSkills]);
         bool isDone = await reference.CreateOrDeleteAllAsync(SelectTickets(command, files));
@@ -258,8 +262,8 @@ public sealed partial class CommandLine(
 
     private async Task<ExitCode> RegradeAsync(RunCommand command, RepositoryFiles files)
     {
-        Regrade regrade = new Regrade(files, resolveModelAsync, CreateOptions(command, files), output);
-        await output.WriteLineAsync($"Results graded again: {await regrade.RunAsync()}");
+        Regrade regrade = new Regrade(files, resolveModelAsync, CreateOptions(command, files), _output);
+        await _output.WriteLineAsync($"Results graded again: {await regrade.RunAsync()}");
         return ExitCode.Done;
     }
 
@@ -267,6 +271,7 @@ public sealed partial class CommandLine(
         new RunOptions(new ResultStore(command.ResultsFolder), command.Limits, CreateBuildHost(command, files))
         {
             Origins = Origins,
+            Disk = Disk,
         };
 
     private async Task<ExitCode> RunSetupsAsync(RunCommand command, RepositoryFiles files, StageArguments stage)
@@ -282,13 +287,13 @@ public sealed partial class CommandLine(
         await ThrowIfStartFailsAsync(command, files, options, trialSkills);
         ISessionRunner runner = CreateRunner(command.Setups.Any(setup => setup.HasLocalRole), models, files);
         TicketRun run = new TicketRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
-        RepeatedRuns repeated = new RepeatedRuns(run, options, Time, output);
+        RepeatedRuns repeated = new RepeatedRuns(run, options, Time, _output);
         if (stage is not NoStage)
         {
-            return await new StageCommand(repeated, run, files, command.ResultsFolder, output).RunAsync(stage);
+            return await new StageCommand(repeated, run, files, command.ResultsFolder, _output).RunAsync(stage);
         }
 
-        SetupRuns runs = new SetupRuns(repeated, output);
+        SetupRuns runs = new SetupRuns(repeated, _output);
         bool isDone = named.Length > 0
             ? await runs.RunNamedAsync(command.Setups, named, command.Repeats)
             : await runs.ClimbAsync(command.Setups, Ticket.ReadAll(files.BenchFolder));

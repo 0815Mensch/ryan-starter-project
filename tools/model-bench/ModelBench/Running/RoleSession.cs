@@ -15,6 +15,8 @@ public sealed class RoleSession(
 {
     private SessionRequest _next = start with { Prompt = place.Wrapper.PromptNote };
 
+    public DiskSpace Disk { get; init; } = DiskSpace.OfTemporaryFolder;
+
     public async Task<SessionOutcome> AskAsync(string prompt)
     {
         CallLimits left = budget.Left;
@@ -28,6 +30,7 @@ public sealed class RoleSession(
             return new ModelFailed(FailReason.TimeCap);
         }
 
+        Disk.ThrowIfBelowFloor();
         bool hasSpentBefore = budget.Spent.Time > TimeSpan.Zero;
         long startedAt = Stopwatch.GetTimestamp();
         SessionRun run = await RunAsync(_next with
@@ -65,7 +68,9 @@ public sealed class RoleSession(
         }
 
         SessionRun run = await runner.RunAsync(request);
-        if (HasOwnGit)
+
+        // After a session that filled the drive, nothing the model wrote is read.
+        if (HasOwnGit && run.Process is not FilledDisk)
         {
             SessionGit.HandBack(place.Workspace);
         }

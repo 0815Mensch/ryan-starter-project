@@ -21,4 +21,6 @@ CommandLine commandLine = new CommandLine(
 {
     Machine = ThisMachine.Create(environment),
 };
-return (int)await commandLine.RunAsync(args, Environment.CurrentDirectory);
+return (int)await UncaughtErrors.PrintAsync(
+    () => commandLine.RunAsync(args, Environment.CurrentDirectory),
+    Console.Error);

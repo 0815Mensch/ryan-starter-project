@@ -35,7 +35,10 @@ internal sealed class ProxyFixture : IAsyncDisposable
     public static async Task<ProxyFixture> StartAsync(ProxyStart start)
     {
         MockModelServer server = await MockModelServer.StartAsync([.. start.Answers]);
-        ProxySettings settings = new ProxySettings(server.Address, start.Model, MockModelServer.ContextSize, start.Cap);
+        ProxySettings settings = new ProxySettings(server.Address, start.Model, MockModelServer.ContextSize, start.Cap)
+        {
+            AnswerLimit = start.AnswerLimit,
+        };
         return new ProxyFixture(server, await ModelProxy.StartAsync(settings, port: 0));
     }
 
@@ -90,6 +93,8 @@ internal sealed record ProxyStart
     public RequestCap Cap { get; init; } = new NoCap();
 
     public IReadOnlyList<MockAnswer> Answers { get; init; } = [];
+
+    public int AnswerLimit { get; init; } = ProxySettings.UsualAnswerLimit;
 }
 
 internal sealed record ProxyAnswer(int Status, string Body);

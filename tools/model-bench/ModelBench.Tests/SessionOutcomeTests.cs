@@ -1,4 +1,7 @@
+using ModelBench.Local;
+using ModelBench.Running;
 using ModelBench.Sessions;
+using ModelBench.Sessions.Wrappers;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -22,6 +25,44 @@ public sealed class SessionOutcomeTests
     [InlineData("context-full.jsonl", FailReason.ContextLimit)]
     public void Assert_a_limit_the_model_reached_is_a_failed_run(string fixture, FailReason reason) =>
         Assert.Equal(new ModelFailed(reason), ClassifyFixture(fixture));
+
+    [Fact]
+    public void Assert_a_session_stopped_past_the_output_cap_is_a_failed_run()
+    {
+        SessionRun run = new SessionRun(new OverOutputLimit(Output: "", Errors: ""), Transcript.Read(""));
+
+        Assert.Equal(new ModelFailed(FailReason.OutputLimit), run.Outcome);
+    }
+
+    [Theory]
+    [InlineData(FailReason.OutputLimit)]
+    [InlineData(FailReason.DiskFull)]
+    public void Assert_a_stop_by_a_limit_of_the_runner_counts_as_a_session_limit(FailReason reason) =>
+        Assert.True(RunResult.IsSessionLimit(reason));
+
+    [Fact]
+    public void Assert_a_local_session_stopped_past_the_output_cap_is_a_failed_run_whatever_its_wrapper_says()
+    {
+        LocalRun run = new LocalRun(
+            new OverOutputLimit(Output: "", Errors: ""),
+            Transcript.Read(""),
+            new Broken("The wrapper ended without an answer."),
+            ProxyUsage.None,
+            "gpt-oss:20b");
+
+        Assert.Equal(new ModelFailed(FailReason.OutputLimit), run.Outcome);
+    }
+
+    [Fact]
+    public void Assert_a_session_that_filled_the_drive_is_a_failed_run_even_with_a_launch_difference()
+    {
+        SessionRun run = new SessionRun(new FilledDisk(Output: "", Errors: ""), Transcript.Read(""))
+        {
+            LaunchDifference = "The tools differ.",
+        };
+
+        Assert.Equal(new ModelFailed(FailReason.DiskFull), run.Outcome);
+    }
 
     [Fact]
     public void Assert_the_time_cap_is_a_failed_run()

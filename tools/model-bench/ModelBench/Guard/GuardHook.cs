@@ -62,7 +62,7 @@ public static class GuardHook
         }
         catch (Exception exception)
         {
-            Console.Error.WriteLine($"The guard failed: {exception.Message}");
+            Console.Error.WriteLine(Printable.Clean($"The guard failed: {exception.Message}"));
             return Blocked;
         }
     }

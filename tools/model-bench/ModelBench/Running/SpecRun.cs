@@ -58,7 +58,7 @@ public sealed class SpecRun
         return reviewed switch
         {
             Reviewed or Ended { Why: ModelFailed } =>
-                await StoreAsync(planned, record, reviewed, ReadSpec(workspace, ticket)),
+                await StoreAsync(planned, record, reviewed, ReadWrittenSpec(reviewed, workspace, ticket)),
             Ended { Why: UsageLimited limited } => await KeepAsync(record, writer, new Waiting(limited.ResetsAt)),
             Ended { Why: GuardHole hole } =>
                 await KeepAsync(record, writer, await record.KeepHoleAsync(_options.Store.Holes, hole)),
@@ -66,6 +66,10 @@ public sealed class SpecRun
             _ => throw new UnreachableException(),
         };
     }
+
+    // After a session that filled the drive, nothing the model wrote is read.
+    private static string ReadWrittenSpec(ReviewOutcome reviewed, Workspace workspace, Ticket ticket) =>
+        reviewed is Ended { Why: ModelFailed { Reason: FailReason.DiskFull } } ? "" : ReadSpec(workspace, ticket);
 
     private string WriteBrief(Ticket ticket, Setup setup)
     {

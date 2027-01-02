@@ -22,7 +22,7 @@ public sealed partial class SpecRunTests : IDisposable
 
     private Action<string> _write = copy => TestFile.Write(Path.Combine(copy, SpecName), Written);
 
-    private Func<SessionRequest, Finished> _answer = request =>
+    private Func<SessionRequest, ProcessOutcome> _answer = request =>
         MockReviewedRun.Finish("spec-session", request.ExactModel, "READY");
 
     public SpecRunTests()
@@ -173,6 +173,21 @@ public sealed partial class SpecRunTests : IDisposable
         Assert.DoesNotContain("spec.md", files);
         Assert.DoesNotContain(MockRepository.HiddenFile, files);
         Assert.DoesNotContain("reference.diff", files);
+    }
+
+    [Fact]
+    public async Task Assert_a_spec_session_that_filled_the_drive_stores_no_spec_file()
+    {
+        _answer = request =>
+        {
+            Finished written = MockReviewedRun.Finish("spec-session", request.ExactModel, "READY");
+            return new FilledDisk(written.Output, written.Errors);
+        };
+
+        SpecResult result = await RunToResultAsync();
+
+        Assert.Equal(FailReason.DiskFull, result.Reason);
+        Assert.False(File.Exists(SpecBeside));
     }
 
     [Fact]

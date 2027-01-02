@@ -45,7 +45,7 @@ public sealed class Rehearsal(RehearsalPlan plan, TextWriter output)
         {
             outcome = await runAsync(setup);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not DiskFullException)
         {
             outcome = new Stopped(exception.Message);
         }

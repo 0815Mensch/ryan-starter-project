@@ -31,7 +31,7 @@ public sealed class StageRecords(string resultsFolder)
     public async Task SaveReportAsync(string name, string markdown)
     {
         Directory.CreateDirectory(resultsFolder);
-        await File.WriteAllTextAsync(Locate(name), markdown);
+        await File.WriteAllTextAsync(Locate(name), Printable.Clean(markdown));
     }
 
     public async Task SaveWinnerAsync(Wrapper winner)
