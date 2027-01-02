@@ -4,10 +4,11 @@ using ModelBench.Local;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
+using SandboxProgram = ModelBench.Sandbox.SandboxProgram;
 
 namespace ModelBench.Tests;
 
-public sealed class RepeatedRunsTests : IDisposable
+public sealed partial class RepeatedRunsTests : IDisposable
 {
     private const string ResultFile = "result.json";
 
@@ -36,6 +37,8 @@ public sealed class RepeatedRunsTests : IDisposable
         _store = new ResultStore(Path.Combine(_folder.Path, ResultStore.FolderName));
         MockWriterPrompt.Write(_repository.Files);
     }
+
+    private SandboxProgram _sandbox = new SandboxProgram(SandboxProgram.UsualName, new Dictionary<string, string>());
 
     private string RunFolder => _store.RunFolder(MockRepository.TicketName, Haiku, repeat: 1, BuildPlace.Local);
 
@@ -273,7 +276,7 @@ public sealed class RepeatedRunsTests : IDisposable
 
     private Task<IReadOnlyList<RunResult>> RunAsync(MockSessions sessions, MockBuildHost host, int repeats)
     {
-        RunOptions options = new RunOptions(_store, Limits, host);
+        RunOptions options = new RunOptions(_store, Limits, host) { Sandbox = _sandbox };
         TicketRun run = new TicketRun(_repository.Files, sessions, MockSessions.LoadModelAsync, options);
         RepeatedRuns runs = new RepeatedRuns(run, options, _time, _output);
         return runs.RunAsync(_repository.ReadTicket(), Haiku, repeats);

@@ -273,6 +273,7 @@ public sealed partial class CommandLine(
         {
             Origins = Origins,
             Disk = Disk,
+            Sandbox = CreateSandboxProgram(),
         };
 
     private async Task<ExitCode> RunSetupsAsync(RunCommand command, RepositoryFiles files, StageArguments stage)

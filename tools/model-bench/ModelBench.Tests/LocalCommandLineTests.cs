@@ -156,6 +156,9 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
         await command.RunAsync(arguments, _repository.Files.ProjectFolder);
         int askedByTheFirst = CountModelRequests(server);
         string leftover = LeaveInRehearsal(Wrapper.OpenCode);
+        using TemporaryFolder killed = TemporaryFolder.Create("test-killed");
+        ResultStore.RecordWorkFolder(Path.GetFullPath(Path.Combine(leftover, "..")), killed.Path);
+        SandboxRecords.Add(killed.Path, "modelbench-oak");
 
         ExitCode exitCode = await command.RunAsync(arguments, _repository.Files.ProjectFolder);
 
@@ -164,6 +167,7 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
         Assert.Contains("failed  opencode, without skills", _output.ToString(), StringComparison.Ordinal);
         Assert.Equal(2 * askedByTheFirst, CountModelRequests(server));
         Assert.False(File.Exists(leftover));
+        Assert.Contains("rm modelbench-oak --force", _sbx.Calls);
         Assert.Contains(_sbx.Calls, call => call.Contains("--max-turns 5", StringComparison.Ordinal));
         string results = Path.Combine(_repository.Files.Root, ResultStore.FolderName);
         Assert.Empty(new ResultStore(results).ReadAll());

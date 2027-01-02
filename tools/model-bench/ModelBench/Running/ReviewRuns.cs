@@ -87,7 +87,7 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewRunSteps steps)
     private async Task<ReviewStep> ReviewEmptiedAsync(PlannedReview planned, RunKey key)
     {
         string folder = _steps.Store.Folder(planned.Slot, Place);
-        ResultStore.EmptyRun(folder);
+        await ResultStore.EmptyRunAsync(folder, _bench.Options.Sandbox);
         RunOrigin origin = await _bench.Options.Origins.StartAsync(planned.Setup);
         using RunRecord record = new RunRecord(folder) { Origin = origin };
         string judgedBy = _steps.ReadJudgedBy(planned.Setup);

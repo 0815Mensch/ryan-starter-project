@@ -127,10 +127,10 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
         string[] create =
         [
             "create", "shell", shared.Path,
-            "--name", _sandbox,
-            "--template", pins.SystemImage,
+            "--name", _sandbox, "--template", pins.SystemImage,
             "--skills", "off", "--static-mcp", "none",
         ];
+        SandboxRecords.Add(shared.Path, _sandbox);
         ProcessOutcome creation = await StartAsync(create);
         try
         {
@@ -150,12 +150,13 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
     {
         ProcessOutcome removal = await program.RemoveSandboxAsync(_sandbox);
         bool wasNeverMade = creation is NotStarted or Finished { ExitCode: not 0 };
-        if (!wasNeverMade && removal is not Finished { ExitCode: 0 })
+        if (wasNeverMade || SandboxProgram.IsRemoved(removal))
         {
-            string why = $"Not removed, do it by hand: sbx rm {_sandbox} --force, then the folder {shared}";
-            TemporaryFolder.Leave(shared, why);
-            Console.WriteLine(why);
+            SandboxRecords.Delete(shared, _sandbox);
+            return;
         }
+
+        Console.WriteLine(SandboxRecords.Describe(shared, _sandbox, SandboxProgram.Describe(removal)));
     }
 
     private void ExportRepository(string folder)

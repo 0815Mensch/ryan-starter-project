@@ -28,10 +28,11 @@ public sealed partial class CommandLine
         ISessionRunner runner = CreateRunner(hasLocalModel: true, models, files);
         TicketRun run =
             new TicketRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
-        bool haveAllPassed = await rehearsal.RunAsync(setup =>
+        bool haveAllPassed = await rehearsal.RunAsync(async setup =>
         {
-            ResultStore.EmptyRun(options.Store.RunFolder(ticket.Name, setup, repeat: 1, options.BuildHost.Place));
-            return run.RunAsync(ticket, setup, repeat: 1);
+            string folder = options.Store.RunFolder(ticket.Name, setup, repeat: 1, options.BuildHost.Place);
+            await ResultStore.EmptyRunAsync(folder, options.Sandbox);
+            return await run.RunAsync(ticket, setup, repeat: 1);
         });
         return haveAllPassed ? ExitCode.Done : ExitCode.Stopped;
     }

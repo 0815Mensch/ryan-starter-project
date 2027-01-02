@@ -6,6 +6,8 @@ public static partial class WindowsNames
 {
     private const string EndsInDotOrSpace = @"[^/]*[. ]";
 
+    private const string LiteralStart = @"\\?\";
+
     private const string NamesAStream = "[^/]*:[^/]*";
 
     private const string ShortName = @"[^/.]{1,6}~[0-9]{1,6}(\.[^/.]{0,3})?";
@@ -14,6 +16,14 @@ public static partial class WindowsNames
 
     public static bool HasAnotherName(string path) =>
         PartWithAnotherName().IsMatch(path.Replace(Path.DirectorySeparatorChar, '/'));
+
+    // Windows reads `x.\file` as `x\file`, unless the path starts with this.
+    public static string TakeLiterally(string path) => path switch
+    {
+        [_, ':', '\\', ..] => LiteralStart + path,
+        ['\\', '\\', not '?', ..] => $@"{LiteralStart}UNC\{path[2..]}",
+        _ => path,
+    };
 
     [GeneratedRegex(
         $"(^|/)({EndsInDotOrSpace}|{NamesAStream}|{ShortName}|{Device})(/|$)",

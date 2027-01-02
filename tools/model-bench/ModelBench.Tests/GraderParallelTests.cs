@@ -4,6 +4,7 @@ using ModelBench.Grading;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
 using SandboxLeftException = ModelBench.Sandbox.SandboxLeftException;
+using SandboxRecords = ModelBench.Sandbox.SandboxRecords;
 
 namespace ModelBench.Tests;
 
@@ -137,7 +138,7 @@ public sealed class GraderParallelTests(GraderFixture repository) : IClassFixtur
     {
         string folder = TemporaryFolder.LocateOwnerOf(command.Folder);
         string why = $"{command.FileName} is still there";
-        TemporaryFolder.Leave(folder, why);
+        SandboxRecords.Add(folder, "any-sandbox");
         _left.Add(folder);
         return new SandboxLeftException(why);
     }

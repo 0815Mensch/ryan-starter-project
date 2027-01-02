@@ -104,7 +104,7 @@ public sealed partial class LocalSessionsTests
             TestFile.Write(Path.Combine(workFolder, "home", "kept.txt"), "kept");
             Directory.Delete(call.Command.Folder, recursive: true);
             LinkOrSkip.CreateFolderLink(call.Command.Folder, outside.Path);
-            TemporaryFolder.Leave(workFolder, "still there");
+            SandboxRecords.Add(workFolder, "any-sandbox");
             throw new SandboxLeftException("still there");
         };
 

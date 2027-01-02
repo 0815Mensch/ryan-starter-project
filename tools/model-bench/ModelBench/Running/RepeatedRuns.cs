@@ -42,7 +42,7 @@ public sealed class RepeatedRuns(TicketRun run, RunOptions options, TimeProvider
     private Task<TicketRunOutcome> LogRunAsync(Ticket ticket, Setup setup, int repeat)
     {
         string folder = options.Store.RunFolder(ticket.Name, setup, repeat, options.BuildHost.Place);
-        return new CurrentRuns(time, output).RunUnlessCurrentAsync(new RunSlot(
+        return new CurrentRuns(time, output, options.Sandbox).RunUnlessCurrentAsync(new RunSlot(
             new ScheduledRun(setup, ticket, repeat),
             folder,
             Earlier: ResultStore.TryRead(folder, out RunResult? finished)

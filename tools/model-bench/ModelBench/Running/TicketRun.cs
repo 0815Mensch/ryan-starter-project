@@ -233,6 +233,9 @@ public sealed record RunOptions(ResultStore Store, Limits Limits, IBuildHost Bui
     public RunOrigins Origins { get; init; } = RunOrigins.Unread();
 
     public DiskSpace Disk { get; init; } = DiskSpace.OfTemporaryFolder;
+
+    public SandboxProgram Sandbox { get; init; } =
+        new SandboxProgram(SandboxProgram.UsualName, new Dictionary<string, string>());
 }
 
 public sealed record Limits(int Turns, int SessionMinutes, int BuildMinutes)

@@ -105,9 +105,10 @@ public sealed class DockerSandboxTests : IDisposable
         Assert.Contains($"sbx rm {name} --force", left.Message, StringComparison.Ordinal);
         Assert.Contains($" {_folder.Path},", left.Message, StringComparison.Ordinal);
         Assert.Contains(reason, left.Message, StringComparison.Ordinal);
-        Assert.Equal(
-            left.Message,
-            Assert.Throws<SandboxLeftException>(() => TemporaryFolder.Empty(_folder.Path)).Message);
+        Assert.Contains(
+            name,
+            Assert.Throws<SandboxLeftException>(() => TemporaryFolder.Empty(_folder.Path)).Message,
+            StringComparison.Ordinal);
         Assert.Equal("planted\n", await File.ReadAllTextAsync(KeptFile, TestContext.Current.CancellationToken));
         LeftFolder.Remove(_folder.Path);
     }
@@ -144,20 +145,35 @@ public sealed class DockerSandboxTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_a_folder_is_left_alone_and_named_also_where_no_mark_can_be_written()
+    public async Task Assert_a_folder_is_not_emptied_while_its_sandbox_runs()
     {
-        string mark = _folder.Path + TemporaryFolder.LeftSuffix;
-        Directory.CreateDirectory(mark);
-        _sbx.FailRemovals(2);
+        Task<SandboxRun> running = RunScriptAsync("touch started; until [ -e end ]; do sleep 0.05; done", Generous);
+        while (!File.Exists(Path.Combine(SharedFolder, "started")) && !running.IsCompleted)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
+        }
 
-        SandboxLeftException left = await LeaveAsync(_sbx.CreateProgram(), "echo planted > kept.txt");
-        _folder.Dispose();
-
-        Assert.Contains(_folder.Path, left.Message, StringComparison.Ordinal);
-        Assert.True(File.Exists(KeptFile), "The folder was deleted.");
+        string name = Assert.Single(ListNames());
+        Assert.Equal([name], SandboxRecords.List(_folder.Path));
         Assert.Throws<SandboxLeftException>(() => TemporaryFolder.Empty(_folder.Path));
-        Directory.Delete(mark);
-        LeftFolder.Remove(_folder.Path);
+        TestFile.Write(Path.Combine(SharedFolder, "end"), "");
+
+        Assert.IsType<Ran>(await running);
+        Assert.Empty(SandboxRecords.List(_folder.Path));
+    }
+
+    [Fact]
+    public async Task Assert_no_sandbox_is_made_that_cannot_be_put_on_record()
+    {
+        DirectoryInfo parent = Directory.CreateTempSubdirectory("test-unrecorded");
+        string folder = parent.CreateSubdirectory(new string('x', count: 250)).FullName;
+        SandboxSpec spec = new SandboxSpec(folder, new None(_sbx.Port));
+
+        await Assert.ThrowsAnyAsync<IOException>(() =>
+            new DockerSandbox(_sbx.CreateProgram(), TemplateName, []).RunAsync(spec, CreateCommand("true", Generous)));
+
+        Assert.Empty(ListCalls("create "));
+        parent.Delete(recursive: true);
     }
 
     [Fact]
@@ -167,6 +183,7 @@ public sealed class DockerSandboxTests : IDisposable
         _sbx.FailRemovals(2);
 
         Assert.Contains("could not be made", await LoseAsync("true"), StringComparison.Ordinal);
+        Assert.Empty(SandboxRecords.List(_folder.Path));
     }
 
     [Fact]

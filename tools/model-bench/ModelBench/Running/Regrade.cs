@@ -123,7 +123,7 @@ public sealed class Regrade(
     private async Task StoreAsync(string folder, RunResult result, StoredChange change, string log)
     {
         string diff = await File.ReadAllTextAsync(change.File);
-        ResultStore.EmptyRun(folder);
+        await ResultStore.EmptyRunAsync(folder, options.Sandbox);
         await File.WriteAllTextAsync(Path.Combine(folder, ResultStore.ChangeFile), diff);
         await File.WriteAllTextAsync(Path.Combine(folder, ResultStore.CheckLogFile), log);
         options.Store.Save(result);

@@ -107,7 +107,10 @@ internal sealed class MockSbx : IDisposable
           create) create "${@:2}" ;;
           exec) run_inside "${@:2}" ;;
           policy) [ "$2" != ls ] || cat "$folder/$5.json" ;;
-          rm) if fails_left "$folder/failing-removals"; then exit 1; fi ;;
+          rm)
+            [ ! -s "$folder/watched" ] || [ ! -e "$(cat "$folder/watched")" ] || touch "$folder/there-at-removal"
+            if fails_left "$folder/failing-removals"; then exit 1; fi
+            ;;
         esac
         """;
 
@@ -224,6 +227,10 @@ internal sealed class MockSbx : IDisposable
     public void Refuse(string call, int exitCode) => File.AppendAllText(Locate("refusals"), $"{exitCode}|{call}\n");
 
     public void FailRemovals(int times) => Write("failing-removals", $"{times}");
+
+    public void WatchAtRemoval(string file) => Write("watched", file);
+
+    public bool WasThereAtRemoval => File.Exists(Locate("there-at-removal"));
 
     public void CreateSlowly() => Write("slow-creation", "");
 
