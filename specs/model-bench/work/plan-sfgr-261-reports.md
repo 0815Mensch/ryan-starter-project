@@ -18,13 +18,10 @@ under the same numbers.
 
 ## Global Constraints
 
-- Edit only `tools/model-bench` and `specs/model-bench`.
-- While PR 337 is not merged, edit no file in its diff. Among them: `Running/TicketRun.cs`, `Running/RoleSession.cs`,
-  `Running/RunResult.cs`, `Running/SpecRun.cs`, `Judging/Judge.cs`, `Judging/SpecJudge.cs`,
-  `tools/model-bench/README.md`, and test files such as `FindingMatchesTests.cs`, `SpecRunTests.cs` and
-  `Mocks/MockScoring.cs`. Before each commit:
-  `gh api 'repos/0815Mensch/ryan-starter-project/pulls/337/files?per_page=100' --jq '.[].filename'` holds no file
-  of `git diff --name-only origin/main`.
+- Edit only `tools/model-bench` and `specs/model-bench`. PR 337 is merged, and `origin/main` with it is merged
+  into the branch, so no file is barred.
+- Each task also changes the statements of `tools/model-bench/README.md` that it makes untrue (its README step), in
+  the same commit.
 - Methods at most 30 lines, files at most 300 code lines, lines at most 120 characters.
 - Test names start with `Assert_`. No bare `true`, `false` or `null` in a call.
 - A test that encodes behaviour the spec changed is rewritten to the new behaviour, never skipped.
@@ -110,6 +107,7 @@ per model once a call.
 - [ ] In `ReviewRanking.Rank`, split the ranked rows with `ScoreTies.Split(isRanked[true], Score, count: 1)` and
   order each group by rejected, failed, unmatched and tokens.
 - [ ] Run the same command. Expect PASS.
+- [ ] README: the `Rank` row of the review test's columns names the tie band of 0.3 ahead of the four tie-breakers.
 - [ ] Commit: `SFGR-261: the review leaderboards tie within 0.3`.
 
 ### Task 2: The spec leaderboard waits only for scores that count
@@ -131,6 +129,7 @@ per model once a call.
 - [ ] The other tests have no such mismatch: the writing test waits only for scores of counted runs, and a failed
   review is not waited for (`JudgedReview.IsUnjudged` reads its findings, of which a failed review has none).
   Check the second claim in `Running/ReviewRuns.cs` (`Text: ""` for a failed review) and name it in the PR.
+- [ ] README: the row `Specs not scored` leaves out the runs that count 0 (the spec review not finished).
 - [ ] Commit: `SFGR-261: the spec leaderboard waits only for scores that count`.
 
 ### Task 3: The writing leaderboard shows tokens over all runs
@@ -153,6 +152,8 @@ per model once a call.
   else `Tokens / Runs.Count`.
 - [ ] Run. Expect PASS.
 - [ ] The spec and review leaderboards already average over all their runs; name that in the PR.
+- [ ] README: the writing leaderboard's row `Tokens per run` (mean over all runs of the tiers reached, `-` without a
+  run), and its order paragraph (the fewest tokens per run, no longer over the counted runs).
 - [ ] Commit: `SFGR-261: every leaderboard's tokens are the average over all runs`.
 
 ### Task 4: Every test takes `--repeats`, 3 by default
@@ -198,6 +199,9 @@ repeat 1 to 3. `ReadDecidingAsync` and `FinishAsync` share one "stored and curre
 - [ ] Implement the signatures and rules above. Help text: `--repeats <n>  runs or reviews of each ticket or case,
   usually 3`.
 - [ ] Run the whole test project. Expect PASS.
+- [ ] README: the option row `--repeats` (every test, with or without `--ticket`, usually 3); "The ladder" (with
+  fewer than 3 repeats tier 1 alone, no pass or stop, no fallback; further repeats decide nothing); the review
+  test's row under "Runs without skills" (as many reviews as `--repeats` says).
 - [ ] Commit: `SFGR-261: every test takes --repeats`.
 
 ### Task 5: Every leaderboard counts further repeats, each ticket weighing as 3
@@ -231,21 +235,28 @@ to 3 and no run with a finished spec review unscored.
 The note line (`RepeatWeighing.Note`) follows each of the writing, writing-without-skills, spec, review and spec
 review leaderboards that has a row with a further repeat.
 
-- [ ] Failing tests:
-  - writing `Assert_further_repeats_count_and_each_ticket_weighs_as_3_runs`: tier 1 only. Row A: ticket 1 has 6
-    runs, repeats 1 to 3 failed and 4 to 6 passed and followed; ticket 2 has 2 of 3 passed, ticket 3 has 3 of 3.
-    Row B: 7 of 9 passed. Both ladders stop at tier 1, and every counted run is scored. A's 8 counted runs weigh
-    6.5, so B ranks first: cells `7 of 9`, `8 of 12`, the weighted score of A, its `Tokens per run` over 12
-    runs, and the note.
+- [ ] Failing tests (every ladder here stops at tier 1, and every counted run is scored):
+  - writing `Assert_further_repeats_count_and_each_ticket_weighs_as_3_runs`. Row A: ticket 1 has 6 runs, repeats 1
+    to 3 failed, 4 to 6 passed and followed and scored 5; ticket 2 has 2 of 3 passed, scored 2; ticket 3 has 3 of
+    3, scored 2. Row B: 7 of 9 passed. A's 8 counted runs weigh 6.5, so B ranks first: cells `7 of 9`, `8 of 12`,
+    A's score `2.69` (unweighted it would be 3.13), its `Tokens per run` over 12 runs, and the note.
+  - writing `Assert_the_tie_tokens_weigh_each_ticket_as_3_runs`. Row C: ticket 1 has 6 of 6 passed at 100 tokens,
+    ticket 2 3 of 3 at 400, ticket 3 1 of 3 at 400. Row D: 7 of 9 passed at 270 tokens. Both weigh 7 counted runs
+    and score 3. D ranks first (270 against 300), though C's plain mean is lower (250).
   - writing and spec `Assert_a_further_repeat_does_not_stand_in_for_repeat_3`: repeats 1, 2, 4: rank `-`.
-  - spec `Assert_further_runs_count_and_each_ticket_weighs_as_3`: one ticket, repeats 1 to 3 scored 2 and repeat 4
-    to 6 scored 4: mean `3.00`, runs `3 of 3, +3`, tokens over all 6, the note.
+  - spec `Assert_further_runs_count_and_each_ticket_weighs_as_3`, two tickets. Row X: ticket 1 has 6 runs scored 4
+    at 100 tokens, ticket 2 3 runs scored 1 at 400. Row Y: 3 runs scored 3 and 3 scored 2, all at 220 tokens. Both
+    means are `2.50` (X unweighted 3.00); Y ranks first (220 against 250), though X's `Tokens per run` is lower
+    (`200`). X's runs cell is `6 of 6, +3`, and the note follows.
   - spec `Assert_a_further_run_not_yet_scored_takes_the_rank`.
   - reviews `Assert_a_further_review_brings_the_note`: with repeats 1 to 4 the note is under both review
     leaderboards, without them not.
 - [ ] Run the classes. Expect failures (further repeats left out, no note).
 - [ ] Implement `RepeatWeighing` and the three leaderboards.
 - [ ] Run the whole test project. Expect PASS.
+- [ ] README: the writing and spec leaderboard paragraphs and their `Rank` and runs rows (further repeats count,
+  each ticket weighing as 3 runs; a rank needs repeats 1 to 3), and the review test's "Further repeats" paragraph
+  (`--repeats`, with or without `--ticket`).
 - [ ] Commit: `SFGR-261: every leaderboard counts further repeats`.
 
 ### Task 6: A review of a review test is one session without subagents
@@ -276,6 +287,10 @@ change to `SkillSet.WithoutSubagents`, the `DoesNotContain` ones too, else they 
 - [ ] Run the whole test project. Expect PASS.
 - [ ] The writing and spec tests need no change: their reviewers are part of a run, with the run's limits, and a
   handoff reviewer already has no subagent tool. Name that in the PR.
+- [ ] README: the rows `--max-turns` and the bullet "The limits hold for the whole run" (a review of a review test
+  is one session with the limits of one), and the review test's bullet on the with-skills folder (no subagent tool).
+- [ ] `specs/model-bench/work/rules.md`, rule 47, "Trial sessions": the start checks of both review tests try the
+  mode with skills without subagents, no longer the continuous one.
 - [ ] Commit: `SFGR-261: a review of a review test is one session without subagents`.
 
 ### Task 7: Minutes and judge in every setup table
@@ -305,6 +320,8 @@ change to `SkillSet.WithoutSubagents`, the `DoesNotContain` ones too, else they 
 - [ ] Run the classes. Expect the columns to be missing.
 - [ ] Implement.
 - [ ] Run the whole test project. Expect PASS.
+- [ ] README: rows for the minutes and the judge in the column descriptions of the spec test's runs per tier and of
+  the review test.
 - [ ] Commit: `SFGR-261: minutes and judge in every setup table`.
 
 ### Task 8: Local-model details in every part
@@ -333,6 +350,7 @@ change to `SkillSet.WithoutSubagents`, the `DoesNotContain` ones too, else they 
 - [ ] Run with `--filter-class '*ReportTests'`. Expect three headings to be missing.
 - [ ] Implement.
 - [ ] Run the whole test project. Expect PASS.
+- [ ] README: the "Local models" sentence under the report says each part has its own table.
 - [ ] Commit: `SFGR-261: every part shows its local-model details`.
 
 ### Task 9: One line per run in every part
@@ -372,5 +390,6 @@ Only current runs and reviews, the ones the part counts. Tokens: all four kinds 
   `Assert_a_run_left_out_of_a_part_has_no_line`.
 - [ ] Run with `--filter-class '*DetailTableTests'`. Expect no table.
 - [ ] Implement.
-- [ ] Run the whole test project, then `sh .githooks/check`. Expect PASS.
+- [ ] README: a paragraph in the report section on the detail table of each part, with its columns.
+- [ ] Run the whole test project. Expect PASS.
 - [ ] Commit: `SFGR-261: one line per run in every part`.
