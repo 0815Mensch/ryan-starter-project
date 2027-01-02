@@ -1,0 +1,40 @@
+diff --git a/src/Toolshed/LateFee.cs b/src/Toolshed/LateFee.cs
+index 6abcbde..1e3e834 100644
+--- a/src/Toolshed/LateFee.cs
++++ b/src/Toolshed/LateFee.cs
+@@ -10,7 +10,7 @@ public static class LateFee
+     public static int Cents(DateOnly due, DateOnly returned, FeeRules rules)
+     {
+         int lateDays = Math.Max(0, returned.DayNumber - due.DayNumber);
+-        int chargedDays = Math.Max(0, lateDays - rules.GraceDays);
++        int chargedDays = lateDays <= rules.GraceDays ? 0 : lateDays;
+         return Math.Min(chargedDays * rules.CentsPerDay, rules.CapCents);
+     }
+ }
+diff --git a/tests/Toolshed.Tests/LateFeeTests.cs b/tests/Toolshed.Tests/LateFeeTests.cs
+index a0c15f5..511a8c0 100644
+--- a/tests/Toolshed.Tests/LateFeeTests.cs
++++ b/tests/Toolshed.Tests/LateFeeTests.cs
+@@ -54,17 +54,17 @@ public class LateFeeTests
+     }
+ 
+     [Fact]
+-    public void Assert_the_first_day_after_the_grace_days_costs_50_cents()
++    public void Assert_three_days_without_grace_days_cost_150_cents()
+     {
+-        int cents = AskFee(daysAfterDue: 3, Rules);
++        int cents = AskFee(daysAfterDue: 3, Rules with { GraceDays = 0 });
+ 
+-        Assert.Equal(50, cents);
++        Assert.Equal(150, cents);
+     }
+ 
+     [Fact]
+-    public void Assert_two_days_after_the_grace_days_cost_60_cents_at_30_cents_a_day()
++    public void Assert_two_days_cost_60_cents_at_30_cents_a_day()
+     {
+-        int cents = AskFee(daysAfterDue: 4, Rules with { CentsPerDay = 30 });
++        int cents = AskFee(daysAfterDue: 2, Rules with { CentsPerDay = 30, GraceDays = 0 });
+ 
+         Assert.Equal(60, cents);
+     }

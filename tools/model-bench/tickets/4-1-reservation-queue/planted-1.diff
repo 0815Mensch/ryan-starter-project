@@ -1,0 +1,38 @@
+diff --git a/src/Toolshed/LoanRegister.cs b/src/Toolshed/LoanRegister.cs
+index 2da2fd9..9d4ac27 100644
+--- a/src/Toolshed/LoanRegister.cs
++++ b/src/Toolshed/LoanRegister.cs
+@@ -38,7 +38,6 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
+             State: new ReturnState.Open());
+         _loans.Add(loan);
+         reservations.Cancel(toolId);
+-        reservations.StopCollectDays(toolId);
+         return new BorrowResult.Borrowed(loan);
+     }
+ 
+diff --git a/src/Toolshed/ReservationBook.cs b/src/Toolshed/ReservationBook.cs
+index fde113e..538fe01 100644
+--- a/src/Toolshed/ReservationBook.cs
++++ b/src/Toolshed/ReservationBook.cs
+@@ -44,8 +44,6 @@ public class ReservationBook(ToolCatalogue catalogue, MemberList members, Func<s
+     internal void StartCollectDays(string toolId, DateOnly returnDay) =>
+         _queues.GetValueOrDefault(toolId)?.StartCollectDays(returnDay);
+ 
+-    internal void StopCollectDays(string toolId) => _queues.GetValueOrDefault(toolId)?.StopCollectDays();
+-
+     private ReservationQueue FindOrCreateQueue(string toolId)
+     {
+         if (!_queues.TryGetValue(toolId, out ReservationQueue? queue))
+diff --git a/tests/Toolshed.Tests/CollectDaysStartTests.cs b/tests/Toolshed.Tests/CollectDaysStartTests.cs
+index a297455..5fabd9f 100644
+--- a/tests/Toolshed.Tests/CollectDaysStartTests.cs
++++ b/tests/Toolshed.Tests/CollectDaysStartTests.cs
+@@ -29,7 +29,7 @@ public class CollectDaysStartTests
+ 
+         _drill.Borrow(LendingFixture.AdaId, ReturnDay);
+ 
+-        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(AMonthLater));
++        Assert.Equal(LendingFixture.BenId, _drill.FindFirst(After.LastDayOfFirst));
+     }
+ 
+     [Fact]

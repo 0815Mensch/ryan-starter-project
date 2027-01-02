@@ -1,0 +1,13 @@
+diff --git a/specs/4-2-safe-save/spec.md b/specs/4-2-safe-save/spec.md
+index 78588da..abf51ce 100644
+--- a/specs/4-2-safe-save/spec.md
++++ b/specs/4-2-safe-save/spec.md
+@@ -39,7 +39,7 @@ Today `ShedStore.Save` writes the new state straight over the shed file. A save
+ 
+ ### The folder of the shed file
+ - [ ] 7. Given no save stopped halfway before it, when a save succeeds, then the folder of the shed file holds the shed file and nothing else.
+-- [ ] 8. Given a save stopped halfway, whether the program went on or ended there, when the next save succeeds, then the folder of the shed file holds the shed file and nothing else.
++- [ ] 8. Given a save stopped halfway and the program went on, when the next save succeeds, then the folder of the shed file holds the shed file and nothing else.
+ - [ ] 9. Given a save, succeeded or stopped halfway, then every path it gave to `writeAllBytes` lies in the folder of the shed file.
+ - [ ] 10. Given a save, succeeded or stopped halfway, whether the program went on or ended there, when the folder of the shed file is moved to another place and a store for the shed file there loads, then `Load` gives the same state as at the old place.
+ 

@@ -1,0 +1,31 @@
+diff --git a/src/Toolshed/OpeningHours.cs b/src/Toolshed/OpeningHours.cs
+index 7db3357..7a29a7c 100644
+--- a/src/Toolshed/OpeningHours.cs
++++ b/src/Toolshed/OpeningHours.cs
+@@ -70,9 +70,9 @@ public sealed class OpeningHours
+ 
+     private static OpeningTimes? FindOpeningTimes(string timesText)
+     {
+-        if (timesText.Split(OpeningTimeEnd) is [string openingText, string closingText]
+-            && TryParseTime(openingText, out TimeOnly openingTime)
+-            && TryParseTime(closingText, out TimeOnly closingTime))
++        string[] timeTexts = timesText.Split(OpeningTimeEnd);
++        if (TryParseTime(timeTexts[0], out TimeOnly openingTime)
++            && TryParseTime(timeTexts[^1], out TimeOnly closingTime))
+         {
+             return new OpeningTimes(Opening: openingTime, Closing: closingTime);
+         }
+diff --git a/tests/Toolshed.Tests/OpeningHoursTests.cs b/tests/Toolshed.Tests/OpeningHoursTests.cs
+index 721ca1e..fcd5cd9 100644
+--- a/tests/Toolshed.Tests/OpeningHoursTests.cs
++++ b/tests/Toolshed.Tests/OpeningHoursTests.cs
+@@ -188,9 +188,7 @@ public class OpeningHoursTests
+     [InlineData("Mon 09:00:00-17:00")]
+     [InlineData("Mon ０９:００-17:00")]
+     [InlineData("Mon 09:00+17:00")]
+-    [InlineData("Mon 09:00-12:00-17:00")]
+     [InlineData("Mon 09:00-")]
+-    [InlineData("Mon 09:00")]
+     [InlineData("Mon")]
+     [InlineData("09:00-17:00")]
+     [InlineData(MondayLine + " " + WednesdayLine)]

@@ -1,0 +1,25 @@
+diff --git a/specs/2-1-opening-hours/spec.md b/specs/2-1-opening-hours/spec.md
+index d26ec41..be7b438 100644
+--- a/specs/2-1-opening-hours/spec.md
++++ b/specs/2-1-opening-hours/spec.md
+@@ -11,7 +11,6 @@ In scope:
+ - The day names `Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat` and `Sun`, for Monday to Sunday.
+ 
+ Out of scope:
+-- Two lines for the same day: what is read from them is not defined.
+ - A closing time that is not after the opening time: what is read from it is not defined.
+ - Lending and returning, which do not ask for the opening hours and stay as they are.
+ 
+@@ -19,6 +18,7 @@ Assumptions:
+ - An opening day is a line of exactly this form: one of the seven day names as written above, one space, the opening time, `-`, the closing time. Both times are on the 24-hour clock with two digits for the hour and two for the minute, from `00:00` to `23:59`. Every line that differs in anything, such as another case, another day name, a further space or a time that does not exist, is a line that is not an opening day (criterion 9).
+ - Only CR LF and LF end a line. Each line's ending is read on its own, so one text may have both.
+ - The opening days may come in any order.
++- Two lines for the same day both count: the library is open on that day within the times of either line.
+ - A text without any line, the empty text, has no opening day: the library is closed all week.
+ - Only one line break after the last line starts no further line. After a second one, the line between the two is an empty line, as in criterion 9.
+ - A text that is only a line break has one line, an empty one: `Parse` throws with `line 1`.
+@@ -36,3 +36,4 @@ Assumptions:
+ - [ ] 9. Given a line that is not an opening day, when the text is read, then `Parse` throws a `FormatException` whose message holds `line <n>`, where `<n>` is the number of that line counted from 1.
+ - [ ] 10. Given an empty line between two lines, when the text is read, then `Parse` throws a `FormatException` whose message holds `line <n>`, where `<n>` is the number of the empty line counted from 1, so an empty line is counted like every other line.
+ - [ ] 11. Given a line for each of the seven day names, in any order, when the library is asked about each day at a time from its opening time and before its closing time, then it is open.
++- [ ] 12. Given two lines for the same day, when the library is asked about that day at a time within the times of either line, then it is open.

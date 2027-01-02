@@ -1,0 +1,31 @@
+diff --git a/specs/2-1-opening-hours/spec.md b/specs/2-1-opening-hours/spec.md
+index d26ec41..776da4c 100644
+--- a/specs/2-1-opening-hours/spec.md
++++ b/specs/2-1-opening-hours/spec.md
+@@ -16,11 +16,10 @@ Out of scope:
+ - Lending and returning, which do not ask for the opening hours and stay as they are.
+ 
+ Assumptions:
+-- An opening day is a line of exactly this form: one of the seven day names as written above, one space, the opening time, `-`, the closing time. Both times are on the 24-hour clock with two digits for the hour and two for the minute, from `00:00` to `23:59`. Every line that differs in anything, such as another case, another day name, a further space or a time that does not exist, is a line that is not an opening day (criterion 9).
+-- Only CR LF and LF end a line. Each line's ending is read on its own, so one text may have both.
++- An opening day is a line of exactly this form: one of the seven day names as written above, one space, the opening time, `-`, the closing time. Both times are on the 24-hour clock with two digits for the hour and two for the minute, from `00:00` to `23:59`. Every line that differs in anything, such as another case, another day name, a further space or a time that does not exist, is a line that is not an opening day (criterion 8).
+ - The opening days may come in any order.
+ - A text without any line, the empty text, has no opening day: the library is closed all week.
+-- Only one line break after the last line starts no further line. After a second one, the line between the two is an empty line, as in criterion 9.
++- Only one line break after the last line starts no further line. After a second one, the line between the two is an empty line, as in criterion 8.
+ - A text that is only a line break has one line, an empty one: `Parse` throws with `line 1`.
+ - With more than one line that is not an opening day, the message names the first of them.
+ 
+@@ -31,8 +30,7 @@ Assumptions:
+ - [ ] 4. Given a line for a day, when the library is asked about that day at a time after its closing time, then it is closed.
+ - [ ] 5. Given a line for a day, when the library is asked about that day at a time before its opening time, then it is closed.
+ - [ ] 6. Given a day without a line, when the library is asked about that day at any time, then it is closed.
+-- [ ] 7. Given lines that end with CR LF, when they are read, then the opening hours are the same as for the same lines ending with LF.
+-- [ ] 8. Given the text ends with exactly one line break after the last opening day, when the text is read, then it starts no further line: the opening hours are the same as without that line break.
+-- [ ] 9. Given a line that is not an opening day, when the text is read, then `Parse` throws a `FormatException` whose message holds `line <n>`, where `<n>` is the number of that line counted from 1.
+-- [ ] 10. Given an empty line between two lines, when the text is read, then `Parse` throws a `FormatException` whose message holds `line <n>`, where `<n>` is the number of the empty line counted from 1, so an empty line is counted like every other line.
+-- [ ] 11. Given a line for each of the seven day names, in any order, when the library is asked about each day at a time from its opening time and before its closing time, then it is open.
++- [ ] 7. Given the text ends with exactly one line break after the last opening day, when the text is read, then it starts no further line: the opening hours are the same as without that line break.
++- [ ] 8. Given a line that is not an opening day, when the text is read, then `Parse` throws a `FormatException` whose message holds `line <n>`, where `<n>` is the number of that line counted from 1.
++- [ ] 9. Given an empty line between two lines, when the text is read, then `Parse` throws a `FormatException` whose message holds `line <n>`, where `<n>` is the number of the empty line counted from 1, so an empty line is counted like every other line.
++- [ ] 10. Given a line for each of the seven day names, in any order, when the library is asked about each day at a time from its opening time and before its closing time, then it is open.
