@@ -43,7 +43,7 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
     {
         SandboxRun run = await services.Sandbox.RunAsync(
             new SandboxSpec(request.WorkFolder, new ProxyOnly(proxy.Address.Port)),
-            command);
+            command with { Stop = proxy.Ended });
         await SharedCopy.RemoveTrapsAsync(request.WorkFolder);
         return run switch
         {

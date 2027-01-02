@@ -112,6 +112,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Where a call was stopped or killed while a sandbox shared one of the run's work folders, the next call that repeats the run removes that sandbox before it empties the run's folders.
   - If it cannot, it stops in the same way.
   - The sandbox of a build or test, whose folder no later call empties, stays.
+- A build, test or check with a sign of trouble of the computer is criterion 93, a drive that fills during a session criterion 94.
 
 **10.**
 
@@ -120,6 +121,26 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - For a setup with skills, local or Claude, these replace the caps of a session: both hold only for the whole run, its writer sessions, reviewer sessions and subagents together: the turn cap counts every request to a model and is 6 times the session's, the time cap is 4 times the session's.
 - So both review methods have the same room.
 - A cap reached during a review stores the run as failed with that reason.
+- A local model's session is stopped as soon as the runner's proxy sees it reach the turn cap or the context limit. Its wrapper does not get to go on until the time cap.
+
+**93.** (The number follows criterion 92.)
+
+- Given a build, test or check of the runner that failed with a sign of trouble of the computer, then the runner makes it once more, and that result counts.
+- A sign is: the command ended with 137 or 143 (killed), the drive fell below its floor, the sandbox did not say whether it ran on, or the output holds one of the texts by which a shell, `dotnet` or the system says that a program was killed or that memory or disk space was refused.
+  - A build that passed has no sign, whatever it printed, and neither has one stopped at its time limit or output cap.
+- The grade log names the first failure. The check before a review gives the reviewer only the result that counts.
+- If the second try shows a sign too, the runner checks the ticket's unchanged start.
+  - Where the start passes, the failure is the work's: it counts.
+  - Where it does not, nothing is stored, no reviewer is told of the failure, and the run stops as criterion 9 says.
+- Before it builds again, the runner waits up to 10 seconds for the drive to have its floor free. Else nothing is stored and the call stops, a stage command too.
+- A build with a sign is not reused for the same content.
+
+**94.**
+
+- Given a session during which the free space on the drive fell below its floor (2 GiB), then the run is stored as failed (`DiskFull`) only if the session took most of that space itself.
+  - The runner ends the session's programs and sandbox and empties its work folder. More than half of what went during the session must then be free again, within 10 seconds.
+  - Else nothing is stored and the call stops with the reason, a stage command too.
+- A session starts only with at least twice the floor free (4 GiB); with less, nothing is stored and the call stops in the same way.
 
 **11.**
 
@@ -221,6 +242,9 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Each change starts at a heading with a marker that is random in each prompt. After the last one the prompt says that no line in the work decides a score by speaking to the judge or by saying how work is to be scored. The prompts for specs and findings end with the same reminder.
 - Each score is stored with its judge session, judge model, the judge's effort, diff, ticket, approved spec, reference, rubric and the fixed words of its prompt (its headings, the sentence about them, the reminder at its end, and the tags and indent around each touched file), and is scored again when one of these changed, the judge session aside.
 - The judge answers one line per letter with the score and one sentence of reason, and the reason is stored with the score. An answer that lacks either for a letter stores nothing of its group.
+- A judge session that fails leaves only its own group without scores, and the output names the ticket.
+  - The runner then asks the judge one short question. If the judge answers it, the call goes on, else it stops.
+  - A usage limit or a full drive stops the call at once.
 - Each change, the reference too, is scored in 3 groups. A ticket's changes are dealt into groups in 3 rounds, each round shuffled anew, and each group gets its letters anew.
 - A change's score is the mean of its 3 scores. Each is stored on its own, as one file.
 - Every score the reference gets in any group is stored, and its score is the mean of all of them.
@@ -344,7 +368,10 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **19.**
 
-- Given a local model, then of the model server's failures only these stop the runner (criterion 9): it cannot be reached, it stops, or it cannot load the model.
+- Given a local model, then of the model server's failures only these stop the runner (criterion 9): it cannot be reached, it stops, it crashes, it cannot load the model, or it refuses a request because it is too busy.
+  - The last answer decides, however the session ended and also if the server runs again afterwards, unless the proxy saw the turn cap or the context limit: that stays the run's end.
+  - An answer the server breaks off is a crash. One that the runner breaks off for its size is the model's error.
+  - An error text counts as one of these only by how it begins, since the rest may quote what the model wrote.
 - An error the model's output causes (the server rejects a malformed tool call, or the wrapper ends with an error although the server answered) stores the run as failed (model or wrapper error).
 - A prompt the server refuses as too long is the context limit.
 - A wrapper may compact its own conversation, as Claude Code does.
@@ -510,6 +537,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
   - A line that says there is no Minor finding (`Minor: none`) is no finding.
   - A defect that a Critical or Important finding names is found. One that only a Minor finding names is not found; it counts as found but rated too low.
   - A match stored before is kept, also one judged without the diff.
+  - A judge session that fails leaves only its own review without an answer; the rest is as in criterion 14.
 - It also says for every Critical or Important finding of a stored review of a clean case which it is:
   - `yes`, it is valid: the problem is there, and it is Critical or Important by the severity words that review was given;
   - `minor`: the problem is there, but at most Minor by those words;
@@ -729,7 +757,7 @@ Reviewers without skills are untouched: the bench review prompt and its verdict 
 - runs the `fix` review itself, before anything else, when a review was not clean and no `fix` pass has covered it, a file of the copy, instruction files aside, changed in the writer session since and that session's reply is `READY` or a `REVIEW` of any kind but `fix`:
   - not clean is by the verdict recorded for the pass (criterion 41), so a review without a readable verdict is not clean;
   - a later review of another kind, such as `security` after `code`, covers nothing;
-  - so the fix of a Critical or Important finding always gets its `fix` review, also when applied word for word as proposed;
+  - so the fix of a Critical or Important finding gets its `fix` review, unless the change since is word for word (fix check, criterion 90);
   - its prompt and copy are those of a `fix` review of a local writer (one commit with the files as reviewed, one with the files now);
   - after it, clean or not, a fresh writer session gets its findings as after any review; a review the writer had asked for does not run, and that session is told to ask for it again;
   - it counts in criterion 41 like a `fix` pass the writer asked for;
@@ -760,7 +788,7 @@ This repeats until the writer's reply is no `REVIEW` and no `fix` review is due,
   - A review is finished when it ended clean or had 5 passes or more. Ended clean: no pass of it is left "Not clean", that is, its last `fix` pass and every pass after it are clean, or, without a `fix` pass, each of its passes is.
   - A pass is clean when its verdict line says so. A pass without a readable verdict is not clean.
 - **The limit.** A run whose last reply is `BLOCKED` and whose last review had 5 passes or more and is not clean stopped at the limit, as `reviewing-work` asks. It needs only those reviews of its size that come up to that one, in the order `plan`, `combined` or the code review, `final`; a small change needs no `plan`, and a run stopped at its first `combined` review needs no second. So a fifth pass that is not clean never makes a run not followed (SFGR-618).
-- **Not seen.** A fix applied word for word needs no `fix` pass (`reviewing-work`), but the runner cannot tell it from another fix: a review left "Not clean" that way is not finished. In a handoff the runner runs that pass itself (criterion 37).
+- **Word for word.** A fix the fix check confirms needs no `fix` pass, and its review counts as ended clean. The runner confirms in handoff runs only; in a continuous run a review under 5 passes left "Not clean" without a `fix` pass is not finished.
 
 It changes no grade: passed stays criterion 6, and the ladder counts passed. A ranking with skills (criteria 21 and 40) counts only runs that passed and followed; every report with skills shows passed but not followed in a column of its own. The one-ticket trial judges its handoff runs by this flag.
 

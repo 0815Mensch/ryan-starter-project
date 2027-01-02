@@ -9,6 +9,7 @@ public static class LocalOutcome
         ProxyStop.Unreachable => StopForTheServer(),
         ProxyStop.TurnCap => new ModelFailed(FailReason.TurnCap),
         ProxyStop.ContextLimit => new ModelFailed(FailReason.ContextLimit),
+        _ when usage.HasCrashedLast => StopForTheServer(),
         _ => OfSession(session, usage, isServerUp),
     };
 
@@ -23,5 +24,5 @@ public static class LocalOutcome
         };
 
     private static Broken StopForTheServer() =>
-        new Broken($"The model server at {OllamaServer.UsualAddress} stopped or cannot be reached.");
+        new Broken($"The model server at {OllamaServer.UsualAddress} stopped, crashed or cannot be reached.");
 }

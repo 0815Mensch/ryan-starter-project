@@ -20,6 +20,8 @@ public sealed record ProxyUsage(
 
     public bool HasAnswered { get; init; }
 
+    public bool HasCrashedLast { get; init; }
+
     public bool IsPromptRefused { get; init; }
 }
 

@@ -4,8 +4,13 @@ namespace ModelBench.Tests.Mocks;
 
 internal static class MockDisk
 {
-    public static DiskSpace Full { get; } = new DiskSpace(() => 0, FloorBytes: 1);
+    public const long Floor = 10;
+
+    public static DiskSpace Full { get; } = Create(() => 0);
 
     public static DiskSpace FilledOnceExists(string file) =>
-        new DiskSpace(() => File.Exists(file) ? 0 : long.MaxValue, FloorBytes: 1);
+        Create(() => File.Exists(file) ? 0 : long.MaxValue);
+
+    public static DiskSpace Create(Func<long> readFreeBytes) =>
+        new DiskSpace(readFreeBytes, Floor) { Interval = TimeSpan.FromMilliseconds(1) };
 }
