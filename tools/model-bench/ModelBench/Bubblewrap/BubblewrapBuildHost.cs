@@ -70,7 +70,7 @@ public sealed class BubblewrapBuildHost(
         return named.Length > 0 ? named : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     }
 
-    // An unknown home is an empty path, which the check would read as the folder of the copy.
+    // An unknown home is an empty path, on which the check throws.
     private static IEnumerable<string> ListHomes(IReadOnlyDictionary<string, string> environment) =>
         new[] { LocateHome(environment) }.Where(home => home.Length > 0);
 

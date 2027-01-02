@@ -118,6 +118,21 @@ public sealed class Workspace
             environment: Git.CreateBenchEnvironment(applyFolder));
     }
 
+    // Git keeps a link of a diff as a link in its index, also where the disk holds it as a plain file.
+    public IReadOnlySet<string> ApplyAndListLinks(string diffFile)
+    {
+        Apply(diffFile);
+        using TemporaryFolder indexFolder = TemporaryFolder.Create("apply-index");
+        string diff = Path.Combine(indexFolder.Path, "applied.diff");
+        CopyWithLf(source: diffFile, target: diff);
+        Git.Run(Root, GitEnvironment, "apply", "--cached", "--whitespace=nowarn", diff);
+        return Git.Run(Root, GitEnvironment, "ls-files", "--stage", "-z")
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Where(entry => entry.StartsWith("120000 ", StringComparison.Ordinal))
+            .Select(entry => entry.Split('\t', count: 2)[1])
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
     public string DiffFromStart()
     {
         using TemporaryFolder diffFolder = TemporaryFolder.Create("diff");

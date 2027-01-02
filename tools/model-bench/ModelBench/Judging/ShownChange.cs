@@ -39,20 +39,23 @@ public sealed record ShownChange(CodeChange Change, string Text) : IScoredText
         Workspace copy = Workspace.CreateToCompare(files, ticket, folder, comparedWith: CopyKind.WithSkills);
         string diffFile = Path.Combine(folder.Path, "change.diff");
         File.WriteAllText(diffFile, change.Diff);
-        Apply(copy, diffFile, ticket);
+        return [.. ListShownFiles(copy, ticket, diffFile).Select(path => ShowFile(copy.Root, path))];
+    }
+
+    public static IReadOnlyList<string> ListShownFiles(Workspace copy, Ticket ticket, string diffFile)
+    {
+        IReadOnlySet<string> links = Apply(copy, diffFile, ticket);
         return
         [
-            .. ListTouched(copy, diffFile)
-                .Where(path => IsFileNoLink(copy.Root, path))
-                .Select(path => ShowFile(copy.Root, path)),
+            .. ListTouched(copy, diffFile).Where(path => !links.Contains(path) && IsFileNoLink(copy.Root, path)),
         ];
     }
 
-    private static void Apply(Workspace copy, string diffFile, Ticket ticket)
+    private static IReadOnlySet<string> Apply(Workspace copy, string diffFile, Ticket ticket)
     {
         try
         {
-            copy.Apply(diffFile);
+            return copy.ApplyAndListLinks(diffFile);
         }
         catch (InvalidOperationException exception)
         {

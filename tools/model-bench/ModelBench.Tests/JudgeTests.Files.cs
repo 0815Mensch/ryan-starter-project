@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ModelBench.Copies;
 using ModelBench.Judging;
 using ModelBench.Tests.Mocks;
 
@@ -82,6 +83,24 @@ public sealed partial class JudgeTests
             "text from outside",
             _scoring.Sessions.Requests[0].Prompt,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Assert_a_link_that_the_disk_holds_as_a_plain_file_is_not_shown()
+    {
+        using MockRepository repository = MockRepository.Create("\n");
+        using TemporaryFolder folder = TemporaryFolder.Create("test-plain-link");
+        MockSkills.Write(repository.Files);
+        Ticket ticket = repository.ReadTicket();
+        Workspace copy = Workspace.CreateToCompare(repository.Files, ticket, folder, CopyKind.WithSkills);
+        Git.Run(copy.Root, copy.GitEnvironment, "config", "core.symlinks", "false");
+        string diffFile = Path.Combine(folder.Path, "change.diff");
+        File.WriteAllText(diffFile, MockDiff.AddLink(name: "src/Toolshed/Link.cs", target: "outside.txt"));
+
+        IReadOnlyList<string> shown = ShownChange.ListShownFiles(copy, ticket, diffFile);
+
+        Assert.Equal("outside.txt", File.ReadAllText(Path.Combine(copy.Root, "src/Toolshed/Link.cs")));
+        Assert.Empty(shown);
     }
 
     [Fact]

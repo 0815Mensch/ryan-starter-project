@@ -77,7 +77,6 @@ public sealed class BubblewrapCommandTests
 
     private static string Profile => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-    // A copy inside the profile is refused before bubblewrap starts, so this needs none.
     private static async Task<string> LoseBuildInProfileAsync(Dictionary<string, string> userVariables)
     {
         using MockRepository repository = MockRepository.Create("\n");
