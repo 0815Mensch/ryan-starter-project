@@ -7,7 +7,10 @@ public static class ReviewCases
     private static readonly PlantedFiles Changes = new PlantedFiles(FilePrefix: "");
 
     public static IReadOnlyList<ReviewCase> Of(Ticket ticket) =>
-        HasPlanted(ticket) ? Changes.ReadCases(ticket, cleanDiffs: [ticket.ReferenceDiff]) : [];
+        HasPlanted(ticket)
+            ? [.. Changes.ReadCases(ticket, cleanDiffs: [ticket.ReferenceDiff])
+                .Select(one => one with { FinalSpecFile = ticket.FinalSpecFile })]
+            : [];
 
     public static bool HasPlanted(Ticket ticket) => Changes.HasFirstDiff(ticket);
 
@@ -16,6 +19,8 @@ public static class ReviewCases
 
 public sealed record ReviewCase(string Name, IReadOnlyList<string> Diffs, Planted Defect)
 {
+    public string FinalSpecFile { get; init; } = "";
+
     public void ApplyTo(Workspace copy)
     {
         foreach (string diff in Diffs)

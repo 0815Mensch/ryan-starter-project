@@ -39,6 +39,31 @@ public sealed partial class ReviewTestTests
     }
 
     [Fact]
+    public async Task Assert_a_review_without_skills_gets_the_finalized_spec_in_its_prompt_and_copy()
+    {
+        AddThreeMoreTickets();
+        RecordWinner(Wrapper.Pi);
+        await _reviews.RunAsync(FindingFaults(), LocalModel);
+        Judge(named: 4);
+        List<(string Prompt, string Spec)> seen = [];
+        MockSessions next = Watching(request => seen.Add((
+            request.Prompt,
+            string.Concat(Directory
+                .EnumerateFiles(Path.Combine(request.Folder, "specs"), "spec.md", SearchOption.AllDirectories)
+                .Select(File.ReadAllText)))));
+
+        await _reviews.RunAsync(next, LocalModel);
+
+        Assert.Equal(ReviewsOverFourTickets, seen.Count);
+        Assert.All(seen, one =>
+        {
+            Assert.Contains(MockRepository.FinalSpecMark, one.Prompt, StringComparison.Ordinal);
+            Assert.Contains(MockRepository.FinalSpecMark, one.Spec, StringComparison.Ordinal);
+            Assert.DoesNotContain(MockRepository.SpecText, one.Prompt + one.Spec, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
     public async Task Assert_a_model_with_5_of_24_named_is_not()
     {
         AddThreeMoreTickets();

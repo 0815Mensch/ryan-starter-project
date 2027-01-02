@@ -37,10 +37,12 @@ public sealed class Reference(RepositoryFiles files, SolverSessions sessions, Ru
         if (result is Accepted accepted)
         {
             await File.WriteAllTextAsync(ticket.ReferenceDiff, accepted.Diff);
+            await File.WriteAllTextAsync(ticket.FinalSpecFile, accepted.FinalSpec);
         }
         else
         {
             File.Delete(ticket.ReferenceDiff);
+            File.Delete(ticket.FinalSpecFile);
         }
 
         return result;
@@ -91,28 +93,55 @@ public sealed class Reference(RepositoryFiles files, SolverSessions sessions, Ru
             return new Rejected(fault);
         }
 
-        string diff = CodeChange.KeepCode(options.Store.ReadChange(run));
+        string change = options.Store.ReadChange(run);
+        string diff = CodeChange.KeepCode(change);
         if (diff.Length == 0)
         {
             return new Rejected("nothing under src/ or tests/ is changed");
         }
 
+        string finalSpec = await ReadFinalSpecAsync(ticket, change);
+        string specFault = FinalSpec.FindFault(ticket.SpecText, finalSpec);
+        if (specFault.Length > 0)
+        {
+            return new Rejected($"the finalized spec of the solving run cannot be stored: {specFault}");
+        }
+
         FailReason alone = await GradeAloneAsync(ticket, diff);
         return alone == FailReason.None
-            ? new Accepted(diff)
+            ? new Accepted(diff, finalSpec)
             : new Rejected($"without the files outside src/ and tests/ the change fails: {alone}");
+    }
+
+    private async Task<string> ReadFinalSpecAsync(Ticket ticket, string change)
+    {
+        string section = FinalSpec.KeepChangeOfSpec(change, ticket.Name);
+        if (section.Length == 0)
+        {
+            return ticket.SpecText;
+        }
+
+        using TemporaryFolder folder = TemporaryFolder.Create("reference-spec-file");
+        Workspace copy = await CreateChangedCopyAsync(ticket, folder, section);
+        return SpecRun.ReadSpec(copy, ticket).ReplaceLineEndings("\n");
     }
 
     private async Task<FailReason> GradeAloneAsync(Ticket ticket, string diff)
     {
         using TemporaryFolder folder = TemporaryFolder.Create("reference");
+        Workspace copy = await CreateChangedCopyAsync(ticket, folder, diff);
+        TimeSpan buildLimit = TimeSpan.FromMinutes(options.Limits.BuildMinutes);
+        Grade grade = await _grader.GradeAsync(ticket, copy, buildLimit);
+        return grade.FailReason;
+    }
+
+    private async Task<Workspace> CreateChangedCopyAsync(Ticket ticket, TemporaryFolder folder, string diff)
+    {
         Workspace copy = Workspace.Create(files, ticket, folder, spec: StartSpec.Approved);
         string diffFile = Path.Combine(folder.Path, "reference.diff");
         await File.WriteAllTextAsync(diffFile, diff);
         copy.Apply(diffFile);
-        TimeSpan buildLimit = TimeSpan.FromMinutes(options.Limits.BuildMinutes);
-        Grade grade = await _grader.GradeAsync(ticket, copy, buildLimit);
-        return grade.FailReason;
+        return copy;
     }
 }
 
@@ -123,7 +152,7 @@ public sealed record SolverSessions(
 
 public abstract record ReferenceResult(string Summary);
 
-public sealed record Accepted(string Diff) : ReferenceResult("Reference stored");
+public sealed record Accepted(string Diff, string FinalSpec) : ReferenceResult("Reference stored");
 
 public sealed record Rejected(string Why)
     : ReferenceResult($"No reference stored, a person has to look: {Why}");

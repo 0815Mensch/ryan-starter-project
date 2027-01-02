@@ -28,6 +28,7 @@ public sealed partial class CleanFindingChecksTests
             ],
             part => Assert.Contains(part, prompt, StringComparison.Ordinal));
         Assert.DoesNotContain("diff --git ", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain(MockRepository.FinalSpecMark, prompt, StringComparison.Ordinal);
         Assert.False(Judge(review).IsUnjudged);
     }
 

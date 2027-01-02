@@ -11,6 +11,9 @@ internal sealed class MockReference : IDisposable
 {
     public const string MendedLine = "    public const int Cents = 7;";
 
+    public const string FinalizedSpec =
+        "# Late fee\n\n## Description\nFinalized by the solving run.\n\n## Acceptance criteria\n";
+
     private readonly MockRepository _repository = MockRepository.Create("\n");
 
     private readonly StringWriter _log = new StringWriter();
@@ -38,6 +41,8 @@ internal sealed class MockReference : IDisposable
 
     public string ExtraFile { get; init; } = "";
 
+    public string WrittenSpec { get; init; } = FinalizedSpec;
+
     public string FixReply { get; init; } = "Done.";
 
     public int UsedUpCalls { get; init; }
@@ -61,6 +66,10 @@ internal sealed class MockReference : IDisposable
         new MockBuildHost(command =>
             Build(hasPassed: command.FileName != "sh" || File.Exists(Path.Combine(command.Folder, file))));
 
+    public string FinalSpecFile => _repository.ReadTicket().FinalSpecFile;
+
+    public string ApprovedSpecFile => _repository.ReadTicket().SpecFile;
+
     public string ReadReference() => File.ReadAllText(ReferenceFile);
 
     public void ChangeReviewPrompt() =>
@@ -80,6 +89,7 @@ internal sealed class MockReference : IDisposable
 
         Assert.Contains(why, rejected.Why, StringComparison.Ordinal);
         Assert.False(File.Exists(ReferenceFile), "No reference is stored.");
+        Assert.False(File.Exists(FinalSpecFile), "No finalized spec is stored.");
     }
 
     public void Dispose()
@@ -144,6 +154,11 @@ internal sealed class MockReference : IDisposable
         string code = Path.Combine(copy, MockRepository.CodeFile);
         string mended = File.ReadAllText(code).Replace(MockRepository.StartLine, MendedLine, StringComparison.Ordinal);
         File.WriteAllText(code, mended);
+        if (WrittenSpec.Length > 0)
+        {
+            File.WriteAllText(Path.Combine(copy, Ticket.LocateSpecInCopy(MockRepository.TicketName)), WrittenSpec);
+        }
+
         if (ExtraFile.Length > 0)
         {
             TestFile.Write(Path.Combine(copy, ExtraFile), "extra\n");

@@ -23,6 +23,8 @@ internal sealed class MockRepository : IDisposable
 
     public const string Criterion = "- [ ] 1. Given a late tool, then the fee is 50 cents.";
 
+    public const string FinalSpecMark = "The finalized text of the late fee.";
+
     public const string InstructionsStartLine =
         "\"Start as master session like the project says\": load the skill `coordinating-subagents` "
         + "and begin with \"Starting as the master session\".";
@@ -47,6 +49,11 @@ internal sealed class MockRepository : IDisposable
     private const string Project = "tools/model-bench/project/";
 
     private const string TicketsFolder = "tools/model-bench/tickets/";
+
+    public static readonly IReadOnlyList<string> FinalSpecLines =
+        ["# Late fee", "## Description", FinalSpecMark, "## Acceptance criteria"];
+
+    public static readonly string FinalSpecText = string.Concat(FinalSpecLines.Select(line => line + "\n"));
 
     private static readonly string[] ChangeToMended =
         MockDiff.ChangeCents(from: StartLine, lineAfter: "}", to: ProjectLine);
@@ -154,6 +161,7 @@ internal sealed class MockRepository : IDisposable
     {
         WriteRepositoryFile(folder + "ticket.md", TicketTitle);
         WriteRepositoryFile(folder + "spec.md", SpecText);
+        WriteRepositoryFile(folder + "final-spec.md", [.. FinalSpecLines]);
         WriteRepositoryFile(folder + "hidden/" + HiddenFile, "// hidden");
         WriteRepositoryFile(
             folder + "start.diff",

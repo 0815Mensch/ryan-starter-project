@@ -20,7 +20,7 @@ public sealed partial class CommandLine
             return ExitCode.Done;
         }
 
-        Ticket.ThrowIfSpecMissing(tickets);
+        kind.ThrowIfSpecMissing(tickets);
         using LocalModels models = new LocalModels(ModelServer);
         await ThrowIfContextTooSmallAsync(call.Reviewers, models);
         IEnumerable<SkillSet> trialSkills = kind.ListTrialSkills(call.Reviewers);

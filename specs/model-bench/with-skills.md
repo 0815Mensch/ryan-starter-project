@@ -17,7 +17,7 @@ Part of the [model-bench spec](spec.md): the writer and the reviews with skills,
 - With skills, the turn and time caps hold for a whole run, all its sessions and subagents together, for every model: 6 times the turn cap and 4 times the session time, the same for both review methods.
 - A wrapper with subagents runs both review methods, the continuous worker in the finals only; one without runs the handoff only. A Claude model in Claude Code runs both. A setup with a separate reviewer uses the handoff.
 - In a handoff no session has subagents. In a continuous run the review subagents run on the writer's model, for a Claude model too.
-- A handoff review uses the repository's review prompt (`review-pass`), as a review subagent does. The review test uses it with skills, as kind `combined`, with the approved spec as the spec file `specs/<KEY>/spec.md`, committed before the case's change.
+- A handoff review uses the repository's review prompt (`review-pass`), as a review subagent does. The review test uses it with skills, as kind `combined`, with the finalized spec (criterion 85) as the spec file `specs/<KEY>/spec.md`, committed before the case's change.
 - "As good" counts passed runs, followed or not. Each named model is a model class of its own. Where the compared runs of a method are not 24, the same share holds: 1 in 12.
 - The ticket's folder name is its key, `<KEY>`, in the brief's commit line (`3-3-loan-limit: ...`).
 - With skills, the brief names the approved spec and tells the writer to write none.

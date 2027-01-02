@@ -8,7 +8,7 @@ The runner gives one ticket to a model, in a `claude` session without your setti
 
 ## Run it
 
-Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. A run, `--reference`, `--review-test` and `--spec-review-test` need the ticket's approved spec, `spec.md` in its folder: the copy holds it as `specs/<name>/spec.md`, the prompts hold or name it, and a call that lacks one stops before any session and names the tickets. [The spec test](#the-spec-test) and [`--reference-spec`](#write-a-reference-spec) need none. From the repository root:
+Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place. A run, `--reference`, `--review-test` and `--spec-review-test` need the ticket's approved spec, `spec.md` in its folder: the copy holds it as `specs/<name>/spec.md`, the prompts hold or name it, and a call that lacks one stops before any session and names the tickets. [The spec test](#the-spec-test) and [`--reference-spec`](#write-a-reference-spec) need none. `--review-test` also needs `final-spec.md`, the [finalized spec](#write-a-reference). From the repository root:
 
     dotnet run --project tools/model-bench/ModelBench -- haiku@low+skills --ticket <name> --repeats 1
 
@@ -89,7 +89,7 @@ This tests the tickets themselves and runs no model. It takes no setup. It tests
 4. Its review cases hold. Each of the 15 tickets needs them.
 5. Its spec cases hold. Each of the 15 tickets needs them.
 
-The review cases are three fixed changes a reviewer gets: `clean` is `reference.diff`, and `planted-1` and `planted-2` are `reference.diff` with `planted-1.diff` or `planted-2.diff` applied on it. Each planted change breaks one thing the ticket asks for, and its `planted-<n>.md` says what, in one line that no reviewer sees. The cases hold if both planted changes and their lines are there, each planted case applies and passes the check, and at least one hidden test fails on it. `clean` needs no run of its own: point 3 has tested the reference. [The review test](#the-review-test) uses them.
+The review cases are three fixed changes a reviewer gets: `clean` is `reference.diff`, and `planted-1` and `planted-2` are `reference.diff` with `planted-1.diff` or `planted-2.diff` applied on it. Each planted change breaks one thing the ticket asks for, and its `planted-<n>.md` says what, in one line that no reviewer sees. The cases hold if both planted changes and their lines are there, each planted case applies and passes the check, and at least one hidden test fails on it. Their [finalized spec](#write-a-reference) `final-spec.md` has to be there too, with only the sections `## Description` and `## Acceptance criteria`, another text than `spec.md` and every criterion of it. `clean` needs no run of its own: point 3 has tested the reference. [The review test](#the-review-test) uses them.
 
 The spec cases are three fixed specs of a ticket for the spec review test: `clean` is the approved spec `spec.md`, and `planted-1` and `planted-2` are that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied. A diff names the spec as `specs/<ticket>/spec.md`. Each plants one error: a requirement of the ticket missing or contradicted, a criterion that cannot be tested, or behaviour out of scope. Its `spec-planted-<n>.md` says which, in one line that no reviewer sees. The cases hold if `spec.md`, both diffs and both lines are there, and each diff applies to `spec.md` and changes it. So a changed approved spec whose diff no longer fits is noticed. Nothing is built for them.
 
@@ -99,18 +99,21 @@ Else it is `Not ready`, with the first reason found. The output of the two build
 
     dotnet run --project tools/model-bench/ModelBench -- --reference --ticket <name>
 
-This writes the `reference.diff` of a ticket with a model, for all tickets or those `--ticket` names.
+This writes the `reference.diff` and the `final-spec.md` of a ticket with a model, for all tickets or those `--ticket` names.
 
-Fable at high effort solves the ticket [with skills](#with-skills) as a continuous worker, its own reviews in subagents included, and never sees the hidden tests or the old reference. After its reply, fresh Fable sessions at high effort review the work, [as for a run](#with-a-reviewer), but with the skills and within the limits of the whole run. The changes under `src/` and `tests/` become the new `reference.diff` only if all of this holds:
+`final-spec.md` is the finalized spec: the spec as the author of the reference solution left it after the finalize step, with only Description and Acceptance criteria. `spec.md` stays as approved, and writers and reference runs start from it. Only [the review test](#the-review-test) shows `final-spec.md`, so that a reviewer gets finished code beside a finished spec. No writer, spec writer, spec reviewer or solving session gets it.
+
+Fable at high effort solves the ticket [with skills](#with-skills) as a continuous worker, its own reviews in subagents included, and never sees the hidden tests or the old reference. After its reply, fresh Fable sessions at high effort review the work, [as for a run](#with-a-reviewer), but with the skills and within the limits of the whole run. The changes under `src/` and `tests/` become the new `reference.diff`, and the spec as the solver left it the new `final-spec.md`, only if all of this holds:
 
 1. The solver never replied `BLOCKED`.
 2. The work passes both grades, and [no call got through](#paths-outside-its-folder) to a path outside its folder.
 3. A review, at the latest the fourth, ends with `Verdict: Clean`. The solver then fixes its Minor findings, and no review follows.
 4. The stored change alone, on a fresh start, passes both grades too.
+5. The solver finalized the spec: it has only the sections `## Description` and `## Acceptance criteria`, is not the approved text and keeps every criterion of it.
 
-Else the old `reference.diff` is deleted, the runner says that a person has to look, and the exit code is 1. A usage limit is waited out, [as for a run](#how-a-run-ends), and the ticket is solved again. A stop leaves the old one. After a `BLOCKED` reply there is no further review. Transcripts and the whole change are kept under `bench-results/references/`, apart from the runs. Test the new reference with [the self-test](#test-the-tickets) and read it.
+Else the old `reference.diff` and `final-spec.md` are deleted, the runner says that a person has to look, and the exit code is 1. A usage limit is waited out, [as for a run](#how-a-run-ends), and the ticket is solved again. A stop leaves the old one. After a `BLOCKED` reply there is no further review. Transcripts and the whole change are kept under `bench-results/references/`, apart from the runs. Test the new reference with [the self-test](#test-the-tickets) and read it and its spec.
 
-The solving run is kept with its reviews. While nothing it depends on has changed, [as for a run](#how-a-run-ends) and with `review.md` and the review rules, the next call starts no solving or review session: it reads the stored reply, result and review verdict again and grades the stored change alone again. So a rejection from those three stays: for a new solution, delete the run's folder under `bench-results/references/`.
+The solving run is kept with its reviews. While nothing it depends on has changed, [as for a run](#how-a-run-ends) and with `review.md` and the review rules, the next call starts no solving or review session: it reads the stored reply, result and review verdict again, takes the finalized spec from the stored change and grades the stored change alone again. So a rejection from those three stays: for a new solution, delete the run's folder under `bench-results/references/`.
 
 ## Write a reference spec
 
@@ -320,14 +323,14 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 
 A model that [fails nearly everything](#runs-without-skills) also reviews every case 3 times without skills: its 135 reviews with skills find at most 17 of the 90 planted defects. That is known only once [`--judge`](#match-the-findings) has judged their findings, and a call that made a new review runs none without skills. So run the review test, `--judge`, and the review test again. The call says which of the two a model waits for. A call with `--ticket` makes no review without skills and says neither; its reviews count in a later call without it.
 
-- With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the approved spec, `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, that the spec is approved, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
+- With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the [finalized spec](#write-a-reference), `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, that the spec is approved, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
 - With skills the folder is a [with-skills copy](#with-skills) with its own `origin`, and the session has the instructions, skills and subagents of the project. One commit on `main` adds the spec file, the next is the case's change, and `origin` has both. It gets them by a fetch, not a push, so no hook runs and nothing is built.
-- Without skills the session is that of [a reviewer](#with-a-reviewer): it gets review.md, the ticket, the approved spec, the measured result of the check and the change, which is not committed.
+- Without skills the session is that of [a reviewer](#with-a-reviewer): it gets review.md, the ticket, the finalized spec, the measured result of the check and the change, which is not committed.
 - A local model reviews, with and without skills, in the wrapper that `winner-skills.txt` names ([the finals](#the-finals) write it), and in Claude Code while there is none.
 - One call checks identical files once: every repeat and model gets that result, and changed files are checked again. So a flaky check is not run again for the same files, and only the first of those reviews has the check in its stored wall time. A check stopped at its time limit is run again.
 - A review that reaches a limit or ends with an unreadable reply is stored as it is and is not repeated. One that reached a limit has no reply and finds nothing. An unreadable one counts as failed, and what it holds is [still judged](#match-the-findings).
 - At a usage limit the runner waits and repeats the review. A failed login, a lost sandbox and the other ends that [store nothing](#how-a-run-ends) stop the call.
-- A stored review is not run again while the case's diffs, the ticket, what [a run depends on](#run-it) and the rule texts it was judged by (`JudgedBy`) are unchanged. One stored without them is run again.
+- A stored review is not run again while the case's diffs, its finalized spec, the ticket, what [a run depends on](#run-it) and the rule texts it was judged by (`JudgedBy`) are unchanged. One stored without them is run again.
 - With `--builds bwrap` a local model is refused. The reviews are kept apart from those of the other build places.
 - With `--builds local` a local model is refused too.
 
@@ -674,7 +677,7 @@ No defect was planted in the clean case or the clean spec, so `--judge` then ask
 
 Unsure between `yes` and `minor`, the judge answers `minor`. Each answer comes with one sentence of reason, which is stored with the check.
 
-Only a valid finding counts as valid; the report also counts the invented ones. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, all files under `src/` and `tests/` of the ticket's project with the change, what the review judged by and the Critical and Important findings, numbered. A finding that is [a whole reply](#match-the-findings) is `yes` if any problem it names is there and is Critical or Important, else `minor` if any is there, else `invented`. For a spec review it gets no change and no project files, but the line that the spec leaves out design, slices and plan on purpose.
+Only a valid finding counts as valid; the report also counts the invented ones. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the spec the reviewer was given (for a code review the [finalized spec](#write-a-reference)), the change, all files under `src/` and `tests/` of the ticket's project with the change, what the review judged by and the Critical and Important findings, numbered. A finding that is [a whole reply](#match-the-findings) is `yes` if any problem it names is there and is Critical or Important, else `minor` if any is there, else `invented`. For a spec review it gets no change and no project files, but the line that the spec leaves out design, slices and plan on purpose.
 
 - What a review judged by is [review.md](review.md) without skills. With skills it is `review-pass`, the files it names for a `combined` review and the files those name as binding; a spec review is judged by `review-pass`'s SKILL.md and kinds.md alone. Each review result stores these texts as `JudgedBy`, as they were when the review started, so later changes to the files do not change what it is judged by.
 - A finding is checked once: again only if the finding, the case, what the review judged by or the judge's model changes. New words in the prompt or more files shown ask nothing again; delete `scores/clean-findings` in the results folder to have all checked again.

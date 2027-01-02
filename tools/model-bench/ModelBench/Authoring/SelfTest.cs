@@ -123,6 +123,12 @@ public sealed partial class SelfTest(
             return new NotReady("the review cases need planted-1 and planted-2, each a .diff and a .md of one line");
         }
 
+        string specFault = FinalSpec.FindFaultOf(ticket);
+        if (specFault.Length > 0)
+        {
+            return new NotReady($"the review cases need the finalized spec: {specFault}");
+        }
+
         foreach (ReviewCase reviewCase in ReviewCases.Of(ticket).Where(one => one.Defect is Planted.Defect))
         {
             SelfTestResult result = await JudgeCaseAsync(ticket, reviewCase, ready);

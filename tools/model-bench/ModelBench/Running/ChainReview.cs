@@ -28,7 +28,7 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
     private static void CommitCase(Workspace copy, Ticket ticket, ReviewCase reviewCase)
     {
         FreshReviewer.WriteInCopy(copy, Ticket.LocateSpecInCopy(ticket.Name), ticket.SpecText);
-        SkillCopy.Commit(copy, message: "The approved spec");
+        SkillCopy.Commit(copy, message: "The spec");
         reviewCase.ApplyTo(copy);
 
         SkillCopy.Commit(copy, message: "The change to review");

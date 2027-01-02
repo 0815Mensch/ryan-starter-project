@@ -202,7 +202,7 @@ public sealed partial class CleanFindingChecksTests : IDisposable
             [
                 "passes the project's check",
                 _ticket.Text.TrimEnd(),
-                _ticket.SpecText.TrimEnd(),
+                MockRepository.FinalSpecText.TrimEnd(),
                 "diff --git ",
                 "<file path=\"src/",
                 BenchPromptMark,
