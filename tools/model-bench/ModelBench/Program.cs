@@ -1,6 +1,7 @@
 using System.Collections;
 using ModelBench;
 using ModelBench.Guard;
+using ModelBench.Machines;
 using ModelBench.Sessions;
 
 if (args is [GuardHook.Option, string scopeFile, string logFile])
@@ -16,5 +17,8 @@ CommandLine commandLine = new CommandLine(
     new ClaudeSessions(environment),
     new ModelIdResolver(environment).ResolveAsync,
     environment,
-    Console.Out);
+    Console.Out)
+{
+    Machine = ThisMachine.Create(environment),
+};
 return (int)await commandLine.RunAsync(args, Environment.CurrentDirectory);

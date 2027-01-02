@@ -5,6 +5,7 @@ using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Judging;
 using ModelBench.Local;
+using ModelBench.Machines;
 using ModelBench.Running;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
@@ -46,6 +47,7 @@ public sealed partial class CommandLine(
         modelbench {ReferenceSpecFlag} [--ticket <name>]... [options]
         modelbench {SpecTestFlag} <setup>... [--ticket <name>]... [--repeats <n>] [options]
         modelbench {RegradeFlag} [options]
+        modelbench {PackFlag} [--results <folder>]
         modelbench {LaunchCheck.Option}
         modelbench {RehearsalCall.Option} [<model>] [--list] [options]
           <setup>                writer[@level][/reviewer[@level]]+skills[-continuous][~wrapper], such as
@@ -60,8 +62,7 @@ public sealed partial class CommandLine(
           {ReferenceFlag}            let Fable write the reference.diff of the tickets, all or those named
           {ReferenceSpecFlag}       let Fable write the spec.md of the tickets that have none, all or those named
           {SpecTestFlag}            the spec test: each setup, with +skills or +skills-continuous, writes a spec of each
-                                 ticket, all or those named; no code is built or graded. Also always runs the
-                                 reference contestant, fable@high+skills-continuous
+                                 ticket, all or those named; no code is built or graded
           {RegradeFlag}              grade the current results built on this computer again in the sandbox,
                                  without a session
           {RehearsalCall.Option} [<model>]   one short run of each wrapper and skill mode, to find faults early;
@@ -78,7 +79,11 @@ public sealed partial class CommandLine(
           --results <folder>     where results are kept, a folder named {ResultStore.FolderName}
           {JudgeFlag}                score passing changes, references and spec-test specs, match review findings
           --report               tables of the stored results, also saved there as {Report.FileName}
+          {PackFlag}                 zip the stored results, changes, specs, scores and reports into
+                                 {ResultPack.FileName} there, to keep a cloud session's runs
         """;
+
+    private RunOrigins? _origins;
 
     public Uri ModelServer { get; init; } = OllamaServer.UsualAddress;
 
@@ -89,6 +94,12 @@ public sealed partial class CommandLine(
     public IStartCheck StartCheck { get; init; } = new StartCheck(sessions);
 
     public TimeProvider Time { get; init; } = TimeProvider.System;
+
+    // Only Program.cs names this machine, so that no test reads the real one.
+    public IMachine Machine { get; init; } = new UnknownMachine();
+
+    private RunOrigins Origins =>
+        _origins ??= new RunOrigins(Machine, new OllamaCatalog(ModelServer), Time);
 
     public static RunCommand Parse(IReadOnlyList<string> arguments, RepositoryFiles files) =>
         Parse(arguments, files, SkillsLaunches.Usual);
@@ -142,6 +153,7 @@ public sealed partial class CommandLine(
                 ReferenceFlag => WithTask(command, BenchTask.Reference),
                 SpecTestFlag => WithTask(command, BenchTask.SpecTest),
                 ReferenceSpecFlag => WithTask(command, BenchTask.ReferenceSpec),
+                PackFlag => WithTask(command, BenchTask.Pack),
                 _ when argument.StartsWith("--", StringComparison.Ordinal) =>
                     ValueOptions.Apply(command, argument, left),
                 _ => command with { Setups = [.. command.Setups, Setup.Parse(argument)] },
@@ -188,6 +200,7 @@ public sealed partial class CommandLine(
         return command.Task switch
         {
             BenchTask.Report => await ReportAsync(command.ResultsFolder, files),
+            BenchTask.Pack => await PackAsync(command.ResultsFolder),
             BenchTask.SelfTest => await RunSelfTestsAsync(command, files),
             BenchTask.Regrade => await RegradeAsync(command, files),
             BenchTask.Reference => await CreateReferencesAsync(command, files),
@@ -203,13 +216,6 @@ public sealed partial class CommandLine(
         await new LaunchCheck(sessions, output).RunAsync(Path.Combine(files.Root, ResultStore.FolderName));
         return ExitCode.Done;
     }
-
-    private static RunCommand WithTask(RunCommand command, BenchTask task) =>
-        command.Task is BenchTask.Runs || command.Task == task
-            ? command with { Task = task }
-            : throw new FormatException(
-                $"--report, {JudgeFlag}, {ReferenceFlag}, {ReferenceSpecFlag}, {RegradeFlag}, {SelfTestFlag} and "
-                + $"{SpecTestFlag} cannot be used together.");
 
     private static IReadOnlyList<Ticket> SelectTickets(RunCommand command, RepositoryFiles files) =>
         command.TicketNames.Count == 0
@@ -256,7 +262,10 @@ public sealed partial class CommandLine(
     }
 
     private RunOptions CreateOptions(RunCommand command, RepositoryFiles files) =>
-        new RunOptions(new ResultStore(command.ResultsFolder), command.Limits, CreateBuildHost(command, files));
+        new RunOptions(new ResultStore(command.ResultsFolder), command.Limits, CreateBuildHost(command, files))
+        {
+            Origins = Origins,
+        };
 
     private async Task<ExitCode> RunSetupsAsync(RunCommand command, RepositoryFiles files, StageArguments stage)
     {

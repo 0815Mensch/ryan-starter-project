@@ -88,7 +88,8 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewRunSteps steps)
     {
         string folder = _steps.Store.Folder(planned.Slot, Place);
         ResultStore.EmptyRun(folder);
-        using RunRecord record = new RunRecord(folder);
+        RunOrigin origin = await _bench.Options.Origins.StartAsync(planned.Setup);
+        using RunRecord record = new RunRecord(folder) { Origin = origin };
         string judgedBy = _steps.ReadJudgedBy(planned.Setup);
         ReviewOutcome outcome = await _steps.ReviewAsync(planned, record);
         return outcome switch
@@ -137,6 +138,8 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewRunSteps steps)
             LaunchSurfaces = record.Totals.LaunchSurfaces,
             Flags = record.Flags,
             JudgedBy = answer.JudgedBy,
+            LocalLoads = record.Totals.LocalLoads,
+            Origin = record.Origin,
         };
         _steps.Store.Save(result);
         return new Kept(result);

@@ -264,8 +264,6 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given `--spec-test` with setups, then each writes a spec from each named ticket (`--ticket`), else from all tickets, `--repeats` usually 3. There is no ladder.
 - A setup is `writer[@level][/reviewer[@level]]+skills[-continuous]`, with a wrapper for a local model. A setup without `+skills` is refused.
-- At least one setup is named. The call adds the reference contestant, `fable@high+skills-continuous`, after the named setups and runs it as one of them: the same tickets, repeats, limits, build place and start check, and a current stored run of it is not made again. Named too, it runs once, where it was named. A setup with another Fable level or review method is a setup of its own.
-- The reference contestant writes its specs in the spec test: the approved specs and the runs under `bench-results/spec-references/` never count as its runs.
 - The copy is the ticket's start as criterion 3 says for a run with skills, without the approved spec, hidden tests and reference. Its start commit holds the ticket as `specs/<KEY>/ticket.md`.
 - The prompt is `tools/model-bench/spec-writer.md`, a brief of its own: the Prompt template of `coordinating-subagents`, filled as the table below says and in no other words of criterion 35's brief.
 - Its first paragraph is fixed text: nobody answers questions, so decide and go on, and a clean review is all the acceptance the spec gets; the ticket in `specs/<KEY>/ticket.md` is the tracker entry; do only the spec phase of the skills, the spec and its review, with no plan, code or later phase; there is no GitHub beyond `origin`, so no pull request, comment or CI; temporary files go in the temporary folder; the project is set up, so `AGENTS.md`'s first session does not apply; and this session is a worker, not the master session. The shell note of criterion 35 follows under the same rule.
@@ -311,7 +309,6 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - A tie goes to fewer tokens per run (input, output, cache write and cache read added up).
 - A setup with a run missing, or a spec not yet scored, stands below the ranked ones without a rank.
 - The approved specs' mean score stands under the leaderboard. No winner is recorded; the user picks from it.
-- The setup cell of a row whose spec writer is a Fable model (`fable` or a `claude-fable-` name) ends in ` (reference)`, ranked or not. Such a row is ranked and counted like every other. With at least one such row, one line under the leaderboard says that `(reference)` marks a reference contestant, written by Fable, which also judges the specs and so likely favours it; without one there is no such line.
 - A table shows per ticket the spread of the approved spec's scores, as criterion 15 does for the reference.
 - The table per setup and tier shows: runs made, runs with a spec (those that did not fail), failures per reason, the mean score of the runs with a spec and how many of them are scored (`4.5 (8 of 9 scored)`), the runs whose spec review was not finished, the review method and number of reviews, tokens per role and model, and the calls for a path outside and holes in the guard by name, all as criterion 15.
 - It decides no tier and adds nothing to the writing test's tables.
@@ -754,6 +751,42 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - The run key of a run with skills holds the text the copy gets, not the file, so a result with skills stored before this change is outdated (criterion 11); a run without skills keeps its key, since its copy has no `AGENTS.md`.
 - The repository's own `AGENTS.md` does not change.
 - A test reads the real file: the stripping must still find the start line in it.
+
+**74.** (The number follows criterion 73.)
+
+- The result of every writing run, spec test run, review and spec review holds: the operating system with its version; the processor's name; the machine's RAM; for each graphics card its name, VRAM and driver version.
+- A fact that cannot be read, or that the system gives no way to read, is `unknown`. Nothing is guessed, and no run stops or fails for it. A read that gives no answer within 10 seconds counts as unreadable.
+- Where no graphics card is found, as in a cloud session, the cards are `unknown`, not none.
+- VRAM is the card's full size. A figure that cannot go past 4 GB is not used.
+- A graphics driver that is part of the Linux kernel and has no version of its own is stored as its name with the kernel's version.
+- None of it is a name of the computer or the user, a path or a serial number.
+- It is no part of the run key: a new driver outdates no result. `--regrade` keeps the first run's. Results stored earlier read as `unknown`.
+
+**75.**
+
+- The settings are the environment variables whose names start with `OLLAMA_`, each name and value as it is, but for secrets: where a name holds `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `AUTH`, the value is stored as `set`, and a user name and password in an address are stored as `***`.
+- On Windows they are the system's and the user's variables, the user's winning: what Ollama reads when it starts. A change since its last start shows although the server does not use it yet.
+- On Linux they are those of the running Ollama server's process. Where that cannot be read, as for a server that runs as its own user, they are those set for the `ollama` service.
+- None set is an empty list. Where they cannot be read, they are `unknown`.
+- Per local model of the run: its name, digest, quantization as Ollama names it, and the context size the sessions were given. A digest or quantization that Ollama does not give is `unknown`.
+
+**76.** The start is when the runner began the run, before it made the copy, written with date, time and UTC's offset. `--regrade` keeps the first run's. Results stored earlier have none.
+
+**77.**
+
+- `--pack` is a call of its own: it starts no session and no build.
+- It writes `results.zip` into the results folder, over an earlier one: the `result.json` of every writing run, spec test run, review and spec review, with the `change.diff` or `spec.md` beside it; all of `scores/`; and `report.md`, `screen.md` and `finals.md`, those that exist.
+- Each file has the path it has in the results folder, so unpacking into a results folder puts it where the reports and `--judge` find it.
+- Transcripts, logs, `unfinished/`, `guard-holes/`, work folder lists and the rehearsal are not in it.
+- The README has a cloud session call `--judge`, then `--report`, then `--pack`, and hand the file to the user before it ends.
+- It is never committed: the repository is public.
+
+**78.**
+
+- The list in the README names each kind of stored file that can hold a user name or a user path, stored Ollama settings included.
+- Nothing stored is published before SFGR-695 removes them.
+- Judging with a new judge model means `--judge` with the earlier and new runs in one results folder, a cloud session's `results.zip` unpacked there. It scores their passing changes and the references, as far as the tickets are unchanged. Scores of two judge models are never mixed, and the new ones are written over the old files, so a copy of the folder keeps the old ones.
+- So that old and new results do not replace each other, the README also says: keep the earlier `results.zip` or folder; name a new Claude model by its full id (`claude-...`), which has a folder of its own, since a run under a short name such as `sonnet` deletes that name's stored run of an earlier model; know that a local model pulled again under the same name replaces its stored runs too; and unpack without writing over a file that is already there.
 
 ### Where builds run
 **30.**

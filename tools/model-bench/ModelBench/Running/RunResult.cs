@@ -35,6 +35,8 @@ public sealed record RunResult(
 
     public IReadOnlyList<LocalLoad> LocalLoads { get; init; } = [];
 
+    public RunOrigin? Origin { get; init; }
+
     public IReadOnlyList<string> ReviewKinds { get; init; } = [];
 
     public IReadOnlyList<string> ReviewVerdicts { get; init; } = [];

@@ -64,7 +64,7 @@ public sealed class TicketRun
     {
         PlannedRun planned = new PlannedRun(ticket, setup, repeat, await CreateKeyAsync(ticket, setup));
         string runFolder = _options.Store.RunFolder(ticket.Name, setup, repeat, _options.BuildHost.Place);
-        using RunRecord record = new RunRecord(runFolder);
+        using RunRecord record = new RunRecord(runFolder) { Origin = await _options.Origins.StartAsync(setup) };
         TemporaryFolder folder = record.CreateFolder("run");
         Workspace workspace = Workspace.Create(_files, ticket, folder, setup.NeededCopy, StartSpec.Approved);
         SkillCopy.PointAtOriginFor(setup.Writer, workspace);
@@ -210,6 +210,7 @@ public sealed class TicketRun
             FirstRequest = record.Totals.FirstRequest,
             LocalLoads = record.Totals.LocalLoads,
             LaunchSurfaces = record.Totals.LaunchSurfaces,
+            Origin = record.Origin,
         };
 
     private sealed record PlannedRun(Ticket Ticket, Setup Setup, int Repeat, RunKey Key);
@@ -222,6 +223,8 @@ public sealed record RunOptions(ResultStore Store, Limits Limits, IBuildHost Bui
     public ReviewerChoice ReviewerAfterSkills { get; init; } = new NoReviewer();
 
     public int MaxReviews { get; init; } = ReviewLoop.UsualMaxReviews;
+
+    public RunOrigins Origins { get; init; } = RunOrigins.Unread();
 }
 
 public sealed record Limits(int Turns, int SessionMinutes, int BuildMinutes)

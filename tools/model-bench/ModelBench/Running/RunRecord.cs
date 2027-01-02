@@ -30,6 +30,8 @@ public sealed class RunRecord(string runFolder) : IDisposable
 
     private readonly List<ReviewPass> _askedReviews = [];
 
+    public RunOrigin? Origin { get; init; }
+
     public SessionTotals Totals { get; } = new SessionTotals();
 
     public TimeSpan Elapsed => Stopwatch.GetElapsedTime(_startedAt);

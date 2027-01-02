@@ -52,8 +52,6 @@ If one of them fails, the runner stops with `Stopped: The start check: ...` and 
 
 Each setup writes a spec of each ticket, or of those named with `--ticket`, 3 times or as `--repeats` says. The session gets [spec-writer.md](spec-writer.md) and works in a copy of the ticket's start that holds the ticket, and no approved spec, hidden test or reference. No code is built or graded. `--judge` [scores these specs](#score-the-specs), and [the report](#the-report) shows them. A `+skills` setup hands the review of its spec to fresh sessions, as [with skills](#with-skills) says. A setup without `+skills` is refused before anything runs.
 
-Every call also runs the reference contestant, `fable@high+skills-continuous`, after the named setups, as one of them: the same tickets, repeats, limits and build place, and once if you name it too. Its runs count against your Claude limits, up to 45 more for all 15 tickets. Its specs are written anew here: neither the [approved specs](#write-a-reference-spec) nor the runs under `bench-results/spec-references/` count for it. Fable also [judges the specs](#score-the-specs), so its scores are likely too high.
-
 A stored spec is not made again while nothing it depends on has changed, as [a run](#run-it) is not; the approved spec is not one of those things. A failed run, such as one that wrote no spec, is stored and the call goes on; a run that stores nothing, after a stop or a hole in the guard, ends the call.
 
 ## The ladder
@@ -496,6 +494,8 @@ The check before a session also covers these folders, the protected paths and th
 - Give `--builds bwrap` or `--builds local`: a cloud session has no `sbx`.
 - An error of the API stops the call, or in a stage it goes on as in [How a run ends](#how-a-run-ends). At a usage limit it [waits for the reset](#how-a-run-ends), which may take longer than the 2 hours. After either, give the same command again: it skips the runs that are stored.
 - Make all runs and the report in one container. The results lie on its disk and are gone with it.
+- Before the session ends, call `--judge`, then `--report`, then `--pack`, and send `results.zip` from the results folder to the user as a file in the chat. It is the only copy that outlives the container. Never commit it: the repository is public.
+- `--pack` starts no session and builds nothing. It writes `results.zip` over an earlier one: `result.json` of every stored writing run, spec test run, review and spec review, with its `change.diff` or `spec.md` beside it, all of `scores/`, and `report.md`, `screen.md` and `finals.md` if there. Their paths are those of the results folder. It holds no transcript and no other log.
 - The runner does not watch how much of the 5-hour limit is used. Between calls, read the last `rate_limit_event` line of the newest transcript: it names the limit, its status and when it resets.
 
 ## The campaign
@@ -506,7 +506,7 @@ The one-ticket trial, the screen, the finals, the review test and the full run a
 
 - Part C runs the setups whose models are all Claude, in a cloud session with `--builds bwrap`. Part P runs the setups with a local model, as writer or reviewer, on the PC (the sandbox, as usual).
 - Both parts run from the same tagged commit, with the same Claude Code version and launch hash ([criterion 43](../../specs/model-bench/work/rules.md)). Each part judges and reports in its own session or computer; a cloud batch is graded in the session that ran it.
-- The runner has no step that joins the two results folders, so the rows stay apart by build place (`runs-bwrap`, `runs`) and key. Each part's `report.md` text is handed to the comparison as text, not as files.
+- The runner has no step that joins the two results folders, so the rows stay apart by build place (`runs-bwrap`, `runs`) and key. Each part's `report.md` text is handed to the comparison as text. Part C also hands out its `results.zip` ([In a cloud session](#in-a-cloud-session)).
 
 ## What is stored
 
@@ -543,7 +543,49 @@ A run and a review store the wall time of the whole (`WallTime`) and of each ses
 - `FirstRequest`: the API, the tool names and `temperature`, `top_p` and `top_k` (empty if not sent) of the first request the proxy passed on.
 - `requests.log`: a line per request the proxy got, refused ones too, with these fields split by tabs: path, prompt tokens, output tokens, milliseconds, status. Tokens are `-` where Ollama gave no answer, and the status is 499 if the session left before one. A request still open when the session ends is cut off and logged the same way. A path is cut after 200 characters, and after 10,000 requests of a session a last line only counts the rest.
 
-A run also stores, for each session of a local model, its largest prompt, context size, the model's share on the graphics card and whether a prompt was refused as too long (`LocalLoads`).
+A run and a review also store, for each session of a local model, its largest prompt, context size, the model's share on the graphics card and whether a prompt was refused as too long (`LocalLoads`).
+
+`Origin` says when and on what a run or a review was made. A later run of the same setup can then be compared with it. Results stored by an earlier version have none, and `--regrade` keeps the first one.
+
+- `StartedAt`: when the runner began the run, before it made the copy, in UTC.
+- `Machine`: the operating system with its version (`Os`), the processor, the RAM in bytes and, per graphics card, its name, VRAM in bytes and driver version. It is the computer the runner runs on, so for a cloud run the container. What cannot be read is `unknown`, and no run stops for it. Without a card the list holds one of `unknown`.
+- `OllamaSettings`: only for a local model, Ollama's `OLLAMA_` variables as `NAME=value`, `OLLAMA_KV_CACHE_TYPE` among them. On Windows they are the system's and the user's variables, the user's winning. On Linux they are those of the running `ollama serve` process, or else of the `ollama` service. A variable whose name holds `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `AUTH` is stored as `set`, and a user and password in an address as `***`. An empty list means none are set, `unknown` that they could not be read, such as those of a service that takes them from an environment file.
+- `LocalModels`: only for a local model, per model its name, the digest and the quantization that `/api/tags` gives. Its context size is in `LocalLoads`.
+
+## Keeping results for later
+
+Results are worth keeping: a later campaign with new models can be set beside them.
+
+### Judge earlier and new runs together
+
+A new judge model scores differently, and the scores of two judge models are never mixed. So put the earlier and the new runs into one results folder, a cloud session's `results.zip` unpacked there, and call `--judge`. It scores their passing changes and the references, as far as the tickets are unchanged.
+
+So that the new runs do not replace the old ones, and the old scores stay:
+
+- Keep the earlier `results.zip` or results folder: the new scores are written over the old files.
+- Unpack without writing over a file that is already there.
+- Name a new Claude model by its full id (`claude-...`), which has a folder of its own. A run under a short name such as `sonnet` deletes that name's stored run of an earlier model.
+- A local model pulled again under the same name replaces its stored runs too.
+
+### Before publishing
+
+The runner stores what the sessions and builds printed, as it is. These files can hold a user name or a user path, such as `C:\Users\<name>\...` or `/home/<name>/...`. Publish none of them before the publishing step (SFGR-695) has removed these.
+
+| Where | What can hold it |
+|---|---|
+| `result.json` of a run or a review | The refused calls (`Flags`), the reply (`Reply`) and, of a review, its findings, and paths in `OllamaSettings`, such as `OLLAMA_MODELS` |
+| `change.diff`, `spec.md` | Whatever the model wrote into them |
+| `check.log` | What the build and the tests printed |
+| `transcript-<n>.jsonl`, and `stopped.jsonl` of a stopped review | The folders of the session, its calls and what they printed |
+| `unfinished/` | The same transcripts and change, and the error in `keep-error.txt` |
+| `guard-holes/` | The transcripts, and the calls in `hole.json` |
+| `<repeat>.work-folders` | Paths of work folders |
+| `scores/findings/`, `scores/clean-findings/` | The findings of the reviews |
+| `report.md` | The refused calls and the calls that got through the guard |
+| `launch-system.txt`, `launch-tools.json` (from `--check-launch`) | The texts Claude Code sends first, which can name folders of the computer |
+| `results.zip` | All of the above that it packs |
+
+The same files lie below `references/`, `spec-references/` and `rehearsal/`, which `--pack` leaves out. The publishing step must look there too.
 
 ## Score the changes
 
@@ -652,11 +694,15 @@ The second table has a line per role and model: the mean tokens of a run of the 
 
 With runs of local models a part "Local models" shows per setup, role and model the context size, the largest prompt, and how much of the model was on the graphics card and on the processor, and names the runs with a prompt refused as too long.
 
-With stored reviews the report has three more tables. Their rows stand for one setup, build place and `Key`, so reviews without and with skills, two wrappers and two build places are never added up. A model with no review with skills is named as not run. Reviews of a case that has changed or is gone are left out and named.
+With stored reviews the report has a review leaderboard and two more tables. Their rows stand for one setup, build place and `Key`, so reviews without and with skills, two wrappers and two build places are never added up. A model with no review with skills is named as not run. Reviews of a case that has changed or is gone are left out and named.
+
+The leaderboard ranks the reviews with skills. Reviews [without skills](#runs-without-skills), where made, stand apart under it: ordered by name, without a rank or a score, with the other columns.
 
 | Column | Meaning |
 |---|---|
-| Found | Reviews of planted cases with a finding that names the defect, of those reviews: 24 for a whole part. The second table has this per planted case, of 3, with the number not yet judged |
+| Rank | By the highest score, then fewer clean cases rejected (a false alarm or a failed review), fewer failed reviews, fewer unmatched findings and fewer tokens per review. A row with a review missing or not yet judged has none and stands below the ranked rows, by name |
+| Score | Planted defects found, plus half of those rated too low, minus clean cases rejected. `-` for a row without a rank |
+| Found | Reviews of planted cases with a finding that names the defect, of those reviews: 24 for a whole part. The table per planted case has this of 3, with the number not yet judged |
 | Found, rated too low | Reviews of planted cases where only a Minor finding names the defect, of the same reviews. They are not in `Found` |
 | Unmatched | Critical and Important findings that name no planted defect, those on the clean case too |
 | False alarms | Reviews of the clean case that end with `Verdict: Not clean` with no valid finding, of the reviews of the clean case: 12 for a whole part |
@@ -665,12 +711,14 @@ With stored reviews the report has three more tables. Their rows stand for one s
 | Failed, Failures | Reviews that reached a limit, failed or have an unreadable reply, and their number per reason |
 | Wrapper versions, Ollama versions | As for the runs |
 | Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet. On a planted case such a finding counts neither as found, rated too low nor unmatched. On the clean case it counts as unmatched, and its review is not counted as a false alarm until every finding is checked and none is valid |
+| Reviews | Reviews made, of the reviews due: 3 of every case, 36 with four tickets |
+| Tokens per review | Input, output, cache write and cache read added up, per review made |
 
-The third table has the mean tokens of a review by role and model, as the second table of the runs does.
+Two more tables follow: the planted defects found per case, and the mean tokens of a review by role and model, as the second table of the runs has them.
 
 With stored spec runs a part "Spec test" follows. It adds nothing to the tables of the writing test and decides no tier. Spec runs of a ticket whose text, `start.diff` or project has changed, or that is gone, are left out and named.
 
-It starts with the spec leaderboard: one row per setup, build place and `Key`, over repeats 1 to 3 of every ticket, so 45 runs of the 15 tickets. A further repeat adds nothing. It records no winner. A row whose spec writer is a Fable model is marked `(reference)` behind the setup and ranked like every row; a line under the table says that Fable also judges it.
+It starts with the spec leaderboard: one row per setup, build place and `Key`, over repeats 1 to 3 of every ticket, so 45 runs of the 15 tickets. A further repeat adds nothing. It records no winner.
 
 | Column | Meaning |
 |---|---|
@@ -700,12 +748,7 @@ A second table under it has the mean tokens of a spec run by role and model, wit
 
 With stored spec reviews a part "Spec review test" stands apart: none of its figures is added to those of the reviews. Reviews of a case that has changed or is gone are left out and named.
 
-It starts with the spec review leaderboard: one row per setup, build place and `Key`, with the columns of the reviews above, read for spec cases, and these. `Reviews` is the reviews made, of the reviews due: 3 of every spec case, 36 with four tickets. `Tokens per review` is input, output, cache write and cache read added up.
-
-| Column | Meaning |
-|---|---|
-| Rank | By the highest score, then fewer clean specs rejected (a false alarm or a failed review), fewer failed reviews, fewer unmatched findings and fewer tokens per review. A row with a review missing or not yet judged has none and stands below the ranked rows, by name |
-| Score | Planted defects found, plus half of those rated too low, minus clean specs rejected. `-` for a row without a rank |
+It starts with the spec review leaderboard: one row per setup, build place and `Key`, with the columns and the order of the review leaderboard above, read for spec cases. All its reviews are with skills.
 
 Two more tables follow: the planted defects found per case, and the mean tokens of a review by role and model. The [stopped calls](#paths-outside-its-folder) of spec reviews are listed with those of the reviews.
 
