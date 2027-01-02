@@ -79,6 +79,7 @@ public sealed class FinalSpecTests : IDisposable
         await _reviews.CallAsync(ofSpecs, specCall);
 
         Assert.Equal(ReviewsOfAModel, ofCode.Requests.Count);
+        Assert.All(_reviews.Store.ReadAll(), review => Assert.True(IsWithSkills(review)));
         Assert.Empty(ofSpecs.Requests);
     }
 
