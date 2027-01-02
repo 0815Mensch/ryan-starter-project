@@ -88,6 +88,18 @@ public sealed partial class SpecJudgeTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_the_rubric_gives_four_points_to_a_criterion_with_two_behaviors_not_copied_from_the_ticket()
+    {
+        string rubric = await ReadRealRubricAsync();
+
+        string fourPoints = Assert.Single(
+            rubric.Split('\n'),
+            line => line.StartsWith("- 4:", StringComparison.Ordinal));
+        Assert.Contains("one criterion that packs two behaviors", fourPoints, StringComparison.Ordinal);
+        Assert.Contains("a pair copied from the ticket itself is no fault", fourPoints, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_the_judge_of_specs_is_fable_at_high_effort_and_its_score_says_what_it_scored()
     {
         _scoring.AddSpecRun(Rough);
