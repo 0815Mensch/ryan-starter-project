@@ -83,7 +83,7 @@ Code review with reviewing-work, until a clean pass. For a large change, the sec
 Security review with reviewing-work, until a clean pass. Record findings in `work/`. Each fix has its own test and is its own slice; for a large change they go in the one fix commit with the code findings (reviewing-work, "The loop").
 
 ## 8. Finalize spec
-After implementation; for several slices, in the last slice's PR. Until then `specs/<feature>/work/` stays and every box stays `[ ]`. The finalized spec is documentation, mainly for people.
+After implementation; for several slices, in the last slice's PR. Until then `specs/<feature>/work/` stays (a fix's own plan goes with its PR, writing-plans) and every box stays `[ ]`. The finalized spec is documentation, mainly for people.
 
 1. Turn every assumption that defines behavior into an acceptance criterion with a test.
 2. Delete `specs/<feature>/work/`.
