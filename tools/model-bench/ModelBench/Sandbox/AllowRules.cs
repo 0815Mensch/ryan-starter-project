@@ -35,7 +35,7 @@ public abstract record AllowRules
         StringComparer.OrdinalIgnoreCase);
 
     private static readonly HashSet<string> SingleValueDescriptions = new HashSet<string>(
-        ["scope", "resource_type", "layer", "editable"],
+        ["scope", "sandbox_id", "resource_type", "layer", "editable"],
         StringComparer.OrdinalIgnoreCase);
 
     public static AllowRules Read(string json)
