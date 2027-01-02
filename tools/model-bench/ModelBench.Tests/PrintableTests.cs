@@ -58,10 +58,8 @@ public sealed class PrintableTests : IDisposable
         MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
         await RunAsync(sessions, "haiku+skills", "--ticket", MockRepository.TicketName, "--builds", "local");
         ResultStore store = new ResultStore(ResultsFolder);
-        foreach (RunResult run in store.ReadAll())
-        {
-            store.Save(run with { Versions = [new WrapperVersion(Role.Writer, ClearScreen)] });
-        }
+        RunResult run = store.ReadAll()[0];
+        store.Save(run with { Versions = [new WrapperVersion(Role.Writer, ClearScreen)] });
 
         await RunAsync(sessions, "--report");
 
@@ -83,7 +81,7 @@ public sealed class PrintableTests : IDisposable
     {
         using StringWriter errors = new StringWriter();
 
-        ExitCode code = await UncaughtErrors.PrintAsync(
+        ExitCode code = await UncaughtErrors.RunAndPrintErrorsAsync(
             () => throw new NotSupportedException($"The reply was {ClearScreen}"),
             errors);
 

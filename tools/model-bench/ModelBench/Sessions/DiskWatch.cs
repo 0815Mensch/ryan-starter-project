@@ -1,7 +1,5 @@
 namespace ModelBench.Sessions;
 
-// Tells whether the drive went below the floor while one program ran. A program that started below it,
-// such as a clean-up command, is never blamed.
 internal sealed class DiskWatch
 {
     private readonly DiskSpace _disk;

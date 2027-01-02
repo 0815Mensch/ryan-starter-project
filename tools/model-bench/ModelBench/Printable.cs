@@ -1,6 +1,5 @@
 namespace ModelBench;
 
-// Text from a sandbox goes to the console and into reports. A terminal would obey its control codes.
 public static class Printable
 {
     private const char Replacement = '?';

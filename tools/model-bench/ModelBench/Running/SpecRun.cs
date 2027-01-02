@@ -67,7 +67,6 @@ public sealed class SpecRun
         };
     }
 
-    // After a session that filled the drive, nothing the model wrote is read.
     private static string ReadWrittenSpec(ReviewOutcome reviewed, Workspace workspace, Ticket ticket) =>
         reviewed is Ended { Why: ModelFailed { Reason: FailReason.DiskFull } } ? "" : ReadSpec(workspace, ticket);
 

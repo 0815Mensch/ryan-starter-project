@@ -50,19 +50,13 @@ public sealed class HandoffCopyTests
         Assert.Single(run.ReviewerCalls);
     }
 
-    // Git would follow alternates to any folder. A broken HEAD makes the first git command of the runner
-    // in the reviewer's copy throw, so the review shows that there is none.
     [Fact]
     public async Task Assert_the_runner_runs_no_git_in_the_local_reviewers_copy_of_a_local_writers_history()
     {
         const string alternates = "objects/info/alternates";
         List<bool> hasArrived = [];
         using MockReviewedRun run = CreateHandoff(LocalWriter, [AskForCode, "READY"], MockReviewedRun.FindsNothing);
-        run.Write = WriteOnce(request => Array.ForEach(ListRepositories(request), repository =>
-        {
-            TestFile.Write(Path.Combine(repository, alternates), "/outside\n");
-            File.WriteAllText(Path.Combine(repository, "HEAD"), "broken");
-        }));
+        run.Write = WriteOnce(request => PlantFileAndMakeGitThrow(ListRepositories(request), alternates));
         run.Review = request => hasArrived.AddRange(
             ListRepositories(request).Select(repository => File.Exists(Path.Combine(repository, alternates))));
 
@@ -224,6 +218,15 @@ public sealed class HandoffCopyTests
 
     private static void MakeEveryGitRunFail(string repository) =>
         File.WriteAllText(Path.Combine(repository, "config"), "[broken");
+
+    private static void PlantFileAndMakeGitThrow(string[] repositories, string file)
+    {
+        foreach (string repository in repositories)
+        {
+            TestFile.Write(Path.Combine(repository, file), "/outside\n");
+            File.WriteAllText(Path.Combine(repository, "HEAD"), "broken");
+        }
+    }
 
     private static string[] ListRepositories(SessionRequest request) =>
         [Path.Combine(request.Folder, ".git"), LocateOrigin(request)];

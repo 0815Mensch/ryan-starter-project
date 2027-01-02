@@ -75,7 +75,7 @@ public sealed class DiskFloorRunTests : IDisposable
         RepeatedRuns runs = new RepeatedRuns(CreateRun(MockSession(), options), options, _time, _output);
 
         await Assert.ThrowsAsync<DiskFullException>(
-            () => runs.RunAsync(_repository.ReadTicket(), Haiku, repeats: 2));
+            () => runs.RunPastStopsAsync(_repository.ReadTicket(), Haiku, repeat: 1));
 
         Assert.Equal(DateTimeOffset.UnixEpoch, _time.GetUtcNow());
     }

@@ -68,8 +68,6 @@ public sealed class RoleSession(
         }
 
         SessionRun run = await runner.RunAsync(request);
-
-        // After a session that filled the drive, nothing the model wrote is read.
         if (HasOwnGit && run.Process is not FilledDisk)
         {
             SessionGit.HandBack(place.Workspace);
