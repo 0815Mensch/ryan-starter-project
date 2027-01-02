@@ -6,7 +6,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class ReviewRankingTests
+public sealed partial class ReviewRankingTests
 {
     private const string SpecPart = "## Spec review test";
 
@@ -135,7 +135,7 @@ public sealed class ReviewRankingTests
         string report = Write(
         [
             .. CreateReviews("haiku@low+skills", tokens: 0, Found, Found, Found, Quiet, Quiet),
-            .. CreateReviews("opus@low+skills", tokens: 0, Found, Found, Found, Unjudged, Quiet, Quiet),
+            .. CreateReviews("opus@low+skills", tokens: 0, Found, Found, Unjudged, Quiet, Quiet, Quiet),
             .. CreateReviews("sonnet@low+skills", tokens: 0, Missed, Missed, Missed, Quiet, Quiet, Quiet),
         ]);
 
@@ -221,7 +221,7 @@ public sealed class ReviewRankingTests
             Ticket: MockRepository.TicketName,
             Case: answer.Case,
             Setup: setup,
-            Repeat: index + 1,
+            Repeat: answers.Take(index + 1).Count(earlier => earlier.Case == answer.Case),
             Key: new RunKey(Ticket: answer.Case, Shared: "shared"),
             Verdict: answer.Verdict,
             Findings: answer.Findings,

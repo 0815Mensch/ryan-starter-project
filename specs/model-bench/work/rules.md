@@ -581,6 +581,41 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 - No figure of it is added to the review test's. The user picks the spec reviewer of a chain from it.
 
 
+### Named tickets and repeats
+**79.**
+
+- `--ticket <name>` may be given more than once; naming a ticket twice counts once.
+- The copies, prompts, stored results and reuse are as without it: a stored review that is still current is not made again.
+- A named ticket without an approved spec is refused as without `--ticket` (criterion 48); a ticket not named needs none.
+- The start check uses the first named ticket and checks the same skill modes as before.
+
+**80.**
+
+- `--repeats <n>` takes the numbers a run takes (1 to 10000). `--repeats 3` without `--ticket` is accepted and changes nothing.
+
+**81.**
+
+- A case of the review test is there if the ticket has `planted-1.diff`, of the spec review test if it has any `spec-planted` file (criteria 27 and 54).
+- The refusal of a ticket that does not exist is that of a run: it lists the tickets. The refusal of one without cases names it.
+- Both are a wrong call: nothing runs, not even the start check.
+
+**82.**
+
+- Such a call says neither that a model waits for `--judge` nor that it fails nearly everything.
+- Its stored reviews count as any other for a later call without `--ticket`, which decides the fallback over all cases, repeats 1 to 3.
+
+**83.**
+
+- `--judge` judges the findings of every stored repeat.
+- `Found`, `Found, rated too low`, `False alarms` and `Not clean, valid finding` are shares of all stored reviews, such as `31/40`; `Unmatched`, `Invented` and `Failed` count all of them. The tables per case and of tokens take all of them too.
+- `Reviews` gives those of repeats 1 to 3 against the number due and names the further ones beside it, such as `36 of 36, +4`.
+- A setup with fewer than 3 repeats of a case has a review missing and no rank (criteria 29 and 56), as today. A further repeat not yet judged takes the rank away too, until `--judge`.
+
+**84.**
+
+- For the score, each case gives the mean over its reviews (a planted defect found 1, rated too low one half, a clean case rejected minus 1), times 3; the score is the sum over the cases. With 3 reviews of every case it is today's score.
+- Clean cases rejected, failed reviews, unmatched findings and tokens break a tie as today, each taken per case in the same way.
+
 ### Writing leaderboard
 **57.**
 

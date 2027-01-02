@@ -47,9 +47,9 @@ internal sealed class ReviewRuns(ReviewBench bench, ReviewRunSteps steps)
     private BuildPlace Place => _bench.Options.BuildHost.Place;
 
     private IEnumerable<PlannedReview> Plan(Setup setup) =>
-        from ticket in Ticket.ReadAll(_bench.Files.BenchFolder)
+        from ticket in _bench.ListTickets()
         from reviewCase in _steps.CasesOf(ticket)
-        from repeat in Enumerable.Range(1, Repeats)
+        from repeat in Enumerable.Range(1, _bench.Repeats)
         select new PlannedReview(ticket, reviewCase, setup, repeat);
 
     private async Task<ReviewStep> FinishAsync(PlannedReview planned)
