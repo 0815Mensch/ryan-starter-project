@@ -64,6 +64,8 @@ public sealed class MockModelServer : IAsyncDisposable
         return server;
     }
 
+    public void AddAnswer(MockAnswer answer) => _answers.Enqueue(answer);
+
     public ValueTask DisposeAsync() => _application.DisposeAsync();
 
     private async Task HandleAsync(HttpContext context)

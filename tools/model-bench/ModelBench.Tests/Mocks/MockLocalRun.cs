@@ -45,6 +45,12 @@ internal sealed class MockLocalRun : IAsyncDisposable
 
     public int ProxyPort { get; set; }
 
+    public Func<ISandbox, ISandbox> PlaceSandbox { get; set; } = sandbox => sandbox;
+
+    public DiskSpace Disk { get; set; } = DiskSpace.OfTemporaryFolder;
+
+    public RepositoryFiles Repository => _repository.Files;
+
     public static DateTimeOffset Start { get; } = new DateTimeOffset(2027, 1, 1, 10, 0, 0, TimeSpan.Zero);
 
     public RunOrigins Origins { get; } =
@@ -63,6 +69,11 @@ internal sealed class MockLocalRun : IAsyncDisposable
     public string ResultsFolder => Path.Combine(_repository.Files.Root, ResultStore.FolderName);
 
     public bool HasAskedTheModel => _server.Requests.Any(request => request.Path == ProxyFixture.Messages);
+
+    public IEnumerable<string> PathsFromTheFirstCallOn =>
+        _server.Requests.Select(request => request.Path).SkipWhile(path => path != ProxyFixture.Messages);
+
+    public string SeenByTheModelServer => string.Join('\n', _server.Requests.Select(request => request.Body));
 
     private ResultStore Store => new ResultStore(ResultsFolder);
 
@@ -135,6 +146,8 @@ internal sealed class MockLocalRun : IAsyncDisposable
 
     public string ReadRunFile(string name) => File.ReadAllText(Path.Combine(RunFolder, name));
 
+    public void AddAnswer(MockAnswer answer) => _server.AddAnswer(answer);
+
     public ValueTask StopServerAsync() => _server.DisposeAsync();
 
     public async ValueTask DisposeAsync()
@@ -169,6 +182,7 @@ internal sealed class MockLocalRun : IAsyncDisposable
         {
             ReviewerAfterSkills = ReviewerAfterSkills,
             Origins = Origins,
+            Disk = Disk,
         };
 
     private SessionsByModel CreateSessions(OllamaServer server) => new SessionsByModel(
@@ -176,7 +190,7 @@ internal sealed class MockLocalRun : IAsyncDisposable
         new LocalSessions(new LocalServices(
             ServerAddress: _server.Address,
             Server: server,
-            Sandbox: Sandbox,
+            Sandbox: PlaceSandbox(Sandbox),
             WrapperVersions: new Dictionary<string, string>
             {
                 ["claude"] = TemplateVersion,
@@ -191,6 +205,8 @@ internal delegate Task<TicketRunOutcome> StartRun(Ticket ticket, ModelBench.Sess
 
 internal sealed record MockWrapperCall(ProcessRequest Command, int ProxyPort)
 {
+    public Uri ProxyAddress => new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", ProxyPort).Uri;
+
     public static string LocateHome(ProcessRequest command) =>
         Path.GetFullPath(Path.Combine(command.Folder, "..", "home"));
 
@@ -207,10 +223,7 @@ internal sealed record MockWrapperCall(ProcessRequest Command, int ProxyPort)
 
     public async Task<HttpStatusCode> AskModelAsync(string body = ProxyFixture.MessagesCall)
     {
-        using HttpClient proxy = new HttpClient
-        {
-            BaseAddress = new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", ProxyPort).Uri,
-        };
+        using HttpClient proxy = new HttpClient { BaseAddress = ProxyAddress };
         using StringContent call = new StringContent(body, Encoding.UTF8, "application/json");
         using HttpResponseMessage answer = await proxy.PostAsync(
             ProxyFixture.Messages,
