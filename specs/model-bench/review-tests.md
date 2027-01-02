@@ -35,15 +35,16 @@ Numbers 54 to 56 follow criterion 53.
 - [ ] 56. Given `--judge` and the report, then Fable decides about the findings as criterion 29 says, with the planted diff of the spec, and a leaderboard of its own shows per model, level and wrapper: planted defects found (of 24), those rated too low, Critical and Important findings that name no planted defect, invented findings, clean specs answered "Not clean" (of 12, those with a valid finding apart from the false alarms), failed reviews and tokens. It orders by the highest score, which is planted defects found plus half of those rated too low minus clean specs rejected (a false alarm or a failed review, as criterion 29), then fewer clean specs rejected, fewer failed reviews, fewer Critical and Important findings that name no planted defect, and fewer tokens; a row with a review missing or not yet judged has no rank. It is never added to the review test's figures. The owner picks the spec reviewer of a chain from it.
 
 ### Named tickets and repeats
-Asked for by the owner on 2 Jan 2027 (SFGR-705). Numbers 79 to 83 follow criterion 78. Criteria 28, 55 and 62 hold for a call without `--ticket`.
+Asked for by the owner on 2 Jan 2027 (SFGR-705). Numbers 79 to 84 follow criterion 78. Criteria 28, 34, 55 and 62 hold for a call without `--ticket`.
 
 - [ ] 79. Given `--review-test` or `--spec-review-test` with `--ticket`, once for each ticket, then each model reviews the cases of the named tickets only.
 - [ ] 80. Given such a call, then each of those cases is reviewed as many times as `--repeats` says, and 3 times without it. A number other than 3 without `--ticket` is refused, as for a run.
 - [ ] 81. Given a named ticket that does not exist or has no cases of the test asked for, then the call is refused before any session.
 - [ ] 82. Given a `--review-test` call with `--ticket`, then it makes no reviews without skills, as a run of named tickets has no fallback.
 - [ ] 83. Given stored reviews of a repeat above 3, then the leaderboards and the table of reviews without skills count repeats 1 to 3 only, and the tables per case and of tokens count all.
+- [ ] 84. Given a setup with a stored review of a repeat above 3, then a table of its own shows its figures of criteria 29 or 56, clean cases included, over all stored repeats, in no order and without a rank.
 
-Open decisions, each with the default picked: a call with `--ticket` has no fallback (82); the leaderboards count repeats 1 to 3 only (83); a named ticket without cases is refused, not skipped (81).
+Open decisions, each with the default picked: a call with `--ticket` has no fallback (82); the leaderboards count repeats 1 to 3 only (83) and further repeats are read in a table of their own (84); a named ticket without cases is refused, not skipped (81).
 
 ### Reading a review
 These hold for every review the runner reads: of the two review tests, of a run with a reviewer, inside a handoff or continuous run, and of `--reference` and `--reference-spec`.

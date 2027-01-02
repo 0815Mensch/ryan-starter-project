@@ -583,7 +583,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 - `--ticket <name>` may be given more than once; naming a ticket twice counts once.
 - The copies, prompts, stored results and reuse are as without it: a stored review that is still current is not made again.
-- A named ticket without an approved spec is refused as without `--ticket` (criterion 55 and the review test alike); a ticket not named needs none.
+- A named ticket without an approved spec is refused as without `--ticket` (criterion 48); a ticket not named needs none.
 - The start check uses the first named ticket and checks the same skill modes as before.
 
 **80.**
@@ -605,6 +605,10 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 - `--judge` judges the findings of every stored repeat.
 - A setup with fewer than 3 repeats of a case has a review missing and no rank (criteria 29 and 56), as today.
+
+**84.**
+
+- The table has the columns of the leaderboard without `Rank` and `Score`; its `Reviews` column gives the number of reviews, with no number due. One row per setup, build place and `Key`; each of the two tests has its own, and none appears while no repeat above 3 is stored.
 
 ### Writing leaderboard
 **57.**
