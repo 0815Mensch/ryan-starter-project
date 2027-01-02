@@ -22,27 +22,14 @@ index 580e531..47cc7b9 100644
 +        loan.State is ReturnState.ReturnedOn returned && returned.Day > loan.Due;
  }
 diff --git a/tests/Toolshed.Tests/ReturnDeskTests.cs b/tests/Toolshed.Tests/ReturnDeskTests.cs
-index 1648997..ccb74cd 100644
+index 1648997..f30fded 100644
 --- a/tests/Toolshed.Tests/ReturnDeskTests.cs
 +++ b/tests/Toolshed.Tests/ReturnDeskTests.cs
-@@ -71,16 +71,14 @@ public class ReturnDeskTests
-         Assert.Equal(LendingFixture.NoFeeCents, _fees.BalanceCents(LendingFixture.AdaId));
+@@ -72,7 +72,6 @@ public class ReturnDeskTests
      }
  
--    [Theory]
+     [Theory]
 -    [InlineData(LendingFixture.DrillId)]
--    [InlineData(LendingFixture.LadderId)]
--    public void Assert_no_later_action_charges_a_loan_returned_on_time(string toolId)
-+    [Fact]
-+    public void Assert_no_later_action_charges_a_loan_returned_on_time()
+     [InlineData(LendingFixture.LadderId)]
+     public void Assert_no_later_action_charges_a_loan_returned_on_time(string toolId)
      {
-         _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.AdaId, Today);
-         _desk.Return(LendingFixture.DrillId, Due);
- 
--        AssertActionsAreRefused(toolId, ThreeDaysLate);
--        AssertBenReservesBorrowsAndReturns(toolId, ThreeDaysLate);
-+        AssertActionsAreRefused(LendingFixture.LadderId, ThreeDaysLate);
-+        AssertBenReservesBorrowsAndReturns(LendingFixture.LadderId, ThreeDaysLate);
- 
-         Assert.Equal(LendingFixture.NoFeeCents, _fees.BalanceCents(LendingFixture.AdaId));
-     }

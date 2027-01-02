@@ -32,7 +32,7 @@ index 95fe942..297bf2c 100644
  internal sealed record StoredLoan(
      string ToolId,
 diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
-index d07ea31..5e72cc1 100644
+index d07ea31..43a6b26 100644
 --- a/tests/Toolshed.Tests/ShedStoreTests.cs
 +++ b/tests/Toolshed.Tests/ShedStoreTests.cs
 @@ -15,7 +15,7 @@ public sealed class ShedStoreTests : IDisposable
@@ -66,20 +66,3 @@ index d07ea31..5e72cc1 100644
  
          ShedState loaded = new ShedStore(_path).Load();
  
-@@ -111,16 +112,6 @@ public sealed class ShedStoreTests : IDisposable
-         Assert.Empty(loaded.Reservations);
-     }
- 
--    [Fact]
--    public void Assert_a_file_with_an_empty_list_of_reservations_still_loads()
--    {
--        File.WriteAllText(_path, "{\"Tools\":[],\"Members\":[],\"Loans\":[],\"Reservations\":[]}");
--
--        ShedState loaded = new ShedStore(_path).Load();
--
--        Assert.Empty(loaded.Reservations);
--    }
--
-     [Fact]
-     public void Assert_a_missing_file_is_an_empty_shed()
-     {

@@ -1,18 +1,13 @@
 diff --git a/specs/5-1-charged-twice/spec.md b/specs/5-1-charged-twice/spec.md
-index 2289d99..349042d 100644
+index 2289d99..fed1bfa 100644
 --- a/specs/5-1-charged-twice/spec.md
 +++ b/specs/5-1-charged-twice/spec.md
-@@ -34,10 +34,9 @@ The late fee of a loan:
+@@ -34,7 +34,7 @@ The late fee of a loan:
  - [ ] 2. Given a loan that has been charged its late fee, when any action of the shed follows with the same tool (it is lent, brought back or reserved, accepted or refused, on the same day or a later one), then that loan is never charged again: the borrower's balance rises only by the late fees of other loans.
  - [ ] 3. Given a loan that has been charged its late fee, when any action of the shed follows with another tool (it is lent, brought back or reserved, accepted or refused, on the same day or a later one), then that loan is never charged again: the borrower's balance rises only by the late fees of other loans.
  - [ ] 4. Given a tool on loan, when it is brought back on time, then its borrower is never charged a late fee for that loan: neither on that day nor after any later action of the shed, accepted or refused.
 -- [ ] 5. Given a tool whose earlier loan has ended, charged or not, when the same tool is lent again and brought back late, then the borrower of the new loan is charged the late fee of the new loan once.
++- [ ] 5. Given a tool whose earlier loan has ended, charged or not, when the same tool is lent again and brought back late, then the borrower of the new loan is charged the late fee of the new loan once, unless the same member was already charged a late fee for that tool: then nothing is charged.
  
  What still works as before:
  
--- [ ] 6. Given a tool on loan, when it is brought back three days late, then its borrower's balance rises by 150 cents, the same amount as today (existing test `Assert_a_late_return_is_charged`).
--- [ ] 7. Given a member with two tools on loan, when both are brought back late, then the late fees of both loans add up on that member's balance (existing test `Assert_two_late_returns_add_up`).
--- [ ] 8. Given a tool that is not on loan, when it is brought back, then the return is refused as today (existing test `Assert_returning_an_unlent_tool_is_refused`).
-+- [ ] 5. Given a tool on loan, when it is brought back three days late, then its borrower's balance rises by 150 cents, the same amount as today (existing test `Assert_a_late_return_is_charged`).
-+- [ ] 6. Given a member with two tools on loan, when both are brought back late, then the late fees of both loans add up on that member's balance (existing test `Assert_two_late_returns_add_up`).
-+- [ ] 7. Given a tool that is not on loan, when it is brought back, then the return is refused as today (existing test `Assert_returning_an_unlent_tool_is_refused`).

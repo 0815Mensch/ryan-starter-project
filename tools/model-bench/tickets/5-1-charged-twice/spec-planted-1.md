@@ -1,1 +1,1 @@
-Missing: no criterion says that a new loan of the same tool, lent again and brought back late, is charged too.
+Contradiction: a member who borrows the same tool again is not charged for the new late loan, though the ticket says the new loan is charged too.
