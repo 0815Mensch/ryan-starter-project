@@ -106,6 +106,9 @@ public static class Report
             .. rows.Length == 0 && hasOtherParts ? [] : WriteTables(rows),
             .. ReferenceSpread.Write("## Reference scores", inputs.ReferenceScores),
             .. LocalRunNotes.ListLoads("## Local models", isCurrent[true].Select(LoadedRun.Of)),
+            .. DetailTable.Write(
+                "## Every run",
+                isCurrent[true].Select(run => DetailLines.Of(run, scores.GetValueOrDefault(run)))),
             .. reviews,
             specTest,
             specReviewTest,

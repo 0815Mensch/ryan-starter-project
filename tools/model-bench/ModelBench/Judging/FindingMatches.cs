@@ -207,6 +207,10 @@ public sealed record JudgedReview(ReviewResult Review, Planted Defect, IReadOnly
 
     public bool IsFailed => Review.Reason != FailReason.None || Review.Verdict == ReviewVerdict.Unreadable;
 
+    public string FailureName => Review.Reason == FailReason.None
+        ? nameof(ReviewVerdict.Unreadable)
+        : Review.Reason.ToString();
+
     public static JudgedReview Of(
         ReviewResult review,
         Planted defect,
@@ -348,9 +352,7 @@ public sealed record ReviewFigures(IReadOnlyList<JudgedReview> Reviews)
 
     public IEnumerable<string> FailureNames => Reviews
         .Where(review => review.IsFailed)
-        .Select(review => review.Review.Reason == FailReason.None
-            ? nameof(ReviewVerdict.Unreadable)
-            : review.Review.Reason.ToString());
+        .Select(review => review.FailureName);
 
     private string ShareOfClean(Func<JudgedReview, bool> isCounted)
     {

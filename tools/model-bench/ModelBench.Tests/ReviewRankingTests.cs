@@ -106,7 +106,8 @@ public sealed partial class ReviewRankingTests
             .. CreateReviews("sonnet@low", tokens: 0, Missed, Missed, Missed, Quiet, Quiet, Quiet),
         ]);
 
-        string apart = report[report.IndexOf(WithoutSkillsPart, StringComparison.Ordinal)..];
+        int start = report.IndexOf(WithoutSkillsPart, StringComparison.Ordinal);
+        string apart = report[start..report.IndexOf("## Planted defects", start, StringComparison.Ordinal)];
         Assert.Equal(["haiku@low+skills"], ReportColumns.Read(report, "Setup"));
         Assert.Equal(["1"], ReportColumns.Read(report, "Rank"));
         Assert.Equal(["haiku@low", "sonnet@low"], ReportColumns.Read(apart, "Setup"));

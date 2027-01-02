@@ -17,6 +17,7 @@ internal static class ReviewReport
             .. LocalRunNotes.ListLoads(
                 "## Local models of the review test",
                 judged.Current.Select(one => LoadedRun.Of(one.Review))),
+            .. DetailTable.Write("## Every review", judged.Current.Select(DetailLines.Of)),
         ];
     }
 

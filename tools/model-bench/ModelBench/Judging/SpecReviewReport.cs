@@ -17,6 +17,7 @@ public static class SpecReviewReport
             .. LocalRunNotes.ListLoads(
                 "### Local models of the spec review test",
                 judged.Current.Select(one => LoadedRun.Of(one.Review))),
+            .. DetailTable.Write("### Every spec review", judged.Current.Select(DetailLines.Of)),
         ];
         return blocks.Length == 0 ? "" : string.Join("\n\n", [Heading, .. blocks]);
     }

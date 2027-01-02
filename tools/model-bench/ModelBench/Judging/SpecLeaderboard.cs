@@ -63,7 +63,7 @@ public static class SpecLeaderboard
 
     private static long CountTokens(SpecResult run) => run.Usage.Sum(usage => usage.Tokens.CountAll());
 
-    private static bool NeedsScore(SpecResult run) => run.Reason == FailReason.None && run.HasFinishedSpecReview;
+    internal static bool NeedsScore(SpecResult run) => run.Reason == FailReason.None && run.HasFinishedSpecReview;
 
     private static string[][] Rank(IReadOnlyList<Row> byName, int runsPerSetup)
     {

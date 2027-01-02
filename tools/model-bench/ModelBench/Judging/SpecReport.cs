@@ -27,7 +27,8 @@ public static class SpecReport
     public static string Write(ReportInputs inputs)
     {
         ILookup<bool, SpecResult> isCurrent = inputs.SpecRuns.ToLookup(inputs.IsCurrent);
-        Row[] rows = GroupRows(isCurrent[true], inputs.SpecScores.ToDictionary(score => score.Run));
+        Dictionary<SpecResult, SpecRunScore> scores = inputs.SpecScores.ToDictionary(score => score.Run);
+        Row[] rows = GroupRows(isCurrent[true], scores);
         string[] blocks =
         [
             SpecLeaderboard.Write(isCurrent[true], inputs),
@@ -35,6 +36,9 @@ public static class SpecReport
             .. WriteTables(rows),
             .. ReferenceSpread.Write("### Approved spec scores", inputs.ApprovedSpecScores),
             .. LocalRunNotes.ListLoads("### Local models of the spec test", isCurrent[true].Select(LoadedRun.Of)),
+            .. DetailTable.Write(
+                "### Every spec run",
+                isCurrent[true].Select(run => DetailLines.Of(run, scores.GetValueOrDefault(run)))),
         ];
         string[] shown = [.. blocks.Where(block => block.Length > 0)];
         return shown.Length == 0 ? "" : string.Join("\n\n", ["## Spec test", .. shown]);

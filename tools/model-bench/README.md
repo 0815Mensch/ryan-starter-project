@@ -736,6 +736,18 @@ The second table has a line per role and model: the mean tokens of a run of the 
 
 Each part with runs or reviews of local models has a table "Local models" of its own, over its own runs or reviews: per setup, role and model the context size, the largest prompt, and how much of the model was on the graphics card and on the processor. Under it are named the runs, and reviews with their case, with a prompt refused as too long.
 
+Each of those parts ends with a table of its own with one line per run or review: "Every run" (writing test), "Every spec run", "Every review" and "Every spec review". It lists the current ones, also those a leaderboard does not count, ordered by setup, ticket, case and run. Its columns:
+
+| Column | Meaning |
+|---|---|
+| Setup, Ticket, Case, Run | Which run it is. `Case` only for reviews; `Run` is the number of the repeat |
+| Result | A writing run: `passed`, with skills also `passed, not followed`, or `failed` with the reason. A spec run: `spec`, `spec, review not finished` or `failed` with the reason. A review: `clean`, `not clean` or `failed` with the reason |
+| Score | A writing or spec run: the mean of the judge's points, `-` while not scored, `0.00` for a spec run that counts as zero. A review: its points on the leaderboard, `-` while not judged |
+| Minutes | The wall time |
+| Tokens | Input, output, cache write and cache read of all roles |
+| Judge | The models that scored or judged it, `none` if no judge did |
+| Built, Key | As in the tables above |
+
 With stored reviews the report has a review leaderboard and two more tables. Their rows stand for one setup, build place and `Key`, so reviews without and with skills, two wrappers and two build places are never added up. A model with no review with skills is named as not run. Reviews of a case that has changed or is gone are left out and named.
 
 The leaderboard ranks the reviews with skills. Reviews [without skills](#runs-without-skills), where made, stand apart under it: ordered by name, without a rank or a score, with the other columns.

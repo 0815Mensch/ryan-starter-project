@@ -97,7 +97,7 @@ internal static class ReviewRanking
             .Sum(ofCase => ofCase.Sum(count) * ReviewRuns.Repeats / ofCase.Count()),
         ComparedPlaces);
 
-    private static decimal CountPoints(JudgedReview judged) => judged switch
+    internal static decimal CountPoints(JudgedReview judged) => judged switch
     {
         { IsRejected: true } => -1,
         { IsPlanted: true, HasFound: true } => 1,
