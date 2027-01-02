@@ -12,7 +12,7 @@ public static class WritingLeaderboard
     private const int ScoreColumn = 3;
 
     private static readonly string[] Headers =
-        ["Setup", "Built", "Counted runs", "Highest tier passed", "Tokens per counted run", "Key"];
+        ["Setup", "Built", "Counted runs", "Highest tier passed", "Tokens per run", "Key"];
 
     public static string Write(IReadOnlyList<RunResult> current, IReadOnlyDictionary<RunResult, RunScore> scores)
     {
@@ -78,7 +78,7 @@ public static class WritingLeaderboard
 
     private static IEnumerable<Row> OrderByTokens(IEnumerable<Row> rows) =>
         rows
-            .OrderBy(row => row.Tokens)
+            .OrderBy(row => row.TokensPerRun)
             .ThenBy(row => row.Key.Setup, StringComparer.Ordinal)
             .ThenBy(row => row.Key.Place)
             .ThenBy(row => row.Key.Shared, StringComparer.Ordinal);
@@ -121,7 +121,7 @@ public static class WritingLeaderboard
         Report.Name(row.Key.Place),
         $"{RunFigures.Format(row.Counted.Count)} of {RunFigures.Format(row.Runs.Count)}",
         RunFigures.Format(row.HighestTierPassed),
-        row.Counted.Count == 0 ? RunFigures.NoValue : RunFigures.FormatTokens(row.Tokens / row.Counted.Count),
+        row.Runs.Count == 0 ? RunFigures.NoValue : RunFigures.FormatTokens((long)row.TokensPerRun),
         Report.ShortKey(row.Key.Shared),
     ];
 
@@ -135,13 +135,13 @@ public static class WritingLeaderboard
 
         public bool IsRanked => IsFinished && Means.Length == Counted.Count;
 
-        public long Tokens
+        public decimal TokensPerRun =>
+            Runs.Count == 0 ? 0 : (decimal)CountTokens(Runs) / Runs.Count;
+
+        private static long CountTokens(IReadOnlyList<RunResult> runs)
         {
-            get
-            {
-                TokenCount sum = RunFigures.SumTokens(Counted);
-                return sum.Input + sum.Output + sum.CacheWrite + sum.CacheRead;
-            }
+            TokenCount sum = RunFigures.SumTokens(runs);
+            return sum.Input + sum.Output + sum.CacheWrite + sum.CacheRead;
         }
     }
 }

@@ -695,7 +695,7 @@ It prints tables of the stored results and saves them as `report.md` in the resu
 
 Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets (the spec test's hash differs and has a list of its own) and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
-Above those tables stands the leaderboard of the writing test, one row per setup with skills, build place and `Key`. It counts repeats 1 to 3 of the tiers the setup's [ladder](#the-ladder) reaches: tier 1 up to the first tier not passed. A run of a higher tier or a further repeat adds nothing. Setups are ordered by the most counted runs (passed and followed the workflow), then by the judge's blind [score](#score-the-changes), then by the fewest tokens over the counted runs (input, output, cache write and cache read of all roles), then by name. The score is the mean over the counted runs. Among setups with equal counted runs, those within 0.3 of the best score not yet placed tie (ties do not chain), and tokens decide among them, so a row can stand above one with a slightly higher score. A setup with a counted run not yet scored has no rank: run [`--judge`](#score-the-changes) before `--report`.
+Above those tables stands the leaderboard of the writing test, one row per setup with skills, build place and `Key`. It counts repeats 1 to 3 of the tiers the setup's [ladder](#the-ladder) reaches: tier 1 up to the first tier not passed. A run of a higher tier or a further repeat adds nothing. Setups are ordered by the most counted runs (passed and followed the workflow), then by the judge's blind [score](#score-the-changes), then by the fewest tokens per run, over all runs of the tiers reached (input, output, cache write and cache read of all roles), then by name. The score is the mean over the counted runs. Among setups with equal counted runs, those within 0.3 of the best score not yet placed tie (ties do not chain), and tokens decide among them, so a row can stand above one with a slightly higher score. A setup with a counted run not yet scored has no rank: run [`--judge`](#score-the-changes) before `--report`.
 
 | Column | Meaning |
 |---|---|
@@ -703,7 +703,7 @@ Above those tables stands the leaderboard of the writing test, one row per setup
 | Counted runs | Counted runs of the runs made |
 | Score of counted runs | The mean score of the counted runs. `-` without one. While not all are scored, how many are: `- (6 of 7 scored)` |
 | Highest tier passed | 0 for none |
-| Tokens per counted run | The mean over the counted runs. `-` without one |
+| Tokens per run | The mean over all runs of the tiers reached, failed ones included: input, output, cache write and cache read of all roles. `-` without a run |
 
 Where a [fallback](#runs-without-skills) ran, a second table under it has the runs without skills: ordered by name, without a rank or a score, its counted runs the passed ones. The leaderboard names no winner and changes no grade, ladder or recorded winner. The reports of the screen and the finals have none.
 
