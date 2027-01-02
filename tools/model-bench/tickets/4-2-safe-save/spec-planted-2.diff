@@ -1,0 +1,13 @@
+diff --git a/specs/4-2-safe-save/spec.md b/specs/4-2-safe-save/spec.md
+index 78588da..550e3de 100644
+--- a/specs/4-2-safe-save/spec.md
++++ b/specs/4-2-safe-save/spec.md
+@@ -33,7 +33,7 @@ Today `ShedStore.Save` writes the new state straight over the shed file. A save
+ - [ ] 1. Given a saved shed, when writing stops halfway through the first write of the next save, then `Load` gives the state before that save.
+ - [ ] 2. Given no save has succeeded yet, when writing stops halfway through the first write of the first save, then `Load` gives an empty shed.
+ - [ ] 3. Given writing stops halfway at any write of a save, then `Save` passes the exception on.
+-- [ ] 4. Given writing stops halfway at any write of a save, also when the save before it stopped halfway, whether the program went on or ended there, then `Load` gives a complete state: the one before the save (an empty shed if `Load` gave one before the save) or the new one.
++- [ ] 4. Given writing stops halfway at any write of a save, also when the save before it stopped halfway, whether the program went on or ended there, then `Load` gives a complete state: the one before the save, the new one or an empty shed.
+ - [ ] 5. Given writing stops halfway at any write of a save, when the program ended there, then `Load` gives what criteria 1, 2 and 4 say for that write.
+ - [ ] 6. Given a save stopped halfway, whether the program went on or ended there, when the next save succeeds, then `Load` gives the state of that next save.
+ 

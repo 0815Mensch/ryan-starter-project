@@ -1,0 +1,17 @@
+diff --git a/specs/4-1-reservation-queue/spec.md b/specs/4-1-reservation-queue/spec.md
+index 31a11ef..345fdfb 100644
+--- a/specs/4-1-reservation-queue/spec.md
++++ b/specs/4-1-reservation-queue/spec.md
+@@ -76,8 +76,9 @@ When the days run:
+ Cancel:
+ - [ ] 25. Given a queue of several members, when `Cancel` is called for the tool, then its first place leaves the queue and the next member is the first; the others keep their order. (ticket criterion 10)
+ - [ ] 26. Given a queue of one member for a tool on the shelf, when `Cancel` is called for the tool, then `TryGetHolder` gives `false` for it and any member may borrow it. (ticket criterion 10)
++- [ ] 27. Given the first place has run out and nobody has asked about the tool since, when `Cancel` is called for the tool, then the place that ran out leaves the queue and the member behind it keeps their place. (ticket criterion 10)
+ 
+ Still as before:
+-- [ ] 27. Given a tool the catalogue does not know, when a member reserves it, then the result is `ReserveResult.ToolUnknown` (test `Assert_an_unknown_tool_cannot_be_reserved`).
+-- [ ] 28. Given a member the member list does not know, when they reserve a tool, then the result is `ReserveResult.MemberUnknown` (test `Assert_an_unknown_member_cannot_reserve`).
+-- [ ] 29. Given a tool returned late at the return desk, then its member is charged the late fee as before, whether or not members are waiting for the tool (test `Assert_a_late_return_is_charged`).
++- [ ] 28. Given a tool the catalogue does not know, when a member reserves it, then the result is `ReserveResult.ToolUnknown` (test `Assert_an_unknown_tool_cannot_be_reserved`).
++- [ ] 29. Given a member the member list does not know, when they reserve a tool, then the result is `ReserveResult.MemberUnknown` (test `Assert_an_unknown_member_cannot_reserve`).
++- [ ] 30. Given a tool returned late at the return desk, then its member is charged the late fee as before, whether or not members are waiting for the tool (test `Assert_a_late_return_is_charged`).

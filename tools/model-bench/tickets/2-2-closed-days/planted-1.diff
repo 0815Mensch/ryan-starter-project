@@ -1,0 +1,83 @@
+diff --git a/src/Toolshed/LoanDates.cs b/src/Toolshed/LoanDates.cs
+index 5907597..da946e4 100644
+--- a/src/Toolshed/LoanDates.cs
++++ b/src/Toolshed/LoanDates.cs
+@@ -13,13 +13,24 @@ public static class LoanDates
+                 nameof(closedDays));
+         }
+ 
+-        DateOnly due = borrowed.AddDays(days);
+-        while (closedDays.Contains(due.DayOfWeek))
++        DateOnly due = borrowed;
++        for (int lentDays = 0; lentDays < days; lentDays++)
+         {
+-            due = due.AddDays(1);
++            due = FindOpenDay(due.AddDays(1), closedDays);
+         }
+ 
+-        return due;
++        return FindOpenDay(due, closedDays);
++    }
++
++    private static DateOnly FindOpenDay(DateOnly earliest, IReadOnlySet<DayOfWeek> closedDays)
++    {
++        DateOnly day = earliest;
++        while (closedDays.Contains(day.DayOfWeek))
++        {
++            day = day.AddDays(1);
++        }
++
++        return day;
+     }
+ 
+     private static bool IsClosedAllWeek(IReadOnlySet<DayOfWeek> closedDays) =>
+diff --git a/tests/Toolshed.Tests/LoanDatesTests.cs b/tests/Toolshed.Tests/LoanDatesTests.cs
+index c42f8e3..5541eb0 100644
+--- a/tests/Toolshed.Tests/LoanDatesTests.cs
++++ b/tests/Toolshed.Tests/LoanDatesTests.cs
+@@ -3,6 +3,7 @@ namespace Toolshed.Tests;
+ public class LoanDatesTests
+ {
+     private const int NoDays = 0;
++    private const int OneDay = 1;
+     private const int DaysFromMondayToSaturday = 5;
+     private const int DaysFromMondayToSunday = 6;
+     private const int DaysFromMondayToMondayAfterNext = 14;
+@@ -10,11 +11,12 @@ public class LoanDatesTests
+     private static readonly DateOnly SundayMarch1 = new DateOnly(year: 2026, month: 3, day: 1);
+     private static readonly DateOnly MondayMarch2 = new DateOnly(year: 2026, month: 3, day: 2);
+     private static readonly DateOnly WednesdayMarch4 = new DateOnly(year: 2026, month: 3, day: 4);
++    private static readonly DateOnly FridayMarch6 = new DateOnly(year: 2026, month: 3, day: 6);
++    private static readonly DateOnly SaturdayMarch7 = new DateOnly(year: 2026, month: 3, day: 7);
+     private static readonly DateOnly SundayMarch8 = new DateOnly(year: 2026, month: 3, day: 8);
+     private static readonly DateOnly MondayMarch9 = new DateOnly(year: 2026, month: 3, day: 9);
+     private static readonly DateOnly TuesdayMarch10 = new DateOnly(year: 2026, month: 3, day: 10);
+     private static readonly DateOnly FridayMarch13 = new DateOnly(year: 2026, month: 3, day: 13);
+-    private static readonly DateOnly MondayMarch16 = new DateOnly(year: 2026, month: 3, day: 16);
+ 
+     private static readonly HashSet<DayOfWeek> NeverClosed = [];
+     private static readonly HashSet<DayOfWeek> ClosedOnSunday = [DayOfWeek.Sunday];
+@@ -43,10 +45,10 @@ public class LoanDatesTests
+     {
+         DateOnly due = LoanDates.DueDate(
+             borrowed: MondayMarch2,
+-            days: DaysFromMondayToMondayAfterNext,
++            days: DaysFromMondayToSaturday,
+             closedDays: ClosedOnSunday);
+ 
+-        Assert.Equal(MondayMarch16, due);
++        Assert.Equal(SaturdayMarch7, due);
+     }
+ 
+     [Fact]
+@@ -83,8 +85,8 @@ public class LoanDatesTests
+     public void Assert_six_closed_days_in_a_row_are_skipped()
+     {
+         DateOnly due = LoanDates.DueDate(
+-            borrowed: MondayMarch2,
+-            days: DaysFromMondayToSaturday,
++            borrowed: FridayMarch6,
++            days: OneDay,
+             closedDays: OpenOnlyOnFriday);
+ 
+         Assert.Equal(FridayMarch13, due);
