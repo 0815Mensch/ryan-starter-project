@@ -29,6 +29,7 @@ public sealed class RoleSession(
         }
 
         bool hasSpentBefore = budget.Spent.Time > TimeSpan.Zero;
+        SessionGit.HandIn(place.Workspace);
         long startedAt = Stopwatch.GetTimestamp();
         SessionRun run = await runner.RunAsync(_next with
         {
@@ -36,6 +37,7 @@ public sealed class RoleSession(
             TurnsLeft = left.Turns,
             TimeLeft = left.Time,
         });
+        SessionGit.HandBack(place.Workspace);
         TimeSpan wall = Stopwatch.GetElapsedTime(startedAt);
         budget.Spent.Add(run.Turns, wall);
         _next = start with { ResumeId = run.Transcript.SessionId };

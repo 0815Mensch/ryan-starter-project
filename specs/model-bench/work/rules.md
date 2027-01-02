@@ -834,7 +834,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - **With skills** (Task 51), beside the rest of this list: the copy's `.git`, the work folder's `origin` and its temporary folder can be written too, so commits, clones, fetches and pushes within the work folder work.
   - `.claude`, `.githooks`, the root's `tools/`, the hooks of both repositories and the settings of `origin` cannot.
   - The `.git` inside is the session's own: git writes its settings there, as `push -u` does, and says no error; no setting written there reaches the `.git` that anything outside reads.
-  - After each session the copy outside takes that `.git`'s history, without settings and hooks.
+  - Before a session that `.git` takes the history of the copy outside, and after it the copy outside takes its history, each without settings and hooks.
   - The check before a session covers these.
   - `TMPDIR` names the session's temporary folder, not the emptied `/tmp`, so what is put there stays; and the note at the start of the prompt says so, instead of saying that commits do not work and that only the copy is kept.
 - **Network.** None. The proxy, the computer's loopback, DNS and every other address fail. A system call filter allows only Unix, IP and netlink sockets: a network name space does not close the others, such as the channel between a virtual machine and its host.

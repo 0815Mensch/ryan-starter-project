@@ -21,7 +21,6 @@ public sealed class BubblewrapSkillsCheckTests : IAsyncLifetime
     [InlineData("copy/.claude")]
     [InlineData("copy/.githooks")]
     [InlineData("copy/tools")]
-    [InlineData("copy/.git/config")]
     [InlineData("copy/.git/hooks")]
     [InlineData("copy/.git/commondir")]
     [InlineData("origin.git/config")]
@@ -47,6 +46,16 @@ public sealed class BubblewrapSkillsCheckTests : IAsyncLifetime
         string found = await FindOpeningAsync(_fixture.InsertBeforeRemounts("--ro-bind", closed, closed));
 
         Assert.Contains($"{closed} cannot be written", found, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_the_check_before_a_session_finds_that_the_git_folder_is_not_the_sessions_own()
+    {
+        string outside = Path.Combine(_fixture.Copy, ".git");
+
+        string found = await FindOpeningAsync(_fixture.InsertBeforeRemounts("--bind", outside, outside));
+
+        Assert.Contains($"{outside} is not the session's own", found, StringComparison.Ordinal);
     }
 
     [Fact]

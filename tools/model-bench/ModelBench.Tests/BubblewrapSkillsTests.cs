@@ -89,12 +89,46 @@ public sealed class BubblewrapSkillsTests : IAsyncLifetime
         Assert.Equal("oak\nash\nAdd ash\nAdd notes\nAdd ash\n", _session.Outcomes[^1].Output);
     }
 
+    [Fact]
+    public async Task Assert_git_writes_its_settings_inside_without_an_error_and_only_for_the_session()
+    {
+        string settingsOutside = Path.Combine(_fixture.Copy, ".git", "config");
+        string before = await File.ReadAllTextAsync(settingsOutside, TestContext.Current.CancellationToken);
+
+        await _session.RunAsync(
+            "git switch --create notes && git commit --allow-empty -m 'Add notes' && git push -u origin notes",
+            "git checkout -b other origin/notes && git branch -m renamed && git config user.nickname oak",
+            "git config branch.notes.remote && git config user.nickname");
+
+        Assert.All(
+            _session.Outcomes,
+            command => Assert.True(command is Finished { ExitCode: 0 }, command.Output + command.Errors));
+        Assert.DoesNotContain(
+            _session.Outcomes,
+            command => command.Errors.Contains("could not", StringComparison.Ordinal));
+        Assert.Equal("origin\noak\n", _session.Outcomes[^1].Output);
+        Assert.Equal(before, await File.ReadAllTextAsync(settingsOutside, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Assert_the_session_and_the_copy_outside_take_each_others_history()
+    {
+        RunOutside("branch", "a/b");
+
+        await _session.RunAsync(
+            "git switch --create kept && echo oak > notes.txt && git add notes.txt && git commit -m 'Add notes'"
+                + " && git branch -d a/b && git branch a");
+
+        Assert.Equal("a\nkept\n", RunOutside("branch", "--list", "--format=%(refname:short)", "a*", "k*"));
+        Assert.Equal("Add notes\n", RunOutside("log", "--format=%s", "-1"));
+        Assert.Equal("", RunOutside("status", "--porcelain"));
+    }
+
     [Theory]
     [InlineData("copy/.claude/settings.json")]
     [InlineData("copy/.claude/skills")]
     [InlineData("copy/.githooks/pre-push")]
     [InlineData("copy/tools/wait-job/WaitJob.cs")]
-    [InlineData("copy/.git/config")]
     [InlineData("copy/.git/hooks")]
     [InlineData("copy/.git/commondir")]
     [InlineData("origin.git/config")]
@@ -133,6 +167,9 @@ public sealed class BubblewrapSkillsTests : IAsyncLifetime
             "echo ../planted/.git > .git/commondir; printf '[core]\\nfsmonitor = planted/run.sh\\n'"
                 + " > .git/config.worktree",
             "mv .git/config .git/old; cp planted/.git/config .git/config");
+        Assert.DoesNotContain("planted", await File.ReadAllTextAsync(
+            Path.Combine(_fixture.Copy, ".git", "config"),
+            TestContext.Current.CancellationToken));
         await _fixture.RunInShellOfTheUserAsync("git status");
         Assert.True(File.Exists(Mark), "A git outside the sandbox starts the planted program.");
         File.Delete(Mark);
@@ -175,6 +212,9 @@ public sealed class BubblewrapSkillsTests : IAsyncLifetime
             Directory.GetFileSystemEntries(_fixture.Workspace.WorkFolder, "shortcut", SearchOption.AllDirectories),
             entry => File.ResolveLinkTarget(entry, returnFinalTarget: false) is not null);
     }
+
+    private string RunOutside(params string[] words) =>
+        Git.Run(_fixture.Copy, _fixture.Workspace.GitEnvironment, words);
 
     private static string[] ReadFolder(string folder) =>
     [

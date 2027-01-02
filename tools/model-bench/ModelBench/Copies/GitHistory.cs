@@ -4,7 +4,7 @@ internal static class GitHistory
 {
     // Settings and hooks start programs, and the others name places outside the copy.
     private static readonly HashSet<string> NeverCopied = new HashSet<string>(
-        ["config", "config.worktree", "hooks", "commondir", "worktrees"],
+        ["config", "config.worktree", "hooks", "commondir", "worktrees", SessionGit.Marker],
         StringComparer.OrdinalIgnoreCase);
 
     public static void Replace(string repository, string with)
@@ -22,6 +22,8 @@ internal static class GitHistory
             File.Delete(old);
         }
 
+        DeleteFoldersGone(repository, with);
+
         foreach (string file in ListFiles(with))
         {
             string target = Path.Combine(repository, file);
@@ -30,11 +32,30 @@ internal static class GitHistory
         }
     }
 
+    // A branch may now be a file where the branches under it had a folder.
+    private static void DeleteFoldersGone(string repository, string with)
+    {
+        IEnumerable<string> gone = Directory
+            .EnumerateDirectories(repository, "*", FileSystemEntries.EveryPlainFile)
+            .Select(folder => Path.GetRelativePath(repository, folder))
+            .Where(folder => IsCopied(folder) && !Directory.Exists(Path.Combine(with, folder)))
+            .OrderByDescending(folder => folder.Length);
+        foreach (string folder in gone.Select(folder => Path.Combine(repository, folder)).ToArray())
+        {
+            if (!Directory.EnumerateFileSystemEntries(folder).Any())
+            {
+                Directory.Delete(folder);
+            }
+        }
+    }
+
     private static string[] ListFiles(string repository) =>
     [
         .. Directory
             .EnumerateFiles(repository, "*", FileSystemEntries.EveryPlainFile)
             .Select(file => Path.GetRelativePath(repository, file))
-            .Where(file => !NeverCopied.Contains(file.Split(Path.DirectorySeparatorChar)[0])),
+            .Where(IsCopied),
     ];
+
+    private static bool IsCopied(string path) => !NeverCopied.Contains(path.Split(Path.DirectorySeparatorChar)[0]);
 }
