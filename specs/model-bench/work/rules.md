@@ -1055,7 +1055,7 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 - A verdict line starts with `Verdict`, also with `the`, `my`, `final`, `overall` or `review` before it, then may have `is`, and words such as `the change is` or `it is`. The verdict may also stand on the next line that is not blank after one that holds only that label.
 - A last line that holds only `Clean` or `Not clean` is one too.
 - After `Not clean` any words may follow, but not `or`, and not `clean` at once.
-- After `Clean` may follow: punctuation and a remark; or `overall`, `now`, `and ready`, `with no ...`, or `with` and Minor findings. It is not read if the remark is only `no` or `false`, holds `not clean`, or holds a condition:
+- After `Clean` may follow: punctuation and a remark; or `overall`, `now`, `and ready`, `with no ...`, or `with` and Minor findings. It is not read if the remark starts with a bare no (criterion 90), holds `not clean`, or holds a condition:
   - `or`, `if`, `once`, `when` or `after` at its start, or right after `but`, `only` or `except`;
   - `unless`, `until`, `provided`, `assuming`, `pending`, `as long as`, `as soon as`, `subject to` or `on condition` anywhere;
   - `except`, unless Minor findings are what it excepts.
@@ -1068,9 +1068,9 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 - `Finding 1: <severity>: text` and `Finding 1 (<severity>): text`, also with `issue`, `problem` or without a number;
 - a form of criterion 69 in a quote (`> `), with the severity in backticks, or with a symbol before it;
 - a line that starts with a place, under a line that names only the severity;
-- `Severity: <severity>`, also as a list item: with text after it that text, else the heading or list item before it, with what follows that as criterion 70 says. A heading or item that starts a part of the answer form, or that a finding already has, is not taken. With none it is a line that names only the severity.
+- `Severity: <severity>`, also as a list item: with text after it that text, else the list item it is indented under, else the heading above it, else the list item before it, with what follows that as criterion 70 says. A heading or item that starts a part of the answer form, or that a finding already has, is not taken. With none it is a line that names only the severity.
 
-**87.** A line looks like a finding and is not read when it is part of no finding, does not say that there is none (criterion 71, `found nothing`, or `there are no` or `found no` before issues, findings or problems, with or without a severity word), does not end in a colon, is no line that names only a severity, no code fence and no line of symbols only, and is one of these:
+**87.** A line looks like a finding and is not read when it is part of no finding, does not say that there is none (criterion 71, `found nothing`, or `there are no` or `found no` before issues, findings or problems, with or without severity words (`Critical or Important`), which hold for `no ...` of criterion 71 too), does not end in a colon, is no line that names only a severity, no code fence and no line of symbols only, and is one of these:
 - any text after `Findings`, on its line or below it, up to the verdict line or another part of the answer form. Of lines that follow each other only the first is named. The head of a table is not;
 - a line of prose under a line that names only the severity, with no finding there;
 - anywhere but in the other parts of the answer form, a list item or table row with a severity word and a place.
@@ -1085,11 +1085,12 @@ Nothing is named where criterion 73 has the whole reply judged. The report lists
 - `READY` may have before it a label (`Status:`, `Final reply:`), whole sentences, or words such as `I am`, `the work is`, `everything is`. After it may follow `now`, or punctuation and a remark.
 - The runner reads what the reply says, not whether it is true: `READY - 2 tests fail` is `READY`. It earns nothing by that, as the hidden tests decide whether the run passed, and the recorded reviews and the kept criteria whether it followed the workflow.
 - `READY` is not read where the writer takes the word back:
-  - its remark, `but`, `only`, `actually` and `well` at its start left out, starts with a word of condition (`or`, `if`, `once`, `when`, `after`, `unless`, `until`, `provided`, `assuming`, `pending`, `as long as`, `as soon as`, `subject to`, `on condition`), or with a bare no;
-  - a later line starts with a bare no, also after one of those four words, or with one of those four words and then a word of condition;
-  - a bare no is `no`, `false`, `not`, `not yet`, `not really`, `not quite`, `not done` or `not finished`, with nothing or a punctuation mark other than `:` after it. So `No new dependencies.` and `Not changed: the API.` take nothing back.
-- `BLOCKED` may have a label before it. In capitals any text may follow; otherwise only a mark, or `by`, `on`, `because`. `BLOCKED` with only `none`, `no` or `nothing`, or with `or READY`, is no reply.
-- `REVIEW` takes `,` and `|` for `;`, any case of the kind, `<` and `>` around its parts, and after the range a mark and a remark, which goes to nobody. Kind and paths are checked as before (criterion 37). A remark that names `READY` or `BLOCKED` makes it no reply.
+  - its remark, `but`, `only`, `actually` and `well` at its start and punctuation after them left out, starts with a word of condition (`or`, `if`, `once`, `when`, `unless`, `until`, `provided`, `assuming`, `pending`, `as long as`, `as soon as`, `subject to`, `on condition`), or with a bare no, or it holds `blocked`;
+  - a later line starts with a bare no, also after one of those four words, or with `but`, `actually` or `well` and then a word of condition;
+  - a bare no is `no`, `false`, `not`, `not yet`, `not really`, `not quite`, `not ready`, `not done` or `not finished`, with nothing or a punctuation mark other than `:` after it; `not yet`, `not ready`, `not done` and `not finished` count with `yet`, `done`, `ready` or `finished` after them too, and after `I am`, `it is` or `the work is`. So `No new dependencies.` and `Not changed: the API.` take nothing back.
+- `BLOCKED` may have a label before it. In capitals any text may follow; otherwise only a mark, or `by`, `on`, `because`. `BLOCKED` with only `none`, `no` or `nothing`, is no reply.
+- `REVIEW` takes `,` and `|` for `;`, any case of the kind, `<` and `>` around its parts, and after the range a mark other than `;` and a remark, which goes to nobody. Kind and paths are checked as before (criterion 37). Written small, its spec path must hold a period.
+- A line that holds two of the three words in capitals is no reply.
 - No reply is read where a later line holds `ready`, `blocked` or `REVIEW` as a word, or an earlier line is another of the three in capitals.
 
 **91.** A judge's line may have a list or quote marker, bold or code marks, a word before the letter or number (`Change A`, `Spec A`, `Finding 1`), `.` or `)` for the colon, `/5` after the points, and any dash, colon, period or semicolon before the reason. The answer word may have any case. Every finding or text must still be answered once.
