@@ -66,12 +66,12 @@ public sealed class BubblewrapBuildHostTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Assert_beside_the_copy_only_the_git_settings_can_be_seen()
+    public async Task Assert_nothing_beside_the_copy_can_be_seen()
     {
         string listed = await _fixture.ReadAsync("ls -A ..; ls -A /etc /home /tmp");
 
         Assert.Equal(
-            "copy\ngit-empty\ngit-settings\n/etc:\nalternatives\npasswd\n\n/home:\nbench\n\n/tmp:\nmodelbench\n",
+            "copy\n/etc:\nalternatives\npasswd\n\n/home:\nbench\n\n/tmp:\nmodelbench\n",
             listed);
     }
 

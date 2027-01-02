@@ -885,7 +885,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - **Files** (without skills).
   - The copy has the same path inside as outside.
   - To write: the copy (of a build, its throwaway duplicate) except its `.git`, and an empty home and `/tmp` in memory, gone after the call.
-  - To read: `/usr`, the links in `/etc/alternatives`, the copy's `.git`, the runner's two git settings files beside the copy, the computer's NuGet package folder, and an `/etc/passwd` with one made-up user.
+  - To read: `/usr`, the links in `/etc/alternatives`, the copy's `.git`, the runner's two git settings files, which lie beside the work folder, the computer's NuGet package folder, and an `/etc/passwd` with one made-up user.
   - The system needs a `/proc` of its own, read-only (else root's sandbox can write the computer's kernel settings under `/proc/sys`), a `/dev` with only the usual harmless devices, read-only too, and the links `/bin`, `/sbin`, `/lib` and `/lib64` into `/usr`.
   - Nothing else of the computer is there: not the repository, the user's home, the rest of `/etc`, the result folder, the session's temporary folder, or a socket or process of another program.
 - **With skills** (Task 51), beside the rest of this list: the copy's `.git`, the work folder's `origin` and its temporary folder can be written too, so commits, clones, fetches and pushes within the work folder work.

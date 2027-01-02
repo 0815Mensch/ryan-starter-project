@@ -11,8 +11,6 @@ public sealed class SandboxBuildHost(RepositoryFiles files, ISandbox sandbox, Te
 {
     private const string TemporaryFolderInside = "/tmp";
 
-    private const string GitSettingsVariable = "GIT_CONFIG_GLOBAL";
-
     private const string NoFile = "/dev/null";
 
     private readonly HashSet<string> _startsThatBuild = new HashSet<string>(StringComparer.Ordinal);
@@ -72,9 +70,9 @@ public sealed class SandboxBuildHost(RepositoryFiles files, ISandbox sandbox, Te
             environment[name] = TemporaryFolderInside;
         }
 
-        if (given.TryGetValue(GitSettingsVariable, out string? settingsFile))
+        if (given.TryGetValue(Git.SettingsVariable, out string? settingsFile))
         {
-            environment[GitSettingsVariable] = NoFile;
+            environment[Git.SettingsVariable] = NoFile;
             AddGitSettings(environment, settingsFile);
         }
 
