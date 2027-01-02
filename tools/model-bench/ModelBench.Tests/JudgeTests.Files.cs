@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ModelBench.Judging;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -117,8 +118,48 @@ public sealed partial class JudgeTests
         Assert.Equal(["A", "B"], MockJudgeSessions.ReadLetters(prompt).Select(change => change.Letter));
     }
 
+    [Theory]
+    [InlineData($"specs/{MockRepository.TicketName}/spec.md")]
+    [InlineData(MockSkills.PullRequestTool)]
+    public async Task Assert_a_change_that_moved_a_given_file_into_the_tests_is_scored(string given)
+    {
+        const string target = "tests/Toolshed.Tests/given.txt";
+        _scoring.AddRun(string.Join(
+            '\n',
+            $"diff --git a/{given} b/{target}",
+            "similarity index 100%",
+            $"rename from {given}",
+            $"rename to {target}",
+            ""));
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        Assert.Equal(new Judged(Scored: 6, UnreadableGroups: 0), result);
+        Assert.Contains(
+            ReadShownFiles(),
+            file => file.StartsWith($"<file path=\"{target}\">", StringComparison.Ordinal));
+    }
+
     [Fact]
-    public async Task Assert_a_change_that_does_not_apply_stops_and_names_the_ticket()
+    public async Task Assert_a_change_that_does_not_apply_is_named_and_the_others_are_scored()
+    {
+        string misfit = MockDiff.DeleteFile("src/Toolshed/Gone.cs", "never there");
+        _scoring.AddRun(misfit);
+        _scoring.AddRun(Rough);
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        Assert.Equal(new Judged(Scored: 6, UnreadableGroups: 1), result);
+        Assert.Equal([2, 2, 2], _scoring.ReadPoints(Rough));
+        Assert.Empty(_scoring.ReadPoints(misfit));
+        Assert.Contains(
+            $"Nothing stored, a change does not apply to its start: {MockRepository.TicketName}",
+            _scoring.Output.ToString(),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_reference_that_does_not_apply_stops_and_names_the_ticket()
     {
         _scoring.AddRun(Rough);
         await File.WriteAllTextAsync(

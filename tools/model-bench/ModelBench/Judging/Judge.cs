@@ -67,7 +67,7 @@ public sealed class Judge(
             _ => null,
         };
 
-    private IEnumerable<JudgeCall> PlanCalls(TicketChanges ticket, JudgeBench bench)
+    private List<JudgeCall> PlanCalls(TicketChanges ticket, JudgeBench bench)
     {
         CodeChange reference = ticket.Basis.Reference;
         MissingScores<CodeChange> CountMissing(CodeChange change) => new MissingScores<CodeChange>(
@@ -86,16 +86,40 @@ public sealed class Judge(
             return [];
         }
 
-        MissingScores<ShownChange> Show(MissingScores<CodeChange> missing) => new MissingScores<ShownChange>(
-            ShownChange.Of(files, ticket.Ticket, missing.Member),
-            missing.Count);
-        return ScoringGroup.Plan(Show(missingOfReference), [.. due.Select(Show)], options.Random)
-            .Select(group => PlanCall(ticket, group));
+        return PlanCalls(ticket, missingOfReference, due);
     }
 
-    private JudgeCall PlanCall(TicketChanges ticket, ScoringGroup<ShownChange> group)
+    private List<JudgeCall> PlanCalls(
+        TicketChanges ticket,
+        MissingScores<CodeChange> reference,
+        IReadOnlyList<MissingScores<CodeChange>> due)
     {
-        return JudgeCall.Of(
+        MissingScores<ShownChange> shownReference = Show(ticket.Ticket, reference);
+        List<MissingScores<ShownChange>> shown = [];
+        List<JudgeCall> calls = [];
+        foreach (MissingScores<CodeChange> missing in due)
+        {
+            try
+            {
+                shown.Add(Show(ticket.Ticket, missing));
+            }
+            catch (InvalidOperationException)
+            {
+                calls.Add(new ImpossibleCall(ticket.Ticket.Name, "a change does not apply to its start"));
+            }
+        }
+
+        calls.AddRange(ScoringGroup.Plan(shownReference, shown, options.Random)
+            .Select(group => PlanCall(ticket, group)));
+        return calls;
+    }
+
+    private MissingScores<ShownChange> Show(Ticket ticket, MissingScores<CodeChange> missing) =>
+        new MissingScores<ShownChange>(ShownChange.Of(files, ticket, missing.Member), missing.Count);
+
+    private GroupCall PlanCall(TicketChanges ticket, ScoringGroup<ShownChange> group)
+    {
+        return GroupCall.Of(
             ticket.Basis.Ticket,
             ticket.Basis.WritePrompt(ticket.Ticket.Text, group),
             group,

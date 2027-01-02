@@ -20,7 +20,9 @@ public sealed partial record CodeChange(string Diff, string Text, string Hash)
     public static string KeepCode(string diff)
     {
         string lines = diff.Replace("\r\n", "\n", StringComparison.Ordinal);
-        return string.Concat(FileStart().Split(lines).Where(IsCode));
+        int[] starts = [0, .. FileStart().Matches(lines).Select(start => start.Index)];
+        int[] ends = [.. starts.Skip(1), lines.Length];
+        return string.Concat(starts.Zip(ends, (start, end) => lines[start..end]).Where(IsCode));
     }
 
     public static string HashText(string text) =>
@@ -34,7 +36,8 @@ public sealed partial record CodeChange(string Diff, string Text, string Hash)
     private static string Escape(char lineBreak) =>
         string.Create(CultureInfo.InvariantCulture, $"\\u{(int)lineBreak:x4}");
 
-    [GeneratedRegex("^(?=diff --git )", RegexOptions.Multiline)]
+    // A match without a length would read the rest of a long line again at every character.
+    [GeneratedRegex("^diff --git ", RegexOptions.Multiline)]
     private static partial Regex FileStart();
 
     [GeneratedRegex("""\Adiff --git "?a/(?<path>[^\n]*?)"? "?b/\k<path>"?$""", RegexOptions.Multiline)]

@@ -26,7 +26,8 @@ public sealed record ShownChange(CodeChange Change, string Text) : IScoredText
         }
 
         using TemporaryFolder folder = TemporaryFolder.Create("judge-change");
-        Workspace copy = Workspace.Create(files, ticket, folder);
+        // A change may have moved or copied the spec or a skill, so its start holds them.
+        Workspace copy = Workspace.CreateToCompare(files, ticket, folder, comparedWith: CopyKind.WithSkills);
         string diffFile = Path.Combine(folder.Path, "change.diff");
         File.WriteAllText(diffFile, change.Diff);
         Apply(copy, diffFile, ticket);

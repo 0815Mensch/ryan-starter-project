@@ -21,6 +21,7 @@ internal sealed class MockScoring : IDisposable
     public MockScoring()
     {
         MockWriterPrompt.Write(Files);
+        MockSkills.Write(Files);
         WriteBenchFile(file: "judge.md", text: Rubric);
         WriteBenchFile(file: "judge-spec.md", text: SpecRubric);
         File.WriteAllText(Ticket.ReferenceDiff, CreateFeeDiff($"// {ReferenceLine}"));

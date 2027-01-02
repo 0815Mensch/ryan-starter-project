@@ -102,10 +102,10 @@ public sealed class SpecJudge(
             .Select(group => PlanCall(ticket, group));
     }
 
-    private JudgeCall PlanCall(TicketSpecs ticket, ScoringGroup<ShownSpec> group)
+    private GroupCall PlanCall(TicketSpecs ticket, ScoringGroup<ShownSpec> group)
     {
         string marker = Guid.NewGuid().ToString("N")[..HeadingMarkerLength];
-        return JudgeCall.Of(
+        return GroupCall.Of(
             ticket.Basis.Ticket,
             ticket.Basis.WritePrompt(ticket.Text, marker, group),
             group,

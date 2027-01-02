@@ -72,6 +72,17 @@ public sealed class CodeChangeTests
         Assert.NotEqual("", change.Text);
     }
 
+    [Fact]
+    public async Task Assert_a_change_with_a_very_long_line_is_read_at_once()
+    {
+        string diff = MockScoring.CreateNewFileDiff(file: CodeFile, line: new string('a', 5_000_000));
+
+        CodeChange change = await Task.Run(() => CodeChange.Of(diff), TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(diff, change.Diff);
+    }
+
     private static string CreateHeader(string before, string after)
     {
         string moved = before == after ? "" : $"rename from {before}\nrename to {after}\n";
