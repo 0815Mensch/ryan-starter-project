@@ -81,7 +81,7 @@ public sealed record RunKey(string Ticket, string Shared)
         return new SharedContent(
             Writer: inputs.Setup.Writer.ToString(),
             Reviewer: inputs.Setup.Reviewer.FolderPart,
-            Models: usesSkills ? inputs.Models : inputs.Models with { Subagents = SubagentIds.None },
+            Models: inputs.Models,
             Limits: inputs.Limits,
             Place: inputs.Place,
             ContextTokens: inputs.ContextTokens,
@@ -183,12 +183,7 @@ public sealed record SandboxRules(string TemplateBuildId, string NetworkRules)
     public static SandboxRules Of(IBuildHost host) => host is SandboxBuildHost sandboxed ? sandboxed.Rules : NotUsed;
 }
 
-public sealed record ModelIds(string Writer, string Reviewer, SubagentIds Subagents);
-
-public sealed record SubagentIds(string Opus, string Sonnet, string Haiku)
-{
-    public static readonly SubagentIds None = new SubagentIds(Opus: "", Sonnet: "", Haiku: "");
-}
+public sealed record ModelIds(string Writer, string Reviewer);
 
 public sealed record RuleSource(string Name, string Text)
 {
