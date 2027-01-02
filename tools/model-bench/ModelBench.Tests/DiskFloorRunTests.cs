@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
@@ -54,6 +55,95 @@ public sealed class DiskFloorRunTests : IDisposable
         Assert.Empty(await File.ReadAllTextAsync(
             Path.Combine(runFolder, "change.diff"),
             TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData((2 * MockDisk.Floor) + 1)]
+    [InlineData(1000)]
+    public async Task Assert_a_session_that_fills_the_drive_from_its_work_folder_is_stored_as_failed(long freeBytes)
+    {
+        string large = "";
+        MockSessions sessions = new MockSessions(request =>
+        {
+            large = Path.Combine(request.Folder, "large.bin");
+            File.WriteAllText(large, "");
+            return FillDrive();
+        });
+        DiskSpace disk = MockDisk.Create(() => File.Exists(large) ? MockDisk.Floor - 1 : freeBytes);
+
+        TicketRunOutcome outcome = await RunAsync(sessions, disk);
+
+        Assert.Equal(FailReason.DiskFull, Assert.IsType<Stored>(outcome).Result.Reason);
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task Assert_a_session_that_fills_the_drive_and_closes_a_folder_of_its_copy_is_stored_as_failed()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no modes of folders.");
+        MockSessions sessions = new MockSessions(request =>
+        {
+            string closed = Path.Combine(request.Folder, "closed");
+            TestFile.Write(Path.Combine(closed, "large.bin"), "");
+            File.SetUnixFileMode(closed, UnixFileMode.None);
+            return FillDrive();
+        });
+
+        TicketRunOutcome outcome = await RunAsync(sessions, MockDisk.Create(() => 1000));
+
+        Assert.Equal(FailReason.DiskFull, Assert.IsType<Stored>(outcome).Result.Reason);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(400)]
+    public async Task Assert_a_drive_another_program_filled_stores_nothing(long freeAfterCleanup)
+    {
+        string work = "";
+        MockSessions sessions = new MockSessions(request =>
+        {
+            work = Path.Combine(request.Folder, "work.txt");
+            File.WriteAllText(work, "");
+            return FillDrive();
+        });
+        long ReadFreeBytes() => (work, File.Exists(work)) switch
+        {
+            ("", _) => 1000,
+            (_, true) => 0,
+            (_, false) => freeAfterCleanup,
+        };
+
+        await Assert.ThrowsAsync<DiskFullException>(() => RunAsync(sessions, MockDisk.Create(ReadFreeBytes)));
+
+        Assert.Empty(_store.ReadAll());
+    }
+
+    [Fact]
+    public async Task Assert_a_failed_session_on_a_drive_another_program_filled_stores_nothing()
+    {
+        string left = Path.Combine(_folder.Path, "left.txt");
+        MockSessions sessions = new MockSessions(_ =>
+        {
+            File.WriteAllText(left, "");
+            return MockSessions.ReadFixture("turn-cap.jsonl");
+        });
+
+        await Assert.ThrowsAsync<DiskFullException>(() => RunAsync(sessions, MockDisk.FilledOnceExists(left)));
+
+        Assert.Empty(_store.ReadAll());
+    }
+
+    [Fact]
+    public async Task Assert_a_session_starts_only_with_twice_the_floor_free()
+    {
+        MockSessions sessions = MockSession();
+
+        await Assert.ThrowsAsync<DiskFullException>(
+            () => RunAsync(sessions, MockDisk.Create(() => (2 * MockDisk.Floor) - 1)));
+        Assert.Empty(sessions.Requests);
+
+        await RunAsync(sessions, MockDisk.Create(() => 2 * MockDisk.Floor));
+        Assert.Single(sessions.Requests);
     }
 
     [Fact]
@@ -114,6 +204,15 @@ public sealed class DiskFloorRunTests : IDisposable
 
     private static MockSessions MockSession() =>
         new MockSessions(_ => MockSessions.ReadFixture("session.jsonl"));
+
+    private static FilledDisk FillDrive()
+    {
+        Finished session = MockSessions.ReadFixture("session.jsonl");
+        return new FilledDisk(session.Output, session.Errors) { FreeBytes = MockDisk.Floor - 1 };
+    }
+
+    private Task<TicketRunOutcome> RunAsync(MockSessions sessions, DiskSpace disk) =>
+        CreateRun(sessions, CreateOptions() with { Disk = disk }).RunAsync(_repository.ReadTicket(), Haiku, repeat: 1);
 
     private RunOptions CreateOptions() => new RunOptions(_store, Limits, MockBuildHost.Passing);
 

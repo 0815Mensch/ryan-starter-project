@@ -34,6 +34,8 @@ public sealed class ModelProxy : IAsyncDisposable
 
     private readonly SemaphoreSlim _freeForLarge = new SemaphoreSlim(initialCount: 1);
 
+    private readonly CancellationTokenSource _ended = new CancellationTokenSource();
+
     private readonly HttpClient _server = new HttpClient(new SocketsHttpHandler { UseProxy = false })
     {
         Timeout = Timeout.InfiniteTimeSpan,
@@ -47,6 +49,8 @@ public sealed class ModelProxy : IAsyncDisposable
     }
 
     public Uri Address => new Uri(_application.Urls.First());
+
+    public CancellationToken Ended => _ended.Token;
 
     public ProxyUsage Usage => _tally.Usage;
 
@@ -84,6 +88,7 @@ public sealed class ModelProxy : IAsyncDisposable
         _server.Dispose();
         _free.Dispose();
         _freeForLarge.Dispose();
+        _ended.Dispose();
     }
 
     private async Task HandleAndLogAsync(HttpContext context)
@@ -96,6 +101,10 @@ public sealed class ModelProxy : IAsyncDisposable
         finally
         {
             _log.Add(context, Stopwatch.GetElapsedTime(startedAt));
+            if (_tally.Usage.Stop != ProxyStop.None)
+            {
+                await _ended.CancelAsync();
+            }
         }
     }
 
@@ -220,21 +229,19 @@ public sealed class ModelProxy : IAsyncDisposable
         context.Response.StatusCode = (int)answer.StatusCode;
         context.Response.ContentType = answer.Content.Headers.ContentType?.ToString();
         using MemoryStream seen = new MemoryStream();
-        bool isWhole = false;
-        bool isCutOff = false;
+        AnswerEnd end = AnswerEnd.LeftByReader;
         try
         {
-            isWhole = await CopyAsync(answer.Content, context, seen, _settings.AnswerLimit);
-            isCutOff = !isWhole;
+            end = await CopyAsync(answer.Content, context, seen, _settings.AnswerLimit);
         }
         catch (IOException) when (!context.RequestAborted.IsCancellationRequested)
         {
-            isCutOff = true;
+            end = AnswerEnd.BrokenOffByServer;
         }
         finally
         {
             ModelAnswer read = AnswerReader.Read(api, answer, Encoding.UTF8.GetString(seen.ToArray()));
-            _tally.Add(read with { IsWhole = isWhole, HasError = read.HasError || isCutOff });
+            _tally.Add(read.EndedAs(end));
             _tally.SeeAnswer(review, read.Text);
             if (answer.IsSuccessStatusCode)
             {
@@ -242,13 +249,17 @@ public sealed class ModelProxy : IAsyncDisposable
             }
         }
 
-        if (isCutOff)
+        if (end is AnswerEnd.AboveLimit or AnswerEnd.BrokenOffByServer)
         {
             context.Abort();
         }
     }
 
-    private static async Task<bool> CopyAsync(HttpContent answer, HttpContext context, MemoryStream seen, int limit)
+    private static async Task<AnswerEnd> CopyAsync(
+        HttpContent answer,
+        HttpContext context,
+        MemoryStream seen,
+        int limit)
     {
         await using Stream source = await answer.ReadAsStreamAsync(context.RequestAborted);
         byte[] chunk = new byte[ChunkBytes];
@@ -261,7 +272,7 @@ public sealed class ModelProxy : IAsyncDisposable
             length = await source.ReadAsync(chunk, context.RequestAborted);
         }
 
-        return length == 0;
+        return length == 0 ? AnswerEnd.Whole : AnswerEnd.AboveLimit;
     }
 
     private interface IRequestRead;

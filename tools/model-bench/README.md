@@ -241,11 +241,11 @@ These parts do the work:
 | [ContextSize](ModelBench/Local/ContextSize.cs) | The smallest context size of a local model, checked before a call's first session |
 | [OllamaServer](ModelBench/Local/OllamaServer.cs) | Loads the model and reads its exact ID, its context size and Ollama's version from Ollama at `127.0.0.1:11434` |
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, counts requests and tokens, and notes a line per request. It serves the Messages and Responses APIs, not the chat API |
-| [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run. The screen and the finals [try the run again](#the-screen), then skip it and go on |
+| [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run. Which error texts are the server's is in [ServerTrouble](ModelBench/Local/ServerTrouble.cs); look at them again when Ollama changes. The screen and the finals [try the run again](#the-screen), then skip it and go on |
 
 Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. It changes none of the sampling fields `temperature`, `top_p` and `top_k`. An answer larger than 64 MiB is broken off and counts as an error. A request larger than 8 MiB is not passed on and counts as the context limit. The proxy holds at most 128 connections, works on 8 requests at once, and on one more above 1 MiB, while the others wait, and records at most 1000 reviews of a session. It also refuses a request with an `Origin` header, which only a web page sends.
 
-Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Without skills Claude Code keeps the turn cap itself; with skills, and for every other wrapper, the proxy does. A prompt and an answer that together reach the context size count as the context limit.
+Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Without skills Claude Code keeps the turn cap itself; with skills, and for every other wrapper, the proxy does. A prompt and an answer that together reach the context size count as the context limit. When the proxy sees the turn cap or the context limit reached, the runner stops the session at once.
 
 ### Models in testing
 
@@ -353,13 +353,14 @@ Each model of the list reviews each spec case of every ticket that has them, 3 t
 | The writer ends by itself, and the reviews are over | Graded, then stored as passed or as failed: `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
 | A session prints more than 64 Mi characters | It is stopped. Stored as failed with `OutputLimit`, not graded |
-| The free space on the drive of the temporary folder falls below 2 GiB while a session or a build runs | It is stopped. A session is stored as failed with `DiskFull`, not graded, and nothing the model wrote in it is read. A build counts as failed, and its log says why |
+| The free space on the drive of the temporary folder falls below 2 GiB while a session or a build runs | It is stopped. Nothing the model wrote in a session is read: its work is deleted, and if more than half of the lost space is then free again, the run is stored as failed with `DiskFull`, not graded. Else something other than the session filled the drive: nothing is stored and the runner stops, without trying again. A build is made again, as the next row says |
+| A build, test or check fails with a sign of trouble of the computer, such as a killed program or refused memory ([MachineTrouble](ModelBench/Grading/MachineTrouble.cs)) | It is made once more, and that result counts. If it shows such a sign too, the ticket's unchanged start is checked: if the start passes, the work has failed, else nothing is stored and the runner stops. The screen and the finals [try the run again](#the-screen), then skip it and go on |
 | A session leaves more than 128 MiB, or more than 20,000 files and folders, where the runner reads: in the copy without `bin` and `obj`, and in the git folders | Stored as failed with `SizeLimit`, not graded, and nothing of that work is read or copied. A session that failed in a way that stores nothing still stores nothing |
-| Less than 2 GiB are free there before a session of the writer or a reviewer, before its work is taken over, or before a grading build | Nothing is stored for the run and the runner stops with the reason, without trying again. Free up space and start again |
+| Less than 4 GiB are free there before a session of the writer or a reviewer, or less than 2 GiB before its work is taken over or before a grading build | Nothing is stored for the run and the runner stops with the reason, without trying again. Free up space and start again |
 | A local model causes an error of the server, such as a malformed tool call, or its wrapper fails after the server answered | Stored as failed with `ModelError` or `WrapperError`, not graded |
 | A call with a path outside its folder [got through](#paths-outside-its-folder) | Nothing is stored and the runner stops. The screen and the finals [try the run again](#the-screen), then skip it and go on |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
-| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone or unable to load the model, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason. The screen and the finals [try the run again](#the-screen), then skip it and go on |
+| Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone, crashed, too busy or unable to load the model at the last request, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason. The screen and the finals [try the run again](#the-screen), then skip it and go on |
 | A sandbox that cannot be removed, also at the second try | Nothing is stored and every call stops, the screen and the finals too, without another try. [What to do then](#a-sandbox-that-is-still-there) |
 
 The exit code is 0 when every run has a stored result, 1 after a stop or a halted ladder and 2 for a wrong call.
@@ -641,7 +642,8 @@ It sees judge.md, the ticket, after it the ticket's approved spec (`spec.md`), a
 - A change with fewer than 3 scores, such as one scored once by an earlier version or before a stop, is not complete: the report and the finals count it as not scored, and the next `--judge` gives it the missing ones. Only scores of one judge model make up a mean.
 - A group holds no more than 250,000 bytes of changes beside the reference. A larger change gets groups of its own.
 - An answer may have markdown, a list marker, `4/5` or `A.` for `A:`. One that does not score every letter exactly once stores nothing for that group. The command goes on and ends with a failure. The same goes for a prompt that is too long for the judge, which is not sent at all above 4 MiB, and for a change that does not apply to its start. The command names the ticket and the reason, and such a change stays without a score.
-- A usage limit or a failed session stops the command, which does not wait. Give it again later: a stored score is not paid for again.
+- A failed session stores nothing for its group. The command names the ticket and asks the judge one short question: if the judge answers, it goes on and ends with a failure, else it stops.
+- A usage limit or a full drive stops the command, which does not wait. Give it again later: a stored score is not paid for again.
 
 After a new Fable model, a new judge effort or new fixed words in the judge's prompt, run `--judge` again before `--report`: the report shows a change's score only if the same model scored its reference, and both were scored with the current effort and words.
 
@@ -669,7 +671,7 @@ It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: 
 - A defect that only a Minor finding names is not found: the report shows it as found but rated too low. A line such as `Minor: none` is no finding.
 - The findings on the clean case are [checked for validity](#check-the-findings-on-the-clean-case) instead.
 - An answer may have markdown, a list marker, another case or `1.` for `1:`. One that does not answer every number exactly once, each with its reason, stores nothing for that review, and neither does a prompt that is too long for the judge. The command goes on and ends with a failure.
-- A usage limit or a failed session stops the command, which does not wait.
+- A failed session, a usage limit and a full drive do what they do for [the changes](#score-the-changes), with a review in place of a group.
 
 ## Check the findings on the clean case
 

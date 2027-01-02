@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using ModelBench.Copies;
@@ -10,6 +11,8 @@ internal sealed partial class FindingJudge(
     Func<ModelChoice, Task<string>> resolveModelAsync,
     JudgeOptions options)
 {
+    private readonly JudgeSessions _judge = new JudgeSessions(sessions, options.SessionLimit);
+
     public async Task<MatchResult> RunAsync(IReadOnlyList<FindingBatch> batches, string counted)
     {
         if (batches.Count == 0)
@@ -43,18 +46,12 @@ internal sealed partial class FindingJudge(
     private async Task<MatchResult> AskAsync(FindingBatch batch, string[] findings, JudgeBench bench)
     {
         string prompt = string.Join("\n\n", batch.WriteMaterial(), "## The findings", Number(findings));
-        if (ScoredSize.IsTooLong(prompt))
+        return await _judge.AskAsync(prompt, bench) switch
         {
-            return await PassOverAsync(ScoredSize.TooLongPrompt);
-        }
-
-        SessionRun run = await sessions.RunAsync(JudgeSession.CreateRequest(prompt, bench, options.SessionLimit));
-        Judgement judgement = new Judgement(bench.ModelId, run.Transcript);
-        return run.Outcome switch
-        {
-            Completed completed => await SaveAsync(batch, findings, completed.Text, judgement),
-            ModelFailed { Reason: FailReason.ContextLimit } => await PassOverAsync(ScoredSize.TooLongPrompt),
-            SessionOutcome outcome => await StopAsync(JudgeSession.Describe(outcome)),
+            Answered answered => await SaveAsync(batch, findings, answered),
+            Unanswered unanswered => await PassOverAsync(unanswered.Why),
+            Gone gone => await StopAsync(gone.Reason),
+            _ => throw new UnreachableException(),
         };
     }
 
@@ -70,20 +67,16 @@ internal sealed partial class FindingJudge(
         return new MatchStopped(reason, Findings: 0);
     }
 
-    private async Task<MatchResult> SaveAsync(
-        FindingBatch batch,
-        string[] findings,
-        string reply,
-        Judgement judgement)
+    private async Task<MatchResult> SaveAsync(FindingBatch batch, string[] findings, Answered reply)
     {
-        if (!TryReadAnswer(reply, batch.Answers, findings.Length, out IReadOnlyList<GivenAnswer> answers))
+        if (!TryReadAnswer(reply.Text, batch.Answers, findings.Length, out IReadOnlyList<GivenAnswer> answers))
         {
             return await PassOverAsync("the judge's answer does not answer every finding once");
         }
 
         foreach ((string finding, GivenAnswer answer) in findings.Zip(answers))
         {
-            batch.Save(finding, answer, judgement);
+            batch.Save(finding, answer, reply.Judgement);
         }
 
         return new Matched(Findings: findings.Length, UnreadableReviews: 0);

@@ -28,6 +28,8 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
     public static Finished RefuseAsTooLong() => MockSessions.Finish(
         Reply("").Output.Replace("\"completed\"", "\"prompt_too_long\"", StringComparison.Ordinal));
 
+    public static Finished Fail() => MockSessions.Finish(output: "", errors: "The judge crashed.");
+
     public Task<SessionRun> RunAsync(SessionRequest request)
     {
         _requests.Add(request);

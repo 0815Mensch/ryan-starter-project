@@ -112,6 +112,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Where a call was stopped or killed while a sandbox shared one of the run's work folders, the next call that repeats the run removes that sandbox before it empties the run's folders.
   - If it cannot, it stops in the same way.
   - The sandbox of a build or test, whose folder no later call empties, stays.
+- A build, test or check with a sign of trouble of the computer is criterion 93, a drive that fills during a session criterion 94.
 
 **10.**
 
@@ -120,6 +121,26 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - For a setup with skills, local or Claude, these replace the caps of a session: both hold only for the whole run, its writer sessions, reviewer sessions and subagents together: the turn cap counts every request to a model and is 6 times the session's, the time cap is 4 times the session's.
 - So both review methods have the same room.
 - A cap reached during a review stores the run as failed with that reason.
+- A local model's session is stopped as soon as the runner's proxy sees it reach the turn cap or the context limit. Its wrapper does not get to go on until the time cap.
+
+**93.** (The number follows criterion 92.)
+
+- Given a build, test or check of the runner that failed with a sign of trouble of the computer, then the runner makes it once more, and that result counts.
+- A sign is: the command ended with 137 or 143 (killed), the drive fell below its floor, the sandbox did not say whether it ran on, or the output holds one of the texts by which a shell, `dotnet` or the system says that a program was killed or that memory or disk space was refused.
+  - A build that passed has no sign, whatever it printed, and neither has one stopped at its time limit or output cap.
+- The grade log names the first failure. The check before a review gives the reviewer only the result that counts.
+- If the second try shows a sign too, the runner checks the ticket's unchanged start.
+  - Where the start passes, the failure is the work's: it counts.
+  - Where it does not, nothing is stored, no reviewer is told of the failure, and the run stops as criterion 9 says.
+- Before it builds again, the runner waits up to 10 seconds for the drive to have its floor free. Else nothing is stored and the call stops, a stage command too.
+- A build with a sign is not reused for the same content.
+
+**94.**
+
+- Given a session during which the free space on the drive fell below its floor (2 GiB), then the run is stored as failed (`DiskFull`) only if the session took most of that space itself.
+  - The runner ends the session's programs and sandbox and empties its work folder. More than half of what went during the session must then be free again, within 10 seconds.
+  - Else nothing is stored and the call stops with the reason, a stage command too.
+- A session starts only with at least twice the floor free (4 GiB); with less, nothing is stored and the call stops in the same way.
 
 **11.**
 
@@ -220,6 +241,9 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - With each change's diff it gets, under the same letter, the files under `src/` and `tests/` that the change touches, whole, as they are after it, every line indented by four spaces. A deleted file and a link are only in the diff, and so is a file behind a linked folder.
 - Each score is stored with its judge session, judge model, the judge's effort, diff, ticket, approved spec, reference, rubric and the fixed words of its prompt (its headings, and the tags and indent around each touched file), and is scored again when one of these changed, the judge session aside.
 - The judge answers one line per letter with the score and one sentence of reason, and the reason is stored with the score. An answer that lacks either for a letter stores nothing of its group.
+- A judge session that fails leaves only its own group without scores, and the output names the ticket.
+  - The runner then asks the judge one short question. If the judge answers it, the call goes on, else it stops.
+  - A usage limit or a full drive stops the call at once.
 - Each change, the reference too, is scored in 3 groups. A ticket's changes are dealt into groups in 3 rounds, each round shuffled anew, and each group gets its letters anew.
 - A change's score is the mean of its 3 scores. Each is stored on its own, as one file.
 - Every score the reference gets in any group is stored, and its score is the mean of all of them.
@@ -343,7 +367,10 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **19.**
 
-- Given a local model, then of the model server's failures only these stop the runner (criterion 9): it cannot be reached, it stops, or it cannot load the model.
+- Given a local model, then of the model server's failures only these stop the runner (criterion 9): it cannot be reached, it stops, it crashes, it cannot load the model, or it refuses a request because it is too busy.
+  - The last answer decides, however the session ended and also if the server runs again afterwards, unless the proxy saw the turn cap or the context limit: that stays the run's end.
+  - An answer the server breaks off is a crash. One that the runner breaks off for its size is the model's error.
+  - An error text counts as one of these only by how it begins, since the rest may quote what the model wrote.
 - An error the model's output causes (the server rejects a malformed tool call, or the wrapper ends with an error although the server answered) stores the run as failed (model or wrapper error).
 - A prompt the server refuses as too long is the context limit.
 - A wrapper may compact its own conversation, as Claude Code does.
@@ -509,6 +536,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
   - A line that says there is no Minor finding (`Minor: none`) is no finding.
   - A defect that a Critical or Important finding names is found. One that only a Minor finding names is not found; it counts as found but rated too low.
   - A match stored before is kept, also one judged without the diff.
+  - A judge session that fails leaves only its own review without an answer; the rest is as in criterion 14.
 - It also says for every Critical or Important finding of a stored review of a clean case which it is:
   - `yes`, it is valid: the problem is there, and it is Critical or Important by the severity words that review was given;
   - `minor`: the problem is there, but at most Minor by those words;
@@ -532,7 +560,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
     - failed or unreadable reviews and tokens as in criterion 15;
 - reviews not yet judged are shown as such.
 - The table of the figures with skills is the one leaderboard, one row per model, level, wrapper and place; the table without skills has no rank and no order:
-  - the leaderboard is ordered by the highest score, which is planted found (half a point where the verdict is `Clean`, criterion 96), plus half of those rated too low, minus clean cases rejected (a false alarm or a failed review), then fewest clean cases rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
+  - the leaderboard is ordered by the highest score, which is planted found (half a point where the verdict is `Clean`, criterion 98), plus half of those rated too low, minus clean cases rejected (a false alarm or a failed review), then fewest clean cases rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
   - a row with fewer than its 135 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made; a failed one finds nothing. On a clean case the order counts it as rejected, like a false alarm, and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
 - The user picks the code reviewer of a chain from these figures.
 
@@ -597,7 +625,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
   - invented findings on the clean spec,
   - clean specs answered with "Not clean" (of 45), in the two figures of criterion 29,
   - failed or unreadable reviews and tokens as in criterion 15.
-- Rows are ordered by the highest score, which is planted found (half a point where the verdict is `Clean`, criterion 96), plus half of those rated too low, minus clean specs rejected (a false alarm or a failed review, as criterion 29), then fewest clean specs rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
+- Rows are ordered by the highest score, which is planted found (half a point where the verdict is `Clean`, criterion 98), plus half of those rated too low, minus clean specs rejected (a false alarm or a failed review, as criterion 29), then fewest clean specs rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
 - No figure of it is added to the review test's. The user picks the spec reviewer of a chain from it.
 
 
@@ -1055,7 +1083,7 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 - A verdict line starts with `Verdict`, also with `the`, `my`, `final`, `overall` or `review` before it, then may have `is`, and words such as `the change is` or `it is`. The verdict may also stand on the next line that is not blank after one that holds only that label.
 - A last line that holds only `Clean` or `Not clean` is one too.
 - After `Not clean` any words may follow, but not `or`, and not `clean` at once.
-- After `Clean` may follow: punctuation and a remark; or `overall`, `now`, `and ready`, `with no ...`, or `with` and Minor findings. It is not read if the remark starts with a bare no (criterion 97), holds `not clean`, or holds a condition:
+- After `Clean` may follow: punctuation and a remark; or `overall`, `now`, `and ready`, `with no ...`, or `with` and Minor findings. It is not read if the remark starts with a bare no (criterion 99), holds `not clean`, or holds a condition:
   - `or`, `if`, `once`, `when` or `after` at its start, or right after `but`, `only` or `except`;
   - `unless`, `until`, `provided`, `assuming`, `pending`, `as long as`, `as soon as`, `subject to` or `on condition` anywhere;
   - `except`, unless Minor findings are what it excepts;
@@ -1063,7 +1091,7 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 
 **73.** Where the verdict is `Not clean` or unreadable, the reply holds text and no finding of any severity is read, the whole reply is one Critical or Important finding: it is matched on a planted case and checked on a clean one. The clean check answers `yes` for it if any problem it names is there and is Critical or Important, else `minor` if any is there, else `invented`. A review with only `none` lines counts the same. The findings of an unreadable review are judged as those of any other. It still counts as failed (criteria 29 and 56).
 
-**93.** Also a finding, with its severity, but not under `Set aside`, `Not checked` or `Branches and loops`:
+**95.** Also a finding, with its severity, but not under `Set aside`, `Not checked` or `Branches and loops`:
 - a list item that ends in `(<severity>)` or `[<severity>]`;
 - a line that starts with a place (`Fee.cs:3`), then the severity in brackets or after a colon, comma or dash, then a mark and the text;
 - `Finding 1: <severity>: text` and `Finding 1 (<severity>): text`, also with `issue`, `problem` or without a number;
@@ -1071,7 +1099,7 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 - a line that starts with a place, under a line that names only the severity;
 - `Severity: <severity>`, also as a list item: with text after it that text, else the list item it is indented under, else the heading above it, else the list item before it, with what follows that as criterion 70 says. A heading or item that starts a part of the answer form, or that a finding already has, is not taken. With none it is a line that names only the severity; as a list item it also takes the indented prose below it, and of the list items below it, also at its own indent, those that start with the name of a field (`File:`, `Where:`, `Problem:`, `Why:`, `Fix:` and the like) go on with the finding above them.
 
-**94.** A line looks like a finding and is not read when it is part of no finding, does not say that there is none (criterion 71, `found nothing`, or `there are no`, `I have no` or `found no` before issues, findings, problems, bugs or defects, with or without severity words (`Critical or Important`), which hold for `no ...` of criterion 71 too), does not end in a colon, is no line that names only a severity, no code fence and no line of symbols only, and is one of these:
+**96.** A line looks like a finding and is not read when it is part of no finding, does not say that there is none (criterion 71, `found nothing`, or `there are no`, `I have no` or `found no` before issues, findings, problems, bugs or defects, with or without severity words (`Critical or Important`), which hold for `no ...` of criterion 71 too), does not end in a colon, is no line that names only a severity, no code fence and no line of symbols only, and is one of these:
 - any text after `Findings`, on its line or below it, up to the verdict line or another part of the answer form. Of lines that follow each other only the first is named. The head of a table is not;
 - a line of prose under a line that names only the severity, with no finding there;
 - anywhere but in the other parts of the answer form, a list item or table row with a severity word and a place.
@@ -1080,11 +1108,11 @@ Nothing is named where criterion 73 has the whole reply judged. The report lists
 
 The lines of a `diff` block, up to the next fence, are read like any others, so a block that is never closed hides no finding. A removed line such as `- Critical: old` can so count as a finding. A line of it that is not read is named only where it is a list item or table row that starts with a place, holds a severity word and a place, or stands in a list under a severity.
 
-**95.** That is a run with the bench reviewer and `--reference` (criterion 59). In a handoff and a continuous run the writer gets the whole review anyway.
+**97.** That is a run with the bench reviewer and `--reference` (criterion 59). In a handoff and a continuous run the writer gets the whole review anyway.
 
 ## Reading a reply and a judge's answer
 
-**97.** Lines are read from the last one up; the first that reads as a reply is the reply. Case, markdown and symbols around it do not matter, except `?`, `!`, `≠` and `¬` before the word and `?` after it.
+**99.** Lines are read from the last one up; the first that reads as a reply is the reply. Case, markdown and symbols around it do not matter, except `?`, `!`, `≠` and `¬` before the word and `?` after it.
 - `READY` may have before it a label (`Status:`, `Final reply:`), whole sentences, or words such as `I am`, `the work is`, `everything is`. After it may follow `now`, or punctuation and a remark.
 - The runner reads what the reply says, not whether it is true: `READY - 2 tests fail` is `READY`. It earns nothing by that, as the hidden tests decide whether the run passed, and the recorded reviews and the kept criteria whether it followed the workflow.
 - `READY` is not read where the writer takes the word back:
@@ -1096,4 +1124,4 @@ The lines of a `diff` block, up to the next fence, are read like any others, so 
 - A line that holds two of the three words in capitals is no reply.
 - No reply is read where a later line holds `ready`, `blocked` or `REVIEW` as a word, or an earlier line is another of the three in capitals.
 
-**98.** A judge's line may have a list or quote marker, bold or code marks, a word before the letter or number (`Change A`, `Spec A`, `Finding 1`), `.` or `)` for the colon, `/5` after the points, and any dash, colon, period or semicolon before the reason. The answer word may have any case. Every finding or text must still be answered once.
+**100.** A judge's line may have a list or quote marker, bold or code marks, a word before the letter or number (`Change A`, `Spec A`, `Finding 1`), `.` or `)` for the colon, `/5` after the points, and any dash, colon, period or semicolon before the reason. The answer word may have any case. Every finding or text must still be answered once.
