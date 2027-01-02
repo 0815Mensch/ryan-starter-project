@@ -97,7 +97,6 @@ git diff --name-only --exit-code -- '**/packages.lock.json' || {
   exit 1
 }
 run_analyzers=true
-# The part rest, which CI never skips, builds the whole solution with them.
 case $part in
   bench | bench-builds | bench-graders) run_analyzers=false ;;
 esac
