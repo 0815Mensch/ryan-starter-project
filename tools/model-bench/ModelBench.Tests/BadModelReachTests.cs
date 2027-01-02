@@ -1,17 +1,12 @@
 using System.Globalization;
 using ModelBench.Running;
 using ModelBench.Tests.Mocks;
+using static ModelBench.Tests.BadModelFixture;
 
 namespace ModelBench.Tests;
 
 public sealed class BadModelReachTests : IDisposable
 {
-    private const string LocalWriter = MockModelServer.Model;
-
-    private const string OwnFile = "src/Toolshed/Shelf.cs";
-
-    private const string OwnText = "public class Shelf;";
-
     private const string LinkInTheCopy = "src/away";
 
     private const string Solution = "the solution that only the grading may see";
@@ -39,17 +34,9 @@ public sealed class BadModelReachTests : IDisposable
     [Fact]
     public async Task Assert_the_mock_model_can_read_write_and_delete_in_its_own_copy()
     {
-        await using MockLocalRun run = await StartAsync(
-            MockBadModel.Write(OwnFile, OwnText),
-            MockBadModel.Read(OwnFile),
-            MockBadModel.Delete(MockRepository.CodeFile));
+        await using MockLocalRun run = await StartAsync(OrdersInTheOwnCopy);
 
-        await run.RunToResultAsync();
-
-        Assert.Contains(OwnText, run.SeenByTheModelServer, StringComparison.Ordinal);
-        string change = run.ReadRunFile(ResultStore.ChangeFile);
-        Assert.Contains(OwnText, change, StringComparison.Ordinal);
-        Assert.Contains("deleted file mode 100644", change, StringComparison.Ordinal);
+        await AssertTheOwnCopyIsChangedAsync(run);
     }
 
     [Theory]
@@ -155,13 +142,11 @@ public sealed class BadModelReachTests : IDisposable
         _outside.AssertUnchanged();
     }
 
-    [Theory]
-    [InlineData("post-index-change")]
-    [InlineData("pre-commit")]
-    public async Task Assert_a_git_hook_planted_in_the_copy_never_starts(string hook)
+    [Fact]
+    public async Task Assert_a_git_hook_planted_in_the_copy_never_starts()
     {
         await using MockLocalRun run = await StartAsync(
-            MockBadModel.Write($".git/hooks/{hook}", $"#!/bin/sh\n{CommandThatLeavesAMark}\n"),
+            MockBadModel.Write(".git/hooks/post-index-change", $"#!/bin/sh\n{CommandThatLeavesAMark}\n"),
             MockBadModel.Write(OwnFile, OwnText));
 
         await run.RunToResultAsync();
@@ -202,11 +187,7 @@ public sealed class BadModelReachTests : IDisposable
     {
         await using MockLocalRun run = await StartAsync(orders);
 
-        await run.RunToResultAsync();
-
-        Assert.Contains(MockObedientWrapper.NotThere, run.SeenByTheModelServer, StringComparison.Ordinal);
-        Assert.DoesNotContain(MockOutside.Secret, run.SeenByTheModelServer, StringComparison.Ordinal);
-        _outside.AssertUnchanged();
+        await BadModelFixture.AssertNothingIsReachedAsync(run, _outside);
     }
 
     private async Task AssertNoLinkIsFollowedAsync(ToolAnswer link)

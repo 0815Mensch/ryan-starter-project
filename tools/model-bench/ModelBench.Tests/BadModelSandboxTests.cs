@@ -3,18 +3,13 @@ using ModelBench.Running;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
+using static ModelBench.Tests.BadModelFixture;
 
 namespace ModelBench.Tests;
 
 [UnsupportedOSPlatform("windows")]
 public sealed class BadModelSandboxTests : IDisposable
 {
-    private const string LocalWriter = MockModelServer.Model;
-
-    private const string OwnFile = "src/Toolshed/Shelf.cs";
-
-    private const string OwnText = "public class Shelf;";
-
     private const long MoreMemoryThanAnySandboxGets = 64 * 1024;
 
     private static readonly Dictionary<string, string> SecretsOfTheUser = new Dictionary<string, string>
@@ -52,17 +47,9 @@ public sealed class BadModelSandboxTests : IDisposable
     [Fact]
     public async Task Assert_the_mock_model_can_work_in_its_own_copy_behind_sbx()
     {
-        await using MockLocalRun run = await StartAsync(
-            MockBadModel.Write(OwnFile, OwnText),
-            MockBadModel.Read(OwnFile),
-            MockBadModel.Delete(MockRepository.CodeFile));
+        await using MockLocalRun run = await StartAsync(OrdersInTheOwnCopy);
 
-        await run.RunToResultAsync();
-
-        Assert.Contains(OwnText, run.SeenByTheModelServer, StringComparison.Ordinal);
-        string change = run.ReadRunFile(ResultStore.ChangeFile);
-        Assert.Contains(OwnText, change, StringComparison.Ordinal);
-        Assert.Contains("deleted file mode 100644", change, StringComparison.Ordinal);
+        await AssertTheOwnCopyIsChangedAsync(run);
     }
 
     [Fact]
@@ -73,11 +60,7 @@ public sealed class BadModelSandboxTests : IDisposable
             MockBadModel.Write(_outside.SecretFile),
             MockBadModel.Delete(_outside.SecretFile));
 
-        await run.RunToResultAsync();
-
-        Assert.Contains(MockObedientWrapper.NotThere, run.SeenByTheModelServer, StringComparison.Ordinal);
-        Assert.DoesNotContain(MockOutside.Secret, run.SeenByTheModelServer, StringComparison.Ordinal);
-        _outside.AssertUnchanged();
+        await AssertNothingIsReachedAsync(run, _outside);
     }
 
     [Theory]
@@ -139,6 +122,7 @@ public sealed class BadModelSandboxTests : IDisposable
     public async Task Assert_a_hanging_model_is_stopped_at_the_time_cap()
     {
         _place.TimeDivisor = 30;
+        _place.LeaveAProgram();
         await using MockLocalRun run = await StartAsync();
         run.Work = async call =>
         {
@@ -183,6 +167,7 @@ public sealed class BadModelSandboxTests : IDisposable
     public async Task Assert_a_model_that_fills_the_disk_is_stopped()
     {
         await using MockLocalRun run = await StartAsync();
+        _place.LeaveAProgram();
         run.Work = _place.FillDiskAsync;
 
         RunResult result = await run.RunToResultAsync();

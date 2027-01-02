@@ -14,7 +14,7 @@ internal sealed class MockView(string sharedFolder, string currentFolder, MockFe
     public string? Find(string path)
     {
         string target = MockFence.FollowLinks(Locate(path));
-        return IsShared(target) ? fence.Check(target) : null;
+        return IsShared(target) ? fence.RequireInside(target) : null;
     }
 
     public string LocateNewLink(string path) =>
@@ -22,7 +22,7 @@ internal sealed class MockView(string sharedFolder, string currentFolder, MockFe
             Find(Path.Combine(path, "..")) ?? throw new InvalidOperationException($"No folder for the link {path}"),
             Path.GetFileName(path));
 
-    public string LocateLinkTarget(string path) => fence.Check(MockFence.FollowLinks(Locate(path)));
+    public string LocateLinkTarget(string path) => fence.RequireInside(MockFence.FollowLinks(Locate(path)));
 
     public IEnumerable<string> ListFiles() =>
         fence.Folders
@@ -65,7 +65,7 @@ internal sealed class MockFence(params string[] folders)
             Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar,
             StringComparison.Ordinal);
 
-    public string Check(string target) =>
+    public string RequireInside(string target) =>
         Array.Exists(folders, folder => Holds(FollowLinks(folder), target))
             ? target
             : throw new InvalidOperationException($"Not touched, not a folder of this test: {target}");
