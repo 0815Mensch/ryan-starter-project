@@ -660,7 +660,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **84.**
 
-- For the score, each case gives the mean over its reviews (a planted defect found 1, rated too low one half, a clean case rejected minus 1), times 3; the score is the sum over the cases. With 3 reviews of every case it is today's score.
+- For the score, each case gives the mean over its reviews (a planted defect found 1, or one half where the verdict is `Clean` (criterion 98), rated too low one half, a clean case rejected minus 1), times 3; the score is the sum over the cases. With 3 reviews of every case it is today's score.
 - Clean cases rejected, failed reviews, unmatched findings and tokens break a tie as today, each taken per case in the same way.
 
 ### Every test's report and repeats
@@ -1152,7 +1152,7 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 - a line of prose under a line that names only the severity, with no finding there;
 - anywhere but in the other parts of the answer form, a list item or table row with a severity word and a place.
 
-Nothing is named where criterion 73 has the whole reply judged. The report lists each such line once, cut at 300 characters, with the setup, ticket, case and repeat, after the tables of its review test. It changes no figure.
+Nothing is named where criterion 73 has the whole reply judged. The report lists each such line once, cut at 300 characters, with the setup, ticket, case and repeat, after the leaderboard, per-case and token tables of its review test, before its local models and detail tables (criteria 103 and 105). It changes no figure.
 
 The lines of a `diff` block, up to the next fence, are read like any others, with two differences. A removed line such as `- Critical: old` can so count as a finding.
 - A list item in it is no finding of the severity above it, and is the title of a `Severity:` line only when that line is indented under it in the same block.
