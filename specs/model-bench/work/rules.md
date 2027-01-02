@@ -282,7 +282,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 | PR | none, and nothing needs pushing |
 | Before READY | nothing |
 | Write no text between tool calls | as the template has it |
-| Reviews | as criterion 35, with the handoff of criterion 37, and the ticket line below |
+| Reviews | as criterion 35, with the handoff of criterion 37, and the two lines below |
 | Reply | as criterion 35 |
 
 - Every spec review gets the ticket and is told that the plan is left out: a handoff reviewer's prompt has the lines `The spec was written from the ticket in specs/<KEY>/ticket.md.` and `The spec leaves out Plan on purpose.`, and the brief tells a continuous worker to give its review subagents both lines.
@@ -559,7 +559,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 **55.**
 
 - Given `--spec-review-test` with a list of `model[@level]`, then each reviews each of the 45 specs 3 times with skills, 135 reviews per model; nobody fixes anything.
-- Each review is a fresh session with the reviewer prompt a with-skills chain gives for a spec (criterion 37): kind `spec`, `Spec: specs/<KEY>/spec.md`, no range and no push output, and the ticket line of criterion 50.
+- Each review is a fresh session with the reviewer prompt a with-skills chain gives for a spec (criterion 37): kind `spec`, `Spec: specs/<KEY>/spec.md`, no range and no push output, and the line of criterion 50 that names the ticket.
 - One fixed line follows: `The spec leaves out Design, Slices and Plan on purpose.` So their absence is no finding.
 - Its copy is the ticket's start with the with-skills copy and its `origin`, and one commit on it that adds the ticket as `specs/<KEY>/ticket.md` and the case's spec as `specs/<KEY>/spec.md`. Nothing is built and no check runs for the review.
 - Instructions, skills, subagents, shell list and caps are those of a review with skills (criterion 34); findings and verdict are read from the answer form of `review-pass`.
