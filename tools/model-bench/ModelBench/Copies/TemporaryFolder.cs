@@ -80,10 +80,19 @@ public sealed class TemporaryFolder : IDisposable
             entry.Attributes = FileAttributes.Normal; // git writes its objects read-only
             if (entry is DirectoryInfo folder)
             {
+                OpenToUser(folder);
                 DeleteContents(folder);
             }
         }
 
         entry.Delete();
+    }
+
+    private static void OpenToUser(DirectoryInfo folder)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            folder.UnixFileMode |= UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+        }
     }
 }

@@ -2,7 +2,6 @@ using ModelBench.Sessions;
 
 namespace ModelBench.Grading;
 
-// A model can cause or print every sign, so a sign only ever leads to another try.
 public static class MachineTrouble
 {
     private const int KilledExitCode = 137; // 128 and the number of the signal, as a shell gives it.

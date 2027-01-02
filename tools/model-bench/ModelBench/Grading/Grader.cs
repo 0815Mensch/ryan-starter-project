@@ -126,7 +126,7 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
 
         return new ConfirmedBuild(
             second,
-            FirstLog: $"== Made again, the first try showed trouble of the computer:\n{first.Log}");
+            FirstLog: $"== Made again after trouble of the computer:\n{first.Log}{FormatWarnings([first.Warning])}");
     }
 
     private async Task ThrowIfStartFailsAsync(Submission work, TimeSpan limit)

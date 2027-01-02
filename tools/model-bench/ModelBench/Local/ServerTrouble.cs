@@ -3,7 +3,6 @@ namespace ModelBench.Local;
 internal static class ServerTrouble
 {
     // How Ollama begins the errors of a crash, of a model it cannot load and of a full queue.
-    // Only the beginning is safe to read: the rest of another error may quote what the model wrote.
     private static readonly string[] Beginnings =
     [
         "model runner has unexpectedly stopped",

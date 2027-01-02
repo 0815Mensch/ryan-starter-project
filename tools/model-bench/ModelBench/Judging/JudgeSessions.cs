@@ -26,7 +26,6 @@ internal sealed class JudgeSessions(ISessionRunner sessions, TimeSpan sessionLim
     private static bool StopsEverySession(SessionOutcome failure) =>
         failure is UsageLimited or ModelFailed { Reason: FailReason.DiskFull };
 
-    // What the judge was asked may make its session fail, so only a question of the runner's own tells.
     private async Task<IJudgeReply> FindOutAfterAsync(SessionOutcome failure, JudgeBench bench)
     {
         SessionRun run = await RunAsync(ShortQuestion, bench);

@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
 
@@ -48,7 +49,11 @@ public sealed class GraderTroubleTests(GraderFixture repository) : IClassFixture
     public async Task Assert_a_drive_that_was_full_once_is_waited_for_and_fails_no_work(int readingsUntilFree)
     {
         int readings = 0;
-        DiskSpace disk = MockDisk.Create(() => readings-- > 0 ? 0 : long.MaxValue);
+        DiskSpace disk = MockDisk.Create(() =>
+        {
+            readings--;
+            return readings >= 0 ? 0 : long.MaxValue;
+        });
         Grader grader = CreateGrader(
             build =>
             {
@@ -113,6 +118,37 @@ public sealed class GraderTroubleTests(GraderFixture repository) : IClassFixture
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => GradeAsync(grader));
         await Assert.ThrowsAsync<InvalidOperationException>(() => CheckAsync(grader));
+    }
+
+    [Fact]
+    public async Task Assert_a_start_that_passed_earlier_is_checked_again_when_the_computer_has_trouble_again()
+    {
+        bool isStartKilled = false;
+        MockBuildHost host = new MockBuildHost(build =>
+            Task.FromResult<BuildRun>(IsOfTheModel(build) || isStartKilled ? Killed : Passed));
+        Grader grader = new Grader(repository.Files, new CheckReusingBuildHost(host))
+        {
+            Disk = MockDisk.Create(() => long.MaxValue),
+        };
+        CheckGrade earlier = await CheckAsync(grader);
+        isStartKilled = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CheckAsync(grader));
+
+        Assert.False(earlier.HasPassed, earlier.Log);
+    }
+
+    [Fact]
+    public async Task Assert_the_log_names_the_warning_of_a_first_try_that_was_made_again()
+    {
+        const string warning = "The sandbox did not say whether it ran on.";
+        Ran failed = new Ran(new Finished(ExitCode: 1, Output: "red", Errors: "")) { Warning = warning };
+        Grader grader = CreateGrader(build => build.FileName == Check && IsFirst(Check) ? failed : Passed);
+
+        Grade grade = await GradeAsync(grader);
+
+        GraderFixture.AssertPassed(grade);
+        Assert.Contains(warning, grade.Log, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -24,7 +24,6 @@ public sealed record DiskSpace(Func<long> ReadFreeBytes, long FloorBytes)
 
     public void ThrowIfNoRoomForSession() => ThrowIfBelow(FloorsForSession * FloorBytes);
 
-    // Some file systems free the space of a deleted file only after a while.
     public async Task<bool> HasFreeAgainAsync(long bytes)
     {
         for (int reading = 1; reading < MostReadings && ReadFreeBytes() < bytes; reading++)
