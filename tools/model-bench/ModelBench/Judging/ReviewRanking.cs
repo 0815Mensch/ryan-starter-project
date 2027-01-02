@@ -72,7 +72,7 @@ internal static class ReviewRanking
                 .Select((row, index) => new Standing(
                     row,
                     RankCell: Format(index + 1),
-                    ScoreCell: Score(row).ToString("0.0", CultureInfo.InvariantCulture))),
+                    ScoreCell: Score(row).ToString("0.0#", CultureInfo.InvariantCulture))),
             .. isRanked[false].Select(row => new Standing(row, RankCell: NoValue, ScoreCell: NoValue)),
         ];
     }

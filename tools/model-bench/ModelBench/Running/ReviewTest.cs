@@ -184,13 +184,14 @@ public sealed record ReviewBench(
     TimeProvider Time,
     TextWriter Output)
 {
-    public IReadOnlyList<string> NamedTickets { get; init; } = [];
+    public IReadOnlyList<Ticket> NamedTickets { get; init; } = [];
 
     public int Repeats { get; init; } = ReviewRuns.Repeats;
 
     public bool IsOfNamedTickets => NamedTickets.Count > 0;
 
-    public bool Takes(Ticket ticket) => !IsOfNamedTickets || NamedTickets.Contains(ticket.Name);
+    public IReadOnlyList<Ticket> ListTickets() =>
+        IsOfNamedTickets ? NamedTickets : Ticket.ReadAll(Files.BenchFolder);
 }
 
 public abstract record ReviewTestResult

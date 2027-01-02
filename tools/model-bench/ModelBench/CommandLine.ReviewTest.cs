@@ -34,7 +34,7 @@ public sealed partial class CommandLine
             Time: Time,
             Output: output)
         {
-            NamedTickets = command.TicketNames,
+            NamedTickets = command.TicketNames.Count > 0 ? tickets : [],
             Repeats = command.Repeats,
         };
         ReviewTestResult result = await kind.RunAsync(bench, call.Reviewers);
@@ -57,8 +57,8 @@ public sealed partial class CommandLine
             return [.. Ticket.ReadAll(files.BenchFolder).Where(kind.HasCases)];
         }
 
-        Ticket[] named = Ticket.Find(command.TicketNames, files.BenchFolder);
-        string[] caseless = [.. named.Where(ticket => !kind.HasCases(ticket)).Select(ticket => ticket.Name).Distinct()];
+        Ticket[] named = [.. Ticket.Find(command.TicketNames, files.BenchFolder).Distinct()];
+        string[] caseless = [.. named.Where(ticket => !kind.HasCases(ticket)).Select(ticket => ticket.Name)];
         return caseless.Length == 0
             ? named
             : throw new FormatException(

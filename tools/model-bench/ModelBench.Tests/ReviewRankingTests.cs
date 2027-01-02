@@ -6,7 +6,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class ReviewRankingTests
+public sealed partial class ReviewRankingTests
 {
     private const string SpecPart = "## Spec review test";
 
@@ -214,60 +214,6 @@ public sealed class ReviewRankingTests
         Assert.Equal(["1.5", "1.0"], ReportColumns.Read(report, "Score"));
         Assert.Equal(["0/3", "1/3"], ReportColumns.Read(report, "Found"));
         Assert.Equal(["3/3", "0/3"], ReportColumns.Read(report, "Found, rated too low"));
-    }
-
-    [Fact]
-    public void Assert_further_repeats_count_in_the_leaderboard_and_keep_the_rank()
-    {
-        ReviewResult[] reviews =
-        [
-            .. CreateReviews("haiku@low+skills", tokens: 0, Found, Found, Found, Quiet, Quiet, Quiet, Alarm, Alarm),
-            .. CreateReviews("haiku@low", tokens: 0, Found, Found, Found, Quiet, Quiet, Quiet, Quiet),
-        ];
-
-        string report = Write(reviews, specReviews: [.. reviews.Select(review => review with { IsOfSpec = true })]);
-
-        string spec = report[report.IndexOf(SpecPart, StringComparison.Ordinal)..];
-        Assert.Equal(["6 of 6, +1", "6 of 6, +2"], ReportColumns.Read(spec, "Reviews"));
-        string apart = report[report.IndexOf(WithoutSkillsPart, StringComparison.Ordinal)..];
-        Assert.Equal(["1"], ReportColumns.Read(report, "Rank"));
-        Assert.Equal(["2/5"], ReportColumns.Read(report, "False alarms"));
-        Assert.Equal(["6 of 6, +2"], ReportColumns.Read(report, "Reviews"));
-        Assert.Equal(["1.8"], ReportColumns.Read(report, "Score"));
-        Assert.Equal(["6 of 6, +1"], ReportColumns.Read(apart, "Reviews"));
-    }
-
-    [Fact]
-    public void Assert_a_case_reviewed_more_often_weighs_no_more_in_the_score_and_the_tie_breaks()
-    {
-        string report = Write(
-        [
-            .. CreateReviews("haiku@low+skills", tokens: 100, Found, Found, Found, Quiet, Quiet, Quiet),
-            .. CreateReviews(
-                "opus@low+skills", tokens: 0, Found, Missed, Missed, Quiet, Quiet, Quiet, Found, Found, Found),
-            .. CreateReviews(
-                "sonnet@low+skills", tokens: 90, Found, Found, Found, Quiet, Quiet, Quiet, Found, Found, Found),
-        ]);
-
-        Assert.Equal(
-            ["sonnet@low+skills", "haiku@low+skills", "opus@low+skills"],
-            ReportColumns.Read(report, "Setup"));
-        Assert.Equal(["3.0", "3.0", "2.0"], ReportColumns.Read(report, "Score"));
-    }
-
-    [Fact]
-    public void Assert_a_further_repeat_does_not_stand_in_for_a_missing_one()
-    {
-        ReviewResult[] reviews =
-        [
-            .. CreateReviews("haiku@low+skills", tokens: 0, Found, Found, Found, Quiet, Quiet, Quiet),
-        ];
-        reviews[^1] = reviews[^1] with { Repeat = 4 };
-
-        string report = Write(reviews);
-
-        Assert.Equal(["-"], ReportColumns.Read(report, "Rank"));
-        Assert.Equal(["5 of 6, +1"], ReportColumns.Read(report, "Reviews"));
     }
 
     private static IEnumerable<ReviewResult> CreateReviews(string setup, long tokens, params Answer[] answers) =>
