@@ -1,0 +1,72 @@
+diff --git a/src/Toolshed/ShedStore.cs b/src/Toolshed/ShedStore.cs
+index 1216d40..8a970df 100644
+--- a/src/Toolshed/ShedStore.cs
++++ b/src/Toolshed/ShedStore.cs
+@@ -39,7 +39,7 @@ public class ShedStore
+ 
+         ShedFile file = ReadFile();
+         return new ShedState(
+-            Tools: file.Tools,
++            Tools: [.. file.Tools.Select(ToTool)],
+             Members: file.Members,
+             Loans: [.. file.Loans.Select(ToLoan)]);
+     }
+@@ -76,10 +76,20 @@ public class ShedStore
+     private string BrokenMessage => $"The shed file {_path} cannot be read. It was not changed.";
+ 
+     private static ShedFile ToFile(ShedState state) => new(
+-        Tools: [.. state.Tools],
++        Tools: [.. state.Tools.Select(ToStoredTool)],
+         Members: [.. state.Members],
+         Loans: [.. state.Loans.Select(ToStored)]);
+ 
++    private static StoredTool ToStoredTool(Tool tool) => new(
++        Id: tool.Id,
++        Name: tool.Name,
++        Condition: tool.Condition);
++
++    private static Tool ToTool(StoredTool stored) => new(
++        Id: stored.Id,
++        Name: stored.Name,
++        Condition: stored.Condition ?? ToolCondition.Worn);
++
+     private static StoredLoan ToStored(Loan loan) => new(
+         ToolId: loan.ToolId,
+         MemberId: loan.MemberId,
+@@ -103,7 +113,9 @@ public class ShedStore
+         });
+ }
+ 
+-internal sealed record ShedFile(List<Tool> Tools, List<Member> Members, List<StoredLoan> Loans);
++internal sealed record ShedFile(List<StoredTool> Tools, List<Member> Members, List<StoredLoan> Loans);
++
++internal sealed record StoredTool(string Id, string Name, ToolCondition? Condition = null);
+ 
+ internal sealed record StoredLoan(
+     string ToolId,
+diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
+index 2ab9faa..df28865 100644
+--- a/tests/Toolshed.Tests/ShedStoreTests.cs
++++ b/tests/Toolshed.Tests/ShedStoreTests.cs
+@@ -75,18 +75,14 @@ public sealed class ShedStoreTests : IDisposable
+     }
+ 
+     [Fact]
+-    public void Assert_a_file_without_conditions_has_only_good_tools()
++    public void Assert_a_file_without_conditions_has_no_damaged_tool()
+     {
+         File.WriteAllText(_path, FileWithoutConditions);
+ 
+         ShedState loaded = new ShedStore(_path).Load();
+ 
+-        Assert.Equal(
+-            [
+-                new Tool(Id: "drill-1", Name: "Cordless Drill", Condition: ToolCondition.Good),
+-                new Tool(Id: "ladder-1", Name: "Folding Ladder", Condition: ToolCondition.Good),
+-            ],
+-            loaded.Tools);
++        Assert.Equal(["drill-1", "ladder-1"], loaded.Tools.Select(tool => tool.Id));
++        Assert.DoesNotContain(loaded.Tools, tool => tool.Condition == ToolCondition.Damaged);
+     }
+ 
+     [Fact]

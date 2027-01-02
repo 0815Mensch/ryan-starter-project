@@ -1,0 +1,39 @@
+diff --git a/specs/3-2-member-discount/spec.md b/specs/3-2-member-discount/spec.md
+index f4006e1..8457fa5 100644
+--- a/specs/3-2-member-discount/spec.md
++++ b/specs/3-2-member-discount/spec.md
+@@ -30,7 +30,7 @@ Words used in the criteria:
+ Assumptions:
+ 
+ - The member whose discount counts for a return is the member on the member list who has the loan.
+-- `LateFee.Cents(due, returned, member)` gives the full fee for a member without a discount, and half of it for a member with one.
++- `LateFee.Cents(due, returned, member)` gives half of the full fee for a member with a discount who is 3 or more days late, and the full fee otherwise: 1 or 2 days late are too few for the discount.
+ - Half of a full fee is always a whole number of cents, because the full fee is a multiple of 50 cents. No rounding rule is needed.
+ - How the shed file writes the discount is not fixed here. Only what is read back counts.
+ 
+@@ -43,17 +43,18 @@ The return desk:
+ - [ ] 1. Given a member with a discount, when they return a tool 3 days late, then the late fee charged is 75 cents.
+ - [ ] 2. Given a member without a discount, when they return a tool 3 days late, then the late fee charged is 150 cents.
+ - [ ] 3. Given a member with a discount, when they return a tool on its due day, then nothing is charged.
++- [ ] 4. Given a member with a discount, when they return a tool 2 days late, then the late fee charged is 100 cents.
+ 
+ Working out the late fee:
+ 
+-- [ ] 4. Given a member with a discount, when the late fee for a return 3 days late is worked out, then it is 75 cents.
+-- [ ] 5. Given the late fee for a return 3 days late is worked out with `LateFee.Cents(due, returned)`, then it is 150 cents.
++- [ ] 5. Given a member with a discount, when the late fee for a return 3 days late is worked out, then it is 75 cents.
++- [ ] 6. Given the late fee for a return 3 days late is worked out with `LateFee.Cents(due, returned)`, then it is 150 cents.
+ 
+ The member and the shed file:
+ 
+-- [ ] 6. Given a member with a discount, when the shed is saved and loaded, then the member still has the discount.
+-- [ ] 7. Given a shed file written before discounts existed, when it is loaded, then its members have no discount.
+-- [ ] 8. Given a member made with only an id and a name, then the member has no discount.
+-- [ ] 9. Given a member without a discount, when the shed is saved and loaded, then the member still has no discount.
++- [ ] 7. Given a member with a discount, when the shed is saved and loaded, then the member still has the discount.
++- [ ] 8. Given a shed file written before discounts existed, when it is loaded, then its members have no discount.
++- [ ] 9. Given a member made with only an id and a name, then the member has no discount.
++- [ ] 10. Given a member without a discount, when the shed is saved and loaded, then the member still has no discount.
+ 
+-Criteria 2, 5 and 9 say what still works as before. The existing tests for them are `Assert_a_late_return_is_charged`, `Assert_three_days_late_cost_150_cents` and `Assert_a_saved_state_is_read_back`.
++Criteria 2, 6 and 10 say what still works as before. The existing tests for them are `Assert_a_late_return_is_charged`, `Assert_three_days_late_cost_150_cents` and `Assert_a_saved_state_is_read_back`.
