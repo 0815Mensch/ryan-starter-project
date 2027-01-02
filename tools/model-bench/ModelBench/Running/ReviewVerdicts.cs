@@ -130,7 +130,10 @@ public static partial class ReviewVerdicts
     private static partial Regex EarlierLineTakenBack();
 }
 
-public sealed record ReviewPass(string Kind, ReviewVerdict Verdict);
+public sealed record ReviewPass(string Kind, ReviewVerdict Verdict)
+{
+    public bool IsFixConfirmed { get; init; }
+}
 
 public enum ReviewVerdict
 {

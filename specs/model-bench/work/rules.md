@@ -728,7 +728,7 @@ Reviewers without skills are untouched: the bench review prompt and its verdict 
 - runs the `fix` review itself, before anything else, when a review was not clean and no `fix` pass has covered it, a file of the copy, instruction files aside, changed in the writer session since and that session's reply is `READY` or a `REVIEW` of any kind but `fix`:
   - not clean is by the verdict recorded for the pass (criterion 41), so a review without a readable verdict is not clean;
   - a later review of another kind, such as `security` after `code`, covers nothing;
-  - so the fix of a Critical or Important finding always gets its `fix` review, also when applied word for word as proposed;
+  - so the fix of a Critical or Important finding gets its `fix` review, unless the change since is word for word (fix check, criterion 90);
   - its prompt and copy are those of a `fix` review of a local writer (one commit with the files as reviewed, one with the files now);
   - after it, clean or not, a fresh writer session gets its findings as after any review; a review the writer had asked for does not run, and that session is told to ask for it again;
   - it counts in criterion 41 like a `fix` pass the writer asked for;
@@ -759,7 +759,7 @@ This repeats until the writer's reply is no `REVIEW` and no `fix` review is due,
   - A review is finished when it ended clean or had 5 passes or more. Ended clean: no pass of it is left "Not clean", that is, its last `fix` pass and every pass after it are clean, or, without a `fix` pass, each of its passes is.
   - A pass is clean when its verdict line says so. A pass without a readable verdict is not clean.
 - **The limit.** A run whose last reply is `BLOCKED` and whose last review had 5 passes or more and is not clean stopped at the limit, as `reviewing-work` asks. It needs only those reviews of its size that come up to that one, in the order `plan`, `combined` or the code review, `final`; a small change needs no `plan`, and a run stopped at its first `combined` review needs no second. So a fifth pass that is not clean never makes a run not followed (SFGR-618).
-- **Not seen.** A fix applied word for word needs no `fix` pass (`reviewing-work`), but the runner cannot tell it from another fix: a review left "Not clean" that way is not finished. In a handoff the runner runs that pass itself (criterion 37).
+- **Word for word.** A fix the fix check confirms needs no `fix` pass, and its review counts as ended clean. The runner confirms in handoff runs only; in a continuous run a review under 5 passes left "Not clean" without a `fix` pass is not finished.
 
 It changes no grade: passed stays criterion 6, and the ladder counts passed. A ranking with skills (criteria 21 and 40) counts only runs that passed and followed; every report with skills shows passed but not followed in a column of its own. The one-ticket trial judges its handoff runs by this flag.
 
