@@ -59,6 +59,8 @@ public static partial class WorkflowFollowed
             {
                 reviews.Add(new Review(kind) { IsLeftNotClean = !isClean });
             }
+
+            reviews[^1].IsLeftNotClean &= !pass.IsFixConfirmed;
         }
 
         return reviews;

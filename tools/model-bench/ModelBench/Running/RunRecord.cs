@@ -80,6 +80,8 @@ public sealed class RunRecord(string runFolder) : IDisposable
 
     public void AddAskedReview(ReviewPass pass) => _askedReviews.Add(pass);
 
+    public void ConfirmFix() => _askedReviews[^1] = _askedReviews[^1] with { IsFixConfirmed = true };
+
     public IReadOnlyList<ReviewPass> ReadReviews(ReviewMethod method) =>
         [.. method == ReviewMethod.Handoff ? _askedReviews : _writerReviews];
 
