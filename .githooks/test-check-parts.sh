@@ -17,6 +17,7 @@ print_test_classes() {
 
 run_part rest
 expect_pass 'the rest'
+ran '^msbuild .*-p:RunAnalyzers=true'
 [ "$(wc -l <"$HOOK_LOG")" -eq 5 ] || fail 'the rest: want every hook test'
 [ -f "$UV_MARK" ] || fail 'the rest: want the Python tests'
 ran '^test .* --filter-not-class ModelBench\.\* Toolshed\.\* --ignore-exit-code 8$'
@@ -24,16 +25,19 @@ expect_not_recorded 'the rest'
 
 run_part bench-builds
 expect_pass 'the bench builds'
+ran '^msbuild .*-p:RunAnalyzers=false'
 bench_build_classes=$(print_test_classes)
 [ -n "$bench_build_classes" ] || fail 'the bench builds: want only some classes'
 
 run_part bench-graders
 expect_pass 'the bench graders'
+ran '^msbuild .*-p:RunAnalyzers=false'
 bench_grader_classes=$(print_test_classes)
 [ -n "$bench_grader_classes" ] || fail 'the bench graders: want only some classes'
 
 run_part bench
 expect_pass 'the bench'
+ran '^msbuild .*-p:RunAnalyzers=false'
 [ "$(print_test_classes)" = "ModelBench.* Toolshed.* --filter-not-class $bench_build_classes $bench_grader_classes" ] ||
   fail 'the bench: want every other class of the model benchmark'
 [ ! -s "$HOOK_LOG" ] || fail 'the bench: hook tests ran'

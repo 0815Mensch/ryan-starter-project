@@ -13,10 +13,10 @@ bench_build_classes='
   ModelBench.Tests.SandboxCompilerTests
   ModelBench.Tests.SelfTestBuildTests
   ModelBench.Tests.ScreenTests
+  ModelBench.Tests.Finals*
 '
 bench_grader_classes='
   ModelBench.Tests.Grader*
-  ModelBench.Tests.Finals*
   ModelBench.Tests.ReviewTestTests
   ModelBench.Tests.SharedReviewTestTests
   ModelBench.Tests.SpecReviewTestTests
@@ -96,7 +96,12 @@ git diff --name-only --exit-code -- '**/packages.lock.json' || {
   echo 'Lock file out of date: commit the restored file' >&2
   exit 1
 }
-dotnet msbuild -p:Configuration=Release -v:q -nologo -clp:ErrorsOnly
+run_analyzers=true
+# The part rest, which CI never skips, builds the whole solution with them.
+case $part in
+  bench | bench-builds | bench-graders) run_analyzers=false ;;
+esac
+dotnet msbuild -p:Configuration=Release -p:RunAnalyzers=$run_analyzers -v:q -nologo -clp:ErrorsOnly
 hooks_failed=0
 for job in "$shell_tests" "$push_tests" "$merge_tests"; do
   wait "$job" || hooks_failed=1
