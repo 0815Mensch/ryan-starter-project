@@ -3252,7 +3252,7 @@ The runner needs no other change: it plans the cases from the ticket folders, co
 
 - [ ] **Step 1:** Failing tests: `Assert_review_cases_are_needed_for_the_review_tickets_only` now expects them of a ticket of every tier; `Assert_a_review_ticket_without_planted_specs_is_not_ready` covers one too.
 - [ ] **Step 2:** List the 15 names. Run the tests and `-- --self-test --builds local`. Expected: 15 tickets `Ready`.
-- [ ] **Step 3:** README: every place that names the four review tickets or their counts (12 cases, 36 reviews, 24 planted defects, at most 4) gives 15 tickets, 45 cases, 135 reviews, 90 planted defects, at most 17.
+- [ ] **Step 3:** README: every place that names the four review tickets or their counts (12 cases, 36 reviews, 24 planted defects, at most 4) gives 15 tickets, 45 cases, 135 reviews, 90 planted defects, at most 17. Also rewrite points 4 and 5 of "Test the tickets" ("and any other with ...") and the sentence "Any other ticket without any such file has no spec cases and can still be `Ready`": every ticket needs both sets of cases.
 - [ ] **Step 4:** `sh .githooks/check` passes; commit `<KEY> Model benchmark: the self-test asks the review cases of every ticket`.
 
 **Review Focus**
