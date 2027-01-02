@@ -6,7 +6,7 @@ public sealed class WordForWordTests : IDisposable
 
     private static readonly string[] LimitFix = [$"--- {LimitFile}", "-int limit = 3;", "+int limit = 5;"];
 
-    private readonly ReviewedRepository _repository = new ReviewedRepository();
+    private readonly ReviewedRepository _repository = ReviewedRepository.Create();
 
     public static TheoryData<string> OtherContents =>
     [
@@ -156,6 +156,28 @@ public sealed class WordForWordTests : IDisposable
     public void Assert_a_new_file_is_not_word_for_word(string path)
     {
         _repository.Write(path, "int limit = 5;\n");
+        FixFee(ReviewedRepository.FeeAsFixed);
+
+        Assert.IsType<FixVerdict.Refused>(Check(ReviewedRepository.Review(Fix())));
+    }
+
+    [Fact]
+    public void Assert_a_deleted_file_is_not_word_for_word()
+    {
+        _repository.Write(LimitFile, "int limit = 3;\n");
+        _repository.Commit();
+        File.Delete(Path.Combine(_repository.Folder, LimitFile));
+        FixFee(ReviewedRepository.FeeAsFixed);
+
+        Assert.IsType<FixVerdict.Refused>(Check(ReviewedRepository.Review(Fix())));
+    }
+
+    [Fact]
+    public void Assert_a_renamed_file_is_not_word_for_word()
+    {
+        _repository.Write(LimitFile, "int limit = 3;\n");
+        _repository.Commit();
+        File.Move(Path.Combine(_repository.Folder, LimitFile), Path.Combine(_repository.Folder, "src/Cap.cs"));
         FixFee(ReviewedRepository.FeeAsFixed);
 
         Assert.IsType<FixVerdict.Refused>(Check(ReviewedRepository.Review(Fix())));

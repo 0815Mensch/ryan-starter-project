@@ -61,7 +61,6 @@ internal static class WordForWord
             .ToDictionary(pair => pair[1], pair => ReadChange(pair[0], pair[1]), StringComparer.Ordinal);
     }
 
-    // An entry of git's raw diff: ":100644 100644 <old id> <new id> M".
     private static ChangedFile ReadChange(string entry, string path) =>
         entry.TrimStart(':').Split(' ') is [string mode, string newMode, string oldId, string newId, ModifiedStatus]
         && mode == newMode

@@ -2,7 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace Tools;
 
-// Reads the reply form of the review-pass skill; whatever does not fit it refuses the whole review.
 internal static partial class ReviewProposals
 {
     private const string DiffInfo = "diff";

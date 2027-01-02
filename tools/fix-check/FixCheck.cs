@@ -2,7 +2,7 @@
 #:property RestoreLockedMode=true
 #:property UsesSharedTools=true
 #:property SharedHash=0eaa0a47e702
-#:property ToolHash=83c84a249a60
+#:property ToolHash=3a13c134bf13
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;

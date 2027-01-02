@@ -11,16 +11,20 @@ internal sealed class ReviewedRepository : IDisposable
     public static readonly string[] FeeFix =
         [$"--- {FeeFile}", " {", "-    return amount * 2;", "+    return amount * 3;", " }"];
 
-    public ReviewedRepository()
-    {
-        Folder = Directory.CreateTempSubdirectory("reviewed-").FullName;
-        GitProgram.Succeed(Folder, "init", "--quiet");
-        GitProgram.Succeed(Folder, "config", "core.autocrlf", "false");
-        Write(FeeFile, FeeAsReviewed);
-        Commit();
-    }
+    private ReviewedRepository(string folder) => Folder = folder;
 
     public string Folder { get; }
+
+    public static ReviewedRepository Create()
+    {
+        string folder = Directory.CreateTempSubdirectory("reviewed-").FullName;
+        GitProgram.Succeed(folder, "init", "--quiet");
+        GitProgram.Succeed(folder, "config", "core.autocrlf", "false");
+        ReviewedRepository repository = new ReviewedRepository(folder);
+        repository.Write(FeeFile, FeeAsReviewed);
+        repository.Commit();
+        return repository;
+    }
 
     public static string Review(params string[] findings) =>
         $"Findings:\n{string.Join('\n', findings)}\n\nSet aside: none\nVerdict: Not clean\n";

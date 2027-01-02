@@ -5,7 +5,7 @@ public sealed class FixCheckTests : IDisposable
     private const string ToolFile = "fix-check/FixCheck.cs";
     private const string ReviewFile = "review.md";
 
-    private readonly ReviewedRepository _repository = new ReviewedRepository();
+    private readonly ReviewedRepository _repository = ReviewedRepository.Create();
 
     public void Dispose() => _repository.Dispose();
 
