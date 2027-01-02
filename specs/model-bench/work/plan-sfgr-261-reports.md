@@ -201,7 +201,8 @@ repeat 1 to 3. `ReadDecidingAsync` and `FinishAsync` share one "stored and curre
 - [ ] Run the whole test project. Expect PASS.
 - [ ] README: the option row `--repeats` (every test, with or without `--ticket`, usually 3); "The ladder" (with
   fewer than 3 repeats tier 1 alone, no pass or stop, no fallback; further repeats decide nothing); the review
-  test's row under "Runs without skills" (as many reviews as `--repeats` says).
+  test's row under "Runs without skills" (as many reviews as `--repeats` says), and the same "3 times" in the text
+  of "The review test" and "The spec review test".
 - [ ] Commit: `SFGR-261: every test takes --repeats`.
 
 ### Task 5: Every leaderboard counts further repeats, each ticket weighing as 3
@@ -256,7 +257,8 @@ review leaderboards that has a row with a further repeat.
 - [ ] Run the whole test project. Expect PASS.
 - [ ] README: the writing and spec leaderboard paragraphs and their `Rank` and runs rows (further repeats count,
   each ticket weighing as 3 runs; a rank needs repeats 1 to 3), and the review test's "Further repeats" paragraph
-  (`--repeats`, with or without `--ticket`).
+  (`--repeats`, with or without `--ticket`); the rows `Score of counted runs` and `Mean score` (weighted with
+  further repeats).
 - [ ] Commit: `SFGR-261: every leaderboard counts further repeats`.
 
 ### Task 6: A review of a review test is one session without subagents
@@ -287,7 +289,7 @@ change to `SkillSet.WithoutSubagents`, the `DoesNotContain` ones too, else they 
 - [ ] Run the whole test project. Expect PASS.
 - [ ] The writing and spec tests need no change: their reviewers are part of a run, with the run's limits, and a
   handoff reviewer already has no subagent tool. Name that in the PR.
-- [ ] README: the rows `--max-turns` and the bullet "The limits hold for the whole run" (a review of a review test
+- [ ] README: the row `--max-turns` and the bullet "The limits hold for the whole run" (a review of a review test
   is one session with the limits of one), and the review test's bullet on the with-skills folder (no subagent tool).
 - [ ] `specs/model-bench/work/rules.md`, rule 47, "Trial sessions": the start checks of both review tests try the
   mode with skills without subagents, no longer the continuous one.
