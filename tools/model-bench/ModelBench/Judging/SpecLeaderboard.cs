@@ -20,7 +20,6 @@ public static class SpecLeaderboard
         Row[] rows =
         [
             .. current
-                .Where(run => run.Repeat <= Ladder.RunsPerTicket)
                 .GroupBy(run => new RowKey(run.Setup, run.Place, run.Key.Shared))
                 .Select(group => SumRow(group.Key, [.. group], scores, runsPerSetup))
                 .OrderBy(row => row.Key.Setup, StringComparer.Ordinal)
@@ -29,27 +28,42 @@ public static class SpecLeaderboard
         ];
         return rows.Length == 0
             ? ""
-            : string.Join(
-                "\n\n",
-                Heading,
-                FormatTable(Headers, Rank(rows, runsPerSetup)),
-                SayApprovedMean(inputs));
+            : string.Join("\n\n", [Heading, .. WriteTable(rows, runsPerSetup), SayApprovedMean(inputs)]);
+    }
+
+    private static string[] WriteTable(Row[] rows, int runsPerSetup)
+    {
+        string table = FormatTable(Headers, Rank(rows, runsPerSetup));
+        return Array.Exists(rows, row => row.Runs > row.Deciding)
+            ? [table, RepeatWeighing.Note("ticket as 3 runs")]
+            : [table];
     }
 
     private static Row SumRow(
         RowKey key,
         SpecResult[] runs,
         Dictionary<SpecResult, SpecRunScore> scores,
-        int runsPerSetup) =>
-        new Row(
+        int runsPerSetup)
+    {
+        Func<SpecResult, decimal> weigh = RepeatWeighing.WeighBy(runs, run => run.Ticket);
+        return new Row(
             key,
             Runs: runs.Length,
             RunsDue: runsPerSetup,
-            NotScored: runs.Count(run => run.Reason == FailReason.None && !scores.ContainsKey(run)),
+            NotScored: runs.Count(run => NeedsScore(run) && !scores.ContainsKey(run)),
             Points: JudgedScore.RoundSum(runs
                 .Where(run => run.HasFinishedSpecReview && scores.ContainsKey(run))
-                .Sum(run => scores[run].Spec.Mean)),
-            Tokens: runs.SelectMany(run => run.Usage).Sum(usage => usage.Tokens.CountAll()));
+                .Sum(run => weigh(run) * scores[run].Spec.Mean)),
+            Tokens: runs.Sum(CountTokens))
+        {
+            Deciding = runs.Count(run => Ladder.IsDeciding(run.Repeat)),
+            TieTokens = JudgedScore.RoundSum(runs.Sum(run => weigh(run) * CountTokens(run))),
+        };
+    }
+
+    private static long CountTokens(SpecResult run) => run.Usage.Sum(usage => usage.Tokens.CountAll());
+
+    internal static bool NeedsScore(SpecResult run) => run.Reason == FailReason.None && run.HasFinishedSpecReview;
 
     private static string[][] Rank(IReadOnlyList<Row> byName, int runsPerSetup)
     {
@@ -58,7 +72,7 @@ public static class SpecLeaderboard
         [
             .. ScoreTies.Split(isRanked[true], row => row.Points, runsPerSetup)
                 .SelectMany(tied => tied
-                    .OrderBy(row => row.Tokens)
+                    .OrderBy(row => row.TieTokens)
                     .ThenBy(row => row.Key.Setup, StringComparer.Ordinal)
                     .ThenBy(row => row.Key.Place)
                     .ThenBy(row => row.Key.Shared, StringComparer.Ordinal))
@@ -74,7 +88,7 @@ public static class SpecLeaderboard
         Name(row.Key.Place),
         meanScore,
         FormatTokens(row.Tokens / row.Runs),
-        $"{Format(row.Runs)} of {Format(row.RunsDue)}",
+        row.FormatRuns(),
         Format(row.NotScored),
         ShortKey(row.Key.Shared),
     ];
@@ -87,7 +101,17 @@ public static class SpecLeaderboard
 
     private sealed record Row(RowKey Key, int Runs, int RunsDue, int NotScored, decimal Points, long Tokens)
     {
-        public bool IsRanked => Runs == RunsDue && NotScored == 0;
+        public int Deciding { get; init; }
+
+        public decimal TieTokens { get; init; }
+
+        public bool IsRanked => Deciding == RunsDue && NotScored == 0;
+
+        public string FormatRuns()
+        {
+            string made = $"{Format(Deciding)} of {Format(RunsDue)}";
+            return Runs == Deciding ? made : $"{made}, +{Format(Runs - Deciding)}";
+        }
 
         public string FormatMeanScore() =>
             (Points / RunsDue).ToString("0.00", CultureInfo.InvariantCulture);

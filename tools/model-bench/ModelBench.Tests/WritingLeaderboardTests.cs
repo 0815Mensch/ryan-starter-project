@@ -6,7 +6,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class WritingLeaderboardTests
+public sealed partial class WritingLeaderboardTests
 {
     private const string Haiku = "haiku@low+skills";
 
@@ -15,24 +15,6 @@ public sealed class WritingLeaderboardTests
     private const string Opus = "opus@low+skills";
 
     private const string TicketKey = "ticket-key";
-
-    [Fact]
-    public void Assert_setups_are_ordered_by_counted_runs_then_tokens_over_those_runs()
-    {
-        RunResult[] fewer = [.. Tier(1, Haiku, passed: 6)];
-        RunResult[] dearer = [.. Tier(1, Opus, passed: 7).Select(run => Using(run, input: 900))];
-        RunResult[] cheaper =
-        [
-            .. Tier(1, Sonnet, passed: 7).Select(run => Using(run, input: run.IsPassed ? 200 : 90_000)),
-        ];
-
-        string board = Write([.. fewer, .. dearer, .. cheaper]);
-
-        Assert.Equal([Sonnet, Opus, Haiku], Read(board, "Setup"));
-        Assert.Equal(["1", "2", "3"], Read(board, "Rank"));
-        Assert.Equal(["7 of 9", "7 of 9", "6 of 9"], Read(board, "Counted runs"));
-        Assert.Equal(["200", "900", "0"], Read(board, "Tokens per counted run"));
-    }
 
     [Fact]
     public void Assert_setups_with_equal_counted_runs_are_ordered_by_the_score_of_those_runs()
@@ -144,35 +126,6 @@ public sealed class WritingLeaderboardTests
     }
 
     [Fact]
-    public void Assert_setups_with_equal_counted_runs_and_tokens_are_ordered_by_name()
-    {
-        string board = Write([.. Tier(1, Sonnet, passed: 7), .. Tier(1, Haiku, passed: 7)]);
-
-        Assert.Equal([Haiku, Sonnet], Read(board, "Setup"));
-    }
-
-    [Fact]
-    public void Assert_the_tokens_of_every_role_and_kind_are_added_up()
-    {
-        TokenCount tokens = TokenCount.Zero with { Input = 1, Output = 20, CacheWrite = 300, CacheRead = 4000 };
-        RunResult[] runs =
-        [
-            .. Tier(1, Haiku, passed: 7).Select(run => run with
-            {
-                Usage =
-                [
-                    new RoleUsage(Role.Writer, "writer", tokens),
-                    new RoleUsage(Role.Reviewer, "reviewer", tokens),
-                ],
-            }),
-        ];
-
-        string board = Write(runs);
-
-        Assert.Equal(["8,642"], Read(board, "Tokens per counted run"));
-    }
-
-    [Fact]
     public void Assert_a_passed_run_that_did_not_follow_is_not_counted_with_skills()
     {
         RunResult[] runs = [.. Tier(1, Haiku, passed: 7)];
@@ -206,16 +159,6 @@ public sealed class WritingLeaderboardTests
     }
 
     [Fact]
-    public void Assert_a_repeat_above_3_adds_nothing()
-    {
-        RunResult[] runs = [.. Tier(1, Haiku, passed: 7)];
-
-        string board = Write([.. runs, runs[0] with { Repeat = 4 }]);
-
-        Assert.Equal(["7 of 9"], Read(board, "Counted runs"));
-    }
-
-    [Fact]
     public void Assert_a_setup_with_an_unfinished_ladder_gets_no_rank()
     {
         RunResult[] finished = [.. Tier(1, Haiku, passed: 1)];
@@ -228,7 +171,7 @@ public sealed class WritingLeaderboardTests
         Assert.Equal(["1", "-", "-"], Read(board, "Rank"));
         Assert.Equal(["1 of 9", "17 of 17", "0 of 0"], Read(board, "Counted runs"));
         Assert.Equal(["0", "1", "0"], Read(board, "Highest tier passed"));
-        Assert.Equal("-", Read(board, "Tokens per counted run")[2]);
+        Assert.Equal("-", Read(board, "Tokens per run")[2]);
     }
 
     [Fact]

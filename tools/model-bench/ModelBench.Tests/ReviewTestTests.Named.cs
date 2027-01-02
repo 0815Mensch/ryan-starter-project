@@ -34,7 +34,8 @@ public sealed partial class ReviewTestTests
     [Theory]
     [InlineData("--ticket", Second, ReviewsOfAModel)]
     [InlineData("--repeats", "3", 4 * ReviewsOfAModel)]
-    public async Task Assert_a_case_is_reviewed_3_times_with_only_one_of_the_options(
+    [InlineData("--repeats", "2", 4 * 2 * Cases)]
+    public async Task Assert_a_call_with_only_one_of_the_options_reviews_each_case(
         string name,
         string value,
         int reviews)
@@ -49,7 +50,6 @@ public sealed partial class ReviewTestTests
     }
 
     [Theory]
-    [InlineData("--repeats needs --ticket", "--repeats", "2")]
     [InlineData("--ticket needs one of:", "--ticket", "9-9-unknown")]
     [InlineData("no case of this test: 1-2-second", "--ticket", Second)]
     public async Task Assert_a_review_test_that_cannot_be_made_is_refused_before_any_session(

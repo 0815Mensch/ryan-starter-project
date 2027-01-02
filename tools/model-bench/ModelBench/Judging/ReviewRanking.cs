@@ -14,7 +14,15 @@ internal static class ReviewRanking
 
     private const int ComparedPlaces = 6;
 
-    public static string FormatLeaderboard(IReadOnlyList<ReviewRow> byName, int reviewsDue) => FormatTable(
+    public static string FormatLeaderboard(IReadOnlyList<ReviewRow> byName, int reviewsDue)
+    {
+        string table = FormatRanked(byName, reviewsDue);
+        bool hasFurther = RepeatWeighing.HasFurther(
+            byName.SelectMany(row => row.Reviews).Select(judged => judged.Review.Repeat));
+        return hasFurther ? $"{table}\n\n{RepeatWeighing.Note("case as 3 reviews")}" : table;
+    }
+
+    private static string FormatRanked(IReadOnlyList<ReviewRow> byName, int reviewsDue) => FormatTable(
         [
             new Column<Standing>("Rank", line => line.RankCell),
             new Column<Standing>("Score", line => line.ScoreCell),
@@ -65,12 +73,8 @@ internal static class ReviewRanking
             byName.ToLookup(row => CountOfDueRepeats(row) == reviewsDue && row.Figures.Unjudged == 0);
         return
         [
-            .. isRanked[true]
-                .OrderByDescending(Score)
-                .ThenBy(row => SumPerCase(row, judged => judged.IsRejected ? 1 : 0))
-                .ThenBy(row => SumPerCase(row, judged => judged.IsFailed ? 1 : 0))
-                .ThenBy(row => SumPerCase(row, judged => judged.UnmatchedCount))
-                .ThenBy(row => SumPerCase(row, CountTokens))
+            .. ScoreTies.Split(isRanked[true], Score, count: 1)
+                .SelectMany(OrderTied)
                 .Select((row, index) => new Standing(
                     row,
                     RankCell: Format(index + 1),
@@ -78,6 +82,12 @@ internal static class ReviewRanking
             .. isRanked[false].Select(row => new Standing(row, RankCell: NoValue, ScoreCell: NoValue)),
         ];
     }
+
+    private static IEnumerable<ReviewRow> OrderTied(IEnumerable<ReviewRow> tied) => tied
+        .OrderBy(row => SumPerCase(row, judged => judged.IsRejected ? 1 : 0))
+        .ThenBy(row => SumPerCase(row, judged => judged.IsFailed ? 1 : 0))
+        .ThenBy(row => SumPerCase(row, judged => judged.UnmatchedCount))
+        .ThenBy(row => SumPerCase(row, CountTokens));
 
     private static long CountMeanTokens(ReviewRow row) => (long)row.Reviews.Sum(CountTokens) / row.Reviews.Count;
 
@@ -89,7 +99,7 @@ internal static class ReviewRanking
             .Sum(ofCase => ofCase.Sum(count) * ReviewRuns.Repeats / ofCase.Count()),
         ComparedPlaces);
 
-    private static decimal CountPoints(JudgedReview judged) => judged switch
+    internal static decimal CountPoints(JudgedReview judged) => judged switch
     {
         { IsRejected: true } => -1,
         { IsPlanted: true, HasFound: true, Review.Verdict: ReviewVerdict.Clean } => PointsFoundButClean,

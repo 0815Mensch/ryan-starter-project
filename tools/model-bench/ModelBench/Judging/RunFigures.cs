@@ -24,7 +24,10 @@ internal static class RunFigures
             .Select(group => $"{group.Key} {Format(group.Count())}"));
 
     public static string FormatMeanMinutes(IReadOnlyList<RunResult> runs) =>
-        TimeSpan.FromTicks((long)runs.Average(run => run.WallTime.Ticks))
+        FormatMeanMinutes(runs.Select(run => run.WallTime));
+
+    public static string FormatMeanMinutes(IEnumerable<TimeSpan> times) =>
+        TimeSpan.FromTicks((long)times.Average(time => time.Ticks))
             .TotalMinutes.ToString("0.0", CultureInfo.InvariantCulture);
 
     public static string CountTurns(IReadOnlyList<RunResult> runs) => Format(runs.Sum(run => run.ServerRequests));

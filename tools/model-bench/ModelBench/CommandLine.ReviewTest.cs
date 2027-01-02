@@ -10,7 +10,6 @@ public sealed partial class CommandLine
     private async Task<ExitCode> RunReviewTestAsync(ReviewTestKind kind, ReviewCall call, RepositoryFiles files)
     {
         RunCommand command = ParseArguments(call.Options, files);
-        ThrowIfRepeatsWithoutTicket(command);
         call.ThrowIfNotPossibleIn(command.Builds);
         RunOptions options = CreateOptions(command, files);
         Ticket[] tickets = SelectReviewTickets(kind, command, files);
@@ -39,15 +38,6 @@ public sealed partial class CommandLine
         };
         ReviewTestResult result = await kind.RunAsync(bench, call.Reviewers);
         return result is ReviewTestResult.Done ? ExitCode.Done : ExitCode.Stopped;
-    }
-
-    private static void ThrowIfRepeatsWithoutTicket(RunCommand command)
-    {
-        if (HasRepeatsWithoutTicket(command))
-        {
-            throw new FormatException(
-                $"--repeats needs --ticket: every ticket's cases are reviewed {UsualRepeats} times.");
-        }
     }
 
     private static Ticket[] SelectReviewTickets(ReviewTestKind kind, RunCommand command, RepositoryFiles files)

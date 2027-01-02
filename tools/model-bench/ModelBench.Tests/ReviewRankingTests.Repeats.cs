@@ -110,6 +110,47 @@ public sealed partial class ReviewRankingTests
         Assert.Equal(["6 of 6, +1"], ReportColumns.Read(report, "Reviews"));
     }
 
+    [Fact]
+    public void Assert_scores_within_0_3_tie_in_both_review_leaderboards()
+    {
+        ReviewResult[] reviews =
+        [
+            .. CreateReviews(
+                "haiku@low+skills", tokens: 100, Found, Found, Found, Found, Found, Quiet, Quiet, Quiet),
+            .. CreateReviews(
+                "sonnet@low+skills", tokens: 0, Found, Found, Found, Found, RatedTooLow, Quiet, Quiet, Quiet),
+            .. CreateReviews(
+                "opus@low+skills", tokens: 0, Found, Found, Found, RatedTooLow, RatedTooLow, Quiet, Quiet, Quiet),
+        ];
+
+        string report = Write(reviews, specReviews: [.. reviews.Select(review => review with { IsOfSpec = true })]);
+
+        string spec = report[report.IndexOf(SpecPart, StringComparison.Ordinal)..];
+        string[] order = ["sonnet@low+skills", "haiku@low+skills", "opus@low+skills"];
+        Assert.Equal(order, ReportColumns.Read(report, "Setup"));
+        Assert.Equal(order, ReportColumns.Read(spec, "Setup"));
+        Assert.Equal(["2.7", "3.0", "2.4"], ReportColumns.Read(report, "Score"));
+        Assert.Equal(["2.7", "3.0", "2.4"], ReportColumns.Read(spec, "Score"));
+    }
+
+    [Fact]
+    public void Assert_a_further_review_brings_the_note()
+    {
+        const string note = "Rows with further repeats: order, score and tie tokens weigh each case as 3 reviews";
+        ReviewResult[] further =
+        [
+            .. CreateReviews("haiku@low+skills", tokens: 0, Found, Found, Found, Quiet, Quiet, Quiet, Quiet),
+        ];
+
+        string report = Write(further, specReviews: [.. further.Select(review => review with { IsOfSpec = true })]);
+        string usual = Write(further[..^1]);
+
+        string[] parts = report.Split(SpecPart);
+        Assert.Contains(note, parts[0], StringComparison.Ordinal);
+        Assert.Contains(note, parts[1], StringComparison.Ordinal);
+        Assert.DoesNotContain(note, usual, StringComparison.Ordinal);
+    }
+
     private static void AssertRanksAhead(Answer[] ahead, Answer[] behind, string score)
     {
         string report = Write(

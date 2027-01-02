@@ -20,27 +20,27 @@ public sealed class SetupRuns(RepeatedRuns runs, TextWriter output)
         return true;
     }
 
-    public async Task<bool> ClimbAsync(IReadOnlyList<Setup> setups, IReadOnlyList<Ticket> tickets)
+    public async Task<bool> ClimbAsync(IReadOnlyList<Setup> setups, IReadOnlyList<Ticket> tickets, int repeats)
     {
         Ladder ladder = new Ladder(runs, tickets, output);
         bool isEveryClimbDone = true;
         foreach (Setup setup in setups)
         {
-            LadderResult result = await ClimbWithFallbackAsync(ladder, setup);
+            LadderResult result = await ClimbWithFallbackAsync(ladder, setup, repeats);
             if (result is Interrupted)
             {
                 return false;
             }
 
-            isEveryClimbDone &= result is Climbed;
+            isEveryClimbDone &= result is Climbed or Undecided;
         }
 
         return isEveryClimbDone;
     }
 
-    private async Task<LadderResult> ClimbWithFallbackAsync(Ladder ladder, Setup setup)
+    private async Task<LadderResult> ClimbWithFallbackAsync(Ladder ladder, Setup setup, int repeats)
     {
-        LadderResult result = await ClimbOneAsync(ladder, setup);
+        LadderResult result = await ClimbOneAsync(ladder, setup, repeats);
         if (result is not Climbed climbed || !setup.UsesSkills || !Fallback.IsDue(climbed.Passed, climbed.Runs))
         {
             return result;
@@ -49,12 +49,12 @@ public sealed class SetupRuns(RepeatedRuns runs, TextWriter output)
         Setup unskilled = setup.WithoutSkills();
         string refusal = unskilled.RefuseUnbuilt();
         await output.WriteLineAsync(FallbackNotes.Say(setup, refusal));
-        return refusal.Length == 0 ? await ClimbOneAsync(ladder, unskilled) : result;
+        return refusal.Length == 0 ? await ClimbOneAsync(ladder, unskilled, repeats) : result;
     }
 
-    private async Task<LadderResult> ClimbOneAsync(Ladder ladder, Setup setup)
+    private async Task<LadderResult> ClimbOneAsync(Ladder ladder, Setup setup, int repeats)
     {
-        LadderResult result = await ladder.RunAsync(setup);
+        LadderResult result = await ladder.RunAsync(setup, repeats);
         await output.WriteLineAsync($"{setup.FolderName}: {result.Summary}");
         return result;
     }

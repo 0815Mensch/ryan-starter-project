@@ -5,7 +5,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class SpecLeaderboardTests : IDisposable
+public sealed partial class SpecLeaderboardTests : IDisposable
 {
     private const string Heading = "### Spec leaderboard";
 
@@ -160,18 +160,17 @@ public sealed class SpecLeaderboardTests : IDisposable
     }
 
     [Fact]
-    public async Task Assert_a_further_repeat_adds_nothing()
+    public async Task Assert_a_run_that_counts_0_needs_no_score_for_a_rank()
     {
-        AddRuns(Haiku, points: 2, count: Repeats);
-        AddRun(Haiku, repeat: 4, points: 5, run => SetTokens(run, TokenCount.Zero with { Output = 900 }));
+        AddRuns(Haiku, points: 5, count: 2);
         await _scoring.RunCommandAsync("--judge");
+        AddRun(Haiku, repeat: 3, points: 3, run => run with { HasFinishedSpecReview = false });
 
         string board = await ReadLeaderboardAsync();
 
         Assert.Equal(["1"], ReportColumns.Read(board, "Rank"));
-        Assert.Equal(["2.00"], ReportColumns.Read(board, "Mean score"));
-        Assert.Equal(["3 of 3"], ReportColumns.Read(board, "Runs"));
-        Assert.Equal(["0"], ReportColumns.Read(board, "Tokens per run"));
+        Assert.Equal(["3.33"], ReportColumns.Read(board, "Mean score"));
+        Assert.Equal(["0"], ReportColumns.Read(board, "Specs not scored"));
     }
 
     [Fact]

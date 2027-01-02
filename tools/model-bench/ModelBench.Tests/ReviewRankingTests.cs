@@ -106,7 +106,8 @@ public sealed partial class ReviewRankingTests
             .. CreateReviews("sonnet@low", tokens: 0, Missed, Missed, Missed, Quiet, Quiet, Quiet),
         ]);
 
-        string apart = report[report.IndexOf(WithoutSkillsPart, StringComparison.Ordinal)..];
+        int start = report.IndexOf(WithoutSkillsPart, StringComparison.Ordinal);
+        string apart = report[start..report.IndexOf("## Planted defects", start, StringComparison.Ordinal)];
         Assert.Equal(["haiku@low+skills"], ReportColumns.Read(report, "Setup"));
         Assert.Equal(["1"], ReportColumns.Read(report, "Rank"));
         Assert.Equal(["haiku@low", "sonnet@low"], ReportColumns.Read(apart, "Setup"));
@@ -216,6 +217,33 @@ public sealed partial class ReviewRankingTests
         Assert.Equal(["3/3", "0/3"], ReportColumns.Read(report, "Found, rated too low"));
     }
 
+    [Fact]
+    public void Assert_the_review_leaderboards_show_minutes_and_judge()
+    {
+        ReviewResult[] reviews =
+        [
+            .. Time(CreateReviews("haiku@low+skills", tokens: 0, Found, AlarmWithFinding)),
+            .. Time(CreateReviews("sonnet@low+skills", tokens: 0, Missed, Quiet)),
+        ];
+        ReviewResult[] specReviews = [.. reviews.Select(review => review with { IsOfSpec = true })];
+        ReviewResult[] withoutSkills = [.. Time(CreateReviews("haiku@low", tokens: 0, Found, AlarmWithFinding))];
+
+        string report = Write([.. reviews, .. withoutSkills], specReviews);
+
+        string spec = report[report.IndexOf(SpecPart, StringComparison.Ordinal)..];
+        string apart = report[report.IndexOf(WithoutSkillsPart, StringComparison.Ordinal)..];
+        Assert.All([report, spec], part =>
+        {
+            Assert.Equal(["1.5", "1.5"], ReportColumns.Read(part, "Minutes per review"));
+            Assert.Equal(["judge-a, judge-b", "none"], ReportColumns.Read(part, "Judge"));
+        });
+        Assert.Equal(["1.5"], ReportColumns.Read(apart, "Minutes per review"));
+        Assert.Equal(["judge-a, judge-b"], ReportColumns.Read(apart, "Judge"));
+    }
+
+    private static IEnumerable<ReviewResult> Time(IEnumerable<ReviewResult> reviews) =>
+        reviews.Select((review, index) => review with { WallTime = TimeSpan.FromMinutes(index + 1) });
+
     private static IEnumerable<ReviewResult> CreateReviews(string setup, long tokens, params Answer[] answers) =>
         answers.Select((answer, index) => new ReviewResult(
             Ticket: MockRepository.TicketName,
@@ -258,7 +286,7 @@ public sealed partial class ReviewRankingTests
     private static FindingMatch CreateMatch(string finding, bool isMatch) => new FindingMatch(
         Finding: finding,
         DefectLine: MockRepository.PlantedLine,
-        JudgeModel: "judge",
+        JudgeModel: "judge-a",
         JudgeSession: "session",
         IsMatch: isMatch);
 
@@ -266,7 +294,7 @@ public sealed partial class ReviewRankingTests
         Finding: finding,
         CaseKey: CleanCase,
         RulesHash: CodeChange.HashText(""),
-        JudgeModel: "judge",
+        JudgeModel: "judge-b",
         JudgeSession: "session",
         Validity: FindingValidity.Invented);
 

@@ -183,14 +183,16 @@ public sealed class CleanChecks(IReadOnlyList<FindingCheck> stored)
     public static CleanChecks Read(string resultsFolder) =>
         new CleanChecks(new CheckStore(resultsFolder).ReadAll());
 
-    public FindingValidity Find(ReviewResult review, string finding)
-    {
-        FindingCheck? check = stored.FirstOrDefault(found =>
-            found.Finding == finding
-            && found.CaseKey == review.Key.Ticket
-            && found.RulesHash == CodeChange.HashText(review.JudgedBy));
-        return check?.Validity ?? FindingValidity.Unchecked;
-    }
+    public FindingValidity Find(ReviewResult review, string finding) =>
+        FindCheck(review, finding)?.Validity ?? FindingValidity.Unchecked;
+
+    public IEnumerable<string> FindJudgeModels(ReviewResult review, IEnumerable<string> findings) =>
+        findings.Select(finding => FindCheck(review, finding)?.JudgeModel).OfType<string>();
+
+    private FindingCheck? FindCheck(ReviewResult review, string finding) => stored.FirstOrDefault(found =>
+        found.Finding == finding
+        && found.CaseKey == review.Key.Ticket
+        && found.RulesHash == CodeChange.HashText(review.JudgedBy));
 }
 
 public enum FindingValidity

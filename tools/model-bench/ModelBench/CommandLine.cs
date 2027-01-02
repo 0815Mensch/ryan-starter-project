@@ -73,8 +73,7 @@ public sealed partial class CommandLine(
           {LaunchCheck.Option}         print the hashes of what Claude Code sends first, to compare computers
           --ticket <name>        a folder of tools/model-bench/tickets, once for each ticket; without it
                                  the setups climb the ticket tiers, and the review tests take every ticket
-          --repeats <n>          runs or reviews of each ticket given with --ticket, and of
-                                 --spec-test, usually {UsualRepeats}
+          --repeats <n>          runs or reviews of each ticket or case, usually {UsualRepeats}
           --max-turns <n>        turns of a session, usually {UsualLimits.Turns}
           --session-minutes <n>  time of a session, usually {UsualLimits.SessionMinutes}
           --build-minutes <n>    time of a build or test run, usually {UsualLimits.BuildMinutes}
@@ -298,7 +297,7 @@ public sealed partial class CommandLine(
         SetupRuns runs = new SetupRuns(repeated, _output);
         bool isDone = named.Length > 0
             ? await runs.RunNamedAsync(command.Setups, named, command.Repeats)
-            : await runs.ClimbAsync(command.Setups, Ticket.ReadAll(files.BenchFolder));
+            : await runs.ClimbAsync(command.Setups, Ticket.ReadAll(files.BenchFolder), command.Repeats);
         return isDone ? ExitCode.Done : ExitCode.Stopped;
     }
 

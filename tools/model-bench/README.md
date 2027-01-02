@@ -18,8 +18,8 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--wrappers-skills <list>`, `--models <list>` | Runs [the screen](#the-screen), with no setup. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken | Runs the setups |
 | `--finals <list>`, `--models <list>` | Runs [the finals](#the-finals), with no setup. Takes the same other options as the screen. One of `--wrappers-skills` and `--finals` a call | Runs the setups |
 | `--ticket <name>` | A folder of `tools/model-bench/tickets/`; give it once for each ticket. Each setup runs each of them, outside the ladder. [The review test](#the-review-test) and [the spec review test](#the-spec-review-test) take only their cases | The setups climb [the ladder](#the-ladder); both review tests take every ticket with cases |
-| `--repeats <n>` | Runs of each setup on a named ticket, or of [the spec test](#the-spec-test), or reviews of each case of a named ticket in both review tests | 3; another number is refused without `--ticket`, except for the spec test |
-| `--max-turns <n>` | Turns of a session. [With skills](#with-skills) a whole run has 6 times as many | 200 |
+| `--repeats <n>` | Runs of each setup on each ticket, in [the ladder](#the-ladder), on named tickets and in [the spec test](#the-spec-test), or reviews of each case in both review tests, with or without `--ticket` | 3 |
+| `--max-turns <n>` | Turns of a session. [With skills](#with-skills) a whole run has 6 times as many; a review of [a review test](#the-review-test) stays one session | 200 |
 | `--session-minutes <n>` | Time of a session. With skills a whole run has 4 times as much | 60 |
 | `--build-minutes <n>` | Time of each of the two builds that grade a run, and of the check before a review | 10 |
 | `--builds <place>` | Where those builds run: `sandbox`, [in Docker Sandboxes](#builds-in-the-sandbox), `bwrap`, [in bubblewrap](#builds-in-bubblewrap), or `local`, on this computer | `sandbox` |
@@ -60,6 +60,8 @@ A stored spec is not made again while nothing it depends on has changed, as [a r
 
 Without `--ticket`, each setup climbs on its own: the tiers 1 to 5 in order, each with its 3 tickets that have a `reference.diff`, 3 runs of each. A tier passes with at least 8 of its 9 runs. All 9 are made, and the setup stops after the first tier that does not pass. A stored run that is still current counts and is not run again.
 
+With `--repeats` above 3, each tier makes that many runs of each ticket, and repeats 1 to 3 alone decide the pass, the stop and the fallback. With fewer than 3, the setup runs tier 1 alone: no tier passes or stops it, and it has no fallback.
+
 The runner prints the passed runs of each tier and, at the end, the highest tier the setup passed (0 for none). A tier that does not have 3 such tickets halts the setup's climb with a message; the other setups still climb. A run that stores nothing ends the whole call.
 
 ## Runs without skills
@@ -71,7 +73,7 @@ The benchmark measures how this project works, so every run has [the skills](#wi
 | [The ladder](#the-ladder) | Fewer than 1 in 5 of the climb's runs passed | The ladder, in the same call. Runs on named tickets have no fallback |
 | [The screen](#the-screen) | None of a wrapper's and model's 4 runs passed | The 4 screen tickets, once, in the same call |
 | [The finals](#the-finals) | A finalist and model pass fewer than 1 in 5 of their runs by handoff, or by continuous worker | The screen tickets, 3 times, in the same call |
-| [The review test](#the-review-test) | A model's reviews find at most 17 of 90 planted defects, all judged | Every case 3 times, in the next call. Calls with `--ticket` have no fallback |
+| [The review test](#the-review-test) | A model's reviews find at most 17 of 90 planted defects, all judged | Every case, as many times as `--repeats` says, in the next call. Calls with `--ticket` have no fallback |
 
 Without skills a setup keeps its separate reviewer. A setup without one runs as one writer session and a fresh self-review session of the same model, so that it too has a fresh review.
 
@@ -153,7 +155,7 @@ With `+skills`, as in `haiku@low+skills`, the model works with this repository's
 - Its reviews are the workflow's own, inside the work. The bench review does not follow. In a handoff and a continuous run, `reviewing-work` says what happens to the Minor findings of a clean review, and the runner adds nothing.
 - The writer's last line is `READY` or `BLOCKED <what it needs>`, in a handoff also `REVIEW <kind>; <spec path>; <range>`. The brief is the only place that says so: the copy's `AGENTS.md` asks for no line of its own. The line is also read in another case, with markdown, a label (`Status: READY`), a few plain words around it, or more text after it. It is not read if the reply names two of the three, takes its `READY` back (`READY - not yet`) or puts it under a condition (`READY once the tests pass`). Whether `READY` is true is not read from it: the hidden tests and the reviews show that. The runner stores the last one of the run and answers no `BLOCKED`. The work is graded as always.
 - [Its shell may run more](#what-its-shell-may-run).
-- The limits hold for the whole run, all its sessions and subagents together: 6 times `--max-turns` and 4 times `--session-minutes`. Every request to the model counts as a turn. At the first request past the cap the runner stops the session. In [the review test](#the-review-test) this holds for each review with skills.
+- The limits hold for the whole run, all its sessions and subagents together: 6 times `--max-turns` and 4 times `--session-minutes`. Every request to the model counts as a turn. At the first request past the cap the runner stops the session. A review of [a review test](#the-review-test) or of [the spec review test](#the-spec-review-test) is no such run: it is one session, with `--max-turns` and `--session-minutes` as they are.
 - The runner stores the reviews of the run (`ReviewKinds`). In a handoff these are the kinds of the `REVIEW` lines that got a reviewer. In a continuous run it is the `Kind:` of each review subagent's prompt. For Claude Code, that is a prompt of an `Agent` call that names `review-pass`, if the call did not fail. For another wrapper, it is a first message of a conversation at the proxy that begins with `Read .claude/skills/review-pass/SKILL.md` (Pi's `Task:` may stand before it); there the same prompt counts once. A prompt without a `Kind:` is no review's. With each kind it stores the verdict of the pass (`ReviewVerdicts`): in a handoff from the reviewer's reply, for Claude Code from the `Agent` call's result or else from what the subagent said, for another wrapper from the answers in the review's conversation.
 - It also stores whether the run followed the workflow (`WorkflowFollowed`): its last reply is `READY`, it had the reviews of its size, each finished, and it kept the approved criteria. A change of under 200 changed lines, not counting tests and `.md` files, needs `combined`. A larger one needs `plan`, `code` with `security` (or, built in slices, two `combined`), and `final`; a smaller change that had these counts too. A review is finished when it ended clean, its `fix` passes included, or had 5 passes; a finding fixed without a `fix` pass leaves it not clean, unless the runner confirmed the fix as word for word. A run that ends `BLOCKED` on a review that is not clean after 5 passes needs only the reviews up to that one. The criteria are kept when `specs/<KEY>/spec.md`, as the run ends, still has every numbered checkbox line of the approved spec with the lines indented under it, in the same words; a ticked box, other line breaks, added criteria and changes to the rest of the file do not count, and one found only under `## Plan` is lost. The flag changes no grade and no ladder step.
 
@@ -319,12 +321,12 @@ The report is saved as `finals.md`. It shows what each ticket tests (as in the s
 
     dotnet run --project tools/model-bench/ModelBench -- --review-test haiku,sonnet
 
-Each model of the list reviews each [review case](#test-the-tickets) of every ticket that has them, 3 times with skills: 135 reviews of the 45 cases of the 15 tickets. With `--ticket`, given once for each ticket, it reviews only the cases of the named tickets, each as often as `--repeats` says, else 3 times; a named ticket that does not exist or has no such case is refused before any session. A review is a fresh session in a folder of its own. It sees neither the hidden tests nor what was planted. Nobody fixes anything, and no writer is asked. A Claude model may build and test.
+Each model of the list reviews each [review case](#test-the-tickets) of every ticket that has them, with skills, as many times as `--repeats` says, else 3: then 135 reviews of the 45 cases of the 15 tickets. With `--ticket`, given once for each ticket, it reviews only the cases of the named tickets; a named ticket that does not exist or has no such case is refused before any session. A review is a fresh session in a folder of its own. It sees neither the hidden tests nor what was planted. Nobody fixes anything, and no writer is asked. A Claude model may build and test.
 
-A model that [fails nearly everything](#runs-without-skills) also reviews every case 3 times without skills: its 135 reviews with skills find at most 17 of the 90 planted defects. That is known only once [`--judge`](#match-the-findings) has judged their findings, and a call that made a new review runs none without skills. So run the review test, `--judge`, and the review test again. The call says which of the two a model waits for. A call with `--ticket` makes no review without skills and says neither; its reviews count in a later call without it.
+A model that [fails nearly everything](#runs-without-skills) also reviews every case without skills, as many times as `--repeats` says: its 135 reviews with skills, repeats 1 to 3, find at most 17 of the 90 planted defects. With fewer than 3 repeats stored, nothing is decided. That is known only once [`--judge`](#match-the-findings) has judged their findings, and a call that made a new review runs none without skills. So run the review test, `--judge`, and the review test again. The call says which of the two a model waits for. A call with `--ticket` makes no review without skills and says neither; its reviews count in a later call without it.
 
 - With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the [finalized spec](#write-a-reference), `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, that the spec is approved, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
-- With skills the folder is a [with-skills copy](#with-skills) with its own `origin`, and the session has the instructions, skills and subagents of the project. One commit on `main` adds the spec file, the next is the case's change, and `origin` has both. It gets them by a fetch, not a push, so no hook runs and nothing is built.
+- With skills the folder is a [with-skills copy](#with-skills) with its own `origin`, and the session has the instructions and skills of the project, without a subagent tool. One commit on `main` adds the spec file, the next is the case's change, and `origin` has both. It gets them by a fetch, not a push, so no hook runs and nothing is built.
 - Without skills the session is that of [a reviewer](#with-a-reviewer): it gets review.md, the ticket, the finalized spec, the measured result of the check and the change, which is not committed.
 - A local model reviews, with and without skills, in the wrapper that `winner-skills.txt` names ([the finals](#the-finals) write it), and in Claude Code while there is none.
 - One call checks identical files once: every repeat and model gets that result, and changed files are checked again. So a flaky check is not run again for the same files, and only the first of those reviews has the check in its stored wall time. A check stopped at its time limit is run again.
@@ -338,7 +340,7 @@ A model that [fails nearly everything](#runs-without-skills) also reviews every 
 
     dotnet run --project tools/model-bench/ModelBench -- --spec-review-test haiku,sonnet
 
-Each model of the list reviews each spec case of every ticket that has them, 3 times with skills: 135 reviews of the 45 spec cases of the 15 tickets. `--ticket` and `--repeats` work as in [the review test](#the-review-test). A ticket's spec cases are its approved spec (`clean`) and that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied (`planted-1`, `planted-2`), as [the self-test](#test-the-tickets) checks them. A ticket without `spec-planted` files is left out. While no ticket has them, the call says so and stops before the start check.
+Each model of the list reviews each spec case of every ticket that has them, with skills, as many times as `--repeats` says, else 3: then 135 reviews of the 45 spec cases of the 15 tickets. `--ticket` and `--repeats` work as in [the review test](#the-review-test). A ticket's spec cases are its approved spec (`clean`) and that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied (`planted-1`, `planted-2`), as [the self-test](#test-the-tickets) checks them. A ticket without `spec-planted` files is left out. While no ticket has them, the call says so and stops before the start check.
 
 - A review is a fresh session in a copy with the ticket's start, the skills and its `origin`, and one commit on it with the ticket as `specs/<ticket>/ticket.md` and the case's spec as `specs/<ticket>/spec.md`.
 - Its prompt is that of a [handoff](#with-skills) review of kind `spec`, followed by the line that names the ticket and `The spec leaves out Design, Slices and Plan on purpose.` Nobody fixes anything.
@@ -698,15 +700,15 @@ It prints tables of the stored results and saves them as `report.md` in the resu
 
 Every report, this one and those of the screen and the finals, gives under "Runner and inputs" the runner's commit, with a note if the worktree has changes, the key hash of each of its tickets (the spec test's hash differs and has a list of its own) and, for each different set of the copy's skills, one hash with the wrappers it covers. Today every wrapper's copy gets the same skills.
 
-Above those tables stands the leaderboard of the writing test, one row per setup with skills, build place and `Key`. It counts repeats 1 to 3 of the tiers the setup's [ladder](#the-ladder) reaches: tier 1 up to the first tier not passed. A run of a higher tier or a further repeat adds nothing. Setups are ordered by the most counted runs (passed and followed the workflow), then by the judge's blind [score](#score-the-changes), then by the fewest tokens over the counted runs (input, output, cache write and cache read of all roles), then by name. The score is the mean over the counted runs. Among setups with equal counted runs, those within 0.3 of the best score not yet placed tie (ties do not chain), and tokens decide among them, so a row can stand above one with a slightly higher score. A setup with a counted run not yet scored has no rank: run [`--judge`](#score-the-changes) before `--report`.
+Above those tables stands the leaderboard of the writing test, one row per setup with skills, build place and `Key`. It counts every repeat of the tiers the setup's [ladder](#the-ladder) reaches: tier 1 up to the first tier not passed, as repeats 1 to 3 decide. A run of a higher tier adds nothing. With further repeats (above 3) each ticket weighs as 3 runs, so each of its runs counts as 3 divided by its runs, in the order, the score and the tokens that break a tie; the cells show the runs themselves, and a line under the table says so. Setups are ordered by the most counted runs (passed and followed the workflow), then by the judge's blind [score](#score-the-changes), then by the fewest tokens per run, over all runs of the tiers reached (input, output, cache write and cache read of all roles), then by name. The score is the mean over the counted runs. Among setups with equal counted runs, those within 0.3 of the best score not yet placed tie (ties do not chain), and tokens decide among them, so a row can stand above one with a slightly higher score. A setup with a counted run not yet scored has no rank: run [`--judge`](#score-the-changes) before `--report`.
 
 | Column | Meaning |
 |---|---|
-| Rank | `-` while a run of the tiers reached is missing, or a counted run is not scored. Those rows stand below the ranked ones, by counted runs, then tokens; runs of the screen and the finals alone leave a setup there |
+| Rank | `-` while one of repeats 1 to 3 of the tiers reached is missing, or a counted run is not scored. Those rows stand below the ranked ones, by counted runs, then tokens; runs of the screen and the finals alone leave a setup there |
 | Counted runs | Counted runs of the runs made |
-| Score of counted runs | The mean score of the counted runs. `-` without one. While not all are scored, how many are: `- (6 of 7 scored)` |
+| Score of counted runs | The mean score of the counted runs, weighted as above with further repeats. `-` without one. While not all are scored, how many are: `- (6 of 7 scored)` |
 | Highest tier passed | 0 for none |
-| Tokens per counted run | The mean over the counted runs. `-` without one |
+| Tokens per run | The mean over all runs of the tiers reached, failed ones included: input, output, cache write and cache read of all roles. `-` without a run |
 
 Where a [fallback](#runs-without-skills) ran, a second table under it has the runs without skills: ordered by name, without a rank or a score, its counted runs the passed ones. The leaderboard names no winner and changes no grade, ladder or recorded winner. The reports of the screen and the finals have none.
 
@@ -735,17 +737,29 @@ A part "Reference scores" has per ticket how many scores the reference has, the 
 
 The second table has a line per role and model: the mean tokens of a run of the row, and Claude Code's cost at API prices. The cost is `none` for a local model, and marked `too low` if a run of the row was cut off in that role. With skills a last line, `whole run`, adds up all roles and models: a review's tokens count to the reviewer in a handoff and to the writer otherwise, so only this line compares the two methods.
 
-With runs of local models a part "Local models" shows per setup, role and model the context size, the largest prompt, and how much of the model was on the graphics card and on the processor, and names the runs with a prompt refused as too long.
+Each part with runs or reviews of local models has a table "Local models" of its own, over its own runs or reviews: per setup, role and model the context size, the largest prompt, and how much of the model was on the graphics card and on the processor. Under it are named the runs, and reviews with their case, with a prompt refused as too long.
+
+Each of those parts ends with a table of its own with one line per run or review: "Every run" (writing test), "Every spec run", "Every review" and "Every spec review". It lists the current ones, also those a leaderboard does not count, ordered by setup, ticket, case and run. Its columns:
+
+| Column | Meaning |
+|---|---|
+| Setup, Ticket, Case, Run | Which run it is. `Case` only for reviews; `Run` is the number of the repeat |
+| Result | A writing run: `passed`, with skills also `passed, not followed`, or `failed` with the reason. A spec run: `spec`, `spec, review not finished` or `failed` with the reason. A review: `clean`, `not clean` or `failed` with the reason |
+| Score | A writing or spec run: the mean of the judge's points, `-` while not scored, `0.00` for a spec run that counts as zero. A review: its points on the leaderboard, `-` while not judged |
+| Minutes | The wall time |
+| Tokens | Input, output, cache write and cache read of all roles |
+| Judge | The models that scored or judged it, `none` if no judge did |
+| Built, Key | As in the tables above |
 
 With stored reviews the report has a review leaderboard and two more tables. Their rows stand for one setup, build place and `Key`, so reviews without and with skills, two wrappers and two build places are never added up. A model with no review with skills is named as not run. Reviews of a case that has changed or is gone are left out and named.
 
 The leaderboard ranks the reviews with skills. Reviews [without skills](#runs-without-skills), where made, stand apart under it: ordered by name, without a rank or a score, with the other columns.
 
-Further repeats, made with [`--ticket` and `--repeats`](#the-review-test) above 3, count in the same tables as the others: the shares are of all stored reviews, and `Unmatched`, `Invented` and `Failed` are totals, so rows with different numbers of reviews do not compare in those three. The score and the counts that break a tie weigh each case the same, as 3 reviews of it: the mean over the reviews of a case, times 3. A further repeat does not stand in for a missing one of repeats 1 to 3, and one not yet judged takes the rank away until `--judge`.
+Further repeats, made with [`--repeats`](#the-review-test) above 3, with or without `--ticket`, count in the same tables as the others: the shares are of all stored reviews, and `Unmatched`, `Invented` and `Failed` are totals, so rows with different numbers of reviews do not compare in those three. The score and the counts that break a tie weigh each case the same, as 3 reviews of it: the mean over the reviews of a case, times 3. A line under the leaderboard says so. A further repeat does not stand in for a missing one of repeats 1 to 3, and one not yet judged takes the rank away until `--judge`.
 
 | Column | Meaning |
 |---|---|
-| Rank | By the highest score, then fewer clean cases rejected (a false alarm or a failed review), fewer failed reviews, fewer unmatched findings and fewer tokens per review. A row with a review missing or not yet judged has none and stands below the ranked rows, by name |
+| Rank | By the highest score: rows within 0.3 of the best score not yet placed tie (ties do not chain). Among them fewer clean cases rejected (a false alarm or a failed review) decide, then fewer failed reviews, fewer unmatched findings and fewer tokens per review. A row with a review missing or not yet judged has none and stands below the ranked rows, by name |
 | Score | Planted defects found (half a point each where the review says `Clean`), plus half of those rated too low, minus clean cases rejected, each case counted as 3 reviews of it. `-` for a row without a rank |
 | Found | Reviews of planted cases with a finding that names the defect, of those reviews: 90 for a whole part of 3 repeats. The table per planted case has this per case, with the number not yet judged |
 | Found, rated too low | Reviews of planted cases where only a Minor finding names the defect, of the same reviews. They are not in `Found` |
@@ -755,6 +769,8 @@ Further repeats, made with [`--ticket` and `--repeats`](#the-review-test) above 
 | Invented | Critical and Important findings on the clean case whose problem is not there |
 | Failed, Failures | Reviews that reached a limit, failed or have an unreadable reply, and their number per reason |
 | Wrapper versions, Ollama versions | As for the runs |
+| Minutes per review | The mean wall time of the row's reviews. Information only |
+| Judge | The models that judged findings of the row's reviews, against the planted defect or on the clean case. `none` while nothing is judged |
 | Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet. On a planted case such a finding counts neither as found, rated too low nor unmatched. On the clean case it counts as unmatched, and its review is not counted as a false alarm until every finding is checked and none is valid |
 | Reviews | Reviews made of repeats 1 to 3, of the reviews due: 3 of every case, 135 with 15 tickets. Further repeats are named beside them: `135 of 135, +4` |
 | Tokens per review | Input, output, cache write and cache read added up, per review made |
@@ -763,15 +779,15 @@ Two more tables follow: the planted defects found per case, and the mean tokens 
 
 With stored spec runs a part "Spec test" follows. It adds nothing to the tables of the writing test and decides no tier. Spec runs of a ticket whose text, `start.diff` or project has changed, or that is gone, are left out and named.
 
-It starts with the spec leaderboard: one row per setup, build place and `Key`, over repeats 1 to 3 of every ticket, so 45 runs of the 15 tickets. A further repeat adds nothing. It records no winner.
+It starts with the spec leaderboard: one row per setup, build place and `Key`, over every repeat of every ticket; repeats 1 to 3, 45 runs of the 15 tickets, are due. With further repeats each ticket weighs as 3 runs, in the mean score and the tokens that break a tie, and a line under the table says so. It records no winner.
 
 | Column | Meaning |
 |---|---|
-| Rank | By the highest mean score, by the rule of the writing leaderboard: rows within 0.3 of the best mean not yet placed tie (ties do not chain), the fewest tokens per run decides among them, then the name, the place and the key. A row with a run missing or a spec not scored has none and stands below the ranked rows, by name |
-| Mean score | The [scores](#score-the-specs) of all runs added up and divided by their number. A failed run, and one whose spec review did not finish, counts 0. `-` for a row without a rank |
+| Rank | By the highest mean score, by the rule of the writing leaderboard: rows within 0.3 of the best mean not yet placed tie (ties do not chain), the fewest tokens per run decides among them, then the name, the place and the key. A row with one of repeats 1 to 3 missing, or a spec not scored, has none and stands below the ranked rows, by name |
+| Mean score | The [scores](#score-the-specs) of all runs added up and divided by their number, weighted as above with further repeats. A failed run, and one whose spec review did not finish, counts 0. `-` for a row without a rank |
 | Tokens per run | Input, output, cache write and cache read added up, per run made |
-| Runs | Runs made, of the runs due |
-| Specs not scored | Runs with a spec that has no complete score, as `--judge` has not scored it 3 times or a new Fable model has scored the approved spec since |
+| Runs | Runs made of repeats 1 to 3, of the runs due. Further repeats are named beside them: `45 of 45, +3` |
+| Specs not scored | Runs with a finished spec review whose spec has no complete score, as `--judge` has not scored it 3 times or a new Fable model has scored the approved spec since. A run that counts 0 needs no score |
 
 Under it stands the mean score of the approved specs that are scored, with how many of the tickets have one.
 
@@ -788,6 +804,8 @@ A table per setup and tier follows. A row stands for one setup, tier, build plac
 | Spec review not finished | Runs in which no review of the kind `spec` ran and [finished](#with-skills) |
 | Runs with refused calls | Runs with a [stopped call](#paths-outside-its-folder) |
 | Review method, Reviews | As for the runs |
+| Minutes per run | The mean wall time of the row's spec runs. Information only |
+| Judge | The models that gave the counted scores, `none` without one |
 
 A second table under it has the mean tokens of a spec run by role and model, with the line `whole run`.
 

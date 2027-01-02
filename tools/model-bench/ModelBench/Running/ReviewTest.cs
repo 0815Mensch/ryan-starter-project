@@ -7,7 +7,7 @@ namespace ModelBench.Running;
 
 public sealed class ReviewTest
 {
-    internal static readonly IReadOnlyList<SkillSet> SkillSets = [SkillSet.None, SkillSet.Full];
+    internal static readonly IReadOnlyList<SkillSet> SkillSets = [SkillSet.None, SkillSet.WithoutSubagents];
 
     private static readonly Dictionary<ReviewStanding, string> Notes = new Dictionary<ReviewStanding, string>
     {
@@ -76,7 +76,7 @@ public sealed class ReviewTest
             return round;
         }
 
-        ReviewStanding standing = _fallback.Judge(done.Results);
+        ReviewStanding standing = _fallback.Judge(await _runs.ReadDecidingAsync(skilled));
         if (standing != ReviewStanding.FailsNearlyEverything || round.HasNewReview)
         {
             return round with { Standing = standing };

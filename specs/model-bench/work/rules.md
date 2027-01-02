@@ -57,10 +57,10 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given a setup, then its tiers run in order from 1 and stop after the first tier it does not pass.
 - The tiers are 1 to 5.
-- A tier is the 3 tickets of its number that have a `reference.diff`, 3 repeats each: all 9 runs are made, stored runs that are still current count, and it passes with at least 8 passed.
+- A tier is the 3 tickets of its number that have a `reference.diff`, and its pass takes 3 repeats of each: 9 runs, stored runs that are still current count, and it passes with at least 8 passed.
 - A tier with another number of such tickets halts the setup's ladder with a message; the other setups still climb, and the call exits with 1.
 - A run that stores nothing ends the whole call, as with a named ticket.
-- Without `--ticket`, a `--repeats` other than 3 is refused.
+- Each ticket of each tier reached has as many runs as `--repeats` says (criterion 107). Below 3, no tier is decided (criterion 109): the call runs tier 1 alone, also where repeats 1 to 3 of it are stored, says that a tier is decided only by a call of 3 or more repeats, runs no fallback and ends as a call that did all it had to.
 - Given named tickets (`--ticket`, once for each), then each setup runs those only, outside the ladder, reference or not.
 
 **6.**
@@ -202,7 +202,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 **61.**
 
 - (The number follows criterion 60.) A setup fails nearly everything when fewer than 1 in 5 of its runs with skills passed (criterion 6; followed the workflow or not): none of 4 screen runs, at most 1 of the 9 runs of one tier, at most 2 of 12 runs of the finals.
-- The runs counted are those the ladder, screen or finals of this call plans for it, current and stored, those of earlier calls included, and no other stored run.
+- The runs counted are those of repeats 1 to 3 (criterion 109) that the ladder, screen or finals of this call plans for it, current and stored, those of earlier calls included, and no other stored run.
 - A call with named tickets has no fallback, so the one-ticket trial has none.
 - It is judged once all of those runs are stored. While one is missing (a stop, a run that stored nothing), there is no fallback yet; a later call makes it.
 - The same call then runs the setup without skills: the same writer, level and wrapper, and the same separate reviewer where it names one. A setup without one runs as one writer session and a fresh self-review session of the same model (criterion 7).
@@ -340,9 +340,9 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 **52.**
 
 - Given the report, then a part headed as the spec test's shows its leaderboard first and then a table per setup and tier.
-- The leaderboard has one row per setup and place, and per key as the tables (criterion 11), ordered by the mean score over the 45 runs (repeats 1 to 3) of all 15 tickets: a failed run, or one whose spec review was not finished, counts 0.
+- The leaderboard has one row per setup and place, and per key as the tables (criterion 11), ordered by the mean score over all 15 tickets, each weighing as 3 runs of it (criterion 108): a failed run, or one whose spec review was not finished, counts 0. The tokens that break a tie are weighed the same way; the shown figure is the plain average over all runs. The runs cell gives those of repeats 1 to 3 against the number due and names the further ones beside it, such as `45 of 45, +30`.
 - Setups whose mean score is within 0.3 of the best mean not yet placed tie; ties do not chain. Among tied setups fewer tokens per run goes first (input, output, cache write and cache read added up), then the name, the place and the key.
-- A setup with a run missing, or a spec not yet scored, stands below the ranked ones without a rank.
+- A setup with a run of repeats 1 to 3 missing, or any run that has a finished spec review and a spec not yet scored, stands below the ranked ones without a rank. A run that counts 0 needs no score, and `Specs not scored` does not count it.
 - The approved specs' mean score stands under the leaderboard. No winner is recorded; the user picks from it.
 - A table shows per ticket the spread of the approved spec's scores, as criterion 15 does for the reference.
 - The table per setup and tier shows: runs made, runs with a spec (those that did not fail), failures per reason, the mean score of the runs with a spec and how many of them are scored (`4.5 (8 of 9 scored)`), the runs whose spec review was not finished, the review method and number of reviews, tokens per role and model, and the calls for a path outside and holes in the guard by name, all as criterion 15.
@@ -521,7 +521,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **28.**
 
-- Given `--review-test` with a list of `model[@level]`, then each reviews each of the 45 cases 3 times with skills (criterion 34), and nobody fixes anything.
+- Given `--review-test` with a list of `model[@level]`, then each reviews each of the 45 cases 3 times, or as often as `--repeats` says (criterion 107), with skills (criterion 34), and nobody fixes anything.
 - Reviews without skills are made only for a model that fails nearly everything (criterion 62): each a fresh session that gets what a reviewer gets in a run (criterion 7: bench review prompt, ticket, finalized spec, diff, measured check result, its own work folder).
 - A reviewer has the tools and shell list it has after a writer of the same kind (a Claude reviewer may build and test), so the figures do not show a Claude reviewer of a local model's work, which only reads.
 - Criteria 8 to 11 hold, a changed case or approved spec counting like a changed ticket; so do criteria 22 to 24 for a local model.
@@ -560,7 +560,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
     - failed or unreadable reviews and tokens as in criterion 15;
 - reviews not yet judged are shown as such.
 - The table of the figures with skills is the one leaderboard, one row per model, level, wrapper and place; the table without skills has no rank and no order:
-  - the leaderboard is ordered by the highest score, which is planted found (half a point where the verdict is `Clean`, criterion 98), plus half of those rated too low, minus clean cases rejected (a false alarm or a failed review), then fewest clean cases rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
+  - the leaderboard is ordered by the highest score, which is planted found (half a point where the verdict is `Clean`, criterion 98), plus half of those rated too low, minus clean cases rejected (a false alarm or a failed review), where a tie group starts at the best score not yet placed and holds every score within 0.3 of it (exactly 0.3 too; ties do not chain), then within a group by fewest clean cases rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
   - a row with fewer than its 135 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made; a failed one finds nothing. On a clean case the order counts it as rejected, like a false alarm, and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
 - The user picks the code reviewer of a chain from these figures.
 
@@ -568,20 +568,19 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 - (The number follows criterion 33.) Given `--review-test`, then each model reviews each of the 45 cases 3 times with skills: 135 reviews per model.
 - A review with skills is a fresh session that gets the reviewer prompt a with-skills chain gives (criterion 37), not the bench review prompt: kind `combined`, `Spec:` `specs/<KEY>/spec.md`, which holds the finalized spec, `Range:` the case's commit, `Push output:` the file with the measured check result, `The spec is approved.` (the spec review test's prompt has no such sentence) and the sentence that there is no pull request and no CI.
-- It works in its own work folder with the with-skills copy and its `origin` (criterion 3), with the instructions, skills and subagents of criterion 4, or of criterion 32 for a local model, and the with-skills shell list (criterion 12).
+- It works in its own work folder with the with-skills copy and its `origin` (criterion 3), with the instructions and skills of criterion 4, or of criterion 32 for a local model, without the subagent tool (criterion 102), and with the with-skills shell list (criterion 12).
 - Its findings and verdict are read from the answer form of `review-pass`.
 - There the case's change is one commit on `main`, after a commit that adds the spec file, so the spec is not in the range, which `origin` has too, as a writer with skills leaves its work;
 - the runner makes that `origin` from the copy without a push, so no hook runs and nothing is built.
 - Without skills the change is uncommitted.
-- A subagent's tokens count to its review.
-- Everything else is as criterion 28 says, criterion 10's caps with skills included.
+- Everything else is as criterion 28 says. Its caps are those of one session (criterion 101), not those of a run with skills.
 - A local model runs in the wrapper of the recorded winner (criterion 40), or else Claude Code.
 - The report never adds up reviews without and with skills (criterion 29), and names the reviews with skills as not run while there is none.
 
 **62.**
 
 - (The number follows criterion 61.) A model and level fails nearly everything when its 135 current reviews with skills are all made and judged (criterion 29) and at most 17 of the 90 reviews of planted cases find the planted defect (fewer than 1 in 5). A failed review names none.
-- The next `--review-test` call that lists it then also makes its 135 reviews without skills (criterion 28), in the same wrapper.
+- The next `--review-test` call that lists it then also makes its reviews without skills (criterion 28), 3 of each case or as many as `--repeats` says (criterion 107), in the same wrapper.
 - A call whose reviews with skills are not all judged says which models wait for `--judge`, then `--review-test` again, which makes no review twice.
 - The figures without skills (criterion 29) are of these models only.
 
@@ -610,7 +609,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 - Each review is a fresh session with the reviewer prompt a with-skills chain gives for a spec (criterion 37): kind `spec`, `Spec: specs/<KEY>/spec.md`, no range and no push output, and the line of criterion 50 that names the ticket.
 - One fixed line follows: `The spec leaves out Design, Slices and Plan on purpose.` So their absence is no finding.
 - Its copy is the ticket's start with the with-skills copy and its `origin`, and one commit on it that adds the ticket as `specs/<KEY>/ticket.md` and the case's spec as `specs/<KEY>/spec.md`. Nothing is built and no check runs for the review.
-- Instructions, skills, subagents, shell list and caps are those of a review with skills (criterion 34); findings and verdict are read from the answer form of `review-pass`.
+- Instructions, skills, the missing subagent tool, shell list and caps are those of a review with skills (criterion 34); findings and verdict are read from the answer form of `review-pass`.
 - Criteria 8 to 11 hold, a changed case or approved spec counting like a changed ticket; so do criteria 22 to 24 for a local model, which runs in the wrapper of the recorded winner (criterion 40), or else Claude Code.
 - A review that fails or has no readable verdict is stored as such. A failed one finds nothing; an unreadable one is read and judged as criterion 73 says. Reviews are kept per place under `bench-results/spec-reviews/` (or `spec-reviews-local/`, `spec-reviews-bwrap/`).
 
@@ -625,7 +624,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
   - invented findings on the clean spec,
   - clean specs answered with "Not clean" (of 45), in the two figures of criterion 29,
   - failed or unreadable reviews and tokens as in criterion 15.
-- Rows are ordered by the highest score, which is planted found (half a point where the verdict is `Clean`, criterion 98), plus half of those rated too low, minus clean specs rejected (a false alarm or a failed review, as criterion 29), then fewest clean specs rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
+- Rows are ordered by the highest score, which is planted found (half a point where the verdict is `Clean`, criterion 98), plus half of those rated too low, minus clean specs rejected (a false alarm or a failed review, as criterion 29), tied within 0.3 as criterion 29 says, then fewest clean specs rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
 - No figure of it is added to the review test's. The user picks the spec reviewer of a chain from it.
 
 
@@ -639,7 +638,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **80.**
 
-- `--repeats <n>` takes the numbers a run takes (1 to 10000). `--repeats 3` without `--ticket` is accepted and changes nothing.
+- `--repeats <n>` takes the numbers a run takes (1 to 10000), with or without `--ticket` (criterion 107).
 
 **81.**
 
@@ -661,21 +660,70 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **84.**
 
-- For the score, each case gives the mean over its reviews (a planted defect found 1, rated too low one half, a clean case rejected minus 1), times 3; the score is the sum over the cases. With 3 reviews of every case it is today's score.
+- For the score, each case gives the mean over its reviews (a planted defect found 1, or one half where the verdict is `Clean` (criterion 98), rated too low one half, a clean case rejected minus 1), times 3; the score is the sum over the cases. With 3 reviews of every case it is today's score.
 - Clean cases rejected, failed reviews, unmatched findings and tokens break a tie as today, each taken per case in the same way.
+
+### Every test's report and repeats
+**101.**
+
+- The limits are those of one session as the call has them (200 turns, 60 minutes), for a review with or without skills, by a Claude or a local model.
+- The key of a review holds these limits, so a review with skills stored under the limits of a whole run is outdated and made again.
+
+**102.**
+
+- A Claude reviewer has the `Skill` tool and no `Agent` tool; a local reviewer's wrapper starts without its subagents, as in a handoff. The start check of the two review tests tries that mode.
+
+**103.**
+
+- Each test's part has its own table of local models, of its own runs or reviews, with the columns and the refused-prompt lines of criterion 64. A line of a review names the setup, ticket, case and run.
+
+**104.**
+
+- The tables: the writing test's runs per setup and tier, the spec test's runs per tier, both review leaderboards and the table of reviews without skills.
+- Minutes have one decimal, over all runs or reviews of the row. They are information only (criterion 65).
+- Judge: of a writing or spec row the judge models of its scores, of a review row those of its matches and checks, each once.
+
+**105.**
+
+- One table per test's part, last in it, ordered by setup, ticket, case, run number, build place and key; runs and reviews that the part leaves out are not in it.
+- Result: `passed`, `passed, not followed` or `failed` with the reason (writing); `spec`, `spec, review not finished` or `failed` with the reason (spec); the verdict or `failed` with the reason (reviews).
+- Score: the judge's score of the change or spec (`-` without one; 0 for a spec test run that counts 0); of a review its points of criterion 84, `-` while not judged.
+- Tokens: all four kinds of every role added up.
+
+**106.**
+
+- Writing and spec: the average over all runs of the row. Review tests: the average over all reviews of the row, as today.
+- The screen's and finals' orders are not changed (criterion 21).
+
+**107.**
+
+- The writing test (with or without `--ticket`), the spec test and both review tests. The fallbacks without skills take the same number (criteria 61 and 62).
+- `--wrappers-skills` and `--finals` keep their own numbers of runs.
+
+**108.**
+
+- Review leaderboards weigh cases as criterion 84 says. Writing and spec weigh tickets as criteria 57 and 52 say.
+- A further repeat not yet scored or judged takes a rank away as one of repeats 1 to 3 does, where its score is needed.
+- Where a row of a leaderboard has further repeats, a line under that leaderboard says that its order, its score and its tie tokens weigh each ticket or case as 3 runs of it, while the counts and the token figure are of all runs.
+
+**109.**
+
+- The ladder makes all repeats of a tier's tickets, then passes or stops the setup by repeats 1 to 3: at least 8 of those 9.
+- A further repeat does not stand in for one of repeats 1 to 3 that is missing.
 
 ### Writing leaderboard
 **57.**
 
 - Given the report (`--report`), then above the writing test's tables per setup and tier stands one leaderboard, of the setups with skills. Under it, only where a fallback ran (criterion 61), stands a table of the runs without skills: the same columns without a rank and without the score, its counted runs the passed runs, its rows by name. Either is left out while it has no run.
 - One row per setup and place, and per key as in the tables: runs that differ are never added up (criterion 11).
-- Its runs are repeats 1 to 3 of the tiers the setup's ladder reaches: tier 1 up to the first tier not passed, else tier 5 (criterion 5). A run of a named ticket on a higher tier, or a further repeat, adds nothing.
-- The leaderboard's rows are ordered by most counted runs (passed and followed the workflow, criterion 41), then by the score, then by fewest tokens over the counted runs alone (input, output, cache write and cache read of every role added up), then by name.
+- Its runs are all repeats of the tiers the setup's ladder reaches: tier 1 up to the first tier not passed, else tier 5 (criterion 5), which repeats 1 to 3 decide. A run of a named ticket on a higher tier adds nothing.
+- The leaderboard's rows are ordered by most counted runs (passed and followed the workflow, criterion 41), then by the score, then by fewest tokens per run over all its runs (input, output, cache write and cache read of every role added up), then by name.
+- With further repeats each ticket weighs as 3 runs (criterion 108): its counted runs count as their share of its runs times 3, the score is the mean weighed the same way, and so are the tokens that break a tie. The counted-runs cell shows the runs themselves, such as `14 of 15`.
 - The score is the mean of the judge's blind code scores (criterion 14) of the counted runs; a passed run that is not counted adds none. A score counts only if the same model scored the reference, as in the tables.
 - Among setups with equal counted runs, a tie group starts at the best score not yet placed and holds every score within 0.3 of it (exactly 0.3 too). The next score below starts the next group: ties do not chain.
 - A setup whose ladder is not finished, so that a run of those tiers is missing, stands below the ranked ones without a rank. Runs of the screen and the finals alone leave a setup there.
-- A setup with a counted run not yet scored (`--judge` not run, or it left the run's ticket out) stands there too. The setups without a rank are ordered by most counted runs, then fewest tokens, then name: no score orders them.
-- A row shows the rank, setup, place, counted runs of runs made, the score (`-` without a counted run; `- (6 of 7 scored)` while one is not scored), the highest tier passed, the tokens per counted run and the key (shortened, as the tables show it).
+- A setup with a counted run not yet scored (`--judge` not run, or it left the run's ticket out) stands there too. The setups without a rank are ordered by most counted runs, then fewest tokens per run, then name: no score orders them.
+- A row shows the rank, setup, place, counted runs of runs made, the score (`-` without a counted run; `- (6 of 7 scored)` while one is not scored), the highest tier passed, the tokens per run, the average over all its runs, and the key (shortened, as the tables show it).
 - It names no winner and changes no grade, ladder, recorded winner, screen order or finals. The reports of `--wrappers-skills` and `--finals` have no such leaderboard.
 
 ### Writer with skills
@@ -974,7 +1022,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
   - As every copy, it is refused below a repository or build rules, before anything is built, with that refusal's own message.
   - It passes only if it ends with exit code 0.
 - **Trial sessions**, when a writer or reviewer of the call is a Claude model: one for each mode that the call's Claude sessions use.
-  - For setups (`--spec-test` too) these are the modes of the setups with a Claude role, and for a ladder call also without skills, since it may fall back (criterion 61); `--reference` and `--reference-spec` are continuous; `--review-test` is continuous (its reviewer has the full skills), and also without skills, since it may fall back (criterion 62); `--spec-review-test` is continuous, for the same reason.
+  - For setups (`--spec-test` too) these are the modes of the setups with a Claude role, and for a ladder call also without skills, since it may fall back (criterion 61); `--reference` and `--reference-spec` are continuous; `--review-test` is the mode with skills without subagents (as its reviewer runs), and also without skills, since it may fall back (criterion 62); `--spec-review-test` is the first of the two, for the same reason.
   - Each is a writer's session of that mode on the start of the call's first named ticket, else of the first ticket, prepared as every session is: the same copy (with skills or without), the same arguments, the real guard, the place's own preparation (in the sandbox and in bubblewrap the build of that start).
   - The trial copy of `--reference-spec` or `--spec-test` holds no approved spec, whether or not the ticket has one, as their runs' copies hold none; that of `--spec-review-test` holds no case.
   - The model is `haiku` at `low`, but Claude Code talks to a mock model that the runner serves on the loopback, with an empty settings folder and no login.
@@ -1104,7 +1152,7 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 - a line of prose under a line that names only the severity, with no finding there;
 - anywhere but in the other parts of the answer form, a list item or table row with a severity word and a place.
 
-Nothing is named where criterion 73 has the whole reply judged. The report lists each such line once, cut at 300 characters, with the setup, ticket, case and repeat, after the tables of its review test. It changes no figure.
+Nothing is named where criterion 73 has the whole reply judged. The report lists each such line once, cut at 300 characters, with the setup, ticket, case and repeat, after the leaderboard, per-case and token tables of its review test, before its local models and detail tables (criteria 103 and 105). It changes no figure.
 
 The lines of a `diff` block, up to the next fence, are read like any others, with two differences. A removed line such as `- Critical: old` can so count as a finding.
 - A list item in it is no finding of the severity above it, and is the title of a `Severity:` line only when that line is indented under it in the same block.

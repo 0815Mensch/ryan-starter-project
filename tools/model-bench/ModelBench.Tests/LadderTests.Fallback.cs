@@ -1,4 +1,5 @@
 using ModelBench.Copies;
+using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
 
@@ -18,7 +19,7 @@ public sealed partial class LadderTests
 
         MockSessions sessions = MockFailing([.. Enumerable.Range(0, 8)]);
 
-        bool isDone = await CreateSetupRuns(sessions).ClimbAsync([SkilledHaiku], ReadTickets());
+        bool isDone = await CreateSetupRuns(sessions).ClimbAsync([SkilledHaiku], ReadTickets(), Ladder.RunsPerTicket);
 
         Assert.False(isDone);
         Assert.Contains(AlsoWithoutSkills, _output.ToString(), StringComparison.Ordinal);
@@ -35,7 +36,8 @@ public sealed partial class LadderTests
     {
         AddSkilledTierOne();
 
-        await CreateSetupRuns(MockFailing([.. Enumerable.Range(0, 7)])).ClimbAsync([SkilledHaiku], ReadTickets());
+        await CreateSetupRuns(MockFailing([.. Enumerable.Range(0, 7)])).ClimbAsync(
+            [SkilledHaiku], ReadTickets(), Ladder.RunsPerTicket);
 
         Assert.Equal(9, _store.ReadAll().Count);
         Assert.DoesNotContain("fails nearly everything", _output.ToString(), StringComparison.Ordinal);
@@ -49,7 +51,7 @@ public sealed partial class LadderTests
         MockSessions sessions = new MockSessions(_ =>
             MockSessions.ReadFixture(calls++ < 2 ? "turn-cap.jsonl" : "not-logged-in.jsonl"));
 
-        await CreateSetupRuns(sessions).ClimbAsync([SkilledHaiku], ReadTickets());
+        await CreateSetupRuns(sessions).ClimbAsync([SkilledHaiku], ReadTickets(), Ladder.RunsPerTicket);
 
         Assert.Equal(["haiku@low+skills", "haiku@low+skills"], _store.ReadAll().Select(run => run.Setup));
         Assert.DoesNotContain("fails nearly everything", _output.ToString(), StringComparison.Ordinal);
@@ -73,7 +75,8 @@ public sealed partial class LadderTests
         AddSkilledTierOne();
         Setup setup = Setup.Parse("gpt-oss:20b/opus+skills~opencode");
 
-        await CreateSetupRuns(MockFailing([.. Enumerable.Range(0, 18)])).ClimbAsync([setup], ReadTickets());
+        await CreateSetupRuns(MockFailing([.. Enumerable.Range(0, 18)])).ClimbAsync(
+            [setup], ReadTickets(), Ladder.RunsPerTicket);
 
         Assert.All(_store.ReadAll(), run => Assert.Equal(setup.FolderName, run.Setup));
         Assert.Contains(

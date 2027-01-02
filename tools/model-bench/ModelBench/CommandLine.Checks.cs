@@ -35,16 +35,11 @@ public sealed partial class CommandLine
                 $"--report, {JudgeFlag}, {PackFlag}, {ReferenceFlag}, {ReferenceSpecFlag}, {RegradeFlag}, "
                 + $"{SelfTestFlag} and {SpecTestFlag} cannot be used together.");
 
-    private static bool HasRepeatsWithoutTicket(RunCommand command) =>
-        command.TicketNames.Count == 0 && command.Repeats != UsualRepeats;
-
     private static RunCommand CheckSetups(RunCommand command)
     {
         string refusal = (command.Task, command.Setups.Count) switch
         {
             (BenchTask.Runs or BenchTask.SpecTest, 0) => "Name at least one setup.",
-            (BenchTask.Runs, _) when HasRepeatsWithoutTicket(command) =>
-                $"--repeats needs --ticket: the tiers are climbed with {UsualRepeats} runs of each ticket.",
             (BenchTask.SelfTest, > 0) => $"{SelfTestFlag} takes no setup.",
             (BenchTask.Report, > 0) => "--report takes no setup: it reads the stored results.",
             (BenchTask.Pack, > 0) => $"{PackFlag} takes no setup: it zips the stored results.",

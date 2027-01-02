@@ -28,7 +28,7 @@ public sealed partial class ReviewTestTests
                 + "\n\nThe spec is approved."
                 + "\n\nThere is no pull request and no CI here: neither is missing.",
                 ReviewsOfAModel),
-            PromptsOf(sessions, SkillSet.Full));
+            PromptsOf(sessions, SkillSet.WithoutSubagents));
         Assert.Equal(ReviewsOfAModel, checks.Count);
         Assert.All(checks, check => Assert.Contains("Result: failed", check, StringComparison.Ordinal));
         Assert.All(checks, check => Assert.Contains("a test of the fee", check, StringComparison.Ordinal));
