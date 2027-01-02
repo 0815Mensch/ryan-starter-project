@@ -31,11 +31,11 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 
 ### Writing leaderboard
 Number 57 follows criterion 56.
-- [ ] 57. Given the report, then one leaderboard of the writing test shows one row per setup with skills and place, ordered by counted runs (passed and followed the workflow; criteria 102 and 103), then by the judge's blind code score (criterion 14), the mean over the counted runs, where scores within 0.3 of the best score of a tie group tie, then by fewer tokens per run (criterion 100). It shows that score. A setup whose ladder is not finished, or with a counted run not yet scored, has no rank and stands below the ranked ones, by counted runs, then fewer tokens per run. Only where a fallback ran (criterion 61), its runs without skills stand apart, in no order and without a rank. It names no winner and changes no recorded winner, screen order or finals.
+- [ ] 57. Given the report, then one leaderboard of the writing test shows one row per setup with skills and place, ordered by counted runs (passed and followed the workflow; criteria 108 and 109), then by the judge's blind code score (criterion 14), the mean over the counted runs, where scores within 0.3 of the best score of a tie group tie, then by fewer tokens per run (criterion 106). It shows that score. A setup whose ladder is not finished, or with a counted run not yet scored, has no rank and stands below the ranked ones, by counted runs, then fewer tokens per run. Only where a fallback ran (criterion 61), its runs without skills stand apart, in no order and without a rank. It names no winner and changes no recorded winner, screen order or finals.
 
 ### Every test's report
-Numbers 97 to 100 follow criterion 96 (SFGR-710).
-- [ ] 97. Given the report, then the part of each of the four tests that has a run or review of a local model shows the local-model details of criterion 64 and names each one with a refused prompt.
-- [ ] 98. Given the report, then in the part of each of the four tests each row of a setup's table shows the mean minutes of a run or review (criterion 65) and the models that scored or judged it, `none` while nothing is.
-- [ ] 99. Given the report, then the part of each of the four tests has a detail table with one line per run or review: setup, ticket (and case), run number, result, score (of a review its points), minutes, tokens, judge, build place and key.
-- [ ] 100. Given the report, then the token figure of each test's leaderboard is the average over all its runs or reviews, failed ones included.
+Numbers 103 to 106 follow criterion 102 (SFGR-710).
+- [ ] 103. Given the report, then the part of each of the four tests that has a run or review of a local model shows the local-model details of criterion 64 and names each one with a refused prompt.
+- [ ] 104. Given the report, then in the part of each of the four tests each row of a setup's table shows the mean minutes of a run or review (criterion 65) and the models that scored or judged it, `none` while nothing is.
+- [ ] 105. Given the report, then the part of each of the four tests has a detail table with one line per run or review: setup, ticket (and case), run number, result, score (of a review its points), minutes, tokens, judge, build place and key.
+- [ ] 106. Given the report, then the token figure of each test's leaderboard is the average over all its runs or reviews, failed ones included.
