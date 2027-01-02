@@ -18,6 +18,9 @@ internal static class LeftFolder
         }
 
         Directory.Delete(path, recursive: true);
-        SandboxRecords.List(path).ToList().ForEach(sandbox => SandboxRecords.Delete(path, sandbox));
+        foreach (string sandbox in SandboxRecords.List(path))
+        {
+            SandboxRecords.Delete(path, sandbox);
+        }
     }
 }

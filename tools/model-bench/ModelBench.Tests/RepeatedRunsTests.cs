@@ -32,13 +32,13 @@ public sealed partial class RepeatedRunsTests : IDisposable
 
     private readonly MockTime _time = new MockTime(Reset - TimeSpan.FromMinutes(10));
 
+    private SandboxProgram _sandbox = new SandboxProgram(SandboxProgram.UsualName, new Dictionary<string, string>());
+
     public RepeatedRunsTests()
     {
         _store = new ResultStore(Path.Combine(_folder.Path, ResultStore.FolderName));
         MockWriterPrompt.Write(_repository.Files);
     }
-
-    private SandboxProgram _sandbox = new SandboxProgram(SandboxProgram.UsualName, new Dictionary<string, string>());
 
     private string RunFolder => _store.RunFolder(MockRepository.TicketName, Haiku, repeat: 1, BuildPlace.Local);
 

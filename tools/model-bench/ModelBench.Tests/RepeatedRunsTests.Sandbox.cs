@@ -45,7 +45,8 @@ public sealed partial class RepeatedRunsTests
 
         Assert.Contains($"sbx rm {AnySandbox} --force", left.Message, StringComparison.Ordinal);
         Assert.Contains($" {killed.Path},", left.Message, StringComparison.Ordinal);
-        Assert.Equal([true, true], new[] { leftover, untouched }.Select(File.Exists));
+        Assert.True(File.Exists(leftover), "The folder of the sandbox was emptied.");
+        Assert.True(File.Exists(untouched), "Another folder of the run was emptied.");
         Assert.Empty(sessions.Requests);
 
         LeftFolder.Remove(killed.Path);

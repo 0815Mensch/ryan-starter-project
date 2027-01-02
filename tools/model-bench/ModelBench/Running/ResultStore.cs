@@ -57,7 +57,10 @@ public sealed class ResultStore(string resultsFolder)
             await SandboxRecords.RemoveSandboxesAsync(workFolder, sandbox);
         }
 
-        Array.ForEach(workFolders, TemporaryFolder.Empty);
+        foreach (string workFolder in workFolders)
+        {
+            TemporaryFolder.Empty(workFolder);
+        }
 
         File.Delete(list);
         TemporaryFolder.Empty(runFolder);
