@@ -33,7 +33,12 @@ public static class HandoffPrompts
         Result: {(check.HasPassed ? "passed" : "failed")}
 
         {ReviewPrompts.MakePathsRelative(check.Log).TrimEnd()}
+
+        {WriteExitLine(check)}
+
         """;
+
+    private static string WriteExitLine(CheckGrade check) => $"exit {(check.HasPassed ? 0 : 1)}";
 
     public static string WriteNext(string brief, ReviewKind kind, string findings) =>
         $"""
