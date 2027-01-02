@@ -110,6 +110,29 @@ public sealed partial class ReviewRankingTests
         Assert.Equal(["6 of 6, +1"], ReportColumns.Read(report, "Reviews"));
     }
 
+    [Fact]
+    public void Assert_scores_within_0_3_tie_in_both_review_leaderboards()
+    {
+        ReviewResult[] reviews =
+        [
+            .. CreateReviews(
+                "haiku@low+skills", tokens: 100, Found, Found, Found, Found, Found, Quiet, Quiet, Quiet),
+            .. CreateReviews(
+                "sonnet@low+skills", tokens: 0, Found, Found, Found, Found, RatedTooLow, Quiet, Quiet, Quiet),
+            .. CreateReviews(
+                "opus@low+skills", tokens: 0, Found, Found, Found, RatedTooLow, RatedTooLow, Quiet, Quiet, Quiet),
+        ];
+
+        string report = Write(reviews, specReviews: [.. reviews.Select(review => review with { IsOfSpec = true })]);
+
+        string spec = report[report.IndexOf(SpecPart, StringComparison.Ordinal)..];
+        string[] order = ["sonnet@low+skills", "haiku@low+skills", "opus@low+skills"];
+        Assert.Equal(order, ReportColumns.Read(report, "Setup"));
+        Assert.Equal(order, ReportColumns.Read(spec, "Setup"));
+        Assert.Equal(["2.7", "3.0", "2.4"], ReportColumns.Read(report, "Score"));
+        Assert.Equal(["2.7", "3.0", "2.4"], ReportColumns.Read(spec, "Score"));
+    }
+
     private static void AssertRanksAhead(Answer[] ahead, Answer[] behind, string score)
     {
         string report = Write(

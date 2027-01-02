@@ -63,12 +63,8 @@ internal static class ReviewRanking
             byName.ToLookup(row => CountOfDueRepeats(row) == reviewsDue && row.Figures.Unjudged == 0);
         return
         [
-            .. isRanked[true]
-                .OrderByDescending(Score)
-                .ThenBy(row => SumPerCase(row, judged => judged.IsRejected ? 1 : 0))
-                .ThenBy(row => SumPerCase(row, judged => judged.IsFailed ? 1 : 0))
-                .ThenBy(row => SumPerCase(row, judged => judged.UnmatchedCount))
-                .ThenBy(row => SumPerCase(row, CountTokens))
+            .. ScoreTies.Split(isRanked[true], Score, count: 1)
+                .SelectMany(OrderTied)
                 .Select((row, index) => new Standing(
                     row,
                     RankCell: Format(index + 1),
@@ -76,6 +72,12 @@ internal static class ReviewRanking
             .. isRanked[false].Select(row => new Standing(row, RankCell: NoValue, ScoreCell: NoValue)),
         ];
     }
+
+    private static IEnumerable<ReviewRow> OrderTied(IEnumerable<ReviewRow> tied) => tied
+        .OrderBy(row => SumPerCase(row, judged => judged.IsRejected ? 1 : 0))
+        .ThenBy(row => SumPerCase(row, judged => judged.IsFailed ? 1 : 0))
+        .ThenBy(row => SumPerCase(row, judged => judged.UnmatchedCount))
+        .ThenBy(row => SumPerCase(row, CountTokens));
 
     private static long CountMeanTokens(ReviewRow row) => (long)row.Reviews.Sum(CountTokens) / row.Reviews.Count;
 

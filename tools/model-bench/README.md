@@ -742,7 +742,7 @@ Further repeats, made with [`--ticket` and `--repeats`](#the-review-test) above 
 
 | Column | Meaning |
 |---|---|
-| Rank | By the highest score, then fewer clean cases rejected (a false alarm or a failed review), fewer failed reviews, fewer unmatched findings and fewer tokens per review. A row with a review missing or not yet judged has none and stands below the ranked rows, by name |
+| Rank | By the highest score: rows within 0.3 of the best score not yet placed tie (ties do not chain). Among them fewer clean cases rejected (a false alarm or a failed review) decide, then fewer failed reviews, fewer unmatched findings and fewer tokens per review. A row with a review missing or not yet judged has none and stands below the ranked rows, by name |
 | Score | Planted defects found, plus half of those rated too low, minus clean cases rejected, each case counted as 3 reviews of it. `-` for a row without a rank |
 | Found | Reviews of planted cases with a finding that names the defect, of those reviews: 90 for a whole part of 3 repeats. The table per planted case has this per case, with the number not yet judged |
 | Found, rated too low | Reviews of planted cases where only a Minor finding names the defect, of the same reviews. They are not in `Found` |
