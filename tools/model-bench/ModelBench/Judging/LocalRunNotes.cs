@@ -16,9 +16,9 @@ internal static class LocalRunNotes
         "Setup", "Role", "Model", "Context size", "Largest prompt", "On graphics card", "On processor",
     ];
 
-    public static IEnumerable<string> ListLoads(IEnumerable<RunResult> runs)
+    public static IEnumerable<string> ListLoads(string heading, IEnumerable<LoadedRun> runs)
     {
-        UsedLoad[] used = [.. runs.SelectMany(run => run.LocalLoads.Select(load => new UsedLoad(run, load)))];
+        UsedLoad[] used = [.. runs.SelectMany(run => run.Loads.Select(load => new UsedLoad(run, load)))];
         if (used.Length == 0)
         {
             return [];
@@ -30,7 +30,7 @@ internal static class LocalRunNotes
             .Select(group => FormatLoads(group.Key, [.. group.Select(one => one.Load)]));
         return
         [
-            "## Local models",
+            heading,
             FormatTable(LoadHeaders, lines),
             SayRefused(used),
         ];
@@ -84,7 +84,7 @@ internal static class LocalRunNotes
         [
             .. used
                 .Where(one => one.Load.IsPromptRefused)
-                .Select(one => $"- {one.Run.Setup}, {one.Run.Ticket}, run {Format(one.Run.Repeat)}")
+                .Select(one => $"- {one.Run.Named}")
                 .Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal),
         ];
@@ -118,5 +118,19 @@ internal static class LocalRunNotes
 
     private static string Show(string value) => value.Length == 0 ? NotSent : value;
 
-    private sealed record UsedLoad(RunResult Run, LocalLoad Load);
+    private sealed record UsedLoad(LoadedRun Run, LocalLoad Load);
+}
+
+internal sealed record LoadedRun(string Setup, string Named, IReadOnlyList<LocalLoad> Loads)
+{
+    public static LoadedRun Of(RunResult run) =>
+        new LoadedRun(run.Setup, $"{run.Setup}, {run.Ticket}, run {Format(run.Repeat)}", run.LocalLoads);
+
+    public static LoadedRun Of(SpecResult run) =>
+        new LoadedRun(run.Setup, $"{run.Setup}, {run.Ticket}, run {Format(run.Repeat)}", run.LocalLoads);
+
+    public static LoadedRun Of(ReviewResult review) => new LoadedRun(
+        review.Setup,
+        $"{review.Setup}, {review.Ticket}, {review.Case}, run {Format(review.Repeat)}",
+        review.LocalLoads);
 }

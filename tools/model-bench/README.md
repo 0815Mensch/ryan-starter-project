@@ -734,7 +734,7 @@ A part "Reference scores" has per ticket how many scores the reference has, the 
 
 The second table has a line per role and model: the mean tokens of a run of the row, and Claude Code's cost at API prices. The cost is `none` for a local model, and marked `too low` if a run of the row was cut off in that role. With skills a last line, `whole run`, adds up all roles and models: a review's tokens count to the reviewer in a handoff and to the writer otherwise, so only this line compares the two methods.
 
-With runs of local models a part "Local models" shows per setup, role and model the context size, the largest prompt, and how much of the model was on the graphics card and on the processor, and names the runs with a prompt refused as too long.
+Each part with runs or reviews of local models has a table "Local models" of its own, over its own runs or reviews: per setup, role and model the context size, the largest prompt, and how much of the model was on the graphics card and on the processor. Under it are named the runs, and reviews with their case, with a prompt refused as too long.
 
 With stored reviews the report has a review leaderboard and two more tables. Their rows stand for one setup, build place and `Key`, so reviews without and with skills, two wrappers and two build places are never added up. A model with no review with skills is named as not run. Reviews of a case that has changed or is gone are left out and named.
 

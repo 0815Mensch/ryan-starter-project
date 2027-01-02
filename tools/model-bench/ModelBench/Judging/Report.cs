@@ -94,7 +94,7 @@ public static class Report
         ILookup<bool, RunResult> isCurrent = inputs.Results.ToLookup(inputs.IsCurrent);
         Dictionary<RunResult, RunScore> scores = inputs.Scores.ToDictionary(score => score.Run);
         Row[] rows = GroupRows(isCurrent[true], scores);
-        string[] reviews = [.. WriteReviews(inputs)];
+        string[] reviews = [.. ReviewReport.Write(inputs)];
         string specTest = SpecReport.Write(inputs);
         string specReviewTest = SpecReviewReport.Write(inputs);
         bool hasOtherParts = reviews.Length > 0 || specTest.Length > 0 || specReviewTest.Length > 0;
@@ -105,7 +105,7 @@ public static class Report
             WritingLeaderboard.Write([.. isCurrent[true]], scores),
             .. rows.Length == 0 && hasOtherParts ? [] : WriteTables(rows),
             .. ReferenceSpread.Write("## Reference scores", inputs.ReferenceScores),
-            .. LocalRunNotes.ListLoads(isCurrent[true]),
+            .. LocalRunNotes.ListLoads("## Local models", isCurrent[true].Select(LoadedRun.Of)),
             .. reviews,
             specTest,
             specReviewTest,
@@ -139,41 +139,6 @@ public static class Report
                     TokenColumns,
                     rows.SelectMany(row => SumTokens(row.Key, row.Runs.Select(run => run.Usage)))),
             ];
-
-    private static IEnumerable<string> WriteReviews(ReportInputs inputs)
-    {
-        JudgedReviews judged =
-            JudgedReviews.Of(inputs.Reviews, inputs.CurrentCaseKeys, inputs.Matches, inputs.Checks);
-        return
-        [
-            .. SayLeftOutReviews("Left out", judged.Outdated),
-            .. WriteReviewTables(judged.Current, inputs.ReviewsDue),
-        ];
-    }
-
-    internal static IEnumerable<string> SayLeftOutReviews(string what, IEnumerable<ReviewResult> outdated) =>
-        outdated
-            .GroupBy(review => $"{review.Ticket} {review.Case}", StringComparer.Ordinal)
-            .OrderBy(group => group.Key, StringComparer.Ordinal)
-            .Select(group =>
-                $"{what}, as the case has changed or is gone: {group.Key} (reviews: {Format(group.Count())})");
-
-    private static string[] WriteReviewTables(IReadOnlyList<JudgedReview> reviews, int reviewsDue)
-    {
-        ReviewRow[] rows = [.. GroupReviews(reviews)];
-        return rows.Length == 0
-            ? []
-            :
-            [
-                .. ReviewRanking.WriteStandings(rows, reviewsDue),
-                .. JudgedReviews.SayNotRun(reviews),
-                "## Planted defects found per case",
-                FormatTable(CaseColumns, SplitByCase(reviews)),
-                "## Tokens per review",
-                CostNote,
-                FormatTable(ReviewTokenColumns, rows.SelectMany(SumTokens)),
-            ];
-    }
 
     internal static IEnumerable<CaseRow> SplitByCase(IEnumerable<JudgedReview> reviews) =>
         reviews

@@ -12,8 +12,11 @@ public static class SpecReviewReport
             JudgedReviews.Of(inputs.SpecReviews, inputs.CurrentCaseKeys, inputs.Matches, inputs.Checks);
         string[] blocks =
         [
-            .. SayLeftOutReviews("Left out of the spec review test", judged.Outdated),
+            .. ReviewReport.SayLeftOut("Left out of the spec review test", judged.Outdated),
             .. WriteTables(judged.Current, inputs.SpecReviewsDue),
+            .. LocalRunNotes.ListLoads(
+                "### Local models of the spec review test",
+                judged.Current.Select(one => LoadedRun.Of(one.Review))),
         ];
         return blocks.Length == 0 ? "" : string.Join("\n\n", [Heading, .. blocks]);
     }

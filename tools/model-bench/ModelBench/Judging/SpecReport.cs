@@ -34,6 +34,7 @@ public static class SpecReport
             .. SayLeftOut("Left out of the spec test", isCurrent[false].Select(run => run.Ticket)),
             .. WriteTables(rows),
             .. ReferenceSpread.Write("### Approved spec scores", inputs.ApprovedSpecScores),
+            .. LocalRunNotes.ListLoads("### Local models of the spec test", isCurrent[true].Select(LoadedRun.Of)),
         ];
         string[] shown = [.. blocks.Where(block => block.Length > 0)];
         return shown.Length == 0 ? "" : string.Join("\n\n", ["## Spec test", .. shown]);
