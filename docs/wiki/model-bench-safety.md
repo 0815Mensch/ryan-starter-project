@@ -69,7 +69,7 @@ No rule is proven by a test on Windows.
 | The runner touches no work folder whose sandbox is still there. | `LocalSessionsTests.Links.cs`: `Assert_nothing_is_touched_in_a_work_folder_whose_sandbox_is_still_there` | Linux |
 | A session's sandbox left by a killed call is removed when the run is repeated. | `RepeatedRunsTests.Sandbox.cs`: `Assert_a_sandbox_a_killed_call_left_is_removed_before_its_folder_is_emptied` | Linux only |
 | A build's sandbox left by a killed call is removed. | No test: the runner does not do it (gap 3) | Not proven |
-| Programs left in the background on the PC are stopped. | `ProcessRunnerTests.cs`: `Assert_a_program_left_in_the_background_is_stopped`. Windows has other code and a test of its own, `Assert_windows_stops_a_program_whose_parent_has_ended`, which was not run for this page. It misses a program started in the first instant of a run or through a Windows service | Linux only |
+| Programs left in the background on the PC are stopped. | `ProcessRunnerTests.cs`: `Assert_a_program_left_in_the_background_is_stopped`. Windows has other code and a test of its own, `Assert_windows_stops_a_program_whose_parent_has_ended`, which was not run for this page. On Windows, the runner misses a program started in the first instant of a run or through a Windows service | Linux only |
 | The proxy closes when the session ends. | `RunRecordsTests.cs`: `Assert_a_request_still_open_when_the_session_ends_is_logged` | Linux |
 | The network rules for making the template are removed before it is saved. | `TemplateTests.cs`: `Assert_the_template_script_saves_a_template_without_its_rules` | Linux only, + PC |
 
