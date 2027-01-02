@@ -30,6 +30,9 @@ internal sealed class MockRepository : IDisposable
     public const string FirstSessionBullet =
         "- If the git remote is not `0815Mensch/ryan-starter-project`, read the section \"First reply\".";
 
+    public const string LastLineBullet =
+        "- Send no messages. Your last turn ends with one line, and nothing follows it: `READY <PR URL>`.";
+
     public const string Instructions =
         "# Agent instructions\n\n"
         + "For any coding assistant and model working in this repository.\n\n"
@@ -37,7 +40,9 @@ internal sealed class MockRepository : IDisposable
         + "\n\n## First session (delete when setup is done)\n\n"
         + FirstSessionBullet
         + "\n\n## Keep calls small\n\n"
-        + "- Every call re-reads the whole context, so read only the part of a file you need.\n";
+        + "- Every call re-reads the whole context, so read only the part of a file you need.\n\n"
+        + LastLineBullet
+        + "\n";
 
     private const string Project = "tools/model-bench/project/";
 

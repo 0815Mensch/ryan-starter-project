@@ -22,9 +22,22 @@ public sealed partial class CleanFindingChecksTests
         await CheckAsync();
         string report = Report.Write(ReportInputs.Read(_repository.Files, ResultsFolder));
 
-        Assert.Equal(validity, Assert.Single(Checks).Validity);
+        FindingCheck check = Assert.Single(Checks);
+        Assert.Equal((validity, MockJudgeSessions.Reason), (check.Validity, check.Reason));
         Assert.Equal([falseAlarms], ReportColumns.Read(report: report, header: "False alarms"));
         Assert.Equal([invented], ReportColumns.Read(report: report, header: "Invented"));
+    }
+
+    [Fact]
+    public async Task Assert_a_check_without_a_reason_stores_nothing()
+    {
+        Save(caseName: Clean, findings: Finding);
+        _explain = answer => answer;
+
+        MatchResult result = await CheckAsync();
+
+        Assert.Equal(1, Assert.IsType<Matched>(result).UnreadableReviews);
+        Assert.Empty(Checks);
     }
 
     [Fact]

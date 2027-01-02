@@ -33,6 +33,9 @@ public static partial class WorkflowFollowed
     public static bool HasFinishedSpecReview(IReadOnlyList<ReviewPass> reviews) =>
         HasFinished(JoinPasses(reviews), ReviewKind.Spec);
 
+    public static bool IsAtPassLimit(IReadOnlyList<ReviewPass> reviews) =>
+        JoinPasses(reviews) is [.., { Passes: >= PassLimit }];
+
     private static List<Review> JoinPasses(IReadOnlyList<ReviewPass> passes)
     {
         List<Review> reviews = [];

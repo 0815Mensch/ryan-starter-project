@@ -25,6 +25,7 @@ public sealed partial class ReviewTestTests
             Enumerable.Repeat(
                 "Read .claude/skills/review-pass/SKILL.md and follow it. Kind: combined. "
                 + $"Spec: specs/{_reviews.Ticket.Name}/spec.md. Range: HEAD~1..HEAD. Push output: ../tmp/check.txt."
+                + "\n\nThe spec is approved."
                 + "\n\nThere is no pull request and no CI here: neither is missing.",
                 ReviewsOfAModel),
             PromptsOf(sessions, SkillSet.Full));

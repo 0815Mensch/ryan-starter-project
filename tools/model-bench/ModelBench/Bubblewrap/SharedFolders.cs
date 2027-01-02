@@ -15,6 +15,8 @@ public sealed record SharedFolders(
 
     private static readonly string[] InstructionFolders = [".claude", ".githooks", "tools"];
 
+    public string? SessionGitFolder { get; init; }
+
     public static SharedFolders OfBuild(string copy) => new SharedFolders(
         Copy: copy,
         Writable: [copy],
@@ -25,21 +27,32 @@ public sealed record SharedFolders(
     public static SharedFolders PrepareSession(Workspace workspace) =>
         workspace.HasSkills ? PrepareSkills(workspace) : OfBuild(workspace.Root);
 
+    public string SourceOf(string path) =>
+        SessionGitFolder is { } own && path == Path.Combine(Copy, GitFolder) ? own : path;
+
+    public string FindSessionGitMarker() =>
+        SessionGitFolder is null ? "" : Path.Combine(Copy, GitFolder, SessionGit.Marker);
+
     private static SharedFolders PrepareSkills(Workspace workspace)
     {
         string copy = workspace.Root;
         string gitFolder = Path.Combine(copy, GitFolder);
+        string[] closed =
+        [
+            .. InstructionFolders.Select(folder => Path.Combine(copy, folder)),
+            .. RepositorySettings.CloseHooks(gitFolder),
+            .. RepositorySettings.CloseHooks(workspace.OriginFolder),
+            RepositorySettings.LocateFile(workspace.OriginFolder),
+        ];
         return new SharedFolders(
             Copy: copy,
             Writable: [copy, gitFolder, workspace.OriginFolder, workspace.TempFolder],
-            Protected:
-            [
-                .. InstructionFolders.Select(folder => Path.Combine(copy, folder)),
-                .. RepositorySettings.Close(gitFolder),
-                .. RepositorySettings.Close(workspace.OriginFolder),
-            ],
+            Protected: closed,
             TemporaryFolder: workspace.TempFolder,
-            Links: SymbolicLinks.Refused);
+            Links: SymbolicLinks.Refused)
+        {
+            SessionGitFolder = SessionGit.Create(workspace),
+        };
     }
 }
 

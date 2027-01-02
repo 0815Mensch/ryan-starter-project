@@ -25,6 +25,8 @@ public sealed partial class FindingMatchesTests : IDisposable
 
     private string _answer = "1: yes";
 
+    private Func<string, string> _explain = MockJudgeSessions.AddReasons;
+
     private LaunchSurface _lists = MockLaunch.Expect(LaunchMode.Judging);
 
     private readonly MockSessions _sessions;
@@ -38,7 +40,7 @@ public sealed partial class FindingMatchesTests : IDisposable
             text: "Say yes or no.");
         _sessions = new MockSessions(_ =>
         {
-            Finished answer = MockReviewedRun.Finish(session: "judge", model: _judgeModel, reply: _answer);
+            Finished answer = MockReviewedRun.Finish(session: "judge", model: _judgeModel, reply: _explain(_answer));
             return answer with { Output = MockLaunch.NameMissingLists(answer.Output, _lists) };
         });
     }
@@ -227,6 +229,19 @@ public sealed partial class FindingMatchesTests : IDisposable
         FindingMatch match = Assert.Single(Matches);
         Assert.Equal((MockRepository.PlantedLine, _judgeModel, "judge"),
             (match.DefectLine, match.JudgeModel, match.JudgeSession));
+        Assert.Equal(MockJudgeSessions.Reason, match.Reason);
+    }
+
+    [Fact]
+    public async Task Assert_a_match_without_a_reason_stores_nothing()
+    {
+        Save(caseName: Planted, findings: Named);
+        _explain = answer => answer;
+
+        MatchResult result = await MatchAsync();
+
+        Assert.Equal(1, Assert.IsType<Matched>(result).UnreadableReviews);
+        Assert.Empty(Matches);
     }
 
     [Fact]

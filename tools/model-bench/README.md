@@ -146,9 +146,9 @@ The limits of a session hold for each review, and for the writer and all its fix
 With `+skills`, as in `haiku@low+skills`, the model works with this repository's instructions, skills and hooks, as a session in this project does. Without it, in [a fallback](#runs-without-skills), it gets only the prompt, the ticket and the approved spec.
 
 - [The copy](#the-folder-a-model-works-in) also holds `CLAUDE.md`, `AGENTS.md` without the master session's start line and first-session section, the skills with their agent files and hooks, and the scripts they run. A bare repository beside it, `origin.git`, stands in for GitHub: the model can push to it, and the project's pre-push hook runs the check.
-- The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It follows the full workflow from the approved spec on, with plan and every review; it writes no spec and leaves what the spec asks for as it is. Left out is only what cannot exist here: pull request, CI, tracker, merge and answers. A writer under the shell list (a Claude model without `--builds bwrap`) is also told what to do instead of a command its shell refuses.
+- The writer gets [writer-skills.md](writer-skills.md) instead of [writer.md](writer.md): the brief of a worker session, filled from the ticket. It follows the full workflow from the approved spec on, with plan and every review; it writes no spec and leaves what the spec asks for as it is. In a writing run it has every reviewer's prompt say `The spec is approved.` Left out is only what cannot exist here: pull request, CI, tracker, merge and answers. A writer under the shell list (a Claude model without `--builds bwrap`) is also told what to do instead of a command its shell refuses.
 - Its reviews are the workflow's own, inside the work. The bench review does not follow. In a handoff and a continuous run, `reviewing-work` says what happens to the Minor findings of a clean review, and the runner adds nothing.
-- The writer's last line is `READY` or `BLOCKED <what it needs>`, in a handoff also `REVIEW <kind>; <spec path>; <range>`. The runner stores the last one of the run and answers no `BLOCKED`. The work is graded as always.
+- The writer's last line is `READY` or `BLOCKED <what it needs>`, in a handoff also `REVIEW <kind>; <spec path>; <range>`. The brief is the only place that says so: the copy's `AGENTS.md` asks for no line of its own. The runner stores the last one of the run and answers no `BLOCKED`. The work is graded as always.
 - [Its shell may run more](#what-its-shell-may-run).
 - The limits hold for the whole run, all its sessions and subagents together: 6 times `--max-turns` and 4 times `--session-minutes`. Every request to the model counts as a turn. At the first request past the cap the runner stops the session. In [the review test](#the-review-test) this holds for each review with skills.
 - The runner stores the reviews of the run (`ReviewKinds`). In a handoff these are the kinds of the `REVIEW` lines that got a reviewer. In a continuous run it is the `Kind:` of each review subagent's prompt. For Claude Code, that is a prompt of an `Agent` call that names `review-pass`, if the call did not fail. For another wrapper, it is a first message of a conversation at the proxy that begins with `Read .claude/skills/review-pass/SKILL.md` (Pi's `Task:` may stand before it); there the same prompt counts once. A prompt without a `Kind:` is no review's. With each kind it stores the verdict of the pass (`ReviewVerdicts`): in a handoff from the reviewer's reply, for Claude Code from the `Agent` call's result or else from what the subagent said, for another wrapper from the answers in the review's conversation.
@@ -164,11 +164,12 @@ The setup says how the reviews are made:
 
 In a handoff ([HandoffLoop](ModelBench/Running/HandoffLoop.cs)):
 
-- The reviewer gets the prompt `reviewing-work` gives a review subagent, built from the kind (`spec`, `plan`, `code`, `security`, `final`, `combined` or `fix`), the path and the range of the line, and nothing else the writer wrote. In a writing run the runner adds no ticket line, so a `spec` review, and a `fix` after one, gets neither a ticket nor the request. In a run of the spec test ([SpecRun](ModelBench/Running/SpecRun.cs)) they get the line `The spec was written from the ticket in specs/<name>/ticket.md.`, and every writer session gets [spec-writer.md](spec-writer.md) instead of writer-skills.md. A `fix` review also gets the findings of the last review. For `code`, `final` and `combined`, and a `fix` after one of them, the runner runs the project's check itself and names the file with its result as the push output.
+- The reviewer gets the prompt `reviewing-work` gives a review subagent, built from the kind (`spec`, `plan`, `code`, `security`, `final`, `combined` or `fix`), the path and the range of the line, and nothing else the writer wrote. In a writing run the runner adds `The spec is approved.` and no ticket line, so a `spec` review, and a `fix` after one, gets neither a ticket nor the request. In a run of the spec test ([SpecRun](ModelBench/Running/SpecRun.cs)) they get the line `The spec was written from the ticket in specs/<name>/ticket.md.`, and every writer session gets [spec-writer.md](spec-writer.md) instead of writer-skills.md. A `fix` review also gets the texts of the reviews that were not clean and that no `fix` review has covered, else the last review's text. For `code`, `final` and `combined`, and a `fix` after one of them, the runner runs the project's check itself and names the file with its result as the push output.
 - The reviewer works in a duplicate of the writer's copy and `origin`, history included, with the instruction files of the start, and after a local writer also its build rules and `tools/`. The runner copies the plain files of both and runs no git on the writer's history. Git's settings and hooks are not taken over.
 - A Claude reviewer of a local model's work gets that work as one commit instead, for a `fix` review as two: the files as the last review saw them, and the files now. The range in its prompt is the last commit.
 - The next writer session works in the same copy, with the temporary folder kept. It gets the brief, then the whole review. The session before it leaves its notes in `../tmp/next.md`.
-- It goes on until a writer's last line is no `REVIEW` line, or the run reaches a limit, which stores it as failed. A review without any text ends the run, which is graded as it stands. A usage limit in any session repeats the whole run.
+- The runner asks for a `fix` review itself if a review was not clean and no `fix` review has covered it, the writer session after the last review changed a file of the copy (instruction files aside), and its last line is `READY` or a `REVIEW` of another kind than `fix`. So a fix applied word for word is reviewed too, though `reviewing-work` does not ask for that. Not clean is by the pass's recorded verdict, so a review without a readable one counts too, and only a `fix` review covers findings, so a `security` review after an open `code` review covers none of them. This pass gets the prompt and the work like a `fix` review of a local writer, and after it, clean or not, a fresh writer gets the findings; a review that session had asked for is not run, and the writer is told to ask again. It counts among the 5 passes of the last review, joined as for the workflow flag, and none is run past them. A continuous run has no such step: one that leaves this pass out is stored as not having followed the workflow.
+- It goes on until a writer's last line is no `REVIEW` line and no `fix` review is due, or the run reaches a limit, which stores it as failed. A review without any text ends the run, which is graded as it stands. A usage limit in any session repeats the whole run.
 - An unknown kind, a path outside the copy or a space inside a path or range makes the line unreadable, and the run ends there.
 
 A local model gets the same: its session in the sandbox has the copy's instructions and skills. As a continuous worker it also has subagents, which run on that local model too; that is only built for Claude Code, and `+skills-continuous` is refused for every other wrapper. There the runner's proxy counts the requests and refuses the first one past the cap.
@@ -308,7 +309,7 @@ Each model of the list reviews each [review case](#test-the-tickets) of every ti
 
 A model that [fails nearly everything](#runs-without-skills) also reviews every case 3 times without skills: its 36 reviews with skills find at most 4 of the 24 planted defects. That is known only once [`--judge`](#match-the-findings) has judged their findings, and a call that made a new review runs none without skills. So run the review test, `--judge`, and the review test again. The call says which of the two a model waits for. A call with `--ticket` makes no review without skills and says neither; its reviews count in a later call without it.
 
-- With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the approved spec, `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
+- With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the approved spec, `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, that the spec is approved, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
 - With skills the folder is a [with-skills copy](#with-skills) with its own `origin`, and the session has the instructions, skills and subagents of the project. One commit on `main` adds the spec file, the next is the case's change, and `origin` has both. It gets them by a fetch, not a push, so no hook runs and nothing is built.
 - Without skills the session is that of [a reviewer](#with-a-reviewer): it gets review.md, the ticket, the approved spec, the measured result of the check and the change, which is not committed.
 - A local model reviews, with and without skills, in the wrapper that `winner-skills.txt` names ([the finals](#the-finals) write it), and in Claude Code while there is none.
@@ -470,16 +471,17 @@ The second line fills the NuGet folder (`NUGET_PACKAGES`, or `~/.nuget/packages`
 
 ### With skills in bubblewrap
 
-A session with skills commits, pushes and keeps notes, so its shell can also write the copy's `.git`, `origin` and the temporary folder `../tmp`, which `TMPDIR` names there. Nothing it leaves in them starts a program outside:
+A session with skills commits, pushes and keeps notes, so its shell can also write a `.git`, `origin` and the temporary folder `../tmp`, which `TMPDIR` names there. Nothing it leaves in them starts a program outside:
 
-- `.claude`, `.githooks`, the root's `tools/`, and the settings and hooks of both repositories cannot be written. So `git config` fails, and `git push --set-upstream` pushes but says that it could not write the config file.
+- `.claude`, `.githooks`, the root's `tools/`, the hooks of both repositories and the settings of `origin` cannot be written.
+- The `.git` inside is the session's own, `session.git` beside the copy, mounted where the copy's `.git` is. So `git config` and `git push --set-upstream` work, and the settings they write stay there: nothing outside reads them. After each session the copy's `.git` takes that one's history, without settings and hooks.
 - Git that Claude Code starts by itself, such as `git status`, runs in the same sandbox. So Claude Code cannot make a worktree for a subagent below `.claude`; `git worktree add ../tmp/<name>` works.
 - Commands inside a skill, which Claude Code would run outside, are switched off. No skill of this project has one.
 - Claude Code keeps its own temporary files in a folder that no sandbox sees.
 - No symbolic link can be made, since one could lead a file tool outside while the guard has just checked the path.
 - The runner runs no git in these folders. A reviewer gets their plain files, without settings and hooks.
 
-The check before a session also covers these folders, the protected paths and the links.
+The check before a session also covers these folders, the protected paths, that the `.git` inside is the session's own, and the links.
 
 **What bubblewrap does not close:**
 
@@ -591,13 +593,13 @@ The same files lie below `references/`, `spec-references/` and `rehearsal/`, whi
 
     dotnet run --project tools/model-bench/ModelBench -- --judge
 
-A judge scores each passing change from 1 to 5 against a solution it would accept unchanged, by the rubric of [judge.md](judge.md). The judge is `fable@high` with no tools. Its sessions count against your limits.
+A judge scores each passing change from 1 to 5 against a solution it would accept unchanged, by the rubric of [judge.md](judge.md), and gives one sentence of reason with each score. The judge is `fable@high` with no tools. Its sessions count against your limits.
 
 It sees judge.md, the ticket, after it the ticket's approved spec (`spec.md`), and at most 4 changes under the letters A to D: the ticket's reference and up to 3 others, in a random order. It is not told which one is the reference, and it sees no setup. Of each change it sees only what concerns `src/` and `tests/`, so the specs a run with skills wrote cannot give it away: the diff, then every file the change touches there, whole, as it is after it (a deleted file and a link are only in the diff).
 
 - Scored are the passing runs of the ticket as it is now, from every build place. A ticket without a `reference.diff` or a `spec.md` is left out and named.
 - Each change is scored in 3 groups, shuffled anew each time, and its score is the mean of the 3.
-- Equal changes share their scores. A score is kept in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the approved spec, the reference, judge.md and the fixed words of the judge's prompt around them, and the judge's model, effort and session. It is made again only if one of these, the session aside, changes.
+- Equal changes share their scores. A score is kept, with its reason, in `scores/<ticket>/` of the results folder with the hashes of the change, the ticket, the approved spec, the reference, judge.md and the fixed words of the judge's prompt around them, and the judge's model, effort and session. It is made again only if one of these, the session aside, changes.
 - The reference is in every group. It keeps every score it gets and takes their mean, with at least 3, so the report can show how far the judge's scores of one text lie apart.
 - A change with fewer than 3 scores, such as one scored once by an earlier version or before a stop, is not complete: the report and the finals count it as not scored, and the next `--judge` gives it the missing ones. Only scores of one judge model make up a mean.
 - An answer that does not score every letter exactly once stores nothing for that group. The command goes on and ends with a failure.
@@ -607,7 +609,7 @@ After a new Fable model, a new judge effort or new fixed words in the judge's pr
 
 ## Score the specs
 
-After the changes, `--judge` scores the specs of the spec test from 1 to 5, by the rubric of [judge-spec.md](judge-spec.md). The judge is `fable@high` with no tools, as for the changes.
+After the changes, `--judge` scores the specs of the spec test from 1 to 5, by the rubric of [judge-spec.md](judge-spec.md), and gives one sentence of reason with each score, which is stored with it. The judge is `fable@high` with no tools, as for the changes.
 
 It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: the ticket's approved spec and up to 3 others, in a random order. It is not told which one is the approved spec, or that one is, and it sees no setup. Each spec, the approved one too, is shown without its design, slices and plan parts, as those could show the setup: a `##` heading whose first word is Design, Slices or Plan, in any case (`## Plan (short)` too), and what follows it up to the next `#` or `##` heading outside a code block. Everything else is as written. The rubric has the judge ignore any other part that only says how it is built, whatever its heading.
 
@@ -620,14 +622,14 @@ It sees judge-spec.md, the ticket and at most 4 specs under the letters A to D: 
 
 ## Match the findings
 
-`--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases, and of the stored spec reviews of the planted specs, which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, the diff that planted it, and the findings of one review, Critical, Important and Minor, numbered and without their severity. It answers `yes` or `no` for each. A finding that only says a test is missing or weak, without naming the wrong behavior or error, is a `no`.
+`--judge` scores the changes, then asks of the stored [reviews](#the-review-test) of the planted cases, and of the stored spec reviews of the planted specs, which of their findings name the planted defect. The judge is `fable@high` with no tools. It gets [judge-findings.md](judge-findings.md), the line that says what was planted, the diff that planted it, and the findings of one review, Critical, Important and Minor, numbered and without their severity. It answers `yes` or `no` for each, with one sentence of reason, which is stored with the match; one stored before without a reason is kept. A finding that only says a test is missing or weak, without naming the wrong behavior or error, is a `no`.
 
 - A finding is read in these forms, Critical, Important and Minor alike ([ReviewFindings](ModelBench/Running/ReviewFindings.cs)): `Critical: text`, also in a list item; `[Critical] text`; a list item `src/A.cs:3 (Critical): text`; a table row with the severity in a cell of its own; and list items under a heading or label such as `### Critical`. It keeps its further lines. `Critical: none` is no finding, and neither is prose that only starts with a severity word.
 - A review that is `Not clean` or unreadable and from which no finding is read is judged as one finding that holds the whole reply, so its format never counts as "found nothing".
 - A finding is judged once: again only if the finding, the line or the judge's model changes. So a match stored before the judge got the diff is kept; delete `scores/findings` in the results folder to have all matched again.
 - A defect that only a Minor finding names is not found: the report shows it as found but rated too low. A line such as `Minor: none` is no finding.
 - The findings on the clean case are [checked for validity](#check-the-findings-on-the-clean-case) instead.
-- An answer that does not answer every number exactly once stores nothing for that review. The command goes on and ends with a failure.
+- An answer that does not answer every number exactly once, each with its reason, stores nothing for that review. The command goes on and ends with a failure.
 - A usage limit or a failed session stops the command, which does not wait.
 
 ## Check the findings on the clean case
@@ -638,7 +640,7 @@ No defect was planted in the clean case or the clean spec, so `--judge` then ask
 - `minor`: the problem is there, but at most Minor by those words;
 - `invented`: the problem is not there.
 
-Unsure between `yes` and `minor`, the judge answers `minor`.
+Unsure between `yes` and `minor`, the judge answers `minor`. Each answer comes with one sentence of reason, which is stored with the check.
 
 Only a valid finding counts as valid; the report also counts the invented ones. The same judge gets [judge-clean-findings.md](judge-clean-findings.md), the ticket, the approved spec, the change, all files under `src/` and `tests/` of the ticket's project with the change, what the review judged by and the Critical and Important findings, numbered. A finding that is [a whole reply](#match-the-findings) is `yes` if any problem it names is there and is Critical or Important, else `minor` if any is there, else `invented`. For a spec review it gets no change and no project files, but the line that the spec leaves out design, slices and plan on purpose.
 
@@ -724,7 +726,7 @@ It starts with the spec leaderboard: one row per setup, build place and `Key`, o
 
 | Column | Meaning |
 |---|---|
-| Rank | By the highest mean score, then by the fewest tokens per run. A row with a run missing or a spec not scored has none and stands below the ranked rows, by name |
+| Rank | By the highest mean score, by the rule of the writing leaderboard: rows within 0.3 of the best mean not yet placed tie (ties do not chain), the fewest tokens per run decides among them, then the name, the place and the key. A row with a run missing or a spec not scored has none and stands below the ranked rows, by name |
 | Mean score | The [scores](#score-the-specs) of all runs added up and divided by their number. A failed run, and one whose spec review did not finish, counts 0. `-` for a row without a rank |
 | Tokens per run | Input, output, cache write and cache read added up, per run made |
 | Runs | Runs made, of the runs due |
@@ -763,9 +765,10 @@ The cost measures usage. It does not say how much of your limits a run takes. To
 | `copy/` | A new git repository with one commit: `project/`, the repository's build rules and the ticket's start change. No ticket, hidden test, reference solution or history |
 | `tmp/` | Temporary files of the run |
 | `origin.git/` | Only with skills: the bare repository the copy's `origin` points at. It starts with the same commit |
+| `session.git/` | Only with skills in bubblewrap: the `.git` a session [sees and writes](#with-skills-in-bubblewrap) |
 | `home/` | Only for a local model: the settings folder of its wrapper, empty at first. A fix resumes the session from it, and the next writer session of a handoff finds it |
 
-With skills the commit also holds `CLAUDE.md`, `AGENTS.md` (without the master session's start line and first-session section), `.claude/` (agents, hooks, `settings.json`, skills), `.githooks/install`, `.githooks/pre-push`, and `wait-job`, `pr-status` and `shared` of `tools/`. The pre-push hook is installed, except where the copy holds what a local model wrote.
+With skills the commit also holds `CLAUDE.md`, `AGENTS.md` (without the master session's start line and first-session section, and with the sentence on the last reply line replaced by one that points at the first message), `.claude/` (agents, hooks, `settings.json`, skills), `.githooks/install`, `.githooks/pre-push`, and `wait-job`, `pr-status` and `shared` of `tools/`. The pre-push hook is installed, except where the copy holds what a local model wrote.
 
 It is made under the temporary folder of your computer, in `modelbench/`. The runner refuses to make it inside a repository or below build rules, which git or .NET would take over. With skills it also refuses a place below a `CLAUDE.md`, `.claude/CLAUDE.md` or `.claude/rules`, because Claude Code reads those of parent folders. On Windows the temporary folder usually lies in your user folder: if you have a `.claude/CLAUDE.md` there, set `TEMP` and `TMP` to a folder elsewhere for the call.
 

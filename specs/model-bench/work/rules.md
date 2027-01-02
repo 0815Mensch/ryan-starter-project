@@ -209,6 +209,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - It sees only the changes under `src/` and `tests/`, so that specs and notes do not show the setup.
 - With each change's diff it gets, under the same letter, the files under `src/` and `tests/` that the change touches, whole, as they are after it, every line indented by four spaces. A deleted file and a link are only in the diff, and so is a file behind a linked folder.
 - Each score is stored with its judge session, judge model, the judge's effort, diff, ticket, approved spec, reference, rubric and the fixed words of its prompt (its headings, and the tags and indent around each touched file), and is scored again when one of these changed, the judge session aside.
+- The judge answers one line per letter with the score and one sentence of reason, and the reason is stored with the score. An answer that lacks either for a letter stores nothing of its group.
 - Each change, the reference too, is scored in 3 groups. A ticket's changes are dealt into groups in 3 rounds, each round shuffled anew, and each group gets its letters anew.
 - A change's score is the mean of its 3 scores. Each is stored on its own, as one file.
 - Every score the reference gets in any group is stored, and its score is the mean of all of them.
@@ -298,7 +299,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - A wording or an order is no error.
 - The rubric tells the judge to ignore any other part that only says how it is built, whatever its heading. A criterion is no such part: one that prescribes how to build is still scored.
 - A point the ticket puts out of scope is no open choice: leaving it out or listing it as out of scope is right, deciding it is an extra.
-- The answer is one line per letter, as for code. A score is stored with its judge session, judge model, the spec as shown, ticket, approved spec, rubric, the judge's effort and the fixed words of its prompt (headings and the sentence about them), under `bench-results/scores/`; the approved spec's score too.
+- The answer is one line per letter, `<letter>: <1-5> - <one sentence of reason>`, as for code; the reason is stored with the score. A score is stored with its judge session, judge model, the spec as shown, ticket, approved spec, rubric, the judge's effort and the fixed words of its prompt (headings and the sentence about them), under `bench-results/scores/`; the approved spec's score too.
 - It is scored again when one of these changed, the judge session aside.
 - Specs are scored 3 times, stored and completed as criterion 14 says for changes, the approved spec as the reference.
 
@@ -306,7 +307,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given the report, then a part headed as the spec test's shows its leaderboard first and then a table per setup and tier.
 - The leaderboard has one row per setup and place, and per key as the tables (criterion 11), ordered by the mean score over the 45 runs (repeats 1 to 3) of all 15 tickets: a failed run, or one whose spec review was not finished, counts 0.
-- A tie goes to fewer tokens per run (input, output, cache write and cache read added up).
+- Setups whose mean score is within 0.3 of the best mean not yet placed tie; ties do not chain. Among tied setups fewer tokens per run goes first (input, output, cache write and cache read added up), then the name, the place and the key.
 - A setup with a run missing, or a spec not yet scored, stands below the ranked ones without a rank.
 - The approved specs' mean score stands under the leaderboard. No winner is recorded; the user picks from it.
 - A table shows per ticket the spread of the approved spec's scores, as criterion 15 does for the reference.
@@ -493,7 +494,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 **29.**
 
 - Given `--judge`, then Fable at high effort says for every finding of a stored review of a planted case, the Minor ones too, whether it names that case's planted defect, once, until the finding, the defect's line or the judge model changes.
-  - The judge has no tools. It gets the defect's line, the diff that planted the defect and the findings, numbered, without their severity. It answers `yes` or `no` for each.
+  - The judge has no tools. It gets the defect's line, the diff that planted the defect and the findings, numbered, without their severity. It answers `yes` or `no` for each, with one sentence of reason.
   - A finding that only says a test is missing or weak, without naming the wrong behaviour or error, does not name the planted defect: `no`.
   - A line that says there is no Minor finding (`Minor: none`) is no finding.
   - A defect that a Critical or Important finding names is found. One that only a Minor finding names is not found; it counts as found but rated too low.
@@ -504,8 +505,10 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
   - `invented`: the problem is not there.
 
   Only a valid one counts as valid. Minor findings of a clean case are not judged.
+  - Each of these answers comes with one sentence of reason, as a match does.
   - Where the judge is unsure between `yes` and `minor`, it answers `minor`.
   - A check stored without one of these three answers is asked again; until then the finding counts as unchecked.
+  - A match or a check is stored with its reason. A reply with an answer without one stores nothing, as one that does not answer every finding once. One stored before without a reason is kept.
   - The judge has no tools. It gets the ticket, the approved spec, the case's change, all files under `src/` and `tests/` of the ticket's project as they are with the change (no links, no build output), the fact that the case passes the project's check (criterion 27), what that review judged by, and the finding.
   - What a review judged by: without skills the bench review prompt; with skills `review-pass`, the files it names for that kind of review and the files those name as binding, as the case's copy has them.
   - Once, until the finding, the case, what the review judged by or the judge model changes. A review with such a finding still unchecked is not yet judged.
@@ -526,7 +529,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 **34.**
 
 - (The number follows criterion 33.) Given `--review-test`, then each model reviews each of the 45 cases 3 times with skills: 135 reviews per model.
-- A review with skills is a fresh session that gets the reviewer prompt a with-skills chain gives (criterion 37), not the bench review prompt: kind `combined`, `Spec:` `specs/<KEY>/spec.md`, which holds the approved spec, `Range:` the case's commit, `Push output:` the file with the measured check result, and the sentence that there is no pull request and no CI.
+- A review with skills is a fresh session that gets the reviewer prompt a with-skills chain gives (criterion 37), not the bench review prompt: kind `combined`, `Spec:` `specs/<KEY>/spec.md`, which holds the approved spec, `Range:` the case's commit, `Push output:` the file with the measured check result, `The spec is approved.` (the spec review test's prompt has no such sentence) and the sentence that there is no pull request and no CI.
 - It works in its own work folder with the with-skills copy and its `origin` (criterion 3), with the instructions, skills and subagents of criterion 4, or of criterion 32 for a local model, and the with-skills shell list (criterion 12).
 - Its findings and verdict are read from the answer form of `review-pass`.
 - There the case's change is one commit on `main`, after a commit that adds the spec file, so the spec is not in the range, which `origin` has too, as a writer with skills leaves its work;
@@ -666,6 +669,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 The text of the Reviews line:
 
 - Continuous worker: run them as `reviewing-work` says, with review subagents, and end each reviewer's prompt with "There is no pull request and no CI here: neither is missing."
+  - A writing run's brief also has every reviewer's prompt say `The spec is approved.`; the spec test's brief does not, as its spec is under review.
 - Handoff (the override of the skills): start no reviewer and no subagent, whatever a skill says, and do not reply `BLOCKED` for the lack of one.
   - Where a skill asks for a review, commit what you have, note what comes next in `next.md` in the temporary folder (not in the copy: the final review finds no `work/` folder),
     - and end with the `REVIEW` line:
@@ -681,6 +685,7 @@ The reply: the runner reads the last line of the session's final text.
 
 - It is `READY`, `BLOCKED` with its text, in a handoff a `REVIEW` line with a known kind and paths inside the copy, or none readable (no final text, or a last line that is none of these).
 - The runner stores the last writer reply of the run and answers no `BLOCKED`: the run ends there.
+- The copy's `AGENTS.md` asks for no other line (criterion 46).
 - It does not change the grade, which stays with the hidden tests (criterion 6); a run with no readable reply is graded the same way.
 - A run without skills stores no reply.
 - A with-skills run's key changes with the brief and its Reviews texts (criterion 11).
@@ -689,9 +694,10 @@ Reviewers without skills are untouched: the bench review prompt and its verdict 
 
 **37.** (The numbers follow criterion 36.) Given a setup with skills and the handoff, then on a `REVIEW` line the writer's session is over, and the runner:
 
-- starts a fresh reviewer session, on the setup's reviewer or else the writer's model and level, with the prompt `reviewing-work` gives a review subagent, which the runner builds from the line's three parts: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec path>. Range: <range>.`, without a range for `spec`, and for `fix` with `Findings:` and the last review's text.
+- starts a fresh reviewer session, on the setup's reviewer or else the writer's model and level, with the prompt `reviewing-work` gives a review subagent, which the runner builds from the line's three parts: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec path>. Range: <range>.`, without a range for `spec`, and for `fix` with `Findings:` and the texts of the reviews that were not clean and that no `fix` pass has covered, else the last review's text.
   - Where `reviewing-work` asks for `Push output:`, it names a file in the reviewer's temporary folder with the result of the check the runner ran itself on the handed over copy, as for criterion 7.
   - The prompt ends with the sentence a continuous writer adds: there is no pull request and no CI here.
+  - Before it stands `The spec is approved.`, except where the spec is under review: the spec test, the spec review test and the reference spec.
   - Nothing else of the writer's words goes in.
 - gives it its own work folder with a duplicate of the writer's copy and `origin` as they are, history included, instruction files as in the start, made by copying plain files (the runner runs no git there).
   - A Claude reviewer of a local writer's work instead gets the copy as criterion 25 makes it, with the change as one commit, and the runner puts that commit in place of a git range.
@@ -699,8 +705,16 @@ Reviewers without skills are untouched: the bench review prompt and its verdict 
   - A plan's path and `none` stay as they are.
 - starts after it a fresh writer session in the writer's work folder, its temporary folder kept, with the brief and then: a session before it stopped for a `<kind>` review, the findings follow (the reviewer's final text, whole), handle them as `reviewing-work` says and go on with the work;
   - `next.md` in the temporary folder, the git log and the files say where it stands.
+- runs the `fix` review itself, before anything else, when a review was not clean and no `fix` pass has covered it, a file of the copy, instruction files aside, changed in the writer session since and that session's reply is `READY` or a `REVIEW` of any kind but `fix`:
+  - not clean is by the verdict recorded for the pass (criterion 41), so a review without a readable verdict is not clean;
+  - a later review of another kind, such as `security` after `code`, covers nothing;
+  - so the fix of a Critical or Important finding always gets its `fix` review, also when applied word for word as proposed;
+  - its prompt and copy are those of a `fix` review of a local writer (one commit with the files as reviewed, one with the files now);
+  - after it, clean or not, a fresh writer session gets its findings as after any review; a review the writer had asked for does not run, and that session is told to ask for it again;
+  - it counts in criterion 41 like a `fix` pass the writer asked for;
+  - not past the review's 5 passes, and the reply stored stays the writer's.
 
-This repeats until the writer's reply is no `REVIEW` or a cap of criterion 10 is reached. A review with no final text ends the run, which is graded as it stands. No session of a handoff has a subagent tool. A usage limit or lost connection in any of these sessions repeats the whole run (criterion 9).
+This repeats until the writer's reply is no `REVIEW` and no `fix` review is due, or a cap of criterion 10 is reached. A review with no final text ends the run, which is graded as it stands. No session of a handoff has a subagent tool. A usage limit or lost connection in any of these sessions repeats the whole run (criterion 9).
 
 **38.** Given a setup with skills and a continuous worker, then one writer session does all of the work, with the subagents of criterion 4, or of criterion 32 for a local model; they run on the writer's model. It is refused for a wrapper without subagents and for a setup with a separate reviewer.
 
@@ -725,7 +739,7 @@ This repeats until the writer's reply is no `REVIEW` or a cap of criterion 10 is
   - A review is finished when it ended clean or had 5 passes or more. Ended clean: no pass of it is left "Not clean", that is, its last `fix` pass and every pass after it are clean, or, without a `fix` pass, each of its passes is.
   - A pass is clean when its verdict line says so. A pass without a readable verdict is not clean.
 - **The limit.** A run whose last reply is `BLOCKED` and whose last review had 5 passes or more and is not clean stopped at the limit, as `reviewing-work` asks. It needs only those reviews of its size that come up to that one, in the order `plan`, `combined` or the code review, `final`; a small change needs no `plan`, and a run stopped at its first `combined` review needs no second. So a fifth pass that is not clean never makes a run not followed (SFGR-618).
-- **Not seen.** A fix applied word for word needs no `fix` pass (`reviewing-work`), but the runner cannot tell it from another fix: a review left "Not clean" that way is not finished.
+- **Not seen.** A fix applied word for word needs no `fix` pass (`reviewing-work`), but the runner cannot tell it from another fix: a review left "Not clean" that way is not finished. In a handoff the runner runs that pass itself (criterion 37).
 
 It changes no grade: passed stays criterion 6, and the ladder counts passed. A ranking with skills (criteria 21 and 40) counts only runs that passed and followed; every report with skills shows passed but not followed in a column of its own. The one-ticket trial judges its handoff runs by this flag.
 
@@ -781,11 +795,12 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 
 - Given a copy with skills, then its `AGENTS.md` is the repository's file with two parts left out, because a worker is not the master session: the line that starts with `"Start as master session` (quotes included), and the section `## First session`, from its heading up to the next `## ` heading, with the blank lines between.
 - The blank line after the start line goes too.
+- The sentence from `Your last turn ends with one line` to the end of its line becomes `Your last turn ends as your first message asks, and nothing follows it.`, so that a run with skills holds one instruction for that line.
 - Everything else stays as it is, with LF line ends, and it is committed in the copy's start, so the copy holds no change of its own.
-- The stripping fails loudly, when the copy is made, unless the start line is found exactly once and the section at most once: a project that has done its setup has no section (project-setup, step 7), and that is no failure.
+- The stripping fails loudly, when the copy is made, unless the start line and that sentence are each found exactly once and the section at most once: a project that has done its setup has no section (project-setup, step 7), and that is no failure.
 - The run key of a run with skills holds the text the copy gets, not the file, so a result with skills stored before this change is outdated (criterion 11); a run without skills keeps its key, since its copy has no `AGENTS.md`.
 - The repository's own `AGENTS.md` does not change.
-- A test reads the real file: the stripping must still find the start line in it.
+- A test reads the real file: the stripping must still find the start line and the sentence in it.
 
 **74.** (The number follows criterion 73.)
 
@@ -844,7 +859,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - Given `--builds bwrap`, then every build and test the runner starts, and every shell command of a session of a Claude model (writer, reviewer, their subagents), runs in a bubblewrap sandbox of its own, new for each call.
 - It is refused as `--builds local` is when a local model is involved, and on anything but Linux.
 - A session with skills gets the same: any shell command, none refused, so a run fails for no command or path that would not fail a run without skills.
-- Inside, it can write the copy with its `.git`, the work folder's `origin` and its temporary folder.
+- Inside, it can write the copy with its `.git`, the work folder's `origin` and its temporary folder. With skills that `.git` is the session's own copy, settings included: the settings of the next line are those outside it and `origin`'s.
 - Nothing written inside can become a setting, hook or script that Claude Code, git or the runner runs outside: `.claude`, `.githooks`, the root's `tools/` and the settings and hooks of both repositories cannot be written (Task 51 settles how, and what else falls under this).
 - A `--review-test` call makes all its reviews there (135 per model, and the 135 of a fallback, criterion 62), a `--spec-review-test` call all its 135.
 - Without skills Claude Code loads no settings of the copy.
@@ -856,7 +871,9 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
   - The system needs a `/proc` of its own, read-only (else root's sandbox can write the computer's kernel settings under `/proc/sys`), a `/dev` with only the usual harmless devices, read-only too, and the links `/bin`, `/sbin`, `/lib` and `/lib64` into `/usr`.
   - Nothing else of the computer is there: not the repository, the user's home, the rest of `/etc`, the result folder, the session's temporary folder, or a socket or process of another program.
 - **With skills** (Task 51), beside the rest of this list: the copy's `.git`, the work folder's `origin` and its temporary folder can be written too, so commits, clones, fetches and pushes within the work folder work.
-  - `.claude`, `.githooks`, the root's `tools/`, and the settings and hooks of both repositories cannot.
+  - `.claude`, `.githooks`, the root's `tools/`, the hooks of both repositories and the settings of `origin` cannot.
+  - The `.git` inside is the session's own: git writes its settings there, as `push -u` does, and says no error; no setting written there reaches the `.git` that anything outside reads.
+  - Before a session that `.git` takes the history of the copy outside, and after it the copy outside takes its history, each without settings and hooks.
   - The check before a session covers these.
   - `TMPDIR` names the session's temporary folder, not the emptied `/tmp`, so what is put there stays; and the note at the start of the prompt says so, instead of saying that commits do not work and that only the copy is kept.
 - **Network.** None. The proxy, the computer's loopback, DNS and every other address fail. A system call filter allows only Unix, IP and netlink sockets: a network name space does not close the others, such as the channel between a virtual machine and its host.

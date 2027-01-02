@@ -70,14 +70,15 @@ public sealed partial class FindingMatches(
             "## The diff that planted it",
             $"<planted-diff>\n{Diff.TrimEnd()}\n</planted-diff>");
 
-        public override void Save(string finding, string answer, Judgement judgement) =>
+        public override void Save(string finding, GivenAnswer answer, Judgement judgement) =>
             Matches.Save(new FindingMatch(
                 Finding: finding,
                 DefectLine: Line,
                 JudgeModel: judgement.ModelId,
                 JudgeSession: judgement.Session.SessionId,
-                IsMatch: answer == "yes")
+                IsMatch: answer.Answer == "yes")
             {
+                Reason = answer.Reason,
                 LaunchSurface = judgement.Session.LaunchSurface,
             });
     }
@@ -118,6 +119,8 @@ public sealed record FindingMatch(
     string JudgeSession,
     bool IsMatch)
 {
+    public string Reason { get; init; } = "";
+
     public LaunchSurface? LaunchSurface { get; init; }
 }
 

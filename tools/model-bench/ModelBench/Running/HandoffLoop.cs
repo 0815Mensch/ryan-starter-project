@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Grading;
+using ModelBench.Judging;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
 
@@ -22,10 +23,11 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
     {
         Reviewed last = Reviewed.None with { Reply = inputs.FirstReply };
         PastReview past = PastReview.None;
-        while (last.Reply is ReviewAsked asked)
+        NextReview? next = NextReview.AskedBy(last.Reply);
+        while (next is not null)
         {
-            Workspace work = inputs.Writer.HandOver().Copy;
-            SessionOutcome review = await AskReviewerAsync(inputs, new Handover(asked, work, past));
+            Handover handover = new Handover(next, inputs.Writer.HandOver().Copy, past);
+            SessionOutcome review = await AskReviewerAsync(inputs, handover);
             if (review is not Completed { Text: string text })
             {
                 return new Ended(last.Rounds, last.Verdict, review) { Reply = last.Reply };
@@ -37,24 +39,58 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
                 return last;
             }
 
-            past = new PastReview(past.FindKindBehindFixes(asked), ReviewPrompts.MakePathsRelative(text).Trim(), work);
-            SessionOutcome written = await WriteOnAsync(inputs, asked.Kind, past.Findings);
+            past = handover.Keep(findings: text, inputs.Record, isTakenOver: IsTakenOver(inputs));
+            SessionOutcome written = await WriteOnAsync(inputs, next, past.Findings);
             last = last with { Reply = ReplyLine.ReadFrom(written, inputs.Setup.Method) };
             if (written is not Completed)
             {
                 return new Ended(last.Rounds, last.Verdict, written) { Reply = last.Reply };
             }
+
+            next = FindNextReview(inputs, last, past);
         }
 
         return last;
     }
 
-    private async Task<SessionOutcome> WriteOnAsync(ReviewInputs inputs, ReviewKind kind, string findings)
+    private static NextReview? FindNextReview(ReviewInputs inputs, Reviewed last, PastReview past)
+    {
+        bool isFixLeftUnreviewed =
+            past.Open.Length > 0
+            && last.Reply is Ready or ReviewAsked { Kind: not ReviewKind.Fix }
+            && !WorkflowFollowed.IsAtPassLimit(inputs.Record.ReadReviews(ReviewMethod.Handoff))
+            && HasChangedSince(inputs, past.Work);
+        return isFixLeftUnreviewed
+            ? new NextReview(past.Asked with { Kind = ReviewKind.Fix }, IsDemanded: true)
+            {
+                Dropped = (last.Reply as ReviewAsked)?.Kind,
+            }
+            : NextReview.AskedBy(last.Reply);
+    }
+
+    private static bool IsTakenOver(ReviewInputs inputs) =>
+        inputs.Setup.Writer.IsLocal && !inputs.Setup.ModelOf(Role.Reviewer).IsLocal;
+
+    private static bool HasChangedSince(ReviewInputs inputs, Workspace? asReviewed) =>
+        asReviewed is not null
+        && CopyFiles(inputs.Writer.HandOver().Copy, inputs.Record.CreateFolder("changed")).DiffFromStart()
+            != asReviewed.DiffFromStart();
+
+    private static Workspace CopyFiles(Workspace work, TemporaryFolder folder)
+    {
+        Workspace copy = work.CreateStartToCompareIn(folder);
+        copy.ReplaceWorkWith(work);
+        return copy;
+    }
+
+    private async Task<SessionOutcome> WriteOnAsync(ReviewInputs inputs, NextReview done, string findings)
     {
         RoleSession writer = await sessions.OpenAsync(
             RoleStart.OfWriter(inputs.Ticket, inputs.Setup, inputs.Writer.Workspace),
             inputs.Record);
-        return await writer.AskAsync(HandoffPrompts.WriteNext(WriteBrief(inputs), kind, findings));
+        string prompt = HandoffPrompts.WriteNext(WriteBrief(inputs), done.Asked.Kind, findings);
+        return await writer.AskAsync(
+            done.Dropped is ReviewKind dropped ? prompt + HandoffPrompts.WriteDroppedReview(dropped) : prompt);
     }
 
     private string WriteBrief(ReviewInputs inputs) =>
@@ -80,9 +116,9 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
     private async Task<SessionOutcome> ReviewAsync(ReviewInputs inputs, Handover handover)
     {
         TemporaryFolder folder = inputs.Record.CreateFolder("review");
-        bool isTakenOver = inputs.Setup.Writer.IsLocal && !inputs.Setup.ModelOf(Role.Reviewer).IsLocal;
-        Workspace copy = isTakenOver
-            ? CommitChange(handover, folder)
+        bool isOneCommit = IsTakenOver(inputs) || handover.Next.IsDemanded;
+        Workspace copy = isOneCommit
+            ? CommitChange(handover, inputs.Setup.ModelOf(Role.Reviewer), folder)
             : DuplicateWithHistory(inputs, folder);
         string checkFile = await WriteCheckAsync(inputs.Ticket, inputs.Record, handover, copy);
         RoleStart start = new RoleStart(
@@ -96,10 +132,11 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         };
         RoleSession reviewer = await sessions.OpenAsync(start, inputs.Record);
         return await reviewer.AskAsync(HandoffPrompts.WriteReview(
-            isTakenOver ? handover.NameLastCommit(LastCommit) : handover.Asked,
-            new ReviewerExtras(PushOutput: checkFile, Findings: handover.Past.Findings)
+            isOneCommit ? handover.NameLastCommit(LastCommit) : handover.Asked,
+            new ReviewerExtras(PushOutput: checkFile, Findings: handover.Past.FindingsToCover)
             {
                 TicketLine = NameTicketFor(inputs.Ticket, handover),
+                Approval = IsSpecTest ? "" : WriterBrief.SpecApproved,
             }));
     }
 
@@ -119,7 +156,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         return copy;
     }
 
-    private static Workspace CommitChange(Handover handover, TemporaryFolder folder)
+    private static Workspace CommitChange(Handover handover, ModelChoice reviewer, TemporaryFolder folder)
     {
         if (handover is not { Asked.Kind: ReviewKind.Fix, Past.Work: Workspace seen })
         {
@@ -129,6 +166,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         }
 
         Workspace copy = seen.Duplicate(folder);
+        SkillCopy.PointAtOriginFor(reviewer, copy);
         SkillCopy.Commit(copy, message: "The change as the last review saw it");
         copy.ReplaceWorkWith(handover.Work);
         SkillCopy.Commit(copy, message: "The fix to review");
@@ -151,8 +189,26 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         return $"../tmp/{CheckFile}";
     }
 
-    private sealed record Handover(ReviewAsked Asked, Workspace Work, PastReview Past)
+    private sealed record NextReview(ReviewAsked Asked, bool IsDemanded)
     {
+        public ReviewKind? Dropped { get; init; }
+
+        public static NextReview? AskedBy(Reply? reply) =>
+            reply is ReviewAsked asked ? new NextReview(asked, IsDemanded: false) : null;
+    }
+
+    private sealed record Handover(NextReview Next, Workspace Work, PastReview Past)
+    {
+        public ReviewAsked Asked => Next.Asked;
+
+        public PastReview Keep(string findings, RunRecord record, bool isTakenOver)
+        {
+            PastReview kept = Past.After(Asked, findings);
+            return kept.Open.Length > 0 || isTakenOver
+                ? kept with { Work = CopyFiles(Work, record.CreateFolder("reviewed")) }
+                : kept;
+        }
+
         public ReviewAsked NameLastCommit(string range) =>
             Asked.Kind is ReviewKind.Spec or ReviewKind.Plan ? Asked : Asked with { Range = range };
     }
@@ -162,6 +218,26 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         public static readonly PastReview None =
             new PastReview(ReviewKind.Fix, HandoffPrompts.NoFindingsBefore, Work: null);
 
+        public ReviewAsked Asked { get; init; } = new ReviewAsked(ReviewKind.Fix, Spec: "", Range: "");
+
+        public string Open { get; init; } = "";
+
+        public string FindingsToCover => Open.Length > 0 ? Open : Findings;
+
         public ReviewKind FindKindBehindFixes(ReviewAsked asked) => asked.Kind == ReviewKind.Fix ? Kind : asked.Kind;
+
+        public PastReview After(ReviewAsked asked, string findings)
+        {
+            string found = ReviewPrompts.MakePathsRelative(findings).Trim();
+            string uncovered = ReviewVerdicts.FindLast(findings) == ReviewVerdict.Clean ? "" : found;
+            string[] open = asked.Kind == ReviewKind.Fix ? [uncovered] : [Open, uncovered];
+            bool isCheckedStillOpen =
+                !KindsWithoutCheck.Contains(Kind) && Open.Length > 0 && asked.Kind == ReviewKind.Security;
+            return new PastReview(isCheckedStillOpen ? Kind : FindKindBehindFixes(asked), found, Work: null)
+            {
+                Asked = asked,
+                Open = string.Join("\n\n", open.Where(text => text.Length > 0)),
+            };
+        }
     }
 }

@@ -128,6 +128,7 @@ public sealed class SpecJudge(
                 JudgeSession: judgement.Session.SessionId,
                 Points: points.Points)
             {
+                Reason = points.Reason,
                 LaunchSurface = judgement.Session.LaunchSurface,
             });
         }
