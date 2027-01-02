@@ -7,12 +7,20 @@ unset CHECK_PUSH_URL
 starter_url='^(https://([^/@]*@)?github\.com/|ssh://git@github\.com/|git@github\.com:)0815mensch/ryan-starter-project(\.git)?/?$'
 slow_tests='test-check.sh local-bridge model-bench jira pr-status check-open-prs wait-job tool-folders'
 bench_classes='ModelBench.* Toolshed.*'
+# Slow classes are placed so that CI's three benchmark parts take about as long.
 bench_build_classes='
   ModelBench.Tests.Bubblewrap*
   ModelBench.Tests.SandboxCompilerTests
   ModelBench.Tests.SelfTestBuildTests
+  ModelBench.Tests.ScreenTests
+  ModelBench.Tests.Finals*
 '
-bench_grader_classes='ModelBench.Tests.Grader*'
+bench_grader_classes='
+  ModelBench.Tests.Grader*
+  ModelBench.Tests.ReviewTestTests
+  ModelBench.Tests.SharedReviewTestTests
+  ModelBench.Tests.SpecReviewTestTests
+'
 case $part in
   all | rest | bench | bench-builds | bench-graders) ;;
   *) echo "check: unknown part '$part': want rest, bench, bench-builds, bench-graders or nothing" >&2; exit 1 ;;
@@ -88,7 +96,11 @@ git diff --name-only --exit-code -- '**/packages.lock.json' || {
   echo 'Lock file out of date: commit the restored file' >&2
   exit 1
 }
-dotnet msbuild -p:Configuration=Release -v:q -nologo -clp:ErrorsOnly
+run_analyzers=true
+case $part in
+  bench | bench-builds | bench-graders) run_analyzers=false ;;
+esac
+dotnet msbuild -p:Configuration=Release -p:RunAnalyzers=$run_analyzers -v:q -nologo -clp:ErrorsOnly
 hooks_failed=0
 for job in "$shell_tests" "$push_tests" "$merge_tests"; do
   wait "$job" || hooks_failed=1
