@@ -45,7 +45,7 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 Numbers 92 to 94 follow criterion 91 (SFGR-261).
 - [ ] 92. Given `--repeats` above 3, with or without `--ticket`, then each of the four tests makes that many runs or reviews of each ticket or case; without `--repeats` it makes 3.
 - [ ] 93. Given stored runs or reviews of a repeat above 3, then every one counts in that test's leaderboard, which shows how many a row has, and each ticket or case weighs there as 3 runs or reviews of it.
-- [ ] 94. Given further repeats, then a tier's pass, where a setup stops, the fallbacks of criteria 61 and 62 and whether a row has the runs or reviews a rank needs are decided on repeats 1 to 3 alone.
+- [ ] 94. Given further repeats, then a tier's pass, where a setup stops, the fallbacks of criteria 61 and 62 and which runs or reviews a rank needs made are decided on repeats 1 to 3 alone; every stored further one still needs its score or judging.
 
 ### With skills first
 Numbers 60 and 61 follow criterion 59.

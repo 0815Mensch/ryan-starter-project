@@ -550,7 +550,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 **62.**
 
 - (The number follows criterion 61.) A model and level fails nearly everything when its 135 current reviews with skills are all made and judged (criterion 29) and at most 17 of the 90 reviews of planted cases find the planted defect (fewer than 1 in 5). A failed review names none.
-- The next `--review-test` call that lists it then also makes its 135 reviews without skills (criterion 28), in the same wrapper.
+- The next `--review-test` call that lists it then also makes its reviews without skills (criterion 28), 3 of each case or as many as `--repeats` says (criterion 92), in the same wrapper.
 - A call whose reviews with skills are not all judged says which models wait for `--judge`, then `--review-test` again, which makes no review twice.
 - The figures without skills (criterion 29) are of these models only.
 
@@ -667,13 +667,14 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **92.**
 
-- The writing test (with or without `--ticket`), the spec test and both review tests. The fallback of a run without skills takes the same number (criterion 61).
+- The writing test (with or without `--ticket`), the spec test and both review tests. The fallbacks without skills take the same number (criteria 61 and 62).
 - `--wrappers-skills` and `--finals` keep their own numbers of runs.
 
 **93.**
 
 - Review leaderboards weigh cases as criterion 84 says. Writing and spec weigh tickets as criteria 57 and 52 say.
 - A further repeat not yet scored or judged takes a rank away as one of repeats 1 to 3 does, where its score is needed.
+- Where a row of a leaderboard has further repeats, a line under that leaderboard says that its order, its score and its tie tokens weigh each ticket or case as 3 runs of it, while the counts and the token figure are of all runs.
 
 **94.**
 

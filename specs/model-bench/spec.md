@@ -95,7 +95,7 @@ Open decisions (SFGR-700), each with its default:
 
 Open decisions (SFGR-261, reports), each with its default:
 - How wide the review leaderboards' tie band is. Default: 0.3 of the score they show, as the other leaderboards take 0.3 of theirs. With 3 repeats of every case that score moves in steps of 0.5, so only equal scores tie and the band tells only with further repeats (criteria 29 and 56).
-- What further repeats change. Default: every figure and leaderboard, but not a tier's pass, where a setup stops, the fallbacks or what a row needs for a rank (criterion 94).
+- What further repeats change. Default: every figure and leaderboard, but not a tier's pass, where a setup stops, the fallbacks or which runs and reviews a rank needs made (criterion 94); a further one that is made still needs its score or judging, else its row loses the rank.
 - Fewer than 3 repeats without `--ticket`. Default: refused in the writing and review tests, as today; the spec test takes any number, as today, and such a row has no rank.
 - The orders of the screen and the finals, which are no test's leaderboard. Default: unchanged, with tokens of counted runs alone (criterion 21) and no detail table.
 
