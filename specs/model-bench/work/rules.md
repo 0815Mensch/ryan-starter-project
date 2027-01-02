@@ -1052,24 +1052,27 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 **71.** No finding: a finding whose text, a bracket and colon before it left out (`Critical (0): none`), is only `none`, `n/a`, `nothing`, `0`, a dash, or `no issues` (also `findings` or `problems`, with or without a severity word), also with `found`, `identified`, `noted`, `here` or `in the change` (`diff`, `code`), brackets, a period, or a remark after it in brackets or after a period, semicolon or dash; and a sentence that starts with a severity word with none of the marks of criterion 69 after it.
 
 **72.** The verdict is read from the last line of the answer that reads as a verdict line; other text may follow it. Case, markdown and symbols do not matter, except `?`, `!`, `≠` and `¬` before `Clean` and a ticking box.
-- A verdict line starts with `Verdict`, also with `the`, `my`, `final`, `overall` or `review` before it, then may have `is`, and words such as `the change is` or `it is`. The verdict may also stand on the line under one that holds only that label.
+- A verdict line starts with `Verdict`, also with `the`, `my`, `final`, `overall` or `review` before it, then may have `is`, and words such as `the change is` or `it is`. The verdict may also stand on the next line that is not blank after one that holds only that label.
 - A last line that holds only `Clean` or `Not clean` is one too.
 - After `Not clean` any words may follow, but not `or`, and not `clean` at once.
-- After `Clean` may follow: punctuation and a remark; or `overall`, `now`, `and ready`, `with no ...`, or `with` and Minor findings. The remark may not start with a condition (`or`, `if`, `once`, `when`, `unless`, `until`, `after`, `as soon as`, `provided`, `assuming`, `pending`), be only `no` or `false`, or hold `not clean`.
+- After `Clean` may follow: punctuation and a remark; or `overall`, `now`, `and ready`, `with no ...`, or `with` and Minor findings. It is not read if the remark is only `no` or `false`, holds `not clean`, or holds a condition:
+  - `or`, `if`, `once`, `when` or `after` at its start, or right after `but`, `only` or `except`;
+  - `unless`, `until`, `provided`, `assuming`, `pending`, `as long as`, `as soon as`, `subject to` or `on condition` anywhere;
+  - `except`, unless Minor findings are what it excepts.
 
 **73.** Where the verdict is `Not clean` or unreadable, the reply holds text and no finding of any severity is read, the whole reply is one Critical or Important finding: it is matched on a planted case and checked on a clean one. The clean check answers `yes` for it if any problem it names is there and is Critical or Important, else `minor` if any is there, else `invented`. A review with only `none` lines counts the same. The findings of an unreadable review are judged as those of any other. It still counts as failed (criteria 29 and 56).
 
-**86.** Also a finding, with its severity:
+**86.** Also a finding, with its severity, but not under `Set aside`, `Not checked` or `Branches and loops`:
 - a list item that ends in `(<severity>)` or `[<severity>]`;
 - a line that starts with a place (`Fee.cs:3`), then the severity in brackets or after a colon, comma or dash, then a mark and the text;
 - `Finding 1: <severity>: text` and `Finding 1 (<severity>): text`, also with `issue`, `problem` or without a number;
 - a form of criterion 69 in a quote (`> `), with the severity in backticks, or with a symbol before it;
-- a line that starts with a place, under a line that names only the severity.
+- a line that starts with a place, under a line that names only the severity;
+- `Severity: <severity>`, also as a list item: with text after it that text, else the heading or list item before it, with what follows that as criterion 70 says. With neither it is a line that names only the severity.
 
-**87.** A line looks like a finding and is not read when it is part of no finding, does not say that there is none (criterion 71), and is one of these:
-- a list item after `Findings`, up to a heading, the verdict line or another part of the answer form, or the text on the `Findings:` line itself;
-- there, a line or table row with a place;
-- a line of prose under a line that names only the severity, with no finding there, unless it ends in a colon or starts with `no`, `none` or `nothing`;
+**87.** A line looks like a finding and is not read when it is part of no finding, does not say that there is none (criterion 71, or `found no ...`), does not end in a colon, and is one of these:
+- any text after `Findings`, on its line or below it, up to the verdict line or another part of the answer form. Of lines that follow each other only the first is named. The head of a table is not;
+- a line of prose under a line that names only the severity, with no finding there;
 - anywhere but in the other parts of the answer form, a list item or table row with a severity word and a place.
 
 Nothing is named where criterion 73 has the whole reply judged. The report lists each such line once, with the setup, ticket, case and repeat, after the tables of its review test. It changes no figure.
@@ -1078,10 +1081,10 @@ Nothing is named where criterion 73 has the whole reply judged. The report lists
 
 ## Reading a reply and a judge's answer
 
-**90.** Lines are read from the last one up; the first that reads as a reply is the reply. Case, markdown and symbols around it do not matter.
-- `READY` may have before it a label (`Status:`, `Final reply:`), whole sentences, or words such as `I am`, `the work is`, `everything is`. After it may follow `now`, or punctuation and a remark. The remark may not start with a condition (criterion 72), be only `no` or `false`, or hold `BLOCKED` or `not ready`.
+**90.** Lines are read from the last one up; the first that reads as a reply is the reply. Case, markdown and symbols around it do not matter, except `?`, `!`, `≠` and `¬` before the word and `?` after it.
+- `READY` may have before it a label (`Status:`, `Final reply:`), whole sentences, or words such as `I am`, `the work is`, `everything is`. After it may follow `now`, or punctuation and a remark. It is not read if the remark, or the text on later lines, holds a condition (criterion 72) or a denial: only `no` or `false`, `blocked`, `not ready`, `not yet`, `not done`, `not finished`, `still open`, `still missing`, or a word with `fail` that has no `0`, `no`, `none` or `nothing` before it.
 - `BLOCKED` may have a label before it. In capitals any text may follow; otherwise only a mark, or `by`, `on`, `because`. `BLOCKED` with only `none`, `no` or `nothing`, or with `or READY`, is no reply.
 - `REVIEW` takes `,` and `|` for `;`, any case of the kind, `<` and `>` around its parts, and after the range a mark and a remark, which goes to nobody. Kind and paths are checked as before (criterion 37). A remark that names `READY` or `BLOCKED` makes it no reply.
-- It is not read where a later line holds `ready`, `blocked` or `REVIEW` as a word, or an earlier line is another of the three in capitals.
+- No reply is read where a later line holds `ready`, `blocked` or `REVIEW` as a word, or an earlier line is another of the three in capitals.
 
-**91.** A judge's line may have a list or quote marker, bold or code marks, a word before the letter (`Change A`, `Spec A`), `.` or `)` for the colon, `/5` after the points, and any dash, colon, period or semicolon before the reason. The answer word may have any case. Every finding or text must still be answered once.
+**91.** A judge's line may have a list or quote marker, bold or code marks, a word before the letter or number (`Change A`, `Spec A`, `Finding 1`), `.` or `)` for the colon, `/5` after the points, and any dash, colon, period or semicolon before the reason. The answer word may have any case. Every finding or text must still be answered once.
