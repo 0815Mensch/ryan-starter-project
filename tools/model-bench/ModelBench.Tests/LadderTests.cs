@@ -135,7 +135,7 @@ public sealed partial class LadderTests : IDisposable
         MockSessions sessions = new MockSessions(request => MockSessions.ReadFixture(
             request.Model == Haiku.Writer ? "turn-cap.jsonl" : "session.jsonl"));
 
-        bool isDone = await CreateSetupRuns(sessions).ClimbAsync([Haiku, Sonnet], ReadTickets());
+        bool isDone = await CreateSetupRuns(sessions).ClimbAsync([Haiku, Sonnet], ReadTickets(), Ladder.RunsPerTicket);
 
         Assert.False(isDone);
         Assert.Equal(18, sessions.Requests.Count);
@@ -148,7 +148,7 @@ public sealed partial class LadderTests : IDisposable
     {
         AddTickets("1-1-late-fee", "1-2-search", "1-3-return");
 
-        bool isDone = await CreateSetupRuns(MockFailing(0, 1)).ClimbAsync([Haiku], ReadTickets());
+        bool isDone = await CreateSetupRuns(MockFailing(0, 1)).ClimbAsync([Haiku], ReadTickets(), Ladder.RunsPerTicket);
 
         Assert.True(isDone);
     }
@@ -159,7 +159,7 @@ public sealed partial class LadderTests : IDisposable
         AddTickets("1-1-late-fee", "1-2-search", "1-3-return");
         MockSessions sessions = new MockSessions(_ => MockSessions.ReadFixture("not-logged-in.jsonl"));
 
-        bool isDone = await CreateSetupRuns(sessions).ClimbAsync([Haiku, Sonnet], ReadTickets());
+        bool isDone = await CreateSetupRuns(sessions).ClimbAsync([Haiku, Sonnet], ReadTickets(), Ladder.RunsPerTicket);
 
         Assert.False(isDone);
         Assert.Single(sessions.Requests);
@@ -172,11 +172,49 @@ public sealed partial class LadderTests : IDisposable
         MockSessions sessions = new MockSessions(request =>
             MockOutsideRead.GotThrough(request, MockSessions.ReadFixture("session.jsonl")));
 
-        bool isDone = await CreateSetupRuns(sessions).ClimbAsync([Haiku, Sonnet], ReadTickets());
+        bool isDone = await CreateSetupRuns(sessions).ClimbAsync([Haiku, Sonnet], ReadTickets(), Ladder.RunsPerTicket);
 
         Assert.False(isDone);
         Assert.Single(sessions.Requests);
         Assert.Contains("haiku@low: Interrupted at tier 1.", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(1, 3)]
+    [InlineData(2, 6)]
+    public async Task Assert_with_fewer_than_3_repeats_only_tier_1_runs_and_none_is_decided(int repeats, int runs)
+    {
+        AddTickets("1-1-late-fee", "1-2-search", "1-3-return", "2-2-closed-days", "2-3-grace");
+        MockSessions sessions = MockFailing();
+
+        LadderResult result = await ClimbAsync(sessions, repeats);
+
+        Assert.Equal(new Undecided(), result);
+        Assert.Equal(runs, sessions.Requests.Count);
+        Assert.DoesNotContain("runs passed", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_tier_is_failed_by_repeats_1_to_3_with_a_further_repeat_run()
+    {
+        AddTickets("1-1-late-fee", "1-2-search", "1-3-return");
+        MockSessions sessions = MockFailing(0, 1);
+
+        LadderResult result = await ClimbAsync(sessions, repeats: 4);
+
+        Assert.Equal(new Climbed(HighestPassedTier: 0, Passed: 7, Runs: 9), result);
+        Assert.Equal(12, sessions.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Assert_further_repeats_are_run_but_do_not_decide_the_tier()
+    {
+        AddTickets("1-1-late-fee", "1-2-search", "1-3-return");
+
+        LadderResult result = await ClimbAsync(MockFailing(3, 7), repeats: 4);
+
+        Assert.Equal(2, Assert.IsType<Halted>(result).Tier);
+        Assert.Contains("tier 1: 9 of 9 runs passed", _output.ToString(), StringComparison.Ordinal);
     }
 
     private static MockSessions MockFailing(params int[] failedCalls)
@@ -196,8 +234,8 @@ public sealed partial class LadderTests : IDisposable
             .Where(line => line.StartsWith("haiku@low on ", StringComparison.Ordinal))
             .Select(line => line["haiku@low on ".Length..]);
 
-    private Task<LadderResult> ClimbAsync(MockSessions sessions) =>
-        new Ladder(CreateRuns(sessions), ReadTickets(), _output).RunAsync(Haiku);
+    private Task<LadderResult> ClimbAsync(MockSessions sessions, int repeats = Ladder.RunsPerTicket) =>
+        new Ladder(CreateRuns(sessions), ReadTickets(), _output).RunAsync(Haiku, repeats);
 
     private SetupRuns CreateSetupRuns(MockSessions sessions) => new SetupRuns(CreateRuns(sessions), _output);
 

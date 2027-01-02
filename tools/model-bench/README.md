@@ -18,7 +18,7 @@ Set up [the sandbox](#builds-in-the-sandbox) first, or name another build place.
 | `--wrappers-skills <list>`, `--models <list>` | Runs [the screen](#the-screen), with no setup. Of the other options only `--max-turns`, `--session-minutes`, `--build-minutes`, `--builds` and `--results` are taken | Runs the setups |
 | `--finals <list>`, `--models <list>` | Runs [the finals](#the-finals), with no setup. Takes the same other options as the screen. One of `--wrappers-skills` and `--finals` a call | Runs the setups |
 | `--ticket <name>` | A folder of `tools/model-bench/tickets/`; give it once for each ticket. Each setup runs each of them, outside the ladder. [The review test](#the-review-test) and [the spec review test](#the-spec-review-test) take only their cases | The setups climb [the ladder](#the-ladder); both review tests take every ticket with cases |
-| `--repeats <n>` | Runs of each setup on a named ticket, or of [the spec test](#the-spec-test), or reviews of each case of a named ticket in both review tests | 3; another number is refused without `--ticket`, except for the spec test |
+| `--repeats <n>` | Runs of each setup on each ticket, in [the ladder](#the-ladder), on named tickets and in [the spec test](#the-spec-test), or reviews of each case in both review tests, with or without `--ticket` | 3 |
 | `--max-turns <n>` | Turns of a session. [With skills](#with-skills) a whole run has 6 times as many | 200 |
 | `--session-minutes <n>` | Time of a session. With skills a whole run has 4 times as much | 60 |
 | `--build-minutes <n>` | Time of each of the two builds that grade a run, and of the check before a review | 10 |
@@ -60,6 +60,8 @@ A stored spec is not made again while nothing it depends on has changed, as [a r
 
 Without `--ticket`, each setup climbs on its own: the tiers 1 to 5 in order, each with its 3 tickets that have a `reference.diff`, 3 runs of each. A tier passes with at least 8 of its 9 runs. All 9 are made, and the setup stops after the first tier that does not pass. A stored run that is still current counts and is not run again.
 
+With `--repeats` above 3, each tier makes that many runs of each ticket, and repeats 1 to 3 alone decide the pass, the stop and the fallback. With fewer than 3, the setup runs tier 1 alone: no tier passes or stops it, and it has no fallback.
+
 The runner prints the passed runs of each tier and, at the end, the highest tier the setup passed (0 for none). A tier that does not have 3 such tickets halts the setup's climb with a message; the other setups still climb. A run that stores nothing ends the whole call.
 
 ## Runs without skills
@@ -71,7 +73,7 @@ The benchmark measures how this project works, so every run has [the skills](#wi
 | [The ladder](#the-ladder) | Fewer than 1 in 5 of the climb's runs passed | The ladder, in the same call. Runs on named tickets have no fallback |
 | [The screen](#the-screen) | None of a wrapper's and model's 4 runs passed | The 4 screen tickets, once, in the same call |
 | [The finals](#the-finals) | A finalist and model pass fewer than 1 in 5 of their runs by handoff, or by continuous worker | The screen tickets, 3 times, in the same call |
-| [The review test](#the-review-test) | A model's reviews find at most 17 of 90 planted defects, all judged | Every case 3 times, in the next call. Calls with `--ticket` have no fallback |
+| [The review test](#the-review-test) | A model's reviews find at most 17 of 90 planted defects, all judged | Every case, as many times as `--repeats` says, in the next call. Calls with `--ticket` have no fallback |
 
 Without skills a setup keeps its separate reviewer. A setup without one runs as one writer session and a fresh self-review session of the same model, so that it too has a fresh review.
 
@@ -319,9 +321,9 @@ The report is saved as `finals.md`. It shows what each ticket tests (as in the s
 
     dotnet run --project tools/model-bench/ModelBench -- --review-test haiku,sonnet
 
-Each model of the list reviews each [review case](#test-the-tickets) of every ticket that has them, 3 times with skills: 135 reviews of the 45 cases of the 15 tickets. With `--ticket`, given once for each ticket, it reviews only the cases of the named tickets, each as often as `--repeats` says, else 3 times; a named ticket that does not exist or has no such case is refused before any session. A review is a fresh session in a folder of its own. It sees neither the hidden tests nor what was planted. Nobody fixes anything, and no writer is asked. A Claude model may build and test.
+Each model of the list reviews each [review case](#test-the-tickets) of every ticket that has them, with skills, as many times as `--repeats` says, else 3: then 135 reviews of the 45 cases of the 15 tickets. With `--ticket`, given once for each ticket, it reviews only the cases of the named tickets; a named ticket that does not exist or has no such case is refused before any session. A review is a fresh session in a folder of its own. It sees neither the hidden tests nor what was planted. Nobody fixes anything, and no writer is asked. A Claude model may build and test.
 
-A model that [fails nearly everything](#runs-without-skills) also reviews every case 3 times without skills: its 135 reviews with skills find at most 17 of the 90 planted defects. That is known only once [`--judge`](#match-the-findings) has judged their findings, and a call that made a new review runs none without skills. So run the review test, `--judge`, and the review test again. The call says which of the two a model waits for. A call with `--ticket` makes no review without skills and says neither; its reviews count in a later call without it.
+A model that [fails nearly everything](#runs-without-skills) also reviews every case without skills, as many times as `--repeats` says: its 135 reviews with skills, repeats 1 to 3, find at most 17 of the 90 planted defects. With fewer than 3 repeats stored, nothing is decided. That is known only once [`--judge`](#match-the-findings) has judged their findings, and a call that made a new review runs none without skills. So run the review test, `--judge`, and the review test again. The call says which of the two a model waits for. A call with `--ticket` makes no review without skills and says neither; its reviews count in a later call without it.
 
 - With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the [finalized spec](#write-a-reference), `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, that the spec is approved, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
 - With skills the folder is a [with-skills copy](#with-skills) with its own `origin`, and the session has the instructions, skills and subagents of the project. One commit on `main` adds the spec file, the next is the case's change, and `origin` has both. It gets them by a fetch, not a push, so no hook runs and nothing is built.
@@ -338,7 +340,7 @@ A model that [fails nearly everything](#runs-without-skills) also reviews every 
 
     dotnet run --project tools/model-bench/ModelBench -- --spec-review-test haiku,sonnet
 
-Each model of the list reviews each spec case of every ticket that has them, 3 times with skills: 135 reviews of the 45 spec cases of the 15 tickets. `--ticket` and `--repeats` work as in [the review test](#the-review-test). A ticket's spec cases are its approved spec (`clean`) and that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied (`planted-1`, `planted-2`), as [the self-test](#test-the-tickets) checks them. A ticket without `spec-planted` files is left out. While no ticket has them, the call says so and stops before the start check.
+Each model of the list reviews each spec case of every ticket that has them, with skills, as many times as `--repeats` says, else 3: then 135 reviews of the 45 spec cases of the 15 tickets. `--ticket` and `--repeats` work as in [the review test](#the-review-test). A ticket's spec cases are its approved spec (`clean`) and that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied (`planted-1`, `planted-2`), as [the self-test](#test-the-tickets) checks them. A ticket without `spec-planted` files is left out. While no ticket has them, the call says so and stops before the start check.
 
 - A review is a fresh session in a copy with the ticket's start, the skills and its `origin`, and one commit on it with the ticket as `specs/<ticket>/ticket.md` and the case's spec as `specs/<ticket>/spec.md`.
 - Its prompt is that of a [handoff](#with-skills) review of kind `spec`, followed by the line that names the ticket and `The spec leaves out Design, Slices and Plan on purpose.` Nobody fixes anything.

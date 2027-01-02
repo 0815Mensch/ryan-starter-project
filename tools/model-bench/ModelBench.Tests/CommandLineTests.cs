@@ -100,7 +100,6 @@ public sealed partial class CommandLineTests : IDisposable
     [InlineData("grades in the sandbox", "--regrade", "--builds", "local")]
     [InlineData("grades in the sandbox", "--builds", "bwrap", "--regrade")]
     [InlineData("takes no --ticket", "--regrade", "--ticket", MockRepository.TicketName)]
-    [InlineData("--repeats needs --ticket", "haiku+skills", "--repeats", "2")]
     [InlineData("takes no setup", "--reference", "haiku")]
     [InlineData("cannot be used together", "--reference", "--self-test")]
     public void Assert_a_wrong_call_is_refused_with_the_reason(string reason, params string[] arguments)

@@ -117,7 +117,8 @@ public sealed class CampaignTests : IDisposable
 
         bool isDone = await runs.ClimbAsync(
             [Setup.Parse("haiku@low")],
-            Ticket.ReadAll(_repository.Files.BenchFolder));
+            Ticket.ReadAll(_repository.Files.BenchFolder),
+            Ladder.RunsPerTicket);
 
         Assert.False(isDone);
         Assert.Equal([TimeSpan.Zero], _calls);

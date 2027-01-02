@@ -130,6 +130,36 @@ public sealed partial class ReviewTestTests
         Assert.DoesNotContain("skills not run", report, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Assert_a_call_with_1_repeat_reviews_a_failing_model_without_skills_once_a_case()
+    {
+        MockSessions next = await CallAfterAFailingModelAsync("1");
+
+        Assert.Equal(4 * Cases, next.Requests.Count);
+        Assert.All(next.Requests, call => Assert.Equal(SkillSet.None, call.Skills));
+    }
+
+    [Fact]
+    public async Task Assert_further_reviews_do_not_hold_back_the_fallback()
+    {
+        MockSessions next = await CallAfterAFailingModelAsync("4");
+
+        Assert.Equal(4 * 4 * Cases, next.Requests.Count(call => call.Skills == SkillSet.None));
+    }
+
+    private async Task<MockSessions> CallAfterAFailingModelAsync(string repeats)
+    {
+        AddThreeMoreTickets();
+        string[] call = ["--review-test", Haiku, "--builds", "local"];
+        await _reviews.CallAsync(FindingFaults(), call);
+        Judge(named: 4);
+        MockSessions next = Reviewing(MockReviewedRun.FindsNothing);
+
+        await _reviews.CallAsync(next, [.. call, "--repeats", repeats]);
+
+        return next;
+    }
+
     private static MockSessions FindingFaults()
     {
         int calls = 0;
