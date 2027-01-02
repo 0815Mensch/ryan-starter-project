@@ -6,7 +6,8 @@ namespace ModelBench.Tests;
 
 public sealed partial class ReviewRankingTests
 {
-    private static readonly Answer Unfinished = new Answer(PlantedCase, Findings: "") { Reason = FailReason.TurnCap };
+    private static readonly Answer FailedOnPlanted =
+        new Answer(PlantedCase, Findings: "") { Reason = FailReason.TurnCap };
 
     [Fact]
     public void Assert_further_repeats_count_in_the_leaderboard_and_keep_the_rank()
@@ -70,8 +71,8 @@ public sealed partial class ReviewRankingTests
 
     [Fact]
     public void Assert_the_failed_reviews_that_break_a_tie_weigh_each_case_the_same() => AssertRanksAhead(
-        ahead: [.. Enumerable.Repeat(Found, 6), Missed, Unfinished, Unfinished, Quiet, Quiet, Quiet],
-        behind: [Found, Found, Unfinished, Quiet, Quiet, Quiet],
+        ahead: [.. Enumerable.Repeat(Found, 6), Missed, FailedOnPlanted, FailedOnPlanted, Quiet, Quiet, Quiet],
+        behind: [Found, Found, FailedOnPlanted, Quiet, Quiet, Quiet],
         score: "2.0");
 
     [Fact]

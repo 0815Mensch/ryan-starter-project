@@ -28,6 +28,7 @@ public sealed partial class ReviewTestTests
         IReadOnlyList<ReviewResult> stored = _reviews.Store.ReadAll();
         Assert.Equal([Second, Third], stored.Select(review => review.Ticket).Distinct().Order(StringComparer.Ordinal));
         Assert.Equal([1, 2], stored.Select(review => review.Repeat).Distinct().Order());
+        Assert.DoesNotContain("Not run again", _reviews.Output, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -90,6 +91,20 @@ public sealed partial class ReviewTestTests
         Assert.Equal(ExitCode.Done, exit);
         Assert.Empty(next.Requests);
         Assert.DoesNotContain("Fails nearly everything", _reviews.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_call_without_named_tickets_reviews_a_model_that_fails_without_skills_too()
+    {
+        AddThreeMoreTickets();
+        await CallAsync(FindingFaults());
+        Judge(named: 4);
+        MockSessions next = Reviewing(MockReviewedRun.FindsNothing);
+
+        ExitCode exit = await CallAsync(next);
+
+        Assert.Equal(ExitCode.Done, exit);
+        Assert.Equal(4 * ReviewsOfAModel, next.Requests.Count);
     }
 
     private Task<ExitCode> CallAsync(MockSessions sessions, params string[] options) =>
