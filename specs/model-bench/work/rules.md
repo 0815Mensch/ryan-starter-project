@@ -57,10 +57,10 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given a setup, then its tiers run in order from 1 and stop after the first tier it does not pass.
 - The tiers are 1 to 5.
-- A tier is the 3 tickets of its number that have a `reference.diff`, 3 repeats each: all 9 runs are made, stored runs that are still current count, and it passes with at least 8 passed.
+- A tier is the 3 tickets of its number that have a `reference.diff`, and its pass takes 3 repeats of each: 9 runs, stored runs that are still current count, and it passes with at least 8 passed.
 - A tier with another number of such tickets halts the setup's ladder with a message; the other setups still climb, and the call exits with 1.
 - A run that stores nothing ends the whole call, as with a named ticket.
-- Each ticket of each tier reached has as many runs as `--repeats` says (criterion 92). Below 3, no tier is decided (criterion 94): the call runs tier 1 alone, says that the tier needs repeats 1 to 3, runs no fallback and ends as a call that did all it had to.
+- Each ticket of each tier reached has as many runs as `--repeats` says (criterion 92). Below 3, no tier is decided (criterion 94): the call runs tier 1 alone, also where repeats 1 to 3 of it are stored, says that a tier is decided only by a call of 3 or more repeats, runs no fallback and ends as a call that did all it had to.
 - Given named tickets (`--ticket`, once for each), then each setup runs those only, outside the ladder, reference or not.
 
 **6.**

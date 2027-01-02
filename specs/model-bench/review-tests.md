@@ -43,7 +43,7 @@ Numbers 54 to 56 follow criterion 53.
 Asked for by the owner on 2 Jan 2027 (SFGR-705). Numbers 79 to 84 follow criterion 78. Criteria 28, 34, 55 and 62 say what a call without `--ticket` does with 3 repeats.
 
 - [ ] 79. Given `--review-test` or `--spec-review-test` with `--ticket`, once for each ticket, then each model reviews the cases of the named tickets only.
-- [ ] 80. Given such a call, then each of those cases is reviewed as many times as `--repeats` says, and 3 times without it. A number below 3 is accepted too, and a setup without 3 repeats of every case has no rank.
+- [ ] 80. Given such a call, then each of those cases is reviewed as many times as `--repeats` says, and 3 times without it. A number below 3 is accepted with or without `--ticket`, and a setup without 3 repeats of every case has no rank.
 - [ ] 81. Given a named ticket that does not exist or has no cases of the test asked for, then the call is refused before any session.
 - [ ] 82. Given a `--review-test` call with `--ticket`, then it makes no reviews without skills, as a run of named tickets has no fallback.
 - [ ] 83. Given stored reviews of a repeat above 3, then they count with the others in the figures of the same leaderboards and of the table of reviews without skills (the totals of criteria 29 and 56 are those of 3 repeats).

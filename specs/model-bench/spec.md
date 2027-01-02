@@ -87,6 +87,7 @@ Decided by the owner:
 
 Assumptions, for the owner to change:
 - The runner is C#, like the repository's other tools for builds and pull requests.
+- A writing call of setups with fewer than 3 repeats runs tier 1 alone (SFGR-261): no tier is passed without repeats 1 to 3, and a setup stops after the first tier it does not pass (criterion 5). It holds also where repeats 1 to 3 of tier 1 are stored, as a call decides from the runs it plans. The other way would be all 5 tiers with no pass or stop.
 
 Open decisions (SFGR-700), each with its default:
 - Where Ollama's settings are read, as its API does not give them. Default: on Windows the system's and the user's environment variables, on Linux the running server's process, else the `ollama` service's settings (criterion 75).
