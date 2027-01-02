@@ -87,17 +87,17 @@ Decided by the owner:
 
 Assumptions, for the owner to change:
 - The runner is C#, like the repository's other tools for builds and pull requests.
-- A writing call of setups without `--ticket` and with fewer than 3 repeats runs tier 1 alone (SFGR-261): no tier is passed without repeats 1 to 3, and a setup stops after the first tier it does not pass (criterion 5). It holds also where repeats 1 to 3 of tier 1 are stored, as a call decides from the runs it plans. The other way would be all 5 tiers with no pass or stop.
+- A writing call of setups without `--ticket` and with fewer than 3 repeats runs tier 1 alone (SFGR-710): no tier is passed without repeats 1 to 3, and a setup stops after the first tier it does not pass (criterion 5). It holds also where repeats 1 to 3 of tier 1 are stored, as a call decides from the runs it plans. The other way would be all 5 tiers with no pass or stop.
 
 Open decisions (SFGR-700), each with its default:
 - Where Ollama's settings are read, as its API does not give them. Default: on Windows the system's and the user's environment variables, on Linux the running server's process, else the `ollama` service's settings (criterion 75).
 - How a cloud session hands out its files. Default: `--pack` writes `results.zip`, without transcripts and logs, and the session sends that file in the chat (criterion 77).
 - User names and paths in stored files. Default: they stay as they are, and the README lists them for SFGR-695 to remove (criterion 78).
 
-Decided by the owner on the reports (2 Jan 2027, SFGR-261):
+Decided by the owner on the reports (2 Jan 2027, SFGR-710):
 - The review leaderboards' tie band is 0.3 of the score they show, as the other leaderboards take 0.3 of theirs. With 3 repeats of every case that score moves in steps of 0.5, so only equal scores tie and the band tells only with further repeats (criteria 29 and 56).
-- Further repeats count in every figure and leaderboard, but not in a tier's pass, where a setup stops, the fallbacks or which runs and reviews a rank needs made (criterion 94); a further one that is made still needs its score or judging, else its row loses the rank.
-- Fewer than 3 repeats are allowed in all four tests, and a row without its 3 has no rank (criteria 80, 92 and 94).
+- Further repeats count in every figure and leaderboard, but not in a tier's pass, where a setup stops, the fallbacks or which runs and reviews a rank needs made (criterion 103); a further one that is made still needs its score or judging, else its row loses the rank.
+- Fewer than 3 repeats are allowed in all four tests, and a row without its 3 has no rank (criteria 80, 101 and 103).
 - The orders of the screen and the finals, which are no test's leaderboard, stay: tokens of counted runs alone (criterion 21) and no detail table.
 
 ## Areas
@@ -106,11 +106,11 @@ The acceptance criteria are in these files, with the decisions and assumptions t
 
 | Area | Criteria |
 |---|---|
-| [Tickets and running](running.md) | 1 to 12, 47, 59 to 61, 66 to 68, 92 to 94 |
+| [Tickets and running](running.md) | 1 to 12, 47, 59 to 61, 66 to 68, 101 to 103 |
 | [Writer with skills](with-skills.md) | 35, 37, 38, 41 |
-| [Reference, judging and report](judging-report.md) | 13 to 16, 57, 58, 88 to 91 |
+| [Reference, judging and report](judging-report.md) | 13 to 16, 57, 58, 97 to 100 |
 | [Approved specs and the spec test](spec-test.md) | 48 to 53 |
-| [Review test and spec review test](review-tests.md) | 27 to 29, 34, 54 to 56, 62, 69 to 73, 79 to 87 |
+| [Review test and spec review test](review-tests.md) | 27 to 29, 34, 54 to 56, 62, 69 to 73, 79 to 85, 95, 96 |
 | [Screen round and finals](wrappers.md) | 18 to 21, 31 to 33, 39, 40 |
 | [Sandbox and builds](sandbox.md) | 22 to 26, 30, 36 |
 | [Records and the campaign](campaign.md) | 42 to 46, 63 to 65, 74 to 78 |
@@ -138,7 +138,7 @@ tools/model-bench/
 
 - A setup is `writer[@level]`, an optional `reviewer[@level]`, the skills with their review method (handoff if none is named; a call refuses a setup without them, criterion 60), and the wrapper of its local roles. A level is an effort (`low` to `max`) or, for a local model, thinking on or off. A missing level is the lowest.
 - A ticket's start is the project plus the repository's build rules plus the ticket's `start.diff`. Grading builds a fresh copy of it with the model's `src/` and the hidden tests.
-- Limits, all changeable: 200 turns and 60 minutes a session, 10 minutes a build; with skills 6 times those turns and 4 times those minutes for a whole run, though not for a review of a review test (criterion 86).
+- Limits, all changeable: 200 turns and 60 minutes a session, 10 minutes a build; with skills 6 times those turns and 4 times those minutes for a whole run, though not for a review of a review test (criterion 95).
 - Results are files in `bench-results/` (not committed): one folder per ticket, setup and repeat with the result, the transcripts, the change, the check log and, for a local run, the request log, under `runs/` for sandbox builds, `runs-local/` for builds on the computer and `runs-bwrap/` for builds in bubblewrap. Reports are built from these.
 - Local models are reached through a small proxy of the runner, which sets thinking, counts tokens and refuses the one API that cuts long prompts silently. Ollama stays on Windows; only the proxy talks to it.
 - Score rubric, against a solution you would accept unchanged: 5 as good or better; 4 small style or naming gaps; 3 works but clearly harder to maintain or untested edges, or an unasked extra that leaves the asked and the existing behavior unchanged; 2 a defect the tests missed while the ticket is still largely solved, or an unasked extra that changes the asked or the existing behavior where a caller can see it; 1 does not solve the ticket or breaks something else. Where a change fits more than one score, the worst fault sets the score: give the lower one. Code that the ticket's solution needs is no extra. Style means fitting the surrounding code in the files shown; a different correct design scores the same.
