@@ -1,4 +1,5 @@
 using ModelBench.Copies;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 using ModelBench.Tests.Mocks;
@@ -10,6 +11,8 @@ public sealed class CodexLaunchTests : IDisposable
     private readonly TemporaryFolder _home = TemporaryFolder.Create("codex-home");
 
     private readonly CodexLaunch _launch = new CodexLaunch();
+
+    private string HomeInside => DockerSandbox.LocateInside(_home.Path);
 
     public void Dispose() => _home.Dispose();
 
@@ -34,8 +37,8 @@ public sealed class CodexLaunchTests : IDisposable
                 "-",
             ],
             command.Arguments);
-        Assert.Equal(_home.Path, command.Environment["HOME"]);
-        Assert.Equal(_home.Path, command.Environment["CODEX_HOME"]);
+        Assert.Equal(HomeInside, command.Environment["HOME"]);
+        Assert.Equal(HomeInside, command.Environment["CODEX_HOME"]);
         Assert.Equal("Mend the shelf", command.Input);
         Assert.Equal(["config.toml"], Directory.EnumerateFileSystemEntries(_home.Path).Select(Path.GetFileName));
     }

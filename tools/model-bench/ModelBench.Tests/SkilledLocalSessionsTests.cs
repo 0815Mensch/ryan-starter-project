@@ -151,7 +151,7 @@ public sealed class SkilledLocalSessionsTests
         run.Work = async call =>
         {
             await call.AskModelAsync();
-            string settings = Path.Combine(call.Command.Environment["HOME"], "opencode.json");
+            string settings = Path.Combine(MockWrapperCall.LocateHome(call.Command), "opencode.json");
             File.Delete(settings);
             LinkOrSkip.CreateFileLink(settings, kept);
             return MockWrapperCall.EndWith(MockWrapperSession.End(FormatOpenCodeAnswer(replies.Dequeue())));
@@ -160,6 +160,11 @@ public sealed class SkilledLocalSessionsTests
         RunResult result = await run.RunToResultAsync();
 
         Assert.Equal(3, run.Sandbox.Commands.Count);
+        Assert.All(
+            run.Sandbox.Commands,
+            command => Assert.Equal(
+                DockerSandbox.LocateInside(MockWrapperCall.LocateHome(command)),
+                command.Environment["HOME"]));
         Assert.Equal(new Ready(), result.Reply);
         Assert.Equal("kept", await File.ReadAllTextAsync(kept, TestContext.Current.CancellationToken));
     }

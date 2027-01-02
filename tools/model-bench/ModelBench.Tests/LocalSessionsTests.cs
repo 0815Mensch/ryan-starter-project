@@ -29,7 +29,9 @@ public sealed partial class LocalSessionsTests
         Assert.IsType<ProxyOnly>(spec.Network);
         Assert.Equal(1, result.ServerRequests);
         Assert.Equal(Workspace.LocateCopyFolder(workFolder), command.Folder);
-        Assert.Equal(Path.Combine(workFolder, "home"), command.Environment["CLAUDE_CONFIG_DIR"]);
+        Assert.Equal(
+            DockerSandbox.LocateInside(Path.Combine(workFolder, "home")),
+            command.Environment["CLAUDE_CONFIG_DIR"]);
         Assert.Equal($"{MockModelServer.ContextSize}", command.Environment["CLAUDE_CODE_MAX_CONTEXT_TOKENS"]);
         Assert.Empty(run.Claude.Requests);
     }
@@ -196,7 +198,7 @@ public sealed partial class LocalSessionsTests
         await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
         run.Work = call =>
         {
-            Directory.Delete(call.Command.Folder, recursive: true);
+            LeftFolder.Remove(call.Command.Folder);
             return call.AnswerAsync("Done.");
         };
 
@@ -270,7 +272,7 @@ public sealed partial class LocalSessionsTests
         List<int> filesInHome = [];
         run.Work = call =>
         {
-            string home = call.Command.Environment["CLAUDE_CONFIG_DIR"];
+            string home = MockWrapperCall.LocateHome(call.Command);
             filesInHome.Add(Directory.GetFiles(home).Length);
             TestFile.Write(Path.Combine(home, "session.jsonl"), "{}");
             return call.AnswerAsync(replies.Dequeue());
@@ -279,6 +281,11 @@ public sealed partial class LocalSessionsTests
         RunResult result = await run.RunToResultAsync();
 
         Assert.Equal([0, 0, 1, 0], filesInHome);
+        Assert.All(
+            run.Sandbox.Commands,
+            command => Assert.Equal(
+                DockerSandbox.LocateInside(MockWrapperCall.LocateHome(command)),
+                command.Environment["CLAUDE_CONFIG_DIR"]));
         ProcessRequest first = run.Sandbox.Commands[0];
         ProcessRequest fix = run.Sandbox.Commands[2];
         Assert.Equal(4, run.Sandbox.Commands.Count);

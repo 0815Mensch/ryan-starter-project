@@ -191,6 +191,9 @@ internal delegate Task<TicketRunOutcome> StartRun(Ticket ticket, ModelBench.Sess
 
 internal sealed record MockWrapperCall(ProcessRequest Command, int ProxyPort)
 {
+    public static string LocateHome(ProcessRequest command) =>
+        Path.GetFullPath(Path.Combine(command.Folder, "..", "home"));
+
     public async Task<SandboxRun> AnswerAsync(string reply)
     {
         await AskModelAsync();

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ModelBench.Copies;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 using ModelBench.Tests.Mocks;
@@ -11,6 +12,8 @@ public sealed class PiLaunchTests : IDisposable
     private readonly TemporaryFolder _home = TemporaryFolder.Create("pi-home");
 
     private readonly PiLaunch _launch = new PiLaunch();
+
+    private string HomeInside => DockerSandbox.LocateInside(_home.Path);
 
     public void Dispose() => _home.Dispose();
 
@@ -36,8 +39,8 @@ public sealed class PiLaunchTests : IDisposable
                 "--no-session",
             ],
             command.Arguments);
-        Assert.Equal(_home.Path, command.Environment["HOME"]);
-        Assert.Equal(_home.Path, command.Environment["PI_CODING_AGENT_DIR"]);
+        Assert.Equal(HomeInside, command.Environment["HOME"]);
+        Assert.Equal(HomeInside, command.Environment["PI_CODING_AGENT_DIR"]);
         Assert.Equal("1", command.Environment["PI_OFFLINE"]);
         Assert.Equal("Mend the shelf", command.Input);
         Assert.Equal(["models.json"], Directory.EnumerateFileSystemEntries(_home.Path).Select(Path.GetFileName));

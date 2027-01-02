@@ -90,7 +90,7 @@ public sealed partial class WorkspaceTests
     public void Assert_a_copy_that_became_a_link_is_not_listed()
     {
         Workspace workspace = CreateWorkspace();
-        Directory.Delete(workspace.Root, recursive: true);
+        LeftFolder.Remove(workspace.Root);
         LinkOrSkip.CreateFolderLink(link: workspace.Root, target: _other.Path);
 
         InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(workspace.ListModelFiles);
