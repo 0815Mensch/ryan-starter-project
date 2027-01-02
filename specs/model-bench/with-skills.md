@@ -12,14 +12,12 @@ Part of the [model-bench spec](spec.md): the writer and the reviews with skills,
 - With skills the writer is a sub-session (SFGR-425, 27 Dec 2026): its prompt is the worker brief of `coordinating-subagents`, filled from the ticket, and its last reply, `READY` or `BLOCKED`, is stored with the run. Nobody answers a `BLOCKED`. Grading stays by the hidden tests. The reviewers of a fallback run without skills keep the bench review prompt.
 - With skills a writer may not edit what the approved spec asks for (31 Dec 2026, SFGR-620): a run whose spec file lost one of its criteria, or changed a criterion's number or words, did not follow the workflow. A ticked box does not count. Finalize may still rewrite the rest of the file.
 - A fix may skip review only if a script confirms it is word for word: every changed line appears in the reviewer's text. When in doubt the answer is no. The normal workflow and the benchmark runner use the same script; handoff and continuous runs follow this one rule, checked by the runner (2 Jan 2027, SFGR-261).
+- Only fixes the reviewer writes as explicit old to new `diff` blocks count, all must be applied with nothing else changed, and `review-pass` tells reviewers to write them (2 Jan 2027, SFGR-261).
 
 ## Assumptions, for the owner to change
 
-- A changed line is an added or a removed line.
-- A line "appears in the reviewer's text" when it is a whole line of a code block there, or a whole inline code span. Prose and quotation marks do not count.
-- The indentation of a proposed line is free; lines that were proposed as one block keep their indentation to each other.
-- The text must also name each changed file, by its whole path or whole file name.
-- A benchmark copy does not hold the script: a writer there cannot confirm a fix, so it asks for the `fix` review.
+- A `diff` block starts with `--- <path from the repository root>`; each further line is unchanged (a space or nothing), removed (`-`) or added (`+`). Lines compare exactly, indentation included.
+- Every Critical and Important finding needs a block, and every block is applied, one of a Minor finding too.
 - The runner confirms a fix in handoff runs only. In a continuous run it does not have the review's text together with the change made after it, so it confirms none, which is the "no" of the rule.
 - With skills, the turn and time caps hold for a whole run, all its sessions and subagents together, for every model: 6 times the turn cap and 4 times the session time, the same for both review methods.
 - A wrapper with subagents runs both review methods, the continuous worker in the finals only; one without runs the handoff only. A Claude model in Claude Code runs both. A setup with a separate reviewer uses the handoff.
@@ -52,10 +50,10 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 
 ### Word-for-word fix check
 
-- [ ] 86. Given a fix in which every changed line appears in the reviewer's text and the text names each changed file by its whole path or whole file name, then the script says it is word for word.
-- [ ] 87. Given a fix with a line the reviewer did not write, with a changed word in a proposed line, with a line of which the reviewer wrote only a part, or with a line more often than the reviewer wrote it, then the script says no.
-- [ ] 88. Given a fix that adds lines next to each other in another order than the reviewer's block has them, or that come from two places of the reviewer's text, or that has a line it only moves or indents, then the script says no.
-- [ ] 89. Given a change that creates, deletes or renames a file, changes a file's mode or a binary file, changes nothing, or changes a file the text does not name, then the script says no. It also says no when it cannot read the change or the review.
+- [ ] 86. Given a fix that is every `diff` block of the reviews applied to the reviewed commit, and nothing else, then the script says it is word for word.
+- [ ] 87. Given a fix with a changed word, an extra line, a block applied only in part, a block left out, or a change in a file no block names, then the script says no. Code a review quotes outside a `diff` block counts for nothing.
+- [ ] 88. Given a block whose old text (its unchanged and removed lines) is not in its file exactly once, or overlaps another block's, then the script says no.
+- [ ] 89. Given a change that creates, deletes or renames a file, changes a file's mode or changes nothing, then the script says no. It also says no when a Critical or Important finding has no block, when a review lacks its findings or verdict or has a findings line that is no finding, when a block is malformed, and when it cannot read the change or the review.
 - [ ] 90. Given a handoff run in which the writer's change after a review that was not clean is word for word and the writer asks for no `fix` review, then the runner runs none and counts that review as finished. For any other change it runs the `fix` review itself where criterion 37 asks for one.
 - [ ] 91. Given a continuous run, then the runner confirms no fix: a review under 5 passes left not clean without a `fix` pass is not finished.
-- [ ] 92. Given a session that reads `reviewing-work`, then it learns that a fix skips its `fix` pass only when the script confirms it, and how to start the script on the reviewer's reply, unchanged.
+- [ ] 92. Given a session that reads `reviewing-work`, then it learns that a fix skips its `fix` pass only when the script confirms it, and how to start the script on the reviewer's reply, unchanged; given a reviewer that reads `review-pass`, then it learns to write a fix it can give exactly as a `diff` block.
