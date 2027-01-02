@@ -188,7 +188,8 @@ public static class ReviewFindings
             bool isLikely = _section is not null || line.StartsWithPlace || line.HasSeverityAndPlace;
             bool isLikelyRow = isLikely && IsRowOfFindings(line);
             _unread.Add(line, isLikelyRow || (IsInOpenDiff && !line.IsOnlyDiffText));
-            _section = _section is null ? null : _section with { UnreadBefore = _unread.Count };
+            bool isNamed = _unread.Count > unreadBefore;
+            _section = isNamed && _section is not null ? _section with { UnreadBefore = _unread.Count } : _section;
             if (isLikelyRow)
             {
                 _titles.Clear();
@@ -223,6 +224,8 @@ public static class ReviewFindings
 
         private bool _isGoingOn;
 
+        private ReviewLine? _continued;
+
         public int Count => _lines.Count;
 
         public IReadOnlyList<string> Lines => [.. _lines.Select(line => line.Raw.Trim())];
@@ -242,12 +245,13 @@ public static class ReviewFindings
                 _lines.Add(line);
             }
 
+            _continued = isUnread && isContinued ? _lines.LastOrDefault() : _continued;
             _isGoingOn = isUnread;
         }
 
         public void ForgetHeading()
         {
-            if (_lines is [.., { Kind: LineKind.Heading }])
+            if (_lines is [.., { Kind: LineKind.Heading } heading] && heading != _continued)
             {
                 ForgetFrom(Count - 1);
             }

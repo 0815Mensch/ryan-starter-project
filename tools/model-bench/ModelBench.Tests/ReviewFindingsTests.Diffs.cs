@@ -109,4 +109,16 @@ public sealed partial class ReviewFindingsTests
 
         Assert.Equal(["- Fee.cs:9: b", "code"], ReviewFindings.ListUnread(review));
     }
+
+    [Fact]
+    public void Assert_an_introduction_before_a_closed_diff_and_its_finding_is_not_named() =>
+        Assert.Empty(ReviewFindings.ListUnread("### Critical\nOne problem.\n```diff\n-x\n```\n- Fee.cs:9 wrong"));
+
+    [Theory]
+    [InlineData("Findings:\n")]
+    [InlineData("- Critical: a\n```diff\n-x\n")]
+    public void Assert_a_heading_with_prose_below_it_is_named_before_a_finding(string start) =>
+        Assert.Equal(
+            ["### Heading b"],
+            ReviewFindings.ListUnread(start + "### Heading b\nFee.cs:9 rounds down.\n- Important: c"));
 }
