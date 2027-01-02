@@ -532,7 +532,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
     - failed or unreadable reviews and tokens as in criterion 15;
 - reviews not yet judged are shown as such.
 - The table of the figures with skills is the one leaderboard, one row per model, level, wrapper and place; the table without skills has no rank and no order:
-  - the leaderboard is ordered by the highest score, which is planted found, plus half of those rated too low, minus clean cases rejected (a false alarm or a failed review), then fewest clean cases rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
+  - the leaderboard is ordered by the highest score, which is planted found (half a point where the verdict is `Clean`, criterion 89), plus half of those rated too low, minus clean cases rejected (a false alarm or a failed review), then fewest clean cases rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
   - a row with fewer than its 135 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made; a failed one finds nothing. On a clean case the order counts it as rejected, like a false alarm, and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
 - The user picks the code reviewer of a chain from these figures.
 
@@ -597,7 +597,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
   - invented findings on the clean spec,
   - clean specs answered with "Not clean" (of 45), in the two figures of criterion 29,
   - failed or unreadable reviews and tokens as in criterion 15.
-- Rows are ordered by the highest score, which is planted found, plus half of those rated too low, minus clean specs rejected (a false alarm or a failed review, as criterion 29), then fewest clean specs rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
+- Rows are ordered by the highest score, which is planted found (half a point where the verdict is `Clean`, criterion 89), plus half of those rated too low, minus clean specs rejected (a false alarm or a failed review, as criterion 29), then fewest clean specs rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
 - No figure of it is added to the review test's. The user picks the spec reviewer of a chain from it.
 
 
@@ -701,9 +701,9 @@ The text of the Reviews line:
   - From then on every handoff run of that wrapper, with every model, has the override in its copy, and it is part of their key (criterion 11); runs of the trial that are still current count as screen runs.
   - Whatever the second try shows, the wrapper goes on to the screen: there its runs are judged by criterion 41 like every run, so a run that does not follow counts as not followed, and nothing waits for the trial to succeed.
 
-The reply: the runner reads the last line of the session's final text.
+The reply: the runner reads the last line of the session's final text that reads as a reply.
 
-- It is `READY`, `BLOCKED` with its text, in a handoff a `REVIEW` line with a known kind and paths inside the copy, or none readable (no final text, or a last line that is none of these).
+- It is `READY`, `BLOCKED` with its text, in a handoff a `REVIEW` line with a known kind and paths inside the copy, or none readable. Criterion 90 says how it is read.
 - The runner stores the last writer reply of the run and answers no `BLOCKED`: the run ends there.
 - The copy's `AGENTS.md` asks for no other line (criterion 46).
 - It does not change the grade, which stays with the hidden tests (criterion 6); a run with no readable reply is graded the same way.
@@ -1051,7 +1051,37 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 
 **71.** No finding: a finding whose text, a bracket and colon before it left out (`Critical (0): none`), is only `none`, `n/a`, `nothing`, `0`, a dash, or `no issues` (also `findings` or `problems`, with or without a severity word), also with `found`, `identified`, `noted`, `here` or `in the change` (`diff`, `code`), brackets, a period, or a remark after it in brackets or after a period, semicolon or dash; and a sentence that starts with a severity word with none of the marks of criterion 69 after it.
 
-**72.** The verdict is read from the last line of the answer that reads as a verdict line; other text may follow it. On that line, after `Not clean` any words may follow. After `Clean` words may follow only after punctuation, and `or` may not follow.
+**72.** The verdict is read from the last line of the answer that reads as a verdict line; other text may follow it. Case, markdown and symbols do not matter, except `?`, `!`, `≠` and `¬` before `Clean` and a ticking box.
+- A verdict line starts with `Verdict`, also with `the`, `my`, `final`, `overall` or `review` before it, then may have `is`, and words such as `the change is` or `it is`. The verdict may also stand on the line under one that holds only that label.
+- A last line that holds only `Clean` or `Not clean` is one too.
+- After `Not clean` any words may follow, but not `or`, and not `clean` at once.
+- After `Clean` may follow: punctuation and a remark; or `overall`, `now`, `and ready`, `with no ...`, or `with` and Minor findings. The remark may not start with a condition (`or`, `if`, `once`, `when`, `unless`, `until`, `after`, `as soon as`, `provided`, `assuming`, `pending`), be only `no` or `false`, or hold `not clean`.
 
 **73.** Where the verdict is `Not clean` or unreadable, the reply holds text and no finding of any severity is read, the whole reply is one Critical or Important finding: it is matched on a planted case and checked on a clean one. The clean check answers `yes` for it if any problem it names is there and is Critical or Important, else `minor` if any is there, else `invented`. A review with only `none` lines counts the same. The findings of an unreadable review are judged as those of any other. It still counts as failed (criteria 29 and 56).
 
+**86.** Also a finding, with its severity:
+- a list item that ends in `(<severity>)` or `[<severity>]`;
+- a line that starts with a place (`Fee.cs:3`), then the severity in brackets or after a colon, comma or dash, then a mark and the text;
+- `Finding 1: <severity>: text` and `Finding 1 (<severity>): text`, also with `issue`, `problem` or without a number;
+- a form of criterion 69 in a quote (`> `), with the severity in backticks, or with a symbol before it;
+- a line that starts with a place, under a line that names only the severity.
+
+**87.** A line looks like a finding and is not read when it is part of no finding, does not say that there is none (criterion 71), and is one of these:
+- a list item after `Findings`, up to a heading, the verdict line or another part of the answer form, or the text on the `Findings:` line itself;
+- there, a line or table row with a place;
+- a line of prose under a line that names only the severity, with no finding there, unless it ends in a colon or starts with `no`, `none` or `nothing`;
+- anywhere but in the other parts of the answer form, a list item or table row with a severity word and a place.
+
+Nothing is named where criterion 73 has the whole reply judged. The report lists each such line once, with the setup, ticket, case and repeat, after the tables of its review test. It changes no figure.
+
+**88.** That is a run with the bench reviewer and `--reference` (criterion 59). In a handoff and a continuous run the writer gets the whole review anyway.
+
+## Reading a reply and a judge's answer
+
+**90.** Lines are read from the last one up; the first that reads as a reply is the reply. Case, markdown and symbols around it do not matter.
+- `READY` may have before it a label (`Status:`, `Final reply:`), whole sentences, or words such as `I am`, `the work is`, `everything is`. After it may follow `now`, or punctuation and a remark. The remark may not start with a condition (criterion 72), be only `no` or `false`, or hold `BLOCKED` or `not ready`.
+- `BLOCKED` may have a label before it. In capitals any text may follow; otherwise only a mark, or `by`, `on`, `because`. `BLOCKED` with only `none`, `no` or `nothing`, or with `or READY`, is no reply.
+- `REVIEW` takes `,` and `|` for `;`, any case of the kind, `<` and `>` around its parts, and after the range a mark and a remark, which goes to nobody. Kind and paths are checked as before (criterion 37). A remark that names `READY` or `BLOCKED` makes it no reply.
+- It is not read where a later line holds `ready`, `blocked` or `REVIEW` as a word, or an earlier line is another of the three in capitals.
+
+**91.** A judge's line may have a list or quote marker, bold or code marks, a word before the letter (`Change A`, `Spec A`), `.` or `)` for the colon, `/5` after the points, and any dash, colon, period or semicolon before the reason. The answer word may have any case. Every finding or text must still be answered once.
