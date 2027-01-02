@@ -36,7 +36,7 @@ One task is one pull request, except Tasks 0a, 0b, 23R and 36, which are done on
 | 1 | Task 1 first. Then chain A: 11, 12, 13, 14, 15, and beside it chain B: 2, 2A, 3, 4, 5, 6, 7, 3B. Then 16, then 18 to 21 (side by side), 23 | 23R: the first run (choice A, decided 27 Dec 2026; it now also waits for what Task 23R names, Tasks 82 to 86 among them) | Any computer with Claude Code signed in |
 | 2 | 8, 10, 17, 22, 24; beside them 25 to 35, each after 17; 53 and 81 before the next `--reference` | All 15 tickets `Ready` with a Fable reference | The same |
 | 3 | 0a (any time, by a session on the PC), 3A, 9, 0b, 9A, then 9B to 9F (side by side), 23A, 39, 40, 41, 42 (once per wrapper, side by side), 45, 46, 47, 43, 48, 24A, 24B, 50, 52, 54, 55, 56, 58, then 59 to 63, 63A, 64 to 67, 67A, 78, 68 (the user approves the specs), 69, then 80, 82 to 86, 44, the screen runs, 49, the finals run, 37; 51 after 50 and before the first Claude run with skills in bubblewrap | All six wrappers screened with skills, the best compared with 3 runs, one winner, and the two review methods compared | The PC with `sbx` and Ollama |
-| 4 | The review test and spec review test runs; their tasks are done in stage 3 (24A, 24B, 50; 70 to 75 after Task 68; 79 before Task 73; 76 after Task 74); 77 is done before Task 36 | The review test, with skills, and the spec review test | The PC for local models |
+| 4 | The review test and spec review test runs; their tasks are done in stage 3 (24A, 24B, 50; 70 to 75 after Task 68; 79 before Task 73; 76 after Task 74); 77 is done before Task 36; 98 to 102 before the first review of either review test | The review test, with skills, and the spec review test | The PC for local models |
 | Last | 36, in two parts that may run side by side: C (cloud, all-Claude setups, `--builds bwrap`) and P (PC, setups with a local model) | The full run and Fable's comparison | P: the PC. C: a cloud session |
 
 Stage 3 hardly waits for stage 2: Task 0a needs nothing, Task 3A needs stage 1 and what Task 0a noted, Tasks 9 and 9A need Task 8 as well (a reviewer's own thinking switch; `Takeover` and `InstructionFiles`), and the skills part of 9A and Tasks 39 to 43 need Task 10. Nothing of stage 1 or 2 waits for the second stage. Tasks 40 and 41 change what Task 10 built.
@@ -1494,7 +1494,7 @@ A later task that gives a wrapper a skill mode (42, 49) adds its setup to the li
 - **Part C, cloud:** every setup whose models are all Claude. A cloud session on Linux, `--builds bwrap`, as the README's "In a cloud session" says. No `sbx`, no PC.
 - **Part P, PC:** every setup with a local model, as writer or reviewer. Needs the owner's Windows PC with the template prepared (`template/prepare.cs`).
 
-- [ ] Before either part starts: put one tag on the commit (criterion 44) and push it to `origin`; both parts run from a worktree at that tag. Each side runs `sh .githooks/check` and `-- --self-test`. Expected: all 15 tickets and the review cases `Ready`.
+- [ ] Before either part starts: put one tag on the commit (criterion 44) and push it to `origin`; both parts run from a worktree at that tag. Each side runs `sh .githooks/check` and `-- --self-test`. Expected: all 15 tickets, their 45 review cases and their 45 spec review cases `Ready` (Tasks 98 to 102 are merged before the tag).
 - [ ] Part P only: try the points of the Windows table that no earlier run covered (Ctrl+C mid run, the outside-path flag).
 - [ ] Both parts share one Claude login, so their use adds up: note the 5-hour and weekly use (`/usage`) once for both, with nothing else using the account.
 - [ ] The owner names the setups. Each climbs the ladder from tier 1, lowest level first; a setup is run with skills, and with a reviewer, as the owner picks from the results so far and from the review test (`-- --review-test <models>`). A setup goes to Part C if all its models are Claude, otherwise to Part P.
@@ -3175,3 +3175,90 @@ Security review findings (commit 686c472):
 
 - A password with a comma in an Ollama address was stored as it was. Fixed, with its test (`Assert_a_password_in_an_address_is_hidden`).
 - Comments that only said what the code does. Deleted.
+
+## SFGR-703: planted cases on every ticket
+
+Asked for by the user on 2 Jan 2027: planted defects for the code review test and the spec review test on all 15 tickets, not only on the four review tickets. Rules: [rules.md](rules.md) 27 and 54; the counts of 28, 29, 34, 55, 56 and 62 follow from the cases.
+
+Tasks 98 to 102 are all merged before the first review of either review test, and before the tag of criterion 44 that the review tests run from (a tag already set is moved). A test run before that would rank reviewers over fewer cases and show it as complete. No planted file and none of the code of Task 102 is in a run's key, so results of writing runs and spec tests stay current, and the one-ticket trial does not wait. Task 98 goes first; 99 to 101 may then run side by side (their only shared file is the wiki table).
+
+### Recipe for Tasks 98 to 101
+
+Per ticket 2 planted changes and 2 planted specs, 4 cases, each a `.diff` and a `.md` in `tools/model-bench/tickets/<name>/`. The clean cases are there already: `reference.diff` of Task 69 and the approved `spec.md`. No code changes: the self-test and both review tests already take the cases of any ticket that has them.
+
+- [ ] **Step 1:** `planted-1.diff` and `planted-2.diff`: each is a change to the start with the reference applied, then one defect, as criterion 27 says (it passes the check, fails a hidden test, and changes the reference's tests only as far as the check needs). Each with its `.md` of one line. The two defects of a ticket differ.
+- [ ] **Step 2:** `spec-planted-1.diff` and `spec-planted-2.diff`: each plants one error in the approved spec, as criterion 54 says, against `specs/<name>/spec.md`, with its `.md` of one line.
+- [ ] **Step 3:** `-- --self-test --builds local` (or `bwrap`). Expected: every ticket `Ready`.
+- [ ] **Step 4:** A fresh reviewer confirms each case, its line and its tests, and that the reference and the approved spec have no such error (criteria 27 and 54). An error found in an approved spec or a reference goes to the user before anything changes: a new spec outdates the ticket's reference and its runs.
+- [ ] **Step 5:** Add each ticket's row to the table "Review cases" of `docs/wiki/model-bench.md`; a wiki test fails on an unlinked `.md`.
+- [ ] **Step 6:** `sh .githooks/check` passes; commit `<KEY> Model benchmark: review cases of <tickets>`.
+
+**Review Focus**
+
+1. A planted change that the ticket or spec does not clearly forbid: a reviewer that misses it is not wrong.
+2. A planted change that stands out by itself (a changed test, a comment, another style).
+3. A planted spec error that can be seen only against the start's code, which the ticket does not ask for.
+4. A second error in a clean or planted case that a good reviewer would rightly report.
+5. A diff that no longer applies after a reference or spec changed (Step 3).
+
+### Task 98: Review cases of tier 2
+
+**Slice:** 6 planted changes and 6 planted specs - tests: 27, 54
+
+**Files:** `tools/model-bench/tickets/{2-1-opening-hours,2-2-closed-days,2-3-grace-and-cap}/{planted-<n>,spec-planted-<n>}.{diff,md}`, `docs/wiki/model-bench.md`. In the wiki, "The four tickets of the first stage" becomes "The tickets in the table below".
+
+One pull request per task of 98 to 101, each over the size guide of handling-tickets: almost all of it is case files, and the PR says so.
+
+Steps: the recipe.
+
+### Task 99: Review cases of the rest of tier 3
+
+**Slice:** 4 planted changes and 4 planted specs - tests: 27, 54
+
+**Files:** `tools/model-bench/tickets/{3-1-tool-condition,3-2-member-discount}/{planted-<n>,spec-planted-<n>}.{diff,md}`, `docs/wiki/model-bench.md`. Needs Task 98.
+
+Steps: the recipe.
+
+### Task 100: Review cases of tier 4
+
+**Slice:** 6 planted changes and 6 planted specs - tests: 27, 54
+
+**Files:** `tools/model-bench/tickets/{4-1-reservation-queue,4-2-safe-save,4-3-reminders}/{planted-<n>,spec-planted-<n>}.{diff,md}`, `docs/wiki/model-bench.md`. Needs Task 98.
+
+Steps: the recipe.
+
+### Task 101: Review cases of tier 5
+
+**Slice:** 6 planted changes and 6 planted specs - tests: 27, 54
+
+**Files:** `tools/model-bench/tickets/{5-1-charged-twice,5-2-reservations-vanish,5-3-overdue-midnight}/{planted-<n>,spec-planted-<n>}.{diff,md}`, `docs/wiki/model-bench.md`. Needs Task 98.
+
+Steps: the recipe.
+
+### Task 102: The self-test asks the cases of all 15 tickets
+
+**Slice:** a ticket without its review cases or spec cases is not `Ready`; the README's counts - tests: 27, 54
+
+**Files**
+
+- Modify: `tools/model-bench/ModelBench/Authoring/SelfTest.cs` (`ReviewTickets.Names` lists all 15), `tools/model-bench/README.md`
+- Test: `tools/model-bench/ModelBench.Tests/SelfTestTests.cs`; `Mocks/MockStageRepository.cs` also builds tickets from `ReviewTickets.Names`
+
+Needs Tasks 98 to 101 merged.
+
+The runner needs no other change: it plans the cases from the ticket folders, counts the reviews due from them, and takes the fallback's "fewer than 1 in 5" from the share, not from a number of cases.
+
+**Steps**
+
+- [ ] **Step 1:** Failing tests: `Assert_review_cases_are_needed_for_the_review_tickets_only` now expects them of a ticket of every tier; `Assert_a_review_ticket_without_planted_specs_is_not_ready` covers one too.
+- [ ] **Step 2:** List the 15 names. Run the tests and `-- --self-test --builds local`. Expected: 15 tickets `Ready`.
+- [ ] **Step 3:** README: every place that names the four review tickets or their counts (12 cases, 36 reviews, 24 planted defects, at most 4) gives 15 tickets, 45 cases, 135 reviews, 90 planted defects, at most 17.
+- [ ] **Step 4:** `sh .githooks/check` passes; commit `<KEY> Model benchmark: the self-test asks the review cases of every ticket`.
+
+**Review Focus**
+
+1. A mock ticket list that grows with the names and changes what other tests count.
+2. A ticket with one planted file only: not `Ready`.
+3. A spec case whose ticket has no `spec.md`: not `Ready`.
+4. A README count left at the old number.
+5. A results folder with reviews of the 12 old cases: they still count, and only the new cases are reviewed.
