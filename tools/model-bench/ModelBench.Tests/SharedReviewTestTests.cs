@@ -67,7 +67,7 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
     }
 
     [Fact]
-    public void Assert_the_review_test_with_skills_commits_the_approved_spec()
+    public void Assert_the_review_test_with_skills_commits_the_finalized_spec()
     {
         Ticket ticket = shared.Reviews.Ticket;
 
@@ -76,18 +76,18 @@ public sealed class SharedReviewTestTests(SharedReviewTest shared) : IClassFixtu
         {
             Assert.Equal([MockRepository.CodeFile], seen.FilesOfCommits[0]);
             Assert.Equal([$"specs/{ticket.Name}/spec.md"], seen.FilesOfCommits[1]);
-            Assert.Equal([MockRepository.SpecText + "\n"], seen.Specs);
+            Assert.Equal([MockRepository.FinalSpecText], seen.Specs);
         });
     }
 
     [Fact]
-    public void Assert_a_review_without_skills_finds_the_approved_spec_in_its_copy()
+    public void Assert_a_review_without_skills_finds_the_finalized_spec_in_its_copy()
     {
         string name = shared.Reviews.Ticket.Name;
 
         Assert.Equal(ReviewsOfACall, shared.WithoutSkills.Seen.Count);
         Assert.All(shared.WithoutSkills.Seen, seen => Assert.Contains(
-            Path.Combine(seen.Request.Folder, "specs", name, "spec.md") + "\n" + MockRepository.SpecText + "\n",
+            Path.Combine(seen.Request.Folder, "specs", name, "spec.md") + "\n" + MockRepository.FinalSpecText,
             seen.Files));
     }
 

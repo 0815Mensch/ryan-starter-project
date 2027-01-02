@@ -65,7 +65,17 @@ public sealed record ReviewTestKind(
         Case: "case",
         HasCases: ReviewCases.HasPlanted,
         ListTrialSkills: StartCheckRequest.ListTrialSkills,
-        RunAsync: (bench, reviewers) => new ReviewTest(bench).RunAsync(reviewers));
+        RunAsync: (bench, reviewers) => new ReviewTest(bench).RunAsync(reviewers))
+    {
+        ThrowIfSpecMissing = tickets =>
+        {
+            Ticket[] reviewed = [.. tickets];
+            Ticket.ThrowIfSpecMissing(reviewed);
+            Ticket.ThrowIfFinalSpecMissing(reviewed);
+        },
+    };
+
+    public Action<IEnumerable<Ticket>> ThrowIfSpecMissing { get; init; } = Ticket.ThrowIfSpecMissing;
 
     public string NoneToReview { get; init; } = "";
 }

@@ -5,7 +5,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class SelfTestTests : IDisposable
+public sealed partial class SelfTestTests : IDisposable
 {
     private readonly MockRepository _repository = MockRepository.Create("\n");
 

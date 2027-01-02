@@ -22,6 +22,63 @@ public sealed class ReferenceTests
     }
 
     [Fact]
+    public async Task Assert_an_accepted_reference_stores_the_finalized_spec_of_its_solving_run()
+    {
+        using MockReference reference = new MockReference();
+
+        Accepted accepted = Assert.IsType<Accepted>(await reference.CreateOrDeleteAsync());
+
+        Assert.Equal(MockReference.FinalizedSpec, accepted.FinalSpec);
+        Assert.Equal(
+            MockReference.FinalizedSpec,
+            await File.ReadAllTextAsync(reference.FinalSpecFile, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("", "is not finalized")]
+    [InlineData("# Late fee\n\n## Description\nx\n\n## Scope\ny\n\n## Acceptance criteria\n", "## Scope")]
+    public async Task Assert_a_solving_run_that_leaves_the_spec_unfinalized_stores_no_reference(
+        string written,
+        string why)
+    {
+        using MockReference reference = new MockReference { WrittenSpec = written };
+
+        await reference.AssertRejectedAsync(why);
+    }
+
+    [Fact]
+    public async Task Assert_a_finalized_spec_that_loses_a_criterion_stores_no_reference()
+    {
+        using MockReference reference = new MockReference();
+        await File.WriteAllTextAsync(
+            reference.ApprovedSpecFile,
+            $"# Late fee\n\n## Acceptance criteria\n{MockRepository.Criterion}\n",
+            TestContext.Current.CancellationToken);
+
+        await reference.AssertRejectedAsync("criterion");
+    }
+
+    [Fact]
+    public async Task Assert_the_solving_session_never_gets_the_stored_finalized_spec()
+    {
+        using MockReference reference = new MockReference();
+        List<string> seen = [];
+        reference.Alter = (request, session) =>
+        {
+            seen.Add(SessionSight.ReadAll(request));
+            return session;
+        };
+
+        await reference.CreateOrDeleteAsync();
+
+        Assert.NotEmpty(seen);
+        Assert.All(seen, sight => Assert.DoesNotContain(
+            MockRepository.FinalSpecMark,
+            sight,
+            StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Assert_the_solver_is_fable_at_high_effort_with_fable_reviewers()
     {
         using MockReference reference = new MockReference();

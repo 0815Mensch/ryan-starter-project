@@ -25,4 +25,16 @@ public sealed partial class CleanFindingChecksTests
             part => Assert.Contains(part, prompt, StringComparison.Ordinal));
         Assert.DoesNotContain("A file outside both folders.", prompt, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Assert_the_judge_of_a_clean_code_case_gets_the_finalized_spec()
+    {
+        Save(caseName: Clean, findings: Finding);
+
+        await CheckAsync();
+
+        string prompt = Assert.Single(_sessions.Requests).Prompt;
+        Assert.Contains(MockRepository.FinalSpecMark, prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain(MockRepository.SpecText, prompt, StringComparison.Ordinal);
+    }
 }

@@ -34,7 +34,7 @@
 
 - A ticket without `final-spec.md` under `--review-test`: refused before any session, never reviewed with the approved spec.
 - A solving run that did not finalize its spec: no reference and no finalized spec stored, older ones deleted.
-- A checkout with CRLF line ends: the copy and the prompt get the finalized spec with LF.
+- `.gitattributes` keeps the ticket files LF. Even from a CRLF file the prompt and the copy with skills get the finalized spec with LF; the copy without skills holds its bytes, as it did the approved spec.
 - A results folder with reviews made before: code reviews read as outdated and are made again, spec reviews stay current.
 - A session that looks for the finalized spec: it is in no file, prompt or git object of a writer's, spec reviewer's or solving session's copy or `origin`.
 
@@ -58,7 +58,7 @@
   - `Assert_every_ticket_has_a_finalized_spec_that_keeps_the_approved_criteria`, over the real tickets
   - `Assert_each_case_of_the_review_test_shows_the_finalized_spec`: with skills, the `specs/<KEY>/spec.md` of all three cases (clean and two planted) is the text of `final-spec.md`.
   - `Assert_a_review_without_skills_gets_the_finalized_spec_in_its_prompt_and_copy`: same three cases through the fallback.
-  - `Assert_a_finalized_spec_with_CRLF_line_ends_reaches_the_reviewer_with_LF`: copy and prompt.
+  - `Assert_a_finalized_spec_with_CRLF_line_ends_reaches_the_reviewer_with_LF`: the copy with skills.
   - `Assert_no_writer_or_spec_session_can_read_the_finalized_spec`: writing run with and without skills, spec test, spec review test, `--reference-spec`: neither prompt nor any file or git object of the copy and its `origin` holds the marker.
   - `Assert_a_changed_finalized_spec_outdates_a_review_of_code_and_not_of_a_spec`.
   - `Assert_the_review_test_refuses_a_ticket_without_a_finalized_spec`: exit code of a refusal, message names the ticket and `final-spec.md`, no session.

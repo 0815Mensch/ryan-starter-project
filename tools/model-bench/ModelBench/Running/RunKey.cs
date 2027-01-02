@@ -44,7 +44,10 @@ public sealed record RunKey(string Ticket, string Shared)
     public static RunKey ForCase(RunKey run, ReviewCase reviewCase)
     {
         string[] diffs = [.. reviewCase.Diffs.Select(diff => Convert.ToBase64String(File.ReadAllBytes(diff)))];
-        return run with { Ticket = Hash(new CaseContent(run.Ticket, diffs)) };
+        string? finalSpec = File.Exists(reviewCase.FinalSpecFile)
+            ? Convert.ToBase64String(File.ReadAllBytes(reviewCase.FinalSpecFile))
+            : null;
+        return run with { Ticket = Hash(new CaseContent(run.Ticket, diffs) { FinalSpec = finalSpec }) };
     }
 
     public static RunKey ForPrompt(RunKey run, string prompt) =>
@@ -125,7 +128,12 @@ public sealed record RunKey(string Ticket, string Shared)
 
     private sealed record KeyFile(string Path, string Content);
 
-    private sealed record CaseContent(string Ticket, IReadOnlyList<string> Diffs);
+    private sealed record CaseContent(string Ticket, IReadOnlyList<string> Diffs)
+    {
+        // Left out for a spec case, so the keys of spec reviews stay as they were stored.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? FinalSpec { get; init; }
+    }
 
     private sealed record PromptContent(string Shared, string Prompt);
 

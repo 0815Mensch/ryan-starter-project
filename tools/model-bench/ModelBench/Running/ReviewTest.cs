@@ -116,9 +116,13 @@ public sealed class ReviewTest
             : caseKey;
     }
 
-    private Task<ReviewOutcome> ReviewAsync(PlannedReview planned, RunRecord record) => planned.Setup.UsesSkills
-        ? _chain.RunAsync(planned.Ticket, planned.Case, planned.Setup, record)
-        : ReviewByBenchPromptAsync(planned, record);
+    private Task<ReviewOutcome> ReviewAsync(PlannedReview planned, RunRecord record)
+    {
+        PlannedReview shown = planned with { Ticket = planned.Ticket.ShowingFinalSpec() };
+        return shown.Setup.UsesSkills
+            ? _chain.RunAsync(shown.Ticket, shown.Case, shown.Setup, record)
+            : ReviewByBenchPromptAsync(shown, record);
+    }
 
     private async Task<ReviewOutcome> ReviewByBenchPromptAsync(PlannedReview planned, RunRecord record)
     {

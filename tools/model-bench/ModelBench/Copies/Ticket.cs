@@ -4,11 +4,17 @@ namespace ModelBench.Copies;
 
 public sealed record Ticket(string Name, int Tier, string Folder)
 {
+    private const string FinalSpecName = "final-spec.md";
+
     public string Text => File.ReadAllText(Path.Combine(Folder, "ticket.md"));
 
-    public string SpecFile => Path.Combine(Folder, "spec.md");
+    public string SpecName { get; private init; } = "spec.md";
+
+    public string SpecFile => Path.Combine(Folder, SpecName);
 
     public string SpecText => File.ReadAllText(SpecFile).ReplaceLineEndings("\n");
+
+    public string FinalSpecFile => Path.Combine(Folder, FinalSpecName);
 
     public string StartDiff => Path.Combine(Folder, "start.diff");
 
@@ -20,15 +26,13 @@ public sealed record Ticket(string Name, int Tier, string Folder)
 
     public static string LocateSpecInCopy(string ticketName) => $"specs/{ticketName}/spec.md";
 
-    public static void ThrowIfSpecMissing(IEnumerable<Ticket> tickets)
-    {
-        string[] missing = [.. tickets.Where(ticket => !File.Exists(ticket.SpecFile)).Select(ticket => ticket.Name)];
-        if (missing.Length > 0)
-        {
-            throw new InvalidOperationException(
-                $"There is no approved spec (spec.md) for: {string.Join(", ", missing)}");
-        }
-    }
+    public Ticket ShowingFinalSpec() => this with { SpecName = FinalSpecName };
+
+    public static void ThrowIfSpecMissing(IEnumerable<Ticket> tickets) =>
+        ThrowIfMissing(tickets, ticket => ticket.SpecFile, "approved spec (spec.md)");
+
+    public static void ThrowIfFinalSpecMissing(IEnumerable<Ticket> tickets) =>
+        ThrowIfMissing(tickets, ticket => ticket.FinalSpecFile, $"finalized spec ({FinalSpecName})");
 
     public static IReadOnlyList<Ticket> ReadAll(string benchFolder)
     {
@@ -45,6 +49,15 @@ public sealed record Ticket(string Name, int Tier, string Folder)
                 ?? throw new FormatException(
                     $"--ticket needs one of: {string.Join(", ", tickets.Select(ticket => ticket.Name))}")),
         ];
+    }
+
+    private static void ThrowIfMissing(IEnumerable<Ticket> tickets, Func<Ticket, string> file, string what)
+    {
+        string[] missing = [.. tickets.Where(ticket => !File.Exists(file(ticket))).Select(ticket => ticket.Name)];
+        if (missing.Length > 0)
+        {
+            throw new InvalidOperationException($"There is no {what} for: {string.Join(", ", missing)}");
+        }
     }
 
     private static Ticket ReadFolder(string folder)

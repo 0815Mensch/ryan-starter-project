@@ -36,7 +36,12 @@ public sealed class CleanFindingChecks(
                 CleanCase reviewed = new CleanCase(ticket, current);
                 batches.Add(review.IsOfSpec
                     ? new CleanSpecBatch(files, _checks, reviewed, review.JudgedBy, findings)
-                    : new CleanChangeBatch(files, _checks, reviewed, review.JudgedBy, findings));
+                    : new CleanChangeBatch(
+                        files,
+                        _checks,
+                        reviewed with { Ticket = ticket.ShowingFinalSpec() },
+                        review.JudgedBy,
+                        findings));
             }
         }
 
