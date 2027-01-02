@@ -30,6 +30,8 @@ public sealed class ModelProxy : IAsyncDisposable
 
     private readonly WebApplication _application;
 
+    private readonly SemaphoreSlim _free;
+
     private readonly HttpClient _server = new HttpClient(new SocketsHttpHandler { UseProxy = false })
     {
         Timeout = Timeout.InfiniteTimeSpan,
@@ -40,6 +42,7 @@ public sealed class ModelProxy : IAsyncDisposable
         _application = application;
         _settings = settings;
         _tally = new ProxyTally(settings.ContextSize);
+        _free = new SemaphoreSlim(ProxySettings.RequestsAtOnce);
     }
 
     public Uri Address => new Uri(_application.Urls.First());
@@ -58,7 +61,12 @@ public sealed class ModelProxy : IAsyncDisposable
     public static async Task<ModelProxy> StartAsync(ProxySettings settings, int port)
     {
         WebApplicationBuilder builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
-        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
+        builder.WebHost.UseKestrelCore().ConfigureKestrel(options =>
+        {
+            options.Listen(IPAddress.Loopback, port);
+            options.Limits.MaxConcurrentConnections = ProxySettings.MaxConnections;
+            options.Limits.MaxRequestBodySize = settings.RequestLimit;
+        });
         builder.Services.AddSingleton<IHostLifetime, UnwatchedLifetime>();
         WebApplication application = builder.Build();
         ModelProxy proxy = new ModelProxy(application, settings);
@@ -73,6 +81,7 @@ public sealed class ModelProxy : IAsyncDisposable
     {
         await _application.DisposeAsync();
         _server.Dispose();
+        _free.Dispose();
     }
 
     private async Task HandleAndLogAsync(HttpContext context)
@@ -97,7 +106,7 @@ public sealed class ModelProxy : IAsyncDisposable
         }
         else if (HttpMethods.IsPost(context.Request.Method) && api != ModelApi.None)
         {
-            await ForwardAsync(context, api);
+            await ForwardWhenFreeAsync(context, api);
         }
         else if (HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/health")
         {
@@ -109,34 +118,64 @@ public sealed class ModelProxy : IAsyncDisposable
         }
     }
 
-    private async Task ForwardAsync(HttpContext context, ModelApi api)
+    private async Task ForwardWhenFreeAsync(HttpContext context, ModelApi api)
     {
-        if (await ReadCallAsync(context.Request) is not JsonObject call)
+        await _free.WaitAsync(context.RequestAborted);
+        try
         {
-            await RefuseAsync(context, "The request is no JSON object.");
+            await ForwardUnlessCapReachedAsync(context, api);
         }
-        else
+        finally
         {
-            Task answered = _tally.CountRequest(_settings.Cap) switch
-            {
-                RequestCount.TurnCapReached => RefuseAsync(context, "The cap of requests of this session is reached."),
-                RequestCount.ServerKeepsFailing => RefuseAsync(context, "The model server failed too often in a row."),
-                _ => PassOnAsync(context, api, ProxyRules.Rewrite(api, call, _settings.Model)),
-            };
-            await answered;
+            _free.Release();
         }
     }
 
-    private static async Task<JsonObject?> ReadCallAsync(HttpRequest request)
+    private Task ForwardUnlessCapReachedAsync(HttpContext context, ModelApi api) =>
+        _tally.FindReachedCap(_settings.Cap) switch
+        {
+            ReachedCap.Turns => RefuseAsync(context, "The cap of requests of this session is reached."),
+            ReachedCap.ErrorsInARow => RefuseAsync(context, "The model server failed too often in a row."),
+            _ => ForwardAsync(context, api),
+        };
+
+    private async Task ForwardAsync(HttpContext context, ModelApi api)
+    {
+        Task answered = await ReadCallAsync(context.Request) switch
+        {
+            TooLarge => RefuseTooLargeAsync(context),
+            // Another request may have reached the cap while this one was read.
+            CallRead read when _tally.CountRequest(_settings.Cap) =>
+                PassOnAsync(context, api, ProxyRules.Rewrite(api, read.Call, _settings.Model)),
+            CallRead => ForwardUnlessCapReachedAsync(context, api),
+            _ => RefuseAsync(context, "The request is no JSON object."),
+        };
+        await answered;
+    }
+
+    private static async Task<IRequestRead> ReadCallAsync(HttpRequest request)
     {
         try
         {
-            return await JsonNode.ParseAsync(request.Body, documentOptions: UniqueNames) as JsonObject;
+            return await JsonNode.ParseAsync(request.Body, documentOptions: UniqueNames) is JsonObject call
+                ? new CallRead(call)
+                : new NoCall();
         }
         catch (JsonException)
         {
-            return null;
+            return new NoCall();
         }
+        catch (BadHttpRequestException exception)
+            when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            return new TooLarge();
+        }
+    }
+
+    private Task RefuseTooLargeAsync(HttpContext context)
+    {
+        _tally.AddTooLargeRequest();
+        return RefuseAsync(context, $"prompt is too long: the request has more than {_settings.RequestLimit} bytes");
     }
 
     private static Task RefuseAsync(HttpContext context, string message)
@@ -149,7 +188,7 @@ public sealed class ModelProxy : IAsyncDisposable
     private async Task PassOnAsync(HttpContext context, ModelApi api, JsonObject call)
     {
         _log.SeePassedOn(api, call);
-        string review = _tally.SeeConversationAndFindReviewPrompt(call);
+        string review = _tally.SeeConversationAndHashReviewPrompt(call);
         Uri target = new Uri(_settings.Server, context.Request.Path.Value + context.Request.QueryString.Value);
         using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, target);
         request.Content = new StringContent(call.ToJsonString(), Encoding.UTF8, MediaTypeNames.Application.Json);
@@ -221,6 +260,14 @@ public sealed class ModelProxy : IAsyncDisposable
         return length == 0;
     }
 
+    private interface IRequestRead;
+
+    private sealed record CallRead(JsonObject Call) : IRequestRead;
+
+    private sealed record NoCall : IRequestRead;
+
+    private sealed record TooLarge : IRequestRead;
+
     // The default lifetime would take Ctrl+C from the runner.
     private sealed class UnwatchedLifetime : IHostLifetime
     {
@@ -234,5 +281,15 @@ public sealed record ProxySettings(Uri Server, ModelChoice Model, int ContextSiz
 {
     public const int UsualAnswerLimit = 64 * 1024 * 1024;
 
+    public const int UsualRequestLimit = 8 * 1024 * 1024;
+
+    public const int MaxConnections = 128;
+
+    public const int RequestsAtOnce = 8;
+
+    public const int MaxReviews = 1000;
+
     public int AnswerLimit { get; init; } = UsualAnswerLimit;
+
+    public int RequestLimit { get; init; } = UsualRequestLimit;
 }

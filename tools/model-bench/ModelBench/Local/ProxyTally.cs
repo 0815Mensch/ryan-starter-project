@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ModelBench.Judging;
 using ModelBench.Running;
 using ModelBench.Sessions;
 
@@ -8,7 +9,7 @@ internal sealed class ProxyTally(int contextSize)
 {
     private readonly Lock _lock = new Lock();
 
-    private readonly Dictionary<string, int> _reviewsByPrompt = new Dictionary<string, int>(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _reviewsByHash = new Dictionary<string, int>(StringComparer.Ordinal);
 
     private readonly List<ReviewPass> _reviews = [];
 
@@ -38,7 +39,7 @@ internal sealed class ProxyTally(int contextSize)
         }
     }
 
-    public string SeeConversationAndFindReviewPrompt(JsonObject call)
+    public string SeeConversationAndHashReviewPrompt(JsonObject call)
     {
         string review = "";
         foreach (string prompt in ReadOpeningTexts(call["messages"] ?? call["input"]).Where(ReviewPrompt.OpensAReview))
@@ -46,8 +47,8 @@ internal sealed class ProxyTally(int contextSize)
             string kind = ReviewPrompt.ReadKind(prompt);
             if (kind.Length > 0)
             {
-                CountOnce(prompt, kind);
-                review = prompt;
+                review = CodeChange.HashText(prompt);
+                CountOnce(review, kind);
             }
         }
 
@@ -59,30 +60,39 @@ internal sealed class ProxyTally(int contextSize)
         ReviewVerdict verdict = ReviewVerdicts.FindLast(answer);
         lock (_lock)
         {
-            if (verdict != ReviewVerdict.Unreadable && _reviewsByPrompt.TryGetValue(review, out int number))
+            if (verdict != ReviewVerdict.Unreadable && _reviewsByHash.TryGetValue(review, out int number))
             {
                 _reviews[number] = _reviews[number] with { Verdict = verdict };
             }
         }
     }
 
-    public RequestCount CountRequest(RequestCap cap)
+    public ReachedCap FindReachedCap(RequestCap cap)
     {
         lock (_lock)
         {
             if (cap is AtMost limit && _errorsInARow >= limit.ErrorsInARow)
             {
-                return RequestCount.ServerKeepsFailing;
+                return ReachedCap.ErrorsInARow;
             }
 
             if (cap is AtMost most && _usage.Requests >= most.Requests)
             {
                 Stop(ProxyStop.TurnCap);
-                return RequestCount.TurnCapReached;
+                return ReachedCap.Turns;
             }
 
-            _usage = _usage with { Requests = _usage.Requests + 1 };
-            return RequestCount.Counted;
+            return ReachedCap.None;
+        }
+    }
+
+    public bool CountRequest(RequestCap cap)
+    {
+        lock (_lock)
+        {
+            bool isCounted = FindReachedCap(cap) == ReachedCap.None;
+            _usage = isCounted ? _usage with { Requests = _usage.Requests + 1 } : _usage;
+            return isCounted;
         }
     }
 
@@ -108,6 +118,14 @@ internal sealed class ProxyTally(int contextSize)
         }
     }
 
+    public void AddTooLargeRequest()
+    {
+        lock (_lock)
+        {
+            Stop(ProxyStop.ContextLimit);
+        }
+    }
+
     public void AddUnreachable()
     {
         lock (_lock)
@@ -116,11 +134,11 @@ internal sealed class ProxyTally(int contextSize)
         }
     }
 
-    private void CountOnce(string prompt, string kind)
+    private void CountOnce(string hash, string kind)
     {
         lock (_lock)
         {
-            bool isNewPrompt = _reviewsByPrompt.TryAdd(prompt, _reviews.Count);
+            bool isNewPrompt = _reviews.Count < ProxySettings.MaxReviews && _reviewsByHash.TryAdd(hash, _reviews.Count);
             if (isNewPrompt)
             {
                 _reviews.Add(new ReviewPass(kind, ReviewVerdict.Unreadable));
@@ -174,9 +192,9 @@ internal sealed class ProxyTally(int contextSize)
     }
 }
 
-internal enum RequestCount
+internal enum ReachedCap
 {
-    Counted,
-    TurnCapReached,
-    ServerKeepsFailing,
+    None,
+    Turns,
+    ErrorsInARow,
 }
