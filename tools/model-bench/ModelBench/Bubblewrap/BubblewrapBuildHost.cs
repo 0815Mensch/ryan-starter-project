@@ -61,13 +61,18 @@ public sealed class BubblewrapBuildHost(
     {
         string named = environment.GetValueOrDefault("NUGET_PACKAGES", "");
         return Path.GetFullPath(
-            named.Length > 0
-                ? named
-                : Path.Combine(environment.GetValueOrDefault("HOME", ""), ".nuget", "packages"));
+            named.Length > 0 ? named : Path.Combine(LocateHome(environment), ".nuget", "packages"));
     }
 
+    private static string LocateHome(IReadOnlyDictionary<string, string> environment)
+    {
+        string named = environment.GetValueOrDefault("HOME", "");
+        return named.Length > 0 ? named : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    }
+
+    // An unknown home is an empty path, which the check would read as the folder of the copy.
     private static IEnumerable<string> ListHomes(IReadOnlyDictionary<string, string> environment) =>
-        environment.Where(variable => variable is { Key: "HOME", Value.Length: > 0 }).Select(home => home.Value);
+        new[] { LocateHome(environment) }.Where(home => home.Length > 0);
 
     private async Task<string> FindOpeningAsync(IReadOnlyList<string> words, SharedFolders folders) =>
         Directory.Exists(_command.PackageFolder)
