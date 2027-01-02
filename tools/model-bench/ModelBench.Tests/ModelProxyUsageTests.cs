@@ -144,7 +144,7 @@ public sealed class ModelProxyUsageTests
     }
 
     [Fact]
-    public async Task Assert_a_server_that_goes_away_outweighs_an_earlier_limit()
+    public async Task Assert_an_earlier_limit_outweighs_a_server_that_goes_away()
     {
         TextAnswer filling = new TextAnswer("Done") { InputTokens = 64_000 };
         await using ProxyFixture fixture = await ProxyFixture.StartAsync(filling);
@@ -155,7 +155,7 @@ public sealed class ModelProxyUsageTests
         await fixture.PostAsync(ProxyFixture.Messages, ProxyFixture.MessagesCall);
 
         Assert.Equal(ProxyStop.ContextLimit, before);
-        Assert.Equal(ProxyStop.Unreachable, fixture.Proxy.Usage.Stop);
+        Assert.Equal(ProxyStop.ContextLimit, fixture.Proxy.Usage.Stop);
     }
 
     [Fact]

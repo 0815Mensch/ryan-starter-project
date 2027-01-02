@@ -29,7 +29,7 @@ public sealed class CheckReusingBuildHost(IBuildHost host) : IBuildHost
         }
 
         BuildRun run = await host.RunAsync(folder, command);
-        if (run is Ran { Outcome: Finished })
+        if (run is Ran { Outcome: Finished } && !MachineTrouble.ShowsIn(run))
         {
             _finished.Add(key, run);
         }

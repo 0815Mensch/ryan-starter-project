@@ -25,11 +25,11 @@ public static class ProcessRunner
         }
 
         ProgramStreams streams = ProgramStreams.Open(process, request);
-        bool hasEnded = await HasReachedEndAsync(process, streams, disk, request.TimeLimit);
+        bool hasEnded = await HasReachedEndAsync(process, streams, disk, request);
         process.Kill(entireProcessTree: true);
         await programs.StopAllAsync();
         await EndsWithinAsync(Task.WhenAll(streams.Closed, process.WaitForExitAsync()), TimeForLastOutput);
-        return Describe(process, streams, disk, hasEnded);
+        return Describe(process, streams, disk, hasEnded, request.Stop);
     }
 
     public static Task<ProcessOutcome> RunToFirstLineAsync(ProcessRequest request) =>
@@ -39,21 +39,26 @@ public static class ProcessRunner
         Process process,
         ProgramStreams streams,
         DiskWatch disk,
-        TimeSpan limit)
+        ProcessRequest request)
     {
         using CancellationTokenSource stopWatching = new CancellationTokenSource();
         Task filled = disk.WaitUntilFilledAsync(stopWatching.Token);
-        Task end = Task.WhenAny(process.WaitForExitAsync(), streams.LastLine, streams.Overflow, filled);
-        bool hasEnded = await EndsWithinAsync(end, limit);
+        Task end = Task.WhenAny(process.WaitForExitAsync(request.Stop), streams.LastLine, streams.Overflow, filled);
+        bool hasEnded = await EndsWithinAsync(end, request.TimeLimit);
         await stopWatching.CancelAsync();
         return hasEnded;
     }
 
-    private static ProcessOutcome Describe(Process process, ProgramStreams streams, DiskWatch disk, bool hasEnded)
+    private static ProcessOutcome Describe(
+        Process process,
+        ProgramStreams streams,
+        DiskWatch disk,
+        bool hasEnded,
+        CancellationToken stop)
     {
-        if (disk.HasFilled())
+        if (disk.FindFreeBytesWhenFilled() is long freeBytes)
         {
-            return new FilledDisk(streams.Output, streams.Errors);
+            return new FilledDisk(streams.Output, streams.Errors) { FreeBytes = freeBytes };
         }
 
         if (streams.Overflow.IsCompleted)
@@ -61,7 +66,7 @@ public static class ProcessRunner
             return new OverOutputLimit(streams.Output, streams.Errors);
         }
 
-        return (hasEnded, streams.LastLine.IsCompleted) switch
+        return (hasEnded, streams.LastLine.IsCompleted || stop.IsCancellationRequested) switch
         {
             (false, _) => new TimedOut(streams.Output, streams.Errors),
             (true, true) => new CutShort(streams.Output, streams.Errors),
@@ -112,6 +117,8 @@ public sealed record ProcessRequest(
 
     public Func<string, bool> IsLastLine { get; init; } = static _ => false;
 
+    public CancellationToken Stop { get; init; }
+
     public long OutputLimit { get; init; } = UsualOutputLimit;
 
     public DiskSpace Disk { get; init; } = DiskSpace.OfTemporaryFolder;
@@ -127,6 +134,9 @@ public sealed record CutShort(string Output, string Errors) : ProcessOutcome(Out
 
 public sealed record OverOutputLimit(string Output, string Errors) : ProcessOutcome(Output, Errors);
 
-public sealed record FilledDisk(string Output, string Errors) : ProcessOutcome(Output, Errors);
+public sealed record FilledDisk(string Output, string Errors) : ProcessOutcome(Output, Errors)
+{
+    public long FreeBytes { get; init; }
+}
 
 public sealed record NotStarted(string Reason) : ProcessOutcome(Output: "", Errors: Reason);

@@ -53,6 +53,7 @@ internal sealed class AnswerReader
             IsTooLong: isRefusedAsTooLong || reader._isWindowFull,
             HasError: !isRefusedAsTooLong && (isRefused || reader._error is not null))
         {
+            IsCrash = reader.IsErrorOfTheServer(),
             IsPromptRefused = isRefusedAsTooLong,
             Text = reader._text.ToString(),
         };
@@ -130,6 +131,8 @@ internal sealed class AnswerReader
             _ => null,
         };
     }
+
+    private bool IsErrorOfTheServer() => _error is string error && ServerTrouble.IsNamedIn(error);
 
     private bool IsErrorTooLong() =>
         _error is string error

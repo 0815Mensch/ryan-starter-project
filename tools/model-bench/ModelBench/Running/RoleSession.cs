@@ -20,17 +20,13 @@ public sealed class RoleSession(
     public async Task<SessionOutcome> AskAsync(string prompt)
     {
         CallLimits left = budget.Left;
-        if (left.Turns == 0)
+        if (left.Turns == 0 || left.Time == TimeSpan.Zero)
         {
-            return new ModelFailed(FailReason.TurnCap);
+            return new ModelFailed(left.Turns == 0 ? FailReason.TurnCap : FailReason.TimeCap);
         }
 
-        if (left.Time == TimeSpan.Zero)
-        {
-            return new ModelFailed(FailReason.TimeCap);
-        }
-
-        Disk.ThrowIfBelowFloor();
+        Disk.ThrowIfNoRoomForSession();
+        long freeBytesBefore = Disk.ReadFreeBytes();
         bool hasSpentBefore = budget.Spent.Time > TimeSpan.Zero;
         long startedAt = Stopwatch.GetTimestamp();
         SessionRun run = await RunAsync(prompt, left);
@@ -41,9 +37,15 @@ public sealed class RoleSession(
         _next = start with { ResumeId = run.Transcript.SessionId };
         OutsideCalls outside = FindOutsideCalls(run);
         record.Add(start.Role, run, outside.Stopped, wall);
-        return outside.GotThrough.Count > 0
-            ? new GuardHole(outside.GotThrough)
-            : LimitSize(ReadOutcome(run, hasSpentBefore), isTooLarge);
+        if (outside.GotThrough.Count > 0)
+        {
+            return new GuardHole(outside.GotThrough);
+        }
+
+        SessionOutcome outcome = LimitSize(ReadOutcome(run, hasSpentBefore), isTooLarge);
+        return outcome is ModelFailed && FindFreeBytesWhenFull(run) is long freeBytesWhenFull
+            ? await JudgeFullDriveAsync(freeBytesBefore, freeBytesWhenFull)
+            : outcome;
     }
 
     private bool HasOwnGit => place.Wrapper.KeepsWorkFolder && !start.Model.IsLocal;
@@ -86,6 +88,21 @@ public sealed class RoleSession(
         {
             SessionGit.HandBack(place.Workspace);
         }
+    }
+
+    private long? FindFreeBytesWhenFull(SessionRun run)
+    {
+        long freeBytes = run.Process is FilledDisk filled ? filled.FreeBytes : Disk.ReadFreeBytes();
+        return run.Process is FilledDisk || freeBytes < Disk.FloorBytes ? freeBytes : null;
+    }
+
+    private async Task<ModelFailed> JudgeFullDriveAsync(long freeBytesBefore, long freeBytesWhenFull)
+    {
+        TemporaryFolder.Empty(place.Workspace.WorkFolder);
+        long halfOfTheLoss = (freeBytesBefore - freeBytesWhenFull) / 2;
+        return await Disk.HasFreeAgainAsync(freeBytesWhenFull + halfOfTheLoss + 1)
+            ? new ModelFailed(FailReason.DiskFull)
+            : throw Disk.DescribeFull();
     }
 
     private OutsideCalls FindOutsideCalls(SessionRun run) =>

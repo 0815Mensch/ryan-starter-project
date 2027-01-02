@@ -6,6 +6,19 @@ namespace ModelBench.Tests;
 public sealed partial class SpecJudgeTests
 {
     [Fact]
+    public async Task Assert_a_failed_session_in_the_spec_scores_stops_no_other_group()
+    {
+        _scoring.AddSpecRun(MockScoring.CreateSpecWorth(3, "plain"));
+        _scoring.Sessions.Answer = prompt => _scoring.Sessions.Requests.Count == 1
+            ? MockJudgeSessions.Fail()
+            : MockJudgeSessions.Reply(_scoring.Sessions.ScoreByMark(prompt));
+
+        JudgeResult result = await _scoring.JudgeSpecsAsync();
+
+        Assert.Equal(new Judged(Scored: 4, UnreadableGroups: 1), result);
+    }
+
+    [Fact]
     public async Task Assert_every_group_holds_the_approved_spec_under_a_letter()
     {
         foreach (int number in Enumerable.Range(1, 7))

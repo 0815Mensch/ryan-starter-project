@@ -6,7 +6,7 @@ internal sealed class DiskWatch
 
     private readonly bool _hadRoom;
 
-    private bool _hasFilled;
+    private long? _freeBytesWhenFilled;
 
     private DiskWatch(DiskSpace disk, bool hadRoom)
     {
@@ -16,15 +16,20 @@ internal sealed class DiskWatch
 
     public static DiskWatch Start(DiskSpace disk) => new DiskWatch(disk, hadRoom: !disk.IsBelowFloor);
 
-    public bool HasFilled()
+    public long? FindFreeBytesWhenFilled()
     {
-        _hasFilled = _hasFilled || (_hadRoom && _disk.IsBelowFloor);
-        return _hasFilled;
+        if (_hadRoom && _freeBytesWhenFilled is null)
+        {
+            long freeBytes = _disk.ReadFreeBytes();
+            _freeBytesWhenFilled = freeBytes < _disk.FloorBytes ? freeBytes : null;
+        }
+
+        return _freeBytesWhenFilled;
     }
 
     public async Task WaitUntilFilledAsync(CancellationToken stop)
     {
-        while (!HasFilled())
+        while (FindFreeBytesWhenFilled() is null)
         {
             await Task.Delay(_disk.Interval, stop);
         }
