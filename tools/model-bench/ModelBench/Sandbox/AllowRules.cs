@@ -68,9 +68,15 @@ public abstract record AllowRules
     {
         _ when Containers.Contains(property.Name) => ListParts(property.Value),
         _ when IsResources(property) => ListResources(property.Value),
-        _ when Descriptions.Contains(property.Name) => [],
+        _ when Descriptions.Contains(property.Name) && IsPlainOrPlainList(property.Value) => [],
         _ => [new UnknownPart(property.ToString())],
     };
+
+    private static bool IsPlainOrPlainList(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().All(IsPlain) : IsPlain(value);
+
+    private static bool IsPlain(JsonElement value) =>
+        value.ValueKind is not (JsonValueKind.Array or JsonValueKind.Object);
 
     private static bool IsResources(JsonProperty property) =>
         property.Name.Equals(ResourcesProperty, StringComparison.OrdinalIgnoreCase);
