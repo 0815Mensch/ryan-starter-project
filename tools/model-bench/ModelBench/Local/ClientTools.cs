@@ -5,7 +5,6 @@ namespace ModelBench.Local;
 // Ollama runs some kinds of tool itself, such as a web search, so only those the wrapper runs pass.
 internal static class ClientTools
 {
-    // Of the six wrappers none sends more than 21 tools, or a schema of more than 2,150 characters or 9 levels.
     private const int MostTools = 64;
 
     private const int MostSchemaCharacters = 16_384;

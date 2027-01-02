@@ -24,7 +24,6 @@ public sealed class TemporaryFolder : IDisposable
         return new TemporaryFolder(path);
     }
 
-    // Beside the folder, because a sandbox can change whatever lies in the folder it shares.
     public static string LocatePrivate(string path) => path + PrivateSuffix;
 
     public static string LocateOwnerOf(string path) =>

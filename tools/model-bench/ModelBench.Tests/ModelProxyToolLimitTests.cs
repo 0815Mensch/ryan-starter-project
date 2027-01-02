@@ -24,9 +24,9 @@ public sealed class ModelProxyToolLimitTests
 
         IReadOnlyList<string> names = await ForwardAsync(
             path,
-            CreateTool(path, "largest", largest),
-            CreateTool(path, "too-large", tooLarge),
-            CreateTool(path, "after", new JsonObject()));
+            CreateTool(path, name: "largest", largest),
+            CreateTool(path, name: "too-large", tooLarge),
+            CreateTool(path, name: "after", new JsonObject()));
 
         Assert.Equal(["largest", "after"], names);
     }
@@ -38,9 +38,9 @@ public sealed class ModelProxyToolLimitTests
     {
         IReadOnlyList<string> names = await ForwardAsync(
             path,
-            CreateTool(path, "deepest", Nest(MostSchemaLevels)),
-            CreateTool(path, "too-deep", Nest(MostSchemaLevels + 1)),
-            CreateTool(path, "after", new JsonObject()));
+            CreateTool(path, name: "deepest", Nest(MostSchemaLevels)),
+            CreateTool(path, name: "too-deep", Nest(MostSchemaLevels + 1)),
+            CreateTool(path, name: "after", new JsonObject()));
 
         Assert.Equal(["deepest", "after"], names);
     }
@@ -77,13 +77,13 @@ public sealed class ModelProxyToolLimitTests
             CreateGroup(
                 "outer",
                 CreateGroup("inner", CreateTools(ProxyFixture.Responses, number: 1)),
-                CreateTool(ProxyFixture.Responses, "mend", new JsonObject())));
+                CreateTool(ProxyFixture.Responses, name: "mend", new JsonObject())));
 
         Assert.Equal(["outer", "outer.mend"], names);
     }
 
     private static JsonObject[] CreateTools(string path, int number) =>
-        [.. Enumerable.Range(1, number).Select(index => CreateTool(path, $"tool-{index}", new JsonObject()))];
+        [.. Enumerable.Range(1, number).Select(index => CreateTool(path, name: $"tool-{index}", new JsonObject()))];
 
     private static JsonObject CreateTool(string path, string name, JsonObject schema) =>
         path == ProxyFixture.Messages

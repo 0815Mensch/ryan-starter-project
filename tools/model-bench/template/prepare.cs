@@ -199,7 +199,6 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
 
     private async Task<TemplateManifest> InstallAsync(string shared)
     {
-        // Later the install scripts could have put links or pipes there.
         string[] projects = [.. ListProjectsAndScripts(shared)];
         string wrapperLock = Path.Combine(shared, TemplateFiles.WrapperFolder);
         Dictionary<string, string> versions = ReadWrapperVersions(Path.Combine(wrapperLock, "package.json"));

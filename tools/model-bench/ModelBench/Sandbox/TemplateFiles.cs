@@ -4,7 +4,6 @@ using ModelBench.Running;
 
 namespace ModelBench.Sandbox;
 
-// The install scripts of the wrappers can read all of it, and send it away through the hosts open to them.
 public static class TemplateFiles
 {
     public const string WrapperFolder = "tools/model-bench/template";

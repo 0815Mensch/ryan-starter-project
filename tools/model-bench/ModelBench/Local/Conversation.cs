@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 
 namespace ModelBench.Local;
 
-// Ollama has parsers of its own for images and files, and reads a field name whatever its case.
 internal static class Conversation
 {
     private const string LeftOut = "[Left out: the benchmark passes on text only.]";
@@ -42,7 +41,6 @@ internal static class Conversation
             ["agent_message"] = [TypeField, "id", "author", "recipient", "content"],
         };
 
-    // Ollama refuses or skips a type it does not know, and unpacks a `compaction` into images and tools.
     private static readonly string[] FieldsOfOtherTypes = [TypeField];
 
     private static readonly Dictionary<string, string> NoteTypes =
