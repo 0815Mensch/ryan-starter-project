@@ -10,6 +10,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../../tools/fix-check/GitReader.cs" Link="GitReader.cs" />
+    <Compile Include="../../tools/fix-check/ReviewProposals.cs" Link="ReviewProposals.cs" />
+    <Compile Include="../../tools/fix-check/WordForWord.cs" Link="WordForWord.cs" />
     <Compile Include="../../tools/shared/ProgramRun.cs" Link="ProgramRun.cs" />
     <Compile Include="../../tools/jira/JiraSite.cs" Link="JiraSite.cs" />
     <Using Include="Tools" />
