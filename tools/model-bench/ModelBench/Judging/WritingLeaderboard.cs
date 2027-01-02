@@ -24,8 +24,9 @@ public static class WritingLeaderboard
             .ToLookup(row => Setup.FromFolderName(row.Key.Setup).UsesSkills);
         string[] parts =
         [
-            .. WritePart("## Writing leaderboard", Rank(usesSkills[true]), usesSkills[true]),
-            .. WritePart("## Writing without skills", ListByName(usesSkills[false]), usesSkills[false]),
+            .. WritePart("## Writing leaderboard", Rank(usesSkills[true])),
+            .. NoteFurther(usesSkills[true]),
+            .. WritePart("## Writing without skills", ListByName(usesSkills[false])),
         ];
         return string.Join("\n\n", parts);
     }
@@ -127,17 +128,13 @@ public static class WritingLeaderboard
         return lines.Length == 0 ? [] : [Headers, .. lines];
     }
 
-    private static string[] WritePart(string heading, string[][] table, IEnumerable<Row> rows)
-    {
-        if (table.Length == 0)
-        {
-            return [];
-        }
+    private static string[] WritePart(string heading, string[][] table) =>
+        table.Length == 0 ? [] : [heading, RunFigures.FormatTable(table[0], table[1..])];
 
-        string[] part = [heading, RunFigures.FormatTable(table[0], table[1..])];
-        bool hasFurther = RepeatWeighing.HasFurther(rows.SelectMany(row => row.Runs).Select(run => run.Repeat));
-        return hasFurther ? [.. part, RepeatWeighing.Note("ticket as 3 runs")] : part;
-    }
+    private static string[] NoteFurther(IEnumerable<Row> ranked) =>
+        RepeatWeighing.HasFurther(ranked.SelectMany(row => row.Runs).Select(run => run.Repeat))
+            ? [RepeatWeighing.Note("ticket as 3 runs")]
+            : [];
 
     private static string[] FormatCells(Row row) =>
     [

@@ -68,6 +68,27 @@ public sealed partial class WritingLeaderboardTests
         Assert.Equal(["9 of 9"], Read(board, "Counted runs"));
     }
 
+    [Fact]
+    public void Assert_a_further_run_not_yet_scored_takes_the_rank()
+    {
+        RunResult[] runs = [.. Tier(1, Haiku, passed: 7)];
+
+        string board = Write([.. runs, runs[0] with { Repeat = 4 }], ScoreRuns(runs, points: 4));
+
+        Assert.Equal(["-"], Read(board, "Rank"));
+        Assert.Equal(["- (7 of 8 scored)"], Read(board, "Score of counted runs"));
+    }
+
+    [Fact]
+    public void Assert_further_runs_without_skills_bring_no_note()
+    {
+        RunResult[] runs = [.. Tier(1, "haiku@low", passed: 9)];
+
+        string board = Write([.. runs, runs[0] with { Repeat = 4 }]);
+
+        Assert.DoesNotContain("further repeats", board, StringComparison.Ordinal);
+    }
+
     private static IEnumerable<RunResult> OfTicket(string setup, int ticket, int runs, int failed) =>
         Enumerable.Range(1, runs).Select(repeat =>
             Tier(1, setup, passed: repeat > failed ? Ladder.RunsPerTier : 0)

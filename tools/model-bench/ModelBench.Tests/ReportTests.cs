@@ -348,6 +348,7 @@ public sealed partial class ReportTests
         [
             .. Enumerable.Range(1, 9)
                 .Select(number => Fail(FailReason.TurnCap) with { Setup = setup, Repeat = 1 + (number % 3) }),
+            Passed with { Setup = setup, Repeat = 4 },
         ];
 
         string report = Write(runs);
