@@ -121,7 +121,7 @@ public static class ReviewFindings
 
         private void AddText(ReviewLine line)
         {
-            if (_section is not null && line.Kind == LineKind.Plain && line.StartsWithPlace)
+            if (_section is not null && _section.Takes(line))
             {
                 OpenInSection(_section, line);
                 return;
@@ -154,6 +154,7 @@ public static class ReviewFindings
         private void Open(Severity severity, ReviewLine line)
         {
             _unread.ForgetHeading();
+            _titles.Clear();
             if (!line.SaysNothing)
             {
                 _open = new OpenFinding(severity, line, []);
@@ -206,7 +207,7 @@ public static class ReviewFindings
             }
         }
 
-        public void ForgetFrom(int index) => _lines.RemoveRange(index, Count - index);
+        public void ForgetFrom(int index) => _lines.RemoveRange(Math.Min(index, Count), Math.Max(0, Count - index));
     }
 
     private sealed class Titles
@@ -224,7 +225,7 @@ public static class ReviewFindings
                 _heading = new Title(line, unreadBefore, []);
                 _item = null;
             }
-            else if (line.Kind == LineKind.Item)
+            else if (line.Kind == LineKind.Item && !line.SaysNothing)
             {
                 _item = new Title(line, unreadBefore, []);
             }
@@ -280,10 +281,21 @@ public static class ReviewFindings
     {
         public bool HasItem { get; init; }
 
+        private int ProseIndent { get; init; } = int.MaxValue;
+
+        public bool Takes(ReviewLine line) =>
+            line.Kind == LineKind.Plain && (line.StartsWithPlace || line.Indent >= ProseIndent);
+
         public static Section Under(ReviewLine label, int unreadBefore)
         {
-            bool isListItem = label is { Kind: LineKind.Label, IsListItem: true };
-            return new Section(label.Severity, isListItem ? label.Indent + 1 : 0, unreadBefore);
+            int deeper = label.Indent + 1;
+            return (label.Kind, label.IsListItem) switch
+            {
+                (LineKind.Severity, true) =>
+                    new Section(label.Severity, MinIndent: 0, unreadBefore) { ProseIndent = deeper },
+                (LineKind.Label, true) => new Section(label.Severity, MinIndent: deeper, unreadBefore),
+                _ => new Section(label.Severity, MinIndent: 0, unreadBefore),
+            };
         }
     }
 }

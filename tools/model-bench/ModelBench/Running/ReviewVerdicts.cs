@@ -20,7 +20,7 @@ public static partial class ReviewVerdicts
     private const string StrongCondition =
         @"(unless|until|provided|assuming|pending|as\s+long\s+as|as\s+soon\s+as|subject\s+to|on\s+condition)\b";
 
-    private const string Condition = @"((or|if|once|when)\b|" + StrongCondition + ")";
+    private const string Condition = @"((or|if|once|when|after)\b|" + StrongCondition + ")";
 
     private const string BareNo =
         @"((i\s+am|i['’]m|it\s+is|it['’]s|the\s+work\s+is)\s+)?"
@@ -73,7 +73,8 @@ public static partial class ReviewVerdicts
     private static bool IsTakenBack(string remark)
     {
         bool hasException = ExceptionWord().IsMatch(remark) && !MinorWord().IsMatch(remark);
-        return hasException || TakesBack(remark) || UnderCondition().IsMatch(remark) || SaysNotClean().IsMatch(remark);
+        bool isContradicted = WithWorseThanMinor().IsMatch(remark) || SaysNotClean().IsMatch(remark);
+        return hasException || isContradicted || TakesBack(remark) || UnderCondition().IsMatch(remark);
     }
 
     [GeneratedRegex(@"[\p{L}\p{N}]")]
@@ -104,9 +105,15 @@ public static partial class ReviewVerdicts
     private static partial Regex SaysNotClean();
 
     [GeneratedRegex(
-        @"\b(" + StrongCondition + @"|(but|only|except)\s+(or|if|once|when|after)\b)|\A(?>[\W_]*)after\b",
+        @"\b(" + StrongCondition + @"|(but|only|except)\s+(or|if|once|when|after)\b)",
         Options)]
     private static partial Regex UnderCondition();
+
+    [GeneratedRegex(
+        @"\A(?>.*?\b(with|except)\b).*"
+        + @"(?<!\b(no|nothing)\s+((critical|important|minor)[\s,/]+((and|or)\s+)?){0,2})\b(critical|important)\b",
+        Options)]
+    private static partial Regex WithWorseThanMinor();
 
     [GeneratedRegex(@"\bexcept\b", Options)]
     private static partial Regex ExceptionWord();

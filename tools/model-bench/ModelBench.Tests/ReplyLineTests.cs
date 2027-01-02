@@ -118,6 +118,7 @@ public sealed class ReplyLineTests
     [InlineData("READY, but only once the tests pass")]
     [InlineData("READY - not yet, two tests fail")]
     [InlineData("READY - not ready")]
+    [InlineData("READY (after the review)")]
     [InlineData("READY, but not done yet")]
     [InlineData("READY. Actually no.")]
     [InlineData("READY. I am not done yet.")]

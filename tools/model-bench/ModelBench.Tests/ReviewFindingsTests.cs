@@ -88,8 +88,36 @@ public sealed class ReviewFindingsTests
     [InlineData("- **Severity:** Critical\n- the fee is wrong", "the fee is wrong")]
     [InlineData("- the fee is wrong\n  Severity: Critical", "the fee is wrong")]
     [InlineData("Findings:\n\n### 1. the fee is wrong\n\n**Severity:** Critical", "the fee is wrong")]
+    [InlineData("1. Severity: Critical\n   the fee is wrong", "the fee is wrong")]
     public void Assert_a_finding_in_a_looser_form_is_read(string review, string text) =>
         Assert.Equal(new Finding(Severity.Critical, text), Assert.Single(ReviewFindings.Read(review)));
+
+    [Theory]
+    [InlineData("Findings:\n### Fee.cs\n#### Critical\n- a\n- b\n\nVerdict: Not clean")]
+    [InlineData("## Findings\n\n### Code\n\n**Critical**\n\n1. a\n2. b")]
+    [InlineData("Findings:\n### 1. The fee\n- none\n  - Critical: a\n  - Severity: Minor\n- Critical: b")]
+    public void Assert_findings_under_a_heading_of_their_own_are_read(string review)
+    {
+        Assert.Equal(["a", "b"], ReviewFindings.Read(review).Select(finding => finding.Text.Split('\n')[0]));
+        Assert.Empty(ReviewFindings.ListUnread(review));
+    }
+
+    [Theory]
+    [InlineData("Finding", ' ')]
+    [InlineData("Finding", '*')]
+    [InlineData("1.", ' ')]
+    [InlineData("- Critical", ' ')]
+    [InlineData("Severity: Critical", ' ')]
+    [InlineData("Findings", '*')]
+    [InlineData("- Fee.cs:3", ' ')]
+    [InlineData("- ", '(')]
+    public async Task Assert_a_very_long_line_of_a_review_is_read_at_once(string start, char repeated)
+    {
+        string line = start + new string(repeated, 100_000) + "x";
+
+        await Task.Run(() => ReviewFindings.ListUnread(line), TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
 
     [Fact]
     public void Assert_a_title_with_a_severity_line_is_a_finding_with_all_its_text() =>
@@ -140,6 +168,12 @@ public sealed class ReviewFindingsTests
     [InlineData("Not checked: the build\n- Fee.cs:3, a minor path")]
     [InlineData("### Critical\nBoth are in the fee.\n- a")]
     [InlineData("Findings:\n- Critical: a\n\nVerdict: Not clean\nFee.cs:3 should be mended first.")]
+    [InlineData("## Findings\n\n- none\n\nVerdict: Clean")]
+    [InlineData("**Findings**\n\n- Critical: a")]
+    [InlineData("Findings:\nNo Critical or Important findings were found.")]
+    [InlineData("Findings:\nI have no findings.")]
+    [InlineData("Findings:\nNo bugs found.")]
+    [InlineData("## Findings\n- none\n\n## Branches and loops (kind code)\n- Fee.cs:3, if, kept: an important guard")]
     public void Assert_what_is_no_finding_or_is_read_is_not_named(string review) =>
         Assert.Empty(ReviewFindings.ListUnread(review));
 

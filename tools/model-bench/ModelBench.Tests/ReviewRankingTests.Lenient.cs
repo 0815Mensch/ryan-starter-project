@@ -38,7 +38,7 @@ public sealed partial class ReviewRankingTests
         Answer halfRead = Found with { Findings = $"Findings:\n{Found.Findings}\n- Major: the day is wrong" };
         ReviewResult[] reviews = [.. CreateReviews("haiku@low+skills", tokens: 0, halfRead, Quiet)];
         string named = $"- haiku@low+skills, {MockRepository.TicketName} {PlantedCase}, repeat 1: "
-            + "- Major: the day is wrong";
+            + "`- Major: the day is wrong`";
 
         string report = Write(reviews);
         string specReport = Write([], specReviews: [.. reviews.Select(review => review with { IsOfSpec = true })]);
