@@ -20,12 +20,13 @@ public sealed class LaunchedScriptTests : IDisposable
 
         ProcessOutcome outcome = await ProcessRunner.RunAsync(new ProcessRequest(
             FileName: program,
-            Arguments: ["late fee", "*", "say \"oak\""],
+            Arguments: ["late fee", "*", "say \"oak\"", @"C:\Jo Doe\", "", "two\nlines"],
             Environment: UserEnvironment.Read(),
             Folder: _folder.Path,
             Input: "due",
             TimeLimit: TimeSpan.FromMinutes(1)));
 
-        Assert.Equal(new Finished(ExitCode: 3, Output: "late fee|*|say \"oak\"|due", Errors: ""), outcome);
+        const string expected = "late fee|*|say \"oak\"|C:\\Jo Doe\\||two\nlines|due";
+        Assert.Equal(new Finished(ExitCode: 3, Output: expected, Errors: ""), outcome);
     }
 }

@@ -49,9 +49,17 @@ public sealed class GivenPathTests : IDisposable
     public void Assert_a_link_that_climbs_out_of_another_link_is_outside(string target)
     {
         LinkOrSkip.CreateFolderLink(Path.Combine(Copy, "chest"), DeepFolderOutside);
-        LinkOrSkip.CreateFileLink(Path.Combine(Copy, "notes.txt"), target);
 
-        AssertLeadsOutside("notes.txt");
+        // Windows follows no link whose target has "/".
+        LinkOrSkip.CreateFileLink(Path.Combine(Copy, "notes.txt"), target.Replace('/', Path.DirectorySeparatorChar));
+
+        // Windows takes ".." off before it enters "chest", so only Linux reads the secret through this link.
+        if (!OperatingSystem.IsWindows())
+        {
+            AssertReadsSecret("notes.txt");
+        }
+
+        Assert.True(IsOutside("notes.txt"));
     }
 
     [Fact]
@@ -169,9 +177,12 @@ public sealed class GivenPathTests : IDisposable
 
     private void AssertLeadsOutside(string file)
     {
-        Assert.Equal("a secret", File.ReadAllText(Path.Combine(Copy, file)));
+        AssertReadsSecret(file);
         Assert.True(IsOutside(file));
     }
+
+    private void AssertReadsSecret(string file) =>
+        Assert.Equal("a secret", File.ReadAllText(Path.Combine(Copy, file)));
 
     private async Task RunInCopyAsync(string script)
     {

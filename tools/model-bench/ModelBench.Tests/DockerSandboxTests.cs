@@ -284,7 +284,9 @@ public sealed partial class DockerSandboxTests : IDisposable
     [Fact]
     public async Task Assert_a_sandbox_too_busy_to_answer_after_the_command_is_not_lost()
     {
-        SandboxProgram impatient = _sbx.CreateProgram(answerLimit: TimeSpan.FromSeconds(3));
+        // The shell of Git starts programs slowly: the check of the sandbox can take longer than a few seconds.
+        TimeSpan answerLimit = TimeSpan.FromSeconds(OperatingSystem.IsWindows() ? 30 : 3);
+        SandboxProgram impatient = _sbx.CreateProgram(answerLimit);
 
         Ran run = Assert.IsType<Ran>(
             await RunScriptAsync(impatient, $"touch '{_sbx.BusyFile}'; exit 7", Generous));
