@@ -66,6 +66,19 @@ public sealed class PiSkillsLaunchTests : IDisposable
         Assert.False(Path.Exists(Path.Combine(_copy.Path, ".agents")));
     }
 
+    [Theory]
+    [InlineData("bin")]
+    [InlineData("mending/obj")]
+    [InlineData("mending/.git")]
+    public void Assert_what_the_size_limit_does_not_count_is_not_copied_into_the_home(string folder)
+    {
+        WriteIn(_copy, $".claude/skills/{folder}/large.bin", "left by the model");
+
+        Prepare(SkillSet.WithoutSubagents);
+
+        Assert.False(Path.Exists(Path.Combine(_home.Path, ".agents/skills", folder)));
+    }
+
     [Fact]
     public void Assert_a_later_session_gets_a_fresh_home()
     {

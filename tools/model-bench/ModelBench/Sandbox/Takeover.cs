@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using ModelBench.Copies;
 
 namespace ModelBench.Sandbox;
@@ -37,7 +38,13 @@ public static class Takeover
 
         string path = Path.Combine(root, file);
         bool isLink = FileSystemEntries.IsLink(File.GetAttributes(path));
-        return new RuleFile(file, isLink ? LinkMark : Convert.ToHexString(File.ReadAllBytes(path)));
+        return new RuleFile(file, isLink ? LinkMark : HashContent(path));
+    }
+
+    private static string HashContent(string path)
+    {
+        using FileStream content = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(content));
     }
 
     private sealed record RuleFile(string Path, string Content);

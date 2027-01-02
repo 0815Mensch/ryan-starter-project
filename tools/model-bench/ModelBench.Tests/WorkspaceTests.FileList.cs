@@ -16,7 +16,6 @@ public sealed partial class WorkspaceTests
     [Theory]
     [InlineData("src/Obj/Toolshed.csproj.old.props", "src/obj/Toolshed.csproj.old.props")]
     [InlineData("src/BIN/Toolshed.dll", "src/bin/Toolshed.dll")]
-    [InlineData("src/.GIT/config", "src/.git/config")]
     public void Assert_a_folder_is_left_out_when_a_left_out_name_opens_it(string written, string opened)
     {
         Workspace workspace = CreateWorkspace();
@@ -25,6 +24,19 @@ public sealed partial class WorkspaceTests
 
         bool isOpened = File.Exists(Path.Combine(workspace.Root, opened));
         Assert.Equal(!isOpened, workspace.ListModelFiles().Contains(written, StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(".GIT/config")]
+    [InlineData("src/.Git/config")]
+    public void Assert_a_git_folder_is_left_out_in_any_case(string file)
+    {
+        Workspace workspace = CreateWorkspace();
+
+        WriteInCopy(workspace, file: file, text: "written by the model");
+
+        Assert.DoesNotContain(file, workspace.ListModelFiles());
+        Assert.Empty(workspace.DiffFromStart());
     }
 
     [Fact]

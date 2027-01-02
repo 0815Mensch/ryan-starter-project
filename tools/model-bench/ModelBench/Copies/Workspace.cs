@@ -1,4 +1,3 @@
-using System.IO.Enumeration;
 using ModelBench.Running;
 using ModelBench.Sandbox;
 
@@ -6,22 +5,9 @@ namespace ModelBench.Copies;
 
 public sealed class Workspace
 {
-    private const string GitFolder = ".git";
+    private const string GitFolderName = ".git";
 
     private static ReadOnlySpan<byte> WindowsLineEnd => "\r\n"u8;
-
-    public static readonly EnumerationOptions EveryEntry = new EnumerationOptions
-    {
-        AttributesToSkip = FileAttributes.None,
-        IgnoreInaccessible = false,
-        RecurseSubdirectories = true,
-    };
-
-    private static readonly EnumerationOptions ExactCase = new EnumerationOptions
-    {
-        AttributesToSkip = FileAttributes.None,
-        MatchCasing = MatchCasing.CaseSensitive,
-    };
 
     private readonly StartContent _start;
 
@@ -40,6 +26,8 @@ public sealed class Workspace
     public string WorkFolder { get; }
 
     public string Root => LocateCopyFolder(WorkFolder);
+
+    public string GitFolder => Path.Combine(Root, GitFolderName);
 
     public string TempFolder => LocateTempFolder(WorkFolder);
 
@@ -101,11 +89,11 @@ public sealed class Workspace
     public void ReplaceFilesAndHistoryWith(Workspace other, Func<string, bool> isKept)
     {
         ReplaceFilesWith(other, isKept);
-        GitHistory.Replace(Path.Combine(Root, GitFolder), with: Path.Combine(other.Root, GitFolder));
+        GitHistory.Replace(GitFolder, with: other.GitFolder);
         GitHistory.Replace(OriginFolder, with: other.OriginFolder);
     }
 
-    public IReadOnlyList<string> ListModelFiles() => ListFiles(Root);
+    public IReadOnlyList<string> ListModelFiles() => WorkFiles.List(Root);
 
     public void ReplaceFilesWith(Workspace other, Func<string, bool> isKept)
     {
@@ -140,7 +128,7 @@ public sealed class Workspace
         }
 
         Dictionary<string, string> environment = new Dictionary<string, string>(bench, StringComparer.Ordinal);
-        environment["GIT_DIR"] = Path.Combine(LocateCopyFolder(diffFolder.Path), GitFolder);
+        environment["GIT_DIR"] = Path.Combine(LocateCopyFolder(diffFolder.Path), GitFolderName);
         environment["GIT_WORK_TREE"] = Root;
         environment["GIT_INDEX_FILE"] = Path.Combine(diffFolder.Path, "model-index");
         environment["GIT_ATTR_SOURCE"] = StartTree;
@@ -218,7 +206,7 @@ public sealed class Workspace
     {
         RepositoryFiles files = start.Files;
         Directory.CreateDirectory(root);
-        foreach (string file in ListFiles(files.ProjectFolder))
+        foreach (string file in WorkFiles.List(files.ProjectFolder))
         {
             CopyWithLf(
                 source: Path.Combine(files.ProjectFolder, file),
@@ -250,7 +238,7 @@ public sealed class Workspace
         return paths.SelectMany(path =>
         {
             string source = Path.Combine(start.Files.Root, path);
-            return Directory.Exists(source) ? ListFiles(source).Select(file => $"{path}/{file}") : [path];
+            return Directory.Exists(source) ? WorkFiles.List(source).Select(file => $"{path}/{file}") : [path];
         });
     }
 
@@ -294,52 +282,6 @@ public sealed class Workspace
         Git.Run(root, environment, "apply", "--whitespace=nowarn", diff);
         File.Delete(diff);
     }
-
-    private static IReadOnlyList<string> ListFiles(string root)
-    {
-        if (FileSystemEntries.IsLink(File.GetAttributes(root)))
-        {
-            throw new InvalidOperationException($"Not listed, a link stands in place of the folder {root}");
-        }
-
-        FileSystemEnumerable<string> files = new FileSystemEnumerable<string>(
-            root,
-            (ref FileSystemEntry entry) => Path.Join(
-                    entry.Directory[entry.RootDirectory.Length..].TrimStart(Path.DirectorySeparatorChar),
-                    entry.FileName)
-                .Replace(Path.DirectorySeparatorChar, '/'),
-            EveryEntry)
-        {
-            ShouldIncludePredicate = (ref FileSystemEntry entry) => !IsLeftOut(ref entry) && !IsEntered(ref entry),
-            ShouldRecursePredicate = (ref FileSystemEntry entry) => !IsLeftOut(ref entry) && IsEntered(ref entry),
-        };
-        return [.. files.Order(StringComparer.Ordinal)];
-    }
-
-    private static bool IsLeftOut(ref FileSystemEntry entry) =>
-        IsOpenedAs(ref entry, GitFolder)
-        || (entry.IsDirectory && (IsOpenedAs(ref entry, "bin") || IsOpenedAs(ref entry, "obj")));
-
-    private static bool IsOpenedAs(ref FileSystemEntry entry, string name)
-    {
-        if (!entry.FileName.Equals(name, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        if (entry.FileName.SequenceEqual(name))
-        {
-            return true;
-        }
-
-        // Where names ignore case, a build opens `Obj` as `obj`, though no folder is listed as `obj`.
-        string folder = entry.Directory.ToString();
-        return Path.Exists(Path.Combine(folder, name))
-            && !Directory.EnumerateFileSystemEntries(folder, name, ExactCase).Any();
-    }
-
-    private static bool IsEntered(ref FileSystemEntry entry) =>
-        entry.IsDirectory && !FileSystemEntries.IsLink(entry.Attributes);
 
     private void AddToIndex(IReadOnlyList<string> files, IReadOnlyDictionary<string, string> environment)
     {

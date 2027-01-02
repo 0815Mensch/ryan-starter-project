@@ -33,20 +33,17 @@ public sealed class RoleSession(
         Disk.ThrowIfBelowFloor();
         bool hasSpentBefore = budget.Spent.Time > TimeSpan.Zero;
         long startedAt = Stopwatch.GetTimestamp();
-        SessionRun run = await RunAsync(_next with
-        {
-            Prompt = _next.Prompt + prompt,
-            TurnsLeft = left.Turns,
-            TimeLeft = left.Time,
-        });
+        SessionRun run = await RunAsync(prompt, left);
         TimeSpan wall = Stopwatch.GetElapsedTime(startedAt);
         budget.Spent.Add(run.Turns, wall);
+        bool isTooLarge = WorkSize.IsTooLarge(place.Workspace);
+        HandBackGit(run, isTooLarge);
         _next = start with { ResumeId = run.Transcript.SessionId };
         OutsideCalls outside = FindOutsideCalls(run);
         record.Add(start.Role, run, outside.Stopped, wall);
         return outside.GotThrough.Count > 0
             ? new GuardHole(outside.GotThrough)
-            : ReadOutcome(run, hasSpentBefore);
+            : LimitSize(ReadOutcome(run, hasSpentBefore), isTooLarge);
     }
 
     private bool HasOwnGit => place.Wrapper.KeepsWorkFolder && !start.Model.IsLocal;
@@ -55,25 +52,40 @@ public sealed class RoleSession(
 
     public string GuardLogFile => place.Guard.LogFile;
 
-    public TakenOver HandOver() =>
-        start.Model.IsLocal
+    public TakenOver HandOver()
+    {
+        Disk.ThrowIfBelowFloor();
+        if (WorkSize.IsTooLarge(place.Workspace))
+        {
+            throw new InvalidOperationException("Not taken over, the work is above the size limit.");
+        }
+
+        return start.Model.IsLocal
             ? Takeover.Create(place.Workspace, record.CreateFolder("takeover"))
             : new TakenOver(place.Workspace, HasTouchedRules: false);
+    }
 
-    private async Task<SessionRun> RunAsync(SessionRequest request)
+    private async Task<SessionRun> RunAsync(string prompt, CallLimits left)
     {
         if (HasOwnGit)
         {
             SessionGit.HandIn(place.Workspace);
         }
 
-        SessionRun run = await runner.RunAsync(request);
-        if (HasOwnGit && run.Process is not FilledDisk)
+        return await runner.RunAsync(_next with
+        {
+            Prompt = _next.Prompt + prompt,
+            TurnsLeft = left.Turns,
+            TimeLeft = left.Time,
+        });
+    }
+
+    private void HandBackGit(SessionRun run, bool isTooLarge)
+    {
+        if (HasOwnGit && !isTooLarge && run.Process is not FilledDisk)
         {
             SessionGit.HandBack(place.Workspace);
         }
-
-        return run;
     }
 
     private OutsideCalls FindOutsideCalls(SessionRun run) =>
@@ -82,6 +94,12 @@ public sealed class RoleSession(
             place.Guard.LogFile,
             place.Workspace.WorkFolder,
             place.Wrapper);
+
+    // A broken or waiting session keeps its end: it is no fault of the model.
+    private static SessionOutcome LimitSize(SessionOutcome outcome, bool isTooLarge) =>
+        isTooLarge && outcome is Completed or ModelFailed { Reason: not FailReason.DiskFull }
+            ? new ModelFailed(FailReason.SizeLimit)
+            : outcome;
 
     private SessionOutcome ReadOutcome(SessionRun run, bool hasSpentBefore)
     {

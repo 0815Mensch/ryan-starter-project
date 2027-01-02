@@ -132,7 +132,7 @@ public sealed class TicketRun
 
     private static Work DescribeUngraded(Ticket ticket, RoleSession writer, ModelFailed failed)
     {
-        if (failed.Reason == FailReason.DiskFull)
+        if (failed.IsWorkTooLargeToRead)
         {
             SpecVersions unread = new SpecVersions(ticket.SpecText, Written: null);
             return new Work(Diff: "", Grade.NotGraded, failed.Reason, unread);
