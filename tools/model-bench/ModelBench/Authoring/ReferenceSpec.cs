@@ -131,7 +131,7 @@ public sealed class ReferenceSpec(
             BriefAddition = $"{limits}\n\n{PassOn}",
             ReviewAfterSkills = inputs => ReviewAsync(loop, roles, inputs, limits),
         };
-        return await new CurrentRuns(sessions.Time, log).RunUnlessCurrentAsync(new RunSlot(
+        return await new CurrentRuns(sessions.Time, log, options.Sandbox).RunUnlessCurrentAsync(new RunSlot(
             new ScheduledRun(Reference.SolvingSetup, ticket, OnlyRun),
             RunFolder(ticket),
             Earlier: null,

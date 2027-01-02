@@ -157,7 +157,7 @@ public sealed class RegradeTests : IDisposable
         Assert.Empty(again.Commands);
 
         TestFile.Write(Path.Combine(_repository.Files.BenchFolder, "writer.md"), "Another prompt.");
-        ResultStore.EmptyRun(SandboxFolder);
+        await ResultStore.EmptyRunAsync(SandboxFolder, CreateOptions(again, MockTemplate.Usual).Sandbox);
 
         Assert.Equal(0, await RegradeAsync(again));
         Assert.Empty(again.Commands);

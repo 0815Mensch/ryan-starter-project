@@ -449,7 +449,11 @@ Set it up once:
 
 ### A sandbox that is still there
 
-Where a sandbox cannot be removed, what runs in it can still change its folder. So the runner neither reads, grades nor deletes that folder, and the call names both. Remove the sandbox first, with `sbx rm <name> --force`, then the folder. Until the folder is gone, a call that wants to empty it for the same run stops with the same message. The file `<folder>.sandbox-left` beside it holds that message and can go with the folder.
+Where a sandbox cannot be removed, what runs in it can still change its folder. So the runner neither reads, grades nor deletes that folder, and the call names both. Remove the sandbox first, with `sbx rm <name> --force`, then the folder. Until the folder is gone, a call that repeats the run tries to remove the sandbox again, and stops with the same message if it cannot.
+
+The empty file `<folder>.<sandbox>.sandbox-left` beside the folder is the record of a sandbox. The runner writes it before it makes the sandbox and deletes it once the sandbox is gone, so it also stays when the runner is stopped (Ctrl+C) or killed. The next call that repeats the run then removes the sandbox first and goes on. Start `sbx` again before that call if the computer was restarted. A file whose folder you removed by hand can go too.
+
+The sandbox of a build or test is not found again after a stopped call, because no later call empties its folder (`grade-...`). Its name starts with `modelbench-`, as the record beside that folder says.
 
 ## Grade local results again
 
@@ -550,7 +554,7 @@ A run of [the spec test](#the-spec-test) lies in `spec-runs/<ticket>/<setup>/<re
 
 A review lies in `reviews/<ticket>/<case>/<setup>/<repeat>/`, or in `reviews-local/` or `reviews-bwrap/`: `result.json` holds the verdict, the reply with the findings, the reason of a failure, tokens, requests, versions and [what a run records](#what-a-run-records), and `transcript-1.jsonl` stands beside it, for a local model with `requests.log`. The setup is the model, its level, `+skills` and the wrapper, unless that is Claude Code. A [spec review](#the-spec-review-test) is kept in the same way in `spec-reviews/`, `spec-reviews-local/` or `spec-reviews-bwrap/`. `--regrade` leaves reviews alone.
 
-`<repeat>.work-folders`, beside the folder of a run, lists the work and guard folders of its last attempts, the reviewer's too. The next attempt empties those that a killed runner left behind.
+`<repeat>.work-folders`, beside the folder of a run, lists the work and guard folders of its last attempts, the reviewer's too. The next attempt empties those that a killed runner left behind, after it has removed their sandboxes ("A sandbox that is still there").
 
 For a local role the tokens are those Ollama reported, at no cost. Its turns are the requests the proxy passed on, which `ServerRequests` in `result.json` counts too. Its version is that of the template.
 

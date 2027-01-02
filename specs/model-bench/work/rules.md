@@ -106,6 +106,11 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - The call's output and report list every skipped run with its last reason, and the call exits with 1.
 - A later call makes only what is missing.
 - A usage limit is waited out as before and counts as no try.
+- A sandbox that cannot be removed after a second try stops the call, a stage command too, with no further try.
+  - The call names the sandbox and the folder to remove by hand, touches nothing in that folder and stores nothing.
+- Where a call was stopped or killed while a sandbox shared one of the run's work folders, the next call that repeats the run removes that sandbox before it empties the run's folders.
+  - If it cannot, it stops in the same way.
+  - The sandbox of a build or test, whose folder no later call empties, stays.
 
 **10.**
 

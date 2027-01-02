@@ -1,6 +1,8 @@
+using ModelBench.Sandbox;
+
 namespace ModelBench.Running;
 
-public sealed class CurrentRuns(TimeProvider time, TextWriter output)
+public sealed class CurrentRuns(TimeProvider time, TextWriter output, SandboxProgram sandbox)
 {
     public async Task<TicketRunOutcome> RunUnlessCurrentAsync(RunSlot slot)
     {
@@ -30,10 +32,10 @@ public sealed class CurrentRuns(TimeProvider time, TextWriter output)
         return outcome;
     }
 
-    private static Task<TicketRunOutcome> RunEmptiedAsync(RunSlot slot)
+    private async Task<TicketRunOutcome> RunEmptiedAsync(RunSlot slot)
     {
-        ResultStore.EmptyRun(slot.Folder);
-        return slot.RunAsync();
+        await ResultStore.EmptyRunAsync(slot.Folder, sandbox);
+        return await slot.RunAsync();
     }
 }
 

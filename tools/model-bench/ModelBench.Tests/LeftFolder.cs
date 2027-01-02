@@ -1,4 +1,4 @@
-using ModelBench.Copies;
+using ModelBench.Sandbox;
 
 namespace ModelBench.Tests;
 
@@ -18,6 +18,9 @@ internal static class LeftFolder
         }
 
         Directory.Delete(path, recursive: true);
-        File.Delete(path + TemporaryFolder.LeftSuffix);
+        foreach (string sandbox in SandboxRecords.List(path))
+        {
+            SandboxRecords.Delete(path, sandbox);
+        }
     }
 }

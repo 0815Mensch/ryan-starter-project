@@ -25,28 +25,24 @@ public sealed class DockerSandbox(
         }
 
         string name = $"modelbench-{Guid.NewGuid():N}";
+        string folder = TemporaryFolder.LocateOwnerOf(spec.SharedFolder);
+        SandboxRecords.Add(folder, name);
         ProcessOutcome creation = await program.RunAsync(
             ListCreateArguments(name, templateName, spec),
             program.CreateLimit);
         Task<SandboxRun> running = RunInNewAsync(name, creation, spec, command);
         await Task.WhenAny(running);
-        ProcessOutcome removal = await UpToTwiceAsync(() => program.RemoveSandboxAsync(name), IsRemoved);
+        ProcessOutcome removal = await program.RemoveSandboxAsync(name);
         bool wasNeverMade = creation is NotStarted or Finished { ExitCode: not 0 };
-        if (!wasNeverMade && !IsRemoved(removal))
+        if (!wasNeverMade && !SandboxProgram.IsRemoved(removal))
         {
-            string folder = TemporaryFolder.LocateOwnerOf(spec.SharedFolder);
-            string why = DescribeLeft(name, folder, removal) + await DescribeEndAsync(running);
-            TemporaryFolder.Leave(folder, why);
-            throw new SandboxLeftException(why, running.Exception);
+            string why = SandboxRecords.Describe(folder, name, SandboxProgram.Describe(removal));
+            throw new SandboxLeftException(why + await DescribeEndAsync(running), running.Exception);
         }
 
+        SandboxRecords.Delete(folder, name);
         return await running;
     }
-
-    private static string DescribeLeft(string name, string folder, ProcessOutcome removal) =>
-        $"The sandbox {name} could not be removed: {Describe(removal)}\n"
-        + $"It can still change {folder}, which the runner left as it is. "
-        + $"Remove the sandbox by hand first, with sbx rm {name} --force, then that folder.";
 
     private static async Task<string> DescribeEndAsync(Task<SandboxRun> ended)
     {
@@ -57,16 +53,6 @@ public sealed class DockerSandbox(
 
         return await ended is Lost lost ? $"\nBefore that the run was lost: {lost.Why}" : "";
     }
-
-    private static async Task<ProcessOutcome> UpToTwiceAsync(
-        Func<Task<ProcessOutcome>> attempt,
-        Func<ProcessOutcome, bool> isDone)
-    {
-        ProcessOutcome first = await attempt();
-        return isDone(first) ? first : await attempt();
-    }
-
-    private static bool IsRemoved(ProcessOutcome removal) => removal is Finished { ExitCode: 0 };
 
     private static bool IsStartRead(ProcessOutcome read) => read is Finished { ExitCode: 0, Output.Length: > 0 };
 
@@ -91,17 +77,6 @@ public sealed class DockerSandbox(
         .. command.Arguments,
     ];
 
-    private static string Describe(ProcessOutcome outcome)
-    {
-        if (outcome is TimedOut)
-        {
-            return "sbx did not answer in time.";
-        }
-
-        string text = (outcome.Output + outcome.Errors).Trim();
-        return text.Length == 0 ? "sbx printed nothing." : text;
-    }
-
     private async Task<SandboxRun> RunInNewAsync(
         string name,
         ProcessOutcome creation,
@@ -110,7 +85,7 @@ public sealed class DockerSandbox(
     {
         if (creation is not Finished { ExitCode: 0 })
         {
-            return new Lost($"The sandbox could not be made: {Describe(creation)}");
+            return new Lost($"The sandbox could not be made: {SandboxProgram.Describe(creation)}");
         }
 
         string opening = await _checks.FindOpeningAsync(name, spec);
@@ -122,7 +97,7 @@ public sealed class DockerSandbox(
         ProcessOutcome start = await ReadStartAsync(name);
         if (!IsStartRead(start))
         {
-            return new Lost($"The sandbox does not say when it started: {Describe(start)}");
+            return new Lost($"The sandbox does not say when it started: {SandboxProgram.Describe(start)}");
         }
 
         ProcessOutcome outcome = await program.RunCommandAsync(ListExecArguments(name, command), command);
@@ -137,20 +112,23 @@ public sealed class DockerSandbox(
     {
         if (outcome is NotStarted or Finished { ExitCode: CouldNotRunExitCode })
         {
-            return new Lost($"The sandbox was lost during {command.FileName}: {Describe(outcome)}");
+            return new Lost($"The sandbox was lost during {command.FileName}: {SandboxProgram.Describe(outcome)}");
         }
 
-        ProcessOutcome startAfterwards = await UpToTwiceAsync(() => ReadStartAsync(name), IsStartRead);
+        ProcessOutcome startAfterwards = await SandboxProgram.UpToTwiceAsync(
+            () => ReadStartAsync(name),
+            IsStartRead);
         if (!IsStartRead(startAfterwards))
         {
             return new Ran(
                 outcome,
-                $"The sandbox did not say whether it started again, so its run is kept: {Describe(startAfterwards)}");
+                "The sandbox did not say whether it started again, so its run is kept: "
+                + SandboxProgram.Describe(startAfterwards));
         }
 
         return startAfterwards.Output == start.Output
             ? new Ran(outcome)
-            : new Lost($"The sandbox was lost during {command.FileName}: {Describe(outcome)}");
+            : new Lost($"The sandbox was lost during {command.FileName}: {SandboxProgram.Describe(outcome)}");
     }
 
     private Task<ProcessOutcome> ReadStartAsync(string name) =>
@@ -169,6 +147,27 @@ public sealed class SandboxProgram(string fileName, IReadOnlyDictionary<string, 
 
     public TimeSpan CreateLimit { get; init; } = TimeSpan.FromMinutes(5);
 
+    public static bool IsRemoved(ProcessOutcome removal) => removal is Finished { ExitCode: 0 };
+
+    public static string Describe(ProcessOutcome outcome)
+    {
+        if (outcome is TimedOut)
+        {
+            return "sbx did not answer in time.";
+        }
+
+        string text = (outcome.Output + outcome.Errors).Trim();
+        return text.Length == 0 ? "sbx printed nothing." : text;
+    }
+
+    public static async Task<ProcessOutcome> UpToTwiceAsync(
+        Func<Task<ProcessOutcome>> attempt,
+        Func<ProcessOutcome, bool> isDone)
+    {
+        ProcessOutcome first = await attempt();
+        return isDone(first) ? first : await attempt();
+    }
+
     public async Task<bool> IsDaemonStoppedAsync()
     {
         ProcessOutcome status = await RunAsync(["daemon", "status"]);
@@ -184,7 +183,8 @@ public sealed class SandboxProgram(string fileName, IReadOnlyDictionary<string, 
         ProcessRunner.RunAsync(
             CreateRequest(arguments, command.TimeLimit, command.Input) with { IsLastLine = command.IsLastLine });
 
-    public Task<ProcessOutcome> RemoveSandboxAsync(string name) => RunAsync(["rm", name, "--force"]);
+    public Task<ProcessOutcome> RemoveSandboxAsync(string name) =>
+        UpToTwiceAsync(() => RunAsync(["rm", name, "--force"]), IsRemoved);
 
     private ProcessRequest CreateRequest(IReadOnlyList<string> arguments, TimeSpan limit, string input) =>
         new ProcessRequest(

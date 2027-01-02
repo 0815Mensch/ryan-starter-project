@@ -44,6 +44,22 @@ public sealed class TemporaryFolderTests : IDisposable
     }
 
     [Fact]
+    public void Assert_a_folder_windows_reads_as_the_link_beside_it_leads_nowhere()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows reads `x.` as `x`.");
+        string survivor = WriteSurvivor(_outside.Path);
+        string namesake = @"\\?\" + Path.Combine(_folder.Path, "x.");
+        Directory.CreateDirectory(namesake);
+        File.WriteAllText($@"{namesake}\{Path.GetFileName(survivor)}", AnyText);
+        LinkOrSkip.CreateFolderLink(link: Path.Combine(_folder.Path, "x"), target: _outside.Path);
+
+        TemporaryFolder.Empty(_folder.Path);
+
+        AssertIsEmpty(_folder.Path);
+        Assert.True(File.Exists(survivor), "The file behind the link was deleted.");
+    }
+
+    [Fact]
     public void Assert_a_link_is_not_emptied_as_a_folder()
     {
         string survivor = WriteSurvivor(_outside.Path);

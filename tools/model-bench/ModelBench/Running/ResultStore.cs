@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using ModelBench.Copies;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 
 namespace ModelBench.Running;
@@ -45,12 +46,18 @@ public sealed class ResultStore(string resultsFolder)
         File.AppendAllLines(runFolder + WorkFoldersSuffix, [workFolder]);
     }
 
-    public static void EmptyRun(string runFolder)
+    public static async Task EmptyRunAsync(string runFolder, SandboxProgram sandbox)
     {
         Directory.CreateDirectory(runFolder);
         string list = runFolder + WorkFoldersSuffix;
-        IEnumerable<string> workFolders = File.Exists(list) ? File.ReadAllLines(list) : [];
-        foreach (string workFolder in workFolders.Where(Directory.Exists))
+        IEnumerable<string> recorded = File.Exists(list) ? await File.ReadAllLinesAsync(list) : [];
+        string[] workFolders = [.. recorded.Where(Directory.Exists)];
+        foreach (string workFolder in workFolders)
+        {
+            await SandboxRecords.RemoveSandboxesAsync(workFolder, sandbox);
+        }
+
+        foreach (string workFolder in workFolders)
         {
             TemporaryFolder.Empty(workFolder);
         }
