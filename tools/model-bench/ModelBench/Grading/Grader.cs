@@ -25,6 +25,8 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
 
     private readonly RuleFiles _rules = new RuleFiles(files);
 
+    public DiskSpace Disk { get; init; } = DiskSpace.OfTemporaryFolder;
+
     public async Task<Grade> GradeAsync(Ticket ticket, Workspace model, TimeSpan buildLimit)
     {
         Submission work = ReadSubmission(ticket, model);
@@ -112,14 +114,9 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
 
     private async Task<BuildResult> BuildAsync(IEnumerable<SourceFile> content, BuildCommand command, TimeSpan limit)
     {
+        Disk.ThrowIfBelowFloor();
         using GradingCopy copy = GradingCopy.Create(content);
-        ProcessRequest request = new ProcessRequest(
-            FileName: command.Program,
-            Arguments: command.Arguments,
-            Environment: copy.Environment,
-            Folder: copy.Root,
-            Input: "",
-            TimeLimit: limit);
+        ProcessRequest request = CreateRequest(command, copy, limit);
         return await host.RunAsync(copy.Root, request) switch
         {
             Ran { Outcome: Finished finished } ran => new BuildResult(
@@ -134,11 +131,35 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
                 HasFailingTest: false,
                 Log: FormatLog($"{command.Title}: stopped at its time limit", timedOut),
                 Warning: ran.Warning),
+            Ran { Outcome: OverOutputLimit or FilledDisk } ran => DescribeStopped(command, ran),
             Ran { Outcome: NotStarted notStarted } =>
                 throw new InvalidOperationException($"{command.Program} did not start: {notStarted.Reason}"),
             Lost lost => throw new InvalidOperationException($"The place of the builds was lost: {lost.Why}"),
             _ => throw new UnreachableException(),
         };
+    }
+
+    private ProcessRequest CreateRequest(BuildCommand command, GradingCopy copy, TimeSpan limit) =>
+        new ProcessRequest(
+            FileName: command.Program,
+            Arguments: command.Arguments,
+            Environment: copy.Environment,
+            Folder: copy.Root,
+            Input: "",
+            TimeLimit: limit)
+        {
+            Disk = Disk,
+        };
+
+    private static BuildResult DescribeStopped(BuildCommand command, Ran ran)
+    {
+        string limit = ran.Outcome is FilledDisk ? "below the floor of free disk space" : "at the output cap";
+        return new BuildResult(
+            HasPassed: false,
+            IsTimedOut: false,
+            HasFailingTest: false,
+            Log: FormatLog($"{command.Title}: stopped {limit}", ran.Outcome),
+            Warning: ran.Warning);
     }
 
     private static string FormatLog(string title, ProcessOutcome outcome) =>

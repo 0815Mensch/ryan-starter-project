@@ -11,7 +11,7 @@ public sealed class Regrade(
     RunOptions options,
     TextWriter output)
 {
-    private readonly Grader _grader = new Grader(files, options.BuildHost);
+    private readonly Grader _grader = new Grader(files, options.BuildHost) { Disk = options.Disk };
 
     private readonly RunKeys _keys = new RunKeys(
         files,

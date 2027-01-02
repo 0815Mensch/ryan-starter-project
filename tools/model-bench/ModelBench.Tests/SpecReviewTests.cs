@@ -105,12 +105,15 @@ public sealed class SpecReviewTests : IDisposable
         Assert.Contains(inside, remotes, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Assert_the_verdict_of_the_answer_is_read()
+    [Theory]
+    [InlineData("Findings: none\nVerdict: Not clean", ReviewVerdict.NotClean)]
+    [InlineData("Findings: none\nVerdict: Not clean\nI hope this helps.", ReviewVerdict.NotClean)]
+    [InlineData("Findings: none\nVerdict: Clean\nI hope this helps.", ReviewVerdict.Clean)]
+    public async Task Assert_the_verdict_of_the_answer_is_read(string answer, ReviewVerdict verdict)
     {
-        ReviewOutcome outcome = await ReviewAsync(Reviewing("Findings: none\nVerdict: Not clean"));
+        ReviewOutcome outcome = await ReviewAsync(Reviewing(answer));
 
-        Assert.Equal(new Reviewed(Rounds: 1, ReviewVerdict.NotClean), outcome);
+        Assert.Equal(new Reviewed(Rounds: 1, verdict), outcome);
     }
 
     [Fact]

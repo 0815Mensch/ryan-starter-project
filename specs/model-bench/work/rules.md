@@ -282,10 +282,10 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 | PR | none, and nothing needs pushing |
 | Before READY | nothing |
 | Write no text between tool calls | as the template has it |
-| Reviews | as criterion 35, with the handoff of criterion 37, and the ticket line below |
+| Reviews | as criterion 35, with the handoff of criterion 37, and the two lines below |
 | Reply | as criterion 35 |
 
-- Every spec review gets the ticket: a handoff reviewer's prompt has the line `The spec was written from the ticket in specs/<KEY>/ticket.md.`, and the brief tells a continuous worker to give its review subagents that line.
+- Every spec review gets the ticket and is told that the plan is left out: a handoff reviewer's prompt has the lines `The spec was written from the ticket in specs/<KEY>/ticket.md.` and `The spec leaves out Plan on purpose.`, and the brief tells a continuous worker to give its review subagents both lines.
 - The result of a run is the file `specs/<KEY>/spec.md` as the session leaves it, committed or not. None, or an empty one, is a failed run, reason `NoSpec`. A run that reaches a cap or time limit of criterion 10 is failed with that reason, whatever file it left; no failed run's spec is judged. The limits, waits, stops, stored transcripts, refused calls and holes in the guard are those of a writing run (criteria 9, 10, 12, 16): a run with a hole stores no result and is not scored.
 - The run also stores whether a review of kind `spec` ran and finished (as criterion 41 says it).
 - Its runs are under `bench-results/spec-runs/` (or `spec-runs-local/`, `spec-runs-bwrap/`), and the key is that of criterion 11 with the spec writer brief, without hidden tests, approved spec or reference.
@@ -559,7 +559,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 **55.**
 
 - Given `--spec-review-test` with a list of `model[@level]`, then each reviews each of the 45 specs 3 times with skills, 135 reviews per model; nobody fixes anything.
-- Each review is a fresh session with the reviewer prompt a with-skills chain gives for a spec (criterion 37): kind `spec`, `Spec: specs/<KEY>/spec.md`, no range and no push output, and the ticket line of criterion 50.
+- Each review is a fresh session with the reviewer prompt a with-skills chain gives for a spec (criterion 37): kind `spec`, `Spec: specs/<KEY>/spec.md`, no range and no push output, and the line of criterion 50 that names the ticket.
 - One fixed line follows: `The spec leaves out Design, Slices and Plan on purpose.` So their absence is no finding.
 - Its copy is the ticket's start with the with-skills copy and its `origin`, and one commit on it that adds the ticket as `specs/<KEY>/ticket.md` and the case's spec as `specs/<KEY>/spec.md`. Nothing is built and no check runs for the review.
 - Instructions, skills, subagents, shell list and caps are those of a review with skills (criterion 34); findings and verdict are read from the answer form of `review-pass`.
@@ -1031,7 +1031,7 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 
 **71.** No finding: a finding whose text, a bracket and colon before it left out (`Critical (0): none`), is only `none`, `n/a`, `nothing`, `0`, a dash, or `no issues` (also `findings` or `problems`, with or without a severity word), also with `found`, `identified`, `noted`, `here` or `in the change` (`diff`, `code`), brackets, a period, or a remark after it in brackets or after a period, semicolon or dash; and a sentence that starts with a severity word with none of the marks of criterion 69 after it.
 
-**72.** The verdict is read from the last line that is neither blank nor a code fence. After `Not clean` any words may follow. After `Clean` words may follow only after punctuation, and `or` may not follow.
+**72.** The verdict is read from the last line of the answer that reads as a verdict line; other text may follow it. On that line, after `Not clean` any words may follow. After `Clean` words may follow only after punctuation, and `or` may not follow.
 
 **73.** Where the verdict is `Not clean` or unreadable, the reply holds text and no finding of any severity is read, the whole reply is one Critical or Important finding: it is matched on a planted case and checked on a clean one. The clean check answers `yes` for it if any problem it names is there and is Critical or Important, else `minor` if any is there, else `invented`. A review with only `none` lines counts the same. The findings of an unreadable review are judged as those of any other. It still counts as failed (criteria 29 and 56).
 

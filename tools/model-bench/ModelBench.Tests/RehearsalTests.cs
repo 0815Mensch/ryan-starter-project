@@ -120,6 +120,15 @@ public sealed class RehearsalTests : IDisposable
         Assert.DoesNotContain("The whole build log.", summary, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Assert_a_drive_below_the_floor_stops_the_rehearsal_at_once()
+    {
+        await Assert.ThrowsAsync<DiskFullException>(
+            () => RehearseAsync(_ => throw new DiskFullException("No room.")));
+
+        Assert.Single(_run);
+    }
+
     private static Stored StoredAs(FailReason reason, long outputTokens = 7)
     {
         TokenCount used = TokenCount.Zero with { Output = outputTokens };

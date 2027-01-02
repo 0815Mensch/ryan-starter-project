@@ -181,8 +181,8 @@ public sealed class ModelProxy : IAsyncDisposable
         bool isCutOff = false;
         try
         {
-            await CopyAsync(answer.Content, context, seen);
-            isWhole = true;
+            isWhole = await CopyAsync(answer.Content, context, seen, _settings.AnswerLimit);
+            isCutOff = !isWhole;
         }
         catch (IOException) when (!context.RequestAborted.IsCancellationRequested)
         {
@@ -205,18 +205,20 @@ public sealed class ModelProxy : IAsyncDisposable
         }
     }
 
-    private static async Task CopyAsync(HttpContent answer, HttpContext context, MemoryStream seen)
+    private static async Task<bool> CopyAsync(HttpContent answer, HttpContext context, MemoryStream seen, int limit)
     {
         await using Stream source = await answer.ReadAsStreamAsync(context.RequestAborted);
         byte[] chunk = new byte[ChunkBytes];
         int length = await source.ReadAsync(chunk, context.RequestAborted);
-        while (length > 0)
+        while (length > 0 && seen.Length + length <= limit)
         {
             await seen.WriteAsync(chunk.AsMemory(0, length), context.RequestAborted);
             await context.Response.Body.WriteAsync(chunk.AsMemory(0, length), context.RequestAborted);
             await context.Response.Body.FlushAsync(context.RequestAborted);
             length = await source.ReadAsync(chunk, context.RequestAborted);
         }
+
+        return length == 0;
     }
 
     // The default lifetime would take Ctrl+C from the runner.
@@ -228,4 +230,9 @@ public sealed class ModelProxy : IAsyncDisposable
     }
 }
 
-public sealed record ProxySettings(Uri Server, ModelChoice Model, int ContextSize, RequestCap Cap);
+public sealed record ProxySettings(Uri Server, ModelChoice Model, int ContextSize, RequestCap Cap)
+{
+    public const int UsualAnswerLimit = 64 * 1024 * 1024;
+
+    public int AnswerLimit { get; init; } = UsualAnswerLimit;
+}

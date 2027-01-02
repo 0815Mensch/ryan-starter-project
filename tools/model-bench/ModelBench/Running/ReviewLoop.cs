@@ -10,7 +10,7 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
 
     public const int ReferenceMaxReviews = 4;
 
-    private readonly Grader _grader = new Grader(files, options.BuildHost);
+    private readonly Grader _grader = new Grader(files, options.BuildHost) { Disk = options.Disk };
 
     public Task<ReviewOutcome> RunAsync(ReviewInputs inputs) => RunAsync(inputs, ReviewAsync);
 
@@ -27,7 +27,7 @@ public sealed class ReviewLoop(RepositoryFiles files, RoleSessions sessions, Run
                 return new Ended(last.Rounds, last.Verdict, review) { Reply = last.Reply };
             }
 
-            last = new Reviewed(last.Rounds + 1, ReviewVerdicts.Read(findings)) { Reply = last.Reply };
+            last = new Reviewed(last.Rounds + 1, ReviewVerdicts.FindLast(findings)) { Reply = last.Reply };
             AfterReview next = ChooseAfter(inputs, last, findings);
             if (next == AfterReview.Stop)
             {

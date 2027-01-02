@@ -13,10 +13,10 @@ public sealed partial class CommandLine
         {
             SpecTicketHashes = inputs.CurrentSpecTicketKeys,
         };
-        string report = Report.Write(inputs) + campaign.Describe();
+        string report = Printable.Clean(Report.Write(inputs) + campaign.Describe());
         Directory.CreateDirectory(resultsFolder);
         await File.WriteAllTextAsync(Path.Combine(resultsFolder, Report.FileName), report);
-        await output.WriteAsync(report);
+        await _output.WriteAsync(report);
         return ExitCode.Done;
     }
 }

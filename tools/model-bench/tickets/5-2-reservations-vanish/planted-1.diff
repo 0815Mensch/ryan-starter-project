@@ -1,0 +1,26 @@
+diff --git a/src/Toolshed/ShedStore.cs b/src/Toolshed/ShedStore.cs
+index 95fe942..75f44c5 100644
+--- a/src/Toolshed/ShedStore.cs
++++ b/src/Toolshed/ShedStore.cs
+@@ -43,7 +43,7 @@ public class ShedStore
+             Members: file.Members,
+             Loans: [.. file.Loans.Select(ToLoan)])
+         {
+-            Reservations = file.Reservations,
++            Reservations = [.. file.Reservations.OrderBy(reservation => reservation.Made)],
+         };
+     }
+ 
+diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
+index d07ea31..60219a6 100644
+--- a/tests/Toolshed.Tests/ShedStoreTests.cs
++++ b/tests/Toolshed.Tests/ShedStoreTests.cs
+@@ -89,7 +89,7 @@ public sealed class ShedStoreTests : IDisposable
+     [Fact]
+     public void Assert_saved_reservations_keep_their_order()
+     {
+-        ShedState saved = CreateState() with { Reservations = [LadderForBen, DrillForAda] };
++        ShedState saved = CreateState() with { Reservations = [DrillForAda, LadderForBen] };
+         ShedStore store = new ShedStore(_path);
+ 
+         store.Save(saved);

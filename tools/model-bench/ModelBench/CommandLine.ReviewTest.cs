@@ -16,7 +16,7 @@ public sealed partial class CommandLine
         Ticket[] tickets = SelectReviewTickets(kind, command, files);
         if (tickets.Length == 0 && kind.NoneToReview.Length > 0)
         {
-            await output.WriteLineAsync(kind.NoneToReview);
+            await _output.WriteLineAsync(kind.NoneToReview);
             return ExitCode.Done;
         }
 
@@ -32,7 +32,7 @@ public sealed partial class CommandLine
             Options: options,
             ResultsFolder: command.ResultsFolder,
             Time: Time,
-            Output: output)
+            Output: _output)
         {
             NamedTickets = command.TicketNames.Count > 0 ? tickets : [],
             Repeats = command.Repeats,

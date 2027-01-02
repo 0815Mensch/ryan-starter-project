@@ -15,7 +15,7 @@ public sealed partial class CommandLine
         string resultsFolder = Path.Combine(command.ResultsFolder, RehearsalPlan.StoreFolder);
         RunCommand apart = command with { ResultsFolder = resultsFolder };
         Rehearsal rehearsal =
-            new Rehearsal(new RehearsalPlan(call.Model, ticket, command.Limits, resultsFolder), output);
+            new Rehearsal(new RehearsalPlan(call.Model, ticket, command.Limits, resultsFolder), _output);
         if (call.IsListOnly)
         {
             await rehearsal.ListAsync();

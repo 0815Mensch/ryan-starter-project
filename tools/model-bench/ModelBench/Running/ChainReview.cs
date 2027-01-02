@@ -10,7 +10,7 @@ public sealed class ChainReview(RepositoryFiles files, RoleSessions sessions, Ru
 
     private const string CaseCommit = "HEAD~1..HEAD";
 
-    private readonly Grader _grader = new Grader(files, options.BuildHost);
+    private readonly Grader _grader = new Grader(files, options.BuildHost) { Disk = options.Disk };
 
     public static string WritePrompt(string ticketName) => HandoffPrompts.WriteReview(
         new ReviewAsked(ReviewKind.Combined, Spec: Ticket.LocateSpecInCopy(ticketName), Range: CaseCommit),

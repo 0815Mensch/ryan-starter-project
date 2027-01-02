@@ -45,7 +45,7 @@ public sealed class TicketRun
         _files = files;
         _options = options;
         _loadModelAsync = loadModelAsync;
-        _grader = new Grader(files, options.BuildHost);
+        _grader = new Grader(files, options.BuildHost) { Disk = options.Disk };
         _sessions = new RoleSessions(sessions, loadModelAsync, options);
         _reviewLoop = new ReviewLoop(files, _sessions, options);
         _handoffLoop = new HandoffLoop(files, _sessions, options);
@@ -132,6 +132,12 @@ public sealed class TicketRun
 
     private static Work DescribeUngraded(Ticket ticket, RoleSession writer, ModelFailed failed)
     {
+        if (failed.Reason == FailReason.DiskFull)
+        {
+            SpecVersions unread = new SpecVersions(ticket.SpecText, Written: null);
+            return new Work(Diff: "", Grade.NotGraded, failed.Reason, unread);
+        }
+
         TakenOver work = writer.HandOver();
         return new Work(
             work.Copy.DiffFromStart(),
@@ -225,6 +231,8 @@ public sealed record RunOptions(ResultStore Store, Limits Limits, IBuildHost Bui
     public int MaxReviews { get; init; } = ReviewLoop.UsualMaxReviews;
 
     public RunOrigins Origins { get; init; } = RunOrigins.Unread();
+
+    public DiskSpace Disk { get; init; } = DiskSpace.OfTemporaryFolder;
 }
 
 public sealed record Limits(int Turns, int SessionMinutes, int BuildMinutes)

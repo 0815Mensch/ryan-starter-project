@@ -25,6 +25,15 @@ public sealed record RunResult(
     int ServerRequests = 0,
     Reply? Reply = null)
 {
+    private static readonly FailReason[] SessionLimits =
+    [
+        FailReason.TurnCap,
+        FailReason.TimeCap,
+        FailReason.ContextLimit,
+        FailReason.OutputLimit,
+        FailReason.DiskFull,
+    ];
+
     public TimeSpan WallTime { get; init; }
 
     public IReadOnlyList<SessionTime> SessionTimes { get; init; } = [];
@@ -45,8 +54,7 @@ public sealed record RunResult(
 
     public IReadOnlyList<RoleSurface> LaunchSurfaces { get; init; } = [];
 
-    public static bool IsSessionLimit(FailReason reason) =>
-        reason is FailReason.TurnCap or FailReason.TimeCap or FailReason.ContextLimit;
+    public static bool IsSessionLimit(FailReason reason) => SessionLimits.Contains(reason);
 }
 
 public enum BuildPlace

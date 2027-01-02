@@ -93,9 +93,10 @@ public sealed class SkilledBriefTests
         AssertKeepsTheTemplate(WriteSpec(setup));
 
     [Fact]
-    public void Assert_only_a_continuous_spec_writer_is_told_to_name_the_ticket_to_its_reviewers()
+    public void Assert_only_a_continuous_spec_writer_is_told_what_to_tell_its_reviewers()
     {
-        string line = $"`The spec was written from the ticket in specs/{FirstTicket.Name}/ticket.md.`";
+        string line = $"`The spec was written from the ticket in specs/{FirstTicket.Name}/ticket.md.` "
+            + "and `The spec leaves out Plan on purpose.`";
 
         string continuous = ReadLine(WriteSpec("haiku+skills-continuous"), "Reviews");
         string handoff = ReadLine(WriteSpec("haiku+skills"), "Reviews");
