@@ -5,40 +5,49 @@ namespace ModelBench.Tests;
 public sealed partial class ReviewFindingsTests
 {
     [Theory]
-    [InlineData("```diff\n-x\n- Critical: b\n```\ncode\n```")]
-    [InlineData("```diff\n-x\n  ```\n- Critical: b\n```\ncode\n```")]
-    [InlineData("```diff\n-x\n- Critical: b\n+y\n```")]
-    public void Assert_a_finding_that_may_be_a_line_of_a_diff_is_named(string afterTheFirst) =>
-        Assert.Contains("- Critical: b", ReviewFindings.ListUnread("Findings:\n- Critical: a\n" + afterTheFirst));
-
-    [Fact]
-    public void Assert_a_proposed_diff_leaves_nothing_unread() =>
-        Assert.Empty(ReviewFindings.ListUnread("Findings:\n- Critical: a\n```diff\n--- Fee.cs\n-x, 3\n+y, 4\n```"));
-
-    [Theory]
     [InlineData("```diff\n-x\n+y\n  ```\n- Critical: b\n- Important: c")]
-    [InlineData("```diff\n-x\n+y\n  ```\n- Critical: b\n```diff\n-x\n```\n- Important: c")]
-    [InlineData("```diff\n-x\n```csharp\n- Critical: b\n- Important: c")]
     [InlineData("```diff\n-x\n+y\n- Critical: b\n- Important: c")]
     [InlineData("```diff\n-x\n+y\n- Critical: b\n```diff\n-x\n```\n- Important: c")]
     [InlineData("```diff\n-x\n  ```\n- Critical: b\n```csharp\ncode\n```\n- Important: c")]
-    [InlineData("```diff\n-x\n- Critical: b\n```csharp\ncode\n```\n- Important: c")]
+    [InlineData("```diff\n-x\n- Critical: b\n```\ncode\n```\n- Important: c")]
+    [InlineData("```diff\n-x\n  ```\n### Important\n- b\n```\ncode\n```\n- Important: c")]
+    [InlineData("```diff\n-x\n  ```\n- Severity: Critical\n  b\n```\ncode\n```\n- Important: c")]
     public void Assert_a_diff_block_that_is_not_closed_well_hides_no_later_finding(string afterTheFirst) =>
         Assert.Equal(
             ["a", "b", "c"],
             ReviewFindings.Read("Findings:\n- Critical: a\n" + afterTheFirst).Select(finding => finding.Text));
 
     [Theory]
-    [InlineData("```diff\n--- src/Fee.cs\n- Critical: old, Fee.cs:3\n+ new\n```\n- Minor: b", "a")]
-    [InlineData(
-        "  ```diff\n  - Critical: old\n  + new\n  ```\n- Minor: b",
-        "a\n  ```diff\n  - Critical: old\n  + new\n  ```")]
-    [InlineData("````diff\n```\n- Critical: old\n````\n- Minor: b", "a")]
-    [InlineData("```diff\n ```\n- Critical: old\n```\n- Minor: b", "a")]
-    public void Assert_the_lines_of_a_proposed_diff_are_no_findings(string afterTheFirst, string first)
-    {
-        string review = "Findings:\n- Important: a\n" + afterTheFirst;
+    [InlineData("### Critical: a\n```diff\n-x\n### Critical: b\n```\ncode\n```")]
+    [InlineData("- Critical: a\n  ```diff\n  -x\n- Critical: b\n  ```\n  code\n  ```")]
+    public void Assert_a_finding_that_holds_an_open_diff_hides_no_later_finding(string review) =>
+        Assert.Equal(["a", "b"], ReviewFindings.Read(review).Select(finding => finding.Text.Split('\n')[0]));
 
-        Assert.Equal([first, "b"], ReviewFindings.Read(review).Select(finding => finding.Text));
+    [Theory]
+    [InlineData("```diff\n--- Fee.cs\n-    old, 3\n-  - item\n+    new, 4\n```")]
+    [InlineData("  ```diff\n  --- Fee.cs\n  -    old, 3\n  +    new, 4\n  ```")]
+    public void Assert_a_proposed_diff_is_no_finding_and_leaves_nothing_unread(string diff)
+    {
+        string review = $"Findings:\n- Critical: a\n{diff}\n- Minor: b";
+
+        Assert.Equal(["a", "b"], ReviewFindings.Read(review).Select(finding => finding.Text.Split('\n')[0]));
+        Assert.Empty(ReviewFindings.ListUnread(review));
+    }
+
+    [Theory]
+    [InlineData("Findings:\n- Critical: a\n```diff\n-x\n- Fee.cs:9: b\n```", "- Fee.cs:9: b")]
+    [InlineData("- Critical:\n  - a\n  ```diff\n  -x\n  - b\n", "- b")]
+    [InlineData("- Critical:\n  - a\n  ```diff\n  -x\n  - b\n  ```\n  - c", "- b")]
+    [InlineData("### Critical\n```diff\n-x\n- b\n```\n- c", "- b")]
+    [InlineData("### The fee\n```diff\n-x\n- Fee.cs:9: b\n```\nSeverity: Critical\n- c", "- Fee.cs:9: b")]
+    public void Assert_a_line_after_an_open_diff_that_looks_like_a_finding_is_named(string review, string line) =>
+        Assert.Equal([line], ReviewFindings.ListUnread(review));
+
+    [Fact]
+    public void Assert_an_open_diff_before_another_code_block_still_names_its_finding()
+    {
+        const string review = "Findings:\n- Critical: a\n```diff\n-x\n- Fee.cs:9: b\n```\ncode\n```";
+
+        Assert.Equal(["- Fee.cs:9: b", "code"], ReviewFindings.ListUnread(review));
     }
 }

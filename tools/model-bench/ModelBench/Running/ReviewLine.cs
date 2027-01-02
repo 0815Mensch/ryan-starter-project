@@ -84,18 +84,6 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
 
     public bool IsField => FieldPattern().IsMatch(Raw);
 
-    public bool OpensAfter(ReviewLine diff) =>
-        StartsDiff || (Indent <= diff.Indent && OpeningFencePattern().IsMatch(Raw));
-
-    public bool Closes(ReviewLine opening)
-    {
-        string mark = ClosingFencePattern().Match(Raw).Groups["mark"].Value;
-        string openingMark = DiffFencePattern().Match(opening.Raw).Groups["mark"].Value;
-        return Indent <= opening.Indent && mark.StartsWith(openingMark, StringComparison.Ordinal);
-    }
-
-    public ReviewLine AsPlain() => this with { Kind = Kind == LineKind.Blank ? LineKind.Blank : LineKind.Plain };
-
     public ReviewLine WithoutLooseForm() => IsLooseForm ? ReadOther(Raw) : this;
 
     private ReviewLine AsLooseForm() =>
@@ -264,18 +252,13 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
     [GeneratedRegex(@"^[ \t]*(```|~~~)", Options)]
     private static partial Regex FencePattern();
 
-    [GeneratedRegex(@"^[ \t]*(?<mark>`{3,}|~{3,})[ \t]*diff\b", Options)]
+    [GeneratedRegex(@"^[ \t]*(`{3,}|~{3,})[ \t]*diff\b", Options)]
     private static partial Regex DiffFencePattern();
 
-    [GeneratedRegex(@"^[ \t]*(?<mark>`{3,}|~{3,})[ \t]*$", Options)]
-    private static partial Regex ClosingFencePattern();
-
-    [GeneratedRegex(@"^[ \t]*(`{3,}|~{3,})[ \t]*[a-z]", Options)]
-    private static partial Regex OpeningFencePattern();
-
     [GeneratedRegex(
-        @"^[ \t]*" + ListMarker + @"[*_`]*(files?|lines?|where|location|place|what|problem|issue|description|details"
-        + @"|why|impact|reason|evidence|how|(suggested[ \t]+)?fix|suggestion)[*_`]*[ \t]*:",
+        @"^[ \t]*" + ListMarker + @"[*_`]*(files?|lines?|where|location|place|problem|issue|description|details"
+        + @"|what([ \t]+is[ \t]+wrong)?|why([ \t]+it[ \t]+matters)?|how([ \t]+to[ \t]+fix([ \t]+it)?)?"
+        + @"|impact|reason|evidence|(suggested[ \t]+)?fix|suggestion)[*_`]*[ \t]*:",
         Options)]
     private static partial Regex FieldPattern();
 

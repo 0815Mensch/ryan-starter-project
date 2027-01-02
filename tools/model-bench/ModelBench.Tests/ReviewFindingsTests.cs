@@ -104,6 +104,12 @@ public sealed partial class ReviewFindingsTests
                 "- Severity: Critical\n  - File: Fee.cs:3\n  - **Problem:** the fee is wrong\n  - Fix: mend\n"
                 + "  - the day is wrong\n- Severity: Minor\n  - the name is long").Select(finding => finding.Text));
 
+    [Theory]
+    [InlineData("- Severity: Critical\n- File: Fee.cs:3\n- Problem: wrong\n- Fix: mend")]
+    [InlineData("- Severity: Minor\n  - Where: a\n  - What is wrong: b\n  - Why it matters: c\n  - How to fix it: d")]
+    public void Assert_the_fields_of_a_finding_do_not_split_it(string review) =>
+        Assert.Single(ReviewFindings.Read(review));
+
     [Fact]
     public void Assert_the_paragraphs_under_a_severity_item_are_one_finding() =>
         Assert.Equal(

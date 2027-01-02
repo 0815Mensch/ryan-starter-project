@@ -15,38 +15,12 @@ public static class ReviewFindings
     private static Collected Collect(string text)
     {
         FindingCollector collector = new FindingCollector();
-        ReviewLine[] lines = [.. text.ReplaceLineEndings("\n").Split('\n').Select(ReviewLine.Read)];
-        int lastOfDiff = -1;
-        for (int i = 0; i < lines.Length; i++)
+        foreach (string line in text.ReplaceLineEndings("\n").Split('\n'))
         {
-            if (i <= lastOfDiff)
-            {
-                collector.AddDiffLine(lines[i]);
-                continue;
-            }
-
-            collector.Add(lines[i]);
-            lastOfDiff = lines[i].StartsDiff ? FindLastOfDiff(lines, start: i) : lastOfDiff;
+            collector.Add(ReviewLine.Read(line));
         }
 
         return collector.Finish();
-    }
-
-    private static int FindLastOfDiff(ReviewLine[] lines, int start)
-    {
-        int end = Array.FindIndex(lines, start + 1, line => line.OpensAfter(lines[start]) || line.Closes(lines[start]));
-        if (end >= 0 && !lines[end].OpensAfter(lines[start]))
-        {
-            return end;
-        }
-
-        int nextFence = Array.FindIndex(lines, start + 1, line => line.Kind == LineKind.Fence);
-        return (nextFence < 0, nextFence == end) switch
-        {
-            (true, _) => start,
-            (_, true) => start,
-            _ => nextFence,
-        };
     }
 
     private sealed record Collected(IReadOnlyList<Finding> Findings, IReadOnlyList<string> Unread);
@@ -65,8 +39,11 @@ public static class ReviewFindings
 
         private AnswerPart _part;
 
+        private bool _isInDiff;
+
         public void Add(ReviewLine read)
         {
+            _isInDiff = read.Kind == LineKind.Fence ? read.StartsDiff : _isInDiff;
             ReviewLine line = _part == AnswerPart.Other ? read.WithoutLooseForm() : read;
             if (_open?.TryContinue(line) != true)
             {
@@ -74,12 +51,6 @@ public static class ReviewFindings
                 EnterPart(line);
                 AddToPart(line);
             }
-        }
-
-        public void AddDiffLine(ReviewLine line)
-        {
-            bool isContinued = _open?.TryContinue(line.AsPlain()) == true;
-            _unread.Add(line, !isContinued && line.Kind == LineKind.Finding);
         }
 
         public Collected Finish()
@@ -141,6 +112,12 @@ public static class ReviewFindings
 
         private void AddItem(ReviewLine line)
         {
+            if (_isInDiff)
+            {
+                LeaveUnread(line);
+                return;
+            }
+
             if (_section is null || line.Indent < _section.MinIndent)
             {
                 _section = null;
@@ -173,16 +150,33 @@ public static class ReviewFindings
             _section = section with { HasItem = true };
             int proseIndent = Math.Min(line.Indent, section.ProseIndent - 1);
             Open(section.Severity, line, line.Kind == LineKind.Item ? line.Indent : proseIndent);
-            _open?.TakeFieldsFrom(section.ProseIndent);
+            _open?.TakeFieldsFrom(section.ProseIndent - 1);
         }
 
         private void LeaveUnread(ReviewLine line)
         {
+            bool isInRow = line.Kind is LineKind.Item or LineKind.TableRow;
+            if (_isInDiff)
+            {
+                bool isLikely = _section is not null || line.StartsWithPlace || line.HasSeverityAndPlace;
+                LeaveUnreadInDiff(line, isInRow && isLikely);
+                return;
+            }
+
             _titles.Add(line, _unread.Count);
             bool isUnderSeverity = _section is { HasItem: false } && line.Kind == LineKind.Plain;
-            bool isInRow = line.Kind is LineKind.Item or LineKind.TableRow;
             bool isExpected = _part == AnswerPart.Findings || isUnderSeverity;
             _unread.Add(line, isExpected || (_part != AnswerPart.Other && isInRow && line.HasSeverityAndPlace));
+        }
+
+        private void LeaveUnreadInDiff(ReviewLine line, bool isLikely)
+        {
+            _unread.Add(line, isLikely);
+            if (isLikely)
+            {
+                _titles.Clear();
+                _section = _section is null ? null : _section with { UnreadBefore = _unread.Count };
+            }
         }
 
         private void Open(Severity severity, ReviewLine line, int indent)
