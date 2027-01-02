@@ -1,0 +1,10 @@
+diff --git a/specs/2-2-closed-days/spec.md b/specs/2-2-closed-days/spec.md
+index 9dc115a..9c38fff 100644
+--- a/specs/2-2-closed-days/spec.md
++++ b/specs/2-2-closed-days/spec.md
+@@ -23,4 +23,4 @@ Assumptions:
+ - [ ] 1. Given the day `days` days after `borrowed` is open, when `DueDate` is called, then it returns that day.
+ - [ ] 2. Given the day `days` days after `borrowed` is closed and the day after it is open, when `DueDate` is called, then it returns the day after it.
+ - [ ] 3. Given the day `days` days after `borrowed` is the first of several closed days that follow each other, also ones that go on into the next week (such as Saturday, Sunday and Monday), when `DueDate` is called, then it returns the first open day after all of them.
+-- [ ] 4. Given `closedDays` holds all 7 days of the week, when `DueDate` is called, then it throws an `ArgumentException` whose `ParamName` is `closedDays`.
++- [ ] 4. Given `closedDays` holds all 7 days of the week, when `DueDate` is called, then it refuses with a clear error that helps the caller put the closed days right.

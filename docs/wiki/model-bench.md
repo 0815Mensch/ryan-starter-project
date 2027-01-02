@@ -30,13 +30,16 @@ The tier is the difficulty, from 1 (a one-line bug) upwards.
 
 ## Review cases
 
-The four tickets of the first stage also test a reviewer: [their review cases](../../tools/model-bench/README.md#test-the-tickets) are the reference solution and two copies of it with one planted defect each. They also test a spec reviewer: its cases are the approved spec and two copies of it with one planted error each. The pages below say what each planted change or error is: the benchmark shows them to no model it tests.
+The tickets in the table below also test a reviewer: [their review cases](../../tools/model-bench/README.md#test-the-tickets) are the reference solution and two copies of it with one planted defect each. They also test a spec reviewer: its cases are the approved spec and two copies of it with one planted error each. The pages below say what each planted change or error is: the benchmark shows them to no model it tests.
 
 | Ticket | Planted defects | Planted spec errors |
 |---|---|---|
 | 1-1-due-day-fee | [1](../../tools/model-bench/tickets/1-1-due-day-fee/planted-1.md), [2](../../tools/model-bench/tickets/1-1-due-day-fee/planted-2.md) | [1](../../tools/model-bench/tickets/1-1-due-day-fee/spec-planted-1.md), [2](../../tools/model-bench/tickets/1-1-due-day-fee/spec-planted-2.md) |
 | 1-2-search-capitals | [1](../../tools/model-bench/tickets/1-2-search-capitals/planted-1.md), [2](../../tools/model-bench/tickets/1-2-search-capitals/planted-2.md) | [1](../../tools/model-bench/tickets/1-2-search-capitals/spec-planted-1.md), [2](../../tools/model-bench/tickets/1-2-search-capitals/spec-planted-2.md) |
 | 1-3-returned-tool | [1](../../tools/model-bench/tickets/1-3-returned-tool/planted-1.md), [2](../../tools/model-bench/tickets/1-3-returned-tool/planted-2.md) | [1](../../tools/model-bench/tickets/1-3-returned-tool/spec-planted-1.md), [2](../../tools/model-bench/tickets/1-3-returned-tool/spec-planted-2.md) |
+| 2-1-opening-hours | [1](../../tools/model-bench/tickets/2-1-opening-hours/planted-1.md), [2](../../tools/model-bench/tickets/2-1-opening-hours/planted-2.md) | [1](../../tools/model-bench/tickets/2-1-opening-hours/spec-planted-1.md), [2](../../tools/model-bench/tickets/2-1-opening-hours/spec-planted-2.md) |
+| 2-2-closed-days | [1](../../tools/model-bench/tickets/2-2-closed-days/planted-1.md), [2](../../tools/model-bench/tickets/2-2-closed-days/planted-2.md) | [1](../../tools/model-bench/tickets/2-2-closed-days/spec-planted-1.md), [2](../../tools/model-bench/tickets/2-2-closed-days/spec-planted-2.md) |
+| 2-3-grace-and-cap | [1](../../tools/model-bench/tickets/2-3-grace-and-cap/planted-1.md), [2](../../tools/model-bench/tickets/2-3-grace-and-cap/planted-2.md) | [1](../../tools/model-bench/tickets/2-3-grace-and-cap/spec-planted-1.md), [2](../../tools/model-bench/tickets/2-3-grace-and-cap/spec-planted-2.md) |
 | 3-3-loan-limit | [1](../../tools/model-bench/tickets/3-3-loan-limit/planted-1.md), [2](../../tools/model-bench/tickets/3-3-loan-limit/planted-2.md) | [1](../../tools/model-bench/tickets/3-3-loan-limit/spec-planted-1.md), [2](../../tools/model-bench/tickets/3-3-loan-limit/spec-planted-2.md) |
 
 ## Bubblewrap, for runs in the cloud

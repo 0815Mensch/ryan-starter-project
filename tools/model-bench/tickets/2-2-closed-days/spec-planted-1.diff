@@ -1,0 +1,13 @@
+diff --git a/specs/2-2-closed-days/spec.md b/specs/2-2-closed-days/spec.md
+index 9dc115a..1f5f034 100644
+--- a/specs/2-2-closed-days/spec.md
++++ b/specs/2-2-closed-days/spec.md
+@@ -15,7 +15,7 @@ Out of scope:
+ - A negative number of days: what `DueDate` does with it is not defined.
+ 
+ Assumptions:
+-- No day before the day `days` days after `borrowed` is checked against `closedDays`. Whether `borrowed` itself is a closed day does not matter, unless `days` is 0 and it is that day.
++- A loan starts on an open day: if `borrowed` is a closed day, the days are counted from the first open day after it. No day between that day and the due day is checked against `closedDays`.
+ - An empty `closedDays` means the library is open every day.
+ - `closedDays` is never null: the parameter is not nullable.
+ 
