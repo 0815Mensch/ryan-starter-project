@@ -108,24 +108,11 @@ public sealed class Workspace
         }
     }
 
-    public void Apply(string diffFile)
-    {
-        using TemporaryFolder applyFolder = TemporaryFolder.Create("apply");
-        ApplyDiff(
-            diffFile: diffFile,
-            root: Root,
-            scratchFolder: applyFolder.Path,
-            environment: Git.CreateBenchEnvironment(applyFolder));
-    }
+    public void Apply(string diffFile) => ApplyWith(diffFile);
 
-    // Git keeps a link of a diff as a link in its index, also where the disk holds it as a plain file.
     public IReadOnlySet<string> ApplyAndListLinks(string diffFile)
     {
-        Apply(diffFile);
-        using TemporaryFolder indexFolder = TemporaryFolder.Create("apply-index");
-        string diff = Path.Combine(indexFolder.Path, "applied.diff");
-        CopyWithLf(source: diffFile, target: diff);
-        Git.Run(Root, GitEnvironment, "apply", "--cached", "--whitespace=nowarn", diff);
+        ApplyWith(diffFile, "--index");
         return Git.Run(Root, GitEnvironment, "ls-files", "--stage", "-z")
             .Split('\0', StringSplitOptions.RemoveEmptyEntries)
             .Where(entry => entry.StartsWith("120000 ", StringComparison.Ordinal))
@@ -290,12 +277,24 @@ public sealed class Workspace
         string diffFile,
         string root,
         string scratchFolder,
-        IReadOnlyDictionary<string, string> environment)
+        IReadOnlyDictionary<string, string> environment,
+        params string[] options)
     {
         string diff = Path.Combine(scratchFolder, "applied.diff");
         CopyWithLf(source: diffFile, target: diff);
-        Git.Run(root, environment, "apply", "--whitespace=nowarn", diff);
+        Git.Run(root, environment, ["apply", "--whitespace=nowarn", .. options, diff]);
         File.Delete(diff);
+    }
+
+    private void ApplyWith(string diffFile, params string[] options)
+    {
+        using TemporaryFolder applyFolder = TemporaryFolder.Create("apply");
+        ApplyDiff(
+            diffFile: diffFile,
+            root: Root,
+            scratchFolder: applyFolder.Path,
+            environment: Git.CreateBenchEnvironment(applyFolder),
+            options);
     }
 
     private void AddToIndex(IReadOnlyList<string> files, IReadOnlyDictionary<string, string> environment)
