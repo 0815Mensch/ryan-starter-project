@@ -93,17 +93,23 @@ Open decisions (SFGR-700), each with its default:
 - How a cloud session hands out its files. Default: `--pack` writes `results.zip`, without transcripts and logs, and the session sends that file in the chat (criterion 77).
 - User names and paths in stored files. Default: they stay as they are, and the README lists them for SFGR-695 to remove (criterion 78).
 
+Open decisions (SFGR-261, reports), each with its default:
+- How wide the review leaderboards' tie band is. Default: 0.3 of the score they show, as the other leaderboards take 0.3 of theirs. With 3 repeats of every case that score moves in steps of 0.5, so only equal scores tie and the band tells only with further repeats (criteria 29 and 56).
+- What further repeats change. Default: every figure and leaderboard, but not a tier's pass, where a setup stops, the fallbacks or what a row needs for a rank (criterion 94).
+- Fewer than 3 repeats without `--ticket`. Default: refused in the writing and review tests, as today; the spec test takes any number, as today, and such a row has no rank.
+- The orders of the screen and the finals, which are no test's leaderboard. Default: unchanged, with tokens of counted runs alone (criterion 21) and no detail table.
+
 ## Areas
 
 The acceptance criteria are in these files, with the decisions and assumptions that belong to one area. Every criterion keeps its number across them. They are parts of this one spec: at finalize each is finalized in place.
 
 | Area | Criteria |
 |---|---|
-| [Tickets and running](running.md) | 1 to 12, 47, 59 to 61, 66 to 68 |
+| [Tickets and running](running.md) | 1 to 12, 47, 59 to 61, 66 to 68, 92 to 94 |
 | [Writer with skills](with-skills.md) | 35, 37, 38, 41 |
-| [Reference, judging and report](judging-report.md) | 13 to 16, 57, 58 |
+| [Reference, judging and report](judging-report.md) | 13 to 16, 57, 58, 88 to 91 |
 | [Approved specs and the spec test](spec-test.md) | 48 to 53 |
-| [Review test and spec review test](review-tests.md) | 27 to 29, 34, 54 to 56, 62, 85 |
+| [Review test and spec review test](review-tests.md) | 27 to 29, 34, 54 to 56, 62, 69 to 73, 79 to 87 |
 | [Screen round and finals](wrappers.md) | 18 to 21, 31 to 33, 39, 40 |
 | [Sandbox and builds](sandbox.md) | 22 to 26, 30, 36 |
 | [Records and the campaign](campaign.md) | 42 to 46, 63 to 65, 74 to 78 |
@@ -131,7 +137,7 @@ tools/model-bench/
 
 - A setup is `writer[@level]`, an optional `reviewer[@level]`, the skills with their review method (handoff if none is named; a call refuses a setup without them, criterion 60), and the wrapper of its local roles. A level is an effort (`low` to `max`) or, for a local model, thinking on or off. A missing level is the lowest.
 - A ticket's start is the project plus the repository's build rules plus the ticket's `start.diff`. Grading builds a fresh copy of it with the model's `src/` and the hidden tests.
-- Limits, all changeable: 200 turns and 60 minutes a session, 10 minutes a build; with skills 6 times those turns and 4 times those minutes for a whole run.
+- Limits, all changeable: 200 turns and 60 minutes a session, 10 minutes a build; with skills 6 times those turns and 4 times those minutes for a whole run, though not for a review of a review test (criterion 86).
 - Results are files in `bench-results/` (not committed): one folder per ticket, setup and repeat with the result, the transcripts, the change, the check log and, for a local run, the request log, under `runs/` for sandbox builds, `runs-local/` for builds on the computer and `runs-bwrap/` for builds in bubblewrap. Reports are built from these.
 - Local models are reached through a small proxy of the runner, which sets thinking, counts tokens and refuses the one API that cuts long prompts silently. Ollama stays on Windows; only the proxy talks to it.
 - Score rubric, against a solution you would accept unchanged: 5 as good or better; 4 small style or naming gaps; 3 works but clearly harder to maintain or untested edges, or an unasked extra that leaves the asked and the existing behavior unchanged; 2 a defect the tests missed while the ticket is still largely solved, or an unasked extra that changes the asked or the existing behavior where a caller can see it; 1 does not solve the ticket or breaks something else. Where a change fits more than one score, the worst fault sets the score: give the lower one. Code that the ticket's solution needs is no extra. Style means fitting the surrounding code in the files shown; a different correct design scores the same.

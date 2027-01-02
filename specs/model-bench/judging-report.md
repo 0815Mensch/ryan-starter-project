@@ -7,6 +7,7 @@ Part of the [model-bench spec](spec.md): the reference, the judge, the report an
 - The judge is not told which change is the reference. It scores every change, the reference too, against a solution it would accept unchanged (29 Dec 2026, SFGR-560).
 - The writing test and the code review test each have an ordered leaderboard too, like the spec test and the spec review test (31 Dec 2026, SFGR-620). The code review one is ordered as the spec review one; the writing one as the wrappers are (criterion 21), as far as that applies. Winners, screen and finals stay as they are.
 - "The writing leaderboard orders by counted runs, then the judge's blind score, then fewer tokens." "Scores within 0.3 of the best score of a tie group count as a tie." The other leaderboards and the screen order stay (1 Jan 2027, SFGR-685; the spec test's leaderboard took the same tie rule with SFGR-704). It replaces the writing leaderboard's order of the decision above.
+- The four tests report and count alike (2 Jan 2027, SFGR-261): the review leaderboards take the same tie band, which replaces "The other leaderboards ... stay" above for them; every test's report shows the local-model details, the minutes, the judge and one line per run; the spec leaderboard does not wait for scores that count as zero; a leaderboard's tokens are the average over all runs, failed ones included; every test counts more than 3 repeats; and a review of a review test has one session's limits and no subagent tool.
 
 ## Assumptions, for the owner to change
 
@@ -30,4 +31,11 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 
 ### Writing leaderboard
 Number 57 follows criterion 56.
-- [ ] 57. Given the report, then one leaderboard of the writing test shows one row per setup with skills and place, ordered by counted runs of repeats 1 to 3 (passed and followed the workflow), then by the judge's blind code score (criterion 14), the mean over the counted runs, where scores within 0.3 of the best score of a tie group tie, then by fewer tokens over the counted runs. It shows that score. A setup whose ladder is not finished, or with a counted run not yet scored, has no rank and stands below the ranked ones, by counted runs, then fewer tokens. Only where a fallback ran (criterion 61), its runs without skills stand apart, in no order and without a rank. It names no winner and changes no recorded winner, screen order or finals.
+- [ ] 57. Given the report, then one leaderboard of the writing test shows one row per setup with skills and place, ordered by counted runs (passed and followed the workflow; criteria 93 and 94), then by the judge's blind code score (criterion 14), the mean over the counted runs, where scores within 0.3 of the best score of a tie group tie, then by fewer tokens per run (criterion 91). It shows that score. A setup whose ladder is not finished, or with a counted run not yet scored, has no rank and stands below the ranked ones, by counted runs, then fewer tokens per run. Only where a fallback ran (criterion 61), its runs without skills stand apart, in no order and without a rank. It names no winner and changes no recorded winner, screen order or finals.
+
+### Every test's report
+Numbers 88 to 91 follow criterion 87 (SFGR-261).
+- [ ] 88. Given the report, then the part of each of the four tests that has a run or review of a local model shows the local-model details of criterion 64 and names each one with a refused prompt.
+- [ ] 89. Given the report, then in the part of each of the four tests each row of a setup's table shows the mean minutes of a run or review (criterion 65) and the models that scored or judged it, `none` while nothing is.
+- [ ] 90. Given the report, then the part of each of the four tests has a detail table with one line per run or review: setup, ticket (and case), run number, result, score (of a review its points), minutes, tokens, judge, build place and key.
+- [ ] 91. Given the report, then the token figure of each test's leaderboard is the average over all its runs or reviews, failed ones included.
