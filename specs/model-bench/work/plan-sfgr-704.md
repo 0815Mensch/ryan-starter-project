@@ -5,10 +5,10 @@
 **Design:**
 
 - Last line: `WorkerInstructions` replaces the sentence of the copy's `AGENTS.md`; the brief and the reply reader stay.
-- Fix review: one fixed sentence, in the handoff `Reviews` text and in the prompt after a review. No runner enforcement: criterion 41 already counts a skipped `fix` pass as not followed.
+- Fix review: the runner enforces it in `HandoffLoop`, no instruction changes. It compares the handed over files with those reviewed (`Workspace.HasSameFilesAs`), and builds the demanded review as for a local writer, which does not depend on the writer's commits.
 - Approval: one fixed sentence. The runner adds it to the reviewer prompts it builds for an approved spec; a continuous writing brief asks its writer to add it (`<APPROVAL LINE>` in `writer-skills.md`).
 - Reason: `judge.md` asks for `<letter>: <1-5> - <sentence>`; only the code judge reads that form; `Score.Reason`.
-- Git error: the cause is that `.git/config` is a mount of its own, which git cannot rename over. A session with skills sees `<work folder>/session.git` mounted as the copy's `.git`: a copy made before its first session. Hooks and `commondir` stay mounted read-only from the copy's own `.git`; its config is not mounted. After each session the copy's `.git` takes the history of `session.git` with `GitHistory.Replace`, which leaves settings and hooks. Host-side git and reviewers keep reading the copy's `.git`.
+- Git error: the cause is that `.git/config` is a mount of its own, which git cannot rename over. A session with skills sees `<work folder>/session.git` mounted as the copy's `.git`: a copy made before its first session. Hooks and `commondir` stay mounted read-only from the copy's own `.git`; its config is not mounted. After each session the copy's `.git` takes the history of `session.git` with `GitHistory.Replace`, which leaves settings and hooks; it now also removes the folders it empties below the top ones, so branch `a` can follow a deleted `a/b`. Host-side git and reviewers keep reading the copy's `.git`.
   - Not chosen: a writable config of the copy itself (loses the guard against a git outside the sandbox); no `push -u` in the instructions (a model still types it, and `branch -d` writes the config too).
 
 **Slices:**
@@ -21,7 +21,7 @@
 
 **Files** (all under `tools/model-bench/`):
 
-- `ModelBench/Running/`: `WorkerInstructions.cs`, `WriterBrief.cs`, `HandoffPrompts.cs`, `HandoffLoop.cs`, `ChainReview.cs`, `RoleSession.cs`; `writer-skills.md`
+- `ModelBench/Running/`: `WorkerInstructions.cs`, `WriterBrief.cs`, `HandoffPrompts.cs`, `HandoffLoop.cs`, `ChainReview.cs`, `RoleSession.cs`; `ModelBench/Judging/WorkflowFollowed.cs` (the pass limit); `writer-skills.md`
 - `ModelBench/Judging/`: `ScoringGroup.cs`, `JudgeCalls.cs`, `Judge.cs`, `SpecJudge.cs`, `Score.cs`, `ScoreStore.cs`; `judge.md`
 - `ModelBench/Bubblewrap/`: `SharedFolders.cs`, `RepositorySettings.cs`, `BubblewrapCommand.cs`, `BubblewrapCheck.cs`, `find-openings.sh`; `ModelBench/Copies/GitHistory.cs`, `Workspace.cs`; `ModelBench/Guard/ShellWrapper.cs`; `README.md`
 - Existing tests: `WorkerInstructionsTests`, `SkilledBriefTests`, `WriterBriefTests`, `HandoffLoopTests`, `SpecRunTests`, `ReviewTestTests`, `JudgeTests`, `SpecJudgeTests`, `BubblewrapSkillsTests`, `BubblewrapSkillsCheckTests`
@@ -29,7 +29,7 @@
 **Steps** (each test seen failing first):
 
 - [ ] Test `Assert_the_real_agents_file_asks_for_no_reply_of_its_own`: the stripped real file holds no `READY <PR URL>` and holds the new sentence; a file without the sentence, or with it twice, fails loudly. Code.
-- [ ] Test: the handoff brief and the prompt after a review ask for the `fix` review of a word-for-word fix. Code.
+- [ ] Test: after a review that was not clean, a writer that changed a file and replies `READY` or asks another kind gets a `fix` review first; one that changed nothing, asked for `fix`, replied `BLOCKED` or is at 5 passes gets none; the stored reply is the writer's. Code.
 - [ ] Test: the reviewer prompts of a handoff and of the review test say `The spec is approved.`; those of the spec test, the spec review test and the reference spec do not; only a continuous writing brief asks for the line. Code.
 - [ ] Test: the code judge's reason is stored; an answer without a reason stores nothing; the spec judge still reads the bare form. Code.
 - [ ] Test (bubblewrap): `git push -u`, `git checkout -b x origin/x`, `git branch -d` and `git branch -m` print no `could not write config file`; the copy's `.git/config` is unchanged; commits made inside are in the copy's `.git` after the session; the check before a session finds the copy's own `.git` mounted in place of the session's. Code.

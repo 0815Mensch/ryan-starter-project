@@ -640,7 +640,6 @@ The text of the Reviews line:
       - the spec's path,
       - and the git range, the plan's path for a plan review or `none` for a spec review.
   - Another session reviews, and a fresh one takes over with the findings.
-  - The fix of a Critical or Important finding gets a `fix` review, also when applied word for word as proposed, whatever a skill says.
   - If the trial (Task 44) shows that a model follows `reviewing-work` over this line, the runner writes the same override into the `reviewing-work` skill of the copy it makes for a handoff, and that wrapper is tried once more.
   - From then on every handoff run of that wrapper, with every model, has the override in its copy, and it is part of their key (criterion 11); runs of the trial that are still current count as screen runs.
   - Whatever the second try shows, the wrapper goes on to the screen: there its runs are judged by criterion 41 like every run, so a run that does not follow counts as not followed, and nothing waits for the trial to succeed.
@@ -661,16 +660,20 @@ Reviewers without skills are untouched: the bench review prompt and its verdict 
 - starts a fresh reviewer session, on the setup's reviewer or else the writer's model and level, with the prompt `reviewing-work` gives a review subagent, which the runner builds from the line's three parts: `Read .claude/skills/review-pass/SKILL.md and follow it. Kind: <kind>. Spec: <spec path>. Range: <range>.`, without a range for `spec`, and for `fix` with `Findings:` and the last review's text.
   - Where `reviewing-work` asks for `Push output:`, it names a file in the reviewer's temporary folder with the result of the check the runner ran itself on the handed over copy, as for criterion 7.
   - The prompt ends with the sentence a continuous writer adds: there is no pull request and no CI here.
-  - Before it stands `The spec is approved.`, except in a run of the spec test.
+  - Before it stands `The spec is approved.`, except where the spec is under review: the spec test, the spec review test and the reference spec.
   - Nothing else of the writer's words goes in.
 - gives it its own work folder with a duplicate of the writer's copy and `origin` as they are, history included, instruction files as in the start, made by copying plain files (the runner runs no git there).
   - A Claude reviewer of a local writer's work instead gets the copy as criterion 25 makes it, with the change as one commit, and the runner puts that commit in place of a git range.
   - For a `fix` review the copy has a commit of the files as the last review saw them and on it one with the files now, and the range is from the first to the second.
   - A plan's path and `none` stay as they are.
-- starts after it a fresh writer session in the writer's work folder, its temporary folder kept, with the brief and then: a session before it stopped for a `<kind>` review, the findings follow (the reviewer's final text, whole), handle them as `reviewing-work` says and go on with the work, and that the fix of a Critical or Important finding gets a `fix` review (criterion 35);
+- starts after it a fresh writer session in the writer's work folder, its temporary folder kept, with the brief and then: a session before it stopped for a `<kind>` review, the findings follow (the reviewer's final text, whole), handle them as `reviewing-work` says and go on with the work;
   - `next.md` in the temporary folder, the git log and the files say where it stands.
+- runs the `fix` review itself, before anything else, when a review was not clean, a file of the copy changed in the writer session after it and that session's reply is `READY` or a `REVIEW` of another kind:
+  - so the fix of a Critical or Important finding always gets its `fix` review, also when applied word for word as proposed;
+  - its prompt and copy are those of a `fix` review of a local writer (one commit with the files as reviewed, one with the files now);
+  - not past the review's 5 passes, and the reply stored stays the writer's.
 
-This repeats until the writer's reply is no `REVIEW` or a cap of criterion 10 is reached. A review with no final text ends the run, which is graded as it stands. No session of a handoff has a subagent tool. A usage limit or lost connection in any of these sessions repeats the whole run (criterion 9).
+This repeats until the writer's reply is no `REVIEW` and no `fix` review is due, or a cap of criterion 10 is reached. A review with no final text ends the run, which is graded as it stands. No session of a handoff has a subagent tool. A usage limit or lost connection in any of these sessions repeats the whole run (criterion 9).
 
 **38.** Given a setup with skills and a continuous worker, then one writer session does all of the work, with the subagents of criterion 4, or of criterion 32 for a local model; they run on the writer's model. It is refused for a wrapper without subagents and for a setup with a separate reviewer.
 
@@ -695,7 +698,7 @@ This repeats until the writer's reply is no `REVIEW` or a cap of criterion 10 is
   - A review is finished when it ended clean or had 5 passes or more. Ended clean: no pass of it is left "Not clean", that is, its last `fix` pass and every pass after it are clean, or, without a `fix` pass, each of its passes is.
   - A pass is clean when its verdict line says so. A pass without a readable verdict is not clean.
 - **The limit.** A run whose last reply is `BLOCKED` and whose last review had 5 passes or more and is not clean stopped at the limit, as `reviewing-work` asks. It needs only those reviews of its size that come up to that one, in the order `plan`, `combined` or the code review, `final`; a small change needs no `plan`, and a run stopped at its first `combined` review needs no second. So a fifth pass that is not clean never makes a run not followed (SFGR-618).
-- **Not seen.** A fix applied word for word needs no `fix` pass (`reviewing-work`), but the runner cannot tell it from another fix: a review left "Not clean" that way is not finished. In a handoff the writer is asked for the `fix` pass all the same (criterion 35).
+- **Not seen.** A fix applied word for word needs no `fix` pass (`reviewing-work`), but the runner cannot tell it from another fix: a review left "Not clean" that way is not finished. In a handoff the runner runs that pass itself (criterion 37).
 
 It changes no grade: passed stays criterion 6, and the ladder counts passed. A ranking with skills (criteria 21 and 40) counts only runs that passed and followed; every report with skills shows passed but not followed in a column of its own. The one-ticket trial judges its handoff runs by this flag.
 
