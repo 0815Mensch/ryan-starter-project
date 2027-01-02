@@ -45,7 +45,7 @@ diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedS
 index b55a6b8..b6255b0 100644
 --- a/tests/Toolshed.Tests/ShedStoreTests.cs
 +++ b/tests/Toolshed.Tests/ShedStoreTests.cs
-@@ -39,7 +39,14 @@ public sealed class ShedStoreTests : IDisposable
+@@ -39,7 +39,16 @@ public sealed class ShedStoreTests : IDisposable
      {
          ShedStore store = new ShedStore(_path);
  
@@ -57,7 +57,9 @@ index b55a6b8..b6255b0 100644
 +            Due: LendingFixture.StartDay.AddDays(LoanRegister.LoanDays),
 +            State: new ReturnState.Open());
 +
-+        store.Save(new ShedState(Tools: [], Members: [LendingFixture.Cleo], Loans: [loan]));
++        Tool drill = new Tool(Id: LendingFixture.DrillId, Name: "Cordless Drill");
++
++        store.Save(new ShedState(Tools: [drill], Members: [LendingFixture.Cleo], Loans: [loan]));
          ShedState loaded = store.Load();
  
          Member cleo = Assert.Single(loaded.Members);
