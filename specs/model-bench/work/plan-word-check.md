@@ -23,7 +23,7 @@ Criteria 86 to 92 of [with-skills.md](../with-skills.md), "Word-for-word fix che
 - Change: `tests/Starter.Tests/Starter.Tests.csproj`, `ModelBench.csproj`, `Running/HandoffLoop.cs`, `Running/RunRecord.cs`, `Running/ReviewVerdicts.cs`, `Judging/WorkflowFollowed.cs`, `.claude/skills/reviewing-work/SKILL.md`, `.claude/skills/review-pass/SKILL.md`.
 - Existing tests: `ModelBench.Tests/HandoffFixReviewTests.cs`, `HandoffLoopTests.cs`.
 - Not changed, because pull request 337 changes it: `tools/model-bench/README.md`.
-- Not changed, outside the ticket's files, named in the PR: `.claude/skills/spec-driven-development/SKILL.md` ("unless applied word for word"), `SkillCopy.Paths` with `.githooks/select-tests.sh` (a benchmark copy holds no `tools/fix-check`).
+- Not changed, outside the ticket's files, named in the PR: `.claude/skills/spec-driven-development/SKILL.md` ("unless applied word for word"), and `.githooks/select-tests.sh`: its `model-bench` inputs do not list `tools/fix-check`, so a later change to only the script skips the runner's tests, and `SkillCopy.Paths` cannot gain that folder (`BenchTestSelectionTests`), so a benchmark copy holds no script.
 
 **Steps**
 

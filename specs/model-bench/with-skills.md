@@ -16,8 +16,10 @@ Part of the [model-bench spec](spec.md): the writer and the reviews with skills,
 
 ## Assumptions, for the owner to change
 
-- A `diff` block starts with `--- <path from the repository root>`; each further line is unchanged (a space or nothing), removed (`-`) or added (`+`). Lines compare exactly, indentation included.
-- Every Critical and Important finding needs a block, and every block is applied, one of a Minor finding too.
+- A `diff` block starts with `--- <path from the repository root>`; each further line is unchanged (a leading space, or an empty line), removed (`-`) or added (`+`). Lines compare exactly, indentation included. A block belongs to the finding line it follows. A block without a `-` or `+` line, or without an unchanged or removed line, is malformed.
+- Every Critical and Important finding needs a block of its own, and every block of a reply given to the check is applied, one of a Minor finding too.
+- A session gives the script every reply of the passes on the reviewed commit. In a handoff the runner gives it the replies that were not clean.
+- A benchmark copy does not hold the script: a writer there cannot confirm a fix, so it asks for the `fix` review.
 - The runner confirms a fix in handoff runs only. In a continuous run it does not have the review's text together with the change made after it, so it confirms none, which is the "no" of the rule.
 - With skills, the turn and time caps hold for a whole run, all its sessions and subagents together, for every model: 6 times the turn cap and 4 times the session time, the same for both review methods.
 - A wrapper with subagents runs both review methods, the continuous worker in the finals only; one without runs the handoff only. A Claude model in Claude Code runs both. A setup with a separate reviewer uses the handoff.
@@ -52,8 +54,8 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 
 - [ ] 86. Given a fix that is every `diff` block of the reviews applied to the reviewed commit, and nothing else, then the script says it is word for word.
 - [ ] 87. Given a fix with a changed word, an extra line, a block applied only in part, a block left out, or a change in a file no block names, then the script says no. Code a review quotes outside a `diff` block counts for nothing.
-- [ ] 88. Given a block whose old text (its unchanged and removed lines) is not in its file exactly once, or overlaps another block's, then the script says no.
-- [ ] 89. Given a change that creates, deletes or renames a file, changes a file's mode or changes nothing, then the script says no. It also says no when a Critical or Important finding has no block, when a review lacks its findings or verdict or has a findings line that is no finding, when a block is malformed, and when it cannot read the change or the review.
+- [ ] 88. Given a block whose old text (its unchanged and removed lines) is not in its file, as whole consecutive lines, exactly once, or overlaps another block's, then the script says no.
+- [ ] 89. Given a change that creates, deletes or renames a file, changes a file's mode or changes nothing, then the script says no. It also says no when a Critical or Important finding has no block, when a review lacks its findings or verdict or has a findings line that is neither a finding nor `none`, when a block is malformed, and when it cannot read the change or the review.
 - [ ] 90. Given a handoff run in which the writer's change after a review that was not clean is word for word and the writer asks for no `fix` review, then the runner runs none and counts that review as finished. For any other change it runs the `fix` review itself where criterion 37 asks for one.
 - [ ] 91. Given a continuous run, then the runner confirms no fix: a review under 5 passes left not clean without a `fix` pass is not finished.
 - [ ] 92. Given a session that reads `reviewing-work`, then it learns that a fix skips its `fix` pass only when the script confirms it, and how to start the script on the reviewer's reply, unchanged; given a reviewer that reads `review-pass`, then it learns to write a fix it can give exactly as a `diff` block.
