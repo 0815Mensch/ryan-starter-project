@@ -37,7 +37,7 @@ public sealed class HomeFolderTests : IDisposable
     {
         LinkOrSkip.CreateFolderLink(Home, _outside.Path);
 
-        HomeFolder.Open(CreateRequest(resumeId));
+        HomeFolder.EmptyUnlessResumed(CreateRequest(resumeId));
 
         Assert.Null(new DirectoryInfo(Home).LinkTarget);
         Assert.Empty(Directory.EnumerateFileSystemEntries(Home));
@@ -50,7 +50,7 @@ public sealed class HomeFolderTests : IDisposable
         TestFile.Write(Path.Combine(Home, Conversation), "earlier");
         LinkOrSkip.CreateFolderLink(Path.Combine(Home, "chest"), _outside.Path);
 
-        string opened = HomeFolder.Open(CreateRequest(resumeId: ""));
+        string opened = HomeFolder.EmptyUnlessResumed(CreateRequest(resumeId: ""));
 
         Assert.Equal(Home, opened);
         Assert.Empty(Directory.EnumerateFileSystemEntries(Home));
@@ -143,7 +143,8 @@ public sealed class HomeFolderTests : IDisposable
     {
         SessionRequest request = CreateRequest(resumeId) with { Skills = skills, Wrapper = Wrapper.OpenCode };
         IWrapperLaunch launch = skills == SkillSet.None ? new OpenCodeLaunch() : new OpenCodeSkillsLaunch();
-        launch.Prepare(request, HomeFolder.Open(request));
+        string home = HomeFolder.EmptyUnlessResumed(request);
+        launch.Prepare(request, home);
     }
 
     private SessionRequest CreateRequest(string resumeId) =>

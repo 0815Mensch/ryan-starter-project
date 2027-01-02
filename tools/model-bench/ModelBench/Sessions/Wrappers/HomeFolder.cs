@@ -9,7 +9,7 @@ public static class HomeFolder
 
     public static string Locate(string workFolder) => Path.Combine(workFolder, "home");
 
-    public static string Open(SessionRequest request)
+    public static string EmptyUnlessResumed(SessionRequest request)
     {
         string home = Locate(request.WorkFolder);
         SharedCopy.ReplaceUnlessFolder(home);

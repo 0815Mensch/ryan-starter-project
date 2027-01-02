@@ -10,7 +10,8 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
     public async Task<SessionRun> RunAsync(SessionRequest request)
     {
         IWrapperLaunch launch = FindLaunch(request);
-        ProcessRequest command = launch.Prepare(request, HomeFolder.Open(request));
+        string homeFolder = HomeFolder.EmptyUnlessResumed(request);
+        ProcessRequest command = launch.Prepare(request, homeFolder);
         ProxySettings settings = new ProxySettings(
             services.ServerAddress,
             request.Model,

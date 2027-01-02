@@ -1,6 +1,7 @@
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sandbox;
+using ModelBench.Sessions.Wrappers;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -48,6 +49,23 @@ public sealed partial class LocalSessionsTests
         Assert.Contains("deleted file mode 100644", change, StringComparison.Ordinal);
         Assert.DoesNotContain(secret, change, StringComparison.Ordinal);
         Assert.True(File.Exists(Path.Combine(outside.Path, "secret.txt")), "The runner deleted through the link.");
+    }
+
+    [Theory]
+    [InlineData("copy")]
+    [InlineData("home")]
+    [InlineData("tmp")]
+    public async Task Assert_removing_the_traps_replaces_a_link_to_a_folder_of_the_computer(string folder)
+    {
+        using TemporaryFolder work = TemporaryFolder.Create("test-traps");
+        using TemporaryFolder outside = TemporaryFolder.Create("test-outside");
+        string shared = Path.Combine(work.Path, folder);
+        LinkOrSkip.CreateFolderLink(shared, outside.Path);
+
+        await SharedCopy.RemoveTrapsAsync(work.Path);
+
+        Assert.Null(new DirectoryInfo(shared).LinkTarget);
+        Assert.True(Directory.Exists(shared), "The folder is gone.");
     }
 
     [Theory]
