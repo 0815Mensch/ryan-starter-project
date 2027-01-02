@@ -1,1 +1,1 @@
-Contradiction: a member who borrows the same tool again is not charged for the new late loan, though the ticket says the new loan is charged too.
+Contradiction: a member already charged a late fee for a tool is not charged for a later late loan of it, though the ticket says the new loan is charged too.
