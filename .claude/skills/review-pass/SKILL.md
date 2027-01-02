@@ -36,6 +36,7 @@ Ask what the user would notice. Do not ask for behavior, checks or tests beyond 
 Answer in this form and nothing else:
 
 Findings: one line each: severity, file:line or section, what is wrong, why it matters, how to fix it. Write "none" if there are none.
+Where you can give a finding's fix exactly, put it in a `diff` block right under that finding: first line `--- <path from the repo root>`, then the lines to replace with `-`, the new ones with `+`, and unchanged lines, starting with a space, until the old text stands only once in the file. Copy lines exactly. Use a `diff` block for nothing else.
 
 Branches and loops (kinds code, combined and fix): one line each for every `if`, `else`, loop (`for`, `foreach`, `while`, `do`) the diff adds, test methods and test helpers included: file:line, what it is, then "kept: <reason>" or the number of the finding. Write "none" if the diff adds none.
 
