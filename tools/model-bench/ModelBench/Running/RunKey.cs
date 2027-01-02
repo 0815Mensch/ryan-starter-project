@@ -124,7 +124,6 @@ public sealed record RunKey(string Ticket, string Shared)
             Content: Encode(file)));
     }
 
-    // CR LF counts as LF, as in the copy a model works in, so the checkout's line endings are no part of a key.
     // Latin-1 gives every byte back as it was.
     private static string Encode(string file)
     {
