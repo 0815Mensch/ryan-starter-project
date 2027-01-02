@@ -46,13 +46,17 @@ internal sealed class ProxyFixture : IAsyncDisposable
     public static Task<ProxyFixture> StartAsync(params MockAnswer[] answers) =>
         StartAsync(new ProxyStart { Answers = answers });
 
-    public async Task<ProxyAnswer> PostAsync(string path, string body)
+    public Task<ProxyAnswer> PostAsync(string path, string body) =>
+        SendAsync(new HttpRequestMessage(HttpMethod.Post, path), body);
+
+    public Task<ProxyAnswer> PostInChunksAsync(string path, string body) =>
+        SendAsync(new HttpRequestMessage(HttpMethod.Post, path) { Headers = { TransferEncodingChunked = true } }, body);
+
+    private async Task<ProxyAnswer> SendAsync(HttpRequestMessage request, string body)
     {
-        using StringContent content = new StringContent(body, Encoding.UTF8, "application/json");
-        using HttpResponseMessage response = await _client.PostAsync(
-            path,
-            content,
-            TestContext.Current.CancellationToken);
+        using HttpRequestMessage sent = request;
+        sent.Content = new StringContent(body, Encoding.UTF8, "application/json");
+        using HttpResponseMessage response = await _client.SendAsync(sent, TestContext.Current.CancellationToken);
         return new ProxyAnswer(
             (int)response.StatusCode,
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));

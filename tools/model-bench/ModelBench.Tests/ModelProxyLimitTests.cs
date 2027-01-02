@@ -66,12 +66,13 @@ public sealed class ModelProxyLimitTests
     {
         string large = ProxyFixture.MessagesCall.PadRight(ProxySettings.LargeRequestBytes + 1);
         await using ProxyFixture fixture = await ProxyFixture.StartAsync(
-            new ProxyStart { Answers = [new NoAnswer(), new NoAnswer(), new NoAnswer()] });
+            new ProxyStart { Answers = [.. Enumerable.Repeat(new NoAnswer(), 4)] });
 
         List<Task<ProxyAnswer>> waiting =
         [
             fixture.PostAsync(ProxyFixture.Messages, large),
             fixture.PostAsync(ProxyFixture.Messages, large),
+            fixture.PostInChunksAsync(ProxyFixture.Messages, large),
             fixture.PostAsync(ProxyFixture.Messages, ProxyFixture.MessagesCall),
         ];
         await Wait.PollAsync(() => fixture.Server.Requests.Count >= 2);

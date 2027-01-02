@@ -14,14 +14,19 @@ public sealed record ShownChange(CodeChange Change, string Text) : IScoredText
 
     public static ShownChange Of(RepositoryFiles files, Ticket ticket, CodeChange change)
     {
-        string[] blocks = change.IsTooLong
-            ? []
-            : [change.Text.TrimEnd(), .. ShowTouchedFiles(files, ticket, change)];
-        string text = JoinBlocks(blocks);
-        return change.IsTooLong || ScoredSize.IsTooLong(text)
-            ? throw new InvalidOperationException($"A change of {ticket.Name} is too long for the judge.")
+        if (change.IsTooLong)
+        {
+            throw CreateTooLong(ticket);
+        }
+
+        string text = JoinBlocks([change.Text.TrimEnd(), .. ShowTouchedFiles(files, ticket, change)]);
+        return ScoredSize.IsTooLong(text)
+            ? throw CreateTooLong(ticket)
             : new ShownChange(Change: change, Text: text);
     }
+
+    private static InvalidOperationException CreateTooLong(Ticket ticket) =>
+        new InvalidOperationException($"A change of {ticket.Name} is too long for the judge.");
 
     private static string[] ShowTouchedFiles(RepositoryFiles files, Ticket ticket, CodeChange change)
     {

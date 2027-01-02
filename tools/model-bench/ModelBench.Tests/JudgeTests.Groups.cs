@@ -73,6 +73,18 @@ public sealed partial class JudgeTests
             StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Assert_a_prompt_no_model_can_read_is_not_sent()
+    {
+        const int justFits = 2_096_800;
+        _scoring.AddRun(MockScoring.CreateDiffWorth(4, new string('a', justFits)));
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        Assert.Equal(new Judged(Scored: 0, UnreadableGroups: 3), result);
+        Assert.Empty(_scoring.Sessions.Requests);
+    }
+
     [Theory]
     [InlineData(2_200_000)]
     [InlineData(5_000_000)]
