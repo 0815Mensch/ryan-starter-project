@@ -6,6 +6,8 @@ namespace ModelBench.Tests;
 
 public sealed partial class JudgeTests
 {
+    private const int HalfOfWhatItTakesInThePrompt = 60_000;
+
     [Fact]
     public async Task Assert_groups_have_at_most_4_and_always_the_reference()
     {
@@ -29,10 +31,10 @@ public sealed partial class JudgeTests
     [Fact]
     public async Task Assert_large_changes_share_a_group_only_up_to_the_size_limit()
     {
-        // Each takes its size twice in the prompt: as an added line and in the file as it is then.
         foreach (int number in Enumerable.Range(1, 3))
         {
-            _scoring.AddRun(MockScoring.CreateDiffWorth(3, $"change {number} {new string('a', 60_000)}"));
+            string name = $"change {number} {new string('a', HalfOfWhatItTakesInThePrompt)}";
+            _scoring.AddRun(MockScoring.CreateDiffWorth(3, name));
         }
 
         string largest = MockScoring.CreateDiffWorth(4, new string('a', 300_000));
@@ -71,16 +73,22 @@ public sealed partial class JudgeTests
             StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Assert_a_prompt_no_model_can_read_is_not_sent()
+    [Theory]
+    [InlineData(2_200_000)]
+    [InlineData(5_000_000)]
+    public async Task Assert_a_change_no_model_can_read_is_put_into_no_group(int length)
     {
-        _scoring.AddRun(MockScoring.CreateDiffWorth(4, new string('a', 2_200_000)));
+        _scoring.AddRun(MockScoring.CreateDiffWorth(4, new string('a', length)));
         _scoring.AddRun(Rough);
 
         JudgeResult result = await _scoring.JudgeAsync();
 
-        Assert.Equal(new Judged(Scored: 6, UnreadableGroups: 3), result);
+        Assert.Equal(new Judged(Scored: 6, UnreadableGroups: 1), result);
         Assert.Equal(3, _scoring.Sessions.Requests.Count);
+        Assert.Contains(
+            $"A change of {MockRepository.TicketName} is too long for the judge.",
+            _scoring.Output.ToString(),
+            StringComparison.Ordinal);
     }
 
     [Fact]

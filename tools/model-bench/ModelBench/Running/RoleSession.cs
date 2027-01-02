@@ -95,7 +95,6 @@ public sealed class RoleSession(
             place.Workspace.WorkFolder,
             place.Wrapper);
 
-    // A broken or waiting session keeps its end: it is no fault of the model.
     private static SessionOutcome LimitSize(SessionOutcome outcome, bool isTooLarge) =>
         isTooLarge && outcome is Completed or ModelFailed { Reason: not FailReason.DiskFull }
             ? new ModelFailed(FailReason.SizeLimit)

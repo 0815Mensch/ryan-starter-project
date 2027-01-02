@@ -61,7 +61,6 @@ public static partial class ReplyLine
         && !path.Contains(':', StringComparison.Ordinal)
         && !path.Split(Separators).Contains("..");
 
-    // Each pattern has one way to match, as a model writes the line: it may be very long.
     [GeneratedRegex(
         @"\AREVIEW([\s*_`]*:)?[\s*_`]+(?<kind>[a-z]+)[\s`]*;[\s`]*(?<spec>[^\s;`]+)[\s`]*;"
         + @"[\s`]*(?<range>[^\s;`]+)\z",

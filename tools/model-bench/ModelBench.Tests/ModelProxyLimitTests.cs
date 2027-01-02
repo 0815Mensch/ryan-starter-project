@@ -9,7 +9,7 @@ namespace ModelBench.Tests;
 
 public sealed class ModelProxyLimitTests
 {
-    private const string HeadersOnly = "POST /v1/messages HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1000\r\n\r\n";
+    private const string PostLine = "POST /v1/messages HTTP/1.1\r\nHost: localhost\r\n";
 
     private const int MoreThanAtOnce = ProxySettings.RequestsAtOnce + 2;
 
@@ -35,16 +35,50 @@ public sealed class ModelProxyLimitTests
     {
         await using ProxyFixture fixture = await ProxyFixture.StartAsync(new ProxyStart { Cap = new AtMost(0) });
         using TcpClient client = await ConnectAsync(fixture);
-        await client.GetStream().WriteAsync(
-            Encoding.ASCII.GetBytes(HeadersOnly),
-            TestContext.Current.CancellationToken);
 
-        using StreamReader reader = new StreamReader(client.GetStream());
-        string? status = await reader.ReadLineAsync(TestContext.Current.CancellationToken)
-            .AsTask()
-            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await SendAsync(client, $"{PostLine}Content-Length: 1000\r\n\r\n");
+        string? status = await ReadStatusAsync(client);
 
         Assert.Equal("HTTP/1.1 400 Bad Request", status);
+    }
+
+    [Fact]
+    public async Task Assert_requests_whose_bodies_arrive_at_the_same_time_do_not_pass_the_cap()
+    {
+        await using ProxyFixture fixture = await ProxyFixture.StartAsync(new ProxyStart { Cap = new AtMost(1) });
+        using TcpClient first = await ConnectAsync(fixture);
+        using TcpClient second = await ConnectAsync(fixture);
+        string headers = $"{PostLine}Content-Length: {ProxyFixture.MessagesCall.Length}\r\n\r\n";
+        await SendAsync(first, headers);
+        await SendAsync(second, headers);
+        await Task.Delay(TimeToArrive, TestContext.Current.CancellationToken);
+
+        await SendAsync(first, ProxyFixture.MessagesCall);
+        await SendAsync(second, ProxyFixture.MessagesCall);
+        string?[] statuses = [await ReadStatusAsync(first), await ReadStatusAsync(second)];
+
+        Assert.Equal(["HTTP/1.1 200 OK", "HTTP/1.1 400 Bad Request"], statuses.Order(StringComparer.Ordinal));
+        Assert.Single(fixture.Server.Requests);
+    }
+
+    [Fact]
+    public async Task Assert_only_one_large_request_is_read_and_passed_on_at_once()
+    {
+        string large = ProxyFixture.MessagesCall.PadRight(ProxySettings.LargeRequestBytes + 1);
+        await using ProxyFixture fixture = await ProxyFixture.StartAsync(
+            new ProxyStart { Answers = [new NoAnswer(), new NoAnswer(), new NoAnswer()] });
+
+        List<Task<ProxyAnswer>> waiting =
+        [
+            fixture.PostAsync(ProxyFixture.Messages, large),
+            fixture.PostAsync(ProxyFixture.Messages, large),
+            fixture.PostAsync(ProxyFixture.Messages, ProxyFixture.MessagesCall),
+        ];
+        await Wait.PollAsync(() => fixture.Server.Requests.Count >= 2);
+        await Task.Delay(TimeToArrive, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, fixture.Server.Requests.Count);
+        Assert.DoesNotContain(waiting, request => request.IsCompleted);
     }
 
     [Fact]
@@ -75,12 +109,13 @@ public sealed class ModelProxyLimitTests
             for (int number = 0; number < ProxySettings.MaxConnections; number++)
             {
                 open.Add(await ConnectAsync(fixture));
+                // The proxy counts a connection only some time after it was made.
+                Assert.Equal("HTTP/1.1 200 OK", await AskForHealthAsync(open[^1]));
             }
 
             using TcpClient above = await ConnectAsync(fixture);
 
             Assert.True(await IsClosedAsync(above));
-            Assert.Contains("200 OK", await AskForHealthAsync(open[^1]), StringComparison.Ordinal);
         }
         finally
         {
@@ -147,10 +182,18 @@ public sealed class ModelProxyLimitTests
 
     private static async Task<string?> AskForHealthAsync(TcpClient client)
     {
-        await client.GetStream().WriteAsync(
-            "GET /health HTTP/1.1\r\nHost: localhost\r\n\r\n"u8.ToArray(),
-            TestContext.Current.CancellationToken);
-        using StreamReader reader = new StreamReader(client.GetStream());
-        return await reader.ReadLineAsync(TestContext.Current.CancellationToken);
+        await SendAsync(client, "GET /health HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        return await ReadStatusAsync(client);
+    }
+
+    private static async Task SendAsync(TcpClient client, string text) =>
+        await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes(text), TestContext.Current.CancellationToken);
+
+    private static async Task<string?> ReadStatusAsync(TcpClient client)
+    {
+        using StreamReader reader = new StreamReader(client.GetStream(), leaveOpen: true);
+        return await reader.ReadLineAsync(TestContext.Current.CancellationToken)
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }
 }

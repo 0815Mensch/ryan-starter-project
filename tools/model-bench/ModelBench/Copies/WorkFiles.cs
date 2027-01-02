@@ -54,7 +54,6 @@ public static class WorkFiles
     private static long ReadLength(ref FileSystemEntry entry) =>
         entry.IsDirectory || FileSystemEntries.IsLink(entry.Attributes) ? 0 : entry.Length;
 
-    // Windows, and git everywhere, take `.GIT` for `.git`.
     private static bool IsLeftOut(ref FileSystemEntry entry) =>
         entry.FileName.Equals(".git", StringComparison.OrdinalIgnoreCase)
         || (entry.IsDirectory && (IsOpenedAs(ref entry, "bin") || IsOpenedAs(ref entry, "obj")));

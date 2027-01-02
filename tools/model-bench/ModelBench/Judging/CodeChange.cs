@@ -7,9 +7,16 @@ namespace ModelBench.Judging;
 
 public sealed partial record CodeChange(string Diff, string Text, string Hash)
 {
+    public bool IsTooLong { get; private init; }
+
     public static CodeChange Of(string diff)
     {
         string code = KeepCode(diff);
+        if (ScoredSize.IsTooLong(code))
+        {
+            return new CodeChange(Diff: "", Text: "", Hash: HashText(code)) { IsTooLong = true };
+        }
+
         string text = EscapeStrayLineBreaks(code);
         return new CodeChange(Diff: code, Text: text, Hash: HashText(text));
     }
@@ -36,7 +43,6 @@ public sealed partial record CodeChange(string Diff, string Text, string Hash)
     private static string Escape(char lineBreak) =>
         string.Create(CultureInfo.InvariantCulture, $"\\u{(int)lineBreak:x4}");
 
-    // A match without a length would read the rest of a long line again at every character.
     [GeneratedRegex("^diff --git ", RegexOptions.Multiline)]
     private static partial Regex FileStart();
 

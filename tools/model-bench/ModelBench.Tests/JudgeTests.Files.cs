@@ -153,7 +153,7 @@ public sealed partial class JudgeTests
         Assert.Equal([2, 2, 2], _scoring.ReadPoints(Rough));
         Assert.Empty(_scoring.ReadPoints(misfit));
         Assert.Contains(
-            $"Nothing stored, a change does not apply to its start: {MockRepository.TicketName}",
+            $"A change of {MockRepository.TicketName} does not apply to its start: ",
             _scoring.Output.ToString(),
             StringComparison.Ordinal);
     }

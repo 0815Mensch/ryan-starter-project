@@ -14,8 +14,13 @@ public sealed record ShownChange(CodeChange Change, string Text) : IScoredText
 
     public static ShownChange Of(RepositoryFiles files, Ticket ticket, CodeChange change)
     {
-        string[] blocks = [change.Text.TrimEnd(), .. ShowTouchedFiles(files, ticket, change)];
-        return new ShownChange(Change: change, Text: JoinBlocks(blocks));
+        string[] blocks = change.IsTooLong
+            ? []
+            : [change.Text.TrimEnd(), .. ShowTouchedFiles(files, ticket, change)];
+        string text = JoinBlocks(blocks);
+        return change.IsTooLong || ScoredSize.IsTooLong(text)
+            ? throw new InvalidOperationException($"A change of {ticket.Name} is too long for the judge.")
+            : new ShownChange(Change: change, Text: text);
     }
 
     private static string[] ShowTouchedFiles(RepositoryFiles files, Ticket ticket, CodeChange change)
@@ -26,7 +31,6 @@ public sealed record ShownChange(CodeChange Change, string Text) : IScoredText
         }
 
         using TemporaryFolder folder = TemporaryFolder.Create("judge-change");
-        // A change may have moved or copied the spec or a skill, so its start holds them.
         Workspace copy = Workspace.CreateToCompare(files, ticket, folder, comparedWith: CopyKind.WithSkills);
         string diffFile = Path.Combine(folder.Path, "change.diff");
         File.WriteAllText(diffFile, change.Diff);

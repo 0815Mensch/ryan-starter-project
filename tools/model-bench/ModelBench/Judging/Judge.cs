@@ -67,7 +67,7 @@ public sealed class Judge(
             _ => null,
         };
 
-    private List<JudgeCall> PlanCalls(TicketChanges ticket, JudgeBench bench)
+    private IEnumerable<JudgeCall> PlanCalls(TicketChanges ticket, JudgeBench bench)
     {
         CodeChange reference = ticket.Basis.Reference;
         MissingScores<CodeChange> CountMissing(CodeChange change) => new MissingScores<CodeChange>(
@@ -89,29 +89,29 @@ public sealed class Judge(
         return PlanCalls(ticket, missingOfReference, due);
     }
 
-    private List<JudgeCall> PlanCalls(
+    private IEnumerable<JudgeCall> PlanCalls(
         TicketChanges ticket,
         MissingScores<CodeChange> reference,
         IReadOnlyList<MissingScores<CodeChange>> due)
     {
         MissingScores<ShownChange> shownReference = Show(ticket.Ticket, reference);
         List<MissingScores<ShownChange>> shown = [];
-        List<JudgeCall> calls = [];
+        List<JudgeCall> impossible = [];
         foreach (MissingScores<CodeChange> missing in due)
         {
             try
             {
                 shown.Add(Show(ticket.Ticket, missing));
             }
-            catch (InvalidOperationException)
+            catch (InvalidOperationException exception)
             {
-                calls.Add(new ImpossibleCall(ticket.Ticket.Name, "a change does not apply to its start"));
+                string why = $"a change cannot be shown to the judge ({exception.Message})";
+                impossible.Add(new ImpossibleCall(ticket.Ticket.Name, why));
             }
         }
 
-        calls.AddRange(ScoringGroup.Plan(shownReference, shown, options.Random)
+        return impossible.Concat(ScoringGroup.Plan(shownReference, shown, options.Random)
             .Select(group => PlanCall(ticket, group)));
-        return calls;
     }
 
     private MissingScores<ShownChange> Show(Ticket ticket, MissingScores<CodeChange> missing) =>

@@ -77,10 +77,23 @@ public sealed class CodeChangeTests
     {
         string diff = MockScoring.CreateNewFileDiff(file: CodeFile, line: new string('a', 5_000_000));
 
-        CodeChange change = await Task.Run(() => CodeChange.Of(diff), TestContext.Current.CancellationToken)
+        string code = await Task.Run(() => CodeChange.KeepCode(diff), TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        Assert.Equal(diff, change.Diff);
+        Assert.Equal(diff, code);
+    }
+
+    [Fact]
+    public void Assert_a_change_no_judge_can_read_is_not_held_and_keeps_a_hash_of_its_own()
+    {
+        string line = new string(CarriageReturn, 4 * 1024 * 1024);
+
+        CodeChange change = CodeChange.Of(MockScoring.CreateNewFileDiff(file: CodeFile, line: line));
+        CodeChange other = CodeChange.Of(MockScoring.CreateNewFileDiff(file: CodeFile, line: line + "x"));
+
+        Assert.True(change.IsTooLong);
+        Assert.Empty(change.Diff + change.Text);
+        Assert.NotEqual(other.Hash, change.Hash);
     }
 
     private static string CreateHeader(string before, string after)

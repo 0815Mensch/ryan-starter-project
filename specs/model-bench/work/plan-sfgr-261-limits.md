@@ -13,7 +13,7 @@
 
 1. Given a request to the proxy above 8 MiB, then it is not passed on and the session ends at the context limit.
 2. Given a session at its turn cap, then the proxy refuses a further request without reading its body.
-3. Given many requests at once, then the proxy holds at most 128 connections, works on 8 requests and lets the others wait; of one session it records at most 1000 reviews.
+3. Given many requests at once, then the proxy holds at most 128 connections, works on 8 requests and on one more above 1 MiB, and lets the others wait; of one session it records at most 1000 reviews.
 4. Given a session that leaves more than 128 MiB or 20,000 files and folders where the runner reads (the copy without `bin` and `obj`, and the git folders), then the run is stored as failed with `SizeLimit`, and nothing of that work is read or copied. What is not counted is never copied, for the skills in a session's home too.
 5. Given less than 2 GiB free, then the runner does not take over a model's work, and stops as before a session.
 6. Given a sandbox of a run, then it has half of the PC's processors, rounded down but at least 1, and a quarter of its memory, at least 4 and at most 8 GiB.
@@ -39,7 +39,7 @@
 
 **Design:**
 
-- `ProxySettings` gets the request limit beside the answer limit. Kestrel enforces it and the connection limit; a semaphore lets 8 requests through. `ProxyTally` keeps a hash of a review's prompt, not the prompt.
+- `ProxySettings` gets the request limit beside the answer limit. Kestrel enforces it and the connection limit; a semaphore lets 8 requests through, and another one a single request above 1 MiB, as a parsed request can take a hundred times its size. `ProxyTally` keeps a hash of a review's prompt, not the prompt.
 - The listing of a model's files moves from `Workspace` (too long already) to a class of its own, which also measures. `RoleSession` measures after every session, before anything is copied back, and again before a handover, since another session may have worked in the same folder. A session that broke stays broken: an outage is never stored as the model's fault.
 - The size of the sandbox is not part of the run key: it changes no rule of the run.
 - The key covers files that change here (`Local/`, `HomeSkills.cs`, `ReplyLine.cs`), so runs stored before count as outdated. #336 outdated every Claude run already, and no local run was made yet.
@@ -47,6 +47,7 @@
 - `HomeSkills` copies the files that the runner lists, so `bin`, `obj` and `.git` below the skills stay behind. Links are skipped as before.
 - The judge shows a change on a start that holds the skills and the approved spec, so the source of every move is there.
 - `CodeChange` splits a diff at matches that have a length: the old split read the rest of a long line again at every character, so 400,000 characters took 2 seconds and 5 million would take minutes.
+- A change or spec above the prompt limit is dropped as soon as it is read, before its files are shown: shown, 90 MB of carriage returns took more memory than .NET allows.
 - `ReplyLine` trims the marks at both ends first, so that its patterns have one way to match.
 
 **Slices:** one pull request.

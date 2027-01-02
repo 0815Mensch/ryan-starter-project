@@ -13,7 +13,8 @@ internal static class ScoredSize
     public static bool FitsInOneGroup(IEnumerable<IScoredText> others) =>
         others.Sum(other => CountBytes(other.Text)) <= MaxBytesOfOthers;
 
-    public static bool IsTooLong(string prompt) => CountBytes(prompt) > MaxPromptBytes;
+    public static bool IsTooLong(string prompt) =>
+        prompt.Length > MaxPromptBytes || CountBytes(prompt) > MaxPromptBytes;
 
     private static long CountBytes(string text) => Encoding.UTF8.GetByteCount(text);
 }

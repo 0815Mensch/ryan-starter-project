@@ -44,6 +44,18 @@ public sealed partial class SpecJudgeTests
     }
 
     [Fact]
+    public async Task Assert_a_spec_no_model_can_read_is_put_into_no_group()
+    {
+        _scoring.AddSpecRun(MockScoring.CreateSpecWorth(4, new string('a', 5_000_000)));
+        _scoring.AddSpecRun(Rough);
+
+        JudgeResult result = await _scoring.JudgeSpecsAsync();
+
+        Assert.Equal(new Judged(Scored: 6, UnreadableGroups: 1), result);
+        Assert.Equal(3, _scoring.Sessions.Requests.Count);
+    }
+
+    [Fact]
     public async Task Assert_a_stopped_call_goes_on_without_scoring_a_spec_again()
     {
         _scoring.AddSpecRun(Rough);

@@ -30,7 +30,9 @@ public sealed class ModelProxy : IAsyncDisposable
 
     private readonly WebApplication _application;
 
-    private readonly SemaphoreSlim _free;
+    private readonly SemaphoreSlim _free = new SemaphoreSlim(ProxySettings.RequestsAtOnce);
+
+    private readonly SemaphoreSlim _freeForLarge = new SemaphoreSlim(initialCount: 1);
 
     private readonly HttpClient _server = new HttpClient(new SocketsHttpHandler { UseProxy = false })
     {
@@ -42,7 +44,6 @@ public sealed class ModelProxy : IAsyncDisposable
         _application = application;
         _settings = settings;
         _tally = new ProxyTally(settings.ContextSize);
-        _free = new SemaphoreSlim(ProxySettings.RequestsAtOnce);
     }
 
     public Uri Address => new Uri(_application.Urls.First());
@@ -82,6 +83,7 @@ public sealed class ModelProxy : IAsyncDisposable
         await _application.DisposeAsync();
         _server.Dispose();
         _free.Dispose();
+        _freeForLarge.Dispose();
     }
 
     private async Task HandleAndLogAsync(HttpContext context)
@@ -120,14 +122,16 @@ public sealed class ModelProxy : IAsyncDisposable
 
     private async Task ForwardWhenFreeAsync(HttpContext context, ModelApi api)
     {
-        await _free.WaitAsync(context.RequestAborted);
+        bool isSmall = context.Request.ContentLength <= ProxySettings.LargeRequestBytes;
+        SemaphoreSlim free = isSmall ? _free : _freeForLarge;
+        await free.WaitAsync(context.RequestAborted);
         try
         {
             await ForwardUnlessCapReachedAsync(context, api);
         }
         finally
         {
-            _free.Release();
+            free.Release();
         }
     }
 
@@ -286,6 +290,8 @@ public sealed record ProxySettings(Uri Server, ModelChoice Model, int ContextSiz
     public const int MaxConnections = 128;
 
     public const int RequestsAtOnce = 8;
+
+    public const int LargeRequestBytes = 1024 * 1024;
 
     public const int MaxReviews = 1000;
 

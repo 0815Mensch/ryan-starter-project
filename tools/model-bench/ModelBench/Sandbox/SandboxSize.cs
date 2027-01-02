@@ -12,7 +12,6 @@ public sealed record SandboxSize(int Processors, long MemoryMebibytes)
         Environment.ProcessorCount,
         GC.GetGCMemoryInfo().TotalAvailableMemoryBytes);
 
-    // A grade runs two sandboxes at once, beside the model itself.
     public static SandboxSize Of(int processors, long memoryBytes) => new SandboxSize(
         Processors: Math.Max(1, processors / 2),
         MemoryMebibytes: Math.Clamp(memoryBytes / 4 / BytesPerMebibyte, LeastMebibytes, MostMebibytes));
