@@ -47,6 +47,51 @@ public sealed class GraderFailureTests(GraderFixture repository) : IClassFixture
     }
 
     [Fact]
+    public async Task Assert_a_build_stopped_past_the_output_cap_is_a_failed_build()
+    {
+        OverOutputLimit flood = new OverOutputLimit(Output: "shelf shelf", Errors: "");
+
+        Grade grade = await repository.GradeAsync(
+            repository.CreateCopy(_work),
+            MockBuildHost.Answering(new Ran(flood)));
+
+        Assert.False(grade.HasPassedHidden, grade.Log);
+        Assert.False(grade.HasPassedCheck, grade.Log);
+        Assert.Contains("output cap", grade.Log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_build_that_fills_the_drive_is_a_failed_build()
+    {
+        FilledDisk filled = new FilledDisk(Output: "shelf shelf", Errors: "");
+
+        Grade grade = await repository.GradeAsync(
+            repository.CreateCopy(_work),
+            MockBuildHost.Answering(new Ran(filled)));
+
+        Assert.False(grade.HasPassedHidden, grade.Log);
+        Assert.False(grade.HasPassedCheck, grade.Log);
+        Assert.Contains("floor", grade.Log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_no_build_starts_on_a_drive_below_the_floor()
+    {
+        List<ProcessRequest> builds = [];
+        MockBuildHost host = new MockBuildHost(command =>
+        {
+            builds.Add(command);
+            return MockBuildHost.Passing.RunAsync(command.Folder, command);
+        });
+        Grader grader = new Grader(repository.Files, host) { Disk = MockDisk.Full };
+
+        await Assert.ThrowsAsync<DiskFullException>(
+            () => grader.GradeAsync(repository.Ticket, repository.CreateCopy(_work), TimeSpan.FromMinutes(1)));
+
+        Assert.Empty(builds);
+    }
+
+    [Fact]
     public async Task Assert_a_missing_src_folder_fails_without_a_crash()
     {
         Workspace model = repository.CreateCopy(_work);

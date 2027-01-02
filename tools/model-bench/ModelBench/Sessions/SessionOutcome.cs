@@ -109,4 +109,6 @@ public enum FailReason
     ModelError,
     WrapperError,
     NoSpec,
+    OutputLimit,
+    DiskFull,
 }

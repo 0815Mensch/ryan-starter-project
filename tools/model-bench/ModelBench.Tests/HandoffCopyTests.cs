@@ -50,6 +50,21 @@ public sealed class HandoffCopyTests
         Assert.Single(run.ReviewerCalls);
     }
 
+    [Fact]
+    public async Task Assert_the_runner_runs_no_git_in_the_local_reviewers_copy_of_a_local_writers_history()
+    {
+        const string alternates = "objects/info/alternates";
+        List<bool> hasArrived = [];
+        using MockReviewedRun run = CreateHandoff(LocalWriter, [AskForCode, "READY"], MockReviewedRun.FindsNothing);
+        run.Write = WriteOnce(request => PlantFileAndMakeGitThrow(ListRepositories(request), alternates));
+        run.Review = request => hasArrived.AddRange(
+            ListRepositories(request).Select(repository => File.Exists(Path.Combine(repository, alternates))));
+
+        await run.RunToResultAsync();
+
+        Assert.Equal([true, true], hasArrived);
+    }
+
     // Only Windows tells the two addresses apart: elsewhere a folder has one path inside and outside the sandbox.
     [Fact]
     public async Task Assert_the_runners_local_reviewer_gets_the_origin_of_its_own_copy()
@@ -203,6 +218,15 @@ public sealed class HandoffCopyTests
 
     private static void MakeEveryGitRunFail(string repository) =>
         File.WriteAllText(Path.Combine(repository, "config"), "[broken");
+
+    private static void PlantFileAndMakeGitThrow(string[] repositories, string file)
+    {
+        foreach (string repository in repositories)
+        {
+            TestFile.Write(Path.Combine(repository, file), "/outside\n");
+            File.WriteAllText(Path.Combine(repository, "HEAD"), "broken");
+        }
+    }
 
     private static string[] ListRepositories(SessionRequest request) =>
         [Path.Combine(request.Folder, ".git"), LocateOrigin(request)];

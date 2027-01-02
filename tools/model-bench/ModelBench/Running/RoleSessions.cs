@@ -38,7 +38,10 @@ public sealed class RoleSessions(
             },
             new GuardedPlace(workspace, guard, wrapper),
             budget,
-            record);
+            record)
+        {
+            Disk = options.Disk,
+        };
     }
 
     private static SessionRequest CreateRequest(

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using ModelBench.Copies;
 using ModelBench.Sessions;
+using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
@@ -15,6 +16,8 @@ public sealed class ProcessRunnerTests : IDisposable
     private static readonly TimeSpan TimeForTheLateFile = TimeSpan.FromSeconds(4);
 
     private static readonly TimeSpan PauseBetweenLooks = TimeSpan.FromMilliseconds(50);
+
+    private const int OutputCapCharacters = 1000;
 
     private readonly TemporaryFolder _folder = TemporaryFolder.Create("test-process");
 
@@ -175,6 +178,84 @@ public sealed class ProcessRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_program_printing_past_the_output_cap_is_stopped()
+    {
+        Stopwatch watch = Stopwatch.StartNew();
+        ProcessRequest request = CreateShellRequest("while :; do echo shelf; echo broken >&2; done", Generous);
+
+        ProcessOutcome outcome = await RunAsync(request with { OutputLimit = OutputCapCharacters });
+
+        Assert.IsType<OverOutputLimit>(outcome);
+        Assert.Equal(OutputCapCharacters, outcome.Output.Length + outcome.Errors.Length);
+        Assert.True(watch.Elapsed < LongestWait, $"It took {watch.Elapsed}.");
+    }
+
+    [Fact]
+    public async Task Assert_output_of_exactly_the_cap_is_kept()
+    {
+        ProcessRequest request = CreateShellRequest("printf shelf", Generous);
+
+        ProcessOutcome outcome = await RunAsync(request with { OutputLimit = "shelf".Length });
+
+        Assert.Equal(new Finished(ExitCode: 0, Output: "shelf", Errors: ""), outcome);
+    }
+
+    [Fact]
+    public async Task Assert_one_character_past_the_output_cap_fails_a_program_that_has_ended()
+    {
+        ProcessRequest request = CreateShellRequest("printf shelf", Generous);
+
+        ProcessOutcome outcome = await RunAsync(request with { OutputLimit = "shelf".Length - 1 });
+
+        Assert.Equal(new OverOutputLimit(Output: "shel", Errors: ""), outcome);
+    }
+
+    [Fact]
+    public async Task Assert_the_last_line_is_found_after_other_lines()
+    {
+        ProcessRequest request = CreateShellRequest("echo shelf; echo ready; sleep 30", Generous);
+
+        ProcessOutcome outcome = await RunAsync(request with { IsLastLine = line => line == "ready" });
+
+        Assert.Equal(new CutShort(Output: "shelf\nready\n", Errors: ""), outcome);
+    }
+
+    [Fact]
+    public async Task Assert_a_running_program_that_fills_the_drive_is_stopped()
+    {
+        Stopwatch watch = Stopwatch.StartNew();
+        ProcessRequest request = CreateShellRequest("touch filled; sleep 30", Generous);
+        DiskSpace disk = MockDisk.FilledOnceExists(Path.Combine(_folder.Path, "filled"));
+
+        ProcessOutcome outcome = await RunAsync(request with { Disk = disk with { Interval = PauseBetweenLooks } });
+
+        Assert.IsType<FilledDisk>(outcome);
+        Assert.True(watch.Elapsed < LongestWait, $"It took {watch.Elapsed}.");
+    }
+
+    [Fact]
+    public async Task Assert_a_program_that_fills_the_drive_and_ends_before_the_next_look_fails()
+    {
+        ProcessRequest request = CreateShellRequest("touch filled", Generous);
+        DiskSpace disk = MockDisk.FilledOnceExists(Path.Combine(_folder.Path, "filled"));
+
+        ProcessOutcome outcome = await RunAsync(request with { Disk = disk with { Interval = Generous } });
+
+        Assert.IsType<FilledDisk>(outcome);
+    }
+
+    [Fact]
+    public async Task Assert_a_program_that_starts_below_the_floor_is_not_stopped_for_it()
+    {
+        ProcessRequest request = CreateShellRequest("sleep 0.5; echo removed", Generous);
+
+        ProcessOutcome outcome = await RunAsync(
+            request with { Disk = MockDisk.Full with { Interval = PauseBetweenLooks } });
+
+        Assert.Equal(new Finished(ExitCode: 0, Output: "removed\n", Errors: ""), outcome);
+    }
+
+    [Fact]
     public async Task Assert_a_missing_program_is_not_started()
     {
         ProcessOutcome outcome = await ProcessRunner.RunAsync(CreateRequest("no-such-program", [], "", Generous));
@@ -185,10 +266,13 @@ public sealed class ProcessRunnerTests : IDisposable
     private static void SkipWithoutLinux() =>
         Assert.SkipUnless(OperatingSystem.IsLinux(), "A program left in the background is found through /proc.");
 
-    private Task<ProcessOutcome> RunShellAsync(string script, TimeSpan limit, string input = "")
+    private Task<ProcessOutcome> RunShellAsync(string script, TimeSpan limit, string input = "") =>
+        RunAsync(CreateShellRequest(script, limit, input));
+
+    private static Task<ProcessOutcome> RunAsync(ProcessRequest shellRequest)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "sh is not on the PATH of Windows.");
-        return ProcessRunner.RunAsync(CreateShellRequest(script, limit, input));
+        return ProcessRunner.RunAsync(shellRequest);
     }
 
     private ProcessRequest CreateShellRequest(string script, TimeSpan limit, string input = "") =>

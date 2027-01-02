@@ -15,7 +15,7 @@ public sealed partial class CommandLine
         await ThrowIfStartFailsAsync(command, files, options, StartCheckRequest.ListTrialSkills(command.Setups));
         ISessionRunner runner = CreateRunner(command.Setups.Any(setup => setup.HasLocalRole), models, files);
         SpecRun run = new SpecRun(files, runner, model => models.LoadAsync(model, resolveModelAsync), options);
-        SpecTestCommand specTest = new SpecTestCommand(run, options, new CurrentRuns(Time, output));
+        SpecTestCommand specTest = new SpecTestCommand(run, options, new CurrentRuns(Time, _output));
         return await specTest.RunAsync(command.Setups, SelectTickets(command, files), command.Repeats);
     }
 }

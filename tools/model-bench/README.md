@@ -182,7 +182,15 @@ With `--builds bwrap` the shell of a Claude model may run anything, and commits 
 
     dotnet run --project tools/model-bench/ModelBench -- gpt-oss:20b@nothink+skills --ticket <name>
 
-Any model name that is not one of Claude's is a model that Ollama serves, as writer, as reviewer or as both. Its level is `nothink` (usual) or `think`. Set up [the sandbox](#builds-in-the-sandbox), start Ollama and pull the model first.
+Any model name that is not one of Claude's is a model that Ollama serves, as writer, as reviewer or as both. Its level is `nothink` (usual) or `think`.
+
+Set it up first:
+
+1. Set up [the sandbox](#builds-in-the-sandbox).
+2. Turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs (on Windows, as a variable of your account, see [GPU and KV cache settings](#gpu-and-kv-cache-settings)). The proxy is the first barrier against requests to the cloud, this is the second.
+3. Start Ollama and pull the model.
+
+Recommended: run local models as a separate standard Windows user, not an administrator, that holds none of your files, and make every set-up step as that user. If something gets out of a sandbox, it then has only that user's rights.
 
 The context size is the one Ollama runs the model with: you set it on the server, and it may differ between models. It must be at least 64000 tokens, so Ollama's 64k setting passes. Before its first session, a call with a local model loads each of its local models, and where one has less it stops with nothing run or stored and names it. The check loads each local model under the name it is run with, so the copy with its size built in (see [Models in testing](#models-in-testing)) is the one that is checked.
 
@@ -229,7 +237,7 @@ These parts do the work:
 | [ModelProxy](ModelBench/Local/ModelProxy.cs) | Stands between a session and Ollama, at `127.0.0.1:11500`, counts requests and tokens, and notes a line per request. It serves the Messages and Responses APIs, not the chat API |
 | [LocalOutcome](ModelBench/Local/LocalOutcome.cs) | Says from what the proxy saw how a run ends: the server's failures stop the runner, an error of the model fails the run. The screen and the finals [try the run again](#the-screen), then skip it and go on |
 
-Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. It changes none of the sampling fields `temperature`, `top_p` and `top_k`. As a second barrier, turn Ollama's cloud off: set `OLLAMA_NO_CLOUD=1` where Ollama runs. The proxy also refuses a request with an `Origin` header, which only a web page sends.
+Ollama reads field names whatever their case, and runs some tools itself, such as a web search on `ollama.com`. So the proxy passes on only the fields it knows, written exactly, and only the tools the wrapper runs. It changes none of the sampling fields `temperature`, `top_p` and `top_k`. An answer larger than 64 MiB is broken off and counts as an error. The proxy also refuses a request with an `Origin` header, which only a web page sends.
 
 Into every request the proxy writes the setup's model and its thinking: `nothink` and `think` switch it off and on. On the Responses API it also sets `truncation` to `disabled`, so that Ollama refuses a prompt that is too long instead of cutting it. Without skills Claude Code keeps the turn cap itself; with skills, and for every other wrapper, the proxy does. A prompt and an answer that together reach the context size count as the context limit.
 
@@ -338,12 +346,17 @@ Each model of the list reviews each spec case of every ticket that has them, 3 t
 |---|---|
 | The writer ends by itself, and the reviews are over | Graded, then stored as passed or as failed: `BuildTimeLimit`, `HiddenTestsFailed` or `CheckFailed`, the first that fits |
 | The model reaches the turn cap, the time cap or its context limit | Stored as failed with that reason, not graded |
+| A session prints more than 64 Mi characters | It is stopped. Stored as failed with `OutputLimit`, not graded |
+| The free space on the drive of the temporary folder falls below 2 GiB while a session or a build runs | It is stopped. A session is stored as failed with `DiskFull`, not graded, and nothing the model wrote in it is read. A build counts as failed, and its log says why |
+| Less than 2 GiB are free there before a session of the writer or a reviewer, or before a grading build | Nothing is stored for the run and the runner stops with the reason, without trying again. Free up space and start again |
 | A local model causes an error of the server, such as a malformed tool call, or its wrapper fails after the server answered | Stored as failed with `ModelError` or `WrapperError`, not graded |
 | A call with a path outside its folder [got through](#paths-outside-its-folder) | Nothing is stored and the runner stops. The screen and the finals [try the run again](#the-screen), then skip it and go on |
 | Usage limit | No result is stored. The runner says when it resumes, waits for the reset (15 minutes if its time is unknown) and starts the run again |
 | Failed login or connection, no answer from the model in time, no whole result, any other error, a build that cannot start, a sandbox that is lost or fails its check, Ollama gone or unable to load the model, port 11500 taken, an opening found in bubblewrap, a tool call the guard did not see | Nothing is stored and the runner stops with the reason. The screen and the finals [try the run again](#the-screen), then skip it and go on |
 
 The exit code is 0 when every run has a stored result, 1 after a stop or a halted ladder and 2 for a wrong call.
+
+In what the runner prints and in `report.md`, `screen.md` and `finals.md`, control characters other than newline and tab are replaced by `?`, since a model writes part of that text. A build with more than 64 Mi characters of output counts as failed.
 
 After every session and build, the runner stops what it left running in the background, also after the parent has ended. If a program is still running 5 seconds later, nothing is stored and the runner stops. The screen and the finals [try the run again](#the-screen). Builds start no shared build server, except those in [the sandbox](#builds-in-the-sandbox): there the projects of one build share a compiler, which is gone with the sandbox.
 
@@ -418,7 +431,7 @@ Set it up once:
         sbx policy init deny-all
         sbx policy allow network localhost:11500
 
-   The preset is global: it holds for every sandbox on your computer, not only the benchmark's. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`. The screen and the finals [try the run again](#the-screen), then skip it and go on.
+   The preset and the rule are global and stay after the benchmark: every sandbox on your computer, not only the benchmark's, may reach port 11500 until you remove the rule, with `sbx policy rm network --resource localhost:11500`. Add it again before the next run. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`. The screen and the finals [try the run again](#the-screen), then skip it and go on.
 4. Prepare the template from the repository root. It takes the files of the last commit, and some minutes:
 
         dotnet run tools/model-bench/template/prepare.cs -- <image@sha256:...> <SHA-512 of the .NET SDK>
@@ -438,7 +451,7 @@ This grades the results built with `--builds local` again, in the sandbox, from 
 
 - Only current results are graded: those whose key still matches. One whose sandbox result is current already is skipped.
 - The new result is a sandbox result, with `RegradedFrom` naming the first one. The first is kept. It takes the flags, turns, tokens and versions from the first.
-- A run that reached a turn, time or context limit is not graded in any place: its result is carried over with that reason.
+- A run that reached a turn, time, context, output or disk limit is not graded in any place: its result is carried over with that reason.
 - A stored change that does not apply, or a lost sandbox, stops the call.
 - A later sandbox run of the same setup counts a regraded result as done.
 
@@ -486,7 +499,7 @@ The check before a session also covers these folders, the protected paths, that 
 **What bubblewrap does not close:**
 
 - The kernel is your computer's own, so a hole in it is a way out.
-- CPU, memory and disk are not limited. Only the time limits end a command.
+- CPU and memory are not limited, and disk only by [the floor of free space](#how-a-run-ends). Only that floor and the limits on time and output end a command.
 - Claude Code itself runs outside, and so do its file tools `Read`, `Edit`, `Write`, `Glob` and `Grep`. Only the guard holds them.
 - The guard hands the command back wrapped, and Claude Code has to run that one. Tried with 2.1.358: a version that ignored it would run the model's command outside. The same holds for the switch for commands in skills, for the git it finds first on its `PATH`, and for what else it takes from a folder the model writes: 2.1.358 refuses hooks and tool rights that such a skill asks for.
 

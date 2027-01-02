@@ -84,6 +84,19 @@ public sealed class ModelProxyErrorLimitTests
         Assert.Equal([Failed, Refused], after);
     }
 
+    [Fact]
+    public async Task Assert_an_answer_past_the_answer_cap_is_broken_off_and_counts_as_an_error()
+    {
+        await using ProxyFixture fixture = await ProxyFixture.StartAsync(
+            new ProxyStart { AnswerLimit = 20, Answers = [new TextAnswer("Done")] });
+
+        await Assert.ThrowsAsync<HttpRequestException>(
+            () => fixture.PostAsync(ProxyFixture.Messages, ProxyFixture.MessagesCall));
+
+        Assert.True(fixture.Proxy.Usage.HasServerError);
+        Assert.False(fixture.Proxy.Usage.HasAnswered);
+    }
+
     private static Task<ProxyFixture> StartAsync(int turns, params MockAnswer[] answers) =>
         ProxyFixture.StartAsync(new ProxyStart { Cap = new AtMost(turns) { ErrorsInARow = 2 }, Answers = answers });
 

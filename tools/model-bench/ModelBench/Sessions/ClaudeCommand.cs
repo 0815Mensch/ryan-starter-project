@@ -184,7 +184,13 @@ public record SessionRun(ProcessOutcome Process, Transcript Transcript)
 
     public string LaunchDifference { get; init; } = "";
 
-    public SessionOutcome Outcome => LaunchDifference.Length > 0 ? new Broken(LaunchDifference) : OwnOutcome;
+    public SessionOutcome Outcome => Process switch
+    {
+        FilledDisk => new ModelFailed(FailReason.DiskFull),
+        _ when LaunchDifference.Length > 0 => new Broken(LaunchDifference),
+        OverOutputLimit => new ModelFailed(FailReason.OutputLimit),
+        _ => OwnOutcome,
+    };
 
     protected virtual SessionOutcome OwnOutcome => SessionOutcome.Of(this);
 

@@ -15,7 +15,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
     private static readonly ReviewKind[] KindsWithoutCheck =
         [ReviewKind.Spec, ReviewKind.Plan, ReviewKind.Security];
 
-    private readonly Grader _grader = new Grader(files, options.BuildHost);
+    private readonly Grader _grader = new Grader(files, options.BuildHost) { Disk = options.Disk };
 
     public bool IsSpecTest { get; init; }
 
