@@ -9,10 +9,6 @@ public static class WritingLeaderboard
 
     private const string ScoreHeader = "Score of counted runs";
 
-    private const int TieTenths = 3;
-
-    private const int TenthsPerPoint = 10;
-
     private const int ScoreColumn = 3;
 
     private static readonly string[] Headers =
@@ -62,7 +58,9 @@ public static class WritingLeaderboard
             .. rows
                 .GroupBy(row => (row.IsRanked, row.Counted.Count))
                 .OrderByDescending(group => group.Key)
-                .SelectMany(group => group.Key.IsRanked ? SplitIntoTies(group) : [group])
+                .SelectMany(group => group.Key.IsRanked
+                    ? ScoreTies.Split(group, row => row.Means.Sum(), group.Key.Count)
+                    : [group])
                 .SelectMany(OrderByTokens),
         ];
         return ordered.Length == 0
@@ -76,22 +74,6 @@ public static class WritingLeaderboard
                     .. InsertScore(FormatCells(row), FormatScore(row)),
                 ]),
             ];
-    }
-
-    private static IEnumerable<IEnumerable<Row>> SplitIntoTies(IEnumerable<Row> rows)
-    {
-        Row[] left = [.. rows.OrderByDescending(row => row.Means.Sum())];
-        while (left.Length > 0)
-        {
-            decimal best = left[0].Means.Sum();
-            Row[] tied =
-            [
-                .. left.TakeWhile(row =>
-                    JudgedScore.RoundSum(TenthsPerPoint * (best - row.Means.Sum())) <= TieTenths * row.Counted.Count),
-            ];
-            yield return tied;
-            left = left[tied.Length..];
-        }
     }
 
     private static IEnumerable<Row> OrderByTokens(IEnumerable<Row> rows) =>

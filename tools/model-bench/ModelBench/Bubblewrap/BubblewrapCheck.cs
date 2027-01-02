@@ -60,6 +60,7 @@ public sealed class BubblewrapCheck(IReadOnlyList<string> hiddenPaths)
                     string.Join('\n', hiddenPaths),
                     string.Join('\n', [BubblewrapCommand.PackagesInside, .. folders.Protected]),
                     string.Join('\n', folders.Writable),
+                    folders.FindSessionGitMarker(),
                 ],
                 Environment: new Dictionary<string, string>(),
                 Folder: folders.Copy,

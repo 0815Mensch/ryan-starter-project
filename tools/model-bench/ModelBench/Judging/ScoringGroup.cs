@@ -19,7 +19,9 @@ public static partial class ScoringGroup
             random)),
     ];
 
-    [GeneratedRegex("^(?<letter>[A-Z]): (?<points>[1-5])[ \t]*$", RegexOptions.Multiline)]
+    [GeneratedRegex(
+        "^(?<letter>[A-Z]): (?<points>[1-5])[ \t]+[-\u2013\u2014][ \t]+(?<reason>\\S.*?)[ \t]*$",
+        RegexOptions.Multiline)]
     internal static partial Regex ScoreLine();
 
     private static IEnumerable<ScoringGroup<T>> Deal<T>(T reference, T[] others, Random random)
@@ -54,7 +56,7 @@ public sealed class ScoringGroup<T>(IReadOnlyList<T> members)
         [
             .. members.SelectMany((member, index) => lines
                 .Where(line => line.Groups["letter"].Value == NameLetter(index))
-                .Select(line => new GivenPoints<T>(member, ReadPoints(line)))),
+                .Select(line => new GivenPoints<T>(member, ReadPoints(line), line.Groups["reason"].Value))),
         ];
         return lines.Length == members.Count
             && given.Select(points => points.Member).Distinct().Count() == members.Count;
@@ -66,6 +68,6 @@ public sealed class ScoringGroup<T>(IReadOnlyList<T> members)
         int.Parse(line.Groups["points"].Value, CultureInfo.InvariantCulture);
 }
 
-public sealed record GivenPoints<T>(T Member, int Points);
+public sealed record GivenPoints<T>(T Member, int Points, string Reason);
 
 public sealed record MissingScores<T>(T Member, int Count);

@@ -12,6 +12,8 @@ public static partial class WriterBrief
 
     public const string NothingMissing = "There is no pull request and no CI here: neither is missing.";
 
+    public const string SpecApproved = "The spec is approved.";
+
     private const string ShellNote =
         "Your shell may refuse commands that the skills ask for. Do this instead:\n\n"
         + "- `{ ... }`, `;`, `$(...)` or a redirect to a file: give each command alone, and write what a file has "
@@ -89,6 +91,9 @@ public static partial class WriterBrief
             ? $" Each spec reviewer's prompt also has the line `{NameTicketLine(ticket)}`"
             : "";
 
+    private static string AskForTheApprovalLine(ReviewMethod method) =>
+        method == ReviewMethod.Continuous ? $" Each reviewer's prompt also has the line `{SpecApproved}`" : "";
+
     private static string Fill(string name, Ticket ticket, Setup setup, BuildPlace place) =>
         name switch
         {
@@ -98,6 +103,7 @@ public static partial class WriterBrief
             "WHO REVIEWS" => Reviews[setup.Method],
             "REPLY" => Replies[setup.Method],
             "TICKET LINE" => AskForTheTicketLine(ticket, setup.Method),
+            "APPROVAL LINE" => AskForTheApprovalLine(setup.Method),
             _ => ReadSection(ticket, Sections[name]),
         };
 
@@ -118,7 +124,7 @@ public static partial class WriterBrief
     }
 
     [GeneratedRegex(
-        "<(?<name>SHELL NOTE|KEY|MODEL AND LEVEL|WHO REVIEWS|TICKET LINE|REPLY|STORY|IN SCOPE|OUT OF SCOPE"
-        + "|ACCEPTANCE CRITERIA)>")]
+        "<(?<name>SHELL NOTE|KEY|MODEL AND LEVEL|WHO REVIEWS|TICKET LINE|APPROVAL LINE|REPLY|STORY|IN SCOPE"
+        + "|OUT OF SCOPE|ACCEPTANCE CRITERIA)>")]
     private static partial Regex Placeholder();
 }

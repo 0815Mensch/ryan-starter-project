@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-port=$1 finished_line=$2 links=$3 temporary_folder=$4
+port=$1 finished_line=$2 links=$3 temporary_folder=$4 session_git_marker=$8
 mapfile -t hidden_paths <<<"$5"
 mapfile -t protected_paths <<<"$6"
 mapfile -t writable_paths <<<"$7"
@@ -19,6 +19,9 @@ done
 for path in "${writable_paths[@]}"; do
   [ -w "$path" ] || echo "$path cannot be written"
 done
+if [ -n "$session_git_marker" ] && [ ! -e "$session_git_marker" ]; then
+  echo "${session_git_marker%/*} is not the session's own"
+fi
 if [ "$links" = Refused ] && probe_folder=$(mktemp --directory --tmpdir="$temporary_folder" 2>/dev/null); then
   if ln --symbolic / "$probe_folder/link" 2>/dev/null; then echo 'a symbolic link can be made'; fi
   rm --recursive "$probe_folder"

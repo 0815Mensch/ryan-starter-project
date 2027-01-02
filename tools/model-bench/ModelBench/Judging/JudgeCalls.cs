@@ -40,7 +40,7 @@ internal sealed class JudgeCalls(ISessionRunner sessions, JudgeOptions options)
             {
                 unreadable++;
                 await options.Output.WriteLineAsync(
-                    $"Nothing stored, the judge's answer does not score every letter once: {call.Ticket}");
+                    $"Nothing stored, the judge's answer does not score every letter once as asked: {call.Ticket}");
             }
         }
 

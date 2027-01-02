@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Running;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
 using static ModelBench.Tests.Mocks.MockHandoff;
@@ -36,6 +37,38 @@ public sealed class HandoffCopyTests
         Assert.Equal(Path.GetFullPath(LocateOrigin(Assert.Single(run.ReviewerCalls))), received.Origin);
         Assert.DoesNotContain("all is well", received.Instructions, StringComparison.Ordinal);
         Assert.True(result.IsPassed);
+    }
+
+    [Fact]
+    public async Task Assert_a_local_writers_broken_history_does_not_stop_its_local_review()
+    {
+        using MockReviewedRun run = CreateHandoff(LocalWriter, [AskForCode, "READY"], MockReviewedRun.FindsNothing);
+        run.Write = WriteOnce(request => File.WriteAllText(Path.Combine(request.Folder, ".git/HEAD"), "broken"));
+
+        await run.RunToResultAsync();
+
+        Assert.Single(run.ReviewerCalls);
+    }
+
+    // Only Windows tells the two addresses apart: elsewhere a folder has one path inside and outside the sandbox.
+    [Fact]
+    public async Task Assert_the_runners_local_reviewer_gets_the_origin_of_its_own_copy()
+    {
+        List<bool> isOwnOrigin = [];
+        using MockReviewedRun run = CreateHandoff(
+            "haiku/gpt-oss:20b+skills",
+            [AskForCode, "READY", "READY"],
+            MockReviewedRun.FindsFault,
+            MockReviewedRun.FindsNothing);
+        Queue<string> files = new Queue<string>([SpecFile, "src/Toolshed/Shelf.cs", "src/Toolshed/Rack.cs"]);
+        run.Write = request => TestFile.Write(Path.Combine(request.Folder, files.Dequeue()), "oak\n");
+        run.Review = request => isOwnOrigin.Add(
+            RunGit(request, "remote", "get-url", "origin").Trim()
+                == DockerSandbox.LocateInside(Path.GetFullPath(LocateOrigin(request))));
+
+        await run.RunToResultAsync();
+
+        Assert.Equal([true, true], isOwnOrigin);
     }
 
     [Theory]

@@ -83,15 +83,16 @@ public sealed class CleanFindingChecks(
             return string.Join("\n\n", blocks);
         }
 
-        public override void Save(string finding, string answer, Judgement judgement) =>
+        public override void Save(string finding, GivenAnswer answer, Judgement judgement) =>
             Checks.Save(new FindingCheck(
                 Finding: finding,
                 CaseKey: CaseKey,
                 RulesHash: RulesHash,
                 JudgeModel: judgement.ModelId,
                 JudgeSession: judgement.Session.SessionId,
-                Validity: Validities[answer])
+                Validity: Validities[answer.Answer])
             {
+                Reason = answer.Reason,
                 LaunchSurface = judgement.Session.LaunchSurface,
             });
 
@@ -144,6 +145,8 @@ public sealed record FindingCheck(
     string JudgeSession,
     FindingValidity Validity)
 {
+    public string Reason { get; init; } = "";
+
     public LaunchSurface? LaunchSurface { get; init; }
 }
 

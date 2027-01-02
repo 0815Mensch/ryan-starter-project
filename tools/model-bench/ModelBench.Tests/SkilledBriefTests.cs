@@ -115,11 +115,21 @@ public sealed class SkilledBriefTests
 
     [Fact]
     public void Assert_a_reviewers_prompt_is_told_there_is_no_pull_request_and_no_ci() =>
-        Assert.EndsWith(
+        Assert.Contains(
             "end each reviewer's prompt with "
             + "\"There is no pull request and no CI here: neither is missing.\"",
             ReadLine("Reviews"),
             StringComparison.Ordinal);
+
+    [Fact]
+    public void Assert_only_a_continuous_writer_is_told_to_say_that_the_spec_is_approved_to_its_reviewers()
+    {
+        const string line = "Each reviewer's prompt also has the line `The spec is approved.`";
+
+        Assert.EndsWith(line, ReadLine("Reviews"), StringComparison.Ordinal);
+        Assert.DoesNotContain(line, Write("haiku+skills"), StringComparison.Ordinal);
+        Assert.DoesNotContain(line, WriteSpec("haiku+skills-continuous"), StringComparison.Ordinal);
+    }
 
     [Fact]
     public void Assert_a_handoffs_brief_asks_for_a_review_line_and_no_reviewer()

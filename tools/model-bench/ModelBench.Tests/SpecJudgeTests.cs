@@ -105,7 +105,19 @@ public sealed partial class SpecJudgeTests : IDisposable
             Assert.Equal(MockJudgeSessions.ModelId, score.JudgeModel);
             Assert.Equal(MockJudgeSessions.SessionId, score.JudgeSession);
             Assert.NotNull(score.LaunchSurface);
+            Assert.Equal(MockJudgeSessions.Reason, score.Reason);
         });
+    }
+
+    [Fact]
+    public async Task Assert_a_spec_score_without_a_reason_stores_nothing()
+    {
+        _scoring.AddSpecRun(Rough);
+        _scoring.Sessions.Answer = _ => MockJudgeSessions.Reply("A: 4\nB: 4");
+
+        await _scoring.JudgeSpecsAsync();
+
+        Assert.Empty(_scoring.ReadSpecScores());
     }
 
     [Fact]
