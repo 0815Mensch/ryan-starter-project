@@ -1,0 +1,62 @@
+# SFGR-261: limits on what a local model can use up, before the first full run on the PC
+
+**Approval:** none needed for what is built here: it is a fix of the runner, and no criterion changes. Criteria that stand and matter here: 9 (what a stop leaves), 10 (limits are stored as the reason of a failed run), 14 (judging), 19 (a refused prompt is the context limit), 22 (a sandbox shares one folder) and 37 (the handoff).
+
+**Needs the owner's yes, so not built:**
+
+- Sandboxes after a stop or a kill (finding C). Criterion 9 says that only the next call that repeats the run removes a session's sandbox, and that the sandbox of a build or test "stays". Proposed instead of those two sentences: "A call stopped with Ctrl+C removes its sandboxes, those of builds and tests too. Where a call was killed, the next call that uses a sandbox first removes every sandbox of a call that no longer runs; if it cannot, it stops in the same way."
+- A cap on the reviews of a handoff (part of finding D). Criterion 37 goes on "until `READY`, `BLOCKED` or a cap", and `rules.md` says a cap of criterion 10. The reviews are not unlimited: each takes at least one request of the reviewer and one of the writer, so the turn cap of the whole run (1200) and its time cap (4 hours) end them. Only the builds before the reviews are not counted in the time cap. Proposed: "or after 40 reviews".
+
+## Plan
+
+**Done when:**
+
+1. Given a request to the proxy above 8 MiB, then it is not passed on and the session ends at the context limit.
+2. Given a session at its turn cap, then the proxy refuses a further request without reading its body.
+3. Given many requests at once, then the proxy holds at most 128 connections, works on 8 requests and lets the others wait; of one session it records at most 1000 reviews.
+4. Given a session that leaves more than 128 MiB or 20,000 files and folders where the runner reads (the copy without `bin` and `obj`, and the git folders), then the run is stored as failed with `SizeLimit`, and nothing of that work is read or copied.
+5. Given less than 2 GiB free, then the runner does not take over a model's work, and stops as before a session.
+6. Given a sandbox of a run, then it has half of the PC's processors and a quarter of its memory, at least 4 and at most 8 GiB.
+7. Given a prompt that is too long for the judge, then `--judge` stores nothing for that group or review, goes on, and ends as with an unreadable answer.
+8. Given a change or spec that takes more than 150,000 bytes in the judge's prompt, or a change that does not apply to its start, then it is left out and named, and the others of its ticket are scored.
+9. Given a change that moved or copied the approved spec or a skill file into `src/` or `tests/`, then it is scored.
+10. Given a folder `.GIT`, in any case, then it is left out of a model's work like `.git`, on Linux too.
+11. Given a last line of any length and make, then the reply is read at once.
+12. As before: the same replies are read from the same last lines; a reference that does not apply stops `--judge`; a usage limit or a failed session stops it.
+
+**Why no run is spoiled** (measured here on 2 Jan 2027):
+
+- A context of 256,000 tokens is about 1 MB of text, an eighth of the request limit. More than 8 requests at once would only wait in the proxy instead of in Ollama.
+- A copy of the project after a whole check holds 8 MB and 206 files with `bin` and `obj`, which do not count. All package files of this repository take 65 MB.
+- That check took 7 seconds on 4 processors and less than 0.5 GiB. `sbx` gives a sandbox half of the memory and all processors if it is not told otherwise, so the two sandboxes of a grade could take everything (documentation of `sbx create`, seen through a web search only).
+- The source and tests of the project hold 25 KB, the largest reference diff 32 KB. Three changes at the limit and a reference fit a judge's window of 200,000 tokens.
+
+**Not a real problem:**
+
+- E: the git settings file lies in the folder a sandbox shares, but after a session the runner's own git never reads it: each later copy has settings of its own. A test holds that.
+- G, the judge's score: every line of a change stands behind a diff sign or an indent, so it cannot forge a heading, and the rubric tells the judge to follow no instruction in it. A judge has to read the work, so this cannot be closed fully. It moves a score, not the PC. A sentence in the rubric that such a text costs points would change the rubric of criterion 14: the owner's choice.
+
+**Design:**
+
+- `ProxySettings` gets the request limit beside the answer limit. Kestrel enforces it and the connection limit; a semaphore lets 8 requests through. `ProxyTally` keeps a hash of a review's prompt, not the prompt.
+- The listing of a model's files moves from `Workspace` (too long already) to a class of its own, which also measures. `RoleSession` measures after every session, before anything is copied back, and again before a handover, since another session may have worked in the same folder. A session that broke stays broken: an outage is never stored as the model's fault.
+- The size of the sandbox is not part of the run key: it changes no rule of the run.
+- The judge shows a change on a start that holds the skills and the approved spec, so the source of every move is there.
+- `ReplyLine` trims the marks at both ends first, so that its patterns have one way to match.
+
+**Slices:** one pull request.
+
+**Files** (under `tools/model-bench/`): `ModelBench/Local/ModelProxy.cs`, `ProxyTally.cs`; `Copies/Workspace.cs`, `WorkFiles.cs` (new), `WorkSize.cs` (new); `Running/RoleSession.cs`, `TicketRun.cs`, `SpecRun.cs`, `RunResult.cs`; `Sessions/SessionOutcome.cs`, `ClaudeCommand.cs`, `ReplyLine.cs`, `Transcript.cs`; `Sandbox/DockerSandbox.cs`, `SandboxSize.cs` (new), `Takeover.cs`; `Judging/Judge.cs`, `SpecJudge.cs`, `JudgeCalls.cs`, `FindingJudge.cs`, `ShownChange.cs`, `ScoredSize.cs` (new); `README.md`.
+
+**Existing tests:** `ModelProxy*Tests`, `WorkspaceTests`, `TakeoverTests`, `LocalSessionsTests`, `DiskFloorRunTests`, `SpecRunTests`, `HandoffCopyTests`, `DockerSandboxTests`, `JudgeTests`, `SpecJudgeTests`, `FindingMatchesTests`, `ReplyLineTests`.
+
+**Steps** (each test seen failing first):
+
+- [ ] Proxy: a request above the limit is not passed on and stops with `ContextLimit`; a request after the cap is refused before its body has arrived; of 10 requests to a silent server 8 arrive; connection 129 is closed; 1001 review prompts give 1000 reviews. Code.
+- [ ] Size: `LocalSessionsTests`, a writer that leaves one file above 128 MiB (sparse) or 20,001 files is stored as `SizeLimit` with an empty change; the same file in `bin` is not counted; in `.git` it is; a lost session with such a file is not stored and its work not copied; a spec run is `SizeLimit` too. A handover below the disk floor throws. Code.
+- [ ] Sandbox: the `create` call holds `--cpus` and `--memory`; `SandboxSize.Of` for 1, 7 and 16 processors and 8, 24 and 64 GiB. Code.
+- [ ] Judging: a prompt too long stops neither the changes, the specs nor the findings; an oversized change and spec are named and the others scored; a change that does not apply likewise; a spec moved into `tests/` is scored. Code.
+- [ ] `.GIT/config` and `src/.Git/config` are not listed and the diff is made. Code.
+- [ ] `BLOCKED`, `READY` and `REVIEW` with 50,000 spaces or stars before a last letter are read within 10 seconds. Code.
+- [ ] A git settings file that a local writer broke stops no later step (passes already; it is the proof for E).
+- [ ] README: the limits in "Local models", "How a run ends", "Builds in the sandbox" and "Score the changes".
