@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
@@ -12,7 +11,6 @@ public sealed class LaunchStopTests : IDisposable
     public void Dispose() => _work.Dispose();
 
     [Theory]
-    [UnsupportedOSPlatform("windows")]
     [InlineData(Role.Writer, SkillSet.None, LaunchMode.WithoutSkills)]
     [InlineData(Role.Writer, SkillSet.WithoutSubagents, LaunchMode.Handoff)]
     [InlineData(Role.Writer, SkillSet.Full, LaunchMode.Continuous)]
@@ -33,7 +31,6 @@ public sealed class LaunchStopTests : IDisposable
     }
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_only_the_first_start_message_of_a_session_is_judged()
     {
         LaunchSurface surface = MockLaunch.Expect(LaunchMode.WithoutSkills);
@@ -73,7 +70,6 @@ public sealed class LaunchStopTests : IDisposable
         return Assert.Single(run.Sandbox.Commands);
     }
 
-    [UnsupportedOSPlatform("windows")]
     private Task<SessionRun> RunMockClaudeAsync(string script, Role role, SkillSet skills)
     {
         Dictionary<string, string> environment = MockClaude.Write(_work.Path, script);

@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Sandbox;
@@ -84,10 +83,9 @@ public sealed class TemplateTests : IDisposable
     }
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_the_template_script_saves_a_template_without_its_rules()
     {
-        using MockSbx sbx = CreateSbxOrSkip();
+        using MockSbx sbx = CreateSbx();
 
         Finished run = await RunScriptAsync(sbx, Image, SdkHash);
 
@@ -104,10 +102,9 @@ public sealed class TemplateTests : IDisposable
     [Theory]
     [InlineData("npm ci")]
     [InlineData("policy allow network nodejs.org:443")]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_the_template_script_removes_its_allow_rules_after_a_failed_step(string failing)
     {
-        using MockSbx sbx = CreateSbxOrSkip();
+        using MockSbx sbx = CreateSbx();
         sbx.Refuse(failing, exitCode: 1);
 
         Finished run = await RunScriptAsync(sbx, Image, SdkHash);
@@ -117,10 +114,9 @@ public sealed class TemplateTests : IDisposable
     }
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_a_rule_that_stays_is_named_and_the_others_are_removed()
     {
-        using MockSbx sbx = CreateSbxOrSkip();
+        using MockSbx sbx = CreateSbx();
         sbx.Refuse("--resource nodejs.org:443", exitCode: 1);
 
         Finished run = await RunScriptAsync(sbx, Image, SdkHash);
@@ -130,20 +126,18 @@ public sealed class TemplateTests : IDisposable
     }
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_a_wrapper_of_another_version_makes_no_template()
     {
-        using MockSbx sbx = CreateSbxOrSkip();
+        using MockSbx sbx = CreateSbx();
         sbx.AnswerVersions(AllVersions.Replace("1.19.6", "placeholder", StringComparison.Ordinal));
 
         AssertNoTemplate(await RunScriptAsync(sbx, Image, SdkHash), sbx, "opencode is not 1.19.6");
     }
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_an_open_setting_stops_the_template_script_before_it_makes_a_sandbox()
     {
-        using MockSbx sbx = CreateSbxOrSkip();
+        using MockSbx sbx = CreateSbx();
         sbx.Set(SandboxSettings.SshAgent, "true");
 
         Finished run = await RunScriptAsync(sbx, Image, SdkHash);
@@ -155,10 +149,9 @@ public sealed class TemplateTests : IDisposable
     [Theory]
     [InlineData("docker.io/sbx/shell:latest", SdkHash)]
     [InlineData(Image, "10.0.100")]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_a_download_without_a_hash_is_refused(string image, string sdkHash)
     {
-        using MockSbx sbx = CreateSbxOrSkip();
+        using MockSbx sbx = CreateSbx();
 
         Finished run = await RunScriptAsync(sbx, image, sdkHash);
 
@@ -184,10 +177,8 @@ public sealed class TemplateTests : IDisposable
     private static string LocateTests([CallerFilePath] string file = "") =>
         Path.GetFullPath(Path.Combine(file, ".."));
 
-    [UnsupportedOSPlatform("windows")]
-    private static MockSbx CreateSbxOrSkip()
+    private static MockSbx CreateSbx()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock sbx is a shell script.");
         MockSbx sbx = new MockSbx();
         sbx.AnswerVersions(AllVersions);
         return sbx;

@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Judging;
 using ModelBench.Running;
@@ -9,7 +8,6 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-[UnsupportedOSPlatform("windows")]
 public sealed class LocalCommandLineTests : IAsyncLifetime
 {
     private static string FormatClaude(LaunchMode mode) =>
@@ -44,7 +42,6 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
 
     public LocalCommandLineTests()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock sbx is a shell script.");
         _sbx = new MockSbx();
         _sbx.Allow(network: $"\"localhost:{SandboxNetwork.ModelProxyPort}\"", http: "");
         MockWriterPrompt.Write(_repository.Files);
@@ -218,11 +215,6 @@ public sealed class LocalCommandLineTests : IAsyncLifetime
         };
     }
 
-    private void WriteProgram(string name, string text)
-    {
-        string file = Path.Combine(_programs.Path, name);
-        File.Delete(file);
-        TestFile.Write(file, text);
-        File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-    }
+    private void WriteProgram(string name, string text) =>
+        TestFile.WriteProgram(Path.Combine(_programs.Path, name), text);
 }

@@ -10,7 +10,7 @@ namespace ModelBench.Tests;
 
 public sealed class CodexSkillsLaunchTests : IDisposable
 {
-    private const string Skill = "tidying/SKILL.md";
+    private static readonly string Skill = Path.Combine("tidying", "SKILL.md");
 
     private readonly TemporaryFolder _folder = TemporaryFolder.Create("codex-skills");
 

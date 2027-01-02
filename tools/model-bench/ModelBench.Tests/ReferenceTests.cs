@@ -89,7 +89,8 @@ public sealed class ReferenceTests
             return session;
         };
 
-        await reference.AssertRejectedAsync("no plain file");
+        // Git for Windows may write the link as a text file that holds its path, which is rejected for another reason.
+        await reference.AssertRejectedAsync(OperatingSystem.IsWindows() ? "cannot be stored: " : "no plain file");
     }
 
     [Fact]

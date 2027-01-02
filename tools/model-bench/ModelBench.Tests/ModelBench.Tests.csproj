@@ -3,6 +3,9 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
+    <DefaultItemExcludes>$(DefaultItemExcludes);ScriptLauncher/**</DefaultItemExcludes>
+    <!-- The solution does not list the launcher, and MSBuild would build it as Debug in a Release build of it. -->
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../ModelBench/ModelBench.csproj" />
+    <ProjectReference Include="ScriptLauncher/ScriptLauncher.csproj" />
   </ItemGroup>
 
 </Project>

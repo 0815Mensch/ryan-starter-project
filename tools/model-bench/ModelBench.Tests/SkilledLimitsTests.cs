@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
@@ -25,7 +24,6 @@ public sealed class SkilledLimitsTests : IDisposable
     public void Dispose() => _work.Dispose();
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_the_turn_cap_with_skills_counts_the_subagents_and_is_6_times_the_sessions()
     {
         SessionRequest request = await AskAsync(OneTurn);
@@ -41,7 +39,6 @@ public sealed class SkilledLimitsTests : IDisposable
     }
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_a_compaction_counts_as_a_request_and_a_loaded_skill_does_not()
     {
         SessionRequest request = await AskAsync(OneTurn);
@@ -86,7 +83,6 @@ public sealed class SkilledLimitsTests : IDisposable
         return Assert.Single(run.Sessions.Requests);
     }
 
-    [UnsupportedOSPlatform("windows")]
     private Task<SessionRun> RunMockClaudeAsync(SessionRequest request, string[] lines, int pauseSeconds)
     {
         string output = Path.Combine(_work.Path, "output.jsonl");

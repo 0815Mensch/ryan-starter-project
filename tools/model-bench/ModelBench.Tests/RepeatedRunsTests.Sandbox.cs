@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sandbox;
@@ -11,10 +10,9 @@ public sealed partial class RepeatedRunsTests
     private const string AnySandbox = "modelbench-oak";
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_a_sandbox_a_killed_call_left_is_removed_before_its_folder_is_emptied()
     {
-        using MockSbx sbx = CreateSbxOrSkip();
+        using MockSbx sbx = CreateSbx();
         using TemporaryFolder killed = RecordKilledRun(out string leftover);
         sbx.WatchAtRemoval(leftover);
         MockSessions sessions = MockFixture("session.jsonl");
@@ -29,10 +27,9 @@ public sealed partial class RepeatedRunsTests
     }
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_a_sandbox_a_killed_call_left_stops_the_next_one_when_it_cannot_be_removed()
     {
-        using MockSbx sbx = CreateSbxOrSkip();
+        using MockSbx sbx = CreateSbx();
         sbx.FailRemovals(2);
         using TemporaryFolder other = TemporaryFolder.Create("test-killed-too");
         string untouched = Path.Combine(other.Path, "untouched.txt");
@@ -56,10 +53,9 @@ public sealed partial class RepeatedRunsTests
     }
 
     [Fact]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_a_stopped_daemon_is_named_when_a_killed_call_left_a_sandbox()
     {
-        using MockSbx sbx = CreateSbxOrSkip();
+        using MockSbx sbx = CreateSbx();
         sbx.StopDaemon();
         using TemporaryFolder killed = RecordKilledRun(out string leftover);
 
@@ -71,10 +67,8 @@ public sealed partial class RepeatedRunsTests
         LeftFolder.Remove(killed.Path);
     }
 
-    [UnsupportedOSPlatform("windows")]
-    private MockSbx CreateSbxOrSkip()
+    private MockSbx CreateSbx()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock sbx is a shell script.");
         MockSbx sbx = new MockSbx();
         _sandbox = sbx.CreateProgram();
         return sbx;

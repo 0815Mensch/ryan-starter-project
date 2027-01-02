@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Sessions;
@@ -40,10 +39,8 @@ public sealed class LocalBuildHostTests : IDisposable
     [Theory]
     [InlineData("bin/sh.exe")]
     [InlineData("usr/bin/sh.exe")]
-    [UnsupportedOSPlatform("windows")]
     public async Task Assert_a_shell_that_is_only_beside_git_is_found(string shell)
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "A script cannot stand in for a program on Windows.");
         string shellFile = Path.Combine(_folder.Path, shell);
         TestFile.WriteProgram(shellFile, "#!/bin/sh\necho found beside git\n");
         TestFile.Write(Path.Combine(_folder.Path, "cmd", "git.exe"), "");

@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Sandbox;
 using ModelBench.Sessions;
@@ -6,7 +5,6 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-[UnsupportedOSPlatform("windows")]
 public sealed partial class DockerSandboxTests : IDisposable
 {
     private const string TemplateName = "modelbench:oak";
@@ -19,7 +17,6 @@ public sealed partial class DockerSandboxTests : IDisposable
 
     public DockerSandboxTests()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "The mock sbx is a shell script.");
         _sbx = new MockSbx();
         Directory.CreateDirectory(SharedFolder);
     }
@@ -45,9 +42,10 @@ public sealed partial class DockerSandboxTests : IDisposable
     public async Task Assert_exit_code_output_and_errors_of_the_command_come_back()
     {
         SandboxRun run = await RunScriptAsync("cat; echo $SHELF; pwd; echo red >&2; exit 7", Generous);
+        string folderInside = DockerSandbox.LocateInside(SharedFolder);
 
         Assert.Equal(
-            new Ran(new Finished(ExitCode: 7, Output: $"late fee\noak\n{SharedFolder}\n", Errors: "red\n")),
+            new Ran(new Finished(ExitCode: 7, Output: $"late fee\noak\n{folderInside}\n", Errors: "red\n")),
             run);
     }
 
@@ -286,7 +284,9 @@ public sealed partial class DockerSandboxTests : IDisposable
     [Fact]
     public async Task Assert_a_sandbox_too_busy_to_answer_after_the_command_is_not_lost()
     {
-        SandboxProgram impatient = _sbx.CreateProgram(answerLimit: TimeSpan.FromSeconds(3));
+        // The shell of Git starts programs slowly: the check of the sandbox can take longer than a few seconds.
+        TimeSpan answerLimit = TimeSpan.FromSeconds(OperatingSystem.IsWindows() ? 30 : 3);
+        SandboxProgram impatient = _sbx.CreateProgram(answerLimit);
 
         Ran run = Assert.IsType<Ran>(
             await RunScriptAsync(impatient, $"touch '{_sbx.BusyFile}'; exit 7", Generous));
@@ -369,5 +369,6 @@ public sealed partial class DockerSandboxTests : IDisposable
     private IEnumerable<string> ListCalls(string start) =>
         _sbx.Calls.Where(call => call.StartsWith(start, StringComparison.Ordinal));
 
-    private string[] ListNames() => [.. ListCalls("create ").Select(call => call.Split(' ')[4])];
+    private string[] ListNames() =>
+        [.. ListCalls("create ").Select(call => call.Split(" --name ")[1].Split(' ')[0])];
 }

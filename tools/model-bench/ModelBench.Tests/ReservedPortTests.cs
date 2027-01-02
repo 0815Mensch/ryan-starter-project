@@ -8,12 +8,10 @@ public sealed class ReservedPortTests
 {
     private const int RequestsForAFreePort = 100_000;
 
-    public ReservedPortTests() =>
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows lets nobody listen on a port another socket has.");
-
     [Fact]
     public void Assert_no_other_program_is_given_a_reserved_port()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows does not hold a port that tests can listen on.");
         using ReservedPort reserved = ReservedPort.Reserve();
 
         IEnumerable<int> givenPorts = Enumerable.Range(0, RequestsForAFreePort).Select(_ => AskForFreePort());
