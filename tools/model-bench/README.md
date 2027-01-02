@@ -71,7 +71,7 @@ The benchmark measures how this project works, so every run has [the skills](#wi
 | [The ladder](#the-ladder) | Fewer than 1 in 5 of the climb's runs passed | The ladder, in the same call. Runs on named tickets have no fallback |
 | [The screen](#the-screen) | None of a wrapper's and model's 4 runs passed | The 4 screen tickets, once, in the same call |
 | [The finals](#the-finals) | A finalist and model pass fewer than 1 in 5 of their runs by handoff, or by continuous worker | The screen tickets, 3 times, in the same call |
-| [The review test](#the-review-test) | A model's reviews find at most 4 of 24 planted defects, all judged | Every case 3 times, in the next call. Calls with `--ticket` have no fallback |
+| [The review test](#the-review-test) | A model's reviews find at most 17 of 90 planted defects, all judged | Every case 3 times, in the next call. Calls with `--ticket` have no fallback |
 
 Without skills a setup keeps its separate reviewer. A setup without one runs as one writer session and a fresh self-review session of the same model, so that it too has a fresh review.
 
@@ -86,12 +86,12 @@ This tests the tickets themselves and runs no model. It takes no setup. It tests
 1. Its start passes the project's check, so that no visible test gives the bug away.
 2. Its hidden tests fail on that start. `Assertion` means they build and a test fails. `MissingMember` means they do not build, and every compile error says that something is not there.
 3. On a copy with `reference.diff` applied, hidden tests and check pass 5 times in a row.
-4. For each of the review tickets `1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool` and `3-3-loan-limit`, and any other with a `planted-1.diff`, its review cases hold.
-5. For each of the review tickets, and any other with a `spec-planted-<n>.diff` or `.md`, its spec cases hold.
+4. Its review cases hold. Each of the 15 tickets needs them.
+5. Its spec cases hold. Each of the 15 tickets needs them.
 
 The review cases are three fixed changes a reviewer gets: `clean` is `reference.diff`, and `planted-1` and `planted-2` are `reference.diff` with `planted-1.diff` or `planted-2.diff` applied on it. Each planted change breaks one thing the ticket asks for, and its `planted-<n>.md` says what, in one line that no reviewer sees. The cases hold if both planted changes and their lines are there, each planted case applies and passes the check, and at least one hidden test fails on it. `clean` needs no run of its own: point 3 has tested the reference. [The review test](#the-review-test) uses them.
 
-The spec cases are three fixed specs of a ticket for the spec review test: `clean` is the approved spec `spec.md`, and `planted-1` and `planted-2` are that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied. A diff names the spec as `specs/<ticket>/spec.md`. Each plants one error: a requirement of the ticket missing or contradicted, a criterion that cannot be tested, or behaviour out of scope. Its `spec-planted-<n>.md` says which, in one line that no reviewer sees. The cases hold if `spec.md`, both diffs and both lines are there, and each diff applies to `spec.md` and changes it. So a changed approved spec whose diff no longer fits is noticed. Nothing is built for them. Any other ticket without any such file has no spec cases and can still be `Ready`.
+The spec cases are three fixed specs of a ticket for the spec review test: `clean` is the approved spec `spec.md`, and `planted-1` and `planted-2` are that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied. A diff names the spec as `specs/<ticket>/spec.md`. Each plants one error: a requirement of the ticket missing or contradicted, a criterion that cannot be tested, or behaviour out of scope. Its `spec-planted-<n>.md` says which, in one line that no reviewer sees. The cases hold if `spec.md`, both diffs and both lines are there, and each diff applies to `spec.md` and changes it. So a changed approved spec whose diff no longer fits is noticed. Nothing is built for them.
 
 Else it is `Not ready`, with the first reason found. The output of the two builds of the start is printed, and that of a failed run on the reference or a case. The exit code is 0 when every ticket tested is ready, 1 if one is not or after a stop, and 2 for a wrong call.
 
@@ -316,9 +316,9 @@ The report is saved as `finals.md`. It shows what each ticket tests (as in the s
 
     dotnet run --project tools/model-bench/ModelBench -- --review-test haiku,sonnet
 
-Each model of the list reviews each [review case](#test-the-tickets) of every ticket that has them, 3 times with skills: 36 reviews with four such tickets. With `--ticket`, given once for each ticket, it reviews only the cases of the named tickets, each as often as `--repeats` says, else 3 times; a named ticket that does not exist or has no such case is refused before any session. A review is a fresh session in a folder of its own. It sees neither the hidden tests nor what was planted. Nobody fixes anything, and no writer is asked. A Claude model may build and test.
+Each model of the list reviews each [review case](#test-the-tickets) of every ticket that has them, 3 times with skills: 135 reviews of the 45 cases of the 15 tickets. With `--ticket`, given once for each ticket, it reviews only the cases of the named tickets, each as often as `--repeats` says, else 3 times; a named ticket that does not exist or has no such case is refused before any session. A review is a fresh session in a folder of its own. It sees neither the hidden tests nor what was planted. Nobody fixes anything, and no writer is asked. A Claude model may build and test.
 
-A model that [fails nearly everything](#runs-without-skills) also reviews every case 3 times without skills: its 36 reviews with skills find at most 4 of the 24 planted defects. That is known only once [`--judge`](#match-the-findings) has judged their findings, and a call that made a new review runs none without skills. So run the review test, `--judge`, and the review test again. The call says which of the two a model waits for. A call with `--ticket` makes no review without skills and says neither; its reviews count in a later call without it.
+A model that [fails nearly everything](#runs-without-skills) also reviews every case 3 times without skills: its 135 reviews with skills find at most 17 of the 90 planted defects. That is known only once [`--judge`](#match-the-findings) has judged their findings, and a call that made a new review runs none without skills. So run the review test, `--judge`, and the review test again. The call says which of the two a model waits for. A call with `--ticket` makes no review without skills and says neither; its reviews count in a later call without it.
 
 - With skills ([ChainReview](ModelBench/Running/ChainReview.cs)) it gets the reviewer prompt of a [handoff](#with-skills), not review.md: kind `combined`, `Spec: specs/<ticket>/spec.md`, which holds the approved spec, `Range: HEAD~1..HEAD`, `Push output:` the file with the measured result of the check, that the spec is approved, and that there is no pull request and no CI. Its findings and verdict are read from the answer form of `review-pass`.
 - With skills the folder is a [with-skills copy](#with-skills) with its own `origin`, and the session has the instructions, skills and subagents of the project. One commit on `main` adds the spec file, the next is the case's change, and `origin` has both. It gets them by a fetch, not a push, so no hook runs and nothing is built.
@@ -335,7 +335,7 @@ A model that [fails nearly everything](#runs-without-skills) also reviews every 
 
     dotnet run --project tools/model-bench/ModelBench -- --spec-review-test haiku,sonnet
 
-Each model of the list reviews each spec case of every ticket that has them, 3 times with skills: 36 reviews with four such tickets. `--ticket` and `--repeats` work as in [the review test](#the-review-test). A ticket's spec cases are its approved spec (`clean`) and that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied (`planted-1`, `planted-2`), as [the self-test](#test-the-tickets) checks them. A ticket without `spec-planted` files is left out. While no ticket has them, the call says so and stops before the start check.
+Each model of the list reviews each spec case of every ticket that has them, 3 times with skills: 135 reviews of the 45 spec cases of the 15 tickets. `--ticket` and `--repeats` work as in [the review test](#the-review-test). A ticket's spec cases are its approved spec (`clean`) and that spec with `spec-planted-1.diff` or `spec-planted-2.diff` applied (`planted-1`, `planted-2`), as [the self-test](#test-the-tickets) checks them. A ticket without `spec-planted` files is left out. While no ticket has them, the call says so and stops before the start check.
 
 - A review is a fresh session in a copy with the ticket's start, the skills and its `origin`, and one commit on it with the ticket as `specs/<ticket>/ticket.md` and the case's spec as `specs/<ticket>/spec.md`.
 - Its prompt is that of a [handoff](#with-skills) review of kind `spec`, followed by the line that names the ticket and `The spec leaves out Design, Slices and Plan on purpose.` Nobody fixes anything.
@@ -727,16 +727,16 @@ Further repeats, made with [`--ticket` and `--repeats`](#the-review-test) above 
 |---|---|
 | Rank | By the highest score, then fewer clean cases rejected (a false alarm or a failed review), fewer failed reviews, fewer unmatched findings and fewer tokens per review. A row with a review missing or not yet judged has none and stands below the ranked rows, by name |
 | Score | Planted defects found, plus half of those rated too low, minus clean cases rejected, each case counted as 3 reviews of it. `-` for a row without a rank |
-| Found | Reviews of planted cases with a finding that names the defect, of those reviews: 24 for a whole part of 3 repeats. The table per planted case has this per case, with the number not yet judged |
+| Found | Reviews of planted cases with a finding that names the defect, of those reviews: 90 for a whole part of 3 repeats. The table per planted case has this per case, with the number not yet judged |
 | Found, rated too low | Reviews of planted cases where only a Minor finding names the defect, of the same reviews. They are not in `Found` |
 | Unmatched | Critical and Important findings that name no planted defect, those on the clean case too |
-| False alarms | Reviews of the clean case that end with `Verdict: Not clean` with no valid finding, of the reviews of the clean case: 12 for a whole part of 3 repeats |
+| False alarms | Reviews of the clean case that end with `Verdict: Not clean` with no valid finding, of the reviews of the clean case: 45 for a whole part of 3 repeats |
 | Not clean, valid finding | Reviews of the clean case that end with `Verdict: Not clean` with at least one valid finding, of the same reviews |
 | Invented | Critical and Important findings on the clean case whose problem is not there |
 | Failed, Failures | Reviews that reached a limit, failed or have an unreadable reply, and their number per reason |
 | Wrapper versions, Ollama versions | As for the runs |
 | Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet. On a planted case such a finding counts neither as found, rated too low nor unmatched. On the clean case it counts as unmatched, and its review is not counted as a false alarm until every finding is checked and none is valid |
-| Reviews | Reviews made of repeats 1 to 3, of the reviews due: 3 of every case, 36 with four tickets. Further repeats are named beside them: `36 of 36, +4` |
+| Reviews | Reviews made of repeats 1 to 3, of the reviews due: 3 of every case, 135 with 15 tickets. Further repeats are named beside them: `135 of 135, +4` |
 | Tokens per review | Input, output, cache write and cache read added up, per review made |
 
 Two more tables follow: the planted defects found per case, and the mean tokens of a review by role and model, as the second table of the runs has them.
