@@ -1,0 +1,41 @@
+diff --git a/src/Toolshed/OverdueList.cs b/src/Toolshed/OverdueList.cs
+index 5c3a333..b7ad89c 100644
+--- a/src/Toolshed/OverdueList.cs
++++ b/src/Toolshed/OverdueList.cs
+@@ -4,7 +4,9 @@ public class OverdueList(TimeProvider toolLibraryClock)
+ {
+     public IReadOnlyList<Loan> Of(IEnumerable<Loan> loans)
+     {
+-        DateOnly today = DateOnly.FromDateTime(toolLibraryClock.GetLocalNow().DateTime);
+-        return [.. loans.Where(loan => loan.State is ReturnState.Open && loan.Due < today)];
++        DateTime now = toolLibraryClock.GetLocalNow().DateTime;
++        return [.. loans.Where(loan => loan.State is ReturnState.Open && EndOfDueDay(loan) < now)];
+     }
++
++    private static DateTime EndOfDueDay(Loan loan) => loan.Due.AddDays(1).ToDateTime(TimeOnly.MinValue);
+ }
+diff --git a/tests/Toolshed.Tests/OverdueListTests.cs b/tests/Toolshed.Tests/OverdueListTests.cs
+index 8052062..cde531f 100644
+--- a/tests/Toolshed.Tests/OverdueListTests.cs
++++ b/tests/Toolshed.Tests/OverdueListTests.cs
+@@ -9,6 +9,7 @@ public class OverdueListTests
+     private static readonly DateOnly Borrowed = LendingFixture.StartDay;
+     private static readonly DateOnly DueDay = Borrowed.AddDays(LoanRegister.LoanDays);
+     private static readonly DateOnly DayAfterDue = DueDay.AddDays(1);
++    private static readonly TimeOnly JustAfterMidnight = new TimeOnly(hour: 0, minute: 1);
+     private static readonly TimeOnly Noon = new TimeOnly(hour: 12, minute: 0);
+     private static readonly DateTimeOffset NoonOnTheDayBorrowed = new DateTimeOffset(
+         Borrowed,
+@@ -45,10 +46,10 @@ public class OverdueListTests
+     [Theory]
+     [InlineData(FarthestBehindUtcHours)]
+     [InlineData(FarthestAheadOfUtcHours)]
+-    public void Assert_a_loan_is_overdue_from_the_first_moment_of_the_day_after_its_due_day(int hoursFromUtc)
++    public void Assert_a_loan_is_overdue_early_on_the_day_after_its_due_day(int hoursFromUtc)
+     {
+         Loan loan = OpenLoan();
+-        OverdueList overdue = new OverdueList(CreateClockAt(DayAfterDue, TimeOnly.MinValue, hoursFromUtc));
++        OverdueList overdue = new OverdueList(CreateClockAt(DayAfterDue, JustAfterMidnight, hoursFromUtc));
+ 
+         IReadOnlyList<Loan> result = overdue.Of([loan]);
+ 

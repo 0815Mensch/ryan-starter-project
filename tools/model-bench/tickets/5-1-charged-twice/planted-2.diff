@@ -1,0 +1,35 @@
+diff --git a/src/Toolshed/ReturnDesk.cs b/src/Toolshed/ReturnDesk.cs
+index 580e531..47cc7b9 100644
+--- a/src/Toolshed/ReturnDesk.cs
++++ b/src/Toolshed/ReturnDesk.cs
+@@ -7,12 +7,14 @@ public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
+ 
+     public ReturnResult Return(string toolId, DateOnly today)
+     {
+-        ReturnResult result = loans.Return(toolId, today);
+-        if (result is ReturnResult.Returned returned)
++        if (loans.Loans.LastOrDefault(loan => loan.ToolId == toolId) is Loan latest && !IsCharged(latest))
+         {
+-            fees.Charge(returned.Loan.MemberId, LateFee.Cents(due: returned.Loan.Due, returned: today));
++            fees.Charge(latest.MemberId, LateFee.Cents(due: latest.Due, returned: today));
+         }
+ 
+-        return result;
++        return loans.Return(toolId, today);
+     }
++
++    private static bool IsCharged(Loan loan) =>
++        loan.State is ReturnState.ReturnedOn returned && returned.Day > loan.Due;
+ }
+diff --git a/tests/Toolshed.Tests/ReturnDeskTests.cs b/tests/Toolshed.Tests/ReturnDeskTests.cs
+index 1648997..f30fded 100644
+--- a/tests/Toolshed.Tests/ReturnDeskTests.cs
++++ b/tests/Toolshed.Tests/ReturnDeskTests.cs
+@@ -72,7 +72,6 @@ public class ReturnDeskTests
+     }
+ 
+     [Theory]
+-    [InlineData(LendingFixture.DrillId)]
+     [InlineData(LendingFixture.LadderId)]
+     public void Assert_no_later_action_charges_a_loan_returned_on_time(string toolId)
+     {

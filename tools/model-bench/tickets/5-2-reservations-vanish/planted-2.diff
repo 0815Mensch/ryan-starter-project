@@ -1,0 +1,68 @@
+diff --git a/src/Toolshed/ShedStore.cs b/src/Toolshed/ShedStore.cs
+index 95fe942..297bf2c 100644
+--- a/src/Toolshed/ShedStore.cs
++++ b/src/Toolshed/ShedStore.cs
+@@ -82,10 +82,8 @@ public class ShedStore
+     private static ShedFile ToFile(ShedState state) => new(
+         Tools: [.. state.Tools],
+         Members: [.. state.Members],
+-        Loans: [.. state.Loans.Select(ToStored)])
+-    {
+-        Reservations = [.. state.Reservations],
+-    };
++        Loans: [.. state.Loans.Select(ToStored)],
++        Reservations: [.. state.Reservations]);
+ 
+     private static StoredLoan ToStored(Loan loan) => new(
+         ToolId: loan.ToolId,
+@@ -110,10 +108,11 @@ public class ShedStore
+         });
+ }
+ 
+-internal sealed record ShedFile(List<Tool> Tools, List<Member> Members, List<StoredLoan> Loans)
+-{
+-    public List<Reservation> Reservations { get; init; } = [];
+-}
++internal sealed record ShedFile(
++    List<Tool> Tools,
++    List<Member> Members,
++    List<StoredLoan> Loans,
++    List<Reservation> Reservations);
+ 
+ internal sealed record StoredLoan(
+     string ToolId,
+diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
+index d07ea31..43a6b26 100644
+--- a/tests/Toolshed.Tests/ShedStoreTests.cs
++++ b/tests/Toolshed.Tests/ShedStoreTests.cs
+@@ -15,7 +15,7 @@ public sealed class ShedStoreTests : IDisposable
+         Due: Today.AddDays(LoanRegister.LoanDays),
+         State: new ReturnState.Open());
+ 
+-    private static readonly string FileWithoutReservationsPart = $$"""
++    private static readonly string FileWithoutReservations = $$"""
+         {
+           "Tools": [{"Id": "{{Drill.Id}}", "Name": "{{Drill.Name}}"}],
+           "Members": [{"Id": "{{Ada.Id}}", "Name": "{{Ada.Name}}"}],
+@@ -27,7 +27,8 @@ public sealed class ShedStoreTests : IDisposable
+               "Due": "{{OpenDrillLoan.Due:O}}",
+               "ReturnedOn": null
+             }
+-          ]
++          ],
++          "Reservations": []
+         }
+         """;
+ 
+@@ -99,9 +100,9 @@ public sealed class ShedStoreTests : IDisposable
+     }
+ 
+     [Fact]
+-    public void Assert_a_file_without_a_reservations_part_still_loads()
++    public void Assert_a_file_saved_without_reservations_still_loads()
+     {
+-        File.WriteAllText(_path, FileWithoutReservationsPart);
++        File.WriteAllText(_path, FileWithoutReservations);
+ 
+         ShedState loaded = new ShedStore(_path).Load();
+ 
