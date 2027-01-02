@@ -58,6 +58,20 @@ public sealed class ReplyLineTests
     }
 
     [Theory]
+    [InlineData("BLOCKED", ' ', "x")]
+    [InlineData("BLOCKED x", ' ', "x")]
+    [InlineData("READY", '*', "x")]
+    [InlineData("REVIEW code; specs/fee/spec.md; ", '*', ";")]
+    [InlineData("", '_', "READY")]
+    public async Task Assert_a_very_long_last_line_is_read_at_once(string start, char repeated, string end)
+    {
+        string line = start + new string(repeated, 1_000_000) + end;
+
+        await Task.Run(() => ReplyLine.Read(line), TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("Done.")]
     [InlineData("READY\nThe shelf is mended.")]

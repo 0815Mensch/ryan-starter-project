@@ -17,7 +17,7 @@ public sealed partial class LocalSessionsTests
         await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
         run.Work = call =>
         {
-            Directory.Delete(call.Command.Folder, recursive: true);
+            LeftFolder.Remove(call.Command.Folder);
             LinkOrSkip.CreateFolderLink(call.Command.Folder, outside.Path);
             return call.AnswerAsync("Done.");
         };
@@ -38,7 +38,7 @@ public sealed partial class LocalSessionsTests
         run.Work = async call =>
         {
             await call.AskModelAsync();
-            Directory.Delete(call.Command.Folder, recursive: true);
+            LeftFolder.Remove(call.Command.Folder);
             LinkOrSkip.CreateFolderLink(call.Command.Folder, outside.Path);
             return new Lost("The sandbox is gone.");
         };
@@ -102,7 +102,7 @@ public sealed partial class LocalSessionsTests
         {
             workFolder = TemporaryFolder.LocateOwnerOf(call.Command.Folder);
             TestFile.Write(Path.Combine(workFolder, "home", "kept.txt"), "kept");
-            Directory.Delete(call.Command.Folder, recursive: true);
+            LeftFolder.Remove(call.Command.Folder);
             LinkOrSkip.CreateFolderLink(call.Command.Folder, outside.Path);
             SandboxRecords.Add(workFolder, "any-sandbox");
             throw new SandboxLeftException("still there");

@@ -191,6 +191,24 @@ public sealed partial class SpecRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_spec_session_above_the_size_limit_stores_no_spec_file()
+    {
+        _answer = request =>
+        {
+            string spec = Path.Combine(request.Folder, Ticket.LocateSpecInCopy(MockRepository.TicketName));
+            TestFile.Write(spec, "");
+            using FileStream content = File.OpenWrite(spec);
+            content.SetLength(WorkSize.MaxBytes + 1);
+            return MockReviewedRun.Finish("spec-session", request.ExactModel, "READY");
+        };
+
+        SpecResult result = await RunToResultAsync();
+
+        Assert.Equal(FailReason.SizeLimit, result.Reason);
+        Assert.False(File.Exists(SpecBeside));
+    }
+
+    [Fact]
     public async Task Assert_a_spec_run_with_a_hole_in_the_guard_stores_nothing()
     {
         _answer = request => MockOutsideRead.GotThrough(

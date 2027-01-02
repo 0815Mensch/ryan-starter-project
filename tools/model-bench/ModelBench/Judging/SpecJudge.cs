@@ -98,14 +98,17 @@ public sealed class SpecJudge(
                 .Select(CountMissing)
                 .Where(missing => missing.Count > 0),
         ];
-        return ScoringGroup.Plan(CountMissing(approved), due, options.Random)
-            .Select(group => PlanCall(ticket, group));
+        ILookup<bool, MissingScores<ShownSpec>> isTooLong = due.ToLookup(missing => missing.Member.IsTooLong);
+        IEnumerable<JudgeCall> impossible = isTooLong[true]
+            .Select(_ => new ImpossibleCall(ticket.Basis.Ticket, ScoredSize.TooLongPrompt));
+        return impossible.Concat(ScoringGroup.Plan(CountMissing(approved), [.. isTooLong[false]], options.Random)
+            .Select(group => PlanCall(ticket, group)));
     }
 
-    private JudgeCall PlanCall(TicketSpecs ticket, ScoringGroup<ShownSpec> group)
+    private GroupCall PlanCall(TicketSpecs ticket, ScoringGroup<ShownSpec> group)
     {
         string marker = Guid.NewGuid().ToString("N")[..HeadingMarkerLength];
-        return JudgeCall.Of(
+        return GroupCall.Of(
             ticket.Basis.Ticket,
             ticket.Basis.WritePrompt(ticket.Text, marker, group),
             group,

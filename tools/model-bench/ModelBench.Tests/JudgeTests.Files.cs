@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using ModelBench.Copies;
+using ModelBench.Judging;
 using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
@@ -84,6 +86,24 @@ public sealed partial class JudgeTests
     }
 
     [Fact]
+    public void Assert_a_link_that_the_disk_holds_as_a_plain_file_is_not_shown()
+    {
+        using MockRepository repository = MockRepository.Create("\n");
+        using TemporaryFolder folder = TemporaryFolder.Create("test-plain-link");
+        MockSkills.Write(repository.Files);
+        Ticket ticket = repository.ReadTicket();
+        Workspace copy = Workspace.CreateToCompare(repository.Files, ticket, folder, CopyKind.WithSkills);
+        Git.Run(copy.Root, copy.GitEnvironment, "config", "core.symlinks", "false");
+        string diffFile = Path.Combine(folder.Path, "change.diff");
+        File.WriteAllText(diffFile, MockDiff.AddLink(name: "src/Toolshed/Link.cs", target: "outside.txt"));
+
+        IReadOnlyList<string> shown = ShownChange.ListShownFiles(copy, ticket, diffFile);
+
+        Assert.Equal("outside.txt", File.ReadAllText(Path.Combine(copy.Root, "src/Toolshed/Link.cs")));
+        Assert.Empty(shown);
+    }
+
+    [Fact]
     public async Task Assert_a_file_behind_a_linked_folder_is_not_shown()
     {
         string outside = Path.Combine(_scoring.Files.Root, "outside");
@@ -117,8 +137,48 @@ public sealed partial class JudgeTests
         Assert.Equal(["A", "B"], MockJudgeSessions.ReadLetters(prompt).Select(change => change.Letter));
     }
 
+    [Theory]
+    [InlineData($"specs/{MockRepository.TicketName}/spec.md")]
+    [InlineData(MockSkills.PullRequestTool)]
+    public async Task Assert_a_change_that_moved_a_given_file_into_the_tests_is_scored(string given)
+    {
+        const string target = "tests/Toolshed.Tests/given.txt";
+        _scoring.AddRun(string.Join(
+            '\n',
+            $"diff --git a/{given} b/{target}",
+            "similarity index 100%",
+            $"rename from {given}",
+            $"rename to {target}",
+            ""));
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        Assert.Equal(new Judged(Scored: 6, UnreadableGroups: 0), result);
+        Assert.Contains(
+            ReadShownFiles(),
+            file => file.StartsWith($"<file path=\"{target}\">", StringComparison.Ordinal));
+    }
+
     [Fact]
-    public async Task Assert_a_change_that_does_not_apply_stops_and_names_the_ticket()
+    public async Task Assert_a_change_that_does_not_apply_is_named_and_the_others_are_scored()
+    {
+        string misfit = MockDiff.DeleteFile("src/Toolshed/Gone.cs", "never there");
+        _scoring.AddRun(misfit);
+        _scoring.AddRun(Rough);
+
+        JudgeResult result = await _scoring.JudgeAsync();
+
+        Assert.Equal(new Judged(Scored: 6, UnreadableGroups: 1), result);
+        Assert.Equal([2, 2, 2], _scoring.ReadPoints(Rough));
+        Assert.Empty(_scoring.ReadPoints(misfit));
+        Assert.Contains(
+            $"A change of {MockRepository.TicketName} does not apply to its start: ",
+            _scoring.Output.ToString(),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_reference_that_does_not_apply_stops_and_names_the_ticket()
     {
         _scoring.AddRun(Rough);
         await File.WriteAllTextAsync(

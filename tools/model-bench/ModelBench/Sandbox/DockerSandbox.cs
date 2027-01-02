@@ -64,6 +64,8 @@ public sealed class DockerSandbox(
         "--pull", "never",
         "--skills", "off",
         "--static-mcp", "none",
+        "--cpus", $"{SandboxSize.OfThisComputer.Processors}",
+        "--memory", $"{SandboxSize.OfThisComputer.MemoryMebibytes}m",
         .. spec.Network is None none ? ["--deny-network", $"localhost:{none.DeniedPort}"] : Array.Empty<string>(),
     ];
 

@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Local;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 using ModelBench.Sessions.Wrappers.Skills;
@@ -18,6 +19,8 @@ public sealed class PiSkillsLaunchTests : IDisposable
     private readonly TemporaryFolder _outside = TemporaryFolder.Create("pi-skills-outside");
 
     private readonly PiSkillsLaunch _launch = new PiSkillsLaunch();
+
+    private string HomeInside => DockerSandbox.LocateInside(_home.Path);
 
     public PiSkillsLaunchTests() => WriteIn(_copy, ".claude/skills/mending/SKILL.md", SkillText);
 
@@ -49,8 +52,8 @@ public sealed class PiSkillsLaunchTests : IDisposable
                 "--no-approve",
             ],
             command.Arguments);
-        Assert.Equal(_home.Path, command.Environment["HOME"]);
-        Assert.Equal(_home.Path, command.Environment["PI_CODING_AGENT_DIR"]);
+        Assert.Equal(HomeInside, command.Environment["HOME"]);
+        Assert.Equal(HomeInside, command.Environment["PI_CODING_AGENT_DIR"]);
         Assert.Equal("1", command.Environment["PI_OFFLINE"]);
     }
 
@@ -64,6 +67,19 @@ public sealed class PiSkillsLaunchTests : IDisposable
         Assert.Equal(SkillText, ReadInHome(".agents/skills/mending/SKILL.md"));
         Assert.Equal("Thread first.", ReadInHome(".agents/skills/mending/more/notes.md"));
         Assert.False(Path.Exists(Path.Combine(_copy.Path, ".agents")));
+    }
+
+    [Theory]
+    [InlineData("bin")]
+    [InlineData("mending/obj")]
+    [InlineData("mending/.git")]
+    public void Assert_what_the_size_limit_does_not_count_is_not_copied_into_the_home(string folder)
+    {
+        WriteIn(_copy, $".claude/skills/{folder}/large.bin", "left by the model");
+
+        Prepare(SkillSet.WithoutSubagents);
+
+        Assert.False(Path.Exists(Path.Combine(_home.Path, ".agents/skills", folder)));
     }
 
     [Fact]

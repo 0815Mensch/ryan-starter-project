@@ -1,6 +1,9 @@
 using ModelBench.Bubblewrap;
+using ModelBench.Copies;
+using ModelBench.Grading;
 using ModelBench.Guard;
 using ModelBench.Sessions;
+using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
@@ -46,6 +49,48 @@ public sealed class BubblewrapCommandTests
         Assert.Contains("--setenv TMPDIR /tmp", text, StringComparison.Ordinal);
         Assert.Contains("--setenv SHELF oak", text, StringComparison.Ordinal);
         Assert.DoesNotContain("/shed/work/temporary", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_without_HOME_the_profile_of_the_user_stays_hidden()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Bubblewrap builds only on Linux.");
+        using TemporaryFolder packages = TemporaryFolder.Create("test-packages");
+
+        string why = await LoseBuildInProfileAsync(new Dictionary<string, string>
+        {
+            ["NUGET_PACKAGES"] = packages.Path,
+        });
+
+        Assert.StartsWith($"The temporary folder lies inside {Profile},", why, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_without_HOME_no_NuGet_packages_are_looked_for_beside_the_runner()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Bubblewrap builds only on Linux.");
+
+        string why = await LoseBuildInProfileAsync(new Dictionary<string, string>());
+
+        Assert.DoesNotContain(Path.GetFullPath(Path.Combine(".nuget", "packages")), why, StringComparison.Ordinal);
+    }
+
+    private static string Profile => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    private static async Task<string> LoseBuildInProfileAsync(Dictionary<string, string> userVariables)
+    {
+        using MockRepository repository = MockRepository.Create("\n");
+        string copy = Path.Combine(Profile, "no-such-copy");
+        BubblewrapBuildHost host = new BubblewrapBuildHost(repository.Files, repository.Files.Root, userVariables);
+        ProcessRequest build = new ProcessRequest(
+            FileName: "true",
+            Arguments: [],
+            Environment: new Dictionary<string, string>(),
+            Folder: copy,
+            Input: "",
+            TimeLimit: TimeSpan.FromMinutes(1));
+
+        return Assert.IsType<Lost>(await host.RunAsync(copy, build)).Why;
     }
 
     private static Task<ProcessOutcome> RunInShellAsync(string command) =>

@@ -39,13 +39,16 @@ internal sealed class GuardedCopy : IDisposable
     public string CheckScript => Path.Combine(Scope.Copy, CheckFile);
 
     public string FillInPaths(string command) => command
-        .Replace("<copy>", Scope.Copy, StringComparison.Ordinal)
-        .Replace("<tmp>", Workspace.TempFolder, StringComparison.Ordinal)
-        .Replace("<origin>", Workspace.OriginFolder, StringComparison.Ordinal);
+        .Replace("<copy>", WriteForShell(Scope.Copy), StringComparison.Ordinal)
+        .Replace("<tmp>", WriteForShell(Workspace.TempFolder), StringComparison.Ordinal)
+        .Replace("<origin>", WriteForShell(Workspace.OriginFolder), StringComparison.Ordinal);
 
     public void Dispose()
     {
         _repository.Dispose();
         _workFolder.Dispose();
     }
+
+    // The guard refuses a command with unquoted backslashes, which the paths of Windows have.
+    private static string WriteForShell(string path) => path.Replace('\\', '/');
 }
