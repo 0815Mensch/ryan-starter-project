@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
@@ -71,6 +72,24 @@ public sealed class DiskFloorRunTests : IDisposable
         DiskSpace disk = MockDisk.Create(() => File.Exists(large) ? MockDisk.Floor - 1 : freeBytes);
 
         TicketRunOutcome outcome = await RunAsync(sessions, disk);
+
+        Assert.Equal(FailReason.DiskFull, Assert.IsType<Stored>(outcome).Result.Reason);
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task Assert_a_session_that_fills_the_drive_and_closes_a_folder_of_its_copy_is_stored_as_failed()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no modes of folders.");
+        MockSessions sessions = new MockSessions(request =>
+        {
+            string closed = Path.Combine(request.Folder, "closed");
+            TestFile.Write(Path.Combine(closed, "large.bin"), "");
+            File.SetUnixFileMode(closed, UnixFileMode.None);
+            return FillDrive();
+        });
+
+        TicketRunOutcome outcome = await RunAsync(sessions, MockDisk.Create(() => 1000));
 
         Assert.Equal(FailReason.DiskFull, Assert.IsType<Stored>(outcome).Result.Reason);
     }

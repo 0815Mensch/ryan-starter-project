@@ -32,7 +32,7 @@ public sealed class RoleSession(
         SessionRun run = await RunAsync(prompt, left);
         TimeSpan wall = Stopwatch.GetElapsedTime(startedAt);
         budget.Spent.Add(run.Turns, wall);
-        bool isTooLarge = WorkSize.IsTooLarge(place.Workspace);
+        bool isTooLarge = run.Process is not FilledDisk && WorkSize.IsTooLarge(place.Workspace);
         HandBackGit(run, isTooLarge);
         _next = start with { ResumeId = run.Transcript.SessionId };
         OutsideCalls outside = FindOutsideCalls(run);
