@@ -3204,6 +3204,6 @@ Rules: [rules.md](rules.md) 79 to 84. A small change, so this is its short plan.
 - [ ] Tests first, in `ReviewTestTests` and `SpecReviewTestTests`: a call with `--ticket` reviews only that ticket's cases; `--repeats 2` with it makes 2 reviews of each case; `--repeats 2` without it, an unknown name and a ticket without cases are each a wrong call with no session; a call with `--ticket` after a judged, failing test makes no review without skills.
 - [ ] Code for slice 1, then the two test classes: expected to pass, the older tests unchanged.
 - [ ] README: the rows of `--ticket`, `--repeats`, `--review-test` and `--spec-review-test`, both review test sections and the fallback table.
-- [ ] Test first, in `ReportTests` and `SpecReviewReportTests`: a review of repeat 4 changes no rank and no leaderboard figure, counts in the table per case, and brings the table of all repeats, which is not there without one.
+- [ ] Test first, in `ReportTests` and `SpecReviewReportTests`: a review of repeat 4 changes no rank and no leaderboard figure, counts in the table per case, and brings the table of all repeats, which is not there without one. A false alarm on a clean case at repeat 4 shows in that table.
 - [ ] README: what the report section says of both review leaderboards, repeats 1 to 3 and the table of all repeats.
 - [ ] Code for slice 2, then those classes, then `sh .githooks/check`: expected to pass.
