@@ -65,7 +65,7 @@ A change of kind Docs gets one `docs` pass in place of code, security and final:
 ## The loop
 
 - **Before the first code, security, final or combined pass** the author has done the checklist in writing-code-well.
-- **The `fix` pass** gets the diff of the fix, then the findings. It checks that they are solved, that nothing else broke, and the criteria the fix touches; no full round again. A fix applied word for word as the review proposed it gets no `fix` pass; any other fix gets one.
+- **The `fix` pass** gets the diff of the fix, then the findings. It checks that they are solved, that nothing else broke, and the criteria the fix touches; no full round again. A fix gets no `fix` pass only when `dotnet run tools/fix-check/FixCheck.cs -- <reviewed commit> <each reply, unchanged, in a file>`, run after the fix commit, says `word for word`: every reviewer's `diff` block applied, nothing else. Any other fix gets one.
 - **Later commits,** also from PR feedback, but not a fix of only Minor findings: a `fix` pass on only the new diff, with what the commits had to solve as its findings. Collect feedback commits and review them together.
 - **A commit that fixes only Minor findings** gets no pass, except a part that changes behaviour beyond its finding or becomes a redesign: that part gets a `fix` pass; at the limit, no pass runs and the PR names it as not reviewed.
 - **A merge of main without conflict,** as git made it, gets no pass. A change made by hand in it, or after it, gets one.

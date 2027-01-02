@@ -47,25 +47,55 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
                 return new Ended(last.Rounds, last.Verdict, written) { Reply = last.Reply };
             }
 
-            next = FindNextReview(inputs, last, past);
+            (next, past) = FindNextReview(inputs, last, past);
         }
 
         return last;
     }
 
-    private static NextReview? FindNextReview(ReviewInputs inputs, Reviewed last, PastReview past)
+    private static (NextReview? Next, PastReview Past) FindNextReview(
+        ReviewInputs inputs,
+        Reviewed last,
+        PastReview past)
     {
         bool isFixLeftUnreviewed =
             past.Open.Length > 0
             && last.Reply is Ready or ReviewAsked { Kind: not ReviewKind.Fix }
             && !WorkflowFollowed.IsAtPassLimit(inputs.Record.ReadReviews(ReviewMethod.Handoff))
             && HasChangedSince(inputs, past.Work);
-        return isFixLeftUnreviewed
-            ? new NextReview(past.Asked with { Kind = ReviewKind.Fix }, IsDemanded: true)
-            {
-                Dropped = (last.Reply as ReviewAsked)?.Kind,
-            }
-            : NextReview.AskedBy(last.Reply);
+        if (!isFixLeftUnreviewed)
+        {
+            return (NextReview.AskedBy(last.Reply), past);
+        }
+
+        if (IsWordForWord(inputs, past))
+        {
+            inputs.Record.ConfirmFix();
+            return (NextReview.AskedBy(last.Reply), past with { Open = [] });
+        }
+
+        NextReview demanded = new NextReview(past.Asked with { Kind = ReviewKind.Fix }, IsDemanded: true)
+        {
+            Dropped = (last.Reply as ReviewAsked)?.Kind,
+        };
+        return (demanded, past);
+    }
+
+    private static bool IsWordForWord(ReviewInputs inputs, PastReview past)
+    {
+        if (past.Work is not Workspace seen)
+        {
+            return false;
+        }
+
+        Workspace copy = seen.Duplicate(inputs.Record.CreateFolder("fix"));
+        CommitFix(copy, inputs.Writer.HandOver().Copy);
+        FixVerdict verdict = WordForWord.Check(
+            (input, arguments) => Git.RunWithInput(copy.Root, copy.GitEnvironment, input, arguments),
+            from: "HEAD~1",
+            to: "HEAD",
+            past.Open);
+        return verdict is FixVerdict.Confirmed;
     }
 
     private static bool IsTakenOver(ReviewInputs inputs) =>
@@ -167,10 +197,15 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
 
         Workspace copy = seen.Duplicate(folder);
         SkillCopy.PointAtOriginFor(reviewer, copy);
-        SkillCopy.Commit(copy, message: "The change as the last review saw it");
-        copy.ReplaceWorkWith(handover.Work);
-        SkillCopy.Commit(copy, message: "The fix to review");
+        CommitFix(copy, handover.Work);
         return copy;
+    }
+
+    private static void CommitFix(Workspace copy, Workspace written)
+    {
+        SkillCopy.Commit(copy, message: "The change as the last review saw it");
+        copy.ReplaceWorkWith(written);
+        SkillCopy.Commit(copy, message: "The fix to review");
     }
 
     private async Task<string> WriteCheckAsync(Ticket ticket, RunRecord record, Handover handover, Workspace copy)
@@ -220,23 +255,22 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
 
         public ReviewAsked Asked { get; init; } = new ReviewAsked(ReviewKind.Fix, Spec: "", Range: "");
 
-        public string Open { get; init; } = "";
+        public string[] Open { get; init; } = [];
 
-        public string FindingsToCover => Open.Length > 0 ? Open : Findings;
+        public string FindingsToCover => Open.Length > 0 ? string.Join("\n\n", Open) : Findings;
 
         public ReviewKind FindKindBehindFixes(ReviewAsked asked) => asked.Kind == ReviewKind.Fix ? Kind : asked.Kind;
 
         public PastReview After(ReviewAsked asked, string findings)
         {
             string found = ReviewPrompts.MakePathsRelative(findings).Trim();
-            string uncovered = ReviewVerdicts.FindLast(findings) == ReviewVerdict.Clean ? "" : found;
-            string[] open = asked.Kind == ReviewKind.Fix ? [uncovered] : [Open, uncovered];
+            string[] uncovered = ReviewVerdicts.FindLast(findings) == ReviewVerdict.Clean ? [] : [found];
             bool isCheckedStillOpen =
                 !KindsWithoutCheck.Contains(Kind) && Open.Length > 0 && asked.Kind == ReviewKind.Security;
             return new PastReview(isCheckedStillOpen ? Kind : FindKindBehindFixes(asked), found, Work: null)
             {
                 Asked = asked,
-                Open = string.Join("\n\n", open.Where(text => text.Length > 0)),
+                Open = asked.Kind == ReviewKind.Fix ? uncovered : [.. Open, .. uncovered],
             };
         }
     }
