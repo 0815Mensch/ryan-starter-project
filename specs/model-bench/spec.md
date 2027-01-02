@@ -103,7 +103,7 @@ The acceptance criteria are in these files, with the decisions and assumptions t
 | [Writer with skills](with-skills.md) | 35, 37, 38, 41 |
 | [Reference, judging and report](judging-report.md) | 13 to 16, 57, 58 |
 | [Approved specs and the spec test](spec-test.md) | 48 to 53 |
-| [Review test and spec review test](review-tests.md) | 27 to 29, 34, 54 to 56, 62 |
+| [Review test and spec review test](review-tests.md) | 27 to 29, 34, 54 to 56, 62, 85 |
 | [Screen round and finals](wrappers.md) | 18 to 21, 31 to 33, 39, 40 |
 | [Sandbox and builds](sandbox.md) | 22 to 26, 30, 36 |
 | [Records and the campaign](campaign.md) | 42 to 46, 63 to 65, 74 to 78 |
@@ -121,6 +121,7 @@ tools/model-bench/
   tickets/<tier>-<n>-<name>/
       ticket.md                     the task, what a spec test's model gets
       spec.md                       the approved spec, what a writing run gets too
+      final-spec.md                 the finalized spec of the reference, what the review test shows (criterion 85)
       start.diff                    optional: plants a bug in the project
       hidden/                       tests, copied in for grading
       reference.diff                the accepted solution

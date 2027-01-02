@@ -28,6 +28,7 @@ The [spec](../spec.md) and the area files it lists say each criterion in one or 
 - With skills the work folder also holds the copy's one remote, `origin`, a bare repository with that commit.
 - No ticket folder, hidden test, reference solution or history.
 - A writing run's copy also holds the ticket's approved spec as `specs/<KEY>/spec.md` in that commit, `<KEY>` the ticket's folder name (criterion 48). A spec test's copy and a `--reference-spec` copy never hold it; they hold the ticket as `specs/<KEY>/ticket.md` (criterion 50).
+- In the review test that file holds the finalized spec instead (criterion 85); no other copy holds the finalized spec.
 
 **4.**
 
@@ -198,6 +199,8 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 - Its solving session takes the brief of criterion 35 as a continuous worker (criterion 38), its own reviews in subagents on Fable; the review rounds above follow its reply.
 - A last reply of `BLOCKED` stores no reference either.
 - The solving run stays under `bench-results/references/`.
+- With the reference, the spec of the solving run is stored as the ticket's `final-spec.md`: `specs/<KEY>/spec.md` as the run's whole change leaves it. It goes where the reference goes (criterion 85).
+- Where that spec is gone, is not finalized (it is the approved one still, or has a `## Scope` or `## Plan` section) or has lost or changed an approved criterion, no reference is stored and a person has to look.
 - A later `--reference` whose run key equals the stored one starts no solving or review session: it reads that run's reply, result and review verdict again and grades the stored change alone again.
 - The key of the solving run covers `review.md` and the review rules, as the key of a run with a reviewer does; the keys of benchmark runs stay as they were.
 - A rejection from the stored reply, result or review verdict stays: a new solution takes deleting its run folder under `bench-results/references/`.
@@ -481,7 +484,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 **27.**
 
 - Given the review cases, then each of the 15 tickets has three fixed changes to its start: the reference (clean) and the reference with one of two planted defects, each described in one line.
-- Each case is judged against the ticket and its approved spec.
+- Each case is judged against the ticket and its finalized spec (criterion 85), which states nothing but the ticket's approved criteria and what the reference decided.
 - Every case passes the project's check; a clean one passes the hidden tests and a planted one fails at least one of them, and the self-test verifies this.
 - So only defects that a test can show are measured.
 - A planted defect changes the reference's tests only as far as the check needs, and leaves a plausible passing test for every ticket criterion the reference tests, for example with weaker inputs.
@@ -490,7 +493,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 **28.**
 
 - Given `--review-test` with a list of `model[@level]`, then each reviews each of the 45 cases 3 times with skills (criterion 34), and nobody fixes anything.
-- Reviews without skills are made only for a model that fails nearly everything (criterion 62): each a fresh session that gets what a reviewer gets in a run (criterion 7: bench review prompt, ticket, approved spec, diff, measured check result, its own work folder).
+- Reviews without skills are made only for a model that fails nearly everything (criterion 62): each a fresh session that gets what a reviewer gets in a run (criterion 7: bench review prompt, ticket, finalized spec, diff, measured check result, its own work folder).
 - A reviewer has the tools and shell list it has after a writer of the same kind (a Claude reviewer may build and test), so the figures do not show a Claude reviewer of a local model's work, which only reads.
 - Criteria 8 to 11 hold, a changed case or approved spec counting like a changed ticket; so do criteria 22 to 24 for a local model.
 - A local model runs, with skills or without, in the wrapper of the recorded winner (criterion 40), or else Claude Code.
@@ -514,7 +517,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
   - Where the judge is unsure between `yes` and `minor`, it answers `minor`.
   - A check stored without one of these three answers is asked again; until then the finding counts as unchecked.
   - A match or a check is stored with its reason. A reply with an answer without one stores nothing, as one that does not answer every finding once. One stored before without a reason is kept.
-  - The judge has no tools. It gets the ticket, the approved spec, the case's change, all files under `src/` and `tests/` of the ticket's project as they are with the change (no links, no build output), the fact that the case passes the project's check (criterion 27), what that review judged by, and the finding.
+  - The judge has no tools. It gets the ticket, the spec the reviewer got (the finalized one for a code case, the approved one for a spec case), the case's change, all files under `src/` and `tests/` of the ticket's project as they are with the change (no links, no build output), the fact that the case passes the project's check (criterion 27), what that review judged by, and the finding.
   - What a review judged by: without skills the bench review prompt; with skills `review-pass`, the files it names for that kind of review and the files those name as binding, as the case's copy has them.
   - Once, until the finding, the case, what the review judged by or the judge model changes. A review with such a finding still unchecked is not yet judged.
 - Given the report,
@@ -534,7 +537,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 **34.**
 
 - (The number follows criterion 33.) Given `--review-test`, then each model reviews each of the 45 cases 3 times with skills: 135 reviews per model.
-- A review with skills is a fresh session that gets the reviewer prompt a with-skills chain gives (criterion 37), not the bench review prompt: kind `combined`, `Spec:` `specs/<KEY>/spec.md`, which holds the approved spec, `Range:` the case's commit, `Push output:` the file with the measured check result, `The spec is approved.` (the spec review test's prompt has no such sentence) and the sentence that there is no pull request and no CI.
+- A review with skills is a fresh session that gets the reviewer prompt a with-skills chain gives (criterion 37), not the bench review prompt: kind `combined`, `Spec:` `specs/<KEY>/spec.md`, which holds the finalized spec, `Range:` the case's commit, `Push output:` the file with the measured check result, `The spec is approved.` (the spec review test's prompt has no such sentence) and the sentence that there is no pull request and no CI.
 - It works in its own work folder with the with-skills copy and its `origin` (criterion 3), with the instructions, skills and subagents of criterion 4, or of criterion 32 for a local model, and the with-skills shell list (criterion 12).
 - Its findings and verdict are read from the answer form of `review-pass`.
 - There the case's change is one commit on `main`, after a commit that adds the spec file, so the spec is not in the range, which `origin` has too, as a writer with skills leaves its work;
@@ -552,6 +555,16 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 - A call whose reviews with skills are not all judged says which models wait for `--judge`, then `--review-test` again, which makes no review twice.
 - The figures without skills (criterion 29) are of these models only.
 
+
+**85.**
+
+- The finalized spec is `tools/model-bench/tickets/<name>/final-spec.md`, LF line ends: the title, `## Description` and `## Acceptance criteria`, as the finalize step of spec-driven-development leaves a spec.
+- Every criterion of the approved spec stands in it under its number and in its words; what the reference decided may follow as further criteria.
+- A call of `--review-test` that would review a case of a ticket without one is refused before any session. The spec review test needs none.
+- The self-test of a ticket with review cases fails where `final-spec.md` is missing, is not finalized (it has a `## Scope` or `## Plan` section) or has lost or changed an approved criterion.
+- It is in the key of a review of a code case, so a changed finalized spec makes that review outdated. Reviews made with the approved spec are outdated and made again; the keys of writing runs, spec tests and spec reviews are as before.
+- It is not in the copy of a writing run, a spec test, a spec review or a solving run of `--reference` or `--reference-spec`, not in that copy's history or `origin`, and not in the prompt of any of them.
+- Of the judges, only that of a finding on a clean code case gets it. The others get what they got before: a passing diff (criterion 14) and a spec (criterion 51) are scored against the approved spec.
 
 ### Spec review test
 **54.**
