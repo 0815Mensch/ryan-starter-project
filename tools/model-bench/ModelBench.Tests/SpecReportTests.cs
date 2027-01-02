@@ -47,6 +47,21 @@ public sealed class SpecReportTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_the_spec_tiers_show_minutes_and_judge()
+    {
+        _scoring.AddSpec(Rough, run => run with { WallTime = TimeSpan.FromSeconds(60) });
+        _scoring.AddSpec(Tidy, run => run with { WallTime = TimeSpan.FromSeconds(120) });
+        string unscored = await ReadSpecPartAsync();
+        await _scoring.RunCommandAsync("--judge");
+
+        string part = await ReadSpecPartAsync();
+
+        Assert.Equal(["1.5"], ReportColumns.Read(part, "Minutes per run"));
+        Assert.Equal(["none"], ReportColumns.Read(unscored, "Judge"));
+        Assert.StartsWith("claude-", Assert.Single(ReportColumns.Read(part, "Judge")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_a_specs_score_is_the_mean_of_its_3_scores()
     {
         _scoring.AddSpecRun(MockScoring.CreateSpecWorth("2/3/5", "uneven"));

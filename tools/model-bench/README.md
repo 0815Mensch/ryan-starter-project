@@ -754,6 +754,8 @@ Further repeats, made with [`--repeats`](#the-review-test) above 3, with or with
 | Invented | Critical and Important findings on the clean case whose problem is not there |
 | Failed, Failures | Reviews that reached a limit, failed or have an unreadable reply, and their number per reason |
 | Wrapper versions, Ollama versions | As for the runs |
+| Minutes per review | The mean wall time of the row's reviews. Information only |
+| Judge | The models that judged findings of the row's reviews, against the planted defect or on the clean case. `none` while nothing is judged |
 | Unjudged | Reviews with a finding that [`--judge`](#match-the-findings) has not judged yet. On a planted case such a finding counts neither as found, rated too low nor unmatched. On the clean case it counts as unmatched, and its review is not counted as a false alarm until every finding is checked and none is valid |
 | Reviews | Reviews made of repeats 1 to 3, of the reviews due: 3 of every case, 135 with 15 tickets. Further repeats are named beside them: `135 of 135, +4` |
 | Tokens per review | Input, output, cache write and cache read added up, per review made |
@@ -787,6 +789,8 @@ A table per setup and tier follows. A row stands for one setup, tier, build plac
 | Spec review not finished | Runs in which no review of the kind `spec` ran and [finished](#with-skills) |
 | Runs with refused calls | Runs with a [stopped call](#paths-outside-its-folder) |
 | Review method, Reviews | As for the runs |
+| Minutes per run | The mean wall time of the row's spec runs. Information only |
+| Judge | The models that gave the counted scores, `none` without one |
 
 A second table under it has the mean tokens of a spec run by role and model, with the line `whole run`.
 

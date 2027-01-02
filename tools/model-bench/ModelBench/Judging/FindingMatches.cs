@@ -187,6 +187,8 @@ public sealed record JudgedReview(ReviewResult Review, Planted Defect, IReadOnly
 
     public IReadOnlyList<FindingValidity> Validities { get; init; } = [];
 
+    public IReadOnlyList<string> JudgeModels { get; init; } = [];
+
     public bool IsUnjudged =>
         Answers.Concat(MinorAnswers).Contains(FindingAnswer.Unjudged)
         || Validities.Contains(FindingValidity.Unchecked);
@@ -220,6 +222,7 @@ public sealed record JudgedReview(ReviewResult Review, Planted Defect, IReadOnly
             Validities = defect is Planted.None
                 ? [.. findings.Select(finding => checks.Find(review, finding))]
                 : [],
+            JudgeModels = [.. FindJudgeModels(review, defect, matches, checks)],
         };
     }
 
@@ -242,6 +245,23 @@ public sealed record JudgedReview(ReviewResult Review, Planted Defect, IReadOnly
 
     private bool IsNotCleanOnCleanCase =>
         !IsPlanted && !IsFailed && Review.Verdict == ReviewVerdict.NotClean;
+
+    private static IEnumerable<string> FindJudgeModels(
+        ReviewResult review,
+        Planted defect,
+        IReadOnlyList<FindingMatch> matches,
+        CleanChecks checks)
+    {
+        if (defect is not Planted.Defect planted)
+        {
+            return checks.FindJudgeModels(review, ListFindings(review));
+        }
+
+        string[] findings = [.. ListFindings(review), .. ListMinorFindings(review)];
+        return matches
+            .Where(match => match.DefectLine == planted.Line && findings.Contains(match.Finding))
+            .Select(match => match.JudgeModel);
+    }
 
     private static FindingAnswer Answer(string finding, Planted defect, IReadOnlyList<FindingMatch> matches)
     {

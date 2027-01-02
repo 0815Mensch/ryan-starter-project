@@ -20,6 +20,8 @@ public static class SpecReport
         new Column<Row>("Runs with refused calls", row => Format(row.Runs.Count(run => run.Flags.Count > 0))),
         new Column<Row>("Review method", row => NameMethod(Setup.FromFolderName(row.Key.Setup))),
         new Column<Row>("Reviews", ListReviews),
+        new Column<Row>("Minutes per run", row => FormatMeanMinutes(row.Runs.Select(run => run.WallTime))),
+        new Column<Row>("Judge", row => ListJudges(row.Scores.Select(score => score.Spec.JudgeModel))),
     ];
 
     public static string Write(ReportInputs inputs)

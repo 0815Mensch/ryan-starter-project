@@ -36,7 +36,7 @@ public static class Report
         new Column<Row>("Score", FormatScore),
         new Column<Row>("Minutes per run", row => RunFigures.FormatMeanMinutes(row.Runs)),
         new Column<Row>("Reference score", row => FormatAverage(row.Scores.Select(score => score.Reference.Mean))),
-        new Column<Row>("Judge", row => Join(row.Scores.Select(score => score.Change.JudgeModel).Distinct())),
+        new Column<Row>("Judge", row => ListJudges(row.Scores.Select(score => score.Change.JudgeModel))),
     ];
 
     internal static readonly Column<ReviewRow>[] ReviewColumns =
@@ -57,6 +57,10 @@ public static class Report
         new Column<ReviewRow>(
             "Ollama versions",
             row => ListDistinct(row.Reviews.SelectMany(judged => judged.Review.OllamaVersions))),
+        new Column<ReviewRow>(
+            "Minutes per review",
+            row => RunFigures.FormatMeanMinutes(row.Reviews.Select(judged => judged.Review.WallTime))),
+        new Column<ReviewRow>("Judge", row => ListJudges(row.Reviews.SelectMany(judged => judged.JudgeModels))),
         new Column<ReviewRow>("Built", row => Name(row.Key.Place)),
         new Column<ReviewRow>("Key", row => ShortKey(row.Key.Shared)),
     ];
@@ -273,6 +277,8 @@ public static class Report
             : "none";
 
     private static bool HasFailedCheck(RunResult run) => !run.HasPassedCheck && !RunResult.IsSessionLimit(run.Reason);
+
+    internal static string ListJudges(IEnumerable<string> models) => ListDistinct(models);
 
     private static string ListVersions(IEnumerable<WrapperVersion> versions) =>
         ListDistinct(versions.Select(version => $"{Name(version.Role)} {version.Version}"));
