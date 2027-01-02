@@ -78,7 +78,7 @@ Decided by the owner:
 - After the first version of that change (31 Dec 2026, SFGR-620): the judge of specs is blind like the judge of code and is not told which spec is the approved one. The spec test runs only with skills, as a spec is mainly what the workflow asks for. It has its own leaderboard, as the review test and the writing test have, since the aim in the end is a chain that may use up to four different models, one per leaderboard (spec writing, spec review, code writing, code review). Reviewing a spec is a test of its own, next to the code review test, with its own leaderboard. Design is scored nowhere else: the spec test is enough.
 - Skills only (31 Dec 2026, SFGR-642): the benchmark measures how we work and takes fewer runs, so all four tests run with this repository's skills. In coding runs and the code review test, a setup that fails nearly everything with them is run again without, and the report shows both. Each test has one leaderboard, of its runs with skills; runs without skills exist only as this fallback, are shown apart only where one ran, and count in no order. This replaces every earlier point that asks for runs or reviews both without and with skills; for the rehearsal see the choices below.
 - The choices of SFGR-642 (31 Dec 2026):
-  - Fails nearly everything: fewer than 1 in 5 runs passed; in the review test at most 4 of the 24 planted defects named.
+  - Fails nearly everything: fewer than 1 in 5 runs passed; in the review test at most 17 of the 90 planted defects named (4 of 24 until SFGR-703).
   - The fallback of coding runs is for the ladder, the screen and the finals. A call with named tickets has none, so neither has the one-ticket trial.
   - A call of setups refuses a setup without skills, and `--wrappers` is removed: without skills runs only come from the fallback.
   - A setup without a separate reviewer falls back to one writer session and a fresh self-review session of the same model, without skills, since the comparison is unequal without the fresh review session.
@@ -124,8 +124,8 @@ tools/model-bench/
       start.diff                    optional: plants a bug in the project
       hidden/                       tests, copied in for grading
       reference.diff                the accepted solution
-      planted-<n>.diff and .md      first tickets: a defect on top of the reference, and one line naming it
-      spec-planted-<n>.diff and .md first tickets: a defect in the approved spec, and one line naming it
+      planted-<n>.diff and .md      each ticket: a defect on top of the reference, and one line naming it
+      spec-planted-<n>.diff and .md each ticket: a defect in the approved spec, and one line naming it
 ```
 
 - A setup is `writer[@level]`, an optional `reviewer[@level]`, the skills with their review method (handoff if none is named; a call refuses a setup without them, criterion 60), and the wrapper of its local roles. A level is an effort (`low` to `max`) or, for a local model, thinking on or off. A missing level is the lowest.
@@ -157,3 +157,4 @@ One slice is one task of the [plan](work/plan.md), with the same number, and one
 | Last | 36 the full run and the comparison | all |
 | SFGR-662 (belongs to stage 3) | 88 a run refuses a too small context | 66 to 68 |
 | SFGR-700 (belongs to stage 3) | 97 records for a later comparison | 74 to 78 |
+| SFGR-703 (belongs to stage 3) | 98 to 101 planted cases on the other 11 tickets; 102 the self-test asks them of all 15 | 27, 54 |

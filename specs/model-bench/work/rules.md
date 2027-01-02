@@ -317,8 +317,8 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Before the new references are made, all 15 `reference.diff` files are deleted, so that a ticket whose new reference is not accepted has none.
 - `--reference` then makes all 15 from the approved specs. No stored solving run is read again, since the approved spec is in its key.
-- The 8 planted diffs of the review cases are made new on the new references, and a fresh reviewer confirms them as criterion 27 says.
-- The self-test passes for all 15 tickets and 12 review cases, before the one-ticket trial.
+- The planted diffs of the review cases are made on the new references, and a fresh reviewer confirms them as criterion 27 says.
+- The self-test passes for all 15 tickets before the one-ticket trial, and for all 45 review cases and 45 spec review cases before the first review of either review test (SFGR-703).
 
 ### Screen round
 Number 17 is not used since SFGR-642 (it was the screen without skills).
@@ -474,7 +474,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 ### Review test
 **27.**
 
-- Given the review cases, then each of the four review tickets (`1-1-due-day-fee`, `1-2-search-capitals`, `1-3-returned-tool`, `3-3-loan-limit`; not the screen tickets) has three fixed changes to its start: the reference (clean) and the reference with one of two planted defects, each described in one line.
+- Given the review cases, then each of the 15 tickets has three fixed changes to its start: the reference (clean) and the reference with one of two planted defects, each described in one line.
 - Each case is judged against the ticket and its approved spec.
 - Every case passes the project's check; a clean one passes the hidden tests and a planted one fails at least one of them, and the self-test verifies this.
 - So only defects that a test can show are measured.
@@ -483,7 +483,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **28.**
 
-- Given `--review-test` with a list of `model[@level]`, then each reviews each of the 12 cases 3 times with skills (criterion 34), and nobody fixes anything.
+- Given `--review-test` with a list of `model[@level]`, then each reviews each of the 45 cases 3 times with skills (criterion 34), and nobody fixes anything.
 - Reviews without skills are made only for a model that fails nearly everything (criterion 62): each a fresh session that gets what a reviewer gets in a run (criterion 7: bench review prompt, ticket, approved spec, diff, measured check result, its own work folder).
 - A reviewer has the tools and shell list it has after a writer of the same kind (a Claude reviewer may build and test), so the figures do not show a Claude reviewer of a local model's work, which only reads.
 - Criteria 8 to 11 hold, a changed case or approved spec counting like a changed ticket; so do criteria 22 to 24 for a local model.
@@ -511,21 +511,21 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
   - Once, until the finding, the case, what the review judged by or the judge model changes. A review with such a finding still unchecked is not yet judged.
 - Given the report,
   - then it shows per model, level and wrapper (wrappers are never added up) these figures of the reviews with skills, and apart from them, only where reviews without skills were made (criterion 62), the same figures of those:
-    - planted defects found (of 24, and of 3 for each of the 8 planted cases),
+    - planted defects found (of 90, and of 3 for each of the 30 planted cases),
     - planted defects found but rated too low (of the same planted cases),
     - Critical and Important findings that name no planted defect,
     - invented findings on the clean case (Critical and Important),
-    - clean cases answered with "Not clean" (of 12), in two figures: those with at least one valid finding, and the false alarms with none (an answer with no Critical or Important finding is one),
+    - clean cases answered with "Not clean" (of 45), in two figures: those with at least one valid finding, and the false alarms with none (an answer with no Critical or Important finding is one),
     - failed or unreadable reviews and tokens as in criterion 15;
 - reviews not yet judged are shown as such.
 - The table of the figures with skills is the one leaderboard, one row per model, level, wrapper and place; the table without skills has no rank and no order:
   - the leaderboard is ordered by the highest score, which is planted found, plus half of those rated too low, minus clean cases rejected (a false alarm or a failed review), then fewest clean cases rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review (input, output, cache write and cache read added up);
-  - a row with fewer than its 36 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made; a failed one finds nothing. On a clean case the order counts it as rejected, like a false alarm, and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
+  - a row with fewer than its 135 reviews, or with one not yet judged, stands below the ranked ones without a rank. A failed or unreadable review is a review made; a failed one finds nothing. On a clean case the order counts it as rejected, like a false alarm, and failed reviews go before findings, so a failure never ranks a reviewer ahead of one that raised a false alarm instead; the figures show the two apart.
 - The user picks the code reviewer of a chain from these figures.
 
 **34.**
 
-- (The number follows criterion 33.) Given `--review-test`, then each model reviews each of the 12 cases 3 times with skills: 36 reviews per model.
+- (The number follows criterion 33.) Given `--review-test`, then each model reviews each of the 45 cases 3 times with skills: 135 reviews per model.
 - A review with skills is a fresh session that gets the reviewer prompt a with-skills chain gives (criterion 37), not the bench review prompt: kind `combined`, `Spec:` `specs/<KEY>/spec.md`, which holds the approved spec, `Range:` the case's commit, `Push output:` the file with the measured check result, and the sentence that there is no pull request and no CI.
 - It works in its own work folder with the with-skills copy and its `origin` (criterion 3), with the instructions, skills and subagents of criterion 4, or of criterion 32 for a local model, and the with-skills shell list (criterion 12).
 - Its findings and verdict are read from the answer form of `review-pass`.
@@ -539,8 +539,8 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 
 **62.**
 
-- (The number follows criterion 61.) A model and level fails nearly everything when its 36 current reviews with skills are all made and judged (criterion 29) and at most 4 of the 24 reviews of planted cases find the planted defect (fewer than 1 in 5). A failed review names none.
-- The next `--review-test` call that lists it then also makes its 36 reviews without skills (criterion 28), in the same wrapper.
+- (The number follows criterion 61.) A model and level fails nearly everything when its 135 current reviews with skills are all made and judged (criterion 29) and at most 17 of the 90 reviews of planted cases find the planted defect (fewer than 1 in 5). A failed review names none.
+- The next `--review-test` call that lists it then also makes its 135 reviews without skills (criterion 28), in the same wrapper.
 - A call whose reviews with skills are not all judged says which models wait for `--judge`, then `--review-test` again, which makes no review twice.
 - The figures without skills (criterion 29) are of these models only.
 
@@ -548,14 +548,14 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 ### Spec review test
 **54.**
 
-- Given the spec review cases, then each of the four review tickets of criterion 27 has three specs: the approved spec (clean), and it with `spec-planted-1.diff` or `spec-planted-2.diff` of the ticket folder applied, each beside a `.md` of one line naming the defect.
+- Given the spec review cases, then each of the 15 tickets has three specs: the approved spec (clean), and it with `spec-planted-1.diff` or `spec-planted-2.diff` of the ticket folder applied, each beside a `.md` of one line naming the defect.
 - A planted defect is an error by the rubric of the spec: a requirement of the ticket, or an edge case that follows from it, missing or contradicted; a criterion that cannot be tested; or behaviour out of scope. It reads like the rest of the spec.
 - No test can show it. A fresh reviewer confirms each case and its line, and that the clean spec has no such error, as criterion 1 does for tickets.
 - The self-test verifies that each diff applies to the approved spec and each `.md` holds one line, so a changed approved spec is noticed.
 
 **55.**
 
-- Given `--spec-review-test` with a list of `model[@level]`, then each reviews each of the 12 specs 3 times with skills, 36 reviews per model; nobody fixes anything.
+- Given `--spec-review-test` with a list of `model[@level]`, then each reviews each of the 45 specs 3 times with skills, 135 reviews per model; nobody fixes anything.
 - Each review is a fresh session with the reviewer prompt a with-skills chain gives for a spec (criterion 37): kind `spec`, `Spec: specs/<KEY>/spec.md`, no range and no push output, and the ticket line of criterion 50.
 - One fixed line follows: `The spec leaves out Design, Slices and Plan on purpose.` So their absence is no finding.
 - Its copy is the ticket's start with the with-skills copy and its `origin`, and one commit on it that adds the ticket as `specs/<KEY>/ticket.md` and the case's spec as `specs/<KEY>/spec.md`. Nothing is built and no check runs for the review.
@@ -568,11 +568,11 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 - Given `--judge`, then Fable at high effort matches the findings of the stored spec reviews to their case's planted defect, as criterion 29 does, with the same prompt, whose words then cover a spec as well as a change, and with the diff of the spec that planted the defect.
 - It checks the findings on a clean spec as criterion 29 does; the judge gets the ticket, the spec, the line that design, slices and plan are left out on purpose, what that review judged by, and the finding.
 - Given the report, then a part of its own shows the leaderboard of the spec review test, one row per model, level, wrapper and place:
-  - planted defects found (of 24, and of 3 for each of the 8 planted cases),
+  - planted defects found (of 90, and of 3 for each of the 30 planted cases),
   - planted defects found but rated too low,
   - Critical and Important findings that name no planted defect,
   - invented findings on the clean spec,
-  - clean specs answered with "Not clean" (of 12), in the two figures of criterion 29,
+  - clean specs answered with "Not clean" (of 45), in the two figures of criterion 29,
   - failed or unreadable reviews and tokens as in criterion 15.
 - Rows are ordered by the highest score, which is planted found, plus half of those rated too low, minus clean specs rejected (a false alarm or a failed review, as criterion 29), then fewest clean specs rejected, then fewest failed reviews, then fewest Critical and Important findings naming no planted defect, then fewest tokens per review, as criterion 29 counts them. A row with a review missing or not yet judged stands below without a rank.
 - No figure of it is added to the review test's. The user picks the spec reviewer of a chain from it.
@@ -846,7 +846,7 @@ It changes no grade: passed stays criterion 6, and the ladder counts passed. A r
 - A session with skills gets the same: any shell command, none refused, so a run fails for no command or path that would not fail a run without skills.
 - Inside, it can write the copy with its `.git`, the work folder's `origin` and its temporary folder.
 - Nothing written inside can become a setting, hook or script that Claude Code, git or the runner runs outside: `.claude`, `.githooks`, the root's `tools/` and the settings and hooks of both repositories cannot be written (Task 51 settles how, and what else falls under this).
-- A `--review-test` call makes all its reviews there (36 per model, and the 36 of a fallback, criterion 62), a `--spec-review-test` call all its 36.
+- A `--review-test` call makes all its reviews there (135 per model, and the 135 of a fallback, criterion 62), a `--spec-review-test` call all its 135.
 - Without skills Claude Code loads no settings of the copy.
 
 - **Files** (without skills).
@@ -978,7 +978,7 @@ Claude Code needs nothing more: Task 10's arguments inside the sandbox, with `CL
 ## Assumptions behind these rules
 - Commands that need the `sbx` sandbox run only on a computer with `sbx`, not in CI or cloud sessions; tests use a mock, and criteria 22 to 24 and 26 wait for the owner to confirm them. The self-test (criterion 2) and the review cases (27) run in CI with `--builds local`, since they build only files of this repository.
 - The owner installs `sbx` once and signs in with a free Docker account. Its deny-all preset and rules are global, so other work with `sbx` on that computer is affected; the README says so.
-- The review cases come from three one-line bugs and one change across files: strong models may all score high, and reviewing of larger or harder changes is not measured.
+- The review cases come from all 15 tickets, three per tier, and the figures add the tiers up: a model that misses defects in hard changes only stands close to one that misses them in easy ones.
 - A Claude model's own session runs `dotnet test` on the computer, on code it wrote, with the user's rights unless `--builds bwrap` is given, and can so get around the shell list and the path rule. The README says so.
 - Not tried on any computer: that each wrapper works inside `sbx`, and how fast builds are there (Tasks 0a and 0b).
 - The runs with skills compare what a wrapper makes of the same skills, not equal tools: Claude Code has the repository's agent types and the others a general subagent. The report says so.
@@ -988,7 +988,7 @@ Claude Code needs nothing more: Task 10's arguments inside the sandbox, with `CL
 - In "as good" (criterion 40) one of a finalist's three handoff runs is the screen run that helped pick the finalist, while all three continuous runs are new. This favours the handoff a little against a margin of 2.
 - The approved spec takes the reading of the ticket out of the writing test, so models may pass more and lie closer together.
 - The judge of specs is Fable, which also wrote the approved specs, and may favour specs like its own. Its rubric says wording and order are no error.
-- The spec review cases are specs of three one-line bugs and one change across files: short, so a planted defect may be easy to find.
+- The spec review cases are the specs of all 15 tickets, and many are short, so a planted defect may be easy to find.
 - A handoff loses what a session had only in its head; that is what the comparison measures. Its caps are those of a continuous run, so more sessions buy no more room.
 
 **66.**
