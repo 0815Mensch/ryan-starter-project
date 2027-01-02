@@ -1,6 +1,7 @@
 using ModelBench.Copies;
 using ModelBench.Judging;
 using ModelBench.Running;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 using ModelBench.Tests.Mocks;
@@ -123,6 +124,16 @@ public sealed partial class ScreenTests : IDisposable
             "gpt-oss=20b@nothink+skills on 2-1-opening-hours, repeat 1: Nothing stored, a hole in the guard",
             report.Markdown,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_a_sandbox_that_is_still_there_ends_the_screen_without_another_try()
+    {
+        MockSessions sessions = new MockSessions(_ => throw new SandboxLeftException("still there"));
+
+        await Assert.ThrowsAsync<SandboxLeftException>(() => RunStageAsync(sessions));
+
+        Assert.Single(sessions.Requests);
     }
 
     [Fact]

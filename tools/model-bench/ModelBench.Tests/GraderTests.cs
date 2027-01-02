@@ -74,12 +74,12 @@ public sealed class GraderTests(GraderFixture repository) : IClassFixture<Grader
     {
         Workspace model = repository.CreateMendedCopy(_work);
         MockBuildHost host = MockBuildHost.Answering(
-            new Ran(new Finished(ExitCode: 0, Output: "built", Errors: ""), Warning: "The sandbox was not removed"));
+            new Ran(new Finished(ExitCode: 0, Output: "built", Errors: ""), Warning: "The sandbox did not answer"));
 
         Grade grade = await repository.GradeAsync(model, host);
 
         AssertPassed(grade);
-        Assert.Contains("== Warning: The sandbox was not removed\n", grade.Log, StringComparison.Ordinal);
+        Assert.Contains("== Warning: The sandbox did not answer\n", grade.Log, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -87,11 +87,11 @@ public sealed class GraderTests(GraderFixture repository) : IClassFixture<Grader
     {
         Workspace model = repository.CreateMendedCopy(_work);
         MockBuildHost host = MockBuildHost.Answering(
-            new Ran(new TimedOut(Output: "", Errors: ""), Warning: "The sandbox was not removed"));
+            new Ran(new TimedOut(Output: "", Errors: ""), Warning: "The sandbox did not answer"));
 
         Grade grade = await repository.GradeAsync(model, host);
 
-        Assert.Contains("== Warning: The sandbox was not removed\n", grade.Log, StringComparison.Ordinal);
+        Assert.Contains("== Warning: The sandbox did not answer\n", grade.Log, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -99,11 +99,11 @@ public sealed class GraderTests(GraderFixture repository) : IClassFixture<Grader
     {
         Workspace model = repository.CreateMendedCopy(_work);
         MockBuildHost host = MockBuildHost.Answering(
-            new Ran(new Finished(ExitCode: 0, Output: "built", Errors: ""), Warning: "The sandbox was not removed"));
+            new Ran(new Finished(ExitCode: 0, Output: "built", Errors: ""), Warning: "The sandbox did not answer"));
 
         CheckGrade check = await repository.CheckAsync(model, host);
 
         Assert.True(check.HasPassed);
-        Assert.DoesNotContain("The sandbox was not removed", check.Log, StringComparison.Ordinal);
+        Assert.DoesNotContain("The sandbox did not answer", check.Log, StringComparison.Ordinal);
     }
 }

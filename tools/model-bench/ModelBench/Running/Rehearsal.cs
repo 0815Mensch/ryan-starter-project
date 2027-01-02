@@ -1,4 +1,5 @@
 using System.Globalization;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 
@@ -45,7 +46,7 @@ public sealed class Rehearsal(RehearsalPlan plan, TextWriter output)
         {
             outcome = await runAsync(setup);
         }
-        catch (Exception exception) when (exception is not DiskFullException)
+        catch (Exception exception) when (exception is not (DiskFullException or SandboxLeftException))
         {
             outcome = new Stopped(exception.Message);
         }

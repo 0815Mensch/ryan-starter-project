@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using ModelBench.Copies;
 using ModelBench.Sessions;
+using SandboxLeftException = ModelBench.Sandbox.SandboxLeftException;
 
 namespace ModelBench.Grading;
 
@@ -32,7 +33,10 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
         SourceFile[] hiddenFiles = [.. ListFilesForHiddenTests(ticket, work)];
         Task<BuildResult> hiddenBuild = BuildAsync(hiddenFiles, HiddenTests, buildLimit);
         Task<BuildResult> checkBuild = RunCheckAsync(work, buildLimit);
-        await Task.WhenAll(hiddenBuild, checkBuild);
+        Task bothBuilds = Task.WhenAll(hiddenBuild, checkBuild);
+        await Task.WhenAny(bothBuilds);
+        SandboxLeftException.ThrowIfAnyIn(bothBuilds.Exception);
+        await bothBuilds;
         BuildResult hidden = await hiddenBuild;
         BuildResult check = await checkBuild;
         return new Grade(

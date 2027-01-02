@@ -57,5 +57,6 @@ internal static class GitHistory
             .Where(IsCopied),
     ];
 
-    private static bool IsCopied(string path) => !NeverCopied.Contains(path.Split(Path.DirectorySeparatorChar)[0]);
+    private static bool IsCopied(string path) =>
+        !NeverCopied.Contains(path.Split(Path.DirectorySeparatorChar)[0]) && !WindowsNames.HasAnotherName(path);
 }

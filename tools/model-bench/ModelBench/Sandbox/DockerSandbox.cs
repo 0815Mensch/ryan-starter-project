@@ -1,3 +1,4 @@
+using ModelBench.Copies;
 using ModelBench.Sessions;
 
 namespace ModelBench.Sandbox;
@@ -8,8 +9,6 @@ public sealed class DockerSandbox(
     IReadOnlyList<string> instructionFileNames) : ISandbox
 {
     private const int CouldNotRunExitCode = 125;
-
-    private static readonly TimeSpan CreateLimit = TimeSpan.FromMinutes(5);
 
     private readonly SandboxChecks _checks = new SandboxChecks(program, instructionFileNames);
 
@@ -26,24 +25,37 @@ public sealed class DockerSandbox(
         }
 
         string name = $"modelbench-{Guid.NewGuid():N}";
-        SandboxRun run;
-        ProcessOutcome removal;
-        try
+        ProcessOutcome creation = await program.RunAsync(
+            ListCreateArguments(name, templateName, spec),
+            program.CreateLimit);
+        Task<SandboxRun> running = RunInNewAsync(name, creation, spec, command);
+        await Task.WhenAny(running);
+        ProcessOutcome removal = await UpToTwiceAsync(() => program.RemoveSandboxAsync(name), IsRemoved);
+        bool wasNeverMade = creation is NotStarted or Finished { ExitCode: not 0 };
+        if (!wasNeverMade && !IsRemoved(removal))
         {
-            run = await RunInNewAsync(name, spec, command);
-        }
-        finally
-        {
-            removal = await UpToTwiceAsync(() => program.RemoveSandboxAsync(name), IsRemoved);
+            string folder = TemporaryFolder.LocateOwnerOf(spec.SharedFolder);
+            string why = DescribeLeft(name, folder, removal) + await DescribeEndAsync(running);
+            TemporaryFolder.Leave(folder, why);
+            throw new SandboxLeftException(why, running.Exception);
         }
 
-        if (run is not Ran ran || IsRemoved(removal))
+        return await running;
+    }
+
+    private static string DescribeLeft(string name, string folder, ProcessOutcome removal) =>
+        $"The sandbox {name} could not be removed: {Describe(removal)}\n"
+        + $"It can still change {folder}, which the runner left as it is. "
+        + $"Remove the sandbox by hand first, with sbx rm {name} --force, then that folder.";
+
+    private static async Task<string> DescribeEndAsync(Task<SandboxRun> ended)
+    {
+        if (ended.Exception is AggregateException failure)
         {
-            return run;
+            return $"\nBefore that the run failed: {failure.InnerException?.Message}";
         }
 
-        string warning = $"The sandbox {name} could not be removed: {Describe(removal)}";
-        return ran with { Warning = JoinWarnings(ran.Warning, warning) };
+        return await ended is Lost lost ? $"\nBefore that the run was lost: {lost.Why}" : "";
     }
 
     private static async Task<ProcessOutcome> UpToTwiceAsync(
@@ -55,9 +67,6 @@ public sealed class DockerSandbox(
     }
 
     private static bool IsRemoved(ProcessOutcome removal) => removal is Finished { ExitCode: 0 };
-
-    private static string JoinWarnings(string warnings, string warning) =>
-        warnings.Length == 0 ? warning : $"{warnings}\n{warning}";
 
     private static bool IsStartRead(ProcessOutcome read) => read is Finished { ExitCode: 0, Output.Length: > 0 };
 
@@ -93,9 +102,12 @@ public sealed class DockerSandbox(
         return text.Length == 0 ? "sbx printed nothing." : text;
     }
 
-    private async Task<SandboxRun> RunInNewAsync(string name, SandboxSpec spec, ProcessRequest command)
+    private async Task<SandboxRun> RunInNewAsync(
+        string name,
+        ProcessOutcome creation,
+        SandboxSpec spec,
+        ProcessRequest command)
     {
-        ProcessOutcome creation = await program.RunAsync(ListCreateArguments(name, templateName, spec), CreateLimit);
         if (creation is not Finished { ExitCode: 0 })
         {
             return new Lost($"The sandbox could not be made: {Describe(creation)}");
@@ -153,6 +165,10 @@ public sealed class SandboxProgram(string fileName, IReadOnlyDictionary<string, 
 
     public TimeSpan AnswerLimit { get; init; } = TimeSpan.FromMinutes(2);
 
+    public DiskSpace Disk { get; init; } = DiskSpace.OfTemporaryFolder;
+
+    public TimeSpan CreateLimit { get; init; } = TimeSpan.FromMinutes(5);
+
     public async Task<bool> IsDaemonStoppedAsync()
     {
         ProcessOutcome status = await RunAsync(["daemon", "status"]);
@@ -177,5 +193,8 @@ public sealed class SandboxProgram(string fileName, IReadOnlyDictionary<string, 
             Environment: PassedVariables.Select(userEnvironment).ToDictionary(StringComparer.Ordinal),
             Folder: AppContext.BaseDirectory,
             Input: input,
-            TimeLimit: limit);
+            TimeLimit: limit)
+        {
+            Disk = Disk,
+        };
 }

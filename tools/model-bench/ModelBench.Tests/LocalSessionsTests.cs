@@ -9,7 +9,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class LocalSessionsTests
+public sealed partial class LocalSessionsTests
 {
     private const string LocalWriter = "gpt-oss:20b";
 
@@ -188,26 +188,6 @@ public sealed class LocalSessionsTests
         Assert.Contains("Shelf.cs", change, StringComparison.Ordinal);
         Assert.DoesNotContain("CLAUDE.md", change, StringComparison.Ordinal);
         Assert.True(result.HasTouchedRules);
-    }
-
-    [Fact]
-    public async Task Assert_a_link_in_place_of_the_copy_leads_to_no_file_of_the_computer()
-    {
-        const string secret = "the key of the shed";
-        using TemporaryFolder outside = TemporaryFolder.Create("test-outside");
-        TestFile.Write(Path.Combine(outside.Path, "secret.txt"), secret);
-        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
-        run.Work = call =>
-        {
-            Directory.Delete(call.Command.Folder, recursive: true);
-            LinkOrSkip.CreateFolderLink(call.Command.Folder, outside.Path);
-            return call.AnswerAsync("Done.");
-        };
-
-        await run.RunToResultAsync();
-
-        Assert.DoesNotContain(secret, run.ReadRunFile(ResultStore.ChangeFile), StringComparison.Ordinal);
-        Assert.True(File.Exists(Path.Combine(outside.Path, "secret.txt")), "The runner deleted through the link.");
     }
 
     [Fact]

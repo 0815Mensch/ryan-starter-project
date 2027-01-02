@@ -22,7 +22,7 @@ public sealed class OpenCodeSkillsLaunch : IWrapperLaunch
     public ProcessRequest Prepare(SessionRequest request, string homeFolder)
     {
         ProcessRequest command = _withoutSkills.Prepare(request, homeFolder);
-        TurnOnSkillTool(Path.Combine(homeFolder, ConfigFile));
+        TurnOnSkillTool(homeFolder);
         ProcessRequest skilled = command with
         {
             Environment = command.Environment
@@ -36,8 +36,9 @@ public sealed class OpenCodeSkillsLaunch : IWrapperLaunch
 
     public WrapperResult Read(ProcessOutcome process) => _withoutSkills.Read(process);
 
-    private static void TurnOnSkillTool(string configPath)
+    private static void TurnOnSkillTool(string homeFolder)
     {
+        string configPath = Path.Combine(homeFolder, ConfigFile);
         JsonObject config = JsonNode.Parse(File.ReadAllText(configPath))?.AsObject()
             ?? throw new InvalidOperationException($"No settings in {configPath}.");
         config["tools"]?.AsObject().Remove(SkillTool);
@@ -45,6 +46,6 @@ public sealed class OpenCodeSkillsLaunch : IWrapperLaunch
         {
             [SkillTool] = new JsonObject { ["*"] = "allow", [BundledSkill] = "deny" },
         };
-        File.WriteAllText(configPath, config.ToJsonString());
+        HomeFolder.WriteNew(homeFolder, new HomeFile(ConfigFile, config.ToJsonString()));
     }
 }

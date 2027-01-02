@@ -15,9 +15,7 @@ public abstract class HomeFolderLaunch : IWrapperLaunch
         WrapperStart start = Start(request, homeInside);
         foreach (HomeFile file in start.Files)
         {
-            string path = Path.Combine(homeFolder, file.PathBelowHome);
-            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? homeFolder);
-            File.WriteAllText(path, file.Content);
+            HomeFolder.WriteNew(homeFolder, file);
         }
 
         Dictionary<string, string> environment = SandboxEnvironment.Create(request, start.Variables);

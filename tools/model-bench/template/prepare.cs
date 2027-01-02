@@ -124,14 +124,17 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
 
         using TemporaryFolder shared = TemporaryFolder.Create("template");
         ExportRepository(shared.Path);
+        string[] create =
+        [
+            "create", "shell", shared.Path,
+            "--name", _sandbox,
+            "--template", pins.SystemImage,
+            "--skills", "off", "--static-mcp", "none",
+        ];
+        ProcessOutcome creation = await StartAsync(create);
         try
         {
-            await CallAsync(
-                "create", "shell", shared.Path,
-                "--name", _sandbox,
-                "--template", pins.SystemImage,
-                "--skills", "off",
-                "--static-mcp", "none");
+            ReadOutput(create, creation);
             TemplateManifest manifest = await InstallWithRulesAsync(shared.Path);
             await CallAsync("stop", _sandbox);
             await CallAsync("template", "save", _sandbox, manifest.Name);
@@ -139,10 +142,19 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
         }
         finally
         {
-            if (await program.RemoveSandboxAsync(_sandbox) is not Finished { ExitCode: 0 })
-            {
-                Console.WriteLine($"Not removed, do it by hand: sbx rm {_sandbox} --force");
-            }
+            await RemoveSandboxAsync(shared.Path, creation);
+        }
+    }
+
+    private async Task RemoveSandboxAsync(string shared, ProcessOutcome creation)
+    {
+        ProcessOutcome removal = await program.RemoveSandboxAsync(_sandbox);
+        bool wasNeverMade = creation is NotStarted or Finished { ExitCode: not 0 };
+        if (!wasNeverMade && removal is not Finished { ExitCode: 0 })
+        {
+            string why = $"Not removed, do it by hand: sbx rm {_sandbox} --force, then the folder {shared}";
+            TemporaryFolder.Leave(shared, why);
+            Console.WriteLine(why);
         }
     }
 
@@ -315,10 +327,17 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
             .. arguments,
         ]);
 
-    private async Task<string> CallAsync(params string[] arguments)
+    private async Task<string> CallAsync(params string[] arguments) =>
+        ReadOutput(arguments, await StartAsync(arguments));
+
+    private Task<ProcessOutcome> StartAsync(string[] arguments)
     {
         Console.WriteLine($"sbx {string.Join(' ', arguments)}");
-        ProcessOutcome outcome = await program.RunAsync(arguments, StepLimit);
+        return program.RunAsync(arguments, StepLimit);
+    }
+
+    private static string ReadOutput(string[] arguments, ProcessOutcome outcome)
+    {
         string end = outcome is TimedOut ? "did not end in time" : "failed";
         return outcome is Finished { ExitCode: 0 }
             ? outcome.Output

@@ -3,6 +3,7 @@ using ModelBench.Copies;
 using ModelBench.Grading;
 using ModelBench.Sessions;
 using ModelBench.Tests.Mocks;
+using SandboxLeftException = ModelBench.Sandbox.SandboxLeftException;
 
 namespace ModelBench.Tests;
 
@@ -22,7 +23,13 @@ public sealed class GraderParallelTests(GraderFixture repository) : IClassFixtur
 
     private readonly TaskCompletionSource _otherMayEnd = CreateSignal();
 
-    public void Dispose() => _work.Dispose();
+    private readonly ConcurrentBag<string> _left = [];
+
+    public void Dispose()
+    {
+        _work.Dispose();
+        Array.ForEach(_left.ToArray(), LeftFolder.Remove);
+    }
 
     [Fact]
     public async Task Assert_the_hidden_tests_and_the_check_run_at_the_same_time_in_their_own_copies()
@@ -75,6 +82,31 @@ public sealed class GraderParallelTests(GraderFixture repository) : IClassFixtur
         Assert.Contains("no sbx for the hidden tests", stop.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(HiddenTestsProgram)]
+    [InlineData(CheckProgram)]
+    public async Task Assert_a_sandbox_that_is_still_there_is_named_when_the_other_build_is_lost(string leftProgram)
+    {
+        MockBuildHost host = new MockBuildHost(command => command.FileName == leftProgram
+            ? throw Leave(command)
+            : Task.FromResult<BuildRun>(new Lost("no sbx")));
+
+        SandboxLeftException left = await GradeAndLeaveAsync(host);
+
+        Assert.Contains($"{leftProgram} is still there", left.Message, StringComparison.Ordinal);
+        string folder = Assert.Single(_left);
+        Assert.True(Directory.Exists(Path.Combine(folder, "copy", "src")), "The folder was touched.");
+    }
+
+    [Fact]
+    public async Task Assert_two_sandboxes_that_are_still_there_are_both_named()
+    {
+        SandboxLeftException left = await GradeAndLeaveAsync(new MockBuildHost(command => throw Leave(command)));
+
+        Assert.Contains($"{HiddenTestsProgram} is still there", left.Message, StringComparison.Ordinal);
+        Assert.Contains($"{CheckProgram} is still there", left.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Assert_a_graded_build_is_handed_over_without_build_servers()
     {
@@ -94,6 +126,21 @@ public sealed class GraderParallelTests(GraderFixture repository) : IClassFixtur
 
     private static TaskCompletionSource CreateSignal() =>
         new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private async Task<SandboxLeftException> GradeAndLeaveAsync(MockBuildHost host)
+    {
+        Workspace model = repository.CreateMendedCopy(_work);
+        return await Assert.ThrowsAsync<SandboxLeftException>(() => repository.GradeAsync(model, host));
+    }
+
+    private SandboxLeftException Leave(ProcessRequest command)
+    {
+        string folder = TemporaryFolder.LocateOwnerOf(command.Folder);
+        string why = $"{command.FileName} is still there";
+        TemporaryFolder.Leave(folder, why);
+        _left.Add(folder);
+        return new SandboxLeftException(why);
+    }
 
     private MockBuildHost LosingFirst(string program, BuildRun other) => new MockBuildHost(async command =>
     {

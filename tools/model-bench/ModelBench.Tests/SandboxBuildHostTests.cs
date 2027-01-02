@@ -40,12 +40,12 @@ public sealed class SandboxBuildHostTests : IDisposable
     {
         SandboxBuildHost host = CreateHost(
             MockSandbox.Answering(
-                new Sandbox.Ran(new Finished(ExitCode: 0, Output: "built", Errors: ""), Warning: "not removed")));
+                new Sandbox.Ran(new Finished(ExitCode: 0, Output: "built", Errors: ""), Warning: "did not answer")));
 
         BuildRun run = await host.RunAsync(_folder.Path, CreateRequest());
 
         Assert.Equal(
-            new Grading.Ran(new Finished(ExitCode: 0, Output: "built", Errors: ""), Warning: "not removed"),
+            new Grading.Ran(new Finished(ExitCode: 0, Output: "built", Errors: ""), Warning: "did not answer"),
             run);
     }
 

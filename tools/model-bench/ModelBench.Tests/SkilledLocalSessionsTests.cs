@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using System.Text.Json;
 using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sandbox;
@@ -137,6 +138,37 @@ public sealed class SkilledLocalSessionsTests
         Assert.Equal(new Ready(), result.Reply);
         Assert.Equal(["spec"], result.ReviewKinds);
     }
+
+    [Fact]
+    public async Task Assert_the_next_writer_session_writes_no_settings_through_a_link_the_last_one_left()
+    {
+        using TemporaryFolder outside = TemporaryFolder.Create("test-outside");
+        string kept = Path.Combine(outside.Path, "kept.txt");
+        TestFile.Write(kept, "kept");
+        await using MockLocalRun run = await MockLocalRun.StartAsync("gpt-oss:20b+skills~opencode");
+        Queue<string> replies = new Queue<string>(
+            ["REVIEW spec; specs/fee/spec.md; none", MockReviewedRun.FindsNothing, "READY"]);
+        run.Work = async call =>
+        {
+            await call.AskModelAsync();
+            string settings = Path.Combine(call.Command.Environment["HOME"], "opencode.json");
+            File.Delete(settings);
+            LinkOrSkip.CreateFileLink(settings, kept);
+            return MockWrapperCall.EndWith(MockWrapperSession.End(FormatOpenCodeAnswer(replies.Dequeue())));
+        };
+
+        RunResult result = await run.RunToResultAsync();
+
+        Assert.Equal(3, run.Sandbox.Commands.Count);
+        Assert.Equal(new Ready(), result.Reply);
+        Assert.Equal("kept", await File.ReadAllTextAsync(kept, TestContext.Current.CancellationToken));
+    }
+
+    private static string FormatOpenCodeAnswer(string text) =>
+        $$$"""
+        {"type":"text","sessionID":"session-1","part":{"text":{{{JsonSerializer.Serialize(text)}}}}}
+        {"type":"step_finish","sessionID":"session-1","part":{"reason":"stop"}}
+        """;
 
     private static async Task MakePipeAsync(string folder)
     {
