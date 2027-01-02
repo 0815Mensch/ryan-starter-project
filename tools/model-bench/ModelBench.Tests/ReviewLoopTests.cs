@@ -25,6 +25,20 @@ public sealed class ReviewLoopTests
     }
 
     [Fact]
+    public async Task Assert_a_not_clean_verdict_with_text_after_it_goes_on_to_the_fix()
+    {
+        using MockReviewedRun run = new MockReviewedRun(
+            $"{MockReviewedRun.FindsFault}\n\nI hope this helps.",
+            MockReviewedRun.FindsNothing);
+
+        RunResult result = await run.RunToResultAsync();
+
+        Assert.Equal(2, run.WriterCalls.Count());
+        Assert.Equal(2, result.ReviewRounds);
+        Assert.Equal(nameof(ReviewVerdict.Clean), result.ReviewVerdict);
+    }
+
+    [Fact]
     public async Task Assert_each_review_is_a_new_session_and_each_fix_resumes_the_writer()
     {
         using MockReviewedRun run = new MockReviewedRun(MockReviewedRun.FindsFault, MockReviewedRun.FindsNothing);
