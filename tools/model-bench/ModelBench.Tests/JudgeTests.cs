@@ -181,11 +181,14 @@ public sealed partial class JudgeTests : IDisposable
     }
 
     [Theory]
-    [InlineData("A: 4")]
-    [InlineData("A: 4\nB: 4\nB: 2")]
-    [InlineData("A: 4\nB: 6")]
-    [InlineData("A: 4\nC: 4")]
-    public async Task Assert_an_answer_with_a_missing_letter_stores_nothing_for_the_group(string answer)
+    [InlineData("A: 4 - fine")]
+    [InlineData("A: 4 - fine\nB: 4 - fine\nB: 2 - odd")]
+    [InlineData("A: 4 - fine\nB: 6 - fine")]
+    [InlineData("A: 4 - fine\nC: 4 - fine")]
+    [InlineData("A: 4\nB: 4")]
+    [InlineData("A: 4 - fine\nB: 4")]
+    [InlineData("A: 4 -\nB: 4 -")]
+    public async Task Assert_an_answer_without_a_score_and_reason_for_each_letter_stores_nothing(string answer)
     {
         _scoring.AddRun(Rough);
         _scoring.Sessions.Answer = _ => MockJudgeSessions.Reply(answer);
@@ -194,6 +197,21 @@ public sealed partial class JudgeTests : IDisposable
 
         Assert.Equal(new Judged(Scored: 0, UnreadableGroups: 3), result);
         Assert.Empty(_scoring.ReadScores());
+    }
+
+    [Theory]
+    [InlineData("-")]
+    [InlineData("\u2013")]
+    [InlineData("\u2014")]
+    public async Task Assert_the_judges_sentence_of_reason_is_stored_with_each_score(string dash)
+    {
+        _scoring.AddRun(Rough);
+        _scoring.Sessions.Answer = _ => MockJudgeSessions.Reply(
+            $"A: 4 {dash} The new name says nothing.\r\nB: 4 {dash} The new name says nothing.");
+
+        await _scoring.JudgeAsync();
+
+        Assert.All(_scoring.ReadScores(), score => Assert.Equal("The new name says nothing.", score.Reason));
     }
 
     [Fact]

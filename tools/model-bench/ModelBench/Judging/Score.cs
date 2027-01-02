@@ -15,5 +15,7 @@ public sealed record Score(
     string JudgeSession,
     int Points)
 {
+    public string Reason { get; init; } = "";
+
     public LaunchSurface? LaunchSurface { get; init; }
 }

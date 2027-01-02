@@ -109,6 +109,7 @@ public sealed class SpecJudge(
             ticket.Basis.Ticket,
             ticket.Basis.WritePrompt(ticket.Text, marker, group),
             group,
+            ScoringGroup.ScoreLine(),
             (given, judgement) => Save(ticket.Basis, given, judgement));
     }
 

@@ -39,8 +39,15 @@ internal sealed partial class MockJudgeSessions : ISessionRunner
             .Select(part => new JudgedLetter(Letter: part[0], Text: part[1])),
     ];
 
-    public string ScoreByMark(string prompt) =>
-        string.Join('\n', ReadLetters(prompt).Select(change => $"{change.Letter}: {Grade(change.Text)}"));
+    public const string Reason = "A reason of one sentence.";
+
+    public string ScoreByMark(string prompt)
+    {
+        string reason = prompt.Contains("\n## Change ", StringComparison.Ordinal) ? $" - {Reason}" : "";
+        IEnumerable<string> lines = ReadLetters(prompt)
+            .Select(change => $"{change.Letter}: {Grade(change.Text)}{reason}");
+        return string.Join('\n', lines);
+    }
 
     private int Grade(string text)
     {

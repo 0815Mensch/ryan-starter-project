@@ -99,6 +99,7 @@ public sealed class Judge(
             ticket.Basis.Ticket,
             ticket.Basis.WritePrompt(ticket.Ticket.Text, group),
             group,
+            ScoringGroup.ReasonedScoreLine(),
             (given, judgement) => Save(ticket.Basis, given, judgement));
     }
 
@@ -119,6 +120,7 @@ public sealed class Judge(
                 JudgeSession: judgement.Session.SessionId,
                 Points: points.Points)
             {
+                Reason = points.Reason,
                 LaunchSurface = judgement.Session.LaunchSurface,
             });
         }

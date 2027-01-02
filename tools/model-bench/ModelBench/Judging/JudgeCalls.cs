@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ModelBench.Copies;
 using ModelBench.Sessions;
 
@@ -40,7 +41,7 @@ internal sealed class JudgeCalls(ISessionRunner sessions, JudgeOptions options)
             {
                 unreadable++;
                 await options.Output.WriteLineAsync(
-                    $"Nothing stored, the judge's answer does not score every letter once: {call.Ticket}");
+                    $"Nothing stored, the judge's answer does not score every letter once as asked: {call.Ticket}");
             }
         }
 
@@ -56,11 +57,12 @@ internal sealed record JudgeCall(string Ticket, string Prompt, TrySaveAnswer Try
         string ticket,
         string prompt,
         ScoringGroup<T> group,
+        Regex scoreLine,
         Func<IReadOnlyList<GivenPoints<T>>, Judgement, int> save)
         where T : IScoredText =>
         new JudgeCall(ticket, prompt, (string answer, Judgement judgement, out int saved) =>
         {
-            bool isRead = group.TryReadAnswer(answer, out IReadOnlyList<GivenPoints<T>> given);
+            bool isRead = group.TryReadAnswer(answer, scoreLine, out IReadOnlyList<GivenPoints<T>> given);
             saved = isRead ? save(given, judgement) : 0;
             return isRead;
         });
