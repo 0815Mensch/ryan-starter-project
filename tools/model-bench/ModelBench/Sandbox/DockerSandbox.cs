@@ -31,8 +31,8 @@ public sealed class DockerSandbox(
         Task<SandboxRun> running = RunInNewAsync(name, creation, spec, command);
         await Task.WhenAny(running);
         ProcessOutcome removal = await UpToTwiceAsync(() => program.RemoveSandboxAsync(name), IsRemoved);
-        bool canStillBeThere = creation is TimedOut or Finished { ExitCode: 0 } && !IsRemoved(removal);
-        if (canStillBeThere)
+        bool wasNeverMade = creation is NotStarted or Finished { ExitCode: not 0 };
+        if (!wasNeverMade && !IsRemoved(removal))
         {
             string folder = TemporaryFolder.LocateOwnerOf(spec.SharedFolder);
             string why = DescribeLeft(name, folder, removal) + await DescribeEndAsync(running);
@@ -165,6 +165,8 @@ public sealed class SandboxProgram(string fileName, IReadOnlyDictionary<string, 
 
     public TimeSpan AnswerLimit { get; init; } = TimeSpan.FromMinutes(2);
 
+    public DiskSpace Disk { get; init; } = DiskSpace.OfTemporaryFolder;
+
     public TimeSpan CreateLimit { get; init; } = TimeSpan.FromMinutes(5);
 
     public async Task<bool> IsDaemonStoppedAsync()
@@ -191,5 +193,8 @@ public sealed class SandboxProgram(string fileName, IReadOnlyDictionary<string, 
             Environment: PassedVariables.Select(userEnvironment).ToDictionary(StringComparer.Ordinal),
             Folder: AppContext.BaseDirectory,
             Input: input,
-            TimeLimit: limit);
+            TimeLimit: limit)
+        {
+            Disk = Disk,
+        };
 }

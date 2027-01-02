@@ -141,7 +141,9 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
         {
             if (await program.RemoveSandboxAsync(_sandbox) is not Finished { ExitCode: 0 })
             {
-                Console.WriteLine($"Not removed, do it by hand: sbx rm {_sandbox} --force");
+                string why = $"Not removed, do it by hand: sbx rm {_sandbox} --force, then the folder {shared.Path}";
+                TemporaryFolder.Leave(shared.Path, why);
+                Console.WriteLine(why);
             }
         }
     }

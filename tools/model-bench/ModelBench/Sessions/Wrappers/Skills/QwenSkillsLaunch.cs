@@ -20,7 +20,8 @@ public sealed class QwenSkillsLaunch : IWrapperLaunch
 
     public ProcessRequest Prepare(SessionRequest request, string homeFolder)
     {
-        StartWithAnEmptyHome(homeFolder);
+        SharedCopy.ReplaceUnlessFolder(homeFolder);
+        TemporaryFolder.Empty(homeFolder);
         ProcessRequest command = _withoutSkills.Prepare(request, homeFolder);
         ChangeSettings(Path.Combine(homeFolder, SettingsFile));
         HomeSkills.CopySkills(copy: request.Folder, homeFolder);
@@ -31,18 +32,6 @@ public sealed class QwenSkillsLaunch : IWrapperLaunch
     public RequestCap LimitRequests(SessionRequest request) => _withoutSkills.LimitRequests(request);
 
     public WrapperResult Read(ProcessOutcome process) => _withoutSkills.Read(process);
-
-    private static void StartWithAnEmptyHome(string homeFolder)
-    {
-        DirectoryInfo home = new DirectoryInfo(homeFolder);
-        if (home.LinkTarget is not null)
-        {
-            home.Delete();
-        }
-
-        home.Create();
-        TemporaryFolder.Empty(home.FullName);
-    }
 
     private static void ChangeSettings(string path)
     {

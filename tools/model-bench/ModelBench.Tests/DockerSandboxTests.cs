@@ -129,6 +129,38 @@ public sealed class DockerSandboxTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_sandbox_whose_making_a_full_disk_ended_stops_the_call_when_it_cannot_be_removed()
+    {
+        _sbx.CreateSlowly();
+        _sbx.FailRemovals(2);
+        SandboxProgram program = new SandboxProgram(_sbx.ProgramFile, UserEnvironment.Read())
+        {
+            Disk = MockDisk.FilledOnceExists(_sbx.CreatingFile),
+        };
+
+        await LeaveAsync(program, "true");
+
+        LeftFolder.Remove(_folder.Path);
+    }
+
+    [Fact]
+    public async Task Assert_a_folder_is_left_alone_and_named_also_where_no_mark_can_be_written()
+    {
+        string mark = _folder.Path + TemporaryFolder.LeftSuffix;
+        Directory.CreateDirectory(mark);
+        _sbx.FailRemovals(2);
+
+        SandboxLeftException left = await LeaveAsync(_sbx.CreateProgram(), "echo planted > kept.txt");
+        _folder.Dispose();
+
+        Assert.Contains(_folder.Path, left.Message, StringComparison.Ordinal);
+        Assert.True(File.Exists(KeptFile), "The folder was deleted.");
+        Assert.Throws<SandboxLeftException>(() => TemporaryFolder.Empty(_folder.Path));
+        Directory.Delete(mark);
+        LeftFolder.Remove(_folder.Path);
+    }
+
+    [Fact]
     public async Task Assert_a_sandbox_that_was_never_made_stays_lost_when_its_removal_fails()
     {
         _sbx.Refuse("create shell", exitCode: 1);

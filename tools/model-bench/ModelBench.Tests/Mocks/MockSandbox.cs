@@ -56,7 +56,7 @@ internal sealed class MockSbx : IDisposable
         done < "$folder/refusals"
 
         create() {
-          [ ! -e "$folder/slow-creation" ] || sleep 60
+          [ ! -e "$folder/slow-creation" ] || { touch "$folder/creating"; sleep 60; }
           mkdir -p "$inside$(dirname "$2")"
           if [ -e "$folder/shares-too-much" ]; then
             shared=$(cat "$folder/shares-too-much")
@@ -192,6 +192,8 @@ internal sealed class MockSbx : IDisposable
     public string ProgramFolder => Locate("bin");
 
     public string BusyFile => Locate("busy");
+
+    public string CreatingFile => Locate("creating");
 
     public string SystemIdFile => Locate("system-id");
 

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ModelBench.Sandbox;
 
 namespace ModelBench.Copies;
@@ -9,6 +10,9 @@ public sealed class TemporaryFolder : IDisposable
     private const string ResultsFolder = "bench-results";
 
     private const string RunnerFolder = "modelbench";
+
+    private static readonly ConcurrentDictionary<string, string> LeftByThisCall =
+        new ConcurrentDictionary<string, string>();
 
     private TemporaryFolder(string path) => Path = path;
 
@@ -31,7 +35,18 @@ public sealed class TemporaryFolder : IDisposable
         ?? path;
 
     // The mark is a file beside the folder: a later call is another process, and no sandbox can reach it there.
-    public static void Leave(string folder, string why) => File.WriteAllText(folder + LeftSuffix, why);
+    public static void Leave(string folder, string why)
+    {
+        LeftByThisCall[folder] = why;
+        try
+        {
+            File.WriteAllText(folder + LeftSuffix, why);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The disk can be full. This call leaves the folder alone anyway, and tells the user what to remove.
+        }
+    }
 
     public static void Empty(string path)
     {
@@ -41,10 +56,10 @@ public sealed class TemporaryFolder : IDisposable
             throw new InvalidOperationException($"Not emptied, not a folder of the runner: {folder.FullName}");
         }
 
-        string mark = LocateOwnerOf(folder.FullName) + LeftSuffix;
-        if (File.Exists(mark))
+        string owner = LocateOwnerOf(folder.FullName);
+        if (IsLeft(owner))
         {
-            throw new SandboxLeftException(File.ReadAllText(mark));
+            throw new SandboxLeftException(ReadWhyLeft(owner));
         }
 
         DeleteContents(folder);
@@ -53,11 +68,17 @@ public sealed class TemporaryFolder : IDisposable
     public void Dispose()
     {
         DirectoryInfo folder = new DirectoryInfo(Path);
-        if (folder.Exists && !File.Exists(Path + LeftSuffix))
+        if (folder.Exists && !IsLeft(Path))
         {
             Delete(folder);
         }
     }
+
+    private static bool IsLeft(string folder) =>
+        LeftByThisCall.ContainsKey(folder) || File.Exists(folder + LeftSuffix);
+
+    private static string ReadWhyLeft(string folder) =>
+        LeftByThisCall.TryGetValue(folder, out string? why) ? why : File.ReadAllText(folder + LeftSuffix);
 
     private static bool IsRunnerFolder(DirectoryInfo folder) =>
         FileSystemEntries.ListWithParents(folder)

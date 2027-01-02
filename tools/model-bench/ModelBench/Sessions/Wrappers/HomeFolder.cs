@@ -4,8 +4,7 @@ namespace ModelBench.Sessions.Wrappers;
 
 public static class HomeFolder
 {
-    // What .NET says of an entry that is not there.
-    private const FileAttributes Missing = (FileAttributes)(-1);
+    private const FileAttributes AttributesOfMissingEntry = (FileAttributes)(-1);
 
     public static string Locate(string workFolder) => Path.Combine(workFolder, "home");
 
@@ -43,7 +42,7 @@ public static class HomeFolder
     {
         FileAttributes found = new FileInfo(path).Attributes;
         FileAttributes foundKind = found & (FileAttributes.Directory | FileAttributes.ReparsePoint);
-        if (found != Missing && foundKind != kind)
+        if (found != AttributesOfMissingEntry && foundKind != kind)
         {
             throw new InvalidOperationException(
                 $"Not written, a session left a link or another kind of entry at {path}");
