@@ -3175,3 +3175,34 @@ Security review findings (commit 686c472):
 
 - A password with a comma in an Ollama address was stored as it was. Fixed, with its test (`Assert_a_password_in_an_address_is_hidden`).
 - Comments that only said what the code does. Deleted.
+
+## SFGR-705: named tickets and repeats in the review tests
+
+Rules: [rules.md](rules.md) 79 to 83. A small change, so this is its short plan.
+
+**Design**
+
+- The call of either review test takes `--ticket` and `--repeats` besides the options it shares with the other calls. They are read into the run command as for a run.
+- The refusals (80, 81) come before the start check, with the other checks of the call.
+- What the tests are given gets two values: the named tickets (none means every ticket with cases) and the repeats (usually 3). Both tests plan their reviews from them.
+- With named tickets the review test runs no fallback and prints none of its notes.
+- The report ranks from the reviews of repeats 1 to 3; its tables per case and of tokens keep all.
+
+**Slices**
+
+1. The options, the refusals and the planned reviews, with no fallback for named tickets; README and usage text - tests: 79 to 82, and 28, 55, 62 unchanged.
+2. The report ranks repeats 1 to 3 - tests: 83.
+
+**Files** (under `tools/model-bench/`)
+
+- `ModelBench/Running/ReviewCall.cs`, `ModelBench/CommandLine.cs`, `ModelBench/Running/ReviewTest.cs`, `ModelBench/Running/ReviewRuns.cs`; covered by `ReviewTestTests` and `SpecReviewTestTests`.
+- `ModelBench/Judging/Report.cs`, `ModelBench/Judging/SpecReviewReport.cs`; covered by `ReportTests` and `SpecReviewReportTests`.
+- `README.md`.
+
+**Steps**
+
+- [ ] Tests first, in `ReviewTestTests` and `SpecReviewTestTests`: a call with `--ticket` reviews only that ticket's cases; `--repeats 2` with it makes 2 reviews of each case; `--repeats 2` without it, an unknown name and a ticket without cases are each a wrong call with no session; a call with `--ticket` after a judged, failing test makes no review without skills.
+- [ ] Code for slice 1, then the two test classes: expected to pass, the older tests unchanged.
+- [ ] README: the rows of `--ticket`, `--repeats`, `--review-test` and `--spec-review-test`, both review test sections and the fallback table.
+- [ ] Test first, in `ReportTests` and `SpecReviewReportTests`: a review of repeat 4 changes no rank and no leaderboard figure, and counts in the table per case.
+- [ ] Code for slice 2, then those classes, then `sh .githooks/check`: expected to pass.
