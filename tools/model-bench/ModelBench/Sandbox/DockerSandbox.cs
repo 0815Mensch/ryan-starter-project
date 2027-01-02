@@ -19,9 +19,9 @@ public sealed class DockerSandbox(
 
     public async Task<SandboxRun> RunAsync(SandboxSpec spec, ProcessRequest command)
     {
-        if (await program.IsDaemonStoppedAsync())
+        if (await program.FindObstacleAsync() is { Length: > 0 } obstacle)
         {
-            return new Lost(SandboxProgram.HowToStartDaemon);
+            return new Lost(obstacle);
         }
 
         string name = $"modelbench-{Guid.NewGuid():N}";
@@ -167,6 +167,9 @@ public sealed class SandboxProgram(string fileName, IReadOnlyDictionary<string, 
         ProcessOutcome first = await attempt();
         return isDone(first) ? first : await attempt();
     }
+
+    public async Task<string> FindObstacleAsync() =>
+        await IsDaemonStoppedAsync() ? HowToStartDaemon : await SandboxSettings.DescribeOpenAsync(this);
 
     public async Task<bool> IsDaemonStoppedAsync()
     {

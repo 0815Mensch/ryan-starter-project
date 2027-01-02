@@ -107,6 +107,7 @@ internal sealed class MockSbx : IDisposable
           create) create "${@:2}" ;;
           exec) run_inside "${@:2}" ;;
           policy) [ "$2" != ls ] || cat "$folder/$5.json" ;;
+          settings) cat "$folder/settings/$3" ;;
           rm)
             [ ! -s "$folder/watched" ] || [ ! -e "$(cat "$folder/watched")" ] || touch "$folder/there-at-removal"
             if fails_left "$folder/failing-removals"; then exit 1; fi
@@ -178,6 +179,8 @@ internal sealed class MockSbx : IDisposable
         TestFile.WriteProgram(Locate("tools/mountpoint"), MountPoint);
         Write("mounted", "");
         Allow(network: $"\"localhost:{Port}\"", http: "");
+        Set(SandboxSettings.Browser, "false");
+        Set(SandboxSettings.SshAgent, "false");
         Write("calls", "");
         Write("refusals", "");
         Write("open-address", "");
@@ -222,6 +225,8 @@ internal sealed class MockSbx : IDisposable
         Write("http.json", FormatRules("http", http));
     }
 
+    public void Set(string setting, string answer) => Write($"settings/{setting}", answer);
+
     public void WriteRules(string json) => Write("network.json", json);
 
     public void Refuse(string call, int exitCode) => File.AppendAllText(Locate("refusals"), $"{exitCode}|{call}\n");
@@ -257,11 +262,13 @@ internal sealed class MockSbx : IDisposable
         _folder.Dispose();
     }
 
-    private static string FormatRules(string type, string resources) =>
-        $$"""
-        [{ "policy": "local-policy", "rules": [
-          { "type": "{{type}}", "decision": "allow", "resources": [{{resources}}] }] }]
-        """;
+    private static string FormatRules(string type, string resources)
+    {
+        string rule = resources.Length == 0
+            ? ""
+            : $$"""{ "type": "{{type}}", "decision": "allow", "resources": [{{resources}}] }""";
+        return $$"""[{ "policy": "local-policy", "rules": [{{rule}}] }]""";
+    }
 
     private string Locate(string name) => Path.Combine(_folder.Path, name);
 

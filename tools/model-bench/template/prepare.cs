@@ -117,9 +117,9 @@ internal sealed class TemplateBuild(SandboxProgram program, RepositoryFiles file
 
     public async Task<TemplateManifest> RunAsync()
     {
-        if (await program.IsDaemonStoppedAsync())
+        if (await program.FindObstacleAsync() is { Length: > 0 } obstacle)
         {
-            throw new InvalidOperationException(SandboxProgram.HowToStartDaemon);
+            throw new InvalidOperationException(obstacle);
         }
 
         using TemporaryFolder shared = TemporaryFolder.Create("template");

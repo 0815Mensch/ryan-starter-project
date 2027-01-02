@@ -430,13 +430,20 @@ Set it up once:
 
 1. [Install `sbx`](https://docs.docker.com/sandboxes-cli/install/): `winget install -h Docker.sbx` on Windows, `brew trust docker/tap` and `brew install docker/tap/sbx` on macOS. For Linux, and what your computer needs, see that page.
 2. Sign in to Docker with `sbx login`, then start the daemon: `sbx daemon start --detach`.
-3. Deny all network traffic, and allow one port of your computer:
+3. Keep sandboxes away from your browser and your SSH agent. Both settings are on by default:
+
+        sbx settings set browser.enabled false
+        sbx settings set ssh.agentForwardingEnabled false
+        sbx daemon restart
+
+   They count for every sandbox on your computer and stay after the benchmark; set them to `true` to undo it. The runner and the script of step 5 read both with `sbx settings get` before they make a sandbox, and stop with these commands unless both are `false`. They cannot see whether the daemon was restarted.
+4. Deny all network traffic, and allow one port of your computer:
 
         sbx policy init deny-all
         sbx policy allow network localhost:11500
 
-   The preset and the rule are global and stay after the benchmark: every sandbox on your computer, not only the benchmark's, may reach port 11500 until you remove the rule, with `sbx policy rm network --resource localhost:11500`. Add it again before the next run. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`. The screen and the finals [try the run again](#the-screen), then skip it and go on.
-4. Prepare the template from the repository root. It takes the files of the last commit, and some minutes:
+   The preset and the rule are global and stay after the benchmark: every sandbox on your computer, not only the benchmark's, may reach port 11500 until you remove the rule, with `sbx policy rm network --resource localhost:11500`. Add it again before the next run. `init` works only while no preset is set. If one is, look at the rules with `sbx policy ls --wide`: the runner stops unless the only rule that allows anything is `localhost:11500`, and also if a part of the allow rules is unknown to it, which it then names. The screen and the finals [try the run again](#the-screen), then skip it and go on.
+5. Prepare the template from the repository root. It takes the files of the last commit, and some minutes:
 
         dotnet run tools/model-bench/template/prepare.cs -- <image@sha256:...> <SHA-512 of the .NET SDK>
 
@@ -813,6 +820,8 @@ Claude Code's start message names its tools, MCP servers, slash commands, skills
 Every session with tools has the todo tool `TodoWrite`. It takes no path, so the guard does not judge it.
 
 Every session of Claude Code runs with `CLAUDE_CODE_DISABLE_FEATURE_FLAGS=1`, so no feature flag of the account or the computer changes what it starts with. In a cloud session the flags added the slash commands `advisor`, `big-bets`, `import`, `skill-doctor` and `ultrareview` and the agent `web-fetch`. The switch needs Claude Code 2.1.319 or later.
+
+They also run with `CLAUDE_CODE_DISABLE_FILE_MENTIONS=1`. Without it, Claude Code reads a file that a prompt names as `@<path>` and sends it along, also when a model wrote that path into its change, its spec or a finding.
 
     dotnet run --project tools/model-bench/ModelBench -- --check-launch
 

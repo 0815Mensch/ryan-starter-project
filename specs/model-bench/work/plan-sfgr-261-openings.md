@@ -34,8 +34,8 @@
 
 **Steps** (each test seen failing first):
 
-- [ ] Test `Assert_a_session_replaces_no_file_mention_with_the_file`, for each `SkillSet`: `CLAUDE_CODE_DISABLE_FILE_MENTIONS` is `1`. Code.
-- [ ] Test `Assert_an_open_or_unreadable_setting_stops_before_a_sandbox_is_made`: each setting `true`, empty or another text; the message holds `sbx settings set <key> false` and `sbx daemon restart`; no `create` call. Test: a refused `settings get` does the same. Test: the template script stops before it makes its sandbox. Code.
-- [ ] Test `Assert_an_allow_rule_that_is_not_understood_loses_the_sandbox`, beside a good rule: empty, missing or single-text `resources`, a resource that is no text, an unknown property of a rule and of a policy, a bare text. Test `Assert_describing_parts_and_nested_policies_of_the_allowed_rule_are_understood`. An empty list of rules is understood as "no allow rule", so no rule at all still ends in "must be localhost:..., found:". Code.
-- [ ] README: the two settings and the restart as a set-up step before the template is prepared; what the runner does when they are open.
+- [x] Test `Assert_a_session_replaces_no_file_mention_with_the_file`, for each `SkillSet`: `CLAUDE_CODE_DISABLE_FILE_MENTIONS` is `1`. Code.
+- [x] Test `Assert_an_open_or_unreadable_setting_stops_before_a_sandbox_is_made`: each setting `true`, empty or another text; the message holds `sbx settings set <key> false` and `sbx daemon restart`; no `create` call. Test: a refused `settings get` does the same. Test: the template script stops before it makes its sandbox. Code.
+- [x] Test `Assert_an_allow_rule_that_is_not_understood_loses_the_sandbox`, beside a good rule: empty, missing or single-text `resources`, a resource that is no text, an unknown property of a rule and of a policy, a bare text. Test `Assert_describing_parts_and_nested_policies_of_the_allowed_rule_are_understood`. An empty list of rules is understood as "no allow rule", so no rule at all still ends in "must be localhost:..., found:". Code.
+- [x] README: the two settings and the restart as a set-up step before the template is prepared; what the runner does when they are open.
 - [ ] Probe: `ClaudeCommand.Build` for the judge and for a session with skills, real `claude`, mock server; the marker file's content is not in the requests, and it is when the switch is taken out.

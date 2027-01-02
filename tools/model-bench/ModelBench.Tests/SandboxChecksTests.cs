@@ -224,6 +224,40 @@ public sealed class SandboxChecksTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{ "type": "network", "decision": "allow", "resources": [] }""")]
+    [InlineData("""{ "type": "network", "decision": "allow", "resources": null }""")]
+    [InlineData("""{ "type": "network", "decision": "allow", "resources": "**" }""")]
+    [InlineData("""{ "type": "network", "decision": "allow", "resources": [{ "host": "**" }] }""")]
+    [InlineData("""{ "type": "network", "decision": "allow" }""")]
+    [InlineData("""{ "type": "network", "decision": "allow", "hosts": ["**"] }""")]
+    [InlineData("""{ "resources": ["localhost:{0}"], "cidrs": ["0.0.0.0/0"] }""")]
+    [InlineData("""{ "rules": [], "default": "allow" }""")]
+    [InlineData("""{ "rules": [], "resources": [] }""")]
+    [InlineData("\"**\"")]
+    public async Task Assert_an_allow_rule_that_is_not_understood_loses_the_sandbox(string rule)
+    {
+        string asked = rule.Replace("{0}", $"{_sbx.Port}", StringComparison.Ordinal);
+        _sbx.WriteRules($$"""[{ "rules": [{ "resources": ["localhost:{{_sbx.Port}}"] }, {{asked}}] }]""");
+
+        Assert.Contains("rule of the sandbox is not understood", await CheckBuildAsync());
+    }
+
+    [Fact]
+    public async Task Assert_describing_parts_and_nested_policies_of_the_allowed_rule_are_understood()
+    {
+        _sbx.WriteRules(
+            $$"""
+            { "policies": [
+              { "id": "7", "name": "toolshed", "source": "local", "status": "active", "rules": null },
+              { "policy_id": "8", "applies_to": "all", "rules": [
+                { "rule_id": "9", "type": "network", "decision": "allow", "actions": ["connect:tcp"],
+                  "protocols": ["tcp"], "resources": ["localhost:{{_sbx.Port}}"] }] }] }
+            """);
+
+        Assert.Empty(await CheckBuildAsync());
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("NAME  TYPE  DECISION")]
     public async Task Assert_rules_that_cannot_be_read_lose_the_sandbox(string listed)
