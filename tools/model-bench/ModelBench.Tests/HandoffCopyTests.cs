@@ -128,6 +128,27 @@ public sealed class HandoffCopyTests
     }
 
     [Fact]
+    public async Task Assert_names_windows_reads_as_others_stay_out_of_a_local_reviewers_copy_and_history()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows makes no file of this name.");
+        string[] planted = ["config.", "hooks./pre-push", "CONFIG~1", "nul"];
+        List<string> arrived = [];
+        using MockReviewedRun run = CreateHandoff(LocalWriter, [AskForCode, "READY"], MockReviewedRun.FindsNothing);
+        run.Write = WriteOnce(request => Array.ForEach(
+            [.. ListRepositories(request), request.Folder],
+            folder => Array.ForEach(planted, name => TestFile.Write(Path.Combine(folder, name), "planted"))));
+        run.Review = request => arrived.AddRange(
+            new[] { request.Folder, LocateOrigin(request) }
+                .SelectMany(folder => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+                .Where(file => File.ReadAllText(file) == "planted"));
+
+        await run.RunToResultAsync();
+
+        Assert.Single(run.ReviewerCalls);
+        Assert.Empty(arrived);
+    }
+
+    [Fact]
     public async Task Assert_a_history_that_is_a_link_or_holds_one_brings_in_no_file_from_outside()
     {
         using TemporaryFolder outside = TemporaryFolder.Create("test-outside");

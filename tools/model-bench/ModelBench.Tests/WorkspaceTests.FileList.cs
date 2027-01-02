@@ -74,6 +74,18 @@ public sealed partial class WorkspaceTests
         Assert.Contains("+// text under that name", diff, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Assert_a_copy_that_became_a_link_is_not_listed()
+    {
+        Workspace workspace = CreateWorkspace();
+        Directory.Delete(workspace.Root, recursive: true);
+        LinkOrSkip.CreateFolderLink(link: workspace.Root, target: _other.Path);
+
+        InvalidOperationException refusal = Assert.Throws<InvalidOperationException>(workspace.ListModelFiles);
+
+        Assert.Contains(workspace.Root, refusal.Message, StringComparison.Ordinal);
+    }
+
     private static string[] WriteManyInCopy(Workspace workspace, string folder)
     {
         string[] files =

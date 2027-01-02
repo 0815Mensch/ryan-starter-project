@@ -6,6 +6,8 @@ public static class Takeover
 {
     private const string LinkMark = "link";
 
+    private const string AnotherNameMark = "another name on Windows";
+
     private static readonly HashSet<string> NamesInRoot = new HashSet<string>(
         ["tools", .. RepositoryFiles.BuildRuleNames],
         StringComparer.OrdinalIgnoreCase);
@@ -18,14 +20,21 @@ public static class Takeover
         return new TakenOver(copy, hasTouchedRules);
     }
 
-    public static bool IsRuleFile(string file) =>
+    public static bool IsRuleFile(string file) => IsAmongTheRules(file) || WindowsNames.HasAnotherName(file);
+
+    private static bool IsAmongTheRules(string file) =>
         NamesInRoot.Contains(file.Split('/')[0]) || InstructionFiles.Contain(file);
 
     private static IEnumerable<RuleFile> ReadRuleFiles(Workspace workspace) =>
-        workspace.ListModelFiles().Where(IsRuleFile).Select(file => ReadRuleFile(workspace.Root, file));
+        workspace.ListModelFiles().Where(IsAmongTheRules).Select(file => ReadRuleFile(workspace.Root, file));
 
     private static RuleFile ReadRuleFile(string root, string file)
     {
+        if (WindowsNames.HasAnotherName(file))
+        {
+            return new RuleFile(file, AnotherNameMark);
+        }
+
         string path = Path.Combine(root, file);
         bool isLink = FileSystemEntries.IsLink(File.GetAttributes(path));
         return new RuleFile(file, isLink ? LinkMark : Convert.ToHexString(File.ReadAllBytes(path)));

@@ -297,6 +297,11 @@ public sealed class Workspace
 
     private static IReadOnlyList<string> ListFiles(string root)
     {
+        if (FileSystemEntries.IsLink(File.GetAttributes(root)))
+        {
+            throw new InvalidOperationException($"Not listed, a link stands in place of the folder {root}");
+        }
+
         FileSystemEnumerable<string> files = new FileSystemEnumerable<string>(
             root,
             (ref FileSystemEntry entry) => Path.Join(

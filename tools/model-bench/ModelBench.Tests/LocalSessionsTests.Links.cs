@@ -1,0 +1,76 @@
+using ModelBench.Copies;
+using ModelBench.Running;
+using ModelBench.Sandbox;
+using ModelBench.Tests.Mocks;
+
+namespace ModelBench.Tests;
+
+public sealed partial class LocalSessionsTests
+{
+    [Fact]
+    public async Task Assert_a_link_in_place_of_the_copy_leads_to_no_file_of_the_computer()
+    {
+        const string secret = "the key of the shed";
+        using TemporaryFolder outside = TemporaryFolder.Create("test-outside");
+        TestFile.Write(Path.Combine(outside.Path, "secret.txt"), secret);
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
+        run.Work = call =>
+        {
+            Directory.Delete(call.Command.Folder, recursive: true);
+            LinkOrSkip.CreateFolderLink(call.Command.Folder, outside.Path);
+            return call.AnswerAsync("Done.");
+        };
+
+        await run.RunToResultAsync();
+
+        Assert.DoesNotContain(secret, run.ReadRunFile(ResultStore.ChangeFile), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(outside.Path, "secret.txt")), "The runner deleted through the link.");
+    }
+
+    [Fact]
+    public async Task Assert_a_lost_session_whose_copy_became_a_link_brings_in_no_file_of_the_computer()
+    {
+        const string secret = "the key of the shed";
+        using TemporaryFolder outside = TemporaryFolder.Create("test-outside");
+        TestFile.Write(Path.Combine(outside.Path, "secret.txt"), secret);
+        await using MockLocalRun run = await MockLocalRun.StartAsync(LocalWriter);
+        run.Work = async call =>
+        {
+            await call.AskModelAsync();
+            Directory.Delete(call.Command.Folder, recursive: true);
+            LinkOrSkip.CreateFolderLink(call.Command.Folder, outside.Path);
+            return new Lost("The sandbox is gone.");
+        };
+
+        Assert.IsType<Stopped>(await run.RunAsync());
+
+        string change = run.ReadRunFile($"{RunRecord.UnfinishedFolder}/{ResultStore.ChangeFile}");
+        Assert.Contains("deleted file mode 100644", change, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, change, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(outside.Path, "secret.txt")), "The runner deleted through the link.");
+    }
+
+    [Theory]
+    [InlineData("home")]
+    [InlineData("tmp")]
+    public async Task Assert_a_link_in_place_of_another_shared_folder_is_gone_before_the_next_session(string folder)
+    {
+        using TemporaryFolder outside = TemporaryFolder.Create("test-outside");
+        await using MockLocalRun run = await MockLocalRun.StartAsync("gpt-oss:20b/gpt-oss:20b");
+        Queue<string> replies = new Queue<string>(
+            ["Done.", MockReviewedRun.FindsFault, "Fixed.", MockReviewedRun.FindsNothing]);
+        List<string?> targets = [];
+        run.Work = call =>
+        {
+            string shared = Path.Combine(call.Command.Folder, "..", folder);
+            targets.Add(new DirectoryInfo(shared).LinkTarget);
+            Directory.Delete(shared, recursive: true);
+            LinkOrSkip.CreateFolderLink(shared, outside.Path);
+            return call.AnswerAsync(replies.Dequeue());
+        };
+
+        await run.RunToResultAsync();
+
+        Assert.Equal([null, null, null, null], targets);
+    }
+}

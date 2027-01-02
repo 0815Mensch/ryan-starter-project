@@ -10,9 +10,7 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
     public async Task<SessionRun> RunAsync(SessionRequest request)
     {
         IWrapperLaunch launch = FindLaunch(request);
-        string homeFolder = Path.Combine(request.WorkFolder, "home");
-        Directory.CreateDirectory(homeFolder);
-        ProcessRequest command = launch.Prepare(request, homeFolder);
+        ProcessRequest command = launch.Prepare(request, HomeFolder.Open(request));
         ProxySettings settings = new ProxySettings(
             services.ServerAddress,
             request.Model,
@@ -42,6 +40,7 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
         SandboxRun run = await services.Sandbox.RunAsync(
             new SandboxSpec(request.WorkFolder, new ProxyOnly(proxy.Address.Port)),
             command);
+        await SharedCopy.RemoveTrapsAsync(request.WorkFolder);
         return run switch
         {
             Ran ran => await ReadRunAsync(request, launch, ran.Outcome, proxy.Usage),
@@ -68,7 +67,6 @@ public sealed class LocalSessions(LocalServices services) : ISessionRunner
         ProcessOutcome process,
         ProxyUsage usage)
     {
-        await SharedCopy.RemoveTrapsAsync(request.WorkFolder);
         WrapperResult result = launch.Read(process);
         bool isServerUp = result.Outcome is not Broken || await TryLoadAsync(request.Model.Name) is not null;
         return CreateRun(

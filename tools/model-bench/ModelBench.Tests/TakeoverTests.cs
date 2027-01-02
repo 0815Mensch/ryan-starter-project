@@ -146,6 +146,63 @@ public sealed class TakeoverTests : IDisposable
         Assert.False(taken.HasTouchedRules);
     }
 
+    [Theory]
+    [InlineData("src/git.")]
+    [InlineData("src/git ")]
+    [InlineData(".git./config")]
+    [InlineData("src/shelf.txt:hidden")]
+    [InlineData("git~1/config")]
+    [InlineData("GITHOO~1/pre-push")]
+    [InlineData("CLAUDE~1/settings.json")]
+    [InlineData("AGENTS~1.MD")]
+    [InlineData("nul")]
+    [InlineData("nul.txt")]
+    [InlineData("src/aux.cs")]
+    [InlineData("src/PRN/Shelf.cs")]
+    [InlineData("CON.txt")]
+    [InlineData("conin$")]
+    [InlineData("CONOUT$")]
+    [InlineData("com1 .txt")]
+    [InlineData("com\u00b9")]
+    [InlineData("lpt9.log")]
+    public void Assert_takeover_leaves_a_name_behind_that_windows_reads_as_another(string file)
+    {
+        SkipWhereTheNameIsAnother();
+        Write(file, "planted");
+
+        TakenOver taken = Takeover.Create(_written, _fresh);
+
+        Assert.Equal("", taken.Copy.DiffFromStart());
+        Assert.False(File.Exists(Path.Combine(taken.Copy.Root, file)));
+        Assert.False(taken.HasTouchedRules);
+    }
+
+    [Theory]
+    [InlineData("tools/count./Count.cs")]
+    [InlineData("tools/nul")]
+    [InlineData(".claude/CON")]
+    public void Assert_such_a_name_among_the_rules_counts_as_touched(string file)
+    {
+        SkipWhereTheNameIsAnother();
+        AssertRemoved(file);
+    }
+
+    [Theory]
+    [InlineData("notes~.txt")]
+    [InlineData("src/shelves~1.txt")]
+    [InlineData("src/shelf~1.copy")]
+    [InlineData("src/console.cs")]
+    [InlineData("com10.txt")]
+    [InlineData("src/my.nul")]
+    [InlineData("src/.gitkeep")]
+    [InlineData("src/shelf.oak.cs")]
+    public void Assert_takeover_keeps_names_windows_reads_as_they_are(string file)
+    {
+        Write(file, "kept");
+
+        Assert.Equal("kept", Read(Takeover.Create(_written, _fresh), file));
+    }
+
     [Fact]
     public void Assert_takeover_restores_changed_instruction_and_rule_files()
     {
@@ -192,6 +249,9 @@ public sealed class TakeoverTests : IDisposable
         Assert.True(taken.HasTouchedRules);
         Assert.False(Path.Exists(Path.Combine(taken.Copy.Root, "CLAUDE.md")));
     }
+
+    private static void SkipWhereTheNameIsAnother() =>
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows makes no file of this name.");
 
     private static string Read(TakenOver taken, string file) =>
         File.ReadAllText(Path.Combine(taken.Copy.Root, file));

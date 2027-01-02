@@ -190,6 +190,9 @@ Each session of a local model runs in a new sandbox, and so does each fix after 
 
 The runner trusts nothing such a session leaves. It takes only the plain files of the copy, no links or pipes, into a new copy, with every instruction and settings file as in the start, before it makes the diff, asks a reviewer or grades. Only a local reviewer in a [handoff](#with-skills) also gets the writer's git history and `origin`, as plain files.
 
+- After every such session, also one whose sandbox was lost, a link in place of `copy/`, `tmp/`, `home/` or `origin.git/` is replaced by an empty folder, and the runner writes its settings into `home/` through no link.
+- A file is left behind, as a link is, if a part of its path is a name that Windows reads as another one: one that ends in a dot or a space or holds a `:`, a short name such as `GIT~1` or `NOTES~1.TXT`, or a device such as `nul`, `aux.cs` or `com1.txt`. So it is in no diff, review or grade.
+
 The wrapper is the tool that runs the model. `~<wrapper>` after the setup names it:
 
 | Wrapper | Tool |
@@ -766,7 +769,7 @@ The cost measures usage. It does not say how much of your limits a run takes. To
 | `tmp/` | Temporary files of the run |
 | `origin.git/` | Only with skills: the bare repository the copy's `origin` points at. It starts with the same commit |
 | `session.git/` | Only with skills in bubblewrap: the `.git` a session [sees and writes](#with-skills-in-bubblewrap) |
-| `home/` | Only for a local model: the settings folder of its wrapper, empty at first. A fix resumes the session from it, and the next writer session of a handoff finds it |
+| `home/` | Only for a local model: the settings folder of its wrapper, empty at the start of every new session. Only a fix, which resumes the session, finds what the last one left there |
 
 With skills the commit also holds `CLAUDE.md`, `AGENTS.md` (without the master session's start line and first-session section, and with the sentence on the last reply line replaced by one that points at the first message), `.claude/` (agents, hooks, `settings.json`, skills), `.githooks/install`, `.githooks/pre-push`, and `wait-job`, `pr-status` and `shared` of `tools/`. The pre-push hook is installed, except where the copy holds what a local model wrote.
 
