@@ -12,7 +12,7 @@ public static partial class ReplyLine
 
     public static Reply Read(string finalText)
     {
-        string lastLine = finalText.TrimEnd().Split('\n')[^1];
+        string lastLine = TrimMarks(finalText.TrimEnd().Split('\n')[^1]);
         Match review = ReviewPattern().Match(lastLine);
         if (review.Success)
         {
@@ -36,6 +36,11 @@ public static partial class ReplyLine
         return reply is ReviewAsked && method != ReviewMethod.Handoff ? new Unreadable() : reply;
     }
 
+    private static string TrimMarks(string line) =>
+        string.Concat(line.SkipWhile(IsMark).Reverse().SkipWhile(IsMark).Reverse());
+
+    private static bool IsMark(char character) => char.IsWhiteSpace(character) || character is '*' or '_' or '`';
+
     private static Reply ReadReview(Match match)
     {
         string spec = match.Groups["spec"].Value;
@@ -57,13 +62,13 @@ public static partial class ReplyLine
         && !path.Split(Separators).Contains("..");
 
     [GeneratedRegex(
-        @"\A[\s*_`]*REVIEW([\s*_`]*:)?[\s*_`]+(?<kind>[a-z]+)[\s`]*;[\s`]*(?<spec>[^\s;`]+)[\s`]*;"
-        + @"[\s`]*(?<range>[^\s;`]+?)[\s*_`]*\z",
+        @"\AREVIEW([\s*_`]*:)?[\s*_`]+(?<kind>[a-z]+)[\s`]*;[\s`]*(?<spec>[^\s;`]+)[\s`]*;"
+        + @"[\s`]*(?<range>[^\s;`]+)\z",
         RegexOptions.ExplicitCapture)]
     private static partial Regex ReviewPattern();
 
     [GeneratedRegex(
-        @"\A[\s*_`]*(READY[\s*_`.]*|(?<blocked>BLOCKED)([\s*_`]*:)?[\s*_`]*(?<what>|(?<=[\s:*_`]).*?)[\s*_`]*)\z",
+        @"\A(READY[\s*_`.]*|(?<blocked>BLOCKED)([\s*_`]*:)?[\s*_`]*(?<what>|(?<=[\s:*_`]).*))\z",
         RegexOptions.ExplicitCapture)]
     private static partial Regex ReplyPattern();
 }

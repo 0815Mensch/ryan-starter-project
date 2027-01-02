@@ -28,12 +28,34 @@ public static partial class ScoringGroup
         where T : IScoredText
     {
         random.Shuffle(others);
-        return others.Chunk(Size - 1).DefaultIfEmpty([]).Select(chunk =>
+        return SplitBySize(others).DefaultIfEmpty([]).Select(part =>
         {
-            T[] members = [reference, .. chunk];
+            T[] members = [reference, .. part];
             random.Shuffle(members);
             return new ScoringGroup<T>(members);
         });
+    }
+
+    private static List<List<T>> SplitBySize<T>(T[] others)
+        where T : IScoredText
+    {
+        List<List<T>> parts = [];
+        foreach (T other in others)
+        {
+            bool fits = parts.Count > 0
+                && parts[^1].Count < Size - 1
+                && ScoredSize.FitsInOneGroup([.. parts[^1], other]);
+            if (fits)
+            {
+                parts[^1].Add(other);
+            }
+            else
+            {
+                parts.Add([other]);
+            }
+        }
+
+        return parts;
     }
 }
 

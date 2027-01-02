@@ -47,7 +47,7 @@ internal sealed class MockFinals : IDisposable
 
     public void CopyResultsOf(MockFinals other)
     {
-        foreach (string file in Directory.GetFiles(other.ResultsFolder, "*", Workspace.EveryEntry))
+        foreach (string file in Directory.GetFiles(other.ResultsFolder, "*", WorkFiles.EveryEntry))
         {
             string copy = Path.Combine(ResultsFolder, Path.GetRelativePath(other.ResultsFolder, file));
             Directory.CreateDirectory(Path.Combine(copy, ".."));

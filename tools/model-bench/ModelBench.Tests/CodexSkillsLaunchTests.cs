@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Local;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 using ModelBench.Sessions.Wrappers.Skills;
@@ -18,6 +19,8 @@ public sealed class CodexSkillsLaunchTests : IDisposable
     private string Copy => Path.Combine(_folder.Path, "copy");
 
     private string Home => Path.Combine(_folder.Path, "home");
+
+    private string HomeInside => DockerSandbox.LocateInside(Home);
 
     private string SkillsOfTheCopy => Path.Combine(Copy, ".claude", "skills");
 
@@ -42,7 +45,7 @@ public sealed class CodexSkillsLaunchTests : IDisposable
                 "exec",
                 "--json",
                 "-m", MockModelServer.Model,
-                "-C", Copy,
+                "-C", DockerSandbox.LocateInside(Copy),
                 "--skip-git-repo-check",
                 "--ephemeral",
                 "--ignore-rules",
@@ -52,8 +55,8 @@ public sealed class CodexSkillsLaunchTests : IDisposable
                 "-",
             ],
             command.Arguments);
-        Assert.Equal(Home, command.Environment["HOME"]);
-        Assert.Equal(Home, command.Environment["CODEX_HOME"]);
+        Assert.Equal(HomeInside, command.Environment["HOME"]);
+        Assert.Equal(HomeInside, command.Environment["CODEX_HOME"]);
     }
 
     [Fact]

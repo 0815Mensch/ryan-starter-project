@@ -43,10 +43,8 @@ public sealed record RunKey(string Ticket, string Shared)
 
     public static RunKey ForCase(RunKey run, ReviewCase reviewCase)
     {
-        string[] diffs = [.. reviewCase.Diffs.Select(diff => Convert.ToBase64String(File.ReadAllBytes(diff)))];
-        string? finalSpec = File.Exists(reviewCase.FinalSpecFile)
-            ? Convert.ToBase64String(File.ReadAllBytes(reviewCase.FinalSpecFile))
-            : null;
+        string[] diffs = [.. reviewCase.Diffs.Select(Encode)];
+        string? finalSpec = File.Exists(reviewCase.FinalSpecFile) ? Encode(reviewCase.FinalSpecFile) : null;
         return run with { Ticket = Hash(new CaseContent(run.Ticket, diffs) { FinalSpec = finalSpec }) };
     }
 
@@ -81,7 +79,7 @@ public sealed record RunKey(string Ticket, string Shared)
         return new SharedContent(
             Writer: inputs.Setup.Writer.ToString(),
             Reviewer: inputs.Setup.Reviewer.FolderPart,
-            Models: usesSkills ? inputs.Models : inputs.Models with { Subagents = SubagentIds.None },
+            Models: inputs.Models,
             Limits: inputs.Limits,
             Place: inputs.Place,
             ContextTokens: inputs.ContextTokens,
@@ -123,7 +121,14 @@ public sealed record RunKey(string Ticket, string Shared)
             : new[] { full }.Where(File.Exists);
         return files.Select(file => new KeyFile(
             Path: System.IO.Path.GetRelativePath(root, file).Replace('\\', '/'),
-            Content: Convert.ToBase64String(File.ReadAllBytes(file))));
+            Content: Encode(file)));
+    }
+
+    // Latin-1 gives every byte back as it was.
+    private static string Encode(string file)
+    {
+        string bytes = Encoding.Latin1.GetString(File.ReadAllBytes(file));
+        return Convert.ToBase64String(Encoding.Latin1.GetBytes(bytes.Replace("\r\n", "\n", StringComparison.Ordinal)));
     }
 
     private sealed record KeyFile(string Path, string Content);
@@ -183,12 +188,7 @@ public sealed record SandboxRules(string TemplateBuildId, string NetworkRules)
     public static SandboxRules Of(IBuildHost host) => host is SandboxBuildHost sandboxed ? sandboxed.Rules : NotUsed;
 }
 
-public sealed record ModelIds(string Writer, string Reviewer, SubagentIds Subagents);
-
-public sealed record SubagentIds(string Opus, string Sonnet, string Haiku)
-{
-    public static readonly SubagentIds None = new SubagentIds(Opus: "", Sonnet: "", Haiku: "");
-}
+public sealed record ModelIds(string Writer, string Reviewer);
 
 public sealed record RuleSource(string Name, string Text)
 {

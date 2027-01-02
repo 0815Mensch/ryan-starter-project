@@ -1,5 +1,6 @@
 using ModelBench.Copies;
 using ModelBench.Local;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 using ModelBench.Sessions.Wrappers.Skills;
@@ -12,6 +13,8 @@ public sealed class GooseSkillsLaunchTests : IDisposable
     private readonly TemporaryFolder _home = TemporaryFolder.Create("goose-skills-home");
 
     private readonly GooseSkillsLaunch _launch = new GooseSkillsLaunch();
+
+    private string HomeInside => DockerSandbox.LocateInside(_home.Path);
 
     public void Dispose() => _home.Dispose();
 
@@ -34,8 +37,8 @@ public sealed class GooseSkillsLaunchTests : IDisposable
                 "-i", "-",
             ],
             command.Arguments);
-        Assert.Equal(_home.Path, command.Environment["HOME"]);
-        Assert.Equal($"{_home.Path}/goose", command.Environment["GOOSE_PATH_ROOT"]);
+        Assert.Equal(HomeInside, command.Environment["HOME"]);
+        Assert.Equal($"{HomeInside}/goose", command.Environment["GOOSE_PATH_ROOT"]);
     }
 
     [Fact]

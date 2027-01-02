@@ -125,11 +125,13 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 
 - Given a finished run, then it is not run again,
   - unless
-    - the ticket, its approved spec (every run and review but the spec test's, whose runs never see it), its start, hidden tests (writing runs only), build rules, skills, writer or review prompt, limits, context size or exact model ID have changed,
+    - the ticket, its approved spec (every run and review but the spec test's, whose runs never see it), its start, hidden tests (writing runs only), build rules, skills, writer or review prompt, limits, context size, or the exact model ID of its writer or reviewer have changed,
     - or the shell list or grading rules,
     - for a local role the runner's proxy rules and the wrapper's start arguments and settings,
-    - or with skills `CLAUDE.md`, `AGENTS.md`, `.claude`, `.githooks`, the `tools/` scripts or the exact ID behind a model name that the skills give subagents
+    - or with skills `CLAUDE.md`, `AGENTS.md`, `.claude`, `.githooks` or the `tools/` scripts
   - (the models a run really used are stored for the report only).
+- No other model's ID counts: a subagent runs on the model of the session that starts it, so a local model's run without a Claude reviewer holds no Claude ID.
+- Every file is read into the key with CR LF as LF, as the copy gets it, so a Windows and a Linux checkout give the same key.
 - Runs that differ in any of these are never added up.
 - For a Claude setup the launch files `ClaudeCommand.cs` and `PassedVariables.cs` count too (criterion 43).
 - The version of the wrapper (for Claude setups, Claude Code) is also stored with each run; the report names differing versions but counts their runs together.
@@ -283,7 +285,7 @@ The runner then adds its own: the temporary folder, the git settings, the switch
 | Read | `specs/<KEY>/ticket.md`; `AGENTS.md`, `CLAUDE.md`, the copy's `.claude/skills` that the work needs; the copy's `src/` and `tests/` |
 | Edit only | the copy's `specs/` |
 | Done when | `specs/<KEY>/spec.md` is there, covers the ticket's Acceptance criteria (given here verbatim), and its spec review is finished |
-| Stop and report if | the design is ambiguous or a file outside "Edit only" must change: then the reply is `BLOCKED` |
+| Stop and report if | a file outside "Edit only" must change: then the reply is `BLOCKED` |
 | Leave to master | nothing: there is no tracker and no merge |
 | Check | none: no code is written |
 | Commit | `"<KEY>: <summary>"` |
@@ -722,7 +724,7 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 | Read | `specs/<KEY>/spec.md`, the approved spec; `AGENTS.md`, `CLAUDE.md`, the copy's `.claude/skills` that the work needs; the copy's `src/` and `tests/` |
 | Edit only | the copy's `src/`, `tests/` and `specs/` |
 | Done when | the ticket's Acceptance criteria, verbatim, and those of the approved spec; `sh .githooks/check` passes; the skills' workflow is done; no pull request, so no comment on one |
-| Stop and report if | the design is ambiguous or another file must change: then the reply is `BLOCKED` |
+| Stop and report if | another file must change: then the reply is `BLOCKED` |
 | Leave to master | nothing: there is no tracker and no merge |
 | Check | the full check passes at the push to `origin`, as `writing-code-well`'s "The full check" says; there is no CI |
 | Commit | `"<KEY>: <summary>"`, `<KEY>` the ticket's folder name |

@@ -52,9 +52,6 @@ public sealed partial class RunKeyTests : IDisposable
         WriterPrompt,
         ReviewPrompt,
         BuildPlace,
-        OpusId,
-        SonnetId,
-        HaikuId,
         WriterId,
         ReviewerId,
         WriterLevel,
@@ -88,9 +85,6 @@ public sealed partial class RunKeyTests : IDisposable
     [InlineData(Change.ClaudeFile)]
     [InlineData(Change.AgentsFile)]
     [InlineData(Change.ToolScript)]
-    [InlineData(Change.OpusId)]
-    [InlineData(Change.SonnetId)]
-    [InlineData(Change.HaikuId)]
     public void Assert_a_skill_change_keeps_the_key_without_skills(Change change)
     {
         RunInputs inputs = CreateInputs(Bare);
@@ -260,10 +254,7 @@ public sealed partial class RunKeyTests : IDisposable
             new RunOptions(new ResultStore(_repository.Files.Root), limits, MockBuildHost.Passing));
         RunInputs expected = CreateInputs(Bare) with
         {
-            Models = new ModelIds(
-                Writer: MockSessions.ExactModel,
-                Reviewer: MockSessions.ExactModel,
-                Subagents: SubagentIds.None),
+            Models = new ModelIds(Writer: MockSessions.ExactModel, Reviewer: MockSessions.ExactModel),
             Limits = limits,
             RuleSources = RuleSource.ReadEmbedded(),
         };
@@ -295,9 +286,6 @@ public sealed partial class RunKeyTests : IDisposable
         new Dictionary<Change, Func<RunInputs, RunInputs>>
         {
             [Change.BuildPlace] = inputs => inputs with { Place = BuildPlace.Sandbox },
-            [Change.OpusId] = inputs => ChangeSubagents(inputs, ids => ids with { Opus = "opus-2" }),
-            [Change.SonnetId] = inputs => ChangeSubagents(inputs, ids => ids with { Sonnet = "sonnet-2" }),
-            [Change.HaikuId] = inputs => ChangeSubagents(inputs, ids => ids with { Haiku = "haiku-2" }),
             [Change.WriterId] = inputs => inputs with { Models = inputs.Models with { Writer = "writer-2" } },
             [Change.ReviewerId] = inputs => inputs with { Models = inputs.Models with { Reviewer = "reviewer-2" } },
             [Change.WriterLevel] = inputs => inputs with { Setup = Setup.Parse("haiku@high/sonnet@low+skills") },
@@ -327,18 +315,12 @@ public sealed partial class RunKeyTests : IDisposable
         return inputs;
     }
 
-    private static RunInputs ChangeSubagents(RunInputs inputs, Func<SubagentIds, SubagentIds> change) =>
-        inputs with { Models = inputs.Models with { Subagents = change(inputs.Models.Subagents) } };
-
     private RunInputs CreateInputs(string setup) =>
         new RunInputs(
             Files: _repository.Files,
             Ticket: _repository.ReadTicket(),
             Setup: Setup.Parse(setup),
-            Models: new ModelIds(
-                Writer: "writer-1",
-                Reviewer: "reviewer-1",
-                Subagents: new SubagentIds(Opus: "opus-1", Sonnet: "sonnet-1", Haiku: "haiku-1")),
+            Models: new ModelIds(Writer: "writer-1", Reviewer: "reviewer-1"),
             Limits: new Limits(Turns: 20, SessionMinutes: 5, BuildMinutes: 1),
             Place: BuildPlace.Local,
             ContextTokens: RunInputs.ModelsOwnContext,

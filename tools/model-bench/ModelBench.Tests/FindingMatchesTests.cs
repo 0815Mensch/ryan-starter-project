@@ -287,6 +287,35 @@ public sealed partial class FindingMatchesTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_review_too_long_for_the_judge_stops_no_other_review()
+    {
+        Save(caseName: Planted, findings: Named);
+        Save(caseName: "planted-2", findings: Other);
+        Queue<ProcessOutcome> answers = new Queue<ProcessOutcome>(
+        [
+            MockJudgeSessions.RefuseAsTooLong(),
+            MockReviewedRun.Finish("judge", _judgeModel, MockJudgeSessions.AddReasons("1: yes")),
+        ]);
+
+        MatchResult result = await MatchAsync(new MockSessions(
+            request => MockLaunch.NameMissingLists(request, answers.Dequeue())));
+
+        Assert.Equal(new Matched(Findings: 1, UnreadableReviews: 1), result);
+        Assert.Contains("Nothing stored, the prompt is too long", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_findings_no_model_can_read_are_not_sent()
+    {
+        Save(caseName: Planted, findings: Named + new string('a', 4 * 1024 * 1024));
+
+        MatchResult result = await MatchAsync();
+
+        Assert.Equal(new Matched(Findings: 0, UnreadableReviews: 1), result);
+        Assert.Empty(_sessions.Requests);
+    }
+
+    [Fact]
     public async Task Assert_a_usage_limit_names_the_time_it_resets()
     {
         Save(caseName: Planted, findings: Named);

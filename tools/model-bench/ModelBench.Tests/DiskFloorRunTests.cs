@@ -69,6 +69,23 @@ public sealed class DiskFloorRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_no_work_is_taken_over_on_a_drive_below_the_floor_and_nothing_is_stored()
+    {
+        string left = Path.Combine(_folder.Path, "left.txt");
+        MockSessions sessions = new MockSessions(_ =>
+        {
+            File.WriteAllText(left, "");
+            Finished session = MockSessions.ReadFixture("session.jsonl");
+            return new CutShort(session.Output, session.Errors);
+        });
+        TicketRun run = CreateRun(sessions, CreateOptions() with { Disk = MockDisk.FilledOnceExists(left) });
+
+        await Assert.ThrowsAsync<DiskFullException>(() => run.RunAsync(_repository.ReadTicket(), Haiku, repeat: 1));
+
+        Assert.Empty(_store.ReadAll());
+    }
+
+    [Fact]
     public async Task Assert_a_drive_below_the_floor_stops_the_repeated_runs_without_waiting()
     {
         RunOptions options = CreateOptions() with { Disk = MockDisk.Full };

@@ -40,7 +40,7 @@ public sealed class CheckReusingBuildHost(IBuildHost host) : IBuildHost
     private static string DescribeBuild(string folder, ProcessRequest command)
     {
         IEnumerable<string> files = Directory
-            .EnumerateFiles(folder, "*", Workspace.EveryEntry)
+            .EnumerateFiles(folder, "*", WorkFiles.EveryEntry)
             .Select(file => Path.GetRelativePath(folder, file))
             .Where(file => !file.StartsWith(GitFolder, StringComparison.Ordinal))
             .Order(StringComparer.Ordinal)

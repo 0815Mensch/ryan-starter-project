@@ -89,6 +89,16 @@ public sealed class SkilledBriefTests
     [Theory]
     [InlineData("haiku+skills")]
     [InlineData("haiku+skills-continuous")]
+    public void Assert_both_briefs_stop_only_for_a_file_outside_what_may_be_edited(string setup) =>
+        Assert.All(
+            [Write(setup), WriteSpec(setup)],
+            brief => Assert.Equal(
+                "Stop and end with `BLOCKED` if: a file outside \"Edit only\" must change",
+                ReadLine(brief, "Stop and end with `BLOCKED` if")));
+
+    [Theory]
+    [InlineData("haiku+skills")]
+    [InlineData("haiku+skills-continuous")]
     public void Assert_the_spec_brief_keeps_every_line_of_the_template(string setup) =>
         AssertKeepsTheTemplate(WriteSpec(setup));
 
