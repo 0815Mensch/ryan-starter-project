@@ -221,6 +221,18 @@ public sealed class ProcessRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task Assert_a_running_program_is_stopped_when_the_request_says_so()
+    {
+        Stopwatch watch = Stopwatch.StartNew();
+        using CancellationTokenSource stop = new CancellationTokenSource(PauseBetweenLooks);
+
+        ProcessOutcome outcome = await RunAsync(CreateShellRequest("sleep 30", Generous) with { Stop = stop.Token });
+
+        Assert.IsType<CutShort>(outcome);
+        Assert.True(watch.Elapsed < LongestWait, $"It took {watch.Elapsed}.");
+    }
+
+    [Fact]
     public async Task Assert_a_running_program_that_fills_the_drive_is_stopped()
     {
         Stopwatch watch = Stopwatch.StartNew();

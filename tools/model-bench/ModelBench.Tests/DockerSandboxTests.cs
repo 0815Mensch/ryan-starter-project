@@ -5,7 +5,7 @@ using ModelBench.Tests.Mocks;
 
 namespace ModelBench.Tests;
 
-public sealed class DockerSandboxTests : IDisposable
+public sealed partial class DockerSandboxTests : IDisposable
 {
     private const string TemplateName = "modelbench:oak";
 

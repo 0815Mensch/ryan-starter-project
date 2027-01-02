@@ -6,6 +6,8 @@ namespace ModelBench.Judging;
 
 internal sealed class JudgeCalls(ISessionRunner sessions, JudgeOptions options)
 {
+    private readonly JudgeSessions _judge = new JudgeSessions(sessions, options.SessionLimit);
+
     public async Task<JudgeResult> AskAsync(
         Func<ModelChoice, Task<string>> resolveModelAsync,
         Func<JudgeBench, IEnumerable<JudgeCall>> planCalls)
@@ -45,27 +47,19 @@ internal sealed class JudgeCalls(ISessionRunner sessions, JudgeOptions options)
 
     private async Task<ICallEnd> AskAsync(JudgeCall call, JudgeBench bench) => call switch
     {
-        GroupCall group when ScoredSize.IsTooLong(group.Prompt) => new Unscored(ScoredSize.TooLongPrompt),
-        GroupCall group => await AskAsync(group, bench),
+        GroupCall group => Save(group, await _judge.AskAsync(group.Prompt, bench)),
         ImpossibleCall impossible => new Unscored(impossible.Why),
         _ => throw new UnreachableException(),
     };
 
-    private async Task<ICallEnd> AskAsync(GroupCall group, JudgeBench bench)
+    private static ICallEnd Save(GroupCall group, IJudgeReply reply) => reply switch
     {
-        SessionRun run = await sessions.RunAsync(
-            JudgeSession.CreateRequest(group.Prompt, bench, options.SessionLimit));
-        return run.Outcome switch
-        {
-            Completed completed when group.TrySave(
-                completed.Text,
-                new Judgement(bench.ModelId, run.Transcript),
-                out int saved) => new Saved(saved),
-            Completed => new Unscored("the judge's answer does not score every letter once as asked"),
-            ModelFailed { Reason: FailReason.ContextLimit } => new Unscored(ScoredSize.TooLongPrompt),
-            SessionOutcome outcome => new Halted(JudgeSession.Describe(outcome)),
-        };
-    }
+        Answered answered when group.TrySave(answered.Text, answered.Judgement, out int saved) => new Saved(saved),
+        Answered => new Unscored("the judge's answer does not score every letter once as asked"),
+        Unanswered unanswered => new Unscored(unanswered.Why),
+        Gone gone => new Halted(gone.Reason),
+        _ => throw new UnreachableException(),
+    };
 
     private interface ICallEnd;
 

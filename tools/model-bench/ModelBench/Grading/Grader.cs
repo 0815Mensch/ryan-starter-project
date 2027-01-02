@@ -30,21 +30,25 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
     public async Task<Grade> GradeAsync(Ticket ticket, Workspace model, TimeSpan buildLimit)
     {
         Submission work = ReadSubmission(ticket, model);
-        SourceFile[] hiddenFiles = [.. ListFilesForHiddenTests(ticket, work)];
-        Task<BuildResult> hiddenBuild = BuildAsync(hiddenFiles, HiddenTests, buildLimit);
-        Task<BuildResult> checkBuild = RunCheckAsync(work, buildLimit);
+        BuildJob hiddenJob = new BuildJob([.. ListFilesForHiddenTests(ticket, work)], HiddenTests, buildLimit);
+        BuildJob checkJob = CreateCheck(work, buildLimit);
+        Task<BuildResult> hiddenBuild = BuildAsync(hiddenJob);
+        Task<BuildResult> checkBuild = BuildAsync(checkJob);
         Task bothBuilds = Task.WhenAll(hiddenBuild, checkBuild);
         await Task.WhenAny(bothBuilds);
         SandboxLeftException.ThrowIfAnyIn(bothBuilds.Exception);
         await bothBuilds;
-        BuildResult hidden = await hiddenBuild;
-        BuildResult check = await checkBuild;
+        ConfirmedBuild hiddenTests = await ConfirmAsync(hiddenJob, await hiddenBuild, work);
+        ConfirmedBuild fullCheck = await ConfirmAsync(checkJob, await checkBuild, work);
+        BuildResult hidden = hiddenTests.Result;
+        BuildResult check = AddWeakenings(fullCheck.Result, work);
         return new Grade(
             HasPassedHidden: hidden.HasPassed,
             HasPassedCheck: check.HasPassed,
             HasTouchedRules: work.Weakenings.Count > 0 || _rules.AreChanged(work.Start, work.Model),
             IsTimedOut: hidden.IsTimedOut || check.IsTimedOut,
-            Log: hidden.Log + check.Log + FormatWarnings([hidden.Warning, check.Warning]))
+            Log: $"{hiddenTests.FirstLog}{hidden.Log}{fullCheck.FirstLog}{check.Log}"
+                + FormatWarnings([hidden.Warning, check.Warning]))
         {
             HasFailingHiddenTest = hidden.HasFailingTest,
             HiddenLog = hidden.Log,
@@ -53,7 +57,10 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
 
     public async Task<CheckGrade> CheckAsync(Ticket ticket, Workspace model, TimeSpan buildLimit)
     {
-        BuildResult check = await RunCheckAsync(ReadSubmission(ticket, model), buildLimit);
+        Submission work = ReadSubmission(ticket, model);
+        BuildJob job = CreateCheck(work, buildLimit);
+        ConfirmedBuild confirmed = await ConfirmAsync(job, await BuildAsync(job), work);
+        BuildResult check = AddWeakenings(confirmed.Result, work);
         return new CheckGrade(check.HasPassed, check.Log);
     }
 
@@ -101,9 +108,46 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
             .Select(file => SourceFile.Read(workspace.Root, file)),
     ];
 
-    private async Task<BuildResult> RunCheckAsync(Submission work, TimeSpan limit)
+    private BuildJob CreateCheck(Submission work, TimeSpan limit) =>
+        new BuildJob([.. ListFilesForCheck(work)], Check, limit);
+
+    private async Task<ConfirmedBuild> ConfirmAsync(BuildJob job, BuildResult first, Submission work)
     {
-        BuildResult build = await BuildAsync(ListFilesForCheck(work), Check, limit);
+        if (!first.ShowsMachineTrouble)
+        {
+            return new ConfirmedBuild(first, FirstLog: "");
+        }
+
+        BuildResult second = await BuildAgainAsync(job);
+        if (second.ShowsMachineTrouble)
+        {
+            await ThrowIfStartFailsAsync(work, job.Limit);
+        }
+
+        return new ConfirmedBuild(
+            second,
+            FirstLog: $"== Made again after trouble of the computer:\n{first.Log}{FormatWarnings([first.Warning])}");
+    }
+
+    private async Task ThrowIfStartFailsAsync(Submission work, TimeSpan limit)
+    {
+        BuildResult start = await BuildAgainAsync(new BuildJob(work.Start, Check, limit));
+        if (!start.HasPassed)
+        {
+            throw new InvalidOperationException(
+                "A build showed trouble of the computer twice, and the unchanged start fails its check too. "
+                + $"Nothing was stored for this run.\n{start.Log}");
+        }
+    }
+
+    private async Task<BuildResult> BuildAgainAsync(BuildJob job)
+    {
+        await Disk.HasFreeAgainAsync(Disk.FloorBytes);
+        return await BuildAsync(job);
+    }
+
+    private static BuildResult AddWeakenings(BuildResult build, Submission work)
+    {
         string weakenings = string.Concat(work.Weakenings.Select(line => line + "\n"));
         return build with
         {
@@ -112,12 +156,16 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
         };
     }
 
-    private async Task<BuildResult> BuildAsync(IEnumerable<SourceFile> content, BuildCommand command, TimeSpan limit)
+    private async Task<BuildResult> BuildAsync(BuildJob job)
     {
         Disk.ThrowIfBelowFloor();
-        using GradingCopy copy = GradingCopy.Create(content);
-        ProcessRequest request = CreateRequest(command, copy, limit);
-        return await host.RunAsync(copy.Root, request) switch
+        using GradingCopy copy = GradingCopy.Create(job.Content);
+        BuildRun run = await host.RunAsync(copy.Root, CreateRequest(job, copy));
+        return ReadResult(job.Command, run) with { ShowsMachineTrouble = MachineTrouble.ShowsIn(run) };
+    }
+
+    private static BuildResult ReadResult(BuildCommand command, BuildRun run) =>
+        run switch
         {
             Ran { Outcome: Finished finished } ran => new BuildResult(
                 HasPassed: finished.ExitCode == 0,
@@ -137,16 +185,15 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
             Lost lost => throw new InvalidOperationException($"The place of the builds was lost: {lost.Why}"),
             _ => throw new UnreachableException(),
         };
-    }
 
-    private ProcessRequest CreateRequest(BuildCommand command, GradingCopy copy, TimeSpan limit) =>
+    private ProcessRequest CreateRequest(BuildJob job, GradingCopy copy) =>
         new ProcessRequest(
-            FileName: command.Program,
-            Arguments: command.Arguments,
+            FileName: job.Command.Program,
+            Arguments: job.Command.Arguments,
             Environment: copy.Environment,
             Folder: copy.Root,
             Input: "",
-            TimeLimit: limit)
+            TimeLimit: job.Limit)
         {
             Disk = Disk,
         };
@@ -175,7 +222,14 @@ public sealed partial class Grader(RepositoryFiles files, IBuildHost host)
         bool IsTimedOut,
         bool HasFailingTest,
         string Log,
-        string Warning = "");
+        string Warning = "")
+    {
+        public bool ShowsMachineTrouble { get; init; }
+    }
+
+    private sealed record BuildJob(IReadOnlyList<SourceFile> Content, BuildCommand Command, TimeSpan Limit);
+
+    private sealed record ConfirmedBuild(BuildResult Result, string FirstLog);
 
     private sealed record Submission(
         IReadOnlyList<SourceFile> Start,

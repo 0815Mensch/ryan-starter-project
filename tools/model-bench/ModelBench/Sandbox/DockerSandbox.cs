@@ -186,7 +186,11 @@ public sealed class SandboxProgram(string fileName, IReadOnlyDictionary<string, 
 
     public Task<ProcessOutcome> RunCommandAsync(IReadOnlyList<string> arguments, ProcessRequest command) =>
         ProcessRunner.RunAsync(
-            CreateRequest(arguments, command.TimeLimit, command.Input) with { IsLastLine = command.IsLastLine });
+            CreateRequest(arguments, command.TimeLimit, command.Input) with
+            {
+                IsLastLine = command.IsLastLine,
+                Stop = command.Stop,
+            });
 
     public Task<ProcessOutcome> RemoveSandboxAsync(string name) =>
         UpToTwiceAsync(() => RunAsync(["rm", name, "--force"]), IsRemoved);
