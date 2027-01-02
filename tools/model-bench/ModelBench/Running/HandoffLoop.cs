@@ -39,7 +39,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
                 return last;
             }
 
-            past = handover.Keep(findings: text, inputs.Record, isWriterLocal: inputs.Setup.Writer.IsLocal);
+            past = handover.Keep(findings: text, inputs.Record, isTakenOver: IsTakenOver(inputs));
             SessionOutcome written = await WriteOnAsync(inputs, next, past.Findings);
             last = last with { Reply = ReplyLine.ReadFrom(written, inputs.Setup.Method) };
             if (written is not Completed)
@@ -58,7 +58,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         bool isFixLeftUnreviewed =
             past.Open.Length > 0
             && last.Reply is Ready or ReviewAsked { Kind: not ReviewKind.Fix }
-            && past.Passes < WorkflowFollowed.PassLimit
+            && !WorkflowFollowed.IsAtPassLimit(inputs.Record.ReadReviews(ReviewMethod.Handoff))
             && HasChangedSince(inputs, past.Work);
         return isFixLeftUnreviewed
             ? new NextReview(past.Asked with { Kind = ReviewKind.Fix }, IsDemanded: true)
@@ -67,6 +67,9 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
             }
             : NextReview.AskedBy(last.Reply);
     }
+
+    private static bool IsTakenOver(ReviewInputs inputs) =>
+        inputs.Setup.Writer.IsLocal && !inputs.Setup.ModelOf(Role.Reviewer).IsLocal;
 
     private static bool HasChangedSince(ReviewInputs inputs, Workspace? asReviewed) =>
         asReviewed is not null
@@ -113,12 +116,10 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
     private async Task<SessionOutcome> ReviewAsync(ReviewInputs inputs, Handover handover)
     {
         TemporaryFolder folder = inputs.Record.CreateFolder("review");
-        bool isTakenOver = inputs.Setup.Writer.IsLocal && !inputs.Setup.ModelOf(Role.Reviewer).IsLocal;
-        bool isOneCommit = isTakenOver || handover.Next.IsDemanded;
+        bool isOneCommit = IsTakenOver(inputs) || handover.Next.IsDemanded;
         Workspace copy = isOneCommit
-            ? CommitChange(handover, folder)
+            ? CommitChange(handover, inputs.Setup.ModelOf(Role.Reviewer), folder)
             : DuplicateWithHistory(inputs, folder);
-        SkillCopy.PointAtOriginFor(inputs.Setup.ModelOf(Role.Reviewer), copy);
         string checkFile = await WriteCheckAsync(inputs.Ticket, inputs.Record, handover, copy);
         RoleStart start = new RoleStart(
             inputs.Ticket,
@@ -148,13 +149,14 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
     {
         Workspace written = inputs.Writer.Workspace;
         Workspace copy = written.CreateStartIn(folder);
+        SkillCopy.PointAtOriginFor(inputs.Setup.ModelOf(Role.Reviewer), copy);
         copy.ReplaceFilesAndHistoryWith(
             written,
             isKept: inputs.Setup.Writer.IsLocal ? Takeover.IsRuleFile : InstructionFiles.Contain);
         return copy;
     }
 
-    private static Workspace CommitChange(Handover handover, TemporaryFolder folder)
+    private static Workspace CommitChange(Handover handover, ModelChoice reviewer, TemporaryFolder folder)
     {
         if (handover is not { Asked.Kind: ReviewKind.Fix, Past.Work: Workspace seen })
         {
@@ -164,6 +166,7 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
         }
 
         Workspace copy = seen.Duplicate(folder);
+        SkillCopy.PointAtOriginFor(reviewer, copy);
         SkillCopy.Commit(copy, message: "The change as the last review saw it");
         copy.ReplaceWorkWith(handover.Work);
         SkillCopy.Commit(copy, message: "The fix to review");
@@ -198,10 +201,10 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
     {
         public ReviewAsked Asked => Next.Asked;
 
-        public PastReview Keep(string findings, RunRecord record, bool isWriterLocal)
+        public PastReview Keep(string findings, RunRecord record, bool isTakenOver)
         {
             PastReview kept = Past.After(Asked, findings);
-            return kept.Open.Length > 0 || isWriterLocal
+            return kept.Open.Length > 0 || isTakenOver
                 ? kept with { Work = CopyFiles(Work, record.CreateFolder("reviewed")) }
                 : kept;
         }
@@ -219,8 +222,6 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
 
         public string Open { get; init; } = "";
 
-        public int Passes { get; init; }
-
         public string FindingsToCover => Open.Length > 0 ? Open : Findings;
 
         public ReviewKind FindKindBehindFixes(ReviewAsked asked) => asked.Kind == ReviewKind.Fix ? Kind : asked.Kind;
@@ -230,13 +231,12 @@ public sealed class HandoffLoop(RepositoryFiles files, RoleSessions sessions, Ru
             string found = ReviewPrompts.MakePathsRelative(findings).Trim();
             string uncovered = ReviewVerdicts.FindLast(findings) == ReviewVerdict.Clean ? "" : found;
             string[] open = asked.Kind == ReviewKind.Fix ? [uncovered] : [Open, uncovered];
-            bool isCodeStillOpen =
-                Kind == ReviewKind.Code && Open.Length > 0 && asked.Kind == ReviewKind.Security;
-            return new PastReview(isCodeStillOpen ? Kind : FindKindBehindFixes(asked), found, Work: null)
+            bool isCheckedStillOpen =
+                !KindsWithoutCheck.Contains(Kind) && Open.Length > 0 && asked.Kind == ReviewKind.Security;
+            return new PastReview(isCheckedStillOpen ? Kind : FindKindBehindFixes(asked), found, Work: null)
             {
                 Asked = asked,
                 Open = string.Join("\n\n", open.Where(text => text.Length > 0)),
-                Passes = asked.Kind == ReviewKind.Fix || Open.Length > 0 ? Passes + 1 : 1,
             };
         }
     }

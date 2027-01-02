@@ -8,7 +8,7 @@ public static partial class WorkflowFollowed
 {
     private const int LargerChangeLines = 200;
 
-    internal const int PassLimit = 5;
+    private const int PassLimit = 5;
 
     private static readonly Dictionary<string, Stage> Stages = new Dictionary<string, Stage>(StringComparer.Ordinal)
     {
@@ -32,6 +32,9 @@ public static partial class WorkflowFollowed
 
     public static bool HasFinishedSpecReview(IReadOnlyList<ReviewPass> reviews) =>
         HasFinished(JoinPasses(reviews), ReviewKind.Spec);
+
+    public static bool IsAtPassLimit(IReadOnlyList<ReviewPass> reviews) =>
+        JoinPasses(reviews) is [.., { Passes: >= PassLimit }];
 
     private static List<Review> JoinPasses(IReadOnlyList<ReviewPass> passes)
     {

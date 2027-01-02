@@ -166,17 +166,22 @@ public sealed class HandoffFixReviewTests
     }
 
     [Theory]
-    [InlineData(MockReviewedRun.FindsNothing, MockReviewedRun.FindsFault)]
+    [InlineData(AskForCode, "code", MockReviewedRun.FindsNothing, MockReviewedRun.FindsFault)]
+    [InlineData(AskForFinal, "final", MockReviewedRun.FindsNothing, MockReviewedRun.FindsFault)]
     [InlineData(
+        AskForCode,
+        "code",
         "Verdict: Not clean, a secret is logged.",
         $"{MockReviewedRun.FindsFault}\n\nVerdict: Not clean, a secret is logged.")]
     public async Task Assert_findings_stay_open_over_a_security_review_until_a_fix_review_covers_them(
+        string asked,
+        string kind,
         string security,
         string covered)
     {
         using MockReviewedRun run = CreateHandoff(
             Handoff,
-            [AskForCode, AskForSecurity, Ready, Ready],
+            [asked, AskForSecurity, Ready, Ready],
             MockReviewedRun.FindsFault,
             security,
             MockReviewedRun.FindsNothing);
@@ -190,10 +195,35 @@ public sealed class HandoffFixReviewTests
 
         RunResult result = await run.RunToResultAsync();
 
-        Assert.Equal(["code", "security", "fix"], result.ReviewKinds);
+        Assert.Equal([kind, "security", "fix"], result.ReviewKinds);
         string prompt = run.ReviewerCalls.Last().Prompt;
         Assert.Contains($"Findings: {covered}", prompt, StringComparison.Ordinal);
         Assert.Contains("Push output: ../tmp/check.txt.", prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Assert_the_passes_of_an_earlier_review_do_not_count_against_a_later_one()
+    {
+        using MockReviewedRun run = CreateHandoff(
+            Handoff,
+            [AskForSpec, AskForPlan, AskForCode, AskForSecurity, AskForFinal, Ready, Ready],
+            MockReviewedRun.FindsFault,
+            MockReviewedRun.FindsNothing,
+            MockReviewedRun.FindsNothing,
+            MockReviewedRun.FindsNothing,
+            MockReviewedRun.FindsFault,
+            MockReviewedRun.FindsNothing);
+        int writerSessions = 0;
+        run.Write = request =>
+        {
+            writerSessions++;
+            string fix = writerSessions == 6 ? $"{FixLine}\n" : "";
+            File.AppendAllText(Path.Combine(request.Folder, MockRepository.CodeFile), fix);
+        };
+
+        RunResult result = await run.RunToResultAsync();
+
+        Assert.Equal(["spec", "plan", "code", "security", "final", "fix"], result.ReviewKinds);
     }
 
     private static string RunGit(SessionRequest request, params string[] arguments) =>

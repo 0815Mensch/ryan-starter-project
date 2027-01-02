@@ -12,6 +12,8 @@ internal static class MockHandoff
 
     public const string AskForSecurity = $"REVIEW security; {SpecFile}; origin/main..HEAD";
 
+    public const string AskForFinal = $"REVIEW final; {SpecFile}; origin/main..HEAD";
+
     public const string AskForFix = $"REVIEW fix; {SpecFile}; HEAD~2..HEAD";
 
     public static MockReviewedRun CreateHandoff(string setup, string[] replies, params string[] reviews) =>
