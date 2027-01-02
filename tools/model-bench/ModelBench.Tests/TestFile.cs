@@ -14,7 +14,6 @@ internal static class TestFile
         File.WriteAllText(path, text);
     }
 
-    // On Windows the program that starts the script stands beside it, with the ending .exe.
     public static void WriteProgram(string path, string text)
     {
         if (OperatingSystem.IsWindows())

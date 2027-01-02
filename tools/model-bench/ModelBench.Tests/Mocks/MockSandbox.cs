@@ -47,7 +47,6 @@ internal sealed class MockSbx : IDisposable
           [ "$left" -gt 0 ] || return 1
           echo $((left - 1)) > "$1"
         }
-        # A path of Windows, such as C:\shelf, is /c/shelf inside the sandbox.
         as_inside() {
           local path=${1//\\//}
           if [[ "$path" == [A-Za-z]:* ]]; then
