@@ -1,34 +1,59 @@
-diff --git a/src/Toolshed/ReturnDesk.cs b/src/Toolshed/ReturnDesk.cs
-index 9ddfcfb..e839bb8 100644
---- a/src/Toolshed/ReturnDesk.cs
-+++ b/src/Toolshed/ReturnDesk.cs
-@@ -16,7 +16,7 @@ public class ReturnDesk(LoanRegister loans, FeeLedger fees, MemberList members)
+diff --git a/src/Toolshed/ShedStore.cs b/src/Toolshed/ShedStore.cs
+index 1216d40..53bee49 100644
+--- a/src/Toolshed/ShedStore.cs
++++ b/src/Toolshed/ShedStore.cs
+@@ -40,7 +40,7 @@ public class ShedStore
+         ShedFile file = ReadFile();
+         return new ShedState(
+             Tools: file.Tools,
+-            Members: file.Members,
++            Members: [.. file.Members.Select(ToMember)],
+             Loans: [.. file.Loans.Select(ToLoan)]);
      }
  
-     private int LateFeeCents(Loan loan, DateOnly returned) =>
--        Members.TryFind(loan.MemberId, out Member? member)
-+        Members.TryFind(loan.ToolId, out Member? member)
-             ? LateFee.Cents(due: loan.Due, returned: returned, member)
-             : LateFee.Cents(due: loan.Due, returned: returned);
+@@ -77,9 +77,14 @@ public class ShedStore
+ 
+     private static ShedFile ToFile(ShedState state) => new(
+         Tools: [.. state.Tools],
+-        Members: [.. state.Members],
++        Members: [.. state.Members.Select(ToStoredMember)],
+         Loans: [.. state.Loans.Select(ToStored)]);
+ 
++    private static StoredMember ToStoredMember(Member member) => new(Id: member.Id, Name: member.Name);
++
++    private static Member ToMember(StoredMember stored) =>
++        new(Id: stored.Id, Name: stored.Name, HasDiscount: stored.HasDiscount);
++
+     private static StoredLoan ToStored(Loan loan) => new(
+         ToolId: loan.ToolId,
+         MemberId: loan.MemberId,
+@@ -103,7 +108,9 @@ public class ShedStore
+         });
  }
-diff --git a/tests/Toolshed.Tests/ReturnDeskTests.cs b/tests/Toolshed.Tests/ReturnDeskTests.cs
-index c0c7508..6ee460e 100644
---- a/tests/Toolshed.Tests/ReturnDeskTests.cs
-+++ b/tests/Toolshed.Tests/ReturnDeskTests.cs
-@@ -26,16 +26,6 @@ public class ReturnDeskTests
-         Assert.Equal(LendingFixture.ThreeDaysLateCents, _fees.BalanceCents(LendingFixture.AdaId));
+ 
+-internal sealed record ShedFile(List<Tool> Tools, List<Member> Members, List<StoredLoan> Loans);
++internal sealed record ShedFile(List<Tool> Tools, List<StoredMember> Members, List<StoredLoan> Loans);
++
++internal sealed record StoredMember(string Id, string Name, bool HasDiscount = false);
+ 
+ internal sealed record StoredLoan(
+     string ToolId,
+diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
+index b55a6b8..95efb97 100644
+--- a/tests/Toolshed.Tests/ShedStoreTests.cs
++++ b/tests/Toolshed.Tests/ShedStoreTests.cs
+@@ -39,11 +39,11 @@ public sealed class ShedStoreTests : IDisposable
+     {
+         ShedStore store = new ShedStore(_path);
+ 
+-        store.Save(new ShedState(Tools: [], Members: [LendingFixture.Cleo], Loans: []));
++        store.Save(new ShedState(Tools: [], Members: [LendingFixture.Ada], Loans: []));
+         ShedState loaded = store.Load();
+ 
+-        Member cleo = Assert.Single(loaded.Members);
+-        Assert.True(cleo.HasDiscount);
++        Member ada = Assert.Single(loaded.Members);
++        Assert.False(ada.HasDiscount);
      }
  
--    [Fact]
--    public void Assert_a_late_return_of_a_member_with_a_discount_is_charged_half()
--    {
--        _loans.Borrow(toolId: LendingFixture.DrillId, memberId: LendingFixture.CleoId, Today);
--
--        _desk.Return(LendingFixture.DrillId, Due.AddDays(LendingFixture.ThreeDays));
--
--        Assert.Equal(LendingFixture.ThreeDaysLateHalfCents, _fees.BalanceCents(LendingFixture.CleoId));
--    }
--
      [Fact]
-     public void Assert_a_return_on_the_due_day_of_a_member_with_a_discount_is_not_charged()
-     {

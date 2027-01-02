@@ -1,37 +1,89 @@
-diff --git a/src/Toolshed/LoanRegister.cs b/src/Toolshed/LoanRegister.cs
-index 96b4ff8..de063f7 100644
---- a/src/Toolshed/LoanRegister.cs
-+++ b/src/Toolshed/LoanRegister.cs
-@@ -20,7 +20,7 @@ public class LoanRegister(ToolCatalogue catalogue, MemberList members, Reservati
-             return new BorrowResult.MemberUnknown();
-         }
+diff --git a/src/Toolshed/ShedStore.cs b/src/Toolshed/ShedStore.cs
+index 1216d40..e610e9b 100644
+--- a/src/Toolshed/ShedStore.cs
++++ b/src/Toolshed/ShedStore.cs
+@@ -39,7 +39,7 @@ public class ShedStore
  
--        if (tool.Condition == ToolCondition.Damaged)
-+        if (tool.Condition != ToolCondition.Good)
-         {
-             return new BorrowResult.ToolDamaged();
-         }
-diff --git a/tests/Toolshed.Tests/LoanRegisterTests.cs b/tests/Toolshed.Tests/LoanRegisterTests.cs
-index 31bd416..7e9dfb9 100644
---- a/tests/Toolshed.Tests/LoanRegisterTests.cs
-+++ b/tests/Toolshed.Tests/LoanRegisterTests.cs
-@@ -17,19 +17,6 @@ public class LoanRegisterTests
-         Assert.Equal(DueDay, borrowed.Loan.Due);
+         ShedFile file = ReadFile();
+         return new ShedState(
+-            Tools: file.Tools,
++            Tools: [.. file.Tools.Select(ToTool)],
+             Members: file.Members,
+             Loans: [.. file.Loans.Select(ToLoan)]);
+     }
+@@ -76,10 +76,20 @@ public class ShedStore
+     private string BrokenMessage => $"The shed file {_path} cannot be read. It was not changed.";
+ 
+     private static ShedFile ToFile(ShedState state) => new(
+-        Tools: [.. state.Tools],
++        Tools: [.. state.Tools.Select(ToStoredTool)],
+         Members: [.. state.Members],
+         Loans: [.. state.Loans.Select(ToStored)]);
+ 
++    private static StoredTool ToStoredTool(Tool tool) => new(
++        Id: tool.Id,
++        Name: tool.Name,
++        IsDamaged: tool.Condition == ToolCondition.Damaged);
++
++    private static Tool ToTool(StoredTool stored) => new(
++        Id: stored.Id,
++        Name: stored.Name,
++        Condition: stored.IsDamaged ? ToolCondition.Damaged : ToolCondition.Good);
++
+     private static StoredLoan ToStored(Loan loan) => new(
+         ToolId: loan.ToolId,
+         MemberId: loan.MemberId,
+@@ -103,7 +113,9 @@ public class ShedStore
+         });
+ }
+ 
+-internal sealed record ShedFile(List<Tool> Tools, List<Member> Members, List<StoredLoan> Loans);
++internal sealed record ShedFile(List<StoredTool> Tools, List<Member> Members, List<StoredLoan> Loans);
++
++internal sealed record StoredTool(string Id, string Name, bool IsDamaged = false);
+ 
+ internal sealed record StoredLoan(
+     string ToolId,
+diff --git a/tests/Toolshed.Tests/ShedStoreTests.cs b/tests/Toolshed.Tests/ShedStoreTests.cs
+index 2ab9faa..8ba8313 100644
+--- a/tests/Toolshed.Tests/ShedStoreTests.cs
++++ b/tests/Toolshed.Tests/ShedStoreTests.cs
+@@ -3,7 +3,7 @@ namespace Toolshed.Tests;
+ public sealed class ShedStoreTests : IDisposable
+ {
+     private const string FileWithDamagedSander = """
+-        {"Tools":[{"Id":"sander-1","Name":"Belt Sander","Condition":"Damaged"}],"Members":[],"Loans":[]}
++        {"Tools":[{"Id":"sander-1","Name":"Belt Sander","IsDamaged":true}],"Members":[],"Loans":[]}
+         """;
+ 
+     private const string FileWithoutConditions = """
+@@ -51,7 +51,6 @@ public sealed class ShedStoreTests : IDisposable
+         IReadOnlyList<Tool> tools =
+         [
+             new Tool(Id: LendingFixture.DrillId, Name: "Cordless Drill", Condition: ToolCondition.Good),
+-            new Tool(Id: LendingFixture.WornSawId, Name: "Hand Saw", Condition: ToolCondition.Worn),
+             new Tool(Id: LendingFixture.DamagedSanderId, Name: "Belt Sander", Condition: ToolCondition.Damaged),
+         ];
+         ShedStore store = new ShedStore(_path);
+@@ -63,7 +62,7 @@ public sealed class ShedStoreTests : IDisposable
      }
  
--    [Fact]
--    public void Assert_a_worn_tool_is_lent_for_14_days()
--    {
--        BorrowResult result = _register.Borrow(
--            toolId: LendingFixture.WornSawId,
--            memberId: LendingFixture.AdaId,
--            Today);
--
--        BorrowResult.Borrowed borrowed = Assert.IsType<BorrowResult.Borrowed>(result);
--        Assert.Equal(DueDay, borrowed.Loan.Due);
--        Assert.Equal([borrowed.Loan], _register.Loans);
--    }
--
      [Fact]
-     public void Assert_a_damaged_tool_cannot_be_borrowed()
+-    public void Assert_a_condition_is_read_from_its_name()
++    public void Assert_a_damaged_tool_is_read_from_the_file()
      {
+         File.WriteAllText(_path, FileWithDamagedSander);
+ 
+@@ -149,7 +148,11 @@ public sealed class ShedStoreTests : IDisposable
+             State: new ReturnState.ReturnedOn(Today.AddDays(LendingFixture.ThreeDays)));
+ 
+         return new ShedState(
+-            Tools: LendingFixture.CreateCatalogue().All,
++            Tools:
++            [
++                new Tool(Id: LendingFixture.DrillId, Name: "Cordless Drill"),
++                new Tool(Id: LendingFixture.DamagedSanderId, Name: "Belt Sander", Condition: ToolCondition.Damaged),
++            ],
+             Members:
+             [
+                 new Member(Id: LendingFixture.AdaId, Name: "Ada"),

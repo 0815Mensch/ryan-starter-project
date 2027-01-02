@@ -1,1 +1,1 @@
-The return desk looks the member up by the tool's id, so a member with a discount is charged the full late fee.
+The shed file does not write a member's discount, so it is gone after a save and load.
