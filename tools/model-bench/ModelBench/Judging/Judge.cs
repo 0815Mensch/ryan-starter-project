@@ -86,16 +86,40 @@ public sealed class Judge(
             return [];
         }
 
-        MissingScores<ShownChange> Show(MissingScores<CodeChange> missing) => new MissingScores<ShownChange>(
-            ShownChange.Of(files, ticket.Ticket, missing.Member),
-            missing.Count);
-        return ScoringGroup.Plan(Show(missingOfReference), [.. due.Select(Show)], options.Random)
-            .Select(group => PlanCall(ticket, group));
+        return PlanCalls(ticket, missingOfReference, due);
     }
 
-    private JudgeCall PlanCall(TicketChanges ticket, ScoringGroup<ShownChange> group)
+    private IEnumerable<JudgeCall> PlanCalls(
+        TicketChanges ticket,
+        MissingScores<CodeChange> reference,
+        IReadOnlyList<MissingScores<CodeChange>> due)
     {
-        return JudgeCall.Of(
+        MissingScores<ShownChange> shownReference = Show(ticket.Ticket, reference);
+        List<MissingScores<ShownChange>> shown = [];
+        List<JudgeCall> impossible = [];
+        foreach (MissingScores<CodeChange> missing in due)
+        {
+            try
+            {
+                shown.Add(Show(ticket.Ticket, missing));
+            }
+            catch (InvalidOperationException exception)
+            {
+                string why = $"a change cannot be shown to the judge ({exception.Message})";
+                impossible.Add(new ImpossibleCall(ticket.Ticket.Name, why));
+            }
+        }
+
+        return impossible.Concat(ScoringGroup.Plan(shownReference, shown, options.Random)
+            .Select(group => PlanCall(ticket, group)));
+    }
+
+    private MissingScores<ShownChange> Show(Ticket ticket, MissingScores<CodeChange> missing) =>
+        new MissingScores<ShownChange>(ShownChange.Of(files, ticket, missing.Member), missing.Count);
+
+    private GroupCall PlanCall(TicketChanges ticket, ScoringGroup<ShownChange> group)
+    {
+        return GroupCall.Of(
             ticket.Basis.Ticket,
             ticket.Basis.WritePrompt(ticket.Ticket.Text, group),
             group,

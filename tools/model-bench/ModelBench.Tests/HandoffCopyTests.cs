@@ -40,6 +40,23 @@ public sealed class HandoffCopyTests
     }
 
     [Fact]
+    public async Task Assert_git_settings_a_local_writer_changed_are_not_read()
+    {
+        using MockReviewedRun run = CreateHandoff(LocalWriter, [AskForCode, "READY"], MockReviewedRun.FindsNothing);
+        run.Write = WriteOnce(request =>
+        {
+            string settings = Path.Combine(request.Folder, "..", "git-settings");
+            Assert.True(File.Exists(settings), "The writer has no git settings to change.");
+            File.WriteAllText(settings, "no settings");
+        });
+
+        RunResult result = await run.RunToResultAsync();
+
+        Assert.Single(run.ReviewerCalls);
+        Assert.True(result.IsPassed);
+    }
+
+    [Fact]
     public async Task Assert_a_local_writers_broken_history_does_not_stop_its_local_review()
     {
         using MockReviewedRun run = CreateHandoff(LocalWriter, [AskForCode, "READY"], MockReviewedRun.FindsNothing);
@@ -234,7 +251,7 @@ public sealed class HandoffCopyTests
         RunGit(request, "switch", "--quiet", "--create", "fee");
         RunGit(request, "add", "specs");
         RunGit(request, "commit", "--quiet", "--message", "Add the spec");
-        RunGit(request, "push", "--quiet", "--no-verify", "origin", "fee");
+        RunGitOnOrigin(request, "push", "--quiet", "--no-verify", "origin", "fee");
     }
 
     private static void MakeEveryGitRunFail(string repository) =>
@@ -258,12 +275,18 @@ public sealed class HandoffCopyTests
     private static string RunGit(SessionRequest request, params string[] arguments) =>
         Git.Run(request.Folder, request.ExtraEnvironment, arguments);
 
+    private static string RunGitOnOrigin(SessionRequest request, params string[] arguments)
+    {
+        string origin = Path.GetFullPath(LocateOrigin(request));
+        return RunGit(request, ["-c", $"url.{origin}.insteadOf={DockerSandbox.LocateInside(origin)}", .. arguments]);
+    }
+
     private sealed record ReceivedCopy(string History, string Pushed, string Origin, string Instructions)
     {
         public static ReceivedCopy Read(SessionRequest request) => new ReceivedCopy(
             History: RunGit(request, "log", "--format=%s", "fee"),
-            Pushed: RunGit(request, "ls-remote", "--heads", "origin", "fee"),
-            Origin: Path.GetFullPath(RunGit(request, "remote", "get-url", "origin").Trim()),
+            Pushed: RunGitOnOrigin(request, "ls-remote", "--heads", "origin", "fee"),
+            Origin: Path.GetFullPath(RunGitOnOrigin(request, "remote", "get-url", "origin").Trim()),
             Instructions: File.ReadAllText(Path.Combine(request.Folder, "AGENTS.md")));
     }
 }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ModelBench.Copies;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 using ModelBench.Tests.Mocks;
@@ -16,6 +17,8 @@ public sealed class QwenLaunchTests : IDisposable
     private readonly TemporaryFolder _home = TemporaryFolder.Create("qwen-home");
 
     private readonly QwenLaunch _launch = new QwenLaunch();
+
+    private string HomeInside => DockerSandbox.LocateInside(_home.Path);
 
     public void Dispose() => _home.Dispose();
 
@@ -35,8 +38,8 @@ public sealed class QwenLaunchTests : IDisposable
                 "--exclude-tools", ExcludedTools,
             ],
             command.Arguments);
-        Assert.Equal(_home.Path, command.Environment["HOME"]);
-        Assert.Equal($"{_home.Path}/.qwen", command.Environment["QWEN_HOME"]);
+        Assert.Equal(HomeInside, command.Environment["HOME"]);
+        Assert.Equal($"{HomeInside}/.qwen", command.Environment["QWEN_HOME"]);
         Assert.Equal("Mend the shelf", command.Input);
         Assert.Equal(
             [Path.Combine(_home.Path, ".qwen", "settings.json")],

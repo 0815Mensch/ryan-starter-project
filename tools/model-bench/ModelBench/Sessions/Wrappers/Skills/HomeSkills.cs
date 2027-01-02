@@ -10,17 +10,21 @@ internal static class HomeSkills
         DirectoryInfo skills = new DirectoryInfo(Path.Combine(settings.FullName, "skills"));
         if (IsPlainFolder(settings) && IsPlainFolder(skills))
         {
-            CopyPlainFiles(skills, Path.Combine(homeFolder, ".agents", "skills"));
+            CopyListedFiles(skills, Path.Combine(homeFolder, ".agents", "skills"));
         }
     }
 
-    private static void CopyPlainFiles(DirectoryInfo source, string target)
+    private static void CopyListedFiles(DirectoryInfo source, string target)
     {
-        foreach (FileInfo file in source.EnumerateFiles("*", FileSystemEntries.EveryPlainFile))
+        foreach (string name in WorkFiles.List(source.FullName))
         {
-            string targetFile = Path.Combine(target, Path.GetRelativePath(source.FullName, file.FullName));
-            Directory.CreateDirectory(Path.Combine(targetFile, ".."));
-            file.CopyTo(targetFile);
+            FileInfo file = new FileInfo(Path.Combine(source.FullName, name));
+            if (!FileSystemEntries.IsLink(file.Attributes))
+            {
+                string targetFile = Path.Combine(target, name);
+                Directory.CreateDirectory(Path.Combine(targetFile, ".."));
+                file.CopyTo(targetFile);
+            }
         }
     }
 

@@ -181,7 +181,7 @@ internal static partial class ReviewPrompt
     [GeneratedRegex(@"\A\s*(?<prefixOfPi>Task:\s+)?Read\s+`?\.claude/skills/review-pass/SKILL\.md")]
     private static partial Regex OpeningSentence();
 
-    [GeneratedRegex(@"\bKind:[\s*_`]*(?<kind>[A-Za-z]+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\bKind:[\s*_`]*(?<kind>[A-Za-z]{1,20})", RegexOptions.IgnoreCase)]
     private static partial Regex KindField();
 }
 

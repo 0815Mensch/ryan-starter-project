@@ -11,7 +11,7 @@ public static class SessionGit
         string folder = Locate(workspace);
         if (!Directory.Exists(folder))
         {
-            CopyWhole(source: LocateOutside(workspace), target: folder);
+            CopyWhole(source: workspace.GitFolder, target: folder);
         }
 
         File.WriteAllText(Path.Combine(folder, Marker), "");
@@ -22,16 +22,14 @@ public static class SessionGit
     {
         if (Directory.Exists(Locate(workspace)))
         {
-            GitHistory.Replace(Locate(workspace), with: LocateOutside(workspace));
+            GitHistory.Replace(Locate(workspace), with: workspace.GitFolder);
         }
     }
 
     public static void HandBack(Workspace workspace) =>
-        GitHistory.Replace(LocateOutside(workspace), with: Locate(workspace));
+        GitHistory.Replace(workspace.GitFolder, with: Locate(workspace));
 
-    private static string Locate(Workspace workspace) => Path.Combine(workspace.WorkFolder, FolderName);
-
-    private static string LocateOutside(Workspace workspace) => Path.Combine(workspace.Root, ".git");
+    public static string Locate(Workspace workspace) => Path.Combine(workspace.WorkFolder, FolderName);
 
     private static void CopyWhole(string source, string target)
     {

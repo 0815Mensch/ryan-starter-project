@@ -79,7 +79,10 @@ public abstract record SessionOutcome
 
 public sealed record Completed(string Text) : SessionOutcome;
 
-public sealed record ModelFailed(FailReason Reason) : SessionOutcome;
+public sealed record ModelFailed(FailReason Reason) : SessionOutcome
+{
+    public bool IsWorkTooLargeToRead => Reason is FailReason.DiskFull or FailReason.SizeLimit;
+}
 
 public sealed record GuardHole(IReadOnlyList<string> Calls) : SessionOutcome
 {
@@ -111,4 +114,5 @@ public enum FailReason
     NoSpec,
     OutputLimit,
     DiskFull,
+    SizeLimit,
 }

@@ -236,11 +236,11 @@ public sealed partial class RepeatedRunsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("haiku@low", "haiku")]
-    [InlineData("haiku@low/sonnet@low", "sonnet")]
-    [InlineData("haiku@low+skills", "opus")]
-    [InlineData("haiku@low+skills", "sonnet")]
-    public async Task Assert_the_key_takes_the_id_behind_each_name_of_the_setup(string setup, string name)
+    [InlineData("haiku@low", "haiku", true)]
+    [InlineData("haiku@low/sonnet@low", "sonnet", true)]
+    [InlineData("haiku@low+skills", "opus", false)]
+    [InlineData("haiku@low+skills", "sonnet", false)]
+    public async Task Assert_the_key_changes_only_with_a_model_the_run_uses(string setup, string name, bool isUsed)
     {
         RunKey before = await CreateTicketRun(MockFixture("session.jsonl"), MockSessions.LoadModelAsync)
             .CreateKeyAsync(_repository.ReadTicket(), Setup.Parse(setup));
@@ -251,7 +251,7 @@ public sealed partial class RepeatedRunsTests : IDisposable
         RunKey after = await CreateTicketRun(MockFixture("session.jsonl"), moved)
             .CreateKeyAsync(_repository.ReadTicket(), Setup.Parse(setup));
 
-        Assert.NotEqual(before.Shared, after.Shared);
+        Assert.Equal(isUsed, before.Shared != after.Shared);
     }
 
     private static MockSessions MockFixture(string name) => new MockSessions(_ => MockSessions.ReadFixture(name));

@@ -26,10 +26,7 @@ public sealed class RunKeys(
             Files: files,
             Ticket: ticket,
             Setup: setup,
-            Models: new ModelIds(
-                Writer: writer.ExactId,
-                Reviewer: reviewer.ExactId,
-                Subagents: setup.UsesSkills ? await ResolveSubagentsAsync() : SubagentIds.None),
+            Models: new ModelIds(Writer: writer.ExactId, Reviewer: reviewer.ExactId),
             Limits: setup.UsesSkills ? limits.ForSkills() : limits,
             Place: place,
             ContextTokens: largestContextSize,
@@ -40,13 +37,4 @@ public sealed class RunKeys(
             IsSpecTest = IsSpecTest,
         });
     }
-
-    private async Task<SubagentIds> ResolveSubagentsAsync() =>
-        new SubagentIds(
-            Opus: await ResolveAsync("opus"),
-            Sonnet: await ResolveAsync("sonnet"),
-            Haiku: await ResolveAsync("haiku"));
-
-    private async Task<string> ResolveAsync(string name) =>
-        (await loadModelAsync(ModelChoice.Parse(name))).ExactId;
 }

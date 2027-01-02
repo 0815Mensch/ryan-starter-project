@@ -68,7 +68,7 @@ public sealed class SpecRun
     }
 
     private static string ReadWrittenSpec(ReviewOutcome reviewed, Workspace workspace, Ticket ticket) =>
-        reviewed is Ended { Why: ModelFailed { Reason: FailReason.DiskFull } } ? "" : ReadSpec(workspace, ticket);
+        reviewed is Ended { Why: ModelFailed { IsWorkTooLargeToRead: true } } ? "" : ReadSpec(workspace, ticket);
 
     private string WriteBrief(Ticket ticket, Setup setup)
     {

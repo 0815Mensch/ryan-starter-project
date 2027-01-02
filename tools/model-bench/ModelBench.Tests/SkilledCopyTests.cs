@@ -251,6 +251,8 @@ public sealed class SkilledCopyTests : IDisposable
     [Fact]
     public async Task Assert_a_skilled_session_commits_despite_a_hostile_git_config()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "bash is not on the PATH of Windows.");
+
         Workspace copy = CreateCopy(CopyKind.WithSkills);
         TestFile.Write(
             Path.Combine(_other.Path, ".gitconfig"),

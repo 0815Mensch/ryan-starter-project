@@ -32,6 +32,7 @@ public sealed record RunResult(
         FailReason.ContextLimit,
         FailReason.OutputLimit,
         FailReason.DiskFull,
+        FailReason.SizeLimit,
     ];
 
     public TimeSpan WallTime { get; init; }

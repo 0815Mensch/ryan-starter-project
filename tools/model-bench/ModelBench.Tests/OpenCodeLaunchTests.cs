@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ModelBench.Copies;
 using ModelBench.Local;
+using ModelBench.Sandbox;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
 using ModelBench.Tests.Mocks;
@@ -12,6 +13,8 @@ public sealed class OpenCodeLaunchTests : IDisposable
     private readonly TemporaryFolder _home = TemporaryFolder.Create("opencode-home");
 
     private readonly OpenCodeLaunch _launch = new OpenCodeLaunch();
+
+    private string HomeInside => DockerSandbox.LocateInside(_home.Path);
 
     public void Dispose() => _home.Dispose();
 
@@ -30,8 +33,8 @@ public sealed class OpenCodeLaunchTests : IDisposable
                 "-m", $"bench/{MockModelServer.Model}",
             ],
             command.Arguments);
-        Assert.Equal($"{_home.Path}/opencode.json", command.Environment["OPENCODE_CONFIG"]);
-        Assert.Equal(_home.Path, command.Environment["HOME"]);
+        Assert.Equal($"{HomeInside}/opencode.json", command.Environment["OPENCODE_CONFIG"]);
+        Assert.Equal(HomeInside, command.Environment["HOME"]);
         Assert.Equal("Mend the shelf", command.Input);
         Assert.Equal(MockWrapperSession.CopyFolder, command.Folder);
     }

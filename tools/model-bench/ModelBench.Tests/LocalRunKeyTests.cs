@@ -158,8 +158,27 @@ public sealed class LocalRunKeyTests : IDisposable
     [InlineData("gpt-oss:20b/haiku")]
     public async Task Assert_another_context_size_of_the_server_gives_a_new_key(string setup) =>
         Assert.NotEqual(
-            await CreateKeyAsync(setup, contextSize: 64_000),
-            await CreateKeyAsync(setup, contextSize: 128_000));
+            await CreateKeyAsync(setup, contextSize: 64_000, claudeRelease: 1),
+            await CreateKeyAsync(setup, contextSize: 128_000, claudeRelease: 1));
+
+    [Theory]
+    [InlineData("gpt-oss:20b")]
+    [InlineData("gpt-oss:20b+skills")]
+    [InlineData("gpt-oss:20b+skills-continuous")]
+    public async Task Assert_a_new_claude_release_keeps_the_key_of_a_local_run(string setup) =>
+        Assert.Equal(
+            await CreateKeyAsync(setup, contextSize: 64_000, claudeRelease: 1),
+            await CreateKeyAsync(setup, contextSize: 64_000, claudeRelease: 2));
+
+    [Theory]
+    [InlineData("haiku@low+skills")]
+    [InlineData("haiku@low+skills-continuous")]
+    [InlineData("haiku/gpt-oss:20b+skills")]
+    [InlineData("gpt-oss:20b/haiku+skills")]
+    public async Task Assert_a_new_release_of_a_used_claude_model_gives_a_new_key(string setup) =>
+        Assert.NotEqual(
+            await CreateKeyAsync(setup, contextSize: 64_000, claudeRelease: 1),
+            await CreateKeyAsync(setup, contextSize: 64_000, claudeRelease: 2));
 
     private static bool CopiesSkillsHome(Wrapper wrapper)
     {
@@ -188,13 +207,13 @@ public sealed class LocalRunKeyTests : IDisposable
         return RunKey.Of(inputs) != RunKey.Of(inputs with { RuleSources = [changed] });
     }
 
-    private Task<RunKey> CreateKeyAsync(string setup, int contextSize)
+    private Task<RunKey> CreateKeyAsync(string setup, int contextSize, int claudeRelease)
     {
         RunKeys keys = new RunKeys(
             _repository.Files,
-            model => Task.FromResult(new LoadedModel(
-                model.Name,
-                model.IsLocal ? contextSize : RunInputs.ModelsOwnContext)),
+            model => Task.FromResult(model.IsLocal
+                ? new LoadedModel(model.Name, contextSize)
+                : new LoadedModel($"{model.Name}-{claudeRelease}", RunInputs.ModelsOwnContext)),
             new Limits(Turns: 20, SessionMinutes: 5, BuildMinutes: 1));
         return keys.CreateAsync(
             _repository.ReadTicket(),
@@ -226,7 +245,7 @@ public sealed class LocalRunKeyTests : IDisposable
             Files: _repository.Files,
             Ticket: _repository.ReadTicket(),
             Setup: Setup.Parse(setup),
-            Models: new ModelIds(Writer: "writer-1", Reviewer: "reviewer-1", Subagents: SubagentIds.None),
+            Models: new ModelIds(Writer: "writer-1", Reviewer: "reviewer-1"),
             Limits: new Limits(Turns: 20, SessionMinutes: 5, BuildMinutes: 1),
             Place: BuildPlace.Local,
             ContextTokens: RunInputs.ModelsOwnContext,

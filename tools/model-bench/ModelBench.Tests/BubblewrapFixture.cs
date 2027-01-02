@@ -39,7 +39,7 @@ internal sealed class BubblewrapFixture : IDisposable
         UserVariables = UserEnvironment.Read();
         PackageFolder = UserVariables.GetValueOrDefault(
             "NUGET_PACKAGES",
-            Path.Combine(UserVariables["HOME"], ".nuget", "packages"));
+            Path.Combine(HomeFolder, ".nuget", "packages"));
         Directory.CreateDirectory(ResultsFolder);
     }
 
@@ -59,7 +59,9 @@ internal sealed class BubblewrapFixture : IDisposable
 
     public string ResultsFolder => Path.Combine(RepositoryFolder, ResultStore.FolderName);
 
-    public string HomeFolder => UserVariables["HOME"];
+    // Windows sets no HOME, and this is read before the test is skipped there.
+    public string HomeFolder =>
+        UserVariables.GetValueOrDefault("HOME", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 
     public string PackageFolder { get; }
 
