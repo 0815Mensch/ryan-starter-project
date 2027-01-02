@@ -72,6 +72,78 @@ public sealed class ReviewFindingsTests
         Assert.Equal(new Finding(Severity.Critical, text), Assert.Single(ReviewFindings.Read(review)));
 
     [Theory]
+    [InlineData("- the fee is wrong (Critical)", "the fee is wrong")]
+    [InlineData("- src/A.cs:3: the fee is wrong [Critical].", "src/A.cs:3: the fee is wrong")]
+    [InlineData("src/A.cs:3: Critical: the fee is wrong", "src/A.cs:3: the fee is wrong")]
+    [InlineData("`src/A.cs:3` - **Critical** - the fee is wrong", "src/A.cs:3: the fee is wrong")]
+    [InlineData("src/A.cs:3 (Critical): the fee is wrong", "src/A.cs:3: the fee is wrong")]
+    [InlineData("Finding 1: Critical: the fee is wrong", "the fee is wrong")]
+    [InlineData("### Finding 1 (Critical): the fee is wrong", "the fee is wrong")]
+    [InlineData("> - Critical: the fee is wrong", "the fee is wrong")]
+    [InlineData("- `Critical`: the fee is wrong", "the fee is wrong")]
+    [InlineData("🔴 Critical: the fee is wrong", "the fee is wrong")]
+    [InlineData("• Critical: the fee is wrong", "the fee is wrong")]
+    [InlineData("**Critical**\nsrc/A.cs:3: the fee is wrong", "src/A.cs:3: the fee is wrong")]
+    [InlineData("Severity: Critical - the fee is wrong", "the fee is wrong")]
+    [InlineData("- **Severity:** Critical\n- the fee is wrong", "the fee is wrong")]
+    [InlineData("- the fee is wrong\n  Severity: Critical", "the fee is wrong")]
+    [InlineData("Findings:\n\n### 1. the fee is wrong\n\n**Severity:** Critical", "the fee is wrong")]
+    public void Assert_a_finding_in_a_looser_form_is_read(string review, string text) =>
+        Assert.Equal(new Finding(Severity.Critical, text), Assert.Single(ReviewFindings.Read(review)));
+
+    [Fact]
+    public void Assert_a_title_with_a_severity_line_is_a_finding_with_all_its_text() =>
+        Assert.Equal(
+            [
+                new Finding(
+                    Severity.Critical,
+                    "The fee is wrong\n- **Where:** Fee.cs:3\n- **Fix:** round down"),
+                new Finding(Severity.Minor, "The name is long\nIt says little."),
+            ],
+            ReviewFindings.Read(
+                "## Findings\n### 1. The fee is wrong\n- **Where:** Fee.cs:3\n- **Severity:** Critical\n"
+                + "- **Fix:** round down\n\n### 2. The name is long\nSeverity: Minor\nIt says little."));
+
+    [Theory]
+    [InlineData("Set aside:\n- the rounding (minor)")]
+    [InlineData("Not checked:\nFee.cs:3 (Minor): the rounding")]
+    public void Assert_a_looser_form_in_another_part_is_no_finding(string review)
+    {
+        Assert.Empty(ReviewFindings.Read(review));
+        Assert.Empty(ReviewFindings.ListUnread(review));
+    }
+
+    [Theory]
+    [InlineData("Findings:\n- Critical: a\n- Fee.cs:9: the day is wrong", "- Fee.cs:9: the day is wrong")]
+    [InlineData("Findings:\n- Major: the day is wrong", "- Major: the day is wrong")]
+    [InlineData("Findings:\nThere are no tests for the late fee.", "There are no tests for the late fee.")]
+    [InlineData("Findings:\nI found no null check in Fee.cs:3.\nIt is needed.", "I found no null check in Fee.cs:3.")]
+    [InlineData("Findings: the day is wrong\nVerdict: Clean", "Findings: the day is wrong")]
+    [InlineData("Findings:\n\n### 1. The day is wrong\n", "### 1. The day is wrong")]
+    [InlineData("### Critical\nThe day is wrong.\n\nVerdict: Clean", "The day is wrong.")]
+    [InlineData("- critical bug in Fee.cs:3", "- critical bug in Fee.cs:3")]
+    [InlineData("Findings:\n| Level | What |\n|---|---|\n| High | the day is wrong |", "| High | the day is wrong |")]
+    public void Assert_a_line_that_looks_like_a_finding_and_is_not_read_is_named(string review, string line) =>
+        Assert.Equal(line, Assert.Single(ReviewFindings.ListUnread(review)));
+
+    [Theory]
+    [InlineData("Findings: none")]
+    [InlineData("Findings:\n- none\n\nVerdict: Clean")]
+    [InlineData("Findings:\nThere are no findings.")]
+    [InlineData("Findings:\nThere are no Critical or Important findings.")]
+    [InlineData("Findings:\nI found nothing wrong.")]
+    [InlineData("Findings:\n### Critical\n- a\n### Minor\n- b")]
+    [InlineData("Findings:\n### 1. The fee\n- Critical: a")]
+    [InlineData("Findings:\n---\n```\n- Critical: a\n```")]
+    [InlineData("Both files were read, Fee.cs:3 too.\nVerdict: Clean")]
+    [InlineData("Set aside:\n- an important line, Fee.cs:3")]
+    [InlineData("Not checked: the build\n- Fee.cs:3, a minor path")]
+    [InlineData("### Critical\nBoth are in the fee.\n- a")]
+    [InlineData("Findings:\n- Critical: a\n\nVerdict: Not clean\nFee.cs:3 should be mended first.")]
+    public void Assert_what_is_no_finding_or_is_read_is_not_named(string review) =>
+        Assert.Empty(ReviewFindings.ListUnread(review));
+
+    [Theory]
     [InlineData("### Critical\n- the fee is wrong\n\n- the day is wrong")]
     [InlineData("## Critical findings (2)\n\nBoth are in Fee.cs:\n1. the fee is wrong\n2. the day is wrong")]
     [InlineData("**Critical:**\n- the fee is wrong\n- the day is wrong")]

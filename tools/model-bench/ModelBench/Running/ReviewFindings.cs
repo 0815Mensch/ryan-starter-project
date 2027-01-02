@@ -2,7 +2,17 @@ namespace ModelBench.Running;
 
 public static class ReviewFindings
 {
-    public static IReadOnlyList<Finding> Read(string text)
+    public static IReadOnlyList<Finding> Read(string text) => Collect(text).Findings;
+
+    public static IReadOnlyList<string> ListUnread(string text) => Collect(text).Unread;
+
+    public static bool HasMinorOrUnread(string text)
+    {
+        Collected collected = Collect(text);
+        return collected.Unread.Count > 0 || collected.Findings.Any(found => found.Severity == Severity.Minor);
+    }
+
+    private static Collected Collect(string text)
     {
         FindingCollector collector = new FindingCollector();
         foreach (string line in text.ReplaceLineEndings("\n").Split('\n'))
@@ -13,49 +23,88 @@ public static class ReviewFindings
         return collector.Finish();
     }
 
-    public static bool HasMinor(string text) => Read(text).Any(found => found.Severity == Severity.Minor);
+    private sealed record Collected(IReadOnlyList<Finding> Findings, IReadOnlyList<string> Unread);
 
     private sealed class FindingCollector
     {
         private readonly List<Finding> _findings = [];
 
+        private readonly UnreadLines _unread = new UnreadLines();
+
+        private readonly Titles _titles = new Titles();
+
         private OpenFinding? _open;
 
         private Section? _section;
 
-        public void Add(ReviewLine line)
-        {
-            if (_open?.TryContinue(line) == true)
-            {
-                return;
-            }
+        private AnswerPart _part;
 
+        public void Add(ReviewLine read)
+        {
+            ReviewLine line = _part == AnswerPart.Other ? read.WithoutLooseForm() : read;
+            if (_open?.TryContinue(line) != true)
+            {
+                Close();
+                EnterPart(line);
+                AddToPart(line);
+            }
+        }
+
+        public Collected Finish()
+        {
             Close();
+            return new Collected(_findings, _unread.Lines);
+        }
+
+        private void AddToPart(ReviewLine line)
+        {
             switch (line.Kind)
             {
                 case LineKind.Finding:
                     _section = null;
                     Open(line.Severity, line);
                     break;
+                case LineKind.Severity:
+                    AddSeverity(line);
+                    break;
                 case LineKind.Label:
-                    _section = Section.Under(line);
+                    _section = Section.Under(line, _unread.Count);
                     break;
                 case LineKind.Item:
                     AddItem(line);
                     break;
                 case LineKind.Boundary or LineKind.Heading:
                     _section = null;
+                    LeaveUnread(line);
                     break;
-                case LineKind.Plain or LineKind.Fence or LineKind.TableRow:
-                    LeaveFilledSection(line);
+                default:
+                    AddText(line);
                     break;
             }
         }
 
-        public List<Finding> Finish()
+        private void EnterPart(ReviewLine line)
         {
-            Close();
-            return _findings;
+            if (line.Part != AnswerPart.None)
+            {
+                _part = line.Part;
+                _titles.Clear();
+            }
+            else if (_part == AnswerPart.Other && line.Kind is LineKind.Heading or LineKind.Label)
+            {
+                _part = AnswerPart.None;
+            }
+        }
+
+        private void AddSeverity(ReviewLine line)
+        {
+            Title? title = _titles.TakeFor(line);
+            _section = title is null ? Section.Under(line, _unread.Count) : null;
+            if (title is not null)
+            {
+                _unread.ForgetFrom(title.UnreadBefore);
+                _open = new OpenFinding(line.Severity, title.Line, title.Followers);
+            }
         }
 
         private void AddItem(ReviewLine line)
@@ -63,26 +112,51 @@ public static class ReviewFindings
             if (_section is null || line.Indent < _section.MinIndent)
             {
                 _section = null;
+                LeaveUnread(line);
                 return;
             }
 
-            _section = _section with { HasItem = true };
-            Open(_section.Severity, line);
+            OpenInSection(_section, line);
         }
 
-        private void LeaveFilledSection(ReviewLine line)
+        private void AddText(ReviewLine line)
         {
-            if (_section is { HasItem: true } && line.Indent == 0)
+            if (_section is not null && line.Kind == LineKind.Plain && line.StartsWithPlace)
+            {
+                OpenInSection(_section, line);
+                return;
+            }
+
+            if (_section is { HasItem: true } && line.Kind != LineKind.Blank && line.Indent == 0)
             {
                 _section = null;
             }
+
+            LeaveUnread(line);
+        }
+
+        private void OpenInSection(Section section, ReviewLine line)
+        {
+            _unread.ForgetFrom(section.UnreadBefore);
+            _section = section with { HasItem = true };
+            Open(section.Severity, line);
+        }
+
+        private void LeaveUnread(ReviewLine line)
+        {
+            _titles.Add(line, _unread.Count);
+            bool isUnderSeverity = _section is { HasItem: false } && line.Kind == LineKind.Plain;
+            bool isInRow = line.Kind is LineKind.Item or LineKind.TableRow;
+            bool isExpected = _part == AnswerPart.Findings || isUnderSeverity;
+            _unread.Add(line, isExpected || (_part != AnswerPart.Other && isInRow && line.HasSeverityAndPlace));
         }
 
         private void Open(Severity severity, ReviewLine line)
         {
+            _unread.ForgetHeading();
             if (!line.SaysNothing)
             {
-                _open = new OpenFinding(severity, line);
+                _open = new OpenFinding(severity, line, []);
             }
         }
 
@@ -96,9 +170,86 @@ public static class ReviewFindings
         }
     }
 
-    private sealed class OpenFinding(Severity severity, ReviewLine start)
+    private sealed class UnreadLines
     {
-        private readonly List<string> _lines = [start.Found];
+        private readonly List<ReviewLine> _lines = [];
+
+        private bool _isGoingOn;
+
+        public int Count => _lines.Count;
+
+        public IReadOnlyList<string> Lines => [.. _lines.Select(line => line.Raw.Trim())];
+
+        public void Add(ReviewLine line, bool isExpected)
+        {
+            bool isTableRule = line.Kind == LineKind.TableRow && !line.HasText;
+            if (isTableRule && _lines is [.., { Kind: LineKind.TableRow }])
+            {
+                ForgetFrom(Count - 1);
+            }
+
+            bool isUnread = isExpected && line.CanBeAFinding;
+            bool isContinued = _isGoingOn && line.Kind == LineKind.Plain;
+            if (isUnread && !isContinued)
+            {
+                _lines.Add(line);
+            }
+
+            _isGoingOn = isUnread;
+        }
+
+        public void ForgetHeading()
+        {
+            if (_lines is [.., { Kind: LineKind.Heading }])
+            {
+                ForgetFrom(Count - 1);
+            }
+        }
+
+        public void ForgetFrom(int index) => _lines.RemoveRange(index, Count - index);
+    }
+
+    private sealed class Titles
+    {
+        private Title? _heading;
+
+        private Title? _item;
+
+        public void Add(ReviewLine line, int unreadBefore)
+        {
+            _heading?.Followers.Add(line.Raw);
+            _item?.Followers.Add(line.Raw);
+            if (line.Kind == LineKind.Heading)
+            {
+                _heading = new Title(line, unreadBefore, []);
+                _item = null;
+            }
+            else if (line.Kind == LineKind.Item)
+            {
+                _item = new Title(line, unreadBefore, []);
+            }
+        }
+
+        public Title? TakeFor(ReviewLine severity)
+        {
+            bool isUnderItem = _item is not null && severity.Indent > _item.Line.Indent;
+            Title? title = isUnderItem ? _item : _heading ?? _item;
+            Clear();
+            return title;
+        }
+
+        public void Clear()
+        {
+            _heading = null;
+            _item = null;
+        }
+    }
+
+    private sealed record Title(ReviewLine Line, int UnreadBefore, List<string> Followers);
+
+    private sealed class OpenFinding(Severity severity, ReviewLine start, IReadOnlyList<string> followers)
+    {
+        private readonly List<string> _lines = [start.Found, .. followers];
 
         public bool TryContinue(ReviewLine line)
         {
@@ -125,12 +276,15 @@ public static class ReviewFindings
         };
     }
 
-    private sealed record Section(Severity Severity, int MinIndent)
+    private sealed record Section(Severity Severity, int MinIndent, int UnreadBefore)
     {
         public bool HasItem { get; init; }
 
-        public static Section Under(ReviewLine label) =>
-            new Section(label.Severity, label.IsListItem ? label.Indent + 1 : 0);
+        public static Section Under(ReviewLine label, int unreadBefore)
+        {
+            bool isListItem = label is { Kind: LineKind.Label, IsListItem: true };
+            return new Section(label.Severity, isListItem ? label.Indent + 1 : 0, unreadBefore);
+        }
     }
 }
 

@@ -20,8 +20,9 @@ public static partial class ScoringGroup
     ];
 
     [GeneratedRegex(
-        "^(?<letter>[A-Z]): (?<points>[1-5])[ \t]+[-\u2013\u2014][ \t]+(?<reason>\\S.*?)[ \t]*$",
-        RegexOptions.Multiline)]
+        @"^[ \t]*([-*+>][ \t]+)?[*_`]*((?i:change|spec)[ \t]+)?(?<letter>[A-Z])[*_`]*[:.)]"
+        + @"[*_` \t]*(?<points>[1-5])(/5)?[*_`]*[ \t]*[-–—:.;][*_`]*[ \t]+(?<reason>\S.*?)[ \t]*$",
+        RegexOptions.Multiline | RegexOptions.ExplicitCapture)]
     internal static partial Regex ScoreLine();
 
     private static IEnumerable<ScoringGroup<T>> Deal<T>(T reference, T[] others, Random random)

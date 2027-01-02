@@ -30,6 +30,18 @@ public sealed class MinorFindingsTests
     }
 
     [Fact]
+    public async Task Assert_a_finding_that_was_not_read_goes_back_as_a_minor_one()
+    {
+        const string findings = "Findings:\n- Fee.cs:3: a short name\n\nVerdict: Clean";
+        using MockReviewedRun run = new MockReviewedRun(findings);
+
+        await run.RunToResultAsync();
+
+        Assert.Equal([Role.Writer, Role.Reviewer, Role.Writer], run.Sessions.Requests.Select(call => call.Role));
+        Assert.Contains(findings, run.WriterCalls.Last().Prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Assert_minor_findings_also_go_back_after_the_last_allowed_review()
     {
         using MockReviewedRun run = new MockReviewedRun(
