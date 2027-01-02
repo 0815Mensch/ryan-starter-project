@@ -6,18 +6,27 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
 {
     private const string SeverityWord = "(?<severity>critical|important|minor)";
 
+    private const string Symbols = @"(?>[^\p{L}\p{N}|(\[]*)";
+
     private const string Start =
-        @"^[ \t*_#+-]*(findings[*_]*:[*_]*[ \t]*)?(\d+[.)][ \t*_]*)?";
+        "^" + Symbols + @"(findings[*_]*:[*_]*[ \t]*)?(\d+[.)](?>[ \t*_]*))?"
+        + @"((finding|issue|problem)(?>[ \t]*#?\d*)(?>[ \t*_]*)(?>[:.)—–-]*)(?>[ \t*_]*)"
+        + @"(?=[\[(]?[*_`]*(critical|important|minor)\b))?";
 
     private const string NotProse = @"(?![ \t*_]*((critical|important|minor)\b|(however|though),))";
 
-    private const string ListMarker = @"([-*+]|\d+[.)])[ \t]+";
+    private const string ListMarker = @"([-*+•]|\d+[.)])(?>[ \t]+)";
 
-    private const string Place = @"[ \t]+`?[\w./\\-]+\.[a-z]+:\d";
+    private const string FileAndLine = @"[\w./\\-]+\.[a-z]+:\d+([:,-]\d+)*";
+
+    private const string Place = @"[ \t]+`?" + FileAndLine;
+
+    private const string SeverityWords = @"((critical|important|minor)[ \t,/]+((and|or)[ \t]+)?)*";
 
     private const string Nothing =
-        @"(none|n/a|nothing|-|—|–|0|no[ \t]+((critical|important|minor)[ \t]+)?(issues?|findings?|problems?))"
-        + @"([ \t]+(found|identified|noted|here|in[ \t]+(the|this)[ \t]+(change|diff|code)))*";
+        @"(there[ \t]+(are|is)[ \t]+|((i|we)[ \t]+)?(have[ \t]+)?found[ \t]+|(i|we)[ \t]+have[ \t]+)?"
+        + @"(none|n/a|nothing|-|—|–|0|no[ \t]+" + SeverityWords + "(issues?|findings?|problems?|bugs?|defects?))"
+        + @"([ \t]+((were|was)[ \t]+)?(found|identified|noted|wrong|here|in[ \t]+(the|this)[ \t]+(change|diff|code)))*";
 
     private const string Rest = @"[*_]*[ \t]*(?<text>[^\s*].*)$";
 
@@ -37,10 +46,54 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
 
     public bool SaysNothing => Found.Length == 0 || NothingPattern().IsMatch(Found);
 
-    public static ReviewLine Read(string line) =>
-        string.IsNullOrWhiteSpace(line)
+    public bool IsLooseForm { get; init; }
+
+    public bool HasPlace => PlacePattern().IsMatch(Raw);
+
+    public bool StartsWithPlace => StartingPlacePattern().IsMatch(Raw);
+
+    public bool HasSeverityAndPlace => HasPlace && SeverityWordPattern().IsMatch(Raw);
+
+    public bool CanBeAFinding =>
+        Kind != LineKind.Fence && HasText && !SaysNothing && !Raw.TrimEnd(' ', '\t', '*', '_').EndsWith(':');
+
+    public bool HasText => TextPattern().IsMatch(Raw);
+
+    public AnswerPart Part => BoundaryPattern().Match(Raw) switch
+    {
+        { Success: false } => AnswerPart.None,
+        Match part when part.Groups["findings"].Success => AnswerPart.Findings,
+        Match part when part.Groups["verdict"].Success => AnswerPart.Verdict,
+        _ => AnswerPart.Other,
+    };
+
+    public static ReviewLine Read(string rawLine)
+    {
+        string line = QuotePattern().Replace(rawLine, "");
+        return string.IsNullOrWhiteSpace(line)
             ? new ReviewLine(LineKind.Blank, line)
-            : ReadLabel(line) ?? ReadFinding(line) ?? ReadTableFinding(line) ?? ReadOther(line);
+            : ReadLabel(line)
+                ?? ReadFinding(line, [WordPattern(), BracketPattern(), BracketAfterPattern()])
+                ?? ReadTableFinding(line)
+                ?? ReadFinding(line, [PlaceFirstPattern(), SeverityFieldPattern(), SeverityAtEndPattern()])
+                    ?.AsLooseForm()
+                ?? ReadOther(line);
+    }
+
+    public bool StartsDiff => DiffFencePattern().IsMatch(Raw);
+
+    public bool IsBareFence => BareFencePattern().IsMatch(Raw);
+
+    public bool LooksLikeDiffText => DiffTextPattern().IsMatch(Raw);
+
+    public bool IsOnlyDiffText => OnlyDiffTextPattern().IsMatch(Raw);
+
+    public bool IsField => FieldPattern().IsMatch(Raw);
+
+    public ReviewLine WithoutLooseForm() => IsLooseForm ? ReadOther(Raw) : this;
+
+    private ReviewLine AsLooseForm() =>
+        this with { IsLooseForm = true, Kind = Found.Length == 0 ? LineKind.Severity : LineKind.Finding };
 
     private static ReviewLine? ReadLabel(string line)
     {
@@ -50,9 +103,9 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
             : null;
     }
 
-    private static ReviewLine? ReadFinding(string line)
+    private static ReviewLine? ReadFinding(string line, Regex[] patterns)
     {
-        Match? match = new[] { WordPattern(), BracketPattern(), BracketAfterPattern() }
+        Match? match = patterns
             .Select(pattern => pattern.Match(line))
             .FirstOrDefault(found => found.Success);
         if (match is null)
@@ -60,7 +113,7 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
             return null;
         }
 
-        string where = match.Groups["where"].Value.Trim(' ', '*');
+        string where = match.Groups["where"].Value.Trim(' ', '*', '`');
         string text = match.Groups["text"].Value.Trim();
         return new ReviewLine(LineKind.Finding, line)
         {
@@ -100,12 +153,18 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
         Match item = ItemPattern().Match(line);
         return line switch
         {
-            _ when BoundaryPattern().IsMatch(line) => new ReviewLine(LineKind.Boundary, line),
-            _ when HeadingPattern().IsMatch(line) => new ReviewLine(LineKind.Heading, line),
+            _ when BoundaryPattern().IsMatch(line) => new ReviewLine(LineKind.Boundary, line)
+            {
+                Found = AfterLabelPattern().Match(line).Value.Trim(' ', '\t', '*', '_'),
+            },
+            _ when HeadingPattern().IsMatch(line) => new ReviewLine(LineKind.Heading, line)
+            {
+                Found = HeadingMarkPattern().Replace(line, "").Trim(),
+            },
             _ when FencePattern().IsMatch(line) => new ReviewLine(LineKind.Fence, line),
-            _ when TableRowPattern().IsMatch(line) => new ReviewLine(LineKind.TableRow, line),
+            _ when TableRowPattern().IsMatch(line) => new ReviewLine(LineKind.TableRow, line) { Found = line.Trim() },
             _ when item.Success => new ReviewLine(LineKind.Item, line) { Found = item.Groups["text"].Value.Trim() },
-            _ => new ReviewLine(LineKind.Plain, line),
+            _ => new ReviewLine(LineKind.Plain, line) { Found = line.Trim() },
         };
     }
 
@@ -113,14 +172,14 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
         Enum.Parse<Severity>(match.Groups["severity"].Value, ignoreCase: true);
 
     [GeneratedRegex(
-        @"^[ \t]*(#{1,6}[ \t]*|" + ListMarker + @")?[*_]*(\d+[.)][ \t*_]*)?[\[(]?" + SeverityWord
-        + @"[\])]?([ \t]+(findings?|issues?))?[*_]*([ \t]*\([^()]*\))?[ \t]*:?[*_ \t]*$",
+        @"^(?>[ \t]*)(#{1,6}(?>[ \t]*)|" + ListMarker + @")?" + Symbols + @"(\d+[.)](?>[ \t*_]*))?[\[(]?" + SeverityWord
+        + @"[\])]?`?([ \t]+(findings?|issues?))?[*_]*([ \t]*\([^()]*\))?[ \t]*:?[*_ \t]*$",
         Options)]
     private static partial Regex LabelPattern();
 
     [GeneratedRegex(
         Start + SeverityWord + @"\b([ \t]+(findings?|issues?)\b)?"
-        + @"([*_]*[ \t]*[:—–]|[*_]*[ \t]+-(?=[ \t])|\*+|[*_]*(?=[ \t]*\([^()]*\)[ \t]*:)"
+        + @"([*_`]*[ \t]*[:—–]|[*_`]*[ \t]+-(?=[ \t])|\*+|[*_]*(?=[ \t]*\([^()]*\)[ \t]*:)"
         + @"|[*_]*[ \t]*[,|]" + NotProse + "|(?=" + Place + "))" + Rest,
         Options)]
     private static partial Regex WordPattern();
@@ -136,6 +195,41 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
         Options)]
     private static partial Regex BracketAfterPattern();
 
+    [GeneratedRegex(
+        "^" + Symbols + @"(\d+[.)](?>[ \t*_]*))?(?<where>" + FileAndLine + @")[*_`]*[ \t]*([(\[]" + SeverityWord
+        + @"[)\]]|[:,—–-][ \t*_`]*" + SeverityWord + @")[*_`]*[ \t]*([:,—–]|-(?=[ \t]))" + Rest,
+        Options)]
+    private static partial Regex PlaceFirstPattern();
+
+    [GeneratedRegex(
+        "^" + Symbols + @"(\d+[.)](?>[ \t*_]*))?severity[*_`]*[ \t]*[:—–-][*_` \t]*" + SeverityWord
+        + @"[*_`]*[ \t]*(([:,—–]|-(?=[ \t]))" + Rest + @"|[.(].*$|$)",
+        Options)]
+    private static partial Regex SeverityFieldPattern();
+
+    [GeneratedRegex(
+        @"^[ \t]*" + ListMarker + @"(?<text>\S.*?)[(\[][*_`]*" + SeverityWord + @"[*_`]*[)\]][*_`. \t]*$",
+        Options)]
+    private static partial Regex SeverityAtEndPattern();
+
+    [GeneratedRegex(@"^[ \t]*(>[ \t]?)+")]
+    private static partial Regex QuotePattern();
+
+    [GeneratedRegex("(?<![\\w./\\\\-])" + FileAndLine, Options)]
+    private static partial Regex PlacePattern();
+
+    [GeneratedRegex("^" + Symbols + FileAndLine, Options)]
+    private static partial Regex StartingPlacePattern();
+
+    [GeneratedRegex(@"\b" + SeverityWord + @"\b", Options)]
+    private static partial Regex SeverityWordPattern();
+
+    [GeneratedRegex(@"[\p{L}\p{N}]")]
+    private static partial Regex TextPattern();
+
+    [GeneratedRegex(@"^[ \t]*#+[ \t*_]*(\d+[.)](?>[ \t*_]*))?")]
+    private static partial Regex HeadingMarkPattern();
+
     [GeneratedRegex(@"^[ \t*_`\[(]*" + SeverityWord + @"[ \t*_`\])]*$", Options)]
     private static partial Regex SeverityCellPattern();
 
@@ -146,10 +240,14 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
     private static partial Regex NothingPattern();
 
     [GeneratedRegex(
-        @"^([\s#*_`-]*verdict[*_`]*:"
-        + @"|[#*_]*[ \t]*(findings|branches and loops|set aside|not checked)\b([^:]*:|[*_ \t]*$))",
+        @"^([\s#*_`-]*((the|my|final|overall|review)[ \t]+){0,3}(?<verdict>verdict)[*_`]*([ \t]*[:—–]|[ \t]+-|[ \t]*$)"
+        + @"|[#*_]*[ \t]*((?<findings>findings)|branches and loops|set aside|not checked)\b"
+        + @"([^:]*:|(?>[*_ \t]*)(\([^()]*\)[*_ \t]*)?$))",
         Options)]
     private static partial Regex BoundaryPattern();
+
+    [GeneratedRegex("(?<=^[^:]*:).*$")]
+    private static partial Regex AfterLabelPattern();
 
     [GeneratedRegex(@"^[ \t]*" + ListMarker + @"(?<text>.*)$", Options)]
     private static partial Regex ItemPattern();
@@ -160,6 +258,25 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
     [GeneratedRegex(@"^[ \t]*(```|~~~)", Options)]
     private static partial Regex FencePattern();
 
+    [GeneratedRegex(@"^[ \t]*(`{3,}|~{3,})[ \t]*diff\b", Options)]
+    private static partial Regex DiffFencePattern();
+
+    [GeneratedRegex(@"^[ \t]*(`{3,}|~{3,})[ \t]*$", Options)]
+    private static partial Regex BareFencePattern();
+
+    [GeneratedRegex(@"^([ \t]*[-+@\\]|[ \t](?![ \t]*[`~]{3})|(index|diff)[ \t])", Options)]
+    private static partial Regex DiffTextPattern();
+
+    [GeneratedRegex(@"^[ \t]*([-+](?![ \t])|@@|\\|(index|diff)[ \t])", Options)]
+    private static partial Regex OnlyDiffTextPattern();
+
+    [GeneratedRegex(
+        @"^[ \t]*" + ListMarker + @"[*_`]*(files?|lines?|where|location|place|problem|issue|description|details"
+        + @"|what([ \t]+is[ \t]+wrong)?|why([ \t]+it[ \t]+matters)?|how([ \t]+to[ \t]+fix([ \t]+it)?)?"
+        + @"|impact|reason|evidence|(suggested[ \t]+)?fix|suggestion)[*_`]*[ \t]*:",
+        Options)]
+    private static partial Regex FieldPattern();
+
     [GeneratedRegex(@"^[ \t]*\|", Options)]
     private static partial Regex TableRowPattern();
 
@@ -167,10 +284,19 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
     private static partial Regex NumberPattern();
 }
 
+internal enum AnswerPart
+{
+    None,
+    Findings,
+    Verdict,
+    Other,
+}
+
 internal enum LineKind
 {
     Blank,
     Finding,
+    Severity,
     Label,
     Boundary,
     Heading,

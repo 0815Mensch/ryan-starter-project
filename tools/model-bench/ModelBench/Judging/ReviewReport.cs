@@ -42,6 +42,7 @@ internal static class ReviewReport
                 "## Tokens per review",
                 CostNote,
                 FormatTable(ReviewTokenColumns, rows.SelectMany(SumTokens)),
+                .. UnreadFindings.Say(reviews),
             ];
     }
 }

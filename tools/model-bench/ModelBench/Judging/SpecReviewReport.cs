@@ -36,6 +36,7 @@ public static class SpecReviewReport
                 "### Tokens per review",
                 CostNote,
                 FormatTable(ReviewTokenColumns, rows.SelectMany(SumTokens)),
+                .. UnreadFindings.Say(reviews),
             ];
     }
 }

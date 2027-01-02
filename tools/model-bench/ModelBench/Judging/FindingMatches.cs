@@ -243,6 +243,11 @@ public sealed record JudgedReview(ReviewResult Review, Planted Defect, IReadOnly
             .Where(finding => finding.Severity == Severity.Minor)
             .Select(finding => finding.Text);
 
+    public static IReadOnlyList<string> ListUnread(ReviewResult review) =>
+        IsJudgedWhole(review) && ReviewFindings.Read(review.Findings).Count == 0
+            ? []
+            : ReviewFindings.ListUnread(review.Findings);
+
     private static bool IsJudgedWhole(ReviewResult review) =>
         review.Verdict is ReviewVerdict.NotClean or ReviewVerdict.Unreadable
         && !string.IsNullOrWhiteSpace(review.Findings);

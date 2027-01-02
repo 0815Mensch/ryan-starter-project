@@ -10,6 +10,8 @@ internal static class ReviewRanking
 {
     private const decimal PointsRatedTooLow = 0.5m;
 
+    private const decimal PointsFoundButClean = 0.5m;
+
     private const int ComparedPlaces = 6;
 
     public static string FormatLeaderboard(IReadOnlyList<ReviewRow> byName, int reviewsDue)
@@ -100,6 +102,7 @@ internal static class ReviewRanking
     internal static decimal CountPoints(JudgedReview judged) => judged switch
     {
         { IsRejected: true } => -1,
+        { IsPlanted: true, HasFound: true, Review.Verdict: ReviewVerdict.Clean } => PointsFoundButClean,
         { IsPlanted: true, HasFound: true } => 1,
         { IsPlanted: true, IsRatedTooLow: true } => PointsRatedTooLow,
         _ => 0,

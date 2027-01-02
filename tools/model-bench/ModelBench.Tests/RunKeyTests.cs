@@ -229,6 +229,7 @@ public sealed partial class RunKeyTests : IDisposable
     [InlineData("ReviewLoop.cs")]
     [InlineData("ReviewPrompts.cs")]
     [InlineData("ReviewVerdicts.cs"), InlineData("ReviewFindings.cs"), InlineData("ReviewLine.cs")]
+    [InlineData("ReviewTitles.cs")]
     public void Assert_a_changed_source_of_the_review_gives_a_new_key_only_with_a_reviewer(string file)
     {
         IReadOnlyList<RuleSource> sources = RuleSource.ReadEmbedded();

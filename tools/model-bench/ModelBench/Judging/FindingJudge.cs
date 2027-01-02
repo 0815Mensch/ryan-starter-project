@@ -96,21 +96,24 @@ internal sealed partial class FindingJudge(
         Match[] lines =
         [
             .. AnswerLine().Matches(reply.ReplaceLineEndings("\n"))
-                .Where(line => taken.Contains(line.Groups["answer"].Value, StringComparer.Ordinal)),
+                .Where(line => taken.Contains(ReadWord(line), StringComparer.Ordinal)),
         ];
         answers =
         [
             .. Enumerable.Range(1, count).SelectMany(number => lines
                 .Where(line => line.Groups["number"].Value == number.ToString(CultureInfo.InvariantCulture))
                 .Take(1)
-                .Select(line => new GivenAnswer(line.Groups["answer"].Value, line.Groups["reason"].Value))),
+                .Select(line => new GivenAnswer(ReadWord(line), line.Groups["reason"].Value))),
         ];
         return lines.Length == count && answers.Count == count;
     }
 
+    private static string ReadWord(Match line) => line.Groups["answer"].Value.ToLowerInvariant();
+
     [GeneratedRegex(
-        "^(?<number>[0-9]+): (?<answer>[a-z]+)[ \t]+[-\u2013\u2014][ \t]+(?<reason>\\S.*?)[ \t]*$",
-        RegexOptions.Multiline)]
+        @"^[ \t]*([-*+>][ \t]+)?[*_`]*(finding[ \t]+)?(?<number>[0-9]+)[*_`]*[:.)][*_` \t]*(?<answer>[a-z]+)[*_`]*"
+        + @"[ \t]*[-–—:.;][*_`]*[ \t]+(?<reason>\S.*?)[ \t]*$",
+        RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     private static partial Regex AnswerLine();
 }
 
