@@ -20,9 +20,10 @@ Criteria 86 to 92 of [with-skills.md](../with-skills.md), "Word-for-word fix che
 **Files**
 
 - Create: `tools/fix-check/FixCheck.cs`, `WordForWord.cs`, `Directory.Build.targets`, `packages.lock.json`; `tests/Starter.Tests/WordForWordTests.cs`, `FixCheckTests.cs`.
-- Change: `tests/Starter.Tests/Starter.Tests.csproj`, `ModelBench.csproj`, `Running/HandoffLoop.cs`, `Running/RunRecord.cs`, `Running/ReviewVerdicts.cs`, `Judging/WorkflowFollowed.cs`, `.claude/skills/reviewing-work/SKILL.md`.
+- Change: `tests/Starter.Tests/Starter.Tests.csproj`, `ModelBench.csproj`, `Running/HandoffLoop.cs`, `Running/RunRecord.cs`, `Running/ReviewVerdicts.cs`, `Running/RunKey.cs` (`RuleSource.IsOfTheHandoff` also matches the embedded `WordForWord.cs`, so it changes only the key of handoff runs; with a key test), `Judging/WorkflowFollowed.cs`, `.claude/skills/reviewing-work/SKILL.md`.
 - Existing tests: `ModelBench.Tests/HandoffFixReviewTests.cs`, `HandoffLoopTests.cs`.
 - Not changed, because pull request 337 changes it: `tools/model-bench/README.md`.
+- Not changed, outside the ticket's files, named in the PR: `.claude/skills/spec-driven-development/SKILL.md` ("unless applied word for word"), `SkillCopy.Paths` with `.githooks/select-tests.sh` (a benchmark copy holds no `tools/fix-check`).
 
 **Steps**
 

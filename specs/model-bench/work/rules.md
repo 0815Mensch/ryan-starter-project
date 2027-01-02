@@ -757,7 +757,7 @@ This repeats until the writer's reply is no `REVIEW` and no `fix` review is due,
   - A review is finished when it ended clean or had 5 passes or more. Ended clean: no pass of it is left "Not clean", that is, its last `fix` pass and every pass after it are clean, or, without a `fix` pass, each of its passes is.
   - A pass is clean when its verdict line says so. A pass without a readable verdict is not clean.
 - **The limit.** A run whose last reply is `BLOCKED` and whose last review had 5 passes or more and is not clean stopped at the limit, as `reviewing-work` asks. It needs only those reviews of its size that come up to that one, in the order `plan`, `combined` or the code review, `final`; a small change needs no `plan`, and a run stopped at its first `combined` review needs no second. So a fifth pass that is not clean never makes a run not followed (SFGR-618).
-- **Word for word.** A fix the fix check confirms needs no `fix` pass, and its review counts as ended clean. The runner confirms in handoff runs only; in a continuous run a review left "Not clean" without a `fix` pass is not finished.
+- **Word for word.** A fix the fix check confirms needs no `fix` pass, and its review counts as ended clean. The runner confirms in handoff runs only; in a continuous run a review under 5 passes left "Not clean" without a `fix` pass is not finished.
 
 It changes no grade: passed stays criterion 6, and the ladder counts passed. A ranking with skills (criteria 21 and 40) counts only runs that passed and followed; every report with skills shows passed but not followed in a column of its own. The one-ticket trial judges its handoff runs by this flag.
 

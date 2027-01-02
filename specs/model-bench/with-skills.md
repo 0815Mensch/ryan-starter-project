@@ -18,7 +18,8 @@ Part of the [model-bench spec](spec.md): the writer and the reviews with skills,
 - A changed line is an added or a removed line.
 - A line "appears in the reviewer's text" when it is a whole line of a code block there, or a whole inline code span. Prose and quotation marks do not count.
 - The indentation of a proposed line is free; lines that were proposed as one block keep their indentation to each other.
-- The text must also name each changed file.
+- The text must also name each changed file, by its whole path or whole file name.
+- A benchmark copy does not hold the script: a writer there cannot confirm a fix, so it asks for the `fix` review.
 - The runner confirms a fix in handoff runs only. In a continuous run it does not have the review's text together with the change made after it, so it confirms none, which is the "no" of the rule.
 - With skills, the turn and time caps hold for a whole run, all its sessions and subagents together, for every model: 6 times the turn cap and 4 times the session time, the same for both review methods.
 - A wrapper with subagents runs both review methods, the continuous worker in the finals only; one without runs the handoff only. A Claude model in Claude Code runs both. A setup with a separate reviewer uses the handoff.
@@ -51,10 +52,10 @@ Short here. The exact lists, flags and edge cases of each criterion are in [work
 
 ### Word-for-word fix check
 
-- [ ] 86. Given a fix in which every changed line appears in the reviewer's text and the text names each changed file, then the script says it is word for word.
+- [ ] 86. Given a fix in which every changed line appears in the reviewer's text and the text names each changed file by its whole path or whole file name, then the script says it is word for word.
 - [ ] 87. Given a fix with a line the reviewer did not write, with a changed word in a proposed line, with a line of which the reviewer wrote only a part, or with a line more often than the reviewer wrote it, then the script says no.
-- [ ] 88. Given a fix that adds lines next to each other in another order than the reviewer's block has them, or that come from two places of the reviewer's text, or that only moves or indents a line, then the script says no.
+- [ ] 88. Given a fix that adds lines next to each other in another order than the reviewer's block has them, or that come from two places of the reviewer's text, or that has a line it only moves or indents, then the script says no.
 - [ ] 89. Given a change that creates, deletes or renames a file, changes a file's mode or a binary file, changes nothing, or changes a file the text does not name, then the script says no. It also says no when it cannot read the change or the review.
-- [ ] 90. Given a handoff run in which the writer's change after a review that was not clean is word for word and the writer asks for no `fix` review, then the runner runs none and counts that review as finished. For any other change it runs the `fix` review itself.
-- [ ] 91. Given a continuous run, then the runner confirms no fix: a review left not clean without a `fix` pass is not finished.
-- [ ] 92. Given a session that reads `reviewing-work`, then it learns that a fix skips its `fix` pass only when the script confirms it, and how to start the script.
+- [ ] 90. Given a handoff run in which the writer's change after a review that was not clean is word for word and the writer asks for no `fix` review, then the runner runs none and counts that review as finished. For any other change it runs the `fix` review itself where criterion 37 asks for one.
+- [ ] 91. Given a continuous run, then the runner confirms no fix: a review under 5 passes left not clean without a `fix` pass is not finished.
+- [ ] 92. Given a session that reads `reviewing-work`, then it learns that a fix skips its `fix` pass only when the script confirms it, and how to start the script on the reviewer's reply, unchanged.
