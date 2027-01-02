@@ -82,6 +82,13 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
 
     public bool StartsDiff => DiffFencePattern().IsMatch(Raw);
 
+    public bool Closes(ReviewLine opening)
+    {
+        string mark = ClosingFencePattern().Match(Raw).Groups["mark"].Value;
+        string openingMark = DiffFencePattern().Match(opening.Raw).Groups["mark"].Value;
+        return Indent <= opening.Indent && mark.StartsWith(openingMark, StringComparison.Ordinal);
+    }
+
     public ReviewLine AsPlain() => this with { Kind = Kind == LineKind.Blank ? LineKind.Blank : LineKind.Plain };
 
     public ReviewLine WithoutLooseForm() => IsLooseForm ? ReadOther(Raw) : this;
@@ -166,7 +173,7 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
         Enum.Parse<Severity>(match.Groups["severity"].Value, ignoreCase: true);
 
     [GeneratedRegex(
-        @"^[ \t]*(#{1,6}[ \t]*|" + ListMarker + @")?" + Symbols + @"(\d+[.)](?>[ \t*_]*))?[\[(]?" + SeverityWord
+        @"^(?>[ \t]*)(#{1,6}(?>[ \t]*)|" + ListMarker + @")?" + Symbols + @"(\d+[.)](?>[ \t*_]*))?[\[(]?" + SeverityWord
         + @"[\])]?`?([ \t]+(findings?|issues?))?[*_]*([ \t]*\([^()]*\))?[ \t]*:?[*_ \t]*$",
         Options)]
     private static partial Regex LabelPattern();
@@ -252,8 +259,11 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
     [GeneratedRegex(@"^[ \t]*(```|~~~)", Options)]
     private static partial Regex FencePattern();
 
-    [GeneratedRegex(@"^[ \t]*(`{3,}|~{3,})[ \t]*diff\b", Options)]
+    [GeneratedRegex(@"^[ \t]*(?<mark>`{3,}|~{3,})[ \t]*diff\b", Options)]
     private static partial Regex DiffFencePattern();
+
+    [GeneratedRegex(@"^[ \t]*(?<mark>`{3,}|~{3,})[ \t]*$", Options)]
+    private static partial Regex ClosingFencePattern();
 
     [GeneratedRegex(@"^[ \t]*\|", Options)]
     private static partial Regex TableRowPattern();

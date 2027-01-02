@@ -111,7 +111,8 @@ public static partial class ReviewVerdicts
 
     [GeneratedRegex(
         @"\A(?>.*?\b(with|except)\b).*"
-        + @"(?<!\b(no|nothing)\s+((critical|important|minor)[\s,/]+((and|or)\s+)?){0,2})\b(critical|important)\b",
+        + @"(?<!\b(no|nothing)\s+((new|open|remaining|other|further|more)\s+)?"
+        + @"((critical|important|minor)[\s,/]+((and|or)\s+)?){0,2})\b(critical|important)\b",
         Options)]
     private static partial Regex WithWorseThanMinor();
 

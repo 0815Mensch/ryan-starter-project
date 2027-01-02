@@ -1059,7 +1059,7 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
   - `or`, `if`, `once`, `when` or `after` at its start, or right after `but`, `only` or `except`;
   - `unless`, `until`, `provided`, `assuming`, `pending`, `as long as`, `as soon as`, `subject to` or `on condition` anywhere;
   - `except`, unless Minor findings are what it excepts;
-  - Critical or Important findings after `with` or `except`, unless `no` or `nothing` stands before them.
+  - Critical or Important findings after `with` or `except`, unless `no` or `nothing` stands before them, also with `new`, `open`, `remaining`, `other`, `further` or `more` between.
 
 **73.** Where the verdict is `Not clean` or unreadable, the reply holds text and no finding of any severity is read, the whole reply is one Critical or Important finding: it is matched on a planted case and checked on a clean one. The clean check answers `yes` for it if any problem it names is there and is Critical or Important, else `minor` if any is there, else `invented`. A review with only `none` lines counts the same. The findings of an unreadable review are judged as those of any other. It still counts as failed (criteria 29 and 56).
 

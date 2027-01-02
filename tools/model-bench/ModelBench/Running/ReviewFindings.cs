@@ -39,17 +39,18 @@ public static class ReviewFindings
 
         private AnswerPart _part;
 
-        private bool _isInDiff;
+        private ReviewLine? _openDiff;
 
         public void Add(ReviewLine read)
         {
-            bool wasInDiff = _isInDiff;
-            _isInDiff = wasInDiff ? read.Kind != LineKind.Fence : read.StartsDiff;
-            if (wasInDiff)
+            if (_openDiff is not null)
             {
                 _open?.TryContinue(read.AsPlain());
+                _openDiff = read.Closes(_openDiff) ? null : _openDiff;
                 return;
             }
+
+            _openDiff = read.StartsDiff ? read : null;
 
             ReviewLine line = _part == AnswerPart.Other ? read.WithoutLooseForm() : read;
             if (_open?.TryContinue(line) != true)
@@ -72,7 +73,7 @@ public static class ReviewFindings
             {
                 case LineKind.Finding:
                     _section = null;
-                    Open(line.Severity, line);
+                    Open(line.Severity, line, line.Indent);
                     break;
                 case LineKind.Severity:
                     AddSeverity(line);
@@ -149,7 +150,7 @@ public static class ReviewFindings
         {
             _unread.ForgetFrom(section.UnreadBefore);
             _section = section with { HasItem = true };
-            Open(section.Severity, line);
+            Open(section.Severity, line, indent: Math.Min(line.Indent, section.ProseIndent - 1));
         }
 
         private void LeaveUnread(ReviewLine line)
@@ -161,13 +162,13 @@ public static class ReviewFindings
             _unread.Add(line, isExpected || (_part != AnswerPart.Other && isInRow && line.HasSeverityAndPlace));
         }
 
-        private void Open(Severity severity, ReviewLine line)
+        private void Open(Severity severity, ReviewLine line, int indent)
         {
             _unread.ForgetHeading();
             _titles.Clear();
             if (!line.SaysNothing)
             {
-                _open = new OpenFinding(severity, line, []);
+                _open = new OpenFinding(severity, line, []) { Indent = indent };
             }
         }
 
@@ -262,6 +263,8 @@ public static class ReviewFindings
     {
         private readonly List<string> _lines = [start.Found, .. followers];
 
+        public int Indent { get; init; } = start.Indent;
+
         public bool TryContinue(ReviewLine line)
         {
             bool isContinued = IsContinuedBy(line);
@@ -281,7 +284,7 @@ public static class ReviewFindings
             _ when start.IsTableRow => false,
             _ when start.IsHeading => line.Kind != LineKind.Heading,
             LineKind.Blank => true,
-            _ when line.Indent > start.Indent => true,
+            _ when line.Indent > Indent => true,
             LineKind.Plain => !string.IsNullOrWhiteSpace(_lines[^1]),
             _ => false,
         };
@@ -291,7 +294,7 @@ public static class ReviewFindings
     {
         public bool HasItem { get; init; }
 
-        private int ProseIndent { get; init; } = int.MaxValue;
+        public int ProseIndent { get; init; } = int.MaxValue;
 
         public bool Takes(ReviewLine line) =>
             line.Kind == LineKind.Plain && (line.StartsWithPlace || line.Indent >= ProseIndent);

@@ -92,6 +92,19 @@ public sealed class ReviewFindingsTests
     public void Assert_a_finding_in_a_looser_form_is_read(string review, string text) =>
         Assert.Equal(new Finding(Severity.Critical, text), Assert.Single(ReviewFindings.Read(review)));
 
+    [Fact]
+    public void Assert_the_paragraphs_under_a_severity_item_are_one_finding() =>
+        Assert.Equal(
+            [
+                new Finding(
+                    Severity.Critical,
+                    "File: Fee.cs:3\n\n   Problem: the fee is wrong\n\n   Fix: mend it"),
+                new Finding(Severity.Minor, "the name is long"),
+            ],
+            ReviewFindings.Read(
+                "1. Severity: Critical\n   File: Fee.cs:3\n\n   Problem: the fee is wrong\n\n   Fix: mend it\n"
+                + "2. Severity: Minor\n   the name is long"));
+
     [Theory]
     [InlineData("Findings:\n### Fee.cs\n#### Critical\n- a\n- b\n\nVerdict: Not clean")]
     [InlineData("## Findings\n\n### Code\n\n**Critical**\n\n1. a\n2. b")]
@@ -111,6 +124,8 @@ public sealed class ReviewFindingsTests
     [InlineData("Findings", '*')]
     [InlineData("- Fee.cs:3", ' ')]
     [InlineData("- ", '(')]
+    [InlineData("#", ' ')]
+    [InlineData("", ' ')]
     public async Task Assert_a_very_long_line_of_a_review_is_read_at_once(string start, char repeated)
     {
         string line = start + new string(repeated, 100_000) + "x";
@@ -124,6 +139,8 @@ public sealed class ReviewFindingsTests
     [InlineData(
         "  ```diff\n  - Critical: old\n  + new\n  ```\n- Minor: b",
         "a\n  ```diff\n  - Critical: old\n  + new\n  ```")]
+    [InlineData("````diff\n```\n- Critical: old\n````\n- Minor: b", "a")]
+    [InlineData("```diff\n ```\n- Critical: old\n```\n- Minor: b", "a")]
     public void Assert_the_lines_of_a_proposed_diff_are_no_findings(string afterTheFirst, string first)
     {
         string review = "Findings:\n- Important: a\n" + afterTheFirst;
