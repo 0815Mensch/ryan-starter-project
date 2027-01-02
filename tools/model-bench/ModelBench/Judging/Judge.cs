@@ -121,7 +121,7 @@ public sealed class Judge(
     {
         return GroupCall.Of(
             ticket.Basis.Ticket,
-            ticket.Basis.WritePrompt(ticket.Ticket.Text, group),
+            ticket.Basis.WritePrompt(ticket.Ticket.Text, PromptFrame.CreateMarker(), group),
             group,
             (given, judgement) => Save(ticket.Basis, given, judgement));
     }

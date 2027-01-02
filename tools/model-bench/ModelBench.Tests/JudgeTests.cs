@@ -317,6 +317,10 @@ public sealed partial class JudgeTests : IDisposable
             .Replace(
                 ShowFeeFile($"// {MockScoring.ReferenceLine}"),
                 ShowFile(PromptFrame.Path, PromptFrame.Scored),
+                StringComparison.Ordinal)
+            .Replace(
+                MockJudgeSessions.ReadEndMarker(_scoring.Sessions.Requests[0].Prompt),
+                PromptFrame.Marker,
                 StringComparison.Ordinal);
         Assert.All(_scoring.ReadScores(), score => Assert.Equal(CodeChange.HashText(frame), score.FrameHash));
     }

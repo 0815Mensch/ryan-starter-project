@@ -63,7 +63,8 @@ public sealed record SpecScoringBasis(string Ticket, string TicketHash, ShownSpe
                 rubric,
                 "# The ticket",
                 ticketText,
-                $"A spec starts only at a heading that ends in `{marker} ===`. Every other line is part of its spec.",
+                PromptFrame.NameStart(work: "spec", marker),
             ],
-            writeHeading: letter => $"=== Spec {letter} {marker} ===");
+            writeHeading: letter => PromptFrame.WriteHeading(work: "Spec", letter, marker),
+            end: PromptFrame.WriteEnd(marker));
 }

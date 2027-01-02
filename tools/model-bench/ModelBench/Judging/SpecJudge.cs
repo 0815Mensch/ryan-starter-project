@@ -12,8 +12,6 @@ public sealed class SpecJudge(
 {
     public const string RubricFile = "judge-spec.md";
 
-    private const int HeadingMarkerLength = 8;
-
     private readonly ResultStore _results = new ResultStore(options.ResultsFolder);
 
     private readonly ScoreStore _scores = new ScoreStore(options.ResultsFolder);
@@ -107,10 +105,9 @@ public sealed class SpecJudge(
 
     private GroupCall PlanCall(TicketSpecs ticket, ScoringGroup<ShownSpec> group)
     {
-        string marker = Guid.NewGuid().ToString("N")[..HeadingMarkerLength];
         return GroupCall.Of(
             ticket.Basis.Ticket,
-            ticket.Basis.WritePrompt(ticket.Text, marker, group),
+            ticket.Basis.WritePrompt(ticket.Text, PromptFrame.CreateMarker(), group),
             group,
             (given, judgement) => Save(ticket.Basis, given, judgement));
     }

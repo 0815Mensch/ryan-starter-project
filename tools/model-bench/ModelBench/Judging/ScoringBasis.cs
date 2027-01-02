@@ -11,6 +11,7 @@ public sealed record ScoringBasis(string Ticket, string TicketHash, string Spec,
             PromptFrame.Rubric,
             PromptFrame.Ticket,
             PromptFrame.Spec,
+            PromptFrame.Marker,
             PromptFrame.GroupOf(ShownChange.Frame)));
 
     public string SpecHash => CodeChange.HashText(Spec);
@@ -25,9 +26,9 @@ public sealed record ScoringBasis(string Ticket, string TicketHash, string Spec,
             Reference: CodeChange.Of(File.ReadAllText(ticket.ReferenceDiff)),
             Rubric: files.ReadPrompt(RubricFile));
 
-    public string WritePrompt<T>(string ticketText, ScoringGroup<T> group)
+    public string WritePrompt<T>(string ticketText, string marker, ScoringGroup<T> group)
         where T : IScoredText =>
-        WritePrompt(Rubric, ticketText, Spec, group);
+        WritePrompt(Rubric, ticketText, Spec, marker, group);
 
     public bool Covers(Score score, CodeChange change) =>
         IsOnThisBasis(score) && score.Ticket == Ticket && score.DiffHash == change.Hash;
@@ -43,9 +44,23 @@ public sealed record ScoringBasis(string Ticket, string TicketHash, string Spec,
         && score.FrameHash == FrameHash
         && score.JudgeEffort == JudgeSession.Effort;
 
-    private static string WritePrompt<T>(string rubric, string ticketText, string spec, ScoringGroup<T> group)
+    private static string WritePrompt<T>(
+        string rubric,
+        string ticketText,
+        string spec,
+        string marker,
+        ScoringGroup<T> group)
         where T : IScoredText =>
         group.WritePrompt(
-            opening: [rubric, "# The ticket", ticketText, "# The approved spec", spec],
-            writeHeading: letter => $"## Change {letter}");
+            opening:
+            [
+                rubric,
+                "# The ticket",
+                ticketText,
+                "# The approved spec",
+                spec,
+                PromptFrame.NameStart(work: "change", marker),
+            ],
+            writeHeading: letter => PromptFrame.WriteHeading(work: "Change", letter, marker),
+            end: PromptFrame.WriteEnd(marker));
 }

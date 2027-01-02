@@ -42,7 +42,12 @@ internal sealed partial class FindingJudge(
 
     private async Task<MatchResult> AskAsync(FindingBatch batch, string[] findings, JudgeBench bench)
     {
-        string prompt = string.Join("\n\n", batch.WriteMaterial(), "## The findings", Number(findings));
+        string prompt = string.Join(
+            "\n\n",
+            batch.WriteMaterial(),
+            "## The findings",
+            Number(findings),
+            PromptFrame.WriteEnd(PromptFrame.CreateMarker()));
         if (ScoredSize.IsTooLong(prompt))
         {
             return await PassOverAsync(ScoredSize.TooLongPrompt);
