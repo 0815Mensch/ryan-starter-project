@@ -604,11 +604,14 @@ Number 17 is not used since SFGR-642 (it was the screen without skills).
 **83.**
 
 - `--judge` judges the findings of every stored repeat.
-- A setup with fewer than 3 repeats of a case has a review missing and no rank (criteria 29 and 56), as today.
+- `Found`, `Found, rated too low`, `False alarms` and `Not clean, valid finding` are shares of all stored reviews, such as `31/40`; `Unmatched`, `Invented` and `Failed` count all of them. The tables per case and of tokens take all of them too.
+- `Reviews` gives those of repeats 1 to 3 against the number due and names the further ones beside it, such as `36 of 36, +4`.
+- A setup with fewer than 3 repeats of a case has a review missing and no rank (criteria 29 and 56), as today. A further repeat not yet judged takes the rank away too, until `--judge`.
 
 **84.**
 
-- The table has the columns of the leaderboard without `Rank` and `Score`; its `Reviews` column gives the number of reviews, with no number due. One row per setup, build place and `Key`; each of the two tests has its own, and none appears while no repeat above 3 is stored.
+- For the score, each case gives the mean over its reviews (a planted defect found 1, rated too low one half, a clean case rejected minus 1), times 3; the score is the sum over the cases. With 3 reviews of every case it is today's score.
+- Clean cases rejected, failed reviews, unmatched findings and tokens break a tie as today, each taken per case in the same way.
 
 ### Writing leaderboard
 **57.**

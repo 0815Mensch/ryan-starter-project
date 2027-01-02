@@ -3186,17 +3186,17 @@ Rules: [rules.md](rules.md) 79 to 84. A small change, so this is its short plan.
 - The refusals (80, 81) come before the start check, with the other checks of the call.
 - What the tests are given gets two values: the named tickets (none means every ticket with cases) and the repeats (usually 3). Both tests plan their reviews from them.
 - With named tickets the review test runs no fallback and prints none of its notes.
-- The report ranks from the reviews of repeats 1 to 3; its tables per case and of tokens keep all, and a setup with a further repeat gets the unranked table of all its reviews.
+- The leaderboards take every stored review. The score and the tie-breaking counts are summed per case as a mean times 3, rounded to 6 places before they are compared; a row ranks when repeats 1 to 3 of every case are there and nothing is unjudged.
 
 **Slices**
 
 1. The options, the refusals and the planned reviews, with no fallback for named tickets; README and usage text - tests: 79 to 82, and 28, 55, 62 unchanged.
-2. The report ranks repeats 1 to 3 and shows all in a table of its own - tests: 83, 84.
+2. The report weighs each case the same and counts further repeats in the same table - tests: 83, 84.
 
 **Files** (under `tools/model-bench/`)
 
 - `ModelBench/Running/ReviewCall.cs`, `ModelBench/CommandLine.cs`, `ModelBench/Running/ReviewTest.cs`, `ModelBench/Running/ReviewRuns.cs`; covered by `ReviewTestTests` and `SpecReviewTestTests`.
-- `ModelBench/Judging/Report.cs`, `ModelBench/Judging/SpecReviewReport.cs`, `ModelBench/Judging/ReviewRanking.cs` (builds the leaderboards and unranked tables); covered by `ReportTests` and `SpecReviewReportTests`.
+- `ModelBench/Judging/ReviewRanking.cs` (ranks both leaderboards and builds the `Reviews` column); covered by `ReportTests` and `SpecReviewReportTests`.
 - `README.md`.
 
 **Steps**
@@ -3204,6 +3204,6 @@ Rules: [rules.md](rules.md) 79 to 84. A small change, so this is its short plan.
 - [ ] Tests first, in `ReviewTestTests` and `SpecReviewTestTests`: a call with `--ticket` reviews only that ticket's cases; `--repeats 2` with it makes 2 reviews of each case; `--repeats 2` without it, an unknown name and a ticket without cases are each a wrong call with no session; a call with `--ticket` after a judged, failing test makes no review without skills.
 - [ ] Code for slice 1, then the two test classes: expected to pass, the older tests unchanged.
 - [ ] README: the rows of `--ticket`, `--repeats`, `--review-test` and `--spec-review-test`, both review test sections and the fallback table.
-- [ ] Test first, in `ReportTests` and `SpecReviewReportTests`: a review of repeat 4 changes no rank and no leaderboard figure, counts in the table per case, and brings the table of all repeats, which is not there without one. A false alarm on a clean case at repeat 4 shows in that table.
-- [ ] README: what the report section says of both review leaderboards, repeats 1 to 3 and the table of all repeats.
+- [ ] Test first, in `ReportTests` and `SpecReviewReportTests`: a further repeat of a clean case with a false alarm shows in `False alarms` and `Reviews` of the leaderboard and the row keeps its rank; two setups that differ only in further repeats with the same answers have the same score; with different answers each case weighs the same.
+- [ ] README: what the report section says of both review leaderboards, the further repeats, the score and the `Reviews` column.
 - [ ] Code for slice 2, then those classes, then `sh .githooks/check`: expected to pass.

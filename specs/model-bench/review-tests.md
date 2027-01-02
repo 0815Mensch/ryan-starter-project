@@ -41,10 +41,10 @@ Asked for by the owner on 2 Jan 2027 (SFGR-705). Numbers 79 to 84 follow criteri
 - [ ] 80. Given such a call, then each of those cases is reviewed as many times as `--repeats` says, and 3 times without it. A number other than 3 without `--ticket` is refused, as for a run.
 - [ ] 81. Given a named ticket that does not exist or has no cases of the test asked for, then the call is refused before any session.
 - [ ] 82. Given a `--review-test` call with `--ticket`, then it makes no reviews without skills, as a run of named tickets has no fallback.
-- [ ] 83. Given stored reviews of a repeat above 3, then the leaderboards and the table of reviews without skills count repeats 1 to 3 only, and the tables per case and of tokens count all.
-- [ ] 84. Given a setup with a stored review of a repeat above 3, then a table of its own shows its figures of criteria 29 or 56, clean cases included, over all stored repeats, in no order and without a rank.
+- [ ] 83. Given stored reviews of a repeat above 3, then they count with the others in the figures of the same leaderboards and of the table of reviews without skills.
+- [ ] 84. Given a setup whose cases have different numbers of reviews, then its score, and the counts that break a tie in the order, weigh each case the same, as 3 reviews of it.
 
-Open decisions, each with the default picked: a call with `--ticket` has no fallback (82); the leaderboards count repeats 1 to 3 only (83) and further repeats are read in a table of their own (84); a named ticket without cases is refused, not skipped (81).
+Open decisions, each with the default picked: a call with `--ticket` has no fallback (82); with further repeats each case still weighs the same in the order (84); a named ticket without cases is refused, not skipped (81).
 
 ### Reading a review
 These hold for every review the runner reads: of the two review tests, of a run with a reviewer, inside a handoff or continuous run, and of `--reference` and `--reference-spec`.
