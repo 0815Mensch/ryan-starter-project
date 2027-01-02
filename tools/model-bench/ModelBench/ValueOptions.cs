@@ -5,13 +5,17 @@ namespace ModelBench;
 
 internal static class ValueOptions
 {
+    public const string Ticket = "--ticket";
+
+    public const string Repeats = "--repeats";
+
     private const int LargestNumber = 10_000;
 
     private static readonly Dictionary<string, Func<RunCommand, string, RunCommand>> Options =
         new Dictionary<string, Func<RunCommand, string, RunCommand>>(StringComparer.Ordinal)
         {
-            ["--ticket"] = (command, value) => command with { TicketNames = [.. command.TicketNames, value] },
-            ["--repeats"] = (command, value) => command with { Repeats = ParseNumber(value) },
+            [Ticket] = (command, value) => command with { TicketNames = [.. command.TicketNames, value] },
+            [Repeats] = (command, value) => command with { Repeats = ParseNumber(value) },
             [SharedOptions.MaxTurns] = (command, value) =>
                 command with { Limits = command.Limits with { Turns = ParseNumber(value) } },
             [SharedOptions.SessionMinutes] = (command, value) =>

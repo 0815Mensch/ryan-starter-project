@@ -39,7 +39,8 @@ public sealed partial class CommandLine(
         modelbench <setup>... [--ticket <name>]... [options]
         modelbench --wrappers-skills <list> --models <list> [options]
         modelbench --finals <list> --models <list> [options]
-        modelbench {ReviewCall.Option} <list> [options]
+        modelbench {ReviewCall.Option} <list> [--ticket <name>]... [--repeats <n>] [options]
+        modelbench {SpecReviewCommand.Option} <list> [--ticket <name>]... [--repeats <n>] [options]
         modelbench --report [--results <folder>]
         modelbench {JudgeFlag} [options]
         modelbench {SelfTestFlag} [--ticket <name>]... [options]
@@ -69,8 +70,8 @@ public sealed partial class CommandLine(
                                  --list only names them. Usually gpt-oss:20b on {RehearsalCall.DefaultTicket}
           {LaunchCheck.Option}         print the hashes of what Claude Code sends first, to compare computers
           --ticket <name>        a folder of tools/model-bench/tickets, once for each ticket; without it
-                                 the setups climb the ticket tiers
-          --repeats <n>          runs of each setup on each ticket it is given, usually {UsualRepeats}
+                                 the setups climb the ticket tiers, and the review tests take every ticket
+          --repeats <n>          runs or reviews of each ticket given with --ticket, usually {UsualRepeats}
           --max-turns <n>        turns of a session, usually {UsualLimits.Turns}
           --session-minutes <n>  time of a session, usually {UsualLimits.SessionMinutes}
           --build-minutes <n>    time of a build or test run, usually {UsualLimits.BuildMinutes}
@@ -307,33 +308,4 @@ public sealed partial class CommandLine(
     private ISessionRunner CreateRunner(bool hasLocalModel, LocalModels models, RepositoryFiles files) => hasLocalModel
         ? new SessionsByModel(claude: sessions, local: models.CreateSessions(files, CreateSandboxProgram()))
         : sessions;
-
-    private async Task<ExitCode> RunReviewTestAsync(ReviewTestKind kind, ReviewCall call, RepositoryFiles files)
-    {
-        RunCommand command = ParseArguments(call.Options, files);
-        call.ThrowIfNotPossibleIn(command.Builds);
-        RunOptions options = CreateOptions(command, files);
-        List<Ticket> tickets = [.. Ticket.ReadAll(files.BenchFolder).Where(kind.HasCases)];
-        if (tickets.Count == 0 && kind.NoneToReview.Length > 0)
-        {
-            await output.WriteLineAsync(kind.NoneToReview);
-            return ExitCode.Done;
-        }
-
-        Ticket.ThrowIfSpecMissing(tickets);
-        using LocalModels models = new LocalModels(ModelServer);
-        await ThrowIfContextTooSmallAsync(call.Reviewers, models);
-        IEnumerable<SkillSet> trialSkills = kind.ListTrialSkills(call.Reviewers);
-        await ThrowIfStartFailsAsync(command, files, options, trialSkills);
-        ReviewBench bench = new ReviewBench(
-            Files: files,
-            Sessions: CreateRunner(call.Reviewers.Any(model => model.IsLocal), models, files),
-            LoadModelAsync: model => models.LoadAsync(model, resolveModelAsync),
-            Options: options,
-            ResultsFolder: command.ResultsFolder,
-            Time: Time,
-            Output: output);
-        ReviewTestResult result = await kind.RunAsync(bench, call.Reviewers);
-        return result is ReviewTestResult.Done ? ExitCode.Done : ExitCode.Stopped;
-    }
 }

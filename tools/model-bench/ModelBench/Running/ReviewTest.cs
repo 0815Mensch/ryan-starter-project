@@ -71,7 +71,7 @@ public sealed class ReviewTest
     private async Task<Round> ReviewModelAsync(Setup skilled)
     {
         Round round = await FinishAllAsync(skilled);
-        if (round.Result is not ReviewTestResult.Done done)
+        if (round.Result is not ReviewTestResult.Done done || _bench.IsOfNamedTickets)
         {
             return round;
         }
@@ -182,7 +182,16 @@ public sealed record ReviewBench(
     RunOptions Options,
     string ResultsFolder,
     TimeProvider Time,
-    TextWriter Output);
+    TextWriter Output)
+{
+    public IReadOnlyList<string> NamedTickets { get; init; } = [];
+
+    public int Repeats { get; init; } = ReviewRuns.Repeats;
+
+    public bool IsOfNamedTickets => NamedTickets.Count > 0;
+
+    public bool Takes(Ticket ticket) => !IsOfNamedTickets || NamedTickets.Contains(ticket.Name);
+}
 
 public abstract record ReviewTestResult
 {

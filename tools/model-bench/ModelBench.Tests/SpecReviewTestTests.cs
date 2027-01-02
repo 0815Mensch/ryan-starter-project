@@ -1,4 +1,5 @@
 using System.Globalization;
+using ModelBench.Copies;
 using ModelBench.Running;
 using ModelBench.Sessions;
 using ModelBench.Sessions.Wrappers;
@@ -255,10 +256,42 @@ public sealed class SpecReviewTestTests : IDisposable
         Assert.Equal($"spec-reviews-local/{_reviews.Ticket.Name}/clean/haiku@low+skills/1", hole.Run);
     }
 
+    [Fact]
+    public async Task Assert_only_the_named_tickets_have_their_specs_reviewed_as_often_as_repeats_says()
+    {
+        _reviews.Repository.AddTicket("1-2-second");
+        MockPlantedSpecs.Write(
+            Ticket.ReadAll(_reviews.Files.BenchFolder).Single(ticket => ticket.Name == "1-2-second"));
+        MockSessions sessions = Reviewing();
+
+        ExitCode exit = await _reviews.CallAsync(
+            sessions,
+            "--spec-review-test", Haiku, "--builds", "local", "--ticket", "1-2-second", "--repeats", "2");
+
+        Assert.Equal(ExitCode.Done, exit);
+        Assert.Equal(2 * CaseNames.Length, sessions.Requests.Count);
+        Assert.All(Store.ReadAll(), review => Assert.Equal("1-2-second", review.Ticket));
+    }
+
+    [Fact]
+    public async Task Assert_a_named_ticket_with_no_spec_case_is_refused()
+    {
+        _reviews.Repository.AddTicket("1-2-second");
+        _reviews.Repository.AddPlantedChanges("1-2-second");
+        MockSessions sessions = Reviewing();
+
+        ExitCode exit = await _reviews.CallAsync(
+            sessions, "--spec-review-test", Haiku, "--builds", "local", "--ticket", "1-2-second");
+
+        Assert.Equal(ExitCode.WrongCall, exit);
+        Assert.Contains("no case of this test: 1-2-second", _reviews.Output, StringComparison.Ordinal);
+        Assert.Empty(sessions.Requests);
+    }
+
     [Theory]
-    [InlineData("--ticket", "1-1-due-day-fee")]
+    [InlineData("--judge", "now")]
     [InlineData("haiku+skills", "sonnet")]
-    public async Task Assert_a_spec_review_test_takes_no_ticket_and_no_setup(string name, string value)
+    public async Task Assert_a_spec_review_test_takes_no_other_option_and_no_setup(string name, string value)
     {
         MockSessions sessions = Reviewing();
 

@@ -7,6 +7,8 @@ public sealed record ReviewCall(IReadOnlyList<ModelChoice> Reviewers, IReadOnlyL
 {
     public const string Option = "--review-test";
 
+    private static readonly string[] OtherOptions = [.. SharedOptions.All, ValueOptions.Ticket, ValueOptions.Repeats];
+
     public static ReviewCall Read(IReadOnlyList<string> arguments, ReviewTestKind kind)
     {
         List<ModelChoice> reviewers = [];
@@ -14,11 +16,12 @@ public sealed record ReviewCall(IReadOnlyList<ModelChoice> Reviewers, IReadOnlyL
         Queue<string> left = new Queue<string>(arguments);
         while (left.TryDequeue(out string? name))
         {
-            if (name != kind.Option && !SharedOptions.All.Contains(name))
+            if (name != kind.Option && !OtherOptions.Contains(name))
             {
                 throw new FormatException(
                     $"{kind.Option} takes no {name}: "
-                    + $"it reviews every {kind.Case} of every ticket with each model named.");
+                    + $"it reviews every {kind.Case} of every ticket, or of those named with {ValueOptions.Ticket}, "
+                    + "with each model named.");
             }
 
             string value = ReadValue(name, left);
