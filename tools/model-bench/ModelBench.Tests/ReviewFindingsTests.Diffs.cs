@@ -47,7 +47,12 @@ public sealed partial class ReviewFindingsTests
     [InlineData("### Important\nThe fee is wrong.", "The fee is wrong.")]
     [InlineData("Severity: Important\nThe fee is wrong.", "The fee is wrong.")]
     [InlineData("**Important**\n\nThe fee is wrong in Fee.cs:9.", "The fee is wrong in Fee.cs:9.")]
-    public void Assert_prose_under_a_severity_after_an_open_diff_is_named(string afterTheDiff, string line) =>
+    [InlineData("- b\nSeverity: Important", "- b")]
+    [InlineData("### Important\n  The fee is wrong.", "The fee is wrong.")]
+    [InlineData("### Important\n| Fee.cs:9 | wrong |", "| Fee.cs:9 | wrong |")]
+    [InlineData("\nThe fee is wrong.", "The fee is wrong.")]
+    [InlineData("\nThe fee is wrong.\n\nVerdict: Clean", "The fee is wrong.")]
+    public void Assert_a_line_after_an_open_diff_that_is_in_no_finding_is_named(string afterTheDiff, string line) =>
         Assert.Equal([line], ReviewFindings.ListUnread("- Critical: a\n```diff\n-x\n" + afterTheDiff));
 
     [Theory]
@@ -70,6 +75,23 @@ public sealed partial class ReviewFindingsTests
     [InlineData("- The fee\n```diff\n- old\n+ new\nSeverity: Critical")]
     public void Assert_a_line_of_a_diff_does_not_take_the_place_of_the_title_above_it(string review) =>
         Assert.StartsWith("The fee", Assert.Single(ReviewFindings.Read(review)).Text, StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("```diff\n-x = 1\nplain context\n+x = 2\n```")]
+    [InlineData("```diff\n-x = 1\n- old\nplain context\n```\n```csharp\ncode\n```")]
+    public void Assert_a_closed_diff_without_its_leading_spaces_leaves_nothing_unread(string diff) =>
+        Assert.DoesNotContain(
+            "plain context",
+            ReviewFindings.ListUnread($"Findings:\n\n{diff}"));
+
+    [Fact]
+    public void Assert_an_item_before_a_second_open_diff_is_named()
+    {
+        const string review = "Findings:\n- a\nSeverity: Critical\n```diff\n-x\n+y\n\n- b\nSeverity: Important\n\n"
+            + "- c\nSeverity: Minor";
+
+        Assert.Equal(["- b", "- c"], ReviewFindings.ListUnread(review));
+    }
 
     [Fact]
     public void Assert_the_other_parts_of_the_answer_after_an_open_diff_are_not_named()

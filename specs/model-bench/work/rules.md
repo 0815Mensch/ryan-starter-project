@@ -1106,7 +1106,11 @@ Severity words are `Critical`, `Important` and `Minor`, in any case. Bold, itali
 
 Nothing is named where criterion 73 has the whole reply judged. The report lists each such line once, cut at 300 characters, with the setup, ticket, case and repeat, after the tables of its review test. It changes no figure.
 
-The lines of a `diff` block, up to the next fence, are read like any others, so a block that is never closed hides no finding. A removed line such as `- Critical: old` can so count as a finding. Only a line that looks like text of a diff (it starts with `-`, `+`, `@`, `\`, a space, `index` or `diff`) differs: a list item or table row of this kind is no finding of the severity above it, and is named only where it starts with a place, holds a severity word and a place, or stands under a severity, and not in the other parts of the answer form. It is the title of a `Severity:` line only when that line is indented under it in the same block.
+The lines of a `diff` block, up to the next fence, are read like any others, with two differences. A removed line such as `- Critical: old` can so count as a finding.
+- A list item in it is no finding of the severity above it, and is the title of a `Severity:` line only when that line is indented under it in the same block.
+- A line of it that is not read is named only where it is a list item or table row that starts with a place, holds a severity word and a place, or stands under a severity.
+
+The fences of a reply pair up when their number is even and every second one has no language. When they do not, a `diff` block may never have been closed, so every line in one that is in no finding is named, except from the verdict line on, in the other parts of the answer form, and a line that can only be text of a diff (it starts with `@@`, `\`, `index` or `diff`, or with a `-` or `+` that no space follows). There only a line that looks like text of a diff (it starts with `-`, `+`, `@`, `\`, a space, `index` or `diff`) has the first difference; any other line is read as outside a block.
 
 **97.** That is a run with the bench reviewer and `--reference` (criterion 59). In a handoff and a continuous run the writer gets the whole review anyway.
 

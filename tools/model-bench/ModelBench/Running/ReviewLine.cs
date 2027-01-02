@@ -82,7 +82,11 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
 
     public bool StartsDiff => DiffFencePattern().IsMatch(Raw);
 
+    public bool IsBareFence => BareFencePattern().IsMatch(Raw);
+
     public bool LooksLikeDiffText => DiffTextPattern().IsMatch(Raw);
+
+    public bool IsOnlyDiffText => OnlyDiffTextPattern().IsMatch(Raw);
 
     public bool IsField => FieldPattern().IsMatch(Raw);
 
@@ -257,8 +261,14 @@ internal sealed partial record ReviewLine(LineKind Kind, string Raw)
     [GeneratedRegex(@"^[ \t]*(`{3,}|~{3,})[ \t]*diff\b", Options)]
     private static partial Regex DiffFencePattern();
 
+    [GeneratedRegex(@"^[ \t]*(`{3,}|~{3,})[ \t]*$", Options)]
+    private static partial Regex BareFencePattern();
+
     [GeneratedRegex(@"^([ \t]*[-+@\\]|[ \t](?![ \t]*[`~]{3})|(index|diff)[ \t])", Options)]
     private static partial Regex DiffTextPattern();
+
+    [GeneratedRegex(@"^[ \t]*([-+](?![ \t])|@@|\\|(index|diff)[ \t])", Options)]
+    private static partial Regex OnlyDiffTextPattern();
 
     [GeneratedRegex(
         @"^[ \t]*" + ListMarker + @"[*_`]*(files?|lines?|where|location|place|problem|issue|description|details"

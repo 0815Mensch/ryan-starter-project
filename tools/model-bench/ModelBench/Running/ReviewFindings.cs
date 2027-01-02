@@ -14,24 +14,31 @@ public static class ReviewFindings
 
     private static Collected Collect(string text)
     {
-        FindingCollector collector = new FindingCollector();
-        foreach (string line in text.ReplaceLineEndings("\n").Split('\n'))
+        ReviewLine[] lines = [.. text.ReplaceLineEndings("\n").Split('\n').Select(ReviewLine.Read)];
+        FindingCollector collector = new FindingCollector(AreFencesPaired(lines));
+        foreach (ReviewLine line in lines)
         {
-            collector.Add(ReviewLine.Read(line));
+            collector.Add(line);
         }
 
         return collector.Finish();
     }
 
+    private static bool AreFencesPaired(ReviewLine[] lines)
+    {
+        ReviewLine[] fences = [.. lines.Where(line => line.Kind == LineKind.Fence)];
+        return fences.Length % 2 == 0 && fences.Where((_, i) => i % 2 == 1).All(fence => fence.IsBareFence);
+    }
+
     private sealed record Collected(IReadOnlyList<Finding> Findings, IReadOnlyList<string> Unread);
 
-    private sealed class FindingCollector
+    private sealed class FindingCollector(bool areFencesPaired)
     {
         private readonly List<Finding> _findings = [];
 
         private readonly UnreadLines _unread = new UnreadLines();
 
-        private readonly Titles _titles = new Titles();
+        private readonly ReviewTitles _titles = new ReviewTitles();
 
         private OpenFinding? _open;
 
@@ -40,6 +47,9 @@ public static class ReviewFindings
         private AnswerPart _part;
 
         private bool _isInDiff;
+
+        private bool IsInOpenDiff =>
+            _isInDiff && !areFencesPaired && _part is AnswerPart.None or AnswerPart.Findings;
 
         public void Add(ReviewLine read)
         {
@@ -101,7 +111,7 @@ public static class ReviewFindings
 
         private void AddSeverity(ReviewLine line)
         {
-            Title? title = _titles.TakeFor(line);
+            ReviewTitle? title = _titles.TakeFor(line);
             _section = title is null ? Section.Under(line, _unread.Count) : null;
             if (title is not null)
             {
@@ -155,30 +165,33 @@ public static class ReviewFindings
 
         private void LeaveUnread(ReviewLine line)
         {
-            bool isInRow = _part != AnswerPart.Other && line.Kind is LineKind.Item or LineKind.TableRow;
             if (IsDiffText(line))
             {
-                bool isLikely = _section is not null || line.StartsWithPlace || line.HasSeverityAndPlace;
-                LeaveDiffTextUnread(line, isInRow && isLikely);
+                LeaveDiffTextUnread(line);
                 return;
             }
 
             _titles.Add(line, _unread.Count);
             bool isUnderSeverity = _section is { HasItem: false } && line.Kind == LineKind.Plain;
-            bool isExpected = _part == AnswerPart.Findings || isUnderSeverity;
-            _unread.Add(line, isExpected || (isInRow && line.HasSeverityAndPlace));
+            bool isExpected = _part == AnswerPart.Findings || isUnderSeverity || IsInOpenDiff;
+            _unread.Add(line, isExpected || (IsRowOfFindings(line) && line.HasSeverityAndPlace));
         }
 
-        private bool IsDiffText(ReviewLine line) => _isInDiff && line.LooksLikeDiffText;
+        private bool IsDiffText(ReviewLine line) => _isInDiff && (areFencesPaired || line.LooksLikeDiffText);
 
-        private void LeaveDiffTextUnread(ReviewLine line, bool isLikely)
+        private bool IsRowOfFindings(ReviewLine line) =>
+            _part != AnswerPart.Other && line.Kind is LineKind.Item or LineKind.TableRow;
+
+        private void LeaveDiffTextUnread(ReviewLine line)
         {
             int unreadBefore = _unread.Count;
-            _unread.Add(line, isLikely);
-            if (isLikely)
+            bool isLikely = _section is not null || line.StartsWithPlace || line.HasSeverityAndPlace;
+            bool isLikelyRow = isLikely && IsRowOfFindings(line);
+            _unread.Add(line, isLikelyRow || (IsInOpenDiff && !line.IsOnlyDiffText));
+            _section = _section is null ? null : _section with { UnreadBefore = _unread.Count };
+            if (isLikelyRow)
             {
                 _titles.Clear();
-                _section = _section is null ? null : _section with { UnreadBefore = _unread.Count };
             }
 
             _titles.AddDiffText(line, unreadBefore);
@@ -242,55 +255,6 @@ public static class ReviewFindings
 
         public void ForgetFrom(int index) => _lines.RemoveRange(Math.Min(index, Count), Math.Max(0, Count - index));
     }
-
-    private sealed class Titles
-    {
-        private Title? _heading;
-
-        private Title? _item;
-
-        private Title? _itemInDiff;
-
-        public void Add(ReviewLine line, int unreadBefore)
-        {
-            AddFollower(line);
-            _itemInDiff = line.Kind is LineKind.Fence or LineKind.Heading ? null : _itemInDiff;
-            if (line.Kind == LineKind.Heading)
-            {
-                _heading = new Title(line, unreadBefore, []);
-                _item = null;
-            }
-            else if (line.Kind == LineKind.Item && !line.SaysNothing)
-            {
-                _item = new Title(line, unreadBefore, []);
-            }
-        }
-
-        public void AddDiffText(ReviewLine line, int unreadBefore)
-        {
-            AddFollower(line);
-            _itemInDiff = line.Kind == LineKind.Item ? new Title(line, unreadBefore, []) : _itemInDiff;
-        }
-
-        public Title? TakeFor(ReviewLine severity)
-        {
-            Title? itemAbove = Array.Find([_itemInDiff, _item], item => item?.Line.Indent < severity.Indent);
-            Title? title = itemAbove ?? _heading ?? _item;
-            Clear();
-            return title;
-        }
-
-        public void Clear() => (_heading, _item, _itemInDiff) = (null, null, null);
-
-        private void AddFollower(ReviewLine line)
-        {
-            _heading?.Followers.Add(line.Raw);
-            _item?.Followers.Add(line.Raw);
-            _itemInDiff?.Followers.Add(line.Raw);
-        }
-    }
-
-    private sealed record Title(ReviewLine Line, int UnreadBefore, List<string> Followers);
 
     private sealed class OpenFinding(Severity severity, ReviewLine start, IReadOnlyList<string> followers)
     {
